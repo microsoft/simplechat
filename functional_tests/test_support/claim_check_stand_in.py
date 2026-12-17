@@ -125,6 +125,9 @@ def claim_check_reply(stage, messages, response_format=None, *, verdict="support
                 named = (((fields or {}).get("deliverables") or {}).get("items") or {}).get("enum") or []
                 item["deliverables"] = [value for value in named if value != "answer"]
             items.append(item)
+        if fields is None or "only_when" in fields:
+            extra["only_when"] = ""
+            items = [{**item, "only_when": ""} for item in items]
         for entry in payload.get("this_step_delivers") or ():
             items.append({
                 "what": entry.get("description") or entry["id"], "request_parts": [],
@@ -148,7 +151,8 @@ def claim_check_reply(stage, messages, response_format=None, *, verdict="support
             }
             if gap == "person_only":
                 person_only.append(unit_id)
-        return json.dumps({"labels": labels, "person_only": person_only})
+        called = {"not_called_for": []} if "not_called_for" in (schema.get("properties") or {}) else {}
+        return json.dumps({"labels": labels, "person_only": person_only, **called})
     if stage == "completeness_claim_evidence":
         fields = (((schema.get("$defs") or {}).get("verdict") or {}).get("properties")) or {}
         named = [value for value in (fields.get("piece") or {}).get("enum") or () if value]

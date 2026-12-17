@@ -107,6 +107,7 @@ from content_screening.access import (
     assert_current_request_sources_available, guard_model_callable, strict_source_authority,
 )
 from content_screening.contracts import DocumentHeldError, ScreeningError
+from functions_answer_delivery import answer_check_notes
 from functions_appinsights import (
     exception_log_fields, log_chat_execution_outcome, log_event, workflow_log_context,
 )
@@ -227,9 +228,8 @@ from functions_workflow_context import (
     WorkflowContextBudgetError,
     calculate_workflow_context_budget,
 )
-from functions_orchestration_final_attempt import final_attempt_note
 from functions_task_completeness import (
-    SETTLED_MADE, SETTLED_NOT_MADE, person_only_note, settle_awaited, unmet_requirements_note,
+    SETTLED_MADE, SETTLED_NOT_MADE, settle_awaited,
 )
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
@@ -2256,19 +2256,11 @@ class HarnessExecution:
                             "file_output_count": len(outputs),
                         },
                     )
-            unmet = unmet_requirements_note(reports) if prepared else ""
-            if unmet:
-                content.append(unmet)
-            # What that note does not list for an answer the turn's last attempt delivered
-            # without passing its check (from 1.0.85).
-            final_draft = final_attempt_note(reports) if prepared else ""
-            if final_draft:
-                content.append(final_draft)
-            # Deterministic, model-free: what only the person can give, which the answer says it
-            # is missing (from 1.0.132). No form follows a run, so this note is how they are asked.
-            asked = person_only_note(reports) if prepared else ""
-            if asked:
-                content.append(asked)
+            # What the check could not confirm, that it did not finish, and what only the person can
+            # give: the notes a saved workflow's reply has too (functions_answer_delivery). No form
+            # follows a run, so the last of them is how the person is asked.
+            if prepared:
+                content.extend(answer_check_notes(reports))
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never
