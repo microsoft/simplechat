@@ -1316,7 +1316,10 @@ plan card's status line is the only indicator. It names the work in progress: "S
 running step's kind of work and title (for example "Gathering: Read quarterly reports"),
 "Waiting for results", and "Preparing the answer" once every step has settled. The server sends
 the answer in one piece after the last step, so the run's notices are kept with the finished
-answer's reasoning steps rather than in a live toggle. Any other stream, such as a chat reply
+answer's reasoning steps rather than in a live toggle. Those notices last until the page is
+reloaded. The answer's **Reasoning** tab reads its steps from the saved run instead: how the turn
+was planned, then each step with its outcome, with a button that opens the full plan. See the
+[empty reasoning fix](../fixes/ORCHESTRATION_EMPTY_REASONING_TAB_FIX.md). Any other stream, such as a chat reply
 sent while a run waits, still shows **Thinking**. See the
 [duplicate Thinking indicator fix](../fixes/ORCHESTRATION_RUN_DUPLICATE_THINKING_INDICATOR_FIX.md).
 

@@ -160,7 +160,10 @@ export function OrchestrationPlanPanel() {
         setLoadingRunId(runId);
         setLoadError(null);
         Promise.all([
-            loadOrchestrationRecovery(activeConversationId, runId),
+            // Null when another reader of this run stored its copy first, which says nothing about
+            // the run itself, so it is read once more for display.
+            loadOrchestrationRecovery(activeConversationId, runId).then((run) =>
+                run ?? fetchOrchestrationRun(runId, { conversationId: activeConversationId })),
             fetchRunSteps(runId, { conversationId: activeConversationId }),
         ])
             .then(([run, steps]) => {
