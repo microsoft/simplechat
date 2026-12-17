@@ -154,7 +154,7 @@ def test_author_repeat_with_explicit_maximum_next_state_and_typed_condition(work
     assert node["until"] == {"op": "eq", "left": {"input": "review", "path": "/ready"}, "right": {"literal": True}}
     assert node["exports"] == [{"name": "review", "output": "next_review"}]
     edit_workflow(page, "Authored Repeat review")
-    expect(page.get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("2")
+    expect(repeat_block(page).get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("2")
     save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"] == payload["flow"]
@@ -694,8 +694,9 @@ def test_for_each_freezes_current_repeat_collection_with_typed_item_fields(workf
     loop.get_by_label("Saved collection output", exact=True).select_option(
         label=f"Current Repeat {REPEAT_ID} state {kind} ({kind.replace('_', ' ')})",
     )
-    expect(loop).to_contain_text("start of this Repeat round")
-    expect(loop.get_by_label("If / else condition left field", exact=True)).to_have_value("/value/finding")
+    expect(loop.get_by_text("start of this Repeat round", exact=False).first).to_be_visible()
+    branch = step_of_kind(page, "if").open("Advanced: inputs and combined conditions")
+    expect(branch.get_by_label("If / else condition left field", exact=True)).to_have_value("/value/finding")
     save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     saved_loop = ui.workflow_writes[-1].body["flow"]["nodes"][-1]["body"]["nodes"][0]
@@ -721,7 +722,7 @@ def test_nested_repeat_initial_state_is_explicitly_named_outer_state(workflow_re
     ]
     ui.personal_workflows[REPEAT_WORKFLOW_ID] = record
     open_repeat(ui)
-    nested = repeat_block(page).last
+    nested = step_of_kind(page, "repeat_until", 1)
     expect(nested.get_by_label("State 1 initial source", exact=True)).to_have_value("repeat_state")
     expect(nested.get_by_label("State 1 initial Repeat", exact=True)).to_have_value(REPEAT_ID)
     expect(nested.get_by_label("State 1 initial state", exact=True)).to_have_value("draft")
@@ -954,7 +955,7 @@ def test_lowered_repeat_policy_preserves_schema_valid_authored_maximum(workflow_
     expect(repeat.get_by_role("alert")).to_contain_text("administrator ceiling of 25 for new runs")
     expect(repeat.get_by_role("alert")).to_contain_text("authored value is preserved")
     save_workflow(page)
-    expect(maximum).to_have_value("30")
+    expect(repeat.get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("30")
     assert ui.personal_workflows[REPEAT_WORKFLOW_ID] == original
     assert not ui.workflow_writes
     maximum.fill("25")

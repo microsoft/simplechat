@@ -222,7 +222,7 @@ export function WorkflowEditorDialog({
     const [sideTab, setSideTab] = useState<'changes' | 'askai'>('changes');
     const [confirmingSave, setConfirmingSave] = useState(false);
     const [panelFocus, setPanelFocus] = useState<{ target: 'tab' | 'confirm' | 'list' | 'ask'; sequence: number } | null>(null);
-    const [jump, setJump] = useState<{ change: WorkflowJumpChange; sequence: number } | null>(null);
+    const [jump, setJump] = useState<{ change: WorkflowJumpChange; stepId?: string; sequence: number } | null>(null);
     const focusSequence = useRef(0);
     const confirmHeadingRef = useRef<HTMLHeadingElement>(null);
     const changesHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -354,8 +354,11 @@ export function WorkflowEditorDialog({
         if (tab === 'askai') setConfirmingSave(false);
         setSideTab(tab === 'askai' ? 'askai' : 'changes');
     };
+    /** Whether the side panel was open beside the page, to put it back on return from the builder. */
+    const panelBeforeBuilder = useRef(false);
     const openBuilder = () => {
         history.session.closeGroup();
+        panelBeforeBuilder.current = changesOpen;
         closeChanges(false);
         setBuilderAskAi(false);
         authoring.clearFocusRequest();
@@ -365,6 +368,8 @@ export function WorkflowEditorDialog({
     const closeBuilder = () => {
         history.session.closeGroup();
         authoring.clearFocusRequest();
+        if (builderAskAi) setSideTab('askai');
+        if ((panelBeforeBuilder.current || builderAskAi) && sidePanelBesideEditor()) setChangesOpen(true);
         setBuilderAskAi(false);
         setBuilderOpen(false);
     };
@@ -384,8 +389,9 @@ export function WorkflowEditorDialog({
             if (!builderOpen) openBuilder();
             history.session.closeGroup();
             setBuilderAskAi(false);
+            authoring.clearFocusRequest();
             authoring.setSelectedId(id);
-            authoring.requestFocus(id);
+            setJump({ change, stepId: id, sequence: ++focusSequence.current });
             return;
         }
         if (builderOpen) closeBuilder();
@@ -439,9 +445,10 @@ export function WorkflowEditorDialog({
     useEffect(() => {
         if (!jump) return;
         const frame = requestAnimationFrame(() => {
-            const root = authoringRef.current;
+            const { change, stepId } = jump;
+            const root = stepId ? document.querySelector<HTMLElement>(`aside[data-workflow-authoring-id="${CSS.escape(stepId)}"]`)
+                : authoringRef.current;
             if (!root) return;
-            const { change } = jump;
             const itemKey = workflowChangeItemKey(change.key);
             const focusKey = CSS.escape(change.target.focusKey);
             // A jump made as a change lands, such as Draft with AI's, can run before the highlight's
@@ -449,6 +456,11 @@ export function WorkflowEditorDialog({
             const exact = root.querySelector<HTMLElement>(`[data-workflow-change-key="${focusKey}"]`)
                 ?? root.querySelector<HTMLElement>(`[data-workflow-field-key="${focusKey}"]`)
                 ?? (itemKey ? root.querySelector<HTMLElement>(`[data-workflow-change-item="${CSS.escape(itemKey)}"]`) : null);
+            if (stepId && !exact) {
+                // A change with no field of its own, such as a step's order, is found on its box.
+                authoring.requestFocus(stepId);
+                return;
+            }
             const target = exact ?? changeSection(root, change.key, cardId);
             if (!target) return;
             for (let details = target.closest('details'); details; details = details.parentElement?.closest('details') ?? null) {
@@ -1298,8 +1310,8 @@ export function WorkflowEditorDialog({
                             {draft.tasks.map((task) => <li key={task.id}>{task.name || 'Untitled task'}</li>)}
                         </ol>}
             {!readOnly ? <fieldset disabled={cardsLocked} className="min-w-0">
-                <WorkflowRemovedItemRows list="task" placement={{ at: 'all' }} heading="Removed tasks" />
-                <WorkflowRemovedItemRows list="flow" placement={{ at: 'all' }} heading="Removed steps" />
+                <WorkflowRemovedItemRows list={draft.definition_version === 3 ? 'flow' : 'task'} placement={{ at: 'all' }}
+                    heading={draft.definition_version === 3 ? 'Removed steps' : 'Removed tasks'} />
             </fieldset> : null}
         </SectionCard>
     ) : null;
@@ -1325,8 +1337,8 @@ export function WorkflowEditorDialog({
                 {notices}
                 {editorToolbar}
                 {!accessLost ? <div ref={authoringRef} className="min-w-0">
-                <div aria-busy={draftLocked || undefined} className="space-y-4">
-                    <fieldset disabled={cardsLocked} className="min-w-0 space-y-4">{cards}</fieldset>
+                <div className="space-y-4">
+                    <fieldset disabled={cardsLocked} aria-busy={draftLocked || undefined} className="min-w-0 space-y-4">{cards}</fieldset>
                     {tasksCard}
                     <fieldset disabled={cardsLocked} className="min-w-0">{alertsCard}</fieldset>
                 </div>
