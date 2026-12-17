@@ -4,14 +4,47 @@
 import hashlib
 import json
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
-from functions_workflow_definitions import workflow_definition_revision
+from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS, workflow_definition_revision
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS, WORKFLOW_REPEAT_ITERATIONS_MAX
 from functions_workflow_loop_schema import WORKFLOW_LOOP_MAX_ITEMS
 
 
 _NODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 _ITEM_ID = re.compile(r"[a-f0-9]{64}\Z")
+
+
+# The definition one worker runs, with its revision computed once (from 1.0.280).
+_worker_definition = ContextVar("workflow_worker_definition", default=None)
+
+
+@contextmanager
+def workflow_definition_scope(workflow):
+    """Compute the revision of the definition this worker runs once, for every identity it derives.
+
+    Every execution and node identity hashes the whole definition, and a worker derives
+    thousands of them. Inside this scope a copy whose definition fields are the very objects of
+    ``workflow`` reuses its revision. A shallow copy, such as the runner's copy with its run-time
+    fields, is one; any copy with a field of its own, such as a prompt the runner extended, is
+    hashed as before. The worker's snapshot is verified against the run's control row before the
+    scope opens and is not changed while it runs.
+    """
+    token = _worker_definition.set((workflow, workflow_definition_revision(workflow)))
+    try:
+        yield
+    finally:
+        _worker_definition.reset(token)
+
+
+def _definition_revision(workflow):
+    scope = _worker_definition.get()
+    if scope is not None:
+        snapshot, revision = scope
+        if workflow is snapshot or all(workflow.get(name) is snapshot.get(name) for name in WORKFLOW_DEFINITION_FIELDS):
+            return revision
+    return workflow_definition_revision(workflow)
 
 
 def canonical_digest(value):
@@ -140,7 +173,7 @@ def _execution_digest(workflow, run_id, node_id, path):
         "scope_type": "group" if workflow.get("group_id") else "personal",
         "scope_id": workflow.get("group_id") or workflow["user_id"],
         "workflow_id": workflow["id"], "run_id": run_id,
-        "definition_revision": workflow_definition_revision(workflow),
+        "definition_revision": _definition_revision(workflow),
         "node_id": node_id, "iteration_path": path,
     })
 

@@ -151,7 +151,7 @@ class WorkflowLineageAuthorization:
     its publications for this reader without descending again. The closure holds no
     reader's decision. The worker's copy of the workflow and a caller's are one lineage when
     they are one definition (``_same_definition``): the runner's copy carries run-time fields
-    the worker's snapshot does not (from 1.0.276; whole-copy equality kept the closures from
+    the worker's snapshot does not (from 1.0.280; whole-copy equality kept the closures from
     every reader the flow runner opened).
 
     ``publications`` are the publications this authorization checked for its reader, walked or
@@ -508,7 +508,7 @@ class AuthorizedWorkflowRecordInput:
     Opening it proves the lineage once: every saved result under the one it reads belongs to
     this workflow and run, and its hashes, references and receipts chain. Those are facts about
     rows written once and addressed by their content, so they hold for as long as this reader
-    does. ``recheck`` runs before every read and checks what can change (from 1.0.276; until
+    does. ``recheck`` runs before every read and checks what can change (from 1.0.280; until
     then it proved the whole lineage again, so reading N records one at a time cost N walks of
     a lineage that itself grows with N): the run still exists, this reader may still see every
     publication in the lineage, and the result being read is still stored unchanged. A saved

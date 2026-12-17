@@ -1,7 +1,7 @@
 # benchmark_workflow_record_authorization.py
 """Benchmark a workflow run that loops over documents, before and after a change.
 
-Written for 1.0.276 (a saved record input proves its lineage once; until then every record read
+Written for 1.0.280 (a saved record input proves its lineage once; until then every record read
 proved the whole lineage again). Runs the shipped runtime, runner, result store and readers from
 two versions of the repository: a base git ref, by default HEAD (the code before the change under
 test), checked out into a temporary worktree, and the working tree. Each run goes through the

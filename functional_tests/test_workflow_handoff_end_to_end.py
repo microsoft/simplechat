@@ -2,7 +2,7 @@
 # test_workflow_handoff_end_to_end.py
 """
 Functional test for one-time workflow hand-off, end to end.
-Version: 1.0.276
+Version: 1.0.280
 Implemented in: 0.261.250
 
 This test ensures that an accepted hand-off over a workspace query of 3 and of 200 documents:
@@ -14,7 +14,7 @@ This test ensures that an accepted hand-off over a workspace query of 3 and of 2
 * records ``one_time_status``, leaves the workflow idle and disabled, and readies chat delivery;
 * posts one summary back to the chat through 6b-1's delivery worker and the real result reader;
 * expands each document's lineage proofs once in the whole run, however many records the report
-  reads (from 1.0.276; counted, not timed);
+  reads (from 1.0.280; counted, not timed);
 * keeps private values out of every response and log, and internal hand-off IDs out of every app
   log from accept through delivery, including the runner's, the runtime's and the worker's.
 
@@ -557,7 +557,7 @@ def require_consumption(e2e, count):
     return consumption
 
 
-# Until 1.0.276 the run proved every saved record's whole lineage again at each read, so its time
+# Until 1.0.280 the run proved every saved record's whole lineage again at each read, so its time
 # grew with the square of the documents and 200 took over ten minutes; that case was skipped.
 @pytest.mark.parametrize("count", [3, 200], ids=["three-documents", "two-hundred-documents"])
 def test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat(e2e, count, monkeypatch):
@@ -612,7 +612,7 @@ def test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat(e2e, count,
 
     require_consumption(e2e, count)
     # Each document's result, receipt, path and frozen item are proved once in the whole run (804
-    # proofs for 200 documents). Until 1.0.276 every record read proved them all again: about
+    # proofs for 200 documents). Until 1.0.280 every record read proved them all again: about
     # 335,000 for 200.
     _require(
         len(proofs) <= 6 * count + 12,

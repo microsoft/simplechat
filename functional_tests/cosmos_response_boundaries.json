@@ -28297,7 +28297,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
       "contract": "_bind_active_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28333,7 +28333,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
       "contract": "_project_runtime_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194 (body changed): it now calls `_sync_person_wait_alert` with the run it already read and the body it builds; that helper writes and removes notifications only and never raises. Its point reads, queries, batches and response handling are unchanged; its owner-runtime evidence was re-run and passes.",
@@ -28354,7 +28354,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
       "contract": "check_durable_workflows_once: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28365,7 +28365,7 @@
     },
     "application/single_app/functions_workflow_runtime.py::continue_durable_workflow_run": {
       "boundary": {
-        "sha256": "f71de1caf52eac06d68c7cb9827c9da580e8d6ff0a4ab057c94e38e7abde325e",
+        "sha256": "30317aaf8f7c1a7be22f00c2bc7bbaec95b887e46869989be9c754ae0260f8d6",
         "points": [
           {
             "method": "read_item",
@@ -28375,10 +28375,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
-      "contract": "continue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "continue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-reviewed 1.0.276: the worker also opens the definition revision scope beside its execution scope; this owner's storage calls and its response handling are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py::test_runtime_queue_projection_and_status_use_sdk_default_documents"
@@ -28416,7 +28416,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
       "contract": "queue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28437,7 +28437,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
       "contract": "resume_m365_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28458,7 +28458,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7fed7d1a48ea985e31f8a37625db395c8bc1663dbd36e01b31701c6f449088a3"
+        "module_sha256": "e14265e43d6939ad76d02186045f7e16f9d47d5876e632c36b7437b5c8c2aba9"
       },
       "classification": "sdk-compatible",
       "contract": "workflow_runtime_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-reviewed 1.0.274: only the module its publication access check is imported from changed; its reads are the same.",

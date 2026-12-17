@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** A workflow that loops over many documents slows down with the square of their number
-- **Version:** 1.0.276
+- **Version:** 1.0.280
 - **Issue:** Twice as many documents in a For each took nearly four times as long, before any model time. The end-to-end test for 200 documents had to be skipped.
 - **Root cause:** Two faults in `functions_workflow_node_results.py`.
   - **Each record read proved everything again.** Before every read, `AuthorizedWorkflowRecordInput.recheck` walked all the saved results the collection was built from. Collect's result has four such proofs for each document, and a report reads its records one at a time, so reading N records cost N walks of about 4N proofs.
@@ -14,7 +14,8 @@
 ### What changed
 
 - **A reader proves its lineage once, when it is opened.** Before each read it now checks only what can change: the run still exists, this reader can still see every publication in the lineage, and the result being read is still stored unchanged.
-- **The worker's kept lineage is matched by definition.** Two copies of a workflow share it when the fields that identities are derived from are the same: the workflow, its owner or group, and the definition fields. Run-time fields no longer count.
+- **The worker's kept lineage is matched by definition.** Two copies of a workflow share it when the fields that identities are derived from are the same: the workflow, its owner or group, and the definition fields. Run-time fields no longer count. These are every workflow field an identity or a proof is derived from: `_execution_digest` hashes the scope, the workflow id and the definition revision, and the walk reads only `id`, `user_id`, `group_id`, `flow`, `limits` and `definition_version`. Two definitions that differ in any one of them never share proofs.
+- **A worker hashes the definition it runs once.** Every execution and node identity includes a hash of the whole workflow definition, and a worker derives tens of thousands of them. `workflow_definition_scope` in `functions_workflow_identity.py` computes that hash once when the worker starts. A copy of the workflow reuses it only when each of its definition fields is the very same object as the worker's, as in the runner's shallow copy with its run-time fields. A copy with a field of its own, such as a prompt the runner extended with the run's time, is hashed as before. Outside a worker nothing is reused.
 
 ```mermaid
 flowchart TD
@@ -45,15 +46,17 @@ flowchart TD
 
 ### Behavior to know about
 
-- **A change to a saved row underneath is noticed later.** If a row that the collection was built from is altered in storage while a step is reading, the next step or worker request that opens the collection refuses it. Before, the next read refused it. The application never rewrites these rows, and deleting a run marks its control row first, which every read checks.
+- **A change to a saved row underneath is noticed later.** If a row that the collection was built from is altered in storage while a step is reading, the next step or worker request that opens the collection refuses it. Before, the next read refused it. The application never rewrites these rows, and deleting a run marks its control row first, which every read checks. All three callers of `delete_workflow_run_results` (run deletion in `functions_workflow_runtime.py`, and workflow deletion in `functions_personal_workflows.py` and `functions_group_workflows.py`) tombstone the control row before they delete any result.
 - **A deleted run now stops every record reader.** Before, a reader whose lineage had no loop, Repeat or publication did not read the control row, and stopped only once its stored results were gone.
 - **The answer check's log records carry a hashed run id.** Four records in the workflow runner logged the raw id. They now log `run_id_hash`, as the runtime's records do. Queries that filter these records on `run_id` need to use `run_id_hash`.
 
 ### Files modified
 
 - `application/single_app/functions_workflow_node_results.py`: the reader's recheck and how the kept lineage is matched.
+- `application/single_app/functions_workflow_identity.py`: the worker's definition hash, computed once.
+- `application/single_app/functions_workflow_runtime.py`: opens that scope beside the worker's own.
 - `application/single_app/functions_workflow_runner.py`: the hashed run id in the answer check's log records.
-- `application/single_app/config.py`: version 1.0.276.
+- `application/single_app/config.py`: version 1.0.280.
 - `scripts/benchmark_workflow_record_authorization.py` and `scripts/benchmark_workflow_record_authorization_driver.py` (new).
 - `functional_tests/cosmos_response_boundaries.json`: refreshed digests. No storage call changed.
 
@@ -64,7 +67,8 @@ flowchart TD
   - the worker's kept lineage reaches a reader opened with the runner's copy, and never another definition, owner or run;
   - a deleted run, a missing control row, a lost publication destination, and a changed or removed result each stop the next read;
   - a cancelled run stops the worker's check beside its next read, and a withdrawn document item is refused when it is read;
-  - an altered row underneath is refused when the lineage is next opened.
+  - an altered row underneath is refused when the lineage is next opened;
+  - a worker hashes its definition once for every identity it derives, each identity is the one derived without the memo, a copy with a field of its own is hashed as before, and the memo ends with its worker.
 - `functional_tests/test_workflow_handoff_end_to_end.py`: the 200-document case runs again and limits the proofs the whole run may expand. The fixture model now answers the workflow answer check, so the 3-document case passes and is off the known-failures list.
 - `functional_tests/test_workflow_loop_reporting.py`: its readers now find the fixture's own run store.
 
@@ -74,7 +78,7 @@ The figures come from `scripts/benchmark_workflow_record_authorization.py`. It r
 
 Assumptions:
 
-- **Storage is in memory.** Cosmos and Blob latency are not in the measured times. The "with network" estimate adds 6 ms for every container call, the median Cosmos call seen on a lightly loaded instance.
+- **Storage is in memory, not Azure.** Every figure comes from in-memory stand-ins for the Cosmos containers; nothing ran against Azure Cosmos DB or Blob storage, so their latency is not in the measured times. The "with network" estimate adds 6 ms for every container call, the median Cosmos call seen on a lightly loaded instance.
 - **Model replies are scripted**, so no model time is included.
 - **Times are processor time on one workstation** that was also running other work. Compare the columns with each other rather than reading the times as absolute. The call and proof counts are exact.
 - **Request units are estimates** from the bytes each call returns: a point read is 1 RU per KB (at least 1), a query 2.5 RU plus 1 RU per KB, a write 5 RU plus 1 RU per KB. Measure your own account before relying on them.

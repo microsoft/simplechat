@@ -2,15 +2,16 @@
 # test_workflow_record_authorization_cost.py
 """
 Functional test for the cost of reading a workflow's saved records and the checks each read keeps.
-Version: 1.0.276
-Implemented in: 1.0.276
+Version: 1.0.280
+Implemented in: 1.0.280
 
 This test ensures that a saved record input proves its lineage once and that reading its records
 one at a time proves nothing again, so a loop's cost grows with its items and not their square;
 that the worker's kept lineage reaches a reader opened with the runner's copy of the workflow; and
 that every read still stops when the run is deleted, the reader loses a publication destination,
 the result being read is changed or removed, the run is cancelled, or a document item is withdrawn.
-Calls are counted, never timed.
+It also ensures that a worker hashes the definition it runs once, and that every identity it
+derives is the one derived without that memo. Calls are counted, never timed.
 """
 
 import collections
@@ -26,11 +27,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import test_workflow_for_each_execution as loops  # noqa: E402
 from functions_analysis_access import AnalysisResultUnavailable  # noqa: E402
+import functions_workflow_identity as identities  # noqa: E402
 from functions_workflow_execution import workflow_execution_scope  # noqa: E402
 from functions_workflow_iterations import load_frozen_item_value  # noqa: E402
 from functions_workflow_limit_policy import WorkflowLoopInputError  # noqa: E402
+from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS  # noqa: E402
 from functions_workflow_node_results import (  # noqa: E402
-    WorkflowLineageAuthorization, open_workflow_record_input,
+    _IDENTITY_FIELDS, WorkflowLineageAuthorization, open_workflow_record_input,
 )
 from functions_workflow_result_store import WorkflowResultIntegrityError, WorkflowResultStore  # noqa: E402
 from functions_workflow_runtime_store import (  # noqa: E402
@@ -39,7 +42,7 @@ from functions_workflow_runtime_store import (  # noqa: E402
 from functions_workflow_structured_execution import StructuredWorkflowExecution  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
-MINIMUM_VERSION = "1.0.276"
+MINIMUM_VERSION = "1.0.280"
 PUBLICATION = {
     "version": 1, "id": "receipt-source", "document_id": "published-source",
     "destination": {"workspace_scope": "group", "group_id": "group"},
@@ -201,6 +204,26 @@ def test_the_workers_kept_lineage_reaches_a_reader_opened_with_the_runners_copy(
         lease.__exit__(None, None, None)
 
 
+@pytest.mark.parametrize("field", _IDENTITY_FIELDS)
+def test_definitions_that_differ_in_any_identity_field_never_share_proofs(monkeypatch, field):
+    workflow, store, _, _ = finished_loop(monkeypatch, 3)
+    other = {**workflow, field: {"differs": field}}
+    lease, execution = worker(workflow, store)
+    try:
+        with workflow_execution_scope(execution):
+            different = WorkflowLineageAuthorization(other, "run")
+            same = WorkflowLineageAuthorization(dict(workflow), "run")
+            assert different._proof_cache is None
+            assert same._proof_cache is execution.lineage_proof_cache
+    finally:
+        lease.__exit__(None, None, None)
+
+
+def test_the_comparison_covers_everything_an_identity_is_derived_from():
+    # _execution_digest hashes the scope, the workflow id and the revision of these definition fields.
+    assert set(_IDENTITY_FIELDS) == {"id", "user_id", "group_id", *WORKFLOW_DEFINITION_FIELDS}
+
+
 @pytest.mark.parametrize("change", [
     lambda copy_: copy_.update(name="Another name"),
     lambda copy_: copy_.update(id="another-workflow"),
@@ -346,14 +369,24 @@ def test_a_cancelled_run_stops_the_worker_beside_its_next_read(monkeypatch):
             pass
 
 
-def test_a_withdrawn_document_item_stops_each_read_of_it(monkeypatch):
+# reauthorize_workflow_loop_document refuses each of these from the document's current state
+# (test_workflow_loop_inputs.py); here every read of a frozen item is shown to ask it again.
+REFUSALS = {
+    "withdrawn": WorkflowLoopInputError("The selected workflow input is unavailable."),
+    "held": WorkflowLoopInputError("The selected workflow input is unavailable."),
+    "changed": WorkflowLoopInputError("A workflow input changed.", code="workflow_loop_source_changed"),
+}
+
+
+@pytest.mark.parametrize("refusal", sorted(REFUSALS))
+def test_a_withdrawn_held_or_changed_document_item_stops_the_next_read_of_it(monkeypatch, refusal):
     allowed = {"value": True}
     checked = []
 
     def reauthorize(workflow, item, *, actor_user_id, **kwargs):
         checked.append((item["item_id"], actor_user_id))
         if not allowed["value"]:
-            raise WorkflowLoopInputError("This document is no longer available.", code="workflow_loop_source_changed")
+            raise REFUSALS[refusal]
         return item
 
     monkeypatch.setattr("functions_workflow_loop_inputs.reauthorize_workflow_loop_document", reauthorize)
@@ -367,7 +400,71 @@ def test_a_withdrawn_document_item_stops_each_read_of_it(monkeypatch):
     allowed["value"] = False
     with pytest.raises(AnalysisResultUnavailable) as refused:
         load_frozen_item_value(workflow, "run", {}, item, reader_user_id="owner")
-    assert refused.value.code == "workflow_loop_source_changed"
+    assert refused.value.code == (REFUSALS[refusal].code or "analysis_source_unavailable")
+
+
+def count_definition_hashes(monkeypatch):
+    real, calls = identities.workflow_definition_revision, []
+
+    def counted(workflow):
+        calls.append(1)
+        return real(workflow)
+
+    monkeypatch.setattr(identities, "workflow_definition_revision", counted)
+    return calls
+
+
+def node_identities(workflow, count):
+    """Every identity a loop over ``count`` items derives for its body and Collect."""
+    loop = next(node for node in workflow["flow"]["nodes"] if node["kind"] == "for_each")
+    body = loop["body"]["nodes"][0]
+    derived = [identities.workflow_execution_id(workflow, "run", loop["id"])]
+    for index in range(count):
+        path = [{"loop_id": loop["id"], "item_id": f"{index:064x}", "index": index % loop["max_items"]}]
+        execution_id = identities.workflow_execution_id(workflow, "run", body["id"], path)
+        derived.append(identities.workflow_node_identity(
+            workflow, "run", body["id"], execution_id, 1, task_id=body.get("task_id"), iteration_path=path,
+        ))
+    return derived
+
+
+@pytest.mark.parametrize("count", [10, 100])
+def test_a_worker_hashes_its_definition_once_for_every_identity(monkeypatch, count):
+    workflow, _, _, _ = finished_loop(monkeypatch, 3)
+    runner_copy = {**workflow, "_run_clock": {"started_at": "2026-01-01T00:00:00+00:00"}}
+    unscoped = node_identities(workflow, count)
+    hashes = count_definition_hashes(monkeypatch)
+    with identities.workflow_definition_scope(workflow):
+        scoped = node_identities(workflow, count) + node_identities(runner_copy, count)
+    assert len(hashes) == 1
+    assert scoped == unscoped + unscoped
+
+
+@pytest.mark.parametrize("change", [
+    lambda copy_: copy_.update(task_prompt=copy_.get("task_prompt", "") + " [Workflow run time]"),
+    lambda copy_: copy_.update(name="Another name"),
+    lambda copy_: copy_["tasks"][0].update(instructions="Another instruction."),
+], ids=["extended-prompt", "name", "nested-task"])
+def test_a_copy_with_a_field_of_its_own_is_hashed_as_before(monkeypatch, change):
+    workflow, _, _, _ = finished_loop(monkeypatch, 3)
+    other = {**workflow, "tasks": copy.deepcopy(workflow["tasks"])}
+    change(other)
+    expected = node_identities(other, 3)
+    with identities.workflow_definition_scope(workflow):
+        derived = node_identities(other, 3)
+        own = node_identities(workflow, 3)
+    assert derived == expected
+    assert derived != own
+
+
+def test_the_memo_ends_with_its_worker(monkeypatch):
+    workflow, _, _, _ = finished_loop(monkeypatch, 3)
+    with identities.workflow_definition_scope(workflow):
+        node_identities(workflow, 3)
+    hashes = count_definition_hashes(monkeypatch)
+    node_identities(workflow, 3)
+    # Without the memo, the loop and each item's execution and node identity hash the definition.
+    assert len(hashes) == 1 + 2 * 3
 
 
 def test_version_is_at_least_the_fix_release():
