@@ -30,7 +30,10 @@ from azure.cosmos import exceptions
 import functions_personal_workflows
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_context import M365PolicyError
-from functions_orchestration_registry import CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+)
 from functions_orchestration_result_contracts import canonical_digest
 from functions_orchestration_runs import (
     WORKFLOW_HANDOFF_DECISIONS_FIELD,
@@ -40,9 +43,9 @@ from functions_orchestration_runs import (
     update_workflow_handoff_decision,
 )
 from functions_orchestration_schema import is_legacy_plan
-from functions_orchestration_workflow_context import (
+from functions_orchestration_workflow_context import conversation_is_private
+from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_SHARED_CONVERSATION,
-    conversation_is_private,
     workflow_handoff_gate,
 )
 from functions_orchestration_workflow_handoffs import (

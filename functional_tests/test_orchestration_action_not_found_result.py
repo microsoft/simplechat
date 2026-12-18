@@ -35,6 +35,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from test_orchestration_external_sources import ExternalSourceWorld  # noqa: E402
 from test_orchestration_harness_routes import modules  # noqa: E402,F401 (fixture)
 from test_support.claim_check_stand_in import reply_to_completion  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 CASE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "test_support", "orchestration_action_not_found_case.json",
@@ -159,6 +160,7 @@ def turn(modules, monkeypatch):  # noqa: F811
                 plan, "conversation-1", "owner", settings=world.settings, contract_version=2,
                 available_capability_ids=["action_invoke", "compose"],
                 actions=catalog,
+                workflow_step_preparers=workflow_step_preparers(),
             )
             contracts = importlib.import_module("functions_orchestration_result_contracts")
             registry = importlib.import_module("functions_orchestration_registry")

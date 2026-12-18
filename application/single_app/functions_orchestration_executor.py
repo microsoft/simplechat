@@ -83,11 +83,22 @@ from functions_orchestration_progress import (
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_shown_outputs import step_shown_outputs
 from functions_orchestration_registry import (
-    CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
-    CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
-    DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, approval_floor_capability_ids,
-    external_effect_capability_ids, get_capability,
+    CAPABILITY_DOCUMENT_MERGE,
+    CAPABILITY_TABULAR_ANALYZE,
+    CAPABILITY_TABULAR_INSPECT,
+    CAPABILITY_TABULAR_MERGE,
+    DEPENDENCY_PLAN_CONTRACT_VERSION,
+    admitted_export_pairs,
+    approval_floor_capability_ids,
+    external_effect_capability_ids,
+    get_capability,
     resolve_available_capability_ids,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_result_contracts import (
     InputBinding, PartialInputNotAcceptedError, ProducerIdentity, ResultContractError, ResultRef, TaskResult, digest,
@@ -144,6 +155,7 @@ from functions_orchestration_timing import (
     initial_execution_deadline, step_timeout_seconds,
 )
 from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 
@@ -1950,7 +1962,7 @@ def _execute_dependency_plan(
         actions=context.action_catalog,
         existing_results=context.result_aliases, composition_profiles=context.composition_profiles,
         export_catalog=context.export_catalog, contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION,
-        seeds=getattr(context, 'seeds', None),
+        seeds=getattr(context, 'seeds', None), workflow_step_preparers=build_workflow_step_preparers(),
     )
     steps = plan['steps']
     context.conversation_send_plan_revision = plan.get(

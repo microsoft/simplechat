@@ -52,6 +52,7 @@ from test_orchestration_workflow_proposal_routes import WorkflowStore
 from test_orchestration_workflow_propose_capability import _handle, _plan_request, _raw_plan, _record
 from test_support.orchestration_harness_execution import HarnessEnvironment, decoded_frames
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 MESSAGE = "Turn the weekly mail review into a repeatable weekly briefing."
@@ -251,6 +252,7 @@ def _normalize(schema, planning, steps):
         _raw_plan(steps, deliverables=ANSWER_DELIVERABLES), "conversation-1", OWNER,
         settings=deepcopy(AGENT_SETTINGS), contract_version=2, available_capability_ids=["compose"],
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

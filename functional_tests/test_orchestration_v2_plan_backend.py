@@ -31,6 +31,7 @@ from unittest.mock import Mock, patch
 from test_support.app_stubs import APP_ROOT, stubbed_config
 from test_support.orchestration_research import document_action_policy_module
 from test_support.orchestration_revisions import AtomicMemoryContainer
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 EXTERNAL_CALLBACK_NAMES = (
@@ -206,6 +207,7 @@ class V2PlanBackendTests(unittest.TestCase):
             raw, 'conversation-1', 'owner', settings=self.settings,
             existing_results=self.aliases if alias else {},
             composition_profiles=self.profiles,
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
     @staticmethod
@@ -273,6 +275,7 @@ class V2PlanBackendTests(unittest.TestCase):
             'conversation-1', 'owner', settings=self.settings, contract_version=2,
             available_capability_ids=[item['id'] for item in capabilities],
             authorized_document_ids={'document-1'},
+            workflow_step_preparers=workflow_step_preparers(),
         )
         self.runs.upsert_item(record)
         self.stack.enter_context(patch.object(
@@ -319,6 +322,7 @@ class V2PlanBackendTests(unittest.TestCase):
             raw, 'conversation-1', 'owner', settings=self.settings, contract_version=2,
             available_capability_ids=[entry['id'] for entry in capabilities],
             existing_results=self.aliases, composition_profiles=self.profiles,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         record['plan_summary'] = self.schema.summarize_plan(record['plan'])
         record['capabilities_used'] = list(record['plan_summary']['capabilities_used'])
@@ -1326,6 +1330,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record['plan'] = self.schema.normalize_plan(
             raw, 'conversation-1', 'owner', settings=self.settings, contract_version=2,
             existing_results=self.aliases,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         self.runs.upsert_item(record)
         current = self.read()

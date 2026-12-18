@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_imports.py
 """
 Functional test for cold imports of the chat workflow results module.
-Version: 0.261.217
+Version: 1.0.295
 Implemented in: 0.261.217
 
 This test ensures that the workflow results module loads in fresh normal and optimized
@@ -71,11 +71,13 @@ with offline_app_imports() as environment:
         raise AssertionError("The results checks and the approval card resolved different catalog lookups")
     if results.refresh_workflow_planning_privacy is not workflow_context.refresh_workflow_planning_privacy:
         raise AssertionError("The results module resolved a different workflow privacy refresher")
-    if results.workflow_results_gate is not workflow_context.workflow_results_gate:
+    availability = importlib.import_module("functions_orchestration_workflow_availability")
+    if results.workflow_results_gate is not availability.workflow_results_gate:
         raise AssertionError("The results module resolved a different workflow results gate")
     if results.resolve_turn_time_zone is not workflow_context.resolve_turn_time_zone:
         raise AssertionError("The results module resolved a different turn time zone resolver")
-    if results.CAPABILITY_WORKFLOW_RESULTS != registry.CAPABILITY_WORKFLOW_RESULTS:
+    allowlist = importlib.import_module("functions_orchestration_capability_allowlist")
+    if results.CAPABILITY_WORKFLOW_RESULTS is not allowlist.CAPABILITY_WORKFLOW_RESULTS:
         raise AssertionError("The results module and registry resolved different capability names")
     if registry.CAPABILITY_WORKFLOW_RESULTS != "workflow_results":
         raise AssertionError("The workflow results capability name changed")
@@ -244,13 +246,20 @@ def test_the_results_reader_and_followup_stay_lazy_until_runtime_wrappers(optimi
 def test_the_schema_reaches_the_results_module_only_to_prepare_results_arguments():
     schema = _module("functions_orchestration_schema")
     results = _module(RESULTS_MODULE)
-    reached = [
-        (alias.name, node in schema.body)
-        for node in ast.walk(schema)
-        if isinstance(node, ast.ImportFrom) and node.module == RESULTS_MODULE
-        for alias in node.names
-    ]
-    assert reached == [("prepare_workflow_results_arguments", False)]
+    builder = _module("functions_orchestration_workflow_step_preparers")
+
+    def reached(tree):
+        return [
+            (alias.name, node in tree.body)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module == RESULTS_MODULE
+            for alias in node.names
+        ]
+
+    # The schema calls the preparer its caller passes (from 1.0.295); the builder loads it
+    # inside a function, when a plan has the step.
+    assert reached(schema) == []
+    assert reached(builder) == [("prepare_workflow_results_arguments", False)]
     assert "workflow_run_catalog_entry" in _functions(schema)
     assert "workflow_run_catalog_entry" not in _functions(results)
     assert any(
@@ -275,8 +284,9 @@ def test_no_application_module_imports_results_at_module_level():
                 module_level_imports.append(path.name)
 
     assert module_level_imports == []
+    # The schema calls the preparer its caller passes; the builder loads it (from 1.0.295).
     assert {
-        "functions_orchestration_schema",
+        "functions_orchestration_workflow_step_preparers",
         "functions_orchestration_planner",
         "functions_orchestration_execution",
         "functions_orchestration_composition",

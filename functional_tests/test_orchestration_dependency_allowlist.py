@@ -1,7 +1,7 @@
 # test_orchestration_dependency_allowlist.py
 """Functional tests for authoritative capability allowlists and admin metadata.
 
-Version: 0.261.245
+Version: 1.0.295
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Workflow proposal capability described in: 0.261.207
@@ -20,6 +20,7 @@ import importlib
 import pytest
 
 from test_support.documents_ready import documents_ready_settings
+from test_support.workflow_step_preparers import workflow_step_preparers
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime
 from test_orchestration_output_lifecycle import lifecycle, production_modules
 
@@ -97,7 +98,9 @@ def test_a_saved_answering_step_is_read_as_prepare_content_without_rewriting(run
 ])
 def test_malformed_allowlists_fail_closed_and_are_logged(runtime, monkeypatch, source, malformed):
     events = []
-    monkeypatch.setattr(runtime.registry, 'log_event', lambda message, **kwargs: events.append((message, kwargs)))
+    # The allowlist check and its log call sit below the registry (from 1.0.295), so record them there.
+    allowlist = importlib.import_module('functions_orchestration_capability_allowlist')
+    monkeypatch.setattr(allowlist, 'log_event', lambda message, **kwargs: events.append((message, kwargs)))
     settings = {CAPABILITIES_KEY: malformed if source == 'saved' else []}
     caller = malformed if source == 'caller' else ['compose']
     with pytest.raises(runtime.registry.CapabilityResolutionError):
@@ -196,6 +199,7 @@ def test_denied_file_cannot_be_repaired_into_a_text_only_plan(lifecycle):
         schema.normalize_plan(
             raw, 'conversation-1', 'owner', settings=settings, available_capability_ids=available,
             contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
     assert raw == original
     assert lifecycle.render_calls == [] and lifecycle.blobs.uploads == 0

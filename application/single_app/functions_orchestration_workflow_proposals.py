@@ -37,7 +37,10 @@ from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_workflow_binding import M365_WAITING_STATES, workflow_saved_by_run_as
-from functions_orchestration_registry import CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+)
 from functions_orchestration_result_contracts import canonical_digest
 from functions_orchestration_runs import (
     WORKFLOW_PROPOSAL_DECISIONS_FIELD,
@@ -61,11 +64,11 @@ from functions_orchestration_workflow_proposal_decisions import (
     read_proposal_workflow as _read_workflow,
     replace_conversation_proposal,
 )
-from functions_orchestration_workflow_context import (
+from functions_orchestration_workflow_context import conversation_is_private
+from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_DISABLED,
     WORKFLOW_REASON_ROLE_REQUIRED,
     WORKFLOW_REASON_SHARED_CONVERSATION,
-    conversation_is_private,
     workflow_planning_gate,
 )
 from functions_orchestration_workflows import (

@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 assert_app_version_at_least("0.261.192")
@@ -173,6 +174,7 @@ def test_validation_rejects_unknown_duplicate_and_over_limit(monkeypatch):
         authorized_document_ids={"doc-image"},
         available_capability_ids={"generate_image"},
         seeds=seeds,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert checked["steps"][0]["arguments"]["reference_document_ids"] == ["doc-image"]
 
@@ -183,6 +185,7 @@ def test_validation_rejects_unknown_duplicate_and_over_limit(monkeypatch):
             authorized_document_ids={"doc-image"},
             available_capability_ids={"generate_image"},
             seeds=seeds,
+            workflow_step_preparers=workflow_step_preparers(),
         )
     with pytest.raises(PlanValidationError):
         validate_plan(
@@ -191,6 +194,7 @@ def test_validation_rejects_unknown_duplicate_and_over_limit(monkeypatch):
             authorized_document_ids={"doc-image"},
             available_capability_ids={"generate_image"},
             seeds=seeds,
+            workflow_step_preparers=workflow_step_preparers(),
         )
     with pytest.raises(PlanValidationError):
         validate_plan(
@@ -205,6 +209,7 @@ def test_validation_rejects_unknown_duplicate_and_over_limit(monkeypatch):
                 *seeds["image_reference_messages"],
                 {"message_id": "conversation-1_file_2", "file_name": "other.png", "label": "other.png"},
             ]},
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -231,6 +236,7 @@ def _validated_reference_plan(monkeypatch):
         authorized_document_ids={"doc-image"},
         available_capability_ids={"generate_image"},
         seeds=_SEEDS,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -243,11 +249,13 @@ def test_validation_requires_the_runs_seeded_candidates(monkeypatch):
         validate_plan(
             plan, settings={}, authorized_document_ids={"doc-image"},
             available_capability_ids={"generate_image"}, seeds=None,
+            workflow_step_preparers=workflow_step_preparers(),
         )
     with pytest.raises(PlanValidationError, match="reference image is unavailable"):
         validate_plan(
             _plan({"reference_document_ids": ["doc-image"]}), settings={},
             authorized_document_ids=set(), available_capability_ids={"generate_image"}, seeds=_SEEDS,
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -277,6 +285,7 @@ def test_approval_edits_remove_references_down_to_a_prompt_only_image(monkeypatc
     validate_plan(
         prompt_only, settings={}, authorized_document_ids={"doc-image"},
         available_capability_ids={"generate_image"}, seeds=_SEEDS,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

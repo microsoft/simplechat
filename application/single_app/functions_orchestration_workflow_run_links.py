@@ -32,13 +32,15 @@ import logging
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from functions_appinsights import log_event
-from functions_orchestration_registry import CAPABILITY_WORKFLOW_RUN
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RUN
 from functions_orchestration_runs import get_orchestration_run, get_orchestration_step_record
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
-    WORKFLOW_REASON_SHARED_CONVERSATION,
     clean_catalog_text,
     conversation_is_private,
+)
+from functions_orchestration_workflow_availability import (
+    WORKFLOW_REASON_SHARED_CONVERSATION,
     workflow_run_gate,
 )
 from functions_orchestration_workflow_runs import (

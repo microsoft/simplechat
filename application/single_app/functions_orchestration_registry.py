@@ -41,6 +41,19 @@ from copy import deepcopy
 
 from functions_appinsights import log_event
 from functions_document_readiness import documents_available
+from functions_orchestration_capability_allowlist import (
+    _allowed_ids,
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
+    CapabilityResolutionError,
+    RETIRED_CAPABILITY_ALIASES,
+    WORKFLOW_HANDOFF_SETTING,
+    WORKFLOW_PROPOSALS_SETTING,
+    WORKFLOW_RESULTS_SETTING,
+    WORKFLOW_RUNS_SETTING,
+)
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, RESULT_KINDS, ResultContractError, canonical_bytes,
 )
@@ -56,13 +69,6 @@ DEPENDENCY_PLAN_CONTRACT_VERSION = 2
 ROLE_GATHER = 'gather'
 ROLE_REASON = 'reason'
 ROLE_RENDER = 'render'
-
-# Capability ids a saved allowlist may still name, and the capability that replaced each.
-# The removed answering step was kept in every narrowed list, and Prepare content now writes
-# the answer. The stored list is read through this map rather than rewritten, because a
-# saved run's execution binding hashes the settings it ran under.
-RETIRED_CAPABILITY_ALIASES = {'respond': 'compose'}
-
 
 def effective_capability_ids(values):
     """A saved allowlist with each retired capability id read as its replacement.
@@ -117,10 +123,6 @@ CAPABILITY_ACTION_INVOKE = 'action_invoke'
 CAPABILITY_COMPOSE = 'compose'
 CAPABILITY_GENERATE_IMAGE = 'generate_image'
 CAPABILITY_RENDER_FILE = 'render_file'
-CAPABILITY_WORKFLOW_PROPOSE = 'workflow_propose'
-CAPABILITY_WORKFLOW_RUN = 'workflow_run'
-CAPABILITY_WORKFLOW_RESULTS = 'workflow_results'
-CAPABILITY_WORKFLOW_HANDOFF = 'workflow_handoff'
 CAPABILITY_CONVERSATION_SEARCH = 'conversation_search'
 CAPABILITY_CONVERSATION_READ = 'conversation_read'
 CAPABILITY_CONVERSATION_SEND = 'conversation_send'
@@ -152,20 +154,6 @@ CONVERSATION_SEND_SCHEMA = {
     'required': ['destination_conversation_id', 'instruction'],
 }
 
-# The settings key that must be exactly True before workflow proposals exist in a deployment.
-WORKFLOW_PROPOSALS_SETTING = 'enable_chat_orchestration_workflows'
-# The settings key that must be exactly True before a plan may start a saved workflow. It is
-# independent of proposals: running is one approved run of a workflow the user already has, while a
-# proposal creates standing work.
-WORKFLOW_RUNS_SETTING = 'enable_chat_orchestration_workflow_runs'
-# The settings key (Use Workflow Results In Chat) that must be exactly True before a plan may read
-# the stored result of one of the user's finished workflow runs. It is the same key that shows a
-# finished run's stored result in chat, so a plan never reads a result chat could not answer from.
-WORKFLOW_RESULTS_SETTING = 'enable_chat_workflow_results'
-# The settings key that must be exactly True before a plan may hand large work off to a one-time
-# workflow. Hand-off also needs proposals, runs and results turned on, because it creates a
-# workflow, starts its one run and posts that run's result back into the chat.
-WORKFLOW_HANDOFF_SETTING = 'enable_chat_orchestration_workflow_handoff'
 # The settings key that must be exactly True before a completed plan can be saved as a personal
 # workflow that replays it on a schedule, and before an existing replay workflow may run. It is not a
 # capability: a replay is never a step the planner can choose, only a user's explicit save.
@@ -237,14 +225,6 @@ WORKSPACE_SCOPE_SETTINGS = {
     SCOPE_GROUP: 'enable_group_workspaces',
     SCOPE_PUBLIC: 'enable_public_workspaces',
 }
-
-
-class CapabilityResolutionError(RuntimeError):
-    """Capability access could not be checked, rather than being denied."""
-
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
 
 
 def required_capability_ids(seeds):
@@ -369,7 +349,7 @@ def _workflow_request_gate(settings, context):
     """
     try:
         # The planning context module reads agents and actions; it is imported only when needed.
-        from functions_orchestration_workflow_context import workflow_planning_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_planning_unavailable_reason
 
         return workflow_planning_unavailable_reason(settings, context) is None
     except Exception as exc:
@@ -384,7 +364,7 @@ def _workflow_request_gate(settings, context):
 def _workflow_unavailable_reason(settings, context):
     """The closed reason a workflow proposal is unavailable to this request."""
     try:
-        from functions_orchestration_workflow_context import workflow_planning_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_planning_unavailable_reason
 
         return workflow_planning_unavailable_reason(settings, context) or 'workflow_context_unavailable'
     except Exception:
@@ -399,7 +379,7 @@ def _workflow_run_request_gate(settings, context):
     raises, so a workflow problem never stops the rest of a plan.
     """
     try:
-        from functions_orchestration_workflow_context import workflow_run_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_run_unavailable_reason
 
         return workflow_run_unavailable_reason(settings, context) is None
     except Exception as exc:
@@ -414,7 +394,7 @@ def _workflow_run_request_gate(settings, context):
 def _workflow_run_unavailable_reason(settings, context):
     """The closed reason starting a saved workflow is unavailable to this request."""
     try:
-        from functions_orchestration_workflow_context import workflow_run_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_run_unavailable_reason
 
         return workflow_run_unavailable_reason(settings, context) or 'workflow_context_unavailable'
     except Exception:
@@ -428,7 +408,7 @@ def _workflow_results_request_gate(settings, context):
     saved workflow to name. It never raises, so a workflow problem never stops the rest of a plan.
     """
     try:
-        from functions_orchestration_workflow_context import workflow_results_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_results_unavailable_reason
 
         return workflow_results_unavailable_reason(settings, context) is None
     except Exception as exc:
@@ -443,7 +423,7 @@ def _workflow_results_request_gate(settings, context):
 def _workflow_results_unavailable_reason(settings, context):
     """The closed reason reading workflow results is unavailable to this request."""
     try:
-        from functions_orchestration_workflow_context import workflow_results_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_results_unavailable_reason
 
         return workflow_results_unavailable_reason(settings, context) or 'workflow_context_unavailable'
     except Exception:
@@ -458,7 +438,7 @@ def _workflow_handoff_request_gate(settings, context):
     raises, so a hand-off problem never stops the rest of a plan.
     """
     try:
-        from functions_orchestration_workflow_context import workflow_handoff_unavailable_reason
+        from functions_orchestration_workflow_availability import workflow_handoff_unavailable_reason
 
         return workflow_handoff_unavailable_reason(settings, context) is None
     except Exception as exc:
@@ -2363,44 +2343,6 @@ def _request_gate_passes(capability, settings, request_context):
             extra={'reason': 'capability_check_failed', 'error_type': type(exc).__name__},
         )
         raise CapabilityResolutionError('Capability access could not be checked.') from exc
-
-
-def _allowed_ids(settings, allowed_ids):
-    narrowed = None
-    for source, values in (
-        ('settings', settings.get('chat_orchestration_enabled_capabilities')),
-        ('allowed_ids', allowed_ids),
-    ):
-        if values is None:
-            continue
-        if type(values) not in (list, tuple, set, frozenset) or any(
-            type(value) is not str or not value.strip() for value in values
-        ):
-            log_event(
-                '[ORCHESTRATION_REGISTRY] Invalid orchestration capability allowlist.',
-                level=logging.WARNING, extra={'source': source},
-            )
-            raise CapabilityResolutionError('The orchestration capability configuration is invalid.')
-        if not values:
-            continue
-        identifiers = {
-            RETIRED_CAPABILITY_ALIASES.get(value.strip(), value.strip()) for value in values
-        }
-        narrowed = identifiers if narrowed is None else narrowed & identifiers
-    return narrowed
-
-
-def capability_allowlisted(settings, capability_id, allowed_ids=None):
-    """Whether the administrator's capability allowlist admits ``capability_id``.
-
-    An empty or missing allowlist admits every capability. A malformed one admits none, the same
-    answer ``resolve_available_capabilities`` reaches by refusing to resolve.
-    """
-    try:
-        narrowed = _allowed_ids(settings if isinstance(settings, dict) else {}, allowed_ids)
-    except CapabilityResolutionError:
-        return False
-    return narrowed is None or capability_id in narrowed
 
 
 def resolve_available_capabilities(

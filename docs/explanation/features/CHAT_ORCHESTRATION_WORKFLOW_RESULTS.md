@@ -230,7 +230,8 @@ The planner's instructions, added only when the capability is offered, say:
   record id.
 
 The server checks every read in `prepare_workflow_results_arguments`, from
-`validate_dependency_plan`, before the generic per-plan limit. Each rule fails
+`validate_dependency_plan`, before the generic per-plan limit. From 1.0.295 the validator receives
+the preparer in the `WorkflowStepPreparers` its caller passes. Each rule fails
 with the code `workflow_results_invalid`:
 
 | Rule | Fails when |
