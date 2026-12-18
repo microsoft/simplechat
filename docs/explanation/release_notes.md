@@ -2,6 +2,29 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.298)**
+
+#### New Features
+
+*   **Replies Read Aloud Sentence by Sentence, With Read-Along**
+    *   A reply is read a sentence at a time: speech starts as soon as the first sentence is ready and the rest follow without gaps. Headings, list markers, link addresses, table pipes and code are cleaned up before reading.
+    *   The sentence being read is highlighted, in amber while paused. Select any sentence to jump there.
+    *   Read aloud on a reply becomes a small control while it reads: Pause or Resume, Stop, and an **HD** (green) or **SD** (amber) label. Select the label to switch quality from the current sentence.
+    *   (Ref: `speechText.ts`, `speechPlayback.ts`, `useReadAlong.ts`, `SpeechCapsule.tsx`, `MessageActions.tsx`, `ReadAloudButton.tsx`, `SPOKEN_REPLIES_READ_ALONG.md`)
+
+*   **Voice Options Beside the Microphone, in Chat and Ask AI**
+    *   A speaker beside the microphone shows whether replies are read automatically and opens **Read replies aloud**, quality (Natural or Faster), speed, and the current voice, without going to Settings.
+    *   **Settings > Spoken replies** adds **Quality**. HD uses the voice's most natural version; SD starts sooner. A voice without an HD version is read in SD and shows **SD**.
+    *   `/api/chat/tts` accepts `quality` and names the voice and quality it used in `X-TTS-Voice` and `X-TTS-Quality`; the new `ttsQuality` preference accepts `hd` or `sd`.
+    *   (Ref: `VoiceReplyControl.tsx`, `Composer.tsx`, `AssistThread.tsx`, `VoiceAudioCards.tsx`, `route_backend_tts.py`, `route_backend_users.py`, `userSettings.ts`, `listen-to-replies.md`)
+
+#### Bug Fixes
+
+*   **Replies Are Read Automatically However They Arrive**
+    *   With automatic reading on, a reply that reached the screen more than about a second and a half after it finished, such as an orchestrated answer, was not read. Automatic reading now waits up to 30 seconds for the reply and stops waiting if you open another conversation.
+    *   Audio is unlocked on your next click or key press, so a reply that finishes long after you sent the question is not held back by the browser.
+    *   (Ref: `speechPlayback.ts`, `useNotificationRuntime.ts`, `test_v2_voice_replies_logic.mjs`, `test_v2_voice_replies.py`)
+
 ### **(v1.0.295)**
 
 #### Bug Fixes
