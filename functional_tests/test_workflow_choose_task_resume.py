@@ -317,3 +317,153 @@ def test_a_run_waiting_at_deployment_resumes(monkeypatch, case):
 
     # The resumed check fingerprinted what the 1.0.277 runner saved.
     assert world.choice_inputs[-1] == saved["choice_inputs"]
+
+
+REFERENCE = {"id": "policy", "name": "Supplier policy", "document_id": "policy-doc", "scope_type": "personal"}
+
+
+class ReferenceSource:
+    """The shared reference's source read: full text the first time, the frozen snapshot after."""
+
+    def __init__(self, monkeypatch, runner):
+        self.calls = []
+        self.withdrawn = False
+        workflow_input_error = importlib.import_module("functions_workflow_definition_contract").WorkflowInputError
+
+        def load(workflow, reference, *, actor_user_id=None, snapshot=None, **kwargs):
+            self.calls.append({"reference_id": reference["id"], "had_snapshot": snapshot is not None})
+            if self.withdrawn:
+                raise workflow_input_error("The complete shared reference is not available for this run.")
+            if snapshot is not None:
+                return snapshot
+            return {
+                "reference_id": reference["id"], "name": reference["name"],
+                "source": {"document_id": REFERENCE["document_id"], "scope_type": "personal", "scope_id": OWNER},
+                "text": "Suppliers must give at least 30 days' notice.",
+            }
+
+        monkeypatch.setattr(runner, "load_workflow_reference", load)
+
+
+class StoreWrites:
+    """Counts every write and delete the runtime and result stores make, and each source fence's span."""
+
+    def __init__(self, monkeypatch, world):
+        self.container = world.container
+        self.deletes = 0
+        self.fences = []
+        if hasattr(self.container, "delete_item"):
+            original_delete = self.container.delete_item
+
+            def delete_item(*args, **kwargs):
+                self.deletes += 1
+                return original_delete(*args, **kwargs)
+
+            self.container.delete_item = delete_item
+        real_fence = world.runner.isolate_request_source_fence
+
+        def fence():
+            span = {"start": self.count(), "end": None}
+            self.fences.append(span)
+            inner = real_fence()
+
+            def restore():
+                span["end"] = self.count()
+                return inner.restore()
+
+            return SimpleNamespace(restore=restore)
+
+        monkeypatch.setattr(world.runner, "isolate_request_source_fence", fence)
+
+    def count(self):
+        return self.container.version + self.deletes
+
+
+def referenced_workflow(version):
+    if version == 3:
+        workflow = v3_workflow(with_contract=True)
+    else:
+        workflow = V2_CASES["all_of_them"]()
+    workflow["reference_inputs"] = [copy.deepcopy(REFERENCE)]
+    return workflow
+
+
+def started_world(monkeypatch, version):
+    if version == 3:
+        structured = importlib.import_module("test_workflow_structured_flow")
+        workflow, _store, container, clock = structured.create_structured_runtime(
+            referenced_workflow(3), monkeypatch,
+        )
+        world = World(monkeypatch, container=container)
+        world.clock = clock
+    else:
+        world = World(monkeypatch)
+        workflow = referenced_workflow(2)
+        world.start(workflow)
+    return world, workflow
+
+
+@pytest.mark.usefixtures("initialized_application")
+@pytest.mark.parametrize("version", [2, 3])
+def test_the_resume_check_writes_nothing(monkeypatch, version):
+    """Preparing a completed task again (inputs, frozen references, loop inputs) adds no store rows."""
+    world, workflow = started_world(monkeypatch, version)
+    source = ReferenceSource(monkeypatch, world.runner)
+    writes = StoreWrites(monkeypatch, world)
+    world.run_to_approval(workflow)
+    assert any(call["had_snapshot"] is False for call in source.calls)
+    world.approve(workflow)
+    writes.fences.clear()
+    source.calls.clear()
+
+    world.execute(workflow, "worker-2")
+
+    # The completed "choose" task is checked first, in its own source fence, before any attempt.
+    check = writes.fences[0]
+    assert check["end"] is not None
+    assert check["end"] == check["start"], "The resume check of a completed task wrote to the stores."
+    # The counter sees writes: the waiting task's own attempt, the last fence, saved its work.
+    assert len(writes.fences) >= 2 and writes.fences[-1]["end"] > writes.fences[-1]["start"], writes.fences
+    # The reference is read again only from its frozen snapshot, never loaded afresh.
+    assert source.calls and all(call["had_snapshot"] for call in source.calls), source.calls
+    assert world.store(workflow).read()["state"] not in {"paused", "waiting_approval", "waiting_recovery"}
+    assert len(world.choice_calls) == 1 and len(world.document_actions) == 1
+    # The reference is part of the checked prompt, and the check fingerprints what the first pass did.
+    assert "[Shared workflow reference data]" in world.choice_inputs[-1]["goal"]
+    assert world.choice_inputs[-1] == world.choice_inputs[0]
+
+
+@pytest.mark.usefixtures("initialized_application")
+@pytest.mark.parametrize("version", [2, 3])
+def test_a_reference_withdrawn_before_resume_stops_before_the_check(monkeypatch, version):
+    """A withdrawn reference is refused where every pass loads references, before any task runs.
+
+    This is the behaviour from before 1.0.282: a version 2 run raises the typed input refusal, a
+    version 3 run pauses at its shared references. The completed task's check is not reached.
+    """
+    world, workflow = started_world(monkeypatch, version)
+    source = ReferenceSource(monkeypatch, world.runner)
+    writes = StoreWrites(monkeypatch, world)
+    world.run_to_approval(workflow)
+    world.approve(workflow)
+    writes.fences.clear()
+    source.calls.clear()
+    choice_inputs_before = len(world.choice_inputs)
+    source.withdrawn = True
+
+    if version == 3:
+        with pytest.raises(world.execution.WorkflowSuspended):
+            world.execute(workflow, "worker-2")
+        control = world.store(workflow).read()
+        assert control["state"] == "paused" and control["gate"]["unit_id"] == "shared_references", control["gate"]
+    else:
+        error = importlib.import_module("functions_workflow_definition_contract").WorkflowInputError
+        with pytest.raises(error) as refused:
+            world.execute(workflow, "worker-2")
+        assert refused.value.public_message == "The complete shared reference is not available for this run."
+
+    # Refused once, at the top of the pass: no task was prepared or checked, nothing ran again.
+    assert len(source.calls) == 1
+    assert writes.fences == []
+    assert len(world.choice_inputs) == choice_inputs_before
+    assert len(world.choice_calls) == 1 and len(world.document_actions) == 1

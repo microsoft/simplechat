@@ -87,6 +87,21 @@ action is not run again, that the action-picking model is not called again, that
 task calls the task model, and that the resume check fingerprints the same inputs as the original
 pass. For a run waiting at deployment, these are the inputs the 1.0.277 runner saved.
 
+Two more checks cover what preparing a completed task again does, on version 2 and version 3 runs
+with a shared reference:
+
+- The resume check writes nothing. Every write and delete to the runtime and result stores is
+  counted across the check's source fence: none. The reference is read only from its frozen
+  snapshot (`freeze_reference` writes only when a reference is first frozen), and
+  `flow_runner.resolve` reads saved results without writing. The check fingerprints the same
+  inputs as the first pass, reference text included.
+- A reference withdrawn before the resume is refused where every pass loads references, before
+  any task, as before this fix: a version 2 run raises the typed `WorkflowInputError`, and a
+  version 3 run pauses at its shared references. The completed task's check is not reached.
+
+`task_stage` is set to `'runner'` at the start of every attempt and read only by that attempt's
+error handling, so the check setting it to `'input'` cannot change a later task's reported stage.
+
 | Runner | Result of the 14 cases |
 |---|---|
 | 1.0.277, unmodified | 14 failed with `UnboundLocalError` |
