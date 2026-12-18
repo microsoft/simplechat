@@ -55,6 +55,7 @@ It never reads error text. `model_limit_stop(error, settings, stopped)` adds the
 - `functional_tests/test_workflow_token_quota_message.py`: one request then a stop, resume after the reset for list and structured workflows, the run message, and an ordinary 403.
 - `functional_tests/test_v2_token_allowance_logic.mjs`: typed reading, reset time and per-connection clearing.
 - `functional_tests/test_workflow_chat_delivery_contract.py` pins the two new reasons.
+- `functional_tests/test_workflow_chat_delivery_status_route.py`: the status card names a quota or request limit from the run's error code and never shows the run's error text.
 - `functional_tests/test_document_analysis_token_quota.py`: one refused request, no later window, the quota named; an ordinary 403 is still retried.
 - `ui_tests/test_v2_token_allowance.py`: in the browser, a refused chat retry shows the formatted message and the Token allowance section, and an ordinary error adds none.
 
