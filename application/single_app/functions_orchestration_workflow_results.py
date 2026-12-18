@@ -44,14 +44,16 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     ROLE_GATHER,
     WORKFLOW_HANDLE_PATTERN,
     WORKFLOW_RESULTS_DATE_PATTERN,
     WORKFLOW_RESULTS_SELECTOR_COMPLETED_ON,
     WORKFLOW_RESULTS_SELECTORS,
     WORKFLOW_RESULTS_STATUS_FILTERS,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_result_contracts import Completeness, Coverage, ResultContractError
 from functions_orchestration_result_runtime import raise_source_service_failure, require_result_service
@@ -68,13 +70,15 @@ from functions_orchestration_schema import (
 )
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
+    clean_catalog_text,
+    refresh_workflow_planning_privacy,
+    resolve_turn_time_zone,
+)
+from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
     WORKFLOW_REASON_ROLE_REQUIRED,
     WORKFLOW_REASON_SHARED_CONVERSATION,
     WORKFLOW_RESULTS_REASON_DISABLED,
-    clean_catalog_text,
-    refresh_workflow_planning_privacy,
-    resolve_turn_time_zone,
     workflow_results_gate,
     workflow_results_ready,
     workflow_results_settings_gate,

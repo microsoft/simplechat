@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_planning_context.py
 """
 Functional test for the workflow planning context when chat orchestration may start saved workflows.
-Version: 1.0.6
+Version: 1.0.295
 Implemented in: 0.261.212
 Time zone kept with every turn from: 1.0.6
 Time zone given to every run from: 1.0.6
@@ -59,6 +59,11 @@ SHARED_CHANGES = (
     {"converted_to_collaboration_at": "2026-09-29T00:00:00+00:00"},
 )
 DIGEST_REQUEST = "Please run my WEEKLY DIGEST now."
+
+def _availability():
+    """The workflow availability checks, below the registry (from 1.0.295)."""
+    return importlib.import_module("functions_orchestration_workflow_availability")
+
 
 
 def _workflow_id(index):
@@ -160,7 +165,7 @@ def test_only_a_real_true_configures_workflow_runs(wf, value):
     configured = wf.workflow_runs_configured(settings)
     reason = wf.workflow_run_gate(settings, ["User"])
     assert configured is False
-    assert reason == wf.WORKFLOW_RUNS_REASON_DISABLED == "workflow_runs_disabled"
+    assert reason == _availability().WORKFLOW_RUNS_REASON_DISABLED == "workflow_runs_disabled"
 
 
 def test_workflow_runs_need_chat_orchestration(wf):
@@ -192,7 +197,7 @@ def test_the_two_workflow_settings_are_independent(wf):
 
 def test_workflow_runs_need_personal_workflows(wf):
     settings = {**RUN_SETTINGS, "allow_user_workflows": False}
-    settings_reason = wf.workflow_run_settings_gate(settings)
+    settings_reason = _availability().workflow_run_settings_gate(settings)
     reason = wf.workflow_run_gate(settings, ["WorkflowUser"])
     assert settings_reason == reason == "workflow_runs_disabled"
 
@@ -208,7 +213,7 @@ def test_workflow_runs_need_personal_workflows(wf):
 ])
 def test_the_capability_allowlist_is_checked_for_workflow_run_itself(wf, allowlist, admitted):
     settings = {**RUN_SETTINGS, PROPOSALS: True, "chat_orchestration_enabled_capabilities": allowlist}
-    settings_reason = wf.workflow_run_settings_gate(settings)
+    settings_reason = _availability().workflow_run_settings_gate(settings)
     reason = wf.workflow_run_gate(settings, ["User"])
     expected = None if admitted else "workflow_runs_disabled"
     assert settings_reason == reason == expected
@@ -234,7 +239,7 @@ def test_the_proposal_allowlist_entry_does_not_admit_runs_and_the_reverse(wf):
 ])
 def test_the_workflow_user_rule_is_checked_after_the_settings(wf, roles, expected):
     settings = {**RUN_SETTINGS, "require_member_of_workflow_user": True}
-    settings_reason = wf.workflow_run_settings_gate(settings)
+    settings_reason = _availability().workflow_run_settings_gate(settings)
     reason = wf.workflow_run_gate(settings, roles)
     # The settings part never looks at roles, so linking an already started run needs none.
     assert settings_reason is None
@@ -260,8 +265,8 @@ def _build(wf, calls, settings, *, conversation=None, request_text=DIGEST_REQUES
 
 def _reasons(wf, settings, context, roles=("User",)):
     request_context = {"user_roles": list(roles), "workflow_planning": context}
-    proposal_reason = wf.workflow_planning_unavailable_reason(settings, request_context)
-    run_reason = wf.workflow_run_unavailable_reason(settings, request_context)
+    proposal_reason = _availability().workflow_planning_unavailable_reason(settings, request_context)
+    run_reason = _availability().workflow_run_unavailable_reason(settings, request_context)
     return proposal_reason, run_reason
 
 
@@ -495,10 +500,10 @@ def test_run_readiness_needs_every_part_of_the_context(wf):
 
 def test_run_reasons_never_raise_and_fail_closed(wf):
     reasons = [
-        wf.workflow_run_unavailable_reason(RUN_SETTINGS, None),
-        wf.workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"]}),
-        wf.workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"], "workflow_planning": "x"}),
-        wf.workflow_run_unavailable_reason(
+        _availability().workflow_run_unavailable_reason(RUN_SETTINGS, None),
+        _availability().workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"]}),
+        _availability().workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"], "workflow_planning": "x"}),
+        _availability().workflow_run_unavailable_reason(
             {**RUN_SETTINGS, "require_member_of_workflow_user": True},
             {"user_roles": ["User"], "workflow_planning": {"conversation_private": True}},
         ),
@@ -508,7 +513,7 @@ def test_run_reasons_never_raise_and_fail_closed(wf):
         def get(self, *args):
             raise RuntimeError("broken context")
 
-    exploded = wf.workflow_run_unavailable_reason(RUN_SETTINGS, Exploding())
+    exploded = _availability().workflow_run_unavailable_reason(RUN_SETTINGS, Exploding())
     assert reasons == [
         "workflow_context_unavailable", "workflow_context_unavailable", "workflow_context_unavailable",
         "workflow_role_required",

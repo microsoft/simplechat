@@ -15,6 +15,7 @@ import logging
 from datetime import datetime, timedelta
 
 from functions_m365_workflow_binding import M365_ACTIVE_STATES
+from functions_orchestration_workflow_availability import workflow_results_configured, workflow_runs_configured
 
 
 SAVED_WORKFLOW_RUN_WAIT_KIND = 'saved_workflow_run'
@@ -97,9 +98,6 @@ def wait_configured(settings):
     settings = settings if isinstance(settings, dict) else {}
     if settings.get(WORKFLOW_RUN_WAIT_SETTING) is not True or not settings.get('allow_user_workflows'):
         return False
-    # Imported here: the workflow planning context imports the registry, which is not needed to
-    # read a definition.
-    from functions_orchestration_workflow_context import workflow_results_configured, workflow_runs_configured
     return workflow_runs_configured(settings) and workflow_results_configured(settings)
 
 

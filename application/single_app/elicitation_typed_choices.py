@@ -32,8 +32,8 @@ from functions_orchestration_registry import (
     CAPABILITY_COMPOSE,
     CAPABILITY_DOCUMENT_MERGE,
     CAPABILITY_TABULAR_MERGE,
-    CAPABILITY_WORKFLOW_PROPOSE,
 )
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_PROPOSE
 
 TYPED_CHOICE_SPEC_VERSION = 1
 

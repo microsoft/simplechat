@@ -137,6 +137,8 @@ list went to 90 links.
 76 links.
 1.0.283 split the workflow runtime from its background worker and moved three pieces below the runtime,
 plan replay and chat execution: the list went to 58 links.
+1.0.295 passed the four workflow step preparers to the plan validator as one required object, and moved
+the workflow availability checks below the capability registry: the list went to 52 links.
 
 ## Usage Instructions
 

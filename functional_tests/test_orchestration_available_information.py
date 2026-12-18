@@ -36,6 +36,7 @@ from test_orchestration_harness_execution import harness, initialized_applicatio
 from test_orchestration_deliverables import _claim_retry
 from test_orchestration_reason_render_pipeline import download_outputs, narrative_io  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, input_binding, render_step
+from test_support.workflow_step_preparers import workflow_step_preparers
 from test_tabular_relational_calculations import join_spec
 from test_task_completeness_engine import Model, steps
 
@@ -736,6 +737,7 @@ def test_an_earlier_answer_alias_cannot_fulfill_unrelated_current_work_with_the_
          "final_response": binding(alias="earlier")},
         "conversation-1", "owner", settings=case.settings, contract_version=2,
         available_capability_ids=["compose"], existing_results={"earlier": earlier},
+        workflow_step_preparers=workflow_step_preparers(),
     )
     case.fixture.runs["run-1"]["plan"] = deepcopy(case.plan)
     result = execute(runtime, case, get_adapter=lambda capability: partial_producer(runtime))

@@ -74,6 +74,7 @@ from functions_orchestration_schema import (
 )
 from functions_orchestration_workflow_context import workflow_planning_configured, workflow_planning_option
 from functions_orchestration_workflow_run_wait import with_headless_capability_ids
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 TURN_CONTEXT_FIELDS = (
     'conversation_id', 'turn_id', 'user_message', 'user_message_id',
@@ -506,6 +507,7 @@ def validate_edited_plan(
             agent_names=[item['name'] for item in agents], actions=actions,
             contract_version=contract_version, existing_results=existing_results,
             composition_profiles=composition_profiles, export_catalog=admitted_catalog,
+            workflow_step_preparers=build_workflow_step_preparers(),
             **workflow_planning_option(workflow_planning),
         )
         validate_plan_document_source_kinds(checked, {

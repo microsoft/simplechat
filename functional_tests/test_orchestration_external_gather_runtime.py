@@ -16,6 +16,7 @@ import pytest
 
 from test_orchestration_dependency_runtime import binding, compose, runtime, source_input
 from test_orchestration_external_sources import ExternalSourceWorld
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def test_external_discovery_requires_all_server_callbacks_not_boolean_flags(runtime):
@@ -81,6 +82,7 @@ def test_external_acquisition_guards_are_ephemeral_and_preserve_checkpoint_finge
     plan = runtime.schema.normalize_plan(
         {'steps': [compose()]}, 'conversation-1', 'owner', settings={}, contract_version=2,
         available_capability_ids=['compose'],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     state_before = runtime.checkpoints.context_state(context)
     binding_before = runtime.checkpoints.context_binding(context, plan, {})
@@ -107,7 +109,7 @@ def test_external_runtime_bindings_do_not_change_saved_step_fingerprints(runtime
     plan = runtime.schema.normalize_plan({
         'steps': [{'step_id': 'gather', 'capability_id': 'web_search', 'arguments': {'query': 'approved query'}}],
     }, 'conversation-1', 'owner', settings=settings, contract_version=2,
-        available_capability_ids=['web_search'])
+        available_capability_ids=['web_search'], workflow_step_preparers=workflow_step_preparers())
     context_binding = runtime.checkpoints.context_binding(case.context, plan, settings)
     current_fingerprint = runtime.checkpoints.step_input_fingerprint(
         plan['steps'][0], case.context, context_binding, settings=settings,
@@ -134,7 +136,7 @@ def test_missing_external_acquisition_guard_blocks_execution_before_any_adapter(
         'run_id': 'run-1', 'plan_id': 'plan-1', 'turn_id': 'turn-1',
         'steps': [{'step_id': 'gather', 'capability_id': 'web_search', 'arguments': {'query': 'approved query'}}],
     }, 'conversation-1', 'owner', settings=settings, contract_version=2,
-        available_capability_ids=['web_search'])
+        available_capability_ids=['web_search'], workflow_step_preparers=workflow_step_preparers())
     case.context.external_source_admission = lambda **kwargs: None
     case.context.external_source_preflight = lambda **kwargs: None
     case.context.capture_external_source_configuration = lambda *args, **kwargs: None
@@ -169,7 +171,7 @@ def test_external_gather_retains_full_content_and_composed_lineage_after_restart
             ],
             'final_response': binding('draft'),
         }, 'conversation-1', 'owner', settings=settings, contract_version=2,
-            available_capability_ids=['web_search', 'compose'])
+            available_capability_ids=['web_search', 'compose'], workflow_step_preparers=workflow_step_preparers())
         world.fixture.runs['run-1'] = deepcopy(case.fixture.runs['run-1'])
         world.fixture.runs['run-1']['plan'] = deepcopy(plan)
         provider = world.provider()

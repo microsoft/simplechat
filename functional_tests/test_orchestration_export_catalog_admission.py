@@ -1,7 +1,7 @@
 # test_orchestration_export_catalog_admission.py
 """Functional tests for server-admitted export format/profile subsets.
 
-Version: 0.261.139
+Version: 1.0.295
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Real registry, compiler, planner, leases, checkpoints and rendering services are used.
@@ -18,6 +18,7 @@ import pytest
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input
 from test_orchestration_render_waiting_runtime import lifecycle, production_modules, render_runtime
 from test_support.app_stubs import stubbed_config
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def _catalog(*pairs):
@@ -55,6 +56,7 @@ def _normalize(runtime, raw, catalog=None):
         raw, 'conversation-1', 'owner', settings={'chat_orchestration_max_steps': 8},
         contract_version=2, available_capability_ids=['compose', 'render_file'],
         export_catalog=catalog,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -203,6 +205,7 @@ def test_compiler_preserves_required_files_named_bindings_and_final_response(run
     plan = _normalize(runtime, raw, catalog)
     checked = runtime.schema.validate_plan(
         plan, available_capability_ids=['compose', 'render_file'], contract_version=2, export_catalog=catalog,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert [step['step_id'] for step in checked['steps']] == ['draft', 'file']
     assert checked['steps'][1]['depends_on'] == ['draft']
@@ -314,8 +317,10 @@ def test_saved_contract_cannot_be_reinterpreted_by_an_editor_keyword(runtime, op
     plan = _normalize(runtime, _raw_plan())
     original = deepcopy(plan)
     arguments = (plan, {}) if operation == 'apply_plan_edits' else (plan,)
+    # Only the validator takes the workflow step preparers (from 1.0.295).
+    preparers = {} if operation == 'apply_plan_edits' else {'workflow_step_preparers': workflow_step_preparers()}
     with pytest.raises(runtime.schema.PlanValidationError):
-        getattr(runtime.schema, operation)(*arguments, contract_version=version, export_catalog=[])
+        getattr(runtime.schema, operation)(*arguments, contract_version=version, export_catalog=[], **preparers)
     assert plan == original
 
 

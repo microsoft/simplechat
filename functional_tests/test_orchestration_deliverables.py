@@ -42,6 +42,7 @@ import pytest
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, decoded_frames, input_binding, render_step
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 IMAGE_SETTINGS = {
@@ -212,6 +213,7 @@ def _normalize(harness, raw, *, availability=None, image_selected=False, availab
         "conversation-1", "owner", settings=harness.settings, contract_version=2,
         available_capability_ids=available, deliverable_availability=availability,
         image_selected=image_selected, composition_profiles=harness.service_bindings.composition_profiles(),
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -303,7 +305,7 @@ def test_a_plan_without_deliverables_gets_the_implicit_answer(harness):
     }]
     assert "delivers" not in plan["steps"][0]
     # Revalidating a saved plan derives the same implicit deliverable again.
-    again = harness.schema.validate_plan(plan, settings=harness.settings, available_capability_ids=AVAILABLE)
+    again = harness.schema.validate_plan(plan, settings=harness.settings, available_capability_ids=AVAILABLE, workflow_step_preparers=workflow_step_preparers())
     assert again["deliverables"] == plan["deliverables"]
 
 
@@ -626,6 +628,7 @@ def test_null_final_response_is_canonical_absence_for_file_only_work(harness):
     revalidated = harness.schema.validate_plan(
         {**plan, "final_response": None}, settings=harness.settings,
         available_capability_ids=AVAILABLE,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert "final_response" not in revalidated
     assert raw == original

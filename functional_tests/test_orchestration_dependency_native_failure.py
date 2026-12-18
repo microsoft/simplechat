@@ -11,6 +11,7 @@ import json
 import pytest
 
 from test_orchestration_internal_analysis import internal
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def test_all_failed_native_compare_survives_runtime_handoff_without_consumable_results(internal):
@@ -29,7 +30,7 @@ def test_all_failed_native_compare_survives_runtime_handoff_without_consumable_r
             },
         }],
     }, 'conversation-1', 'owner', settings=settings, contract_version=2,
-        available_capability_ids=['document_compare'])
+        available_capability_ids=['document_compare'], workflow_step_preparers=workflow_step_preparers())
     internal.fixture.runs['run-1']['plan'] = plan
     context = RunContext(
         run_id='run-1', plan_id=plan['plan_id'], conversation_id='conversation-1', user_id='owner',

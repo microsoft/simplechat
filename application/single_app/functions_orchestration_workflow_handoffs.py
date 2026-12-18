@@ -35,7 +35,7 @@ from datetime import datetime, timedelta, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_mixed_source_orchestration import MixedSourceCancellationError
-from functions_orchestration_registry import CAPABILITY_WORKFLOW_HANDOFF
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_HANDOFF
 from functions_orchestration_result_contracts import Completeness, Coverage, ResultContractError, canonical_digest
 from functions_orchestration_result_runtime import raise_source_service_failure, require_result_service
 from functions_orchestration_results import NamedOutput, ResultUnavailableError
@@ -56,8 +56,8 @@ from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     WORKFLOW_DEFAULT_TIME_ZONE,
     clean_catalog_text,
-    workflow_handoff_ready,
 )
+from functions_orchestration_workflow_availability import workflow_handoff_ready
 from functions_workflow_chat_delivery import normalize_model_selection
 
 
@@ -280,8 +280,10 @@ def _chat_capacity(settings):
     each read the administrator's per-step limit and of which a plan may hold its per-plan limit.
     """
     from functions_orchestration_registry import (
-        CAPABILITY_REGISTRY, CapabilityResolutionError, get_capability_document_limit,
+        CAPABILITY_REGISTRY,
+        get_capability_document_limit,
     )
+    from functions_orchestration_capability_allowlist import CapabilityResolutionError
     from functions_orchestration_schema import effective_plan_step_limit
 
     analyze = next(item for item in CAPABILITY_REGISTRY if item['id'] == 'document_analyze')

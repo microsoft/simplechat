@@ -65,10 +65,6 @@ from functions_orchestration_registry import (
     CAPABILITY_RENDER_FILE,
     CAPABILITY_TABULAR_INSPECT,
     CAPABILITY_TABULAR_MERGE,
-    CAPABILITY_WORKFLOW_HANDOFF,
-    CAPABILITY_WORKFLOW_PROPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     MAX_GENERATED_IMAGES_PER_PLAN,
     ROLE_GATHER,
     TABULAR_COLUMN_MAPPING_PROFILE,
@@ -76,10 +72,16 @@ from functions_orchestration_registry import (
     VISUAL_DIAGRAM,
     VISUAL_IMAGE_PROPOSAL,
     VISUAL_KINDS,
+    resolve_admitted_export_catalog,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
     WORKFLOW_PROPOSALS_SETTING,
     WORKFLOW_RESULTS_SETTING,
     WORKFLOW_RUNS_SETTING,
-    resolve_admitted_export_catalog,
 )
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, InputBinding, ResultContractError, output_name,
