@@ -44,12 +44,22 @@ the Access & Roles page lists it with the other role requirements.
   Microsoft 365 routes answer it with 403. This covers connecting in Profile, saving sharing
   preferences, saving a personal or group Microsoft 365 action, and saving a workflow that
   reads Microsoft 365.
-- `functions_m365_connections.get_m365_access_token()` checks the role before it issues any
-  delegated token in a request. Legacy Microsoft Graph operations outside the four sources stop
-  there too. So does a workflow the caller runs in a request (Run now, a chat-triggered
-  workflow, orchestration running a saved workflow), even when its Run as binding was approved
-  earlier. The caller's roles are the ones checked, because they are the only roles
-  SimpleChat has: the sign-in token carries them, and an owner's roles are not stored.
+- Every workflow run a person starts is checked against that person's own roles before
+  anything is queued or run: Run now (durable or not, personal or group), resuming failed
+  items, durable decisions and resume, and a saved workflow started from chat orchestration.
+  The check,
+  `functions_m365_runtime.require_m365_workflow_admission()`, resolves the workflow's typed
+  Microsoft 365 manifest (`workflow_m365_manifests`) only for a person the requirement leaves
+  out, and refuses with `m365_role_required` when the workflow uses Microsoft 365 (403 from the
+  routes, a "not started" reason in chat). A workflow whose Microsoft 365
+  use can't be resolved is refused too. A workflow that doesn't use Microsoft 365 is not
+  affected. The check sits at the start because a queued, durable or group run later executes
+  without the person who started it.
+- `functions_m365_connections.get_m365_access_token()` also checks the role before it issues any
+  delegated token in a request, as a second line. Legacy Microsoft Graph operations outside the
+  four sources stop there too. The caller's roles are the ones checked, because they are the
+  only roles SimpleChat has: the sign-in token carries them, and an owner's roles are not
+  stored.
 - The workflow runner and pending delivery push a synthetic request for background work, with
   a session user assembled for the run (roles `['User']`). They call
   `mark_m365_request_without_caller()`, so the requirement is not judged from those assembled
@@ -62,9 +72,10 @@ the Access & Roles page lists it with the other role requirements.
 - **Run as approvals already given.** Turning the requirement on doesn't revoke them. A
   scheduled workflow, and a pending delivery, runs under the binding or approval its owner gave
   while signed in, with no caller to check, so it keeps the organization's policy. Those
-  scheduled runs continue until the binding is revoked. The same holds for a group workflow a
-  member runs: it runs as its owner, under the owner's binding. A new binding can't be made
-  without the role, because connecting a workflow's sources is refused.
+  scheduled runs continue until the binding is revoked. A new binding can't be made without
+  the role, because connecting a workflow's sources is refused. A group member without the role
+  can't start a group workflow that uses Microsoft 365, but its schedule, which runs under the
+  owner's binding, continues.
 - **Admin Settings > Enterprise Connections.** The administrator pane reads the organization's
   policy directly, so an administrator without the role still sees and edits every source.
 - **Reading history.** Approvals, audit records and conversations that already used
@@ -76,6 +87,9 @@ the Access & Roles page lists it with the other role requirements.
   `has_m365_user_app_role`, `is_m365_enabled_for_user`
 - `application/single_app/functions_m365_enterprise.py`: `m365_caller_has_access`,
   `M365AccessNotGranted`, the per-caller `get_m365_source_policy`
+- `application/single_app/functions_m365_runtime.py`: `require_m365_workflow_admission`
+- `application/single_app/route_backend_workflows.py` (`_m365_admission_refusal`) and
+  `functions_orchestration_workflow_runs.py`: the run starts that call it
 - `application/single_app/functions_m365_connections.py`: the token gate in
   `get_m365_access_token`, ahead of the workflow branch
 - `application/single_app/functions_workflow_runner.py` (`_ensure_execution_context`) and
@@ -110,9 +124,17 @@ to everyone again, turn the requirement off; the role assignments can stay.
   - the empty policy and the `m365_role_required` refusal for a caller without the role
   - the organization's policy for a holder and for work outside a request
   - the token gate's position in `get_m365_access_token`
+  - the run check: a holder is admitted without resolving the manifest; a caller without the
+    role is refused for a workflow that uses Microsoft 365 (or whose use can't be resolved),
+    and admitted for one that doesn't
+  - a group member without the role refused by the route helper with their own roles
+  - every run start checks before it queues or runs (durable Run now included); scheduled and
+    worker-continued runs don't
   - the 403 and the Profile messages
   - that the setting is registered, saved, shown and defined for the app registration
 - `functional_tests/test_admin_app_role_settings_consistency.py`: the admin copy, and the role
   in the app registration manifest.
+- `functional_tests/test_orchestration_workflow_run_adapter.py`: a chat-started run is refused
+  before anything is queued, with the caller's own roles.
 
 A user whose role changes keeps their current token until they sign in again.

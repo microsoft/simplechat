@@ -19873,7 +19873,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "SDK request point mappings supply current actor/scope fields; conditional writes build plain projections. No point wrapper reaches a strict domain envelope.",
@@ -19895,7 +19895,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Conversation point mappings are field-read to enforce current ownership or participation access; no exact-dictionary document contract is entered.",
@@ -19922,7 +19922,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Step request point mappings supply saved state fields and ETags for conditional status projections; nested result values remain plain JSON.",
@@ -19949,7 +19949,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "response-unused",
       "contract": "Wait-record create/replace responses are unused; conflicts and storage failures remain visible.",
@@ -19975,7 +19975,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "response-unused",
       "contract": "Cancellation field-reads plain query rows, conditionally updates the continuation's own status and discards SDK point write responses.",
@@ -20000,7 +20000,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Completion point mappings supply current identity/status/ETag fields for conditional writes. SDK mapping mutation is supported and no strict result sink consumes the whole record.",
@@ -20022,7 +20022,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "The active-request existence check consumes plain query rows, not point response wrappers.",
@@ -20043,7 +20043,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "History authorization receives conversation SDK point mappings and consumes identity fields; no exact-dictionary document sink is introduced.",
@@ -20064,7 +20064,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "History reader returns plain query rows to field-projection consumers; these are not SDK point wrappers.",
@@ -20085,7 +20085,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Execution request SDK mappings supply actor/conversation/run fields; exact owned plan reauthorization produces plain provenance strings rather than trusting browser or tool identifiers.",
@@ -20106,7 +20106,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "The request SDK mapping is field-read and reauthorized against current actor, conversation, selected capability and owned plan before token/transport work. Reviewed in 1.0.293: the only change marks a synthetic delivery request as having no signed-in caller (M365User role check) before the same read; the SDK mapping is consumed as before.",
@@ -20138,7 +20138,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Point execution mappings supply current request identity fields; SDK responses retain ETags for conditional state changes and are not strict result envelopes.",
@@ -20161,7 +20161,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "response-unused",
       "contract": "Context-initialization conditional write responses are unused; failures are not hidden.",
@@ -20181,7 +20181,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "normalized-strict",
       "contract": "The exact personal/group partition point response is normalized before metadata projection and alert/editor contracts. Only an authoritative scoped 404 or stored deletion tombstone produces m365_workflow_missing; authorization, invalid responses and transient storage failures propagate. Real SDK tests preserve the existing plain editor projection.",
@@ -20202,7 +20202,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Pending-request SDK point mappings supply current status and bound identity fields before owned context restoration.",
@@ -20224,7 +20224,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Authentication wait SDK point mappings supply prior conditional request state, not credential or domain result envelopes; persisted records are plain projections.",
@@ -20246,7 +20246,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Pending request SDK mappings are field-read and projected for durable wait state; nested result payloads remain plain JSON and conditional writes retain the prior ETag.",
@@ -20268,7 +20268,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "593e62f5a748b9eb74ab3377ead3b7ba07df03653c1ca56a31ba138d570fbef6"
+        "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
       "contract": "Approval decisions field-read the saved request SDK mapping and revalidate identity, current workflow state and existing grants before permitting execution.",
@@ -23177,7 +23177,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a7927ec87c5bd00597a847e7801d48b04900eb597e10669db959dd453b999191"
+        "module_sha256": "e665ae9906f6119c0195c66f3005108bba462e9bea0c187dce5ce57aea2be5eb"
       },
       "classification": "sdk-compatible",
       "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -23205,7 +23205,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a7927ec87c5bd00597a847e7801d48b04900eb597e10669db959dd453b999191"
+        "module_sha256": "e665ae9906f6119c0195c66f3005108bba462e9bea0c187dce5ce57aea2be5eb"
       },
       "classification": "sdk-compatible",
       "contract": "_write_plan_wait: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -34790,7 +34790,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "42f408c3f9916b468eae990e82a9da2727549cc3ad891de496a1bf857b2bd9b2"
+        "module_sha256": "6f34843a45d05c481e88a9378b55213f77f79b242b737777ef307d21bb3c129e"
       },
       "classification": "sdk-compatible",
       "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
@@ -34811,7 +34811,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "42f408c3f9916b468eae990e82a9da2727549cc3ad891de496a1bf857b2bd9b2"
+        "module_sha256": "6f34843a45d05c481e88a9378b55213f77f79b242b737777ef307d21bb3c129e"
       },
       "classification": "sdk-compatible",
       "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",

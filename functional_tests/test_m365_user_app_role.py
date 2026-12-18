@@ -9,6 +9,8 @@ This test ensures that Microsoft 365 can be narrowed to holders of the M365User 
 the per-user check follows the setting and the role, a signed-in caller without the role
 gets an empty source policy and a refusal that names the role, background work outside a
 request keeps the organization's policy, every delegated token for a caller passes the gate,
+every run a person starts, queues, resumes or continues is checked against that person's own
+roles before anything is queued (durable and group runs included), scheduled runs are not,
 Profile tells such a caller why there is nothing to connect, and the setting is registered,
 saved and shown in Admin Settings with the role defined for the app registration.
 
@@ -234,6 +236,142 @@ def test_synthetic_background_requests_are_marked():
     assert "mark_m365_request_without_caller()" in body
 
 
+RUNTIME_MODULE = APP / "functions_m365_runtime.py"
+WORKFLOW_ROUTES_MODULE = APP / "route_backend_workflows.py"
+MANIFEST = [{"id": "m365-mail", "type": "m365_email", "enabled_functions": ["search_mail"]}]
+
+
+def _lift(path, names, namespace):
+    """Run the named top-level functions of a module in ``namespace`` without importing the module."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    assert {node.name for node in nodes} == set(names)
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), namespace)
+    return namespace
+
+
+def _admission(manifests, resolved=None):
+    """The real require_m365_workflow_admission over the workflow's typed Microsoft 365 manifest."""
+    from functions_m365_context import M365PolicyError
+
+    def workflow_m365_manifests(workflow):
+        resolved.append(workflow["id"]) if resolved is not None else None
+        if isinstance(manifests, Exception):
+            raise manifests
+        return manifests, dict(workflow)
+
+    namespace = _lift(RUNTIME_MODULE, ["require_m365_workflow_admission"], {
+        "M365PolicyError": M365PolicyError,
+        "workflow_m365_manifests": workflow_m365_manifests,
+        "load_current_workflow": lambda workflow: dict(workflow),
+    })
+    return namespace["require_m365_workflow_admission"]
+
+
+def test_admission_refuses_a_caller_without_the_role_only_for_workflows_that_use_m365():
+    """The run check reads the typed manifest only for a caller the requirement leaves out."""
+    try:
+        enterprise = _enterprise_module({SETTING: True})
+        from functions_m365_context import M365PolicyError
+
+        workflow = {"id": "wf-1", "user_id": "owner"}
+        resolved = []
+        assert _admission(MANIFEST, resolved)(workflow, ["User", ROLE]) is None
+        assert resolved == [], "A holder's run should not resolve the manifest"
+
+        try:
+            _admission(MANIFEST, resolved)(workflow, ["User"])
+            raise AssertionError("A caller without the role started a workflow that reads Microsoft 365")
+        except enterprise.M365AccessNotGranted as refusal:
+            assert refusal.code == "m365_role_required"
+        assert resolved == ["wf-1"]
+
+        assert _admission([])(workflow, ["User"]) is None, "A workflow without Microsoft 365 is not gated"
+        try:
+            _admission(M365PolicyError("m365_agent_unavailable", "gone"))(workflow, ["User"])
+            raise AssertionError("A workflow whose Microsoft 365 use is unknown was let through")
+        except enterprise.M365AccessNotGranted:
+            pass
+        assert _admission(MANIFEST)(workflow, ["User"], settings={SETTING: False}) is None
+    finally:
+        _cleanup()
+
+
+def test_run_routes_refuse_a_group_member_without_the_role_with_their_own_roles():
+    """The route helper checks the signed-in person, not the owner a group run later executes as."""
+    try:
+        _enterprise_module({SETTING: True})
+        from functions_m365_context import M365PolicyError
+
+        class RuntimeUnavailable(Exception):
+            pass
+
+        app = Flask(__name__)
+        app.secret_key = "test-only"
+        from flask import jsonify
+
+        namespace = _lift(WORKFLOW_ROUTES_MODULE, ["_m365_admission_refusal"], {
+            "require_m365_workflow_admission": _admission(MANIFEST),
+            "M365PolicyError": M365PolicyError, "AzureError": RuntimeError, "RuntimeUnavailable": RuntimeUnavailable,
+            "jsonify": jsonify, "session": session, "log_event": lambda *args, **kwargs: None, "logging": __import__("logging"),
+        })
+        refusal_for = namespace["_m365_admission_refusal"]
+        group_workflow = {"id": "wf-group", "user_id": "group-owner", "group_id": "group-1"}
+
+        with app.test_request_context("/api/group/workflows/wf-group/run", method="POST"):
+            session["user"] = {"oid": "member", "roles": ["User"]}
+            response, status = refusal_for(group_workflow)
+            assert status == 403
+            assert response.get_json() == {
+                "error": "Your administrator has not given you access to Microsoft 365.",
+                "code": "m365_role_required",
+            }
+
+        with app.test_request_context("/api/group/workflows/wf-group/run", method="POST"):
+            session["user"] = {"oid": "member", "roles": ["User", ROLE]}
+            assert refusal_for(group_workflow) is None
+    finally:
+        _cleanup()
+
+
+def _body(source, name):
+    tree = ast.parse(source)
+    node = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == name
+    )
+    return ast.unparse(node)
+
+
+def test_every_person_started_run_is_checked_before_it_is_queued_or_run():
+    """Run now (durable or not), resume, durable decisions and chat-started runs check first."""
+    routes = WORKFLOW_ROUTES_MODULE.read_text(encoding="utf-8")
+    for name, later in (
+        ("run_user_workflow", ("_queue_workflow_response(", "run_personal_workflow(")),
+        ("run_group_workflow_route", ("_queue_workflow_response(", "run_group_workflow(")),
+        ("resume_failed_user_workflow_items", ("acquire_distributed_task_lock(", "run_personal_workflow(")),
+        ("resume_failed_group_workflow_items", ("acquire_distributed_task_lock(", "run_group_workflow(")),
+        ("_workflow_runtime_response", ("decide_workflow_runtime(",)),
+    ):
+        body = _body(routes, name)
+        gate = body.index("_m365_admission_refusal(workflow)")
+        for call in later:
+            assert gate < body.index(call), f"{name} reaches {call} before the M365User check"
+
+    chat = _body((APP / "functions_orchestration_workflow_runs.py").read_text(encoding="utf-8"), "_start")
+    assert chat.index("_require_m365_admission(workflow, getattr(context, 'user_roles', None), settings)") < (
+        chat.index("_queue_workflow_run(")
+    )
+
+
+def test_scheduled_runs_are_not_checked_for_a_person():
+    """A scheduled or worker-continued run has no signed-in person; its binding governs it."""
+    for module in ("background_tasks.py", "functions_workflow_runtime_worker.py", "functions_workflow_runner.py"):
+        source = (APP / module).read_text(encoding="utf-8")
+        assert "require_m365_workflow_admission" not in source, f"{module} checks a person it does not have"
+        assert "_m365_admission_refusal" not in source
+
+
 def test_routes_answer_forbidden_and_tell_profile_why():
     """The refusal is a 403, and Profile is told when the role is why there are no sources."""
     routes = ROUTES_MODULE.read_text(encoding="utf-8")
@@ -292,6 +430,10 @@ if __name__ == "__main__":
         test_every_delegated_token_for_a_caller_passes_the_gate,
         test_workflow_token_follows_the_caller_and_spares_background_runs,
         test_synthetic_background_requests_are_marked,
+        test_admission_refuses_a_caller_without_the_role_only_for_workflows_that_use_m365,
+        test_run_routes_refuse_a_group_member_without_the_role_with_their_own_roles,
+        test_every_person_started_run_is_checked_before_it_is_queued_or_run,
+        test_scheduled_runs_are_not_checked_for_a_person,
         test_routes_answer_forbidden_and_tell_profile_why,
         test_setting_is_registered_saved_and_shown,
     )

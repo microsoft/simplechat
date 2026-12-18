@@ -9,10 +9,10 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Choose Who Can Use Microsoft 365**
     *   Admins can now turn Microsoft 365 sources on and still choose who uses them. **Require M365User App Role**, under Enterprise Connections > Microsoft 365 in Admin Settings, narrows Microsoft 365 to holders of the `M365User` app role. You can roll it out to part of a deployment by assigning the role to an Entra group.
     *   People without the role see no Microsoft 365 sources in Profile, chat, agents, orchestration or workflows. They also can't connect an account or save a Microsoft 365 action, and SimpleChat issues no Microsoft 365 sign-in token for them. Profile tells them that their administrator hasn't given them access.
-    *   People without the role also can't run a workflow that reads Microsoft 365 themselves, from Run now, chat or orchestration.
+    *   People without the role also can't start a workflow that uses Microsoft 365: Run now, resuming it or starting it from chat. This includes durable and group workflows.
     *   Turning the requirement on doesn't revoke Run as approvals already given. Those owners' scheduled workflows keep running until the approval is revoked. The Enterprise Connections pane still shows every source to administrators.
     *   New deployments get the role from the app registration manifest. For an existing deployment, add `M365User` to the app registration's roles before turning the requirement on.
-    *   (Ref: `functions_m365_enterprise.py`, `functions_m365_connections.py`, `functions_workflow_runner.py`, `functions_m365_runtime.py`, `functions_settings.py`, `admin_app_roles.py`, `appRegistrationRoles.json`, `test_m365_user_app_role.py`, `M365_USER_APP_ROLE.md`)
+    *   (Ref: `functions_m365_enterprise.py`, `functions_m365_connections.py`, `functions_workflow_runner.py`, `functions_m365_runtime.py`, `route_backend_workflows.py`, `functions_orchestration_workflow_runs.py`, `functions_settings.py`, `admin_app_roles.py`, `appRegistrationRoles.json`, `test_m365_user_app_role.py`, `M365_USER_APP_ROLE.md`)
 
 ### **(v1.0.291)**
 

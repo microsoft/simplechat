@@ -208,6 +208,8 @@ def test_real_run_resume_handlers_preserve_status_and_exclude_diagnostics(scope,
         "update_group_workflow_runtime_fields": lambda group, workflow_id, changes: {**workflow, **changes},
         "workflow_result_runtime_status": workflow_result_runtime_status,
         "workflow_result_is_waiting": workflow_result_is_waiting,
+        # The M365User run check (1.0.294) admits this caller; it is tested in test_m365_user_app_role.py.
+        "_m365_admission_refusal": lambda workflow: None,
     }
     exec(compile(ast.Module(body=[handler], type_ignores=[]), str(APP / "route_backend_workflows.py"), "exec"), route_namespace)
     app = Flask(__name__)
