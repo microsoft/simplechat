@@ -29,11 +29,16 @@ adds one read-only API, no setting, no stored data and no package.
 | Decision | **Took Yes** / **Took No**, or **Yes for 2 · No for 7** | `decision.choice` of each pass |
 | Skip ahead | **Skipped ahead**, or **Went on without skipping** | `decision.target` of each pass |
 | Running | **Running**, or **On item 3 of 9** for a For each | execution state and the runtime's `loop_progress` |
-| Waiting | **Waiting for your approval**, or the recovery, pause or output wait | execution state and the runtime's `gate` |
+| Waiting | **Waiting for your approval**, or the recovery, pause or output wait | the runtime's `gate`, else the step's own state (`gate_kind`) |
 | Points to confirm | **Delivered with points to confirm** | `task_completeness.delivered_with_gaps` (1.0.287) |
 | Skipped | **Skipped: the decision took the other path**, **Skipped by a Skip ahead**, and so on | `reason_code` |
-| Stopped | **Stopped here**, with the step's error | the safe failure summary |
+| Stopped | **Stopped here**, with the step's error | the safe failure summary; a step that ended `invalid`, `incomplete` or `cancelled` without a message says which |
+| Not recognized | **Status not recognized** | a state the view does not name (never shown as running) |
 | Not reached | **Not reached** (**Not reached yet** while the run goes on) | no record for the step |
+
+Every state the runtime contract defines (`ALL_STATES` in `functions_workflow_runtime_contract.py`) is
+named in `STEP_STATE_BY_RAW`, with the task-item word `succeeded`. A test fails when the contract gains a
+state the view does not name.
 
 Start says when the run started; Finish says when it finished, or that it was not reached. The headline
 names what the run is doing or where it stopped, for example **Waiting for your approval** at a step,
@@ -43,7 +48,8 @@ names what the run is doing or where it stopped, for example **Waiting for your 
 
 The version that ran. A structured run is drawn from its frozen snapshot (`run_definition()`), so a step
 added or removed since does not change it. A plain run is drawn from its task items, in the order they
-ran, by task id. When the workflow's revision differs from the run's, the view says **The workflow has
+ran, by task id, followed in list order by the workflow's tasks it never reached, so a run that stopped
+at its second task draws the rest as not reached. When the workflow's revision differs from the run's, the view says **The workflow has
 changed since this run. It is drawn as it was when it ran.**
 
 ### API
@@ -68,12 +74,22 @@ run's other routes, and are sent with `Cache-Control: no-store, private`.
 }
 ```
 
-- A structured run is read through `workflow_execution_history`, page by page, so every execution
-  record passes the same lineage checks as the run's execution list. The frozen snapshot is read only
-  after `_assert_workflow_flow_reader_scope` confirms the run belongs to the reader, as for the run's
-  Flow. Only each task's id, type, name, order and result contract are returned, never instructions.
+- A structured run is read through `workflow_execution_summary_entries`: one control read, one snapshot
+  read, one journal query (`journal_rows`) and one lineage authorization for the whole read. Every
+  execution record passes `authorize_execution_payload`, the same proof the run's execution list
+  applies, from the row the query returned. The frozen snapshot is read only after
+  `_assert_workflow_flow_reader_scope` confirms the run belongs to the reader, as for the run's Flow.
+- A record is proven once per version for each reader: journal records are replaced only with their
+  ETag matched, so a changed record is proven again. Proofs are kept in the worker for 10 minutes, at
+  most 50,000. A read whose proofs checked a publication for the reader keeps none, because that access
+  can change while the record does not.
+- A structured run's response carries a `marker` (the run's status and the runtime control row's
+  version, which every journal commit advances). Sent back as `?since=`, an unchanged run is answered
+  `{"run": ..., "unchanged": true, "marker": ...}` from the control row alone. Only each task's id, type, name, order and result contract are returned, never instructions.
 - A plain run is read from its task items through `sanitize_workflow_analysis_history`, as the run's
   item list is.
+- The runtime projection is read first on every request, so a run waiting on a publication checks the
+  reader's access to it even when the run is unchanged.
 - At most 5,000 executions are summed; past that `partial` is true and the view says so. Each step lists
   at most 20 of its executions for **Technical details**.
 - A step with no record has no row: the view shows it as not reached.
@@ -82,9 +98,25 @@ run's other routes, and are sent with `Cache-Control: no-store, private`.
 
 ### Live runs
 
-While the run is going, the view reads `/steps` again every 2.5 seconds, and not while the page is
-hidden, like the run list. A change in the run list's statuses, or an approval or resume in the run's
-controls, reads it again at once.
+While the run is going, the view reads `/steps` again 2.5 seconds after each read settles, or 30
+seconds while the run waits on a person (an approval, a sign-in, a pause), sending its marker so an
+unchanged run costs one control read. A read that takes longer than that is never cancelled by the next.
+A hidden page is not read; it is read again as soon as it is shown or focused. A change in the run
+list's statuses, or an approval or resume in the run's controls, reads it again at once.
+
+#### Cost of a read
+
+A run of a 100-item For each with five steps in its body (503 executions), counted on the closed
+fixture's Cosmos double:
+
+| Read | Point reads | Queries |
+| --- | --- | --- |
+| Before (1.0.299 first draft): every read | 15,392 | 6 |
+| First read | 9,827 | 1 |
+| A run that changed, records already proven | 6 | 1 |
+| An unchanged run (`since` = marker) | 3 | 0 |
+
+The first read's point reads are the lineage proofs of the records' results and inputs.
 
 ### Files
 
@@ -119,11 +151,13 @@ Picking the run again in **Recent runs** checks access again.
 
 - `functional_tests/test_workflow_run_steps.py` runs a real structured workflow through the runner (both
   decision paths, and a run stopped midway) and sums its journal through the run history's own reader;
-  it also covers loops, waits, failures, skip reasons, points to confirm, a plain run, the 5,000 bound and
-  the route decorators. It runs `test_workflow_run_steps_logic.mjs`.
+  it also covers loops, waits, failures, skip reasons, points to confirm, a plain run and its tasks not
+  reached, every runtime state, the 5,000 bound, the marker, proofs kept per record version and reader
+  (and none after a publication check), the reads of a poll on a five-step For each, and the route
+  decorators. It runs `test_workflow_run_steps_logic.mjs`.
 - `functional_tests/test_workflow_run_steps_logic.mjs` runs `lib/workflowRunSteps.ts` on the flow
-  authoring fixture, which has every kind of step: box ids match the builder's, and every state has its
-  words.
+  authoring fixture, which has every kind of step: box ids match the builder's, every state has its
+  words, and a running run is read again sooner than one waiting on a person.
 - `ui_tests/test_v2_workflow_run_view.py` draws the latest and an earlier run, opens a step's and the
   run's technical details, shows a run that is gone, and uses the builder's **Last run** switch.
 - The browser suites that opened a run's panel now pick the run and open **Technical details for this

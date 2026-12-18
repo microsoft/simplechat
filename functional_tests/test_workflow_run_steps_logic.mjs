@@ -140,3 +140,30 @@ test('durations are short and never negative', () => {
     assert.equal(runSteps.runDuration('2026-12-18T06:00:06Z', '2026-12-18T06:00:00Z'), '');
     assert.equal(runSteps.runDuration(null, null), '');
 });
+
+test('a status the view does not know is said plainly, never shown as running', () => {
+    const task = { id: 't', kind: 'task', task_id: 't', inputs: [] };
+    const view = runSteps.runStepView(task, row('t', { state: 'unknown', done: 0, unknown: 1 }), null, true);
+    assert.equal(view.state, 'unknown');
+    assert.equal(view.badge, 'Status not recognized');
+    assert.notEqual(view.tone, 'accent');
+});
+
+test('a step waiting on its output says so, from its own state when the runtime names no gate', () => {
+    const task = { id: 't', kind: 'task', task_id: 't', inputs: [] };
+    const waiting = row('t', { state: 'waiting', done: 0, waiting: 1, gate_kind: 'output' });
+    assert.equal(runSteps.runStepView(task, waiting, null, true).badge, 'Waiting for its output to be confirmed');
+    const runtime = { state: 'waiting_approval', gate: { kind: 'approval', node_id: 't' } };
+    assert.equal(runSteps.runStepView(task, waiting, runtime, true).badge, 'Waiting for your approval');
+});
+
+test('a moving run is read again soon, one parked on a person slowly, a finished one never', () => {
+    const at = (status, state) => structured([], { run: { id: 'run', status }, runtime: state ? { state } : null });
+    assert.equal(runSteps.runPollDelay(at('running', 'running')), runSteps.RUN_POLL_MS);
+    assert.equal(runSteps.runPollDelay(at('queued')), runSteps.RUN_POLL_MS);
+    assert.equal(runSteps.runPollDelay(at('running', 'waiting_approval')), runSteps.PARKED_RUN_POLL_MS);
+    assert.equal(runSteps.runPollDelay(at('awaiting_sign_in')), runSteps.PARKED_RUN_POLL_MS);
+    assert.equal(runSteps.runPollDelay(at('paused', 'paused')), runSteps.PARKED_RUN_POLL_MS);
+    assert.equal(runSteps.runPollDelay(at('completed', 'completed')), null);
+    assert.equal(runSteps.runPollDelay(at('failed')), null);
+});

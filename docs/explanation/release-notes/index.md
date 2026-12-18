@@ -613,7 +613,9 @@ This page includes the latest release notes inline. Older release sections are s
     *   Each step has **Technical details** (its exact execution or task item). The run row's old panel is now **Technical details for this run**, collapsed under the view.
     *   The task builder has a **Last run** switch beside **Edit** once a saved workflow has run.
     *   A new read-only route, `GET /api/{user|group}/workflows/<id>/runs/<run>/steps`, sums the run up per step through the run history's own access checks.
-    *   (Ref: `functions_workflow_run_steps.py`, `route_backend_workflows.py`, `workflowRunSteps.ts`, `WorkflowRunView.tsx`, `WorkflowRunHistory.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_RUN_VIEW.md`)
+    *   Every runtime state has a name, so a step that ended invalid or incomplete shows as stopped, and a step waiting on its output says so. A plain run that stopped early draws the rest of its tasks as not reached.
+    *   A running workflow is read again a few seconds after each read finishes (every 30 seconds while it waits on a person), and an unchanged run costs one read. On a 100-item For each with five steps, a read went from 15,392 point reads to 9,827 the first time, 6 after that, and 3 when nothing changed.
+    *   (Ref: `functions_workflow_run_steps.py`, `functions_workflow_execution_history.py`, `functions_workflow_journal.py`, `route_backend_workflows.py`, `workflowRunSteps.ts`, `WorkflowRunView.tsx`, `WorkflowRunHistory.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_RUN_VIEW.md`)
 
 ### **(v1.0.293)**
 

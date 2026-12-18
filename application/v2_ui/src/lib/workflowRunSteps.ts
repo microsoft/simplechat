@@ -8,9 +8,10 @@ import { isRecord } from './workspaceAuthoring';
 import { workflowUrl, type WorkflowDefinition, type WorkflowIterationFrame, type WorkflowScope, type WorkflowTask } from './workflowEditor';
 import type { WorkflowFlowRegion } from './workflowFlow';
 import { BUILDER_FINISH_ID, BUILDER_START_ID, builderRegion, builderSteps, builderStepTitle, type BuilderStep } from './workflowBuilder';
-import { workflowRunIsActive } from './workflowWorkbench';
+import { workflowRunIsActive, workflowRunIsWaiting } from './workflowWorkbench';
 
-export type RunStepState = 'done' | 'running' | 'waiting' | 'failed' | 'skipped' | 'not_reached';
+/** `unknown`: the step reported a state this view does not know; it is never shown as running. */
+export type RunStepState = 'done' | 'running' | 'waiting' | 'failed' | 'skipped' | 'unknown' | 'not_reached';
 export type RunTone = 'ok' | 'warn' | 'accent' | 'danger' | 'neutral';
 
 export interface WorkflowRunStepExecution {
@@ -29,6 +30,9 @@ export interface WorkflowRunStepRow {
     skipped: number;
     running: number;
     waiting: number;
+    unknown?: number;
+    /** What a waiting step waits for, from its own state: approval, output, recovery or pause. */
+    gate_kind?: string | null;
     points_to_confirm: number;
     yes: number;
     no: number;
@@ -64,22 +68,28 @@ export interface WorkflowRunStepsResponse {
     steps: WorkflowRunStepRow[];
     runtime: WorkflowRunStepsRuntime | null;
     changed_since: boolean;
+    /** Sent back as `since`: while nothing has changed the server answers `unchanged`. */
+    marker?: string | null;
 }
 
-const STATES: readonly RunStepState[] = ['done', 'running', 'waiting', 'failed', 'skipped', 'not_reached'];
+const STATES: readonly RunStepState[] = ['done', 'running', 'waiting', 'failed', 'skipped', 'unknown', 'not_reached'];
 
 function isRow(value: unknown): value is WorkflowRunStepRow {
     return isRecord(value) && typeof value.id === 'string' && STATES.includes(value.state as RunStepState)
         && typeof value.total === 'number' && Array.isArray(value.executions);
 }
 
+/** The run's steps, or `'unchanged'` when `since` is still the run's marker. */
 export async function fetchWorkflowRunSteps(
     scope: WorkflowScope,
     workflowId: string,
     runId: string,
     signal?: AbortSignal,
-): Promise<WorkflowRunStepsResponse> {
-    const response = await api.get<unknown>(workflowUrl(scope, workflowId, `/runs/${encodeURIComponent(runId)}/steps`), signal);
+    since?: string | null,
+): Promise<WorkflowRunStepsResponse | 'unchanged'> {
+    const query = since ? new URLSearchParams({ since }) : undefined;
+    const response = await api.get<unknown>(workflowUrl(scope, workflowId, `/runs/${encodeURIComponent(runId)}/steps`, query), signal);
+    if (since && isRecord(response) && response.unchanged === true) return 'unchanged';
     if (!isRecord(response) || !isRecord(response.definition) || !Array.isArray(response.definition.tasks)
         || !Array.isArray(response.steps) || !response.steps.every(isRow)) {
         throw new Error('This run could not be read step by step.');
@@ -168,7 +178,7 @@ export function runStepView(
     }
     if (row.state === 'waiting') {
         const gate = runtime?.gate?.node_id === id ? runtime.gate.kind ?? '' : '';
-        const words = GATE_WORDS[gate] ?? 'Waiting';
+        const words = GATE_WORDS[gate || row.gate_kind || ''] ?? 'Waiting';
         return {
             state: 'waiting', tone: 'warn', time,
             badge: many ? `${words} · ${row.waiting} of ${row.total}` : words,
@@ -186,6 +196,9 @@ export function runStepView(
             badge: many ? `Running · ${row.done} of ${row.total} done` : 'Running',
             detail: many ? `${row.done} done so far.` : 'Running now.',
         };
+    }
+    if (row.state === 'unknown') {
+        return { state: 'unknown', tone: 'neutral', time, badge: 'Status not recognized', detail: "This step reported a status this view doesn't recognize." };
     }
     if (row.state === 'skipped') {
         const words = SKIP_REASONS[row.skip_reason ?? ''] ?? 'Skipped';
@@ -234,8 +247,18 @@ export function runStepViews(workflow: WorkflowDefinition, response: WorkflowRun
 }
 
 export function runIsActive(response: WorkflowRunStepsResponse): boolean {
-    return workflowRunIsActive(response.run.status) || ['running', 'queued', 'waiting', 'waiting_approval', 'waiting_recovery', 'paused']
-        .includes(String(response.runtime?.state ?? '').toLowerCase());
+    return workflowRunIsActive(response.run.status) || workflowRunIsActive(response.runtime?.state);
+}
+
+/** Read a moving run again after 2.5 seconds; one parked on a person, after 30. */
+export const RUN_POLL_MS = 2500;
+export const PARKED_RUN_POLL_MS = 30000;
+
+/** How long to wait before reading the run again, or null when it has ended. */
+export function runPollDelay(response: WorkflowRunStepsResponse): number | null {
+    if (!runIsActive(response)) return null;
+    const parked = workflowRunIsWaiting(response.runtime?.state ?? response.run.status);
+    return parked ? PARKED_RUN_POLL_MS : RUN_POLL_MS;
 }
 
 /** The steps in the order the account lists them: as drawn, outer steps before the ones inside them. */

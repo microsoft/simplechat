@@ -10,38 +10,48 @@ of ``workflow_execution_history``, which checks the reader's access to every rec
 items of the run item route.
 
 The definition drawn is the one that ran: a structured run's frozen snapshot, or a plain run's
-task items in order. ``changed_since`` says whether the workflow has been revised since.
+task items in order, followed by the workflow's tasks the run never reached. ``changed_since``
+says whether the workflow has been revised since.
+
+A structured run's summary carries a ``marker``: a caller that sends it back while nothing has
+changed is answered ``unchanged`` without the journal being read again.
 """
 
+import hashlib
+import json
+
 from functions_workflow_definitions import workflow_definition_revision
-from functions_workflow_runtime_contract import WorkflowRuntimeConflict
+from functions_workflow_runtime_contract import GATE_KIND_BY_STATE, WorkflowRuntimeConflict
 
 
 # A run can admit at most this many executions by default; past it the summary says it is partial.
 MAX_SUMMARY_EXECUTIONS = 5000
-EXECUTION_PAGE = 100
 MAX_STEP_EXECUTIONS = 20
 _TASK_FIELDS = ('id', 'type', 'name', 'order', 'output_contract')
-_WAITING = {'waiting_approval', 'waiting_recovery', 'paused', 'waiting'}
-_DONE = {'completed', 'succeeded', 'success', 'complete'}
-_FAILED = {'failed', 'error', 'cancelled', 'canceled', 'stopped', 'timed_out'}
-_RUNNING = {'running', 'pending', 'queued', 'started', 'admitted', 'ready'}
+
+# Every state the runtime contract defines, and the one task-item word it does not ('succeeded').
+# A state missing here is shown as unrecognized, never as running (test_workflow_run_steps).
+STEP_STATE_BY_RAW = {
+    'queued': 'running', 'running': 'running', 'cancelling': 'running',
+    **{state: 'waiting' for state in GATE_KIND_BY_STATE},
+    'completed': 'done', 'completed_partial': 'done', 'succeeded': 'done',
+    'failed': 'failed', 'cancelled': 'failed', 'invalid': 'failed', 'incomplete': 'failed',
+    'skipped': 'skipped',
+}
+# A step that ended without an error message of its own says what ended it.
+_ENDED_WITHOUT_MESSAGE = {
+    'cancelled': 'The run was cancelled at this step.',
+    'invalid': 'Its result did not match what this step must return.',
+    'incomplete': 'It ended without everything this step had to cover.',
+}
 
 
 def step_state(raw):
-    """One word for an execution or task item state."""
+    """One word for an execution or task item state: 'unknown' for a state this view doesn't know."""
     state = str(raw or '').strip().lower()
-    if state in _DONE:
-        return 'done'
-    if state in _WAITING:
-        return 'waiting'
-    if state in _FAILED:
-        return 'failed'
-    if state == 'skipped':
-        return 'skipped'
-    if state in _RUNNING:
-        return 'running'
-    return 'running' if state else 'not_reached'
+    if not state:
+        return 'not_reached'
+    return STEP_STATE_BY_RAW.get(state, 'unknown')
 
 
 def points_to_confirm(result):
@@ -50,17 +60,18 @@ def points_to_confirm(result):
     return isinstance(report, dict) and report.get('status') == 'incomplete' and report.get('delivered_with_gaps') is True
 
 
-def _failure(entry):
+def _failure(entry, raw):
     message = entry.get('error') or entry.get('error_message')
     if not isinstance(message, str) or not message.strip():
-        return None
+        message = _ENDED_WITHOUT_MESSAGE.get(raw)
+        return {'message': message} if message else None
     return {'message': message.strip()[:500], **({'code': entry['error_code']} if isinstance(entry.get('error_code'), str) else {})}
 
 
 def _new_row(step_id):
     return {
         'id': step_id, 'state': 'not_reached', 'total': 0, 'done': 0, 'failed': 0, 'skipped': 0,
-        'running': 0, 'waiting': 0, 'points_to_confirm': 0, 'yes': 0, 'no': 0, 'skipped_ahead': 0,
+        'running': 0, 'waiting': 0, 'unknown': 0, 'gate_kind': None, 'points_to_confirm': 0, 'yes': 0, 'no': 0, 'skipped_ahead': 0,
         'skip_reasons': {}, 'started_at': None, 'completed_at': None, 'error': None, 'executions': [],
     }
 
@@ -72,6 +83,8 @@ def _overall(row):
         return 'waiting'
     if row['running']:
         return 'running'
+    if row['unknown']:
+        return 'unknown'
     if row['done']:
         return 'done'
     if row['skipped']:
@@ -87,13 +100,17 @@ def _latest(current, value):
     return value if isinstance(value, str) and value and (current is None or value > current) else current
 
 
-def _add(row, state, entry):
+def _add(row, raw, entry):
+    state = step_state(raw)
+    raw = str(raw or '').strip().lower()
     row['total'] += 1
     row[state if state != 'not_reached' else 'running'] += 1
     row['started_at'] = _earliest(row['started_at'], entry.get('started_at'))
     row['completed_at'] = _latest(row['completed_at'], entry.get('completed_at'))
     if state == 'failed' and row['error'] is None:
-        row['error'] = _failure(entry)
+        row['error'] = _failure(entry, raw)
+    if state == 'waiting' and row['gate_kind'] is None:
+        row['gate_kind'] = GATE_KIND_BY_STATE.get(raw)
     if points_to_confirm(entry.get('workflow_result')):
         row['points_to_confirm'] += 1
 
@@ -115,7 +132,7 @@ def summarize_execution_steps(entries):
             continue
         row = rows.setdefault(node_id, _new_row(node_id))
         state = step_state(entry.get('state'))
-        _add(row, state, entry)
+        _add(row, entry.get('state'), entry)
         if state == 'skipped' and isinstance(entry.get('reason_code'), str):
             row['skip_reasons'][entry['reason_code']] = row['skip_reasons'].get(entry['reason_code'], 0) + 1
         decision = entry.get('decision') if isinstance(entry.get('decision'), dict) else {}
@@ -142,7 +159,7 @@ def summarize_task_items(items):
         if not isinstance(task_id, str) or not task_id or item.get('item_type', 'task') != 'task':
             continue
         row = rows.setdefault(task_id, _new_row(task_id))
-        _add(row, step_state(item.get('status')), item)
+        _add(row, item.get('status'), item)
     return _finish(rows)
 
 
@@ -159,20 +176,25 @@ def run_definition_view(definition):
 
 
 def plain_definition_view(items, workflow):
-    """A plain run's tasks in the order they ran; tasks it never reached follow from the workflow."""
-    tasks = {}
-    for item in sorted(
-        (item for item in items if isinstance(item.get('task_id'), str) and item.get('item_type', 'task') == 'task'),
-        key=lambda item: (item.get('task_order') if isinstance(item.get('task_order'), int) else 10 ** 6),
-    ):
-        tasks.setdefault(item['task_id'], {'id': item['task_id'], 'type': 'instructions',
-                                           'name': item.get('label') or '', 'order': len(tasks) + 1})
-    if not tasks:
-        for task in workflow.get('tasks') or []:
-            if isinstance(task, dict) and isinstance(task.get('id'), str):
-                tasks[task['id']] = {'id': task['id'], 'type': 'instructions', 'name': task.get('name') or '',
-                                     'order': len(tasks) + 1}
-    return {'definition_version': 2, 'tasks': list(tasks.values())}
+    """A plain run's tasks: the ones it reached, named as they ran, and the workflow's others.
+
+    A task keeps its place by its order in the list, so a run that stopped at its second task
+    draws the tasks after it as not reached.
+    """
+    places = {}
+    for index, task in enumerate(workflow.get('tasks') or []):
+        if isinstance(task, dict) and isinstance(task.get('id'), str):
+            order = task.get('order') if isinstance(task.get('order'), int) else index + 1
+            places[task['id']] = (order, task.get('name') or '')
+    for item in items:
+        if isinstance(item.get('task_id'), str) and item.get('item_type', 'task') == 'task':
+            order = item.get('task_order') if isinstance(item.get('task_order'), int) else places.get(item['task_id'], (10 ** 6,))[0]
+            places[item['task_id']] = (order, item.get('label') or places.get(item['task_id'], (0, ''))[1])
+    ordered = sorted(places.items(), key=lambda entry: entry[1][0])
+    return {'definition_version': 2, 'tasks': [
+        {'id': task_id, 'type': 'instructions', 'name': name, 'order': index + 1}
+        for index, (task_id, (_, name)) in enumerate(ordered)
+    ]}
 
 
 def _runtime_view(runtime):
@@ -206,50 +228,56 @@ def _not_started(exc):
     return isinstance(exc, WorkflowRuntimeConflict) and getattr(exc, "code", None) == "not_found"
 
 
-def workflow_run_steps(workflow, run, *, reader_user_id, read_executions, read_runtime, read_definition, read_items):
+def run_marker(run, workflow, control):
+    """What a structured run's summary was read from: the run's status and the control row's version."""
+    try:
+        revision = workflow_definition_revision(workflow)
+    except (ValueError, TypeError, KeyError):
+        revision = None
+    parts = [run.get('status'), run.get('completed_at'), revision, control.get('version'), control.get('state')]
+    return hashlib.sha256(json.dumps(parts, default=str).encode('utf-8')).hexdigest()[:24]
+
+
+def workflow_run_steps(workflow, run, *, read_journal, read_runtime, read_items, since=None):
     """The run drawn step by step. The readers are the run history's own, so access is checked as there.
 
-    ``read_executions(cursor)`` returns one page of public execution entries; ``read_runtime()``
-    the runtime projection or None; ``read_definition()`` the run's frozen snapshot;
-    ``read_items()`` the run's public task items.
+    ``read_runtime()`` returns the runtime projection or None. ``read_journal(since, marker_of)``
+    returns ``workflow_execution_summary_entries``: the run's public execution entries, its frozen
+    snapshot and its marker, or ``unchanged`` when ``since`` is still the marker.
+    ``read_items()`` returns a plain run's public task items.
     """
     structured = run.get('definition_version') == 3 and run.get('durable_execution') is True
     response = {'run': _run_view(run), 'structured': structured, 'partial': False}
-    if structured:
-        entries, cursor = [], None
+    runtime = None
+    if run.get('durable_execution') is True:
+        # Read first: a run waiting on a publication checks the reader's access to it here.
         try:
-            while True:
-                page = read_executions(cursor)
-                entries.extend(page.get('executions') or [])
-                cursor = page.get('next_cursor')
-                if not cursor:
-                    break
-                if len(entries) >= MAX_SUMMARY_EXECUTIONS:
-                    response['partial'] = True
-                    break
-            definition = read_definition()
+            runtime = read_runtime()
+        except WorkflowRuntimeConflict as exc:
+            if not _not_started(exc):
+                raise
+    if structured:
+        try:
+            journal = read_journal(since, lambda control: run_marker(run, workflow, control))
         except WorkflowRuntimeConflict as exc:
             if not _not_started(exc):
                 raise
             # Queued, not started: the run has no runtime yet, so nothing has run. The workflow it
             # was queued with is the saved one unless it has been revised since.
-            definition = workflow
-            entries = []
+            journal = {'executions': [], 'partial': False, 'definition': workflow, 'marker': None}
+        if journal.get('unchanged'):
+            return {'run': response['run'], 'unchanged': True, 'marker': journal['marker']}
+        definition = journal['definition']
         response['definition'] = run_definition_view(definition)
-        response['steps'] = list(summarize_execution_steps(entries).values())
+        response['steps'] = list(summarize_execution_steps(journal['executions']).values())
+        response['partial'] = bool(journal.get('partial'))
+        response['marker'] = journal.get('marker')
         revision = run.get('definition_revision') or definition.get('definition_revision')
     else:
         items = read_items()
         response['definition'] = plain_definition_view(items, workflow)
         response['steps'] = list(summarize_task_items(items).values())
         revision = run.get('definition_revision')
-    runtime = None
-    if run.get('durable_execution') is True:
-        try:
-            runtime = read_runtime()
-        except WorkflowRuntimeConflict as exc:
-            if not _not_started(exc):
-                raise
     response['runtime'] = _runtime_view(runtime)
     response['changed_since'] = _changed_since(workflow, revision)
     return response

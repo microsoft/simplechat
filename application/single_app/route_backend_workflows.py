@@ -120,8 +120,10 @@ from functions_workflow_runtime import (
     workflow_runtime_status,
 )
 from functions_workflow_runtime_store import RuntimeUnavailable, WorkflowRuntimeConflict, workflow_runtime_store
-from functions_workflow_execution_history import workflow_execution_history, workflow_execution_result_page
-from functions_workflow_run_steps import EXECUTION_PAGE, workflow_run_steps
+from functions_workflow_execution_history import (
+    workflow_execution_history, workflow_execution_result_page, workflow_execution_summary_entries,
+)
+from functions_workflow_run_steps import MAX_SUMMARY_EXECUTIONS, workflow_run_steps
 from functions_workflow_inspection import (
     WorkflowFlowDetailTooLarge, WorkflowFlowUnsupported, preview_workflow_flow,
     workflow_flow_inspection, workflow_run_flow_inspection,
@@ -564,14 +566,18 @@ def _workflow_run_steps_response(workflow_id, run_id, *, group=False):
                 workflow, run, user_id, items=list_items(run_id, limit=1000),
             )[1]]
 
+        since = request.args.get('since')
+        if since is not None and (len(since) > 64 or not since.isalnum()):
+            raise ValueError('Invalid run summary marker.')
         response = workflow_run_steps(
-            workflow, run, reader_user_id=user_id,
-            read_executions=lambda cursor: workflow_execution_history(
-                workflow, run_id, reader_user_id=user_id, cursor=cursor, limit=EXECUTION_PAGE,
+            workflow, run,
+            read_journal=lambda since, marker_of: workflow_execution_summary_entries(
+                workflow, run_id, reader_user_id=user_id, limit=MAX_SUMMARY_EXECUTIONS,
+                since=since, marker_of=marker_of,
             ),
             read_runtime=lambda: workflow_runtime_status(workflow, run_id, reader_user_id=user_id),
-            read_definition=lambda: workflow_runtime_store(workflow, run_id).run_definition(),
             read_items=read_items,
+            since=since,
         )
         return jsonify({'workflow_id': workflow_id, 'run_id': run_id, **response})
     except WorkflowRuntimeConflict as exc:

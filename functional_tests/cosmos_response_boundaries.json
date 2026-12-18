@@ -27247,10 +27247,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.299: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py"
@@ -27269,10 +27269,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.299: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_runtime_store.py"
@@ -27291,10 +27291,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.299: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py"
@@ -27313,10 +27313,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.299: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_result_routes.py::test_structured_failure_projection_keeps_only_typed_diagnostics",
         "functional_tests/test_workflow_structured_flow.py",
@@ -27336,10 +27336,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.299: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_runtime_store.py"
@@ -27358,14 +27358,35 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "The row read of journal_read, for a caller that has already read and verified the control row (journal_read itself, and one lineage walk). The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery.",
+      "contract": "The row read of journal_read, for a caller that has already read and verified the control row (journal_read itself, and one lineage walk). The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery. Re-review at 1.0.299: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_repeat_round_cost.py"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_rows": {
+      "boundary": {
+        "sha256": "3d106d39d0b4900f6aef2a38a23962e00ccbd8e3029b84cfc6dbdb14f0f561ce",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "self.container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One query returns whole journal rows as plain SDK JSON, bounded by TOP and by the journal sequence of a control row the caller read. Each row's identity, type and record kind are checked before use; the caller (workflow_execution_summary_entries) proves every payload with authorize_execution_payload and projects it through public_workflow_journal_entry, so no private payload field leaves the module. Added 1.0.299 for the run steps summary.",
+      "tests": [
+        "functional_tests/test_workflow_run_steps.py"
       ],
       "evidence_scope": "owner-runtime"
     },
@@ -34790,10 +34811,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "668f45dee147782b1818944c2972653ef4f1c8d4603cb045f5201c91663b385f"
+        "module_sha256": "5c19c6ff117d8e31dd31ab65110301fcf4ea49b1b6f5ff6eb4c07d50deb76148"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.299: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes.",
+      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.299: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.299 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"
@@ -34811,10 +34832,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "668f45dee147782b1818944c2972653ef4f1c8d4603cb045f5201c91663b385f"
+        "module_sha256": "5c19c6ff117d8e31dd31ab65110301fcf4ea49b1b6f5ff6eb4c07d50deb76148"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.299: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes.",
+      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.299: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.299 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"

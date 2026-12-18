@@ -18,9 +18,9 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
-    ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, CircleCheck, CircleDashed, CircleX, Flag, Hourglass, ListChecks,
-    LoaderCircle, Play, Plus, Redo2, Repeat, RotateCw, Rows3, SkipForward, SlidersHorizontal, Sparkles, Split, Trash2, Undo2, X,
-    type LucideIcon,
+    ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, CircleCheck, CircleDashed, CircleHelp, CircleX, Flag, Hourglass,
+    ListChecks, LoaderCircle, Play, Plus, Redo2, Repeat, RotateCw, Rows3, SkipForward, SlidersHorizontal, Sparkles, Split, Trash2,
+    Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
@@ -130,7 +130,8 @@ function ProblemBadge({ count }: { count: number }) {
 }
 
 const RUN_ICONS: Record<RunStepView['state'], LucideIcon> = {
-    done: CircleCheck, running: LoaderCircle, waiting: Hourglass, failed: CircleX, skipped: SkipForward, not_reached: CircleDashed,
+    done: CircleCheck, running: LoaderCircle, waiting: Hourglass, failed: CircleX, skipped: SkipForward,
+    unknown: CircleHelp, not_reached: CircleDashed,
 };
 const RUN_TONES: Record<RunTone, string> = {
     ok: 'text-ok', warn: 'text-warn', accent: 'text-accent', danger: 'text-danger', neutral: 'text-text-3',

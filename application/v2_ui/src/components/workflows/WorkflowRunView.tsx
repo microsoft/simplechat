@@ -5,11 +5,13 @@
 //
 // The run is read from `/runs/<run>/steps`, which sums the run's journal (or a plain run's task
 // items) up per step through the run history's own access checks. While the run is going it is
-// read again every few seconds, and not while the page is hidden.
+// read again a few seconds after each read settles (every 30 seconds while it waits on a person),
+// sending back the run's marker so an unchanged run is answered cheaply. A hidden page is not
+// read; it is read again as soon as it is shown or focused.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from 'clsx';
-import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleX, Hourglass, LoaderCircle, SkipForward, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleHelp, CircleX, Hourglass, LoaderCircle, SkipForward, type LucideIcon } from 'lucide-react';
 import { ApiError } from '../../lib/apiClient';
 import {
     fetchScopedWorkflowRunItems, formatWorkflowIterationPath, workflowScopeKey,
@@ -17,7 +19,7 @@ import {
 } from '../../lib/workflowEditor';
 import { fetchWorkflowExecutionForNode, type WorkflowExecutionRecord } from '../../lib/workflowExecutionHistory';
 import {
-    fetchWorkflowRunSteps, runAccount, runDrawingWorkflow, runHeadline, runIsActive, runStepViews,
+    fetchWorkflowRunSteps, runAccount, runDrawingWorkflow, runHeadline, runPollDelay, runStepViews,
     type RunStepView, type RunTone, type WorkflowRunStepRow, type WorkflowRunStepsResponse,
 } from '../../lib/workflowRunSteps';
 import { GlassButton } from '../ui/primitives';
@@ -25,10 +27,9 @@ import { WorkflowExecutionInspector } from './WorkflowExecutionHistory';
 import { WorkflowRunItemPanel } from './WorkflowRunHistory';
 import { WorkflowRunDrawing } from './WorkflowTaskBuilder';
 
-const POLL_MS = 2500;
-
 const ICONS: Record<RunStepView['state'], LucideIcon> = {
-    done: CircleCheck, running: LoaderCircle, waiting: Hourglass, failed: CircleX, skipped: SkipForward, not_reached: CircleDashed,
+    done: CircleCheck, running: LoaderCircle, waiting: Hourglass, failed: CircleX, skipped: SkipForward,
+    unknown: CircleHelp, not_reached: CircleDashed,
 };
 const TONES: Record<RunTone, string> = {
     ok: 'text-ok', warn: 'text-warn', accent: 'text-accent', danger: 'text-danger', neutral: 'text-text-3',
@@ -38,7 +39,7 @@ function accessMessage(status: number): string {
     return status === 403 ? 'You no longer have access to this workflow run.' : 'This workflow run is no longer available.';
 }
 
-/** Read the run's steps, and again while it is going. */
+/** Read the run's steps, and again while it is going: each read is scheduled after the last settles. */
 function useRunSteps(scope: WorkflowScope, workflowId: string, runId: string, refreshToken: number) {
     const [response, setResponse] = useState<WorkflowRunStepsResponse | null>(null);
     const [error, setError] = useState('');
@@ -47,39 +48,67 @@ function useRunSteps(scope: WorkflowScope, workflowId: string, runId: string, re
     const scopeKey = workflowScopeKey(scope);
     const identity = `${scopeKey}:${workflowId}:${runId}`;
     const shown = useRef(identity);
+    const latest = useRef<WorkflowRunStepsResponse | null>(null);
 
     useEffect(() => {
         if (shown.current !== identity) {
             shown.current = identity;
+            latest.current = null;
             setResponse(null);
             setLost(null);
         }
         const controller = new AbortController();
+        let timer: number | undefined;
+        let waitingToBeShown = false;
+        const readAgain = () => setTick((value) => value + 1);
+        const whenShown = () => {
+            if (waitingToBeShown && document.visibilityState !== 'hidden') {
+                waitingToBeShown = false;
+                readAgain();
+            }
+        };
+        const schedule = (delay: number | null) => {
+            if (delay === null || controller.signal.aborted) return;
+            timer = window.setTimeout(() => {
+                if (document.visibilityState === 'hidden') waitingToBeShown = true;
+                else readAgain();
+            }, delay);
+        };
+        document.addEventListener('visibilitychange', whenShown);
+        window.addEventListener('focus', whenShown);
         setError('');
-        void fetchWorkflowRunSteps(scope, workflowId, runId, controller.signal)
+        void fetchWorkflowRunSteps(scope, workflowId, runId, controller.signal, latest.current?.marker)
             .then((next) => {
-                if (!controller.signal.aborted) setResponse(next);
+                if (controller.signal.aborted) return;
+                const current = next === 'unchanged' ? latest.current : next;
+                if (next !== 'unchanged') {
+                    latest.current = next;
+                    setResponse(next);
+                }
+                schedule(current ? runPollDelay(current) : null);
             })
             .catch((cause: unknown) => {
                 if (controller.signal.aborted) return;
                 if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) {
+                    latest.current = null;
                     setResponse(null);
                     setLost(cause.status);
-                } else setError(cause instanceof Error ? cause.message : 'This run could not be read.');
+                    return;
+                }
+                setError(cause instanceof Error ? cause.message : 'This run could not be read.');
+                // Keep showing what was last read, and try again while the run is still going.
+                schedule(latest.current ? runPollDelay(latest.current) : null);
             });
-        return () => controller.abort();
+        return () => {
+            controller.abort();
+            window.clearTimeout(timer);
+            document.removeEventListener('visibilitychange', whenShown);
+            window.removeEventListener('focus', whenShown);
+        };
         // `scope` is read through its key.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [identity, tick, refreshToken]);
 
-    const active = response ? runIsActive(response) : false;
-    useEffect(() => {
-        if (!active) return undefined;
-        const timer = window.setInterval(() => {
-            if (document.visibilityState !== 'hidden') setTick((value) => value + 1);
-        }, POLL_MS);
-        return () => window.clearInterval(timer);
-    }, [active]);
     const retry = useCallback(() => setTick((value) => value + 1), []);
     return { response, error, lost, retry };
 }
