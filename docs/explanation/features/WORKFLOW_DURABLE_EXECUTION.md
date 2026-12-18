@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **0.261.379**.
+Updated in version: **1.0.282**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -216,7 +216,10 @@ and decision history. **Run memory** is a read-only projection of durable state,
 not an editable Markdown file and not an authority for validation or approval.
 
 Full task results continue to use their scoped, lineage-verified readers. Since
-0.261.231 those readers don't re-check the documents a run read.
+0.261.231 those readers don't re-check the documents a run read. Since 1.0.282 a
+record reader verifies a result's lineage once, when it is opened, and checks
+current access before every read. See
+[For each and Collect](WORKFLOW_FOR_EACH_COLLECT.md).
 Internal journal rows, lease tokens, request payloads, and checkpoint control
 records are excluded from ordinary task-item lists.
 

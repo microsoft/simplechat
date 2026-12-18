@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from contextvars import copy_context
 
 from azure.core.exceptions import AzureError
+from functions_appinsights import workflow_log_context
 from content_screening.access import isolate_request_source_fence
 from functions_m365_approvals import M365ApprovalRequired
 from functions_m365_workflow_checkpoints import (
@@ -111,6 +112,8 @@ def workflow_result_helpers():
         return json.loads(stored[(workflow["id"], run_id, task_id, reference["sha256"])])
 
     return {
+        # The runner's own log context, as it imports it: runs carry a hashed run id (from 1.0.282).
+        "workflow_log_context": workflow_log_context,
         "M365ApprovalRequired": M365ApprovalRequired,
         "M365SignInRequired": M365SignInRequired,
         "m365_workflow_task_context": m365_workflow_task_context,

@@ -27,6 +27,7 @@ from functions_workflow_definitions import (
     WORKFLOW_DEFINITION_FIELDS, validate_workflow_publication_completion, workflow_definition_revision,
 )
 from functions_workflow_execution import DurableWorkflowExecution, WorkflowSuspended, workflow_execution_scope
+from functions_workflow_identity import workflow_definition_scope
 from functions_workflow_structured_execution import StructuredWorkflowExecution
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_repeat_state import prepare_repeat_grant
@@ -576,7 +577,8 @@ def continue_durable_workflow_run(workflow, run_id):
         source_policy = run_record.get(
             "public_source_policy", snapshot.get("public_source_policy", LEGACY_VISIBLE),
         )
-        with workflow_execution_scope(execution), public_source_policy_context(control["actor_user_id"], source_policy):
+        with workflow_execution_scope(execution), workflow_definition_scope(snapshot), \
+                public_source_policy_context(control["actor_user_id"], source_policy):
             try:
                 result = run_personal_workflow(
                     snapshot,
