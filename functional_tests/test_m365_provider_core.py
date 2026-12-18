@@ -185,7 +185,7 @@ class GraphFixture:
         return M365Transport(
             source or self.source, "action-1",
             cloud=cloud or M365CloudConfig("https://graph.microsoft.com/v1.0", "https://login.microsoftonline.com/tenant-1"),
-            request=self.request, token_provider=token_provider,
+            request=self.request, token_provider=token_provider, sleep=lambda seconds: None,
         )
 
 
@@ -294,6 +294,7 @@ def test_only_graph_authentication_rejection_marks_the_current_chat_for_reconnec
     client = M365Transport(
         "spo", cloud=M365CloudConfig("https://graph.microsoft.com/v1.0", "https://login.microsoftonline.com/tenant"),
         request=request, token_provider=lambda scopes, context: {"access_token": "unexpired-but-rejected-token"},
+        sleep=lambda seconds: None,
     )
     app = Flask(__name__)
     app.secret_key = "test-only"
@@ -306,7 +307,9 @@ def test_only_graph_authentication_rejection_marks_the_current_chat_for_reconnec
         retained_cache = session["token_cache"]
     assert bool(marker) is (status == 401)
     assert retained_cache == "existing-cache"
-    assert request.call_count == 1
+    # A throttled or unavailable read search is waited out and sent again within its budget (1.0.292).
+    expected_calls = 1 + transport_module.M365_THROTTLE_MAX_RETRIES if status in (429, 503) else 1
+    assert request.call_count == expected_calls
 
 
 def test_expired_preauthenticated_download_link_does_not_mark_graph_login_invalid(execution):

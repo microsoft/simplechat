@@ -1892,7 +1892,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_time_plugin': True,
         'm365_retrieval_provider': 'auto',
         'm365_trusted_download_hosts': [],
-        # Narrows Microsoft 365 to holders of the M365User app role (from 1.0.293).
+        # Narrows Microsoft 365 to holders of the M365User app role (from 1.0.294).
         'require_member_of_m365_user': False,
         'enable_http_plugin': True,
         'enable_wait_plugin': True,

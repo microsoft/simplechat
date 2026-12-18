@@ -10,7 +10,7 @@ A deployment of 10,000 users can roll Microsoft 365 out to 1,000 of them by assi
 to a group. Holders of the `M365User` app role get the sources that are on. Everyone else sees
 none.
 
-- **Version:** 1.0.293
+- **Version:** 1.0.294
 - **Deployer version:** 1.0.46 (adds the role to `appRegistrationRoles.json`)
 - **Dependencies:** Microsoft 365 Enterprise Connections, Entra ID app roles on the SimpleChat
   app registration

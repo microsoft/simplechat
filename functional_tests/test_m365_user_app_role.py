@@ -2,8 +2,8 @@
 # test_m365_user_app_role.py
 """
 Functional test for the M365User app role requirement.
-Version: 1.0.293
-Implemented in: 1.0.293
+Version: 1.0.294
+Implemented in: 1.0.294
 
 This test ensures that Microsoft 365 can be narrowed to holders of the M365User app role:
 the per-user check follows the setting and the role, a signed-in caller without the role
@@ -419,7 +419,7 @@ def test_setting_is_registered_saved_and_shown():
     roles = json.loads((ROOT / "deployers" / "azurecli" / "appRegistrationRoles.json").read_text(encoding="utf-8"))
     assert ROLE in {role.get("value") for role in roles}
 
-    assert_app_version_at_least("1.0.293")
+    assert_app_version_at_least("1.0.294")
 
 
 if __name__ == "__main__":

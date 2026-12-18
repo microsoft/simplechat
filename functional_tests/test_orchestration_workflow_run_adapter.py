@@ -1251,7 +1251,7 @@ def test_the_run_module_writes_only_through_the_queue_and_never_imports_flask():
         },
         # A waiting step reads the run's control state through the runtime store (6c).
         "functions_workflow_runtime_store": {"RuntimeUnavailable", "WorkflowRuntimeConflict", "workflow_runtime_store"},
-        # The M365User admission check, read only when a run is about to be queued (1.0.293).
+        # The M365User admission check, read only when a run is about to be queued (1.0.294).
         "functions_m365_runtime": {"require_m365_workflow_admission"},
         # Use Workflow Results In Chat's role-aware gate, read only when a run is about to start.
         "functions_settings": {"is_chat_workflow_results_enabled_for_user"},

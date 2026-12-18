@@ -20109,7 +20109,7 @@
         "module_sha256": "f5ba4a58732783080c45c665eba82814037e698e7c9aeabd506fa87db32a17e8"
       },
       "classification": "sdk-compatible",
-      "contract": "The request SDK mapping is field-read and reauthorized against current actor, conversation, selected capability and owned plan before token/transport work. Reviewed in 1.0.293: the only change marks a synthetic delivery request as having no signed-in caller (M365User role check) before the same read; the SDK mapping is consumed as before.",
+      "contract": "The request SDK mapping is field-read and reauthorized against current actor, conversation, selected capability and owned plan before token/transport work. Reviewed in 1.0.294: the only change marks a synthetic delivery request as having no signed-in caller (M365User role check) before the same read; the SDK mapping is consumed as before.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_pending_action_provenance.py",

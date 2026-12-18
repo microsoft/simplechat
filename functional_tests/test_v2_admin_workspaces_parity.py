@@ -4,7 +4,7 @@
 Functional test pinning V1/V2 parity for the Admin Settings Workspaces group.
 Version: 0.261.060
 Implemented in: 0.261.060
-Updated in: 1.0.293 (the M365User requirement joins the roster)
+Updated in: 1.0.294 (the M365User requirement joins the roster)
 
 The V2 React admin surface renders from ``admin_settings_fields.py``. Sections with
 no entry there fall back to scanning the settings document for ``enable_*``

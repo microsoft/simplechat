@@ -1,9 +1,9 @@
 # m365_enterprise.py
 """The Enterprise Connections bound that functional tests run under.
 
-Version: 1.0.293
+Version: 1.0.294
 Implemented in: 0.261.557
-Updated in: 1.0.293 (every caller is also admitted past the M365User app role requirement)
+Updated in: 1.0.294 (every caller is also admitted past the M365User app role requirement)
 
 Admin Settings > Enterprise Connections turns each Microsoft 365 source on by an enabled
 global action, and every personal, group and global Microsoft 365 action runs only inside
