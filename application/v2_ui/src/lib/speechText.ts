@@ -46,7 +46,7 @@ export function cleanTextForSpeech(markdown: string): string {
     });
     text = lines.join('\n');
 
-    return text
+    text = text
         // Images read as their description, links as their text.
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -55,10 +55,18 @@ export function cleanTextForSpeech(markdown: string): string {
         .replace(/`([^`]*)`/g, '$1')
         .replace(/(\*\*|__)(.+?)\1/g, '$2')
         .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, '$1$2')
-        .replace(/~~(.+?)~~/g, '$1')
-        .replace(/<[^>]+>/g, '')
-        // A nested tag such as `<scr<script>ipt>` leaves a tag behind after one pass; no angle
-        // bracket is ever worth reading aloud, so any that remain go too.
+        .replace(/~~(.+?)~~/g, '$1');
+
+    // Tags are removed until none is left: one pass over a nested tag such as
+    // `<scr<script>ipt>` would leave a tag behind.
+    let previous: string;
+    do {
+        previous = text;
+        text = text.replace(/<[^>]+>/g, '');
+    } while (text !== previous);
+
+    return text
+        // No angle bracket is ever worth reading aloud, so any stray one goes too.
         .replace(/[<>]/g, '')
         .replace(/[ \t]+/g, ' ')
         .replace(/ *\n */g, '\n')
