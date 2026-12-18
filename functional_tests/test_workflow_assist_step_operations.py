@@ -2,8 +2,8 @@
 # test_workflow_assist_step_operations.py
 """
 Functional test for Ask AI adding, moving, removing and setting up workflow steps.
-Version: 1.0.292
-Implemented in: 1.0.292
+Version: 1.0.293
+Implemented in: 1.0.293
 
 This test ensures that Ask AI can build every kind of step the task builder offers, and that what
 it builds saves. It runs the real personal workflow store and dry run (the doubles of
@@ -66,7 +66,7 @@ def harness():
 
 
 def test_version_is_at_least_the_implementing_release():
-    assert_app_version_at_least("1.0.292")
+    assert_app_version_at_least("1.0.293")
 
 
 def _services(harness, model, options=FLOW_OPTIONS):

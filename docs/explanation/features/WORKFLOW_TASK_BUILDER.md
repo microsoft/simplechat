@@ -116,7 +116,7 @@ the full inputs and condition editor instead.
   **Finish** to choose what the workflow returns.
 - **Ask AI** at the top works on the whole workflow; on a task it works on that task. The microphone is
   shown when speech input is enabled. **Jump to** in an answer opens the box it changed. Since
-  **1.0.292**, Ask AI also adds, moves, removes and sets up steps with the builder's own edits, and
+  **1.0.293**, Ask AI also adds, moves, removes and sets up steps with the builder's own edits, and
   asks before turning a plain list into steps
   (see [AI workflow assistant](WORKFLOW_AI_ASSISTANT.md#steps)).
 - **Undo** and **Redo** are offered for structured workflows, as in the rest of the editor.

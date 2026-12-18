@@ -2,8 +2,8 @@
 # test_workflow_assist_structure_parity.py
 """
 Functional test for Ask AI's step edits matching the task builder's.
-Version: 1.0.292
-Implemented in: 1.0.292
+Version: 1.0.293
+Implemented in: 1.0.293
 
 This test ensures that Ask AI adds, moves and removes steps exactly as the task builder does.
 fixtures/workflow_structure_scenarios.json lists builder edits: converting a plain list, adding
@@ -36,7 +36,7 @@ REPLAY = ROOT / "functional_tests" / "test_support" / "workflowStructureScenario
 
 
 def test_version_is_at_least_the_implementing_release():
-    assert_app_version_at_least("1.0.292")
+    assert_app_version_at_least("1.0.293")
 
 
 @pytest.fixture(scope="module")

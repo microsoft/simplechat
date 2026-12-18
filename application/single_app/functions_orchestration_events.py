@@ -342,7 +342,7 @@ def build_content_event(content):
     return serialize_sse({'content': content})
 
 
-def build_error_event(message, conversation_id=None, *, code=None, stage=None, rule=None, attempt=None):
+def build_error_event(message, conversation_id=None, *, code=None, stage=None, rule=None, attempt=None, limit=None):
     payload = {'error': str(message or 'The request could not be completed.')}
     if conversation_id:
         payload['conversation_id'] = conversation_id
@@ -355,6 +355,9 @@ def build_error_event(message, conversation_id=None, *, code=None, stage=None, r
         if type(attempt) is not int or attempt < 1:
             raise ValueError('Invalid orchestration planning attempt.')
         payload['error_attempt'] = attempt
+    if limit:
+        # A model limit stopped planning: which one, for the page's own display (from 1.0.291).
+        payload.update(limit)
     return serialize_sse(payload)
 
 

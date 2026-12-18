@@ -2,7 +2,7 @@
 # test_workflow_assist_candidate_parity.py
 """
 Functional test for the agreement between the AI workflow assistant and the V2 workflow editor.
-Version: 1.0.292
+Version: 1.0.293
 Implemented in: 0.261.208
 
 The assistant returns an applied candidate that the V2 editor applies with ``applyAssist``

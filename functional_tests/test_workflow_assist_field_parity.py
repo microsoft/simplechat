@@ -2,7 +2,7 @@
 # test_workflow_assist_field_parity.py
 """
 Functional test for the parity of the AI workflow assistant's field lists with the V2 editor.
-Version: 1.0.292
+Version: 1.0.293
 Implemented in: 0.261.208
 
 The assistant (functions_workflow_assist_editor.py) keeps its own copy of the lists that decide

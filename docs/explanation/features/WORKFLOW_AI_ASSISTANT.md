@@ -38,7 +38,7 @@ fixed in version: **0.261.364**, tracked in `application/single_app/config.py`.
 
 Step operations (adding, moving, removing and setting up decisions, Skip ahead, For each, Gather
 results and Repeat until, and turning a plain list into steps after the author agrees) implemented
-in version: **1.0.292**, tracked in `application/single_app/config.py`. See [Steps](#steps).
+in version: **1.0.293**, tracked in `application/single_app/config.py`. See [Steps](#steps).
 
 ## Chat capabilities and results
 
@@ -407,7 +407,7 @@ the model as not editable.
 
 ### Steps
 
-Since 1.0.292, the assistant builds every kind of step the [task builder](WORKFLOW_TASK_BUILDER.md)
+Since 1.0.293, the assistant builds every kind of step the [task builder](WORKFLOW_TASK_BUILDER.md)
 offers. The step operations live in `functions_workflow_assist_steps.py`, mixed into the operations
 applier. They edit the draft through `functions_workflow_assist_structure.py`, a Python port of the
 builder's own edits, so a step the model adds is the step the builder would add:

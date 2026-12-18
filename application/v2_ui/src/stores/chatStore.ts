@@ -165,6 +165,7 @@ import { readConversationParam } from '../lib/conversationUrl';
 import { refreshNotificationCount } from './notificationStore';
 import { useBootstrapStore } from './bootstrapStore';
 import { useContextUsageStore } from './contextUsageStore';
+import { currentConnection, useTokenAllowanceStore } from './tokenAllowanceStore';
 import { adoptConversationModeDraft, conversationModes, forgetConversationMode } from '../lib/conversationMode';
 import { composerAttachmentDrafts, composerAttachmentOwner } from '../lib/composerAttachmentDrafts';
 import { useCollaborationStore, participantName } from './collaborationStore';
@@ -1482,6 +1483,8 @@ function buildStreamHandlers(
     requestPrompt?: string,
 ): ChatStreamHandlers {
     const analysisRevision = getState().analysisContextRevision;
+    // The connection this reply runs on, read before the reader can pick another model.
+    const connection = currentConnection();
     const completionMetadata = (event: ChatStreamEvent) =>
         reasoningMetadataForEvent(event, getState().streamingReasoningAdjustments);
     // The user turn this stream answers, which is where an outgoing Microsoft 365 action it
@@ -1584,6 +1587,7 @@ function buildStreamHandlers(
             // Before the check below: a reply that finished out of sight is exactly the one
             // a desktop notification is for.
             settleFinishedReply(conversationId, kind, event, isCurrent(), getState);
+            useTokenAllowanceStore.getState().noteSuccess(connection);
             if (!isCurrent()) {
                 return;
             }
@@ -1704,6 +1708,7 @@ function buildStreamHandlers(
             }));
         },
         onError: (message, event) => {
+            useTokenAllowanceStore.getState().noteFailure(connection, event, message);
             if (!isCurrent()) {
                 return;
             }
@@ -4230,6 +4235,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
         // update the first rather than double it.
         const { event, accumulated, pendingUserMessageId } = outcome;
         const attempt = normalizeOrchestrationAttempt(event);
+        if (outcome.status === 'completed') {
+            useTokenAllowanceStore.getState().noteSuccess(currentConnection());
+        } else if (outcome.status === 'failed') {
+            const quota = event.token_quota as { message?: unknown } | undefined;
+            useTokenAllowanceStore.getState().noteFailure(
+                currentConnection(), event, typeof quota?.message === 'string' ? quota.message : '',
+            );
+        }
         const fallback = outcome.status === 'unknown'
             ? 'The connection to this run ended before a final result was confirmed. Checking its saved status; execution may still be running.'
             : attempt.failure?.message || (outcome.status === 'cancelled'

@@ -205,6 +205,7 @@ from functions_orchestration_usage import (
     public_usage_by_model, summarize_plan_usage_by_model,
 )
 from functions_orchestration_progress import is_hold_delivery
+from functions_rate_limit import LIMIT_CODES, TOKEN_QUOTA_CODE, build_rate_limit_message
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
     TURN_SERVER_CONTINUES,
@@ -2357,6 +2358,12 @@ class HarnessExecution:
         if status == "waiting":
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
+            # A model limit that ended the turn: the administrator's message is part of the reply,
+            # as it is in chat (from 1.0.291). An attempt the server continues may still answer.
+            limit_message = build_rate_limit_message(self.settings) if (
+                status == "failed" and disposition != TURN_SERVER_CONTINUES
+                and any(failure.get("code") in LIMIT_CODES for failure in failures)
+            ) else None
             explanation = failure_explanation(
                 failures, partial=outcome == "partial", cancelled=status == "cancelled", answered=bool(prepared),
                 disposition=disposition, recovery=closing_recovery,
@@ -2366,6 +2373,8 @@ class HarnessExecution:
                 if completed_note:
                     content.append(completed_note)
                 content.append(explanation)
+                if limit_message:
+                    content.append(limit_message)
             else:
                 # A failed reply with no answer opens by saying so, then states what was not
                 # delivered, then why (from 0.261.549). It used to open with the delivery
@@ -2374,6 +2383,8 @@ class HarnessExecution:
                 content.insert(0, heading)
                 if completed_note:
                     content.insert(1, completed_note)
+                if limit_message:
+                    content.append(limit_message)
                 if causes:
                     content.append(causes)
         elif not content:
@@ -2639,6 +2650,13 @@ class HarnessExecution:
             "replace_content": True, "blocked": blocked,
             # The saved record holds the run's outgoing actions as the close keeps them.
             **self._pending_action_payload(saved_record),
+            # For the page's token allowance display (from 1.0.291). When it resets is not kept
+            # with a step's failure.
+            **({"token_quota": {
+                "retry_after_seconds": None, "message": build_rate_limit_message(self.settings),
+            }} if status == "failed" and any(
+                failure.get("code") == TOKEN_QUOTA_CODE for failure in failures
+            ) else {}),
         })
         frames = [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
         # The attempt's end goes into the turn's ledger before its lease is released, so whoever

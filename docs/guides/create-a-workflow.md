@@ -1011,7 +1011,7 @@ aren't offered here, because a workflow refers to documents.
 
 ### Ask for decisions and loops
 
-From **1.0.292**, Ask AI can add, move and remove steps, and set them up, as
+From **1.0.293**, Ask AI can add, move and remove steps, and set them up, as
 the [task builder](#build-with-the-task-builder) does. Describe the shape you
 want, for example:
 
