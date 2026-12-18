@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** A workflow that is not durable can choose its document action at run time again
-- **Fixed in version:** **1.0.283**, tracked in `application/single_app/config.py`
+- **Fixed in version:** **1.0.286**, tracked in `application/single_app/config.py`
 - **Issue:** A workflow run that is not durable, with a task whose document action is **Choose at run time**, failed the task the first time it captured its documents or its decision. The run never reached the choice. Durable runs were not affected.
 - **Root cause:** `_resolve_workflow_runtime_choice` in `functions_workflow_runner.py` saves a copy of the capture's inputs with `copy.deepcopy`. The module imports only `from copy import deepcopy`, so the name `copy` did not exist and Python raised `NameError`. Durable runs keep their capture through the durable execution and never reach those two lines.
 - **Why tests missed it:** `test_workflow_goal_first_authoring.py` lifts the function out of the module and runs it in a namespace the test fills in. That namespace supplied `copy`, the name the module lacked.
@@ -15,7 +15,7 @@
 - `application/single_app/functions_workflow_runner.py`: the two snapshot writes call `deepcopy`, which the module imports.
 - `functional_tests/test_workflow_goal_first_authoring.py`: the namespace supplies `deepcopy`, the name the module has, and no longer `copy`.
 - `functional_tests/test_workflow_runner_choice_snapshot.py`: new.
-- `application/single_app/config.py`: version 1.0.283.
+- `application/single_app/config.py`: version 1.0.286.
 
 ### Code change
 

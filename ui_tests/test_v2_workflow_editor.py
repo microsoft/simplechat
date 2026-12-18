@@ -45,6 +45,8 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     workflow_row,
 )
 
+from ui_tests.fixtures import workflow_task_builder as steps  # noqa: E402
+
 
 pytestmark = pytest.mark.ui
 
@@ -83,18 +85,21 @@ def test_create_workflow_with_reorder_bindings_references_and_schema_validation(
     labelled(page, "Trigger").select_option("interval")
     labelled(page, "Interval value").fill("45")
     labelled(page, "Interval unit").select_option("minutes")
-    page.get_by_role("button", name="Add task", exact=True).click()
-    page.get_by_role("button", name="Add task", exact=True).click()
-
-    labelled(page, "Task name").nth(0).fill("Collect records")
-    labelled(page, "Instructions").nth(0).fill("Collect the approved records.")
-    labelled(page, "Task name").nth(1).fill("Intermediate note")
-    labelled(page, "Instructions").nth(1).fill("Write a short interim note.")
-    labelled(page, "Task name").nth(2).fill("Final synthesis")
-    labelled(page, "Instructions").nth(2).fill("Synthesize the first task without relying on the adjacent note.")
-
-    page.get_by_role("button", name=re.compile(r"Move Final synthesis up")).click()
-    page.get_by_role("button", name=re.compile(r"Move Final synthesis down")).click()
+    # The first task is on the page; Add task opens the task builder on the next one.
+    labelled(page, "Task name").fill("Collect records")
+    labelled(page, "Instructions").fill("Collect the approved records.")
+    for name, instructions in (
+        ("Intermediate note", "Write a short interim note."),
+        ("Final synthesis", "Synthesize the first task without relying on the adjacent note."),
+    ):
+        steps.close_builder(page)
+        page.get_by_role("button", name="Add task", exact=True).click()
+        steps.name_task(steps.selected_step(page), name, instructions)
+    final = steps.selected_step(page)
+    toolbar = steps.builder(page).get_by_role("toolbar", name="Actions for Final synthesis", exact=True)
+    toolbar.get_by_role("button", name="Run earlier", exact=True).click()
+    toolbar.get_by_role("button", name="Run later", exact=True).click()
+    steps.close_builder(page)
     page.get_by_role("list", name="Available documents").get_by_text("Private brief").click()
     page.get_by_role("listitem").filter(has_text="Private brief").get_by_role("button", name="Add").click()
     page.get_by_label("Reference alias for personal-brief", exact=True).fill("9 invalid alias")
@@ -103,33 +108,33 @@ def test_create_workflow_with_reorder_bindings_references_and_schema_validation(
     expect(page.get_by_role("list", name="Available documents").get_by_text("Published policy")).to_be_visible()
     page.get_by_role("listitem").filter(has_text="Published policy").get_by_role("button", name="Add").click()
 
-    open_task_details(page, 2)
-    labelled(page, "Task runner").nth(2).select_option("agent")
-    labelled(page, "Task agent").select_option(label="Provided reviewer · Provided")
-    labelled(page, "Document action").nth(2).select_option("analyze")
-    page.get_by_role("list", name="Available evidence for Final synthesis").get_by_text("Private brief").click()
-    page.get_by_role("list", name="Available evidence for Final synthesis").locator("li").filter(has_text="Private brief").get_by_role("button", name="Add").click()
-    page.get_by_label("Output contract for Final synthesis", exact=True).select_option("json")
-    expect(page.get_by_text("Stable alias: start with a letter", exact=False)).to_have_count(0)
-    page.get_by_label("Previous-task inputs for Final synthesis", exact=True).select_option("custom")
-    page.get_by_label("Bind Collect records to Final synthesis", exact=True).check()
-    expect(page.get_by_text("Stable alias: start with a letter", exact=False)).to_be_visible()
-    labelled(page, "Input alias").fill("records from the first task")
-    page.get_by_text("Optional JSON schema", exact=True).click()
-    labelled(page, "Optional JSON schema").fill("{")
+    final.open()
+    labelled(final, "Task runner").select_option("agent")
+    labelled(final, "Task agent").select_option(label="Provided reviewer · Provided")
+    labelled(final, "Document action").select_option("analyze")
+    final.get_by_role("list", name="Available evidence for Final synthesis").get_by_text("Private brief").click()
+    final.get_by_role("list", name="Available evidence for Final synthesis").locator("li").filter(has_text="Private brief").get_by_role("button", name="Add").click()
+    final.get_by_label("Output contract for Final synthesis", exact=True).select_option("json")
+    expect(final.get_by_text("Stable alias: start with a letter", exact=False)).to_have_count(0)
+    final.get_by_label("Previous-task inputs for Final synthesis", exact=True).select_option("custom")
+    final.get_by_label("Bind Collect records to Final synthesis", exact=True).check()
+    expect(final.get_by_text("Stable alias: start with a letter", exact=False)).to_be_visible()
+    labelled(final, "Input alias").fill("records from the first task")
+    final.open("Optional JSON schema")
+    labelled(final, "Optional JSON schema").fill("{")
     expect(page.get_by_role("alert").filter(has_text="JSON schema must be valid JSON.").first).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="JSON schema must be valid JSON.").first).to_be_visible()
     assert not ui.workflow_writes
 
-    labelled(page, "Optional JSON schema").fill('{"type":"object","pattern":"nope"}')
+    labelled(final, "Optional JSON schema").fill('{"type":"object","pattern":"nope"}')
     expect(page.get_by_role("alert").filter(has_text="unsupported keyword pattern").first).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     assert not ui.workflow_writes
 
-    labelled(page, "Optional JSON schema").fill('{"type":"object","properties":{"answer":{"type":"string"}}}')
+    labelled(final, "Optional JSON schema").fill('{"type":"object","properties":{"answer":{"type":"string"}}}')
     expect(page.get_by_role("alert").filter(has_text="JSON schema must be valid JSON.")).to_have_count(0)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     expect(workflow_editor(page, CREATE_WORKFLOW)).to_have_count(0)
 
     write = workflow_post(ui)

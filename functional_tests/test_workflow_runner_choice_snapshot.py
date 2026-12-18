@@ -2,12 +2,12 @@
 # test_workflow_runner_choice_snapshot.py
 """
 Functional test for the snapshot a workflow run keeps of its runtime document choice.
-Version: 1.0.283
-Implemented in: 1.0.283
+Version: 1.0.286
+Implemented in: 1.0.286
 
 This test ensures that a workflow that is not durable, with a task whose document action is
 "choose", captures its documents and its decision once through the real
-`functions_workflow_runner` module. Before 1.0.283 the snapshot called `copy.deepcopy` in a
+`functions_workflow_runner` module. Before 1.0.286 the snapshot called `copy.deepcopy` in a
 module that imports only `deepcopy`, so the first capture failed with NameError.
 
 The runner module is imported as it is. Only the seams that reach Azure or settings storage are

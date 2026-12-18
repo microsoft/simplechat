@@ -81,13 +81,12 @@ check('a list draft shows every card but Limits, in reading order', () => {
     assert.deepEqual(ids, ['basics', 'trigger', 'file-sync', 'execution', 'references', 'tasks', 'alerts']);
 });
 
-check('a structured draft adds Limits before its tasks and names the task card by surface', () => {
+check('a structured draft adds Limits before its tasks, and its task card is still Tasks', () => {
     const structured = draft({ definition_version: 3 });
-    const sections = workflowEditorSections(structured, context({ structuredSurface: 'flow' }));
+    const sections = workflowEditorSections(structured, context());
     assert.deepEqual(sections.map((item) => item.id),
         ['basics', 'trigger', 'file-sync', 'execution', 'references', 'limits', 'tasks', 'alerts']);
-    assert.equal(sections.find((item) => item.id === 'tasks')?.label, 'Structured Flow');
-    assert.equal(section(structured, 'tasks', context({ structuredSurface: 'list' })).label, 'Structured List');
+    assert.equal(sections.find((item) => item.id === 'tasks')?.label, 'Tasks');
     const limits = section(structured, 'limits');
     assert.equal(limits.status, 'none');
     assert.match(limits.meta, /^Up to \d[\d,]* execution admissions? · [\d,]+ second deadline$/);

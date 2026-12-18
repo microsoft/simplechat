@@ -1,7 +1,7 @@
 // test_workflow_task_builder_logic.mjs
 /*
 Offline contracts for the workflow task builder's model.
-Version: 1.0.275
+Version: 1.0.284
 Implemented in: 1.0.275
 
 Runs the production TypeScript (lib/workflowBuilder.ts) with the repository's Node loader:
@@ -23,7 +23,8 @@ import { test } from 'node:test';
 const here = path.dirname(fileURLToPath(import.meta.url));
 await import(pathToFileURL(path.join(here, 'test_support', 'tsResolve.mjs')));
 const lib = (name) => import(pathToFileURL(path.join(here, '..', 'application', 'v2_ui', 'src', 'lib', `${name}.ts`)));
-const [builder, editor, flow] = await Promise.all([lib('workflowBuilder'), lib('workflowEditor'), lib('workflowFlow')]);
+const [builder, decision, editor, flow] = await Promise.all(
+    ['workflowBuilder', 'workflowDecision', 'workflowEditor', 'workflowFlow'].map(lib));
 
 const fixture = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'workflow_flow_authoring.json'), 'utf8'));
 const options = fixture.options;
@@ -77,6 +78,17 @@ const readsFrom = (workflow, id) => (task(workflow, id).inputs ?? []).map((input
 
 /* ---------- definitions for the Python compiler ---------- */
 
+/** A new decision set up only with the plain form: it checks a question about step 2's result. */
+function plainDecision(type = 'boolean', choices = []) {
+    const start = deepFreeze(builder.convertForBuilderEdit(ordered(3),
+        { type: 'add', regionId: builder.ORDERED_REGION_ID, kind: 'if', beforeId: 'step-3' }, options, 'root').workflow);
+    const node = start.flow.nodes[2];
+    const source = decision.decisionSources(start, node.id).find((item) => item.nodeId === 'step-2');
+    const checked = decision.withAnswerCheck(start, node.id, source, 'Risky clauses found?', type, choices);
+    const workflow = apply(start, { type: 'draft', value: checked.workflow, label: 'Add a check', selectedId: node.id });
+    return { start, node, name: decision.answerFieldName('Risky clauses found?'), checkId: checked.checkId, workflow };
+}
+
 function emittedDefinitions() {
     const convert = (kind, beforeId) => builder.convertForBuilderEdit(ordered(3),
         { type: 'add', regionId: builder.ORDERED_REGION_ID, kind, beforeId }, options, 'root').workflow;
@@ -91,6 +103,8 @@ function emittedDefinitions() {
         inserted_task: named,
         reordered: apply(chain(), { type: 'move', nodeId: 'step-3', targetRegionId: 'root', beforeId: 'step-2' }),
         first_removed: apply(chain(), { type: 'remove', nodeId: 'step-1' }),
+        plain_decision: plainDecision().workflow,
+        plain_choice: plainDecision('choice', ['low', 'high']).workflow,
         // A new decision has no question yet; the author's choice is filled in here.
         decision_with_branch: {
             ...moved, flow: { ...moved.flow, nodes: moved.flow.nodes.map((node) => node.kind === 'if' ? {
@@ -412,6 +426,49 @@ function registerTests() {
             const { title, detail } = text(id);
             assert.ok(![...known.keys()].some((other) => `${title} ${detail}`.includes(other)), `${title} / ${detail}`);
         }
+    });
+
+    test('the plain decision form sets up a decision that has nothing left to fix', () => {
+        const { workflow, node, name, checkId } = plainDecision();
+        assert.equal(name, 'risky_clauses_found');
+        assert.deepEqual(editor.workflowValidationErrors(workflow, options), []);
+        assert.deepEqual(names(workflow), ['step-1', 'step-2', checkId, node.id, 'step-3']);
+        const saved = workflow.flow.nodes[3];
+        const plain = decision.simpleDecision(saved);
+        assert.deepEqual([plain.sourceId, plain.path, plain.op, plain.value], [checkId, '/risky_clauses_found', 'eq', true]);
+        const known = steps(workflow);
+        assert.equal(builder.builderBoxText(workflow, known.get(node.id).node, known).title, 'Risky clauses found?');
+        const high = plainDecision('choice', ['low', 'high']);
+        const changed = decision.withDecisionCondition(high.workflow.flow.nodes[3], { path: '/risky_clauses_found', op: 'ne', value: 'high' });
+        assert.equal(builder.builderConditionText(changed.condition), 'risky clauses found is not high');
+    });
+
+    test('checking a step leaves it, and everything that reads it, exactly as it was', () => {
+        const { start, workflow, checkId } = plainDecision();
+        assert.deepEqual(task(workflow, 'step-2'), task(start, 'step-2'), 'The step keeps its own output.');
+        assert.deepEqual(readsFrom(workflow, 'step-3'), readsFrom(start, 'step-3'));
+        const check = task(workflow, checkId);
+        assert.deepEqual(readsFrom(workflow, checkId), [['result', 'step-2']]);
+        assert.equal(check.inputs[0].source.output, 'authoritative');
+        assert.deepEqual(check.output_contract.schema, {
+            type: 'object', additionalProperties: false, required: ['risky_clauses_found'],
+            properties: { risky_clauses_found: { type: 'boolean' } },
+        });
+        assert.equal(check.document_action.type, 'none');
+        assert.deepEqual(check.reference_ids, []);
+        assert.deepEqual(check.chat_execution, { version: 1, mode: 'off', required_capabilities: [], visual_requirements: [] });
+        assert.deepEqual(check.runner, { type: 'inherit' });
+        assert.match(check.instructions, /Read the result of "Step 2" and answer: Risky clauses found\?/);
+    });
+
+    test('a decision that says more than one comparison is left to the full settings', () => {
+        const { workflow } = plainDecision();
+        const saved = workflow.flow.nodes[3];
+        assert.equal(decision.simpleDecision({ ...saved, condition: { op: 'all', conditions: [saved.condition] } }), null);
+        assert.equal(decision.simpleDecision({ ...saved, condition: { op: 'not', condition: saved.condition } }), null);
+        assert.equal(decision.simpleDecision({ ...saved, inputs: [...saved.inputs, flow.flowBinding('other', 'step-1')] }), null);
+        assert.equal(decision.simpleDecision({ ...saved, inputs: [{ ...saved.inputs[0], required: false }] }), null);
+        assert.equal(decision.answerFieldName('???'), '');
     });
 
     test('a server without the structured format offers only tasks', () => {
