@@ -1,5 +1,5 @@
 // test_v2_workflow_run_action_clients.mjs
-// Version: 1.0.235
+// Version: 1.0.283
 // Implemented in: 0.261.251
 // Executes Cancel and Retry for a run a chat started, against a fetch that records every request.
 // Retry reads the run's runtime fresh, then resumes it with exactly {expected_version, request_id}:
@@ -367,7 +367,7 @@ test('The resume route takes exactly the two keys V2 sends and answers with the 
     assert.ok(decide.includes('raise WorkflowRuntimeConflict("workflow_definition_changed")'));
     assert.ok(decide.includes('raise WorkflowRuntimeConflict("workflow_already_running")'));
     assert.ok(decide.includes('request_id = str(uuid.UUID(data.get("request_id", "")))'));
-    const authorize = serverFunction(runtimeModule, '_authorize_execution');
+    const authorize = serverFunction(serverSource('functions_workflow_execution_access.py'), '_authorize_execution');
     assert.ok(authorize.includes('raise WorkflowRuntimeConflict("workflow_deleting"'));
 
     const journal = serverMethod(serverSource('functions_workflow_journal.py'), 'journal_request');

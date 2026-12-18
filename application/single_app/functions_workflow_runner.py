@@ -12672,7 +12672,8 @@ def _execute_workflow_task_sequence(
                 if task.get('type') == 'plan_replay':
                     # A frozen chat plan replays as the workflow's creator, never through a runner.
                     # Imported here so workflows without a replay task keep the runner's import graph.
-                    from functions_workflow_plan_replay import PLAN_REPLAY_TASK_TYPE, execute_plan_replay_task
+                    from functions_workflow_plan_replay import execute_plan_replay_task
+                    from functions_workflow_plan_replay_contract import PLAN_REPLAY_TASK_TYPE
 
                     task_stage = 'execution'
                     task_result = workflow_unit(
