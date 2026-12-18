@@ -263,7 +263,7 @@ def _admission(manifests, resolved=None):
     namespace = _lift(RUNTIME_MODULE, ["require_m365_workflow_admission"], {
         "M365PolicyError": M365PolicyError,
         "workflow_m365_manifests": workflow_m365_manifests,
-        "load_current_workflow": lambda workflow: dict(workflow),
+        "load_current_workflow": dict,
     })
     return namespace["require_m365_workflow_admission"]
 

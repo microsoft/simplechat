@@ -54,7 +54,7 @@ def tools(monkeypatch):
         return list(state.manifests), dict(workflow)
 
     monkeypatch.setattr(settings_module, "get_settings", lambda: dict(state.settings))
-    monkeypatch.setattr(runtime, "load_current_workflow", lambda workflow: dict(workflow))
+    monkeypatch.setattr(runtime, "load_current_workflow", dict)
     monkeypatch.setattr(runtime, "workflow_m365_manifests", manifests)
     monkeypatch.setattr(module, "_require_delegated_user_id", lambda auth_context: OWNER)
     monkeypatch.setattr(module, "_require_personal_workflow_execution_enabled", lambda auth_context: None)
