@@ -1006,6 +1006,27 @@ def test_a_created_but_unqueued_handoff_retries_to_the_same_workflow_and_run(hw)
     require_no_leak(hw, failed, retried, third)
 
 
+def test_an_accept_without_m365user_is_refused_before_the_run_is_queued(hw, monkeypatch):
+    """The queued run executes without this person, so their own roles are checked first (1.0.294)."""
+    refusal = importlib.import_module("functions_m365_enterprise").M365AccessNotGranted
+    checked = []
+
+    def refuse(workflow, user_roles, settings):
+        checked.append((workflow["id"], list(user_roles or ())))
+        raise refusal()
+
+    monkeypatch.setattr(hw.D, "_require_m365_admission", refuse)
+    seed_handoff_run(hw)
+    login(hw)
+    refused = accept(hw)
+
+    payload = expect(refused, 403, "handoff_m365_role_required")
+    _same(payload.get("state"), "created", "the refused accept's state")
+    _same(len(hw.record.queued), 0, "queue calls after a refusal")
+    _same(stored_runs(hw), [], "durable runs after a refusal")
+    _same([workflow_id for workflow_id, _roles in checked], [hw.workflow_id], "the checked workflow")
+
+
 QUEUE_FAILURES = [
     ("conflict", 409, "handoff_run_conflict", "workflow_already_running"),
     ("unknown_conflict", 409, "handoff_run_conflict", "workflow_run_not_started"),

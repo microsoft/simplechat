@@ -43,7 +43,8 @@ from functions_m365_workflow_binding import (
     workflow_result_is_waiting,
     workflow_result_runtime_status,
 )
-from functions_m365_runtime import cancel_m365_workflow_requests
+from functions_m365_context import M365PolicyError
+from functions_m365_runtime import cancel_m365_workflow_requests, require_m365_workflow_admission
 from functions_personal_workflows import (
     compute_next_run_at,
     delete_personal_workflow,
@@ -414,6 +415,9 @@ def _workflow_runtime_response(workflow_id, run_id, *, group=False, action=None)
             allowed = {'expected_version', 'request_id'} | ({'gate_id', 'choice'} if action == 'decision' else set())
             if not isinstance(data, dict) or data.keys() - allowed:
                 return jsonify({'error': 'Invalid workflow decision.'}), 400
+            refusal = _m365_admission_refusal(workflow)
+            if refusal:
+                return refusal
             runtime = decide_workflow_runtime(workflow, run_id, data, actor_user_id=user_id, resume=action == 'resume')
         else:
             runtime = workflow_runtime_status(workflow, run_id, reader_user_id=user_id)
@@ -760,6 +764,24 @@ def _workflow_document_selection_preview_response(*, group=False):
         log_event('[WORKFLOW_ROUTES] Task selection preview unavailable',
                   extra={'error_type': type(exc).__name__}, level=logging.ERROR)
         return jsonify({'error': 'Document selection is temporarily unavailable.'}), 503
+
+
+def _m365_admission_refusal(workflow):
+    """Refuse the signed-in person before a run of a workflow that uses Microsoft 365 starts.
+
+    Checked here because queued, durable and group runs execute later without this person.
+    """
+    try:
+        require_m365_workflow_admission(workflow, (session.get('user') or {}).get('roles', []))
+    except M365PolicyError as exc:
+        return jsonify({'error': exc.payload['message'], 'code': exc.code}), 403
+    except PermissionError:
+        return jsonify({'error': 'You cannot run this workflow.'}), 403
+    except (AzureError, RuntimeUnavailable) as exc:
+        log_event('[WORKFLOW_ROUTES] Microsoft 365 run admission unavailable',
+                  extra={'workflow_id': workflow.get('id'), 'error_type': type(exc).__name__}, level=logging.ERROR)
+        return jsonify({'error': 'The workflow could not be started right now.'}), 503
+    return None
 
 
 def _queue_workflow_response(workflow, user_id):
@@ -2278,6 +2300,10 @@ def register_route_backend_workflows(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
 
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
+
         lock_document = acquire_distributed_task_lock(f'workflow_run_{workflow_id}', lease_seconds=900)
         if not lock_document:
             return jsonify({'error': 'This workflow is already running.'}), 409
@@ -2757,6 +2783,10 @@ def register_route_backend_workflows(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
 
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
+
         lock_document = acquire_distributed_task_lock(f'group_workflow_run_{group_id}_{workflow_id}', lease_seconds=900)
         if not lock_document:
             return jsonify({'error': 'This workflow is already running.'}), 409
@@ -2937,6 +2967,9 @@ def register_route_backend_workflows(bp):
                 'active_run_id': workflow.get('active_run_id'),
                 'status': workflow.get('status'),
             }), 409
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
         if workflow.get('durable_execution') is True:
             return _queue_workflow_response(workflow, user_id)
 
@@ -3101,6 +3134,9 @@ def register_route_backend_workflows(bp):
                 'active_run_id': workflow.get('active_run_id'),
                 'status': workflow.get('status'),
             }), 409
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
         if workflow.get('durable_execution') is True:
             return _queue_workflow_response(workflow, user_id)
 

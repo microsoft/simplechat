@@ -49,6 +49,8 @@ def workflow_environment():
                 "_workflow_execution_identity": ContextVar("actor_test_identity", default=None),
                 "_workflow_alert_signal_context": ContextVar("actor_test_alerts", default=None),
                 "_get_workflow_runner_app": lambda: app,
+                # The assembled request has no signed-in caller for the M365User check (1.0.294).
+                "mark_m365_request_without_caller": lambda: None,
                 "create_workflow_run_id": lambda: "created-run",
                 "_get_workflow_group_id": lambda workflow: workflow.get("group_id"),
                 "_get_workflow_scope": lambda workflow: "group" if workflow.get("group_id") else "personal",
