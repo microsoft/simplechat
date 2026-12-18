@@ -761,6 +761,8 @@ resource "azurerm_linux_web_app" "app" {
     always_on                               = true
     # HTTP/2: one connection carries many requests, so open chat streams do not hold up others.
     http2_enabled                           = true
+    # Live dictation streams microphone audio to SimpleChat over a WebSocket.
+    websockets_enabled                      = true
     health_check_path                       = "/external/healthcheck"
     minimum_tls_version                     = "1.2"
     container_registry_use_managed_identity = true

@@ -600,10 +600,10 @@
         };
 
         control.button.addEventListener('click', () => handleButtonClick(control));
-        // Warm the live path while the pointer is on the button, so the first click is quick.
+        // Load the live module while the pointer is on the button, so the first click is quick.
         control.button.addEventListener('pointerenter', () => {
             if (canDictateLive(control)) {
-                loadLiveDictation().then(api => api?.prepare?.());
+                loadLiveDictation();
             }
         }, { once: true });
         insertButtonForField(field, control.button);

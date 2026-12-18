@@ -27,7 +27,7 @@ def test_build_emits_classic_entry_at_fixed_path():
     assert "'classic-live-dictation': 'src/classic/liveDictationClassic.ts'" in vite
     assert "'classic/live-dictation.js'" in vite
     entry = _read(V2 / "src" / "classic" / "liveDictationClassic.ts")
-    assert "window.SimpleChatLiveDictation = { start: startLiveDictation, prepare: prepareLiveDictation };" in entry
+    assert "window.SimpleChatLiveDictation = { start: startLiveDictation };" in entry
     # The classic entry reuses the React UI's modules rather than a copy of them.
     assert "from '../lib/liveDictation'" in entry
     assert "from '../lib/dictationEngines'" in entry

@@ -5,7 +5,9 @@
 // dictation goes in at the caret, interim words are replaced in place, final words commit,
 // the user's edits anywhere in the box survive, editing the provisional run hands it to the
 // user without the final writing it twice, Stop drops the provisional run, Cancel removes only
-// dictated words, the caret follows dictation, and the token request is cached and falls back.
+// dictated words, the caret follows dictation, and the live engine streams PCM to SimpleChat over one WebSocket,
+// relays interim and final words, finishes on Stop, cancels on Cancel, and falls back to
+// recording when the connection is refused or drops before anything was heard.
 
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -36,9 +38,14 @@ const {
     spacedPhrase,
 } = await import('../application/v2_ui/src/lib/liveDictation.ts');
 const {
-    fetchLiveSpeechSession,
+    LIVE_CHUNK_SAMPLES,
+    PcmBatcher,
+    floatToPcm16,
+    isLiveDictationAvailable,
+    liveDictationSocketUrl,
     markLiveDictationUnavailable,
-    resetLiveSpeechSessionCache,
+    resetLiveDictationAvailability,
+    startLiveEngine,
 } = await import('../application/v2_ui/src/lib/dictationEngines.ts');
 
 function provisionalText(session) {
@@ -171,46 +178,225 @@ function testUploadSegmentsUseTheSameSession() {
     console.log('✓ uploaded segments go through the same session');
 }
 
-async function testTokenFetchCachesAndFallsBack() {
-    resetLiveSpeechSessionCache();
-    let calls = 0;
-    let clock = 1_000_000;
-    const ok = async () => {
-        calls += 1;
-        return new Response(JSON.stringify({
-            success: true, provider: 'azure_speech', token: `t${calls}`, region: 'eastus',
-            host: null, locale: 'en-US', expires_in: 540,
-        }), { status: 200 });
+function testPcmFraming() {
+    const pcm = floatToPcm16(new Float32Array([0, 1, -1, 2, -2, 0.5]));
+    assert.deepEqual(Array.from(pcm), [0, 32767, -32768, 32767, -32768, 16384]);
+
+    const batcher = new PcmBatcher(4);
+    assert.equal(batcher.push(new Float32Array(3)).length, 0);
+    const messages = batcher.push(new Float32Array(6));
+    assert.equal(messages.length, 2, 'nine samples make two four-sample messages');
+    assert.equal(messages[0].byteLength, 8);
+    assert.equal(batcher.flush().byteLength, 2, 'the last sample is sent on Stop');
+    assert.equal(batcher.flush(), null);
+    assert.equal(LIVE_CHUNK_SAMPLES, 4000, 'messages carry 250 ms at 16 kHz');
+
+    assert.equal(liveDictationSocketUrl('https://chat.example/chats?x=1'), 'wss://chat.example/api/speech/live');
+    assert.equal(liveDictationSocketUrl('http://localhost:5000/v2/'), 'ws://localhost:5000/api/speech/live');
+    console.log('✓ audio is framed as 16-bit PCM in 250 ms messages to the same host');
+}
+
+// --- the live engine against a fake browser ----------------------------------------------------
+
+globalThis.window = globalThis;
+let lastProcessor = null;
+class FakeAudioContext {
+    constructor() {
+        this.sampleRate = 48000;
+        this.destination = {};
+        this.closed = false;
+    }
+    createMediaStreamSource() {
+        return { connect() {}, disconnect() {} };
+    }
+    createScriptProcessor() {
+        lastProcessor = { onaudioprocess: null, connect() {}, disconnect() {} };
+        return lastProcessor;
+    }
+    createGain() {
+        return { gain: { value: 1 }, connect() {} };
+    }
+    close() {
+        this.closed = true;
+        return Promise.resolve();
+    }
+}
+class FakeSocket {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    static CLOSING = 2;
+    static CLOSED = 3;
+    constructor(url) {
+        this.url = url;
+        this.readyState = FakeSocket.CONNECTING;
+        this.sent = [];
+        this.onmessage = null;
+        this.onclose = null;
+        this.onerror = null;
+    }
+    send(data) {
+        this.sent.push(data);
+    }
+    close() {
+        this.readyState = FakeSocket.CLOSED;
+    }
+    open() {
+        this.readyState = FakeSocket.OPEN;
+    }
+    serverSends(event) {
+        this.onmessage?.({ data: JSON.stringify(event) });
+    }
+    drop() {
+        this.readyState = FakeSocket.CLOSED;
+        this.onclose?.({ code: 1006 });
+    }
+}
+globalThis.AudioContext = FakeAudioContext;
+globalThis.WebSocket = FakeSocket;
+
+function speak(frames) {
+    for (let index = 0; index < frames; index += 1) {
+        lastProcessor.onaudioprocess?.({
+            inputBuffer: { getChannelData: () => new Float32Array(4096).fill(0.1) },
+        });
+    }
+}
+
+function recorder() {
+    const log = { interim: [], final: [], errors: [], ended: [], levels: 0 };
+    return {
+        log,
+        handlers: {
+            onInterim: (text) => log.interim.push(text),
+            onFinal: (text) => log.final.push(text),
+            onLevel: () => { log.levels += 1; },
+            onError: (message) => log.errors.push(message),
+            onEnded: (reason) => log.ended.push(reason ?? 'ended'),
+        },
     };
-    const first = await fetchLiveSpeechSession(ok, () => clock);
-    assert.equal(first.token, 't1');
-    clock += 60_000;
-    assert.equal((await fetchLiveSpeechSession(ok, () => clock)).token, 't1', 'a fresh token is reused');
-    clock += 480_000;
-    assert.equal((await fetchLiveSpeechSession(ok, () => clock)).token, 't2', 'a token near expiry is renewed');
+}
 
-    resetLiveSpeechSessionCache();
-    let refusals = 0;
-    const refuse = async () => {
-        refusals += 1;
-        return new Response(JSON.stringify({ success: false, reason: 'custom_cloud' }), { status: 503 });
-    };
-    assert.equal(await fetchLiveSpeechSession(refuse, () => clock), null);
-    assert.equal(await fetchLiveSpeechSession(refuse, () => clock + 1000), null);
-    assert.equal(refusals, 1, 'a refusal is remembered rather than asked again on every click');
+async function startWithFakeSocket(handlers) {
+    let socket = null;
+    const started = startLiveEngine({}, handlers, {
+        socketUrl: 'wss://chat.example/api/speech/live',
+        createSocket: (url) => {
+            socket = new FakeSocket(url);
+            return socket;
+        },
+    });
+    return { started, socket: () => socket };
+}
 
-    resetLiveSpeechSessionCache();
-    const offline = async () => { throw new TypeError('network'); };
-    assert.equal(await fetchLiveSpeechSession(offline, () => clock), null);
-    assert.equal((await fetchLiveSpeechSession(ok, () => clock)).region, 'eastus', 'a network failure is not remembered');
+async function testLiveEngineStreamsAndStops() {
+    resetLiveDictationAvailability();
+    const { log, handlers } = recorder();
+    const { started, socket } = await startWithFakeSocket(handlers);
+    // Words said while the connection opens are kept and sent once the server is ready.
+    speak(3);
+    assert.equal(socket().sent.length, 0);
+    socket().open();
+    socket().serverSends({ type: 'ready' });
+    const engine = await started;
+    assert.equal(engine.mode, 'live');
+    assert.equal(socket().sent.length, 1, 'three 48 kHz frames make one 250 ms message');
+    assert.equal(socket().sent[0].byteLength, LIVE_CHUNK_SAMPLES * 2);
+    assert.ok(log.levels >= 3, 'the meter moves while speaking');
 
-    // A live connection that fails before hearing anything sends the next attempt to upload.
-    const before = calls;
-    markLiveDictationUnavailable(() => clock);
-    assert.equal(await fetchLiveSpeechSession(ok, () => clock + 1000), null);
-    assert.equal(calls, before, 'no token is requested while live dictation is marked unavailable');
-    assert.ok(await fetchLiveSpeechSession(ok, () => clock + 6 * 60 * 1000), 'live dictation is tried again later');
-    console.log('✓ the token request is cached, refusals fall back, network failures retry');
+    speak(3);
+    assert.equal(socket().sent.length, 2, 'once ready, audio streams as it is captured');
+    socket().serverSends({ type: 'interim', text: 'hello' });
+    socket().serverSends({ type: 'interim', text: 'hello world' });
+    assert.deepEqual(log.interim, ['hello', 'hello world']);
+
+    const stopping = engine.stop();
+    const tail = socket().sent.slice(2);
+    assert.ok(tail[0] instanceof ArrayBuffer, 'the partial last message is sent on Stop');
+    assert.deepEqual(JSON.parse(tail[1]), { type: 'stop' });
+    assert.equal(lastProcessor.onaudioprocess, null, 'the microphone stops feeding at once');
+    socket().serverSends({ type: 'final', text: 'Hello world.' });
+    socket().serverSends({ type: 'done' });
+    await stopping;
+    assert.deepEqual(log.final, ['Hello world.'], 'the utterance in flight is delivered before Stop ends');
+    assert.equal(socket().readyState, FakeSocket.CLOSED);
+    assert.deepEqual(log.ended, [], 'a requested stop is not reported as the engine ending on its own');
+    console.log('✓ the live engine streams PCM, relays interim and final words, and Stop delivers the last utterance');
+}
+
+async function testLiveEngineCancel() {
+    resetLiveDictationAvailability();
+    const { log, handlers } = recorder();
+    const { started, socket } = await startWithFakeSocket(handlers);
+    socket().open();
+    socket().serverSends({ type: 'ready' });
+    const engine = await started;
+    engine.abort();
+    assert.deepEqual(JSON.parse(socket().sent.at(-1)), { type: 'cancel' });
+    assert.equal(socket().readyState, FakeSocket.CLOSED);
+    socket().onmessage?.({ data: JSON.stringify({ type: 'final', text: 'late' }) });
+    assert.deepEqual(log.final, [], 'nothing arrives after Cancel');
+    console.log('✓ Cancel tells the server to stop and delivers nothing more');
+}
+
+async function testLiveEngineFallsBack() {
+    // Refused before it starts (not enabled, too many sessions, web sockets off): reject.
+    resetLiveDictationAvailability();
+    let attempt = await startWithFakeSocket(recorder().handlers);
+    attempt.socket().drop();
+    await assert.rejects(attempt.started);
+    assert.equal(isLiveDictationAvailable(), false, 'a refused connection keeps later starts on the upload path');
+    assert.equal(isLiveDictationAvailable(() => Date.now() + 6 * 60 * 1000), true, 'live is tried again later');
+
+    // The server could not start recognition.
+    resetLiveDictationAvailability();
+    attempt = await startWithFakeSocket(recorder().handlers);
+    attempt.socket().open();
+    attempt.socket().serverSends({ type: 'error', reason: 'endpoint_missing' });
+    await assert.rejects(attempt.started, /endpoint_missing/);
+
+    // Dropped after starting but before any words: hand over to recording.
+    resetLiveDictationAvailability();
+    let run = recorder();
+    attempt = await startWithFakeSocket(run.handlers);
+    attempt.socket().open();
+    attempt.socket().serverSends({ type: 'ready' });
+    await attempt.started;
+    attempt.socket().drop();
+    assert.deepEqual(run.log.ended, ['unheard']);
+    assert.deepEqual(run.log.errors, []);
+    assert.equal(isLiveDictationAvailable(), false);
+
+    // Dropped after words arrived: keep them and say so.
+    resetLiveDictationAvailability();
+    run = recorder();
+    attempt = await startWithFakeSocket(run.handlers);
+    attempt.socket().open();
+    attempt.socket().serverSends({ type: 'ready' });
+    await attempt.started;
+    attempt.socket().serverSends({ type: 'final', text: 'Kept.' });
+    attempt.socket().drop();
+    assert.deepEqual(run.log.ended, ['ended']);
+    assert.equal(run.log.errors.length, 1);
+    assert.equal(isLiveDictationAvailable(), true, 'a drop after words does not switch later starts to upload');
+
+    // The session length is reached: the server finishes and the engine ends on its own.
+    resetLiveDictationAvailability();
+    run = recorder();
+    attempt = await startWithFakeSocket(run.handlers);
+    attempt.socket().open();
+    attempt.socket().serverSends({ type: 'ready' });
+    await attempt.started;
+    attempt.socket().serverSends({ type: 'limit' });
+    attempt.socket().serverSends({ type: 'final', text: 'Last words.' });
+    attempt.socket().serverSends({ type: 'done' });
+    assert.deepEqual(run.log.final, ['Last words.']);
+    assert.equal(run.log.errors.length, 1);
+    assert.deepEqual(run.log.ended, ['ended']);
+
+    markLiveDictationUnavailable();
+    assert.equal(isLiveDictationAvailable(), false);
+    resetLiveDictationAvailability();
+    console.log('✓ refusals, start failures and early drops fall back to recording; later drops keep the words');
 }
 
 testDiffAndMapping();
@@ -220,5 +406,8 @@ testTypingAtTheAnchorKeepsOrder();
 testEditingProvisionalHandsItToTheUser();
 testStopAndCancel();
 testUploadSegmentsUseTheSameSession();
-await testTokenFetchCachesAndFallsBack();
+testPcmFraming();
+await testLiveEngineStreamsAndStops();
+await testLiveEngineCancel();
+await testLiveEngineFallsBack();
 console.log('All live dictation logic tests passed.');

@@ -8,8 +8,20 @@ from functions_appinsights import log_event
 from functions_authentication import login_required, user_required, get_current_user_id
 from functions_debug import debug_print
 from functions_documents import _get_speech_config, _transcribe_audio_with_fast_api
-from functions_live_dictation import LiveDictationUnavailable, issue_live_transcription_session
+from functions_live_dictation import (
+    MAX_MESSAGE_BYTES,
+    LiveSessionLimiter,
+    open_live_transcription_session,
+    run_live_dictation,
+)
 from functions_settings import get_settings
+from functions_wsgi_websocket import (
+    WebSocketClosed,
+    WsgiWebSocket,
+    closed_response,
+    is_websocket_upgrade,
+    websocket_available,
+)
 from swagger_wrapper import swagger_route, get_auth_security
 import azure.cognitiveservices.speech as speechsdk
 import logging
@@ -147,27 +159,26 @@ def _transcribe_chat_wav(temp_audio_path, settings, speech_endpoint, speech_loca
     )
 
 
-def _no_store(response):
-    """Keep speech credentials out of browser and proxy caches."""
-    response.headers['Cache-Control'] = 'no-store'
-    return response
-
-
 def register_route_backend_speech(bp):
     """Register speech-to-text routes"""
 
-    @bp.route('/api/speech/token', methods=['GET'])
+    # Live sessions in this process; each holds one request thread while it runs.
+    live_session_limiter = LiveSessionLimiter()
+
+    # websocket=True: Werkzeug routes WebSocket handshakes only to rules marked for them.
+    @bp.route('/api/speech/live', methods=['GET'], websocket=True)
     @swagger_route(security=get_auth_security())
     @login_required
     @user_required
-    def get_live_dictation_token():
+    def live_dictation_socket():
         """
-        Hand the browser a short-lived credential for live dictation.
+        Live dictation over one WebSocket: the browser sends microphone audio, SimpleChat
+        recognizes it with its own Speech configuration and sends the words back as they form.
 
-        Returns ``{"success": true, "provider", "token", "region", "host", "locale",
-        "expires_in"}``. When live dictation cannot run with this configuration the response is
-        503 with a reason code, and the browser keeps the record-and-upload path. The Speech key
-        is never sent.
+        The browser never connects to the Speech service. When this route cannot serve a session
+        (voice input off, not a WebSocket request, too many sessions, or the service fails to
+        start) the browser records and uploads instead. See functions_live_dictation.py for the
+        message protocol.
         """
         user_id = get_current_user_id()
         settings = get_settings()
@@ -177,28 +188,54 @@ def register_route_backend_speech(bp):
                 'error': 'Speech-to-text chat input is not enabled'
             }), 403
 
-        try:
-            session = issue_live_transcription_session(
-                settings,
-                AZURE_ENVIRONMENT,
-                cognitive_services_scope,
-            )
-        except LiveDictationUnavailable as unavailable:
+        environ = request.environ
+        if not is_websocket_upgrade(environ) or not websocket_available(environ):
+            return jsonify({'success': False, 'error': 'A WebSocket connection is required'}), 400
+
+        if not live_session_limiter.acquire(user_id):
             log_event(
-                "[SPEECH] Live dictation unavailable; browser uses the upload path.",
-                extra={"user_id": user_id, "reason": unavailable.reason},
-                debug_only=True,
-            )
-            return _no_store(jsonify({'success': False, 'reason': unavailable.reason})), 503
-        except Exception as token_error:
-            log_event(
-                "[SPEECH] Could not issue a live dictation token.",
-                extra={"user_id": user_id, "error_type": type(token_error).__name__},
+                "[SPEECH] Live dictation refused: session limit reached.",
+                extra={"user_id": user_id, "failure_code": "live_session_limit"},
                 level=logging.WARNING,
             )
-            return _no_store(jsonify({'success': False, 'reason': 'token_exchange_failed'})), 503
+            return jsonify({'success': False, 'error': 'Too many live dictation sessions'}), 429
 
-        return _no_store(jsonify({'success': True, **session}))
+        connection = None
+        try:
+            connection = WsgiWebSocket.accept(environ, max_message_bytes=MAX_MESSAGE_BYTES)
+            if connection is None:
+                return jsonify({'success': False, 'error': 'WebSocket handshake failed'}), 400
+
+            started = time.monotonic()
+            outcome = run_live_dictation(
+                connection,
+                lambda emit: open_live_transcription_session(
+                    settings, emit, _get_speech_config, speechsdk,
+                ),
+                WebSocketClosed,
+            )
+            log_event(
+                "[SPEECH] Live dictation session ended.",
+                extra={
+                    "user_id": user_id,
+                    "outcome": outcome,
+                    "duration_seconds": round(time.monotonic() - started, 1),
+                },
+                debug_only=True,
+            )
+        except Exception as session_error:
+            log_event(
+                "[SPEECH] Live dictation session failed.",
+                extra={"user_id": user_id, "error_type": type(session_error).__name__},
+                level=logging.WARNING,
+            )
+        finally:
+            live_session_limiter.release(user_id)
+            if connection is not None:
+                connection.close()
+        if connection is None:
+            return jsonify({'success': False, 'error': 'Live dictation could not start'}), 500
+        return closed_response(connection)
     
     @bp.route('/api/speech/transcribe-chat', methods=['POST'])
     @swagger_route(security=get_auth_security())

@@ -10,7 +10,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { AlertTriangle, Check, Loader2, Mic, X } from 'lucide-react';
-import { prepareLiveDictation } from '../../lib/dictationEngines';
 import type { DictationController, DictationStatus } from '../../lib/useDictation';
 
 export type RecordingState = DictationStatus;
@@ -185,8 +184,6 @@ export function VoiceInput({
         <button
             type="button"
             onClick={() => void dictation.start()}
-            onPointerEnter={prepareLiveDictation}
-            onFocus={prepareLiveDictation}
             disabled={disabled}
             aria-label={ariaLabel}
             title={error ?? ariaLabel}

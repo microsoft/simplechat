@@ -21,8 +21,7 @@ import {
     type DictationStep,
 } from '../lib/liveDictation';
 import {
-    fetchLiveSpeechSession,
-    prepareLiveDictation,
+    isLiveDictationAvailable,
     startLiveEngine,
     type DictationEngine,
 } from '../lib/dictationEngines';
@@ -61,8 +60,7 @@ export async function startLiveDictation(
     field: DictationField,
     options: ClassicDictationOptions = {},
 ): Promise<ClassicDictation | null> {
-    const live = await fetchLiveSpeechSession();
-    if (!live) {
+    if (!isLiveDictationAvailable()) {
         return null;
     }
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -110,7 +108,7 @@ export async function startLiveDictation(
 
     let engine: DictationEngine;
     try {
-        engine = await startLiveEngine(stream, live, {
+        engine = await startLiveEngine(stream, {
             onInterim: (hypothesis) => {
                 if (!ended) {
                     apply(showInterim(session, hypothesis));
@@ -166,9 +164,8 @@ declare global {
     interface Window {
         SimpleChatLiveDictation?: {
             start: typeof startLiveDictation;
-            prepare: typeof prepareLiveDictation;
         };
     }
 }
 
-window.SimpleChatLiveDictation = { start: startLiveDictation, prepare: prepareLiveDictation };
+window.SimpleChatLiveDictation = { start: startLiveDictation };

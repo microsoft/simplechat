@@ -25,7 +25,7 @@ import {
     type TextRange,
 } from './liveDictation';
 import {
-    fetchLiveSpeechSession,
+    isLiveDictationAvailable,
     startLiveEngine,
     startUploadEngine,
     type DictationEngine,
@@ -256,10 +256,9 @@ export function useDictation({ text, setText, textareaRef }: UseDictationOptions
         };
 
         let engine: DictationEngine | null = null;
-        const live = await fetchLiveSpeechSession();
-        if (live && current()) {
+        if (isLiveDictationAvailable() && current()) {
             try {
-                engine = await startLiveEngine(stream, live, handlers);
+                engine = await startLiveEngine(stream, handlers);
             } catch {
                 engine = null;
             }

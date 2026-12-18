@@ -152,7 +152,7 @@ def test_v2_voice_input_and_composer_ux_contract():
     assert "shouldFlushSpeechSegment(" in engines
     assert "pcmChunksToWav(" in engines
     assert "startUploadEngine(stream, handlers)" in hook
-    assert "startLiveEngine(stream, live, handlers)" in hook
+    assert "startLiveEngine(stream, handlers)" in hook
     assert "dictation: DictationController" in voice_input
 
     # Ensure no user-facing "chunk" label appears in VoiceInput or ComposerEditor.

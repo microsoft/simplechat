@@ -85,6 +85,8 @@ export default defineConfig({
                 {
                     target: FLASK_DEV_ORIGIN,
                     changeOrigin: false,
+                    // Live dictation streams over a WebSocket on /api/speech/live.
+                    ws: path === '/api',
                     // /static/v2/ is this server's own modules, not Flask's built copy of them;
                     // returning the URL hands the request back to Vite unchanged.
                     bypass: path === '/static'

@@ -2652,9 +2652,6 @@ def get_settings(use_cosmos=False, include_source=False):
         
         # Speech-to-text chat input
         "enable_speech_to_text_input": False,
-        # Live dictation with managed identity hands the browser an Entra token scoped to every
-        # Cognitive Services resource the identity can reach, so it is opt-in.
-        "speech_live_dictation_allow_entra_token": False,
         
         # Text-to-speech chat output
         "enable_text_to_speech": False,

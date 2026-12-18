@@ -1,21 +1,23 @@
 // dictationEngines.ts
-// Where dictated words come from: live recognition in the browser, or recorded clips uploaded.
+// Where dictated words come from: live recognition through SimpleChat, or recorded clips uploaded.
 //
 // Both engines take an open microphone stream and report through the same handlers, so the
 // dictation hook neither knows nor cares which one is running:
 //
-//   live    Azure Speech continuous recognition over a WebSocket, using a short-lived token
-//           from /api/speech/token. Interim words arrive as you speak (`onInterim`) and are
-//           refined until the utterance is final (`onFinal`).
+//   live    The microphone streams to SimpleChat over one WebSocket (/api/speech/live) as
+//           16 kHz mono PCM, about 250 ms a message. SimpleChat recognizes it with its own
+//           Speech configuration and sends back interim words as you speak (`onInterim`) and
+//           final text per utterance (`onFinal`). The browser never connects to the Speech
+//           service, so this works where Speech is reachable only on a private network.
 //   upload  The earlier path: 16 kHz WAV segments cut at natural pauses and posted to
 //           /api/speech/transcribe-chat. Only final text, a segment at a time. Used whenever
-//           live recognition is unavailable: the token route declines, the SDK cannot load or
-//           connect, or the browser lacks what it needs.
+//           live recognition is unavailable: the WebSocket is refused or cannot connect, the
+//           server cannot start recognition, or the browser lacks what it needs.
 //
-// The live engine's token request is the provider seam: the server says which provider the
-// session is for, and a later provider adds its own branch in `startLiveEngine`.
+// The provider seam is on the server (functions_live_dictation.py): the browser streams audio
+// and reads text the same way whichever transcription service SimpleChat uses.
 
-import { apiUrl, API_BASE } from './apiClient';
+import { apiUrl } from './apiClient';
 import {
     SPEECH_RMS_THRESHOLD,
     TARGET_SAMPLE_RATE,
@@ -23,16 +25,21 @@ import {
     computeAudioLevelBars,
     computeRms,
     pcmChunksToWav,
+    resample,
     shouldFlushSpeechSegment,
     transcribeAudio,
 } from './voice';
 
-const CREDENTIALS_MODE: RequestCredentials = API_BASE ? 'include' : 'same-origin';
-
-/** How long a declined token request keeps the browser on the upload path before asking again. */
+/** How long a failed live start keeps the browser on the upload path before trying again. */
 const LIVE_UNAVAILABLE_RETRY_MS = 5 * 60 * 1000;
-/** How long Stop waits for the utterance in flight before dropping its provisional run. */
-export const LIVE_STOP_FLUSH_MS = 2500;
+/** How long Stop waits for the server to deliver the utterance in flight (it waits up to 4 s). */
+export const LIVE_STOP_FLUSH_MS = 5000;
+/** How long the connection may take before recording and uploading instead. */
+export const LIVE_CONNECT_TIMEOUT_MS = 5000;
+/** Samples per message: 250 ms at 16 kHz. */
+export const LIVE_CHUNK_SAMPLES = TARGET_SAMPLE_RATE / 4;
+/** Audio kept while the connection opens; the words said meanwhile still count. */
+const LIVE_MAX_BUFFERED_CHUNKS = 40;
 
 export type DictationMode = 'live' | 'upload';
 
@@ -60,247 +67,273 @@ export interface DictationEngine {
     abort: () => void;
 }
 
-export interface LiveSpeechSession {
-    provider: string;
-    token: string;
-    region: string;
-    host: string | null;
-    locale: string;
-    expires_in: number;
-}
-
-let cachedSession: { session: LiveSpeechSession; expiresAt: number } | null = null;
 let unavailableUntil = 0;
 
 /** Keep the browser on the upload path for a while, for example after a failed connection. */
 export function markLiveDictationUnavailable(now: () => number = Date.now): void {
-    cachedSession = null;
     unavailableUntil = now() + LIVE_UNAVAILABLE_RETRY_MS;
 }
 
-/** Forget cached tokens and refusals; for tests and after settings change. */
-export function resetLiveSpeechSessionCache(): void {
-    cachedSession = null;
+/** Whether to try live dictation now; false for a while after it failed to start. */
+export function isLiveDictationAvailable(now: () => number = Date.now): boolean {
+    return unavailableUntil <= now();
+}
+
+/** Forget a remembered failure; for tests and after settings change. */
+export function resetLiveDictationAvailability(): void {
     unavailableUntil = 0;
 }
 
-/**
- * A live session description, or null when the browser should use the upload path.
- *
- * A token is reused while it has a minute left, so a second dictation starts at once. A refusal
- * is remembered for a few minutes rather than asked again on every click.
- */
-export async function fetchLiveSpeechSession(
-    fetcher: typeof fetch = fetch,
-    now: () => number = Date.now,
-): Promise<LiveSpeechSession | null> {
-    const time = now();
-    if (cachedSession && cachedSession.expiresAt - 60_000 > time) {
-        return cachedSession.session;
+/** The WebSocket address of the live dictation route, on the same host as the API. */
+export function liveDictationSocketUrl(pageUrl: string = window.location.href): string {
+    const url = new URL(apiUrl('/api/speech/live'), pageUrl);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.hash = '';
+    return url.toString();
+}
+
+/** 16-bit little-endian PCM for floating-point samples in [-1, 1]. */
+export function floatToPcm16(samples: Float32Array): Int16Array {
+    const pcm = new Int16Array(samples.length);
+    for (let index = 0; index < samples.length; index += 1) {
+        const sample = Math.max(-1, Math.min(1, samples[index]));
+        pcm[index] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
     }
-    if (unavailableUntil > time) {
-        return null;
+    return pcm;
+}
+
+/** Collects 16 kHz samples into fixed-size PCM messages. */
+export class PcmBatcher {
+    private pending = new Int16Array(0);
+    private readonly chunkSamples: number;
+
+    constructor(chunkSamples: number = LIVE_CHUNK_SAMPLES) {
+        this.chunkSamples = chunkSamples;
     }
-    try {
-        const response = await fetcher(apiUrl('/api/speech/token'), {
-            method: 'GET',
-            credentials: CREDENTIALS_MODE,
-            cache: 'no-store',
-        });
-        const payload = (await response.json().catch(() => ({}))) as Partial<LiveSpeechSession> & { success?: boolean };
-        if (!response.ok || !payload.success || !payload.token || !payload.region) {
-            unavailableUntil = time + LIVE_UNAVAILABLE_RETRY_MS;
-            cachedSession = null;
+
+    /** Add samples; returns the messages now complete. */
+    push(samples: Float32Array): ArrayBuffer[] {
+        const incoming = floatToPcm16(samples);
+        const joined = new Int16Array(this.pending.length + incoming.length);
+        joined.set(this.pending);
+        joined.set(incoming, this.pending.length);
+        const messages: ArrayBuffer[] = [];
+        let offset = 0;
+        while (joined.length - offset >= this.chunkSamples) {
+            messages.push(joined.slice(offset, offset + this.chunkSamples).buffer);
+            offset += this.chunkSamples;
+        }
+        this.pending = joined.slice(offset);
+        return messages;
+    }
+
+    /** Whatever is left, as one shorter message, or null. */
+    flush(): ArrayBuffer | null {
+        if (this.pending.length === 0) {
             return null;
         }
-        const session: LiveSpeechSession = {
-            provider: payload.provider || 'azure_speech',
-            token: payload.token,
-            region: payload.region,
-            host: payload.host ?? null,
-            locale: payload.locale || 'en-US',
-            expires_in: Math.max(60, Number(payload.expires_in) || 540),
-        };
-        cachedSession = { session, expiresAt: time + session.expires_in * 1000 };
-        return session;
-    } catch {
-        // A network failure is not a refusal; try again next time.
-        return null;
+        const rest = this.pending.slice().buffer;
+        this.pending = new Int16Array(0);
+        return rest;
     }
 }
 
-type SpeechSdk = typeof import('microsoft-cognitiveservices-speech-sdk');
-let sdkPromise: Promise<SpeechSdk> | null = null;
-
-/** Load the Speech SDK on first use; it is large and most visits never dictate. */
-export function loadSpeechSdk(): Promise<SpeechSdk> {
-    if (!sdkPromise) {
-        sdkPromise = import('microsoft-cognitiveservices-speech-sdk').catch((error: unknown) => {
-            sdkPromise = null;
-            throw error;
-        });
-    }
-    return sdkPromise;
+interface LiveServerEvent {
+    type: 'ready' | 'interim' | 'final' | 'limit' | 'error' | 'done';
+    text?: string;
+    reason?: string;
 }
 
-/** Warm the SDK and token while the pointer is on the microphone, so the first click is quick. */
-export function prepareLiveDictation(): void {
-    void loadSpeechSdk().catch(() => undefined);
-    void fetchLiveSpeechSession().catch(() => undefined);
-}
-
-/** Meter a stream with an analyser; returns a stop function. */
-function meterStream(stream: MediaStream, onLevel: (bars: number[]) => void): () => void {
-    if (typeof AudioContext === 'undefined') {
-        return () => undefined;
-    }
-    let context: AudioContext | null = null;
-    let frame = 0;
-    try {
-        context = new AudioContext();
-        const source = context.createMediaStreamSource(stream);
-        const analyser = context.createAnalyser();
-        analyser.fftSize = 1024;
-        source.connect(analyser);
-        const samples = new Float32Array(analyser.fftSize);
-        let last = 0;
-        const tick = (time: number) => {
-            frame = window.requestAnimationFrame(tick);
-            if (time - last < 80) {
-                return;
-            }
-            last = time;
-            analyser.getFloatTimeDomainData(samples);
-            onLevel(computeAudioLevelBars(computeRms(samples)));
-        };
-        frame = window.requestAnimationFrame(tick);
-    } catch {
-        // A meter is decoration; dictation works without it.
-    }
-    return () => {
-        window.cancelAnimationFrame(frame);
-        void context?.close().catch(() => undefined);
-    };
+export interface LiveEngineOptions {
+    /** Opens the socket; tests pass a fake. */
+    createSocket?: (url: string) => WebSocket;
+    socketUrl?: string;
 }
 
 /**
- * Start live recognition on `stream`. Resolves once the recognizer is listening and rejects
- * when it cannot start, so the caller can fall back to the upload engine with the same stream.
+ * Stream `stream` to SimpleChat and report the words it recognizes. Resolves once the server
+ * has started recognition and rejects when it cannot, so the caller can fall back to the upload
+ * engine with the same stream. A failed start keeps later attempts on the upload path for a
+ * few minutes.
  */
 export async function startLiveEngine(
     stream: MediaStream,
-    session: LiveSpeechSession,
     handlers: DictationHandlers,
+    options: LiveEngineOptions = {},
 ): Promise<DictationEngine> {
-    if (session.provider !== 'azure_speech') {
-        throw new Error(`Unsupported live transcription provider: ${session.provider}`);
+    if (typeof AudioContext === 'undefined' || typeof WebSocket === 'undefined') {
+        throw new Error('Live dictation needs Web Audio and WebSockets.');
     }
-    const sdk = await loadSpeechSdk();
-    const config = session.host
-        ? sdk.SpeechConfig.fromHost(new URL(session.host))
-        : sdk.SpeechConfig.fromAuthorizationToken(session.token, session.region);
-    if (session.host) {
-        config.authorizationToken = session.token;
+    const context = new AudioContext();
+    if (typeof context.createScriptProcessor !== 'function') {
+        void context.close().catch(() => undefined);
+        throw new Error('Live dictation needs Web Audio.');
     }
-    config.speechRecognitionLanguage = session.locale;
-    // Dictation mode understands spoken punctuation ("comma", "new line").
-    config.enableDictation();
+    const socket = (options.createSocket ?? ((url: string) => new WebSocket(url)))(
+        options.socketUrl ?? liveDictationSocketUrl(),
+    );
+    socket.binaryType = 'arraybuffer';
 
-    const audioConfig = sdk.AudioConfig.fromStreamInput(stream);
-    const recognizer = new sdk.SpeechRecognizer(config, audioConfig);
-    const stopMeter = meterStream(stream, handlers.onLevel);
-
+    const batcher = new PcmBatcher();
+    const waiting: ArrayBuffer[] = [];
+    let ready = false;
     let finished = false;
-    let started = false;
+    let capturing = true;
     let heard = false;
-    let refreshTimer = 0;
+    let settleStart: ((error?: Error) => void) | null = null;
+    let settleStop: (() => void) | null = null;
 
-    const scheduleRefresh = (seconds: number) => {
-        refreshTimer = window.setTimeout(async () => {
-            const next = await fetchLiveSpeechSession();
-            if (finished) {
-                return;
-            }
-            if (next) {
-                recognizer.authorizationToken = next.token;
-                scheduleRefresh(next.expires_in);
-            } else {
-                scheduleRefresh(30);
-            }
-        }, Math.max(30, seconds - 30) * 1000);
+    // Capture starts at once; what is said while the connection opens is sent when it does.
+    const source = context.createMediaStreamSource(stream);
+    const processor = context.createScriptProcessor(4096, 1, 1);
+    const send = (message: ArrayBuffer) => {
+        if (ready && socket.readyState === WebSocket.OPEN) {
+            socket.send(message);
+        } else if (waiting.length < LIVE_MAX_BUFFERED_CHUNKS) {
+            waiting.push(message);
+        }
+    };
+    processor.onaudioprocess = (event) => {
+        if (!capturing) {
+            return;
+        }
+        const input = event.inputBuffer.getChannelData(0);
+        handlers.onLevel(computeAudioLevelBars(computeRms(input)));
+        const samples = resample(new Float32Array(input), context.sampleRate, TARGET_SAMPLE_RATE);
+        batcher.push(samples).forEach(send);
+    };
+    source.connect(processor);
+    const silent = context.createGain();
+    silent.gain.value = 0;
+    processor.connect(silent);
+    silent.connect(context.destination);
+
+    const stopCapture = () => {
+        if (!capturing) {
+            return;
+        }
+        capturing = false;
+        processor.onaudioprocess = null;
+        try {
+            processor.disconnect();
+            source.disconnect();
+        } catch {
+            // Already disconnected.
+        }
+        void context.close().catch(() => undefined);
     };
 
     const release = () => {
-        window.clearTimeout(refreshTimer);
-        stopMeter();
+        stopCapture();
+        socket.onmessage = null;
+        socket.onclose = null;
+        socket.onerror = null;
+        if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
+            try {
+                socket.close(1000);
+            } catch {
+                // Already closing.
+            }
+        }
+    };
+
+    // The connection dropped or the server reported a failure after recognition started.
+    const fail = () => {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        release();
+        if (settleStop) {
+            settleStop();
+            return;
+        }
+        if (!heard) {
+            // Nothing was lost: the caller switches to recording and the user keeps talking.
+            markLiveDictationUnavailable();
+            handlers.onEnded('unheard');
+            return;
+        }
+        handlers.onError('Live dictation stopped. What you said so far is kept.');
+        handlers.onEnded();
+    };
+
+    socket.onmessage = (message) => {
+        if (finished || typeof message.data !== 'string') {
+            return;
+        }
+        let event: LiveServerEvent;
         try {
-            recognizer.close();
+            event = JSON.parse(message.data) as LiveServerEvent;
         } catch {
-            // Already closed.
-        }
-    };
-
-    recognizer.recognizing = (_sender, event) => {
-        if (!finished && event.result.text) {
-            heard = true;
-            handlers.onInterim(event.result.text);
-        }
-    };
-    recognizer.recognized = (_sender, event) => {
-        if (finished) {
             return;
         }
-        if (event.result.reason === sdk.ResultReason.RecognizedSpeech) {
-            heard = heard || Boolean(event.result.text);
-            handlers.onFinal(event.result.text || '');
-        } else if (event.result.reason === sdk.ResultReason.NoMatch) {
-            handlers.onFinal('');
-        }
-    };
-
-    let rejectStart: ((error: Error) => void) | null = null;
-    recognizer.canceled = (_sender, event) => {
-        if (finished) {
-            return;
-        }
-        if (event.reason === sdk.CancellationReason.Error) {
-            if (!started && rejectStart) {
-                rejectStart(new Error(event.errorDetails || 'Live recognition could not start.'));
-                return;
-            }
-            finished = true;
-            release();
-            if (!heard) {
-                // The connection failed before any words arrived: nothing is lost by
-                // switching to recording, and the user keeps talking.
-                markLiveDictationUnavailable();
-                handlers.onEnded('unheard');
-                return;
-            }
-            handlers.onError('Live dictation stopped. What you said so far is kept.');
-            handlers.onEnded();
+        switch (event.type) {
+            case 'ready':
+                ready = true;
+                waiting.splice(0).forEach((chunk) => socket.send(chunk));
+                settleStart?.();
+                break;
+            case 'interim':
+                if (event.text) {
+                    heard = true;
+                    handlers.onInterim(event.text);
+                }
+                break;
+            case 'final':
+                heard = heard || Boolean(event.text);
+                handlers.onFinal(event.text || '');
+                break;
+            case 'limit':
+                stopCapture();
+                if (!settleStop) {
+                    handlers.onError('Dictation stops after a few minutes. What you said is kept.');
+                }
+                break;
+            case 'error':
+                if (!ready) {
+                    settleStart?.(new Error(event.reason || 'Live dictation could not start.'));
+                } else {
+                    fail();
+                }
+                break;
+            case 'done':
+                finished = true;
+                release();
+                if (settleStop) {
+                    settleStop();
+                } else {
+                    handlers.onEnded();
+                }
+                break;
+            default:
+                break;
         }
     };
 
     await new Promise<void>((resolve, reject) => {
-        rejectStart = (error) => {
-            finished = true;
-            release();
-            reject(error);
-        };
-        // Connection errors surface through `canceled` after the start callback, so the
-        // session counts as started only once the service confirms it.
-        recognizer.sessionStarted = () => {
-            started = true;
-            resolve();
-        };
-        recognizer.startContinuousRecognitionAsync(
-            () => undefined,
-            (error) => rejectStart?.(new Error(error || 'Live recognition could not start.')),
+        const timeout = window.setTimeout(
+            () => settleStart?.(new Error('Live dictation took too long to connect.')),
+            LIVE_CONNECT_TIMEOUT_MS,
         );
+        settleStart = (error) => {
+            settleStart = null;
+            window.clearTimeout(timeout);
+            if (error) {
+                finished = true;
+                release();
+                markLiveDictationUnavailable();
+                reject(error);
+            } else {
+                resolve();
+            }
+        };
+        // Refused (not enabled, too many sessions, web sockets off) or unreachable.
+        socket.onerror = () => settleStart?.(new Error('Live dictation could not connect.'));
+        socket.onclose = () => (settleStart ? settleStart(new Error('Live dictation could not connect.')) : fail());
     });
-    rejectStart = null;
-    scheduleRefresh(session.expires_in);
+    socket.onerror = null;
+    socket.onclose = () => fail();
 
     return {
         mode: 'live',
@@ -309,25 +342,38 @@ export async function startLiveEngine(
                 resolve();
                 return;
             }
-            const done = () => {
-                if (finished) {
-                    return;
-                }
-                finished = true;
+            const timeout = window.setTimeout(() => settleStop?.(), LIVE_STOP_FLUSH_MS);
+            settleStop = () => {
+                settleStop = null;
                 window.clearTimeout(timeout);
+                finished = true;
                 release();
                 resolve();
             };
-            const timeout = window.setTimeout(done, LIVE_STOP_FLUSH_MS);
-            // Stopping lets the service finish the utterance in flight; its final result
-            // arrives through `recognized` before this callback.
-            recognizer.stopContinuousRecognitionAsync(done, done);
+            stopCapture();
+            const rest = batcher.flush();
+            try {
+                if (rest) {
+                    socket.send(rest);
+                }
+                // The server delivers the utterance in flight, then sends `done`.
+                socket.send(JSON.stringify({ type: 'stop' }));
+            } catch {
+                settleStop();
+            }
         }),
         abort: () => {
             if (finished) {
                 return;
             }
             finished = true;
+            try {
+                if (socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({ type: 'cancel' }));
+                }
+            } catch {
+                // Closing anyway.
+            }
             release();
         },
     };

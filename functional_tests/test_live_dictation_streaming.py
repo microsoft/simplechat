@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+# test_live_dictation_streaming.py
+"""
+Functional test for live dictation streamed through SimpleChat.
+Version: 1.0.299
+Implemented in: 1.0.299
+
+This test ensures that live dictation runs through SimpleChat rather than from the browser to
+Azure Speech: the WebSocket adapter completes a real handshake and exchanges frames over a
+socket, the session loop relays interim and final text, finishes on Stop, ends at once on
+Cancel, times out an idle browser, enforces the session length, reports start failures, and
+always closes the recognizer; the limiter caps sessions per user and per process; and the
+route is gated, documented and covered by the same-origin boundary.
+"""
+
+import json
+import os
+import socket
+import sys
+import threading
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "application" / "single_app"
+sys.path.insert(0, str(APP))
+
+from websockets.client import ClientProtocol  # noqa: E402
+from websockets.frames import Opcode  # noqa: E402
+from websockets.uri import parse_uri  # noqa: E402
+
+import functions_live_dictation as live  # noqa: E402
+from functions_wsgi_websocket import WebSocketClosed, WsgiWebSocket, closed_response  # noqa: E402
+
+
+def _read(path):
+    return path.read_text(encoding="utf-8")
+
+
+# --- the WebSocket adapter over a real socket -------------------------------------------------
+
+def _client_handshake(client_sock):
+    protocol = ClientProtocol(parse_uri("ws://localhost/api/speech/live"))
+    request = protocol.connect()
+    protocol.send_request(request)
+    for data in protocol.data_to_send():
+        client_sock.sendall(data)
+    head = request.headers
+    environ = {
+        "PATH_INFO": "/api/speech/live",
+        "HTTP_HOST": head["Host"],
+        "HTTP_UPGRADE": head["Upgrade"],
+        "HTTP_CONNECTION": head["Connection"],
+        "HTTP_SEC_WEBSOCKET_KEY": head["Sec-WebSocket-Key"],
+        "HTTP_SEC_WEBSOCKET_VERSION": head["Sec-WebSocket-Version"],
+    }
+    return protocol, environ
+
+
+def _client_events(protocol, client_sock):
+    client_sock.settimeout(2)
+    while True:
+        events = protocol.events_received()
+        if events:
+            return events
+        data = client_sock.recv(65536)
+        if not data:
+            protocol.receive_eof()
+            return protocol.events_received()
+        protocol.receive_data(data)
+
+
+def test_adapter_handshake_and_frames():
+    """The server side answers the handshake with 101 and exchanges text, binary and close."""
+    server_sock, client_sock = socket.socketpair()
+    try:
+        protocol, environ = _client_handshake(client_sock)
+        environ["gunicorn.socket"] = server_sock
+        # The request bytes were never read by a server here; drain them like gunicorn would.
+        server_sock.recv(65536)
+
+        ws = WsgiWebSocket.accept(environ, max_message_bytes=live.MAX_MESSAGE_BYTES)
+        assert ws is not None and ws.mode == "gunicorn"
+        events = _client_events(protocol, client_sock)
+        assert events[0].status_code == 101
+
+        protocol.send_binary(b"\x01\x02" * 100)
+        protocol.send_text(json.dumps({"type": "stop"}).encode("utf-8"))
+        for data in protocol.data_to_send():
+            client_sock.sendall(data)
+        assert ws.receive(timeout=1) == b"\x01\x02" * 100
+        assert json.loads(ws.receive(timeout=1)) == {"type": "stop"}
+        assert ws.receive(timeout=0.05) is None
+
+        ws.send_text(json.dumps({"type": "final", "text": "hello"}))
+        frame = _client_events(protocol, client_sock)[0]
+        assert frame.opcode == Opcode.TEXT
+        assert json.loads(frame.data) == {"type": "final", "text": "hello"}
+
+        protocol.send_close(1000)
+        for data in protocol.data_to_send():
+            client_sock.sendall(data)
+        try:
+            ws.receive(timeout=1)
+            raise AssertionError("A closed WebSocket must raise WebSocketClosed")
+        except WebSocketClosed:
+            pass
+
+        # Gunicorn must close the taken-over connection quietly, without writing a response.
+        try:
+            closed_response(ws)({}, lambda *args: None)
+            raise AssertionError("The gunicorn response must stop the request")
+        except StopIteration:
+            pass
+    finally:
+        server_sock.close()
+        client_sock.close()
+
+
+def test_adapter_refuses_plain_requests():
+    server_sock, client_sock = socket.socketpair()
+    try:
+        environ = {"PATH_INFO": "/api/speech/live", "gunicorn.socket": server_sock}
+        assert WsgiWebSocket.accept(environ) is None
+    finally:
+        server_sock.close()
+        client_sock.close()
+
+
+# --- the session loop ---------------------------------------------------------------------------
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class FakeSocket:
+    """Plays a script of browser messages; each receive advances the clock."""
+
+    def __init__(self, clock, script, step=0.25):
+        self.clock = clock
+        self.script = list(script)
+        self.step = step
+        self.sent = []
+
+    def receive(self, timeout=None):
+        self.clock.now += self.step
+        if not self.script:
+            return None
+        item = self.script.pop(0)
+        if item == "DROP":
+            raise WebSocketClosed()
+        return item
+
+    def send_text(self, text):
+        self.sent.append(json.loads(text))
+
+
+class FakeSession:
+    def __init__(self, emit, fail_start=False, stop_on_end=True):
+        self.emit = emit
+        self.fail_start = fail_start
+        self.stop_on_end = stop_on_end
+        self.audio = []
+        self.ended = False
+        self.closed = False
+        self._stopped = False
+
+    def start(self):
+        if self.fail_start:
+            raise RuntimeError("service unreachable")
+
+    def write(self, pcm):
+        self.audio.append(pcm)
+        # The recognizer reports on its own thread; the loop only reads the queue.
+        threading.Thread(target=self.emit, args=({"type": "interim", "text": f"word{len(self.audio)}"},)).start()
+
+    def end_audio(self):
+        self.ended = True
+        if self.stop_on_end:
+            self.emit({"type": "final", "text": "the whole phrase"})
+            self._stopped = True
+
+    def stopped(self):
+        return self._stopped
+
+    def close(self):
+        self.closed = True
+
+
+def _run(script, **kwargs):
+    clock = FakeClock()
+    ws = FakeSocket(clock, script)
+    sessions = []
+    session_options = kwargs.pop("session_options", {})
+
+    def open_session(emit):
+        session = FakeSession(emit, **session_options)
+        sessions.append(session)
+        return session
+
+    outcome = live.run_live_dictation(
+        ws, open_session, WebSocketClosed, clock=clock, sleep=clock.sleep, **kwargs,
+    )
+    return outcome, ws.sent, sessions[0] if sessions else None
+
+
+def _types(sent):
+    return [event["type"] for event in sent]
+
+
+def test_stop_delivers_the_utterance_in_flight():
+    pcm = b"\x00\x00" * 4000
+    outcome, sent, session = _run([pcm, pcm, json.dumps({"type": "stop"})])
+    assert outcome == "stopped"
+    assert session.audio == [pcm, pcm]
+    assert session.ended and session.closed
+    types = _types(sent)
+    assert types[0] == "ready"
+    assert "interim" in types
+    assert sent[-2] == {"type": "final", "text": "the whole phrase"}
+    assert types[-1] == "done"
+
+
+def test_cancel_ends_at_once_without_done():
+    outcome, sent, session = _run([b"\x00\x00" * 10, json.dumps({"type": "cancel"})])
+    assert outcome == "cancelled"
+    assert session.closed and not session.ended
+    assert "done" not in _types(sent)
+
+
+def test_browser_that_goes_quiet_is_timed_out():
+    outcome, sent, session = _run([b"\x00\x00" * 10], idle_seconds=2)
+    assert outcome == "idle"
+    assert session.closed
+    assert _types(sent)[-1] == "done"
+
+
+def test_session_length_is_capped():
+    outcome, sent, session = _run([b"\x00\x00" * 10] * 50, max_seconds=3)
+    assert outcome == "limit"
+    assert "limit" in _types(sent)
+    assert _types(sent)[-1] == "done"
+    assert session.closed
+
+
+def test_recognition_that_ends_on_its_own_is_an_error():
+    clock = FakeClock()
+    ws = FakeSocket(clock, [b"\x00\x00" * 10])
+    holder = {}
+
+    def open_session(emit):
+        holder["session"] = FakeSession(emit)
+        return holder["session"]
+
+    def receive_then_stop(timeout=None):
+        holder["session"]._stopped = True
+        return FakeSocket.receive(ws, timeout)
+
+    ws.receive = receive_then_stop
+    outcome = live.run_live_dictation(ws, open_session, WebSocketClosed, clock=clock, sleep=clock.sleep)
+    assert outcome == "recognition_stopped"
+    assert ws.sent[-1] == {"type": "error", "reason": "recognition_stopped"}
+    assert holder["session"].closed
+
+
+def test_dropped_connection_closes_the_recognizer():
+    outcome, sent, session = _run([b"\x00\x00" * 10, "DROP"])
+    assert outcome == "disconnected"
+    assert session.closed
+
+
+def test_finish_waits_only_so_long_for_the_service():
+    outcome, sent, session = _run(
+        [json.dumps({"type": "stop"})], finish_seconds=1, session_options={"stop_on_end": False},
+    )
+    assert outcome == "stopped"
+    assert _types(sent)[-1] == "done"
+    assert session.closed
+
+
+def test_start_failure_is_reported_and_closed():
+    outcome, sent, session = _run([], session_options={"fail_start": True})
+    assert outcome == "start_failed"
+    assert sent == [{"type": "error", "reason": "start_failed"}]
+    assert session.closed
+
+
+def test_oversized_messages_are_refused():
+    outcome, sent, session = _run([b"\x00" * (live.MAX_MESSAGE_BYTES + 1)])
+    assert outcome == "message_too_large"
+    assert sent[-1] == {"type": "error", "reason": "message_too_large"}
+    assert session.closed and session.audio == []
+
+
+def test_missing_endpoint_means_upload_instead():
+    try:
+        live.open_live_transcription_session({}, lambda event: None, None, None)
+        raise AssertionError("A deployment without a Speech endpoint has no live session")
+    except live.LiveDictationUnavailable as unavailable:
+        assert unavailable.reason == "endpoint_missing"
+
+
+def test_provider_uses_the_servers_speech_config():
+    calls = []
+
+    def factory(settings, endpoint, locale):
+        calls.append((endpoint, locale))
+        return object()
+
+    session = live.open_live_transcription_session(
+        {"speech_service_endpoint": "https://speech.example/", "speech_service_locale": "fr-FR"},
+        lambda event: None, factory, object(),
+    )
+    assert isinstance(session, live.AzureSpeechLiveSession)
+    assert calls == [("https://speech.example", "fr-FR")]
+
+
+# --- limits ---------------------------------------------------------------------------------------
+
+def test_limiter_caps_per_user_and_per_process():
+    limiter = live.LiveSessionLimiter(per_user=2, per_process=3)
+    assert limiter.acquire("a") and limiter.acquire("a")
+    assert not limiter.acquire("a")
+    assert limiter.acquire("b")
+    assert not limiter.acquire("c")
+    limiter.release("a")
+    assert limiter.acquire("c")
+    limiter.release("a")
+    limiter.release("b")
+    limiter.release("c")
+    assert limiter.acquire("a") and limiter.acquire("a")
+
+
+def test_process_cap_follows_the_thread_count():
+    saved = {key: os.environ.get(key) for key in ("GUNICORN_THREADS", "SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS")}
+    try:
+        os.environ.pop("SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS", None)
+        os.environ["GUNICORN_THREADS"] = "16"
+        assert live._default_process_session_cap() == 4
+        os.environ["GUNICORN_THREADS"] = "4"
+        assert live._default_process_session_cap() == 2
+        os.environ["SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS"] = "7"
+        assert live._default_process_session_cap() == 7
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+# --- the route ------------------------------------------------------------------------------------
+
+def test_route_is_gated_documented_and_same_origin():
+    routes = _read(APP / "route_backend_speech.py")
+    route_at = routes.index("@bp.route('/api/speech/live', methods=['GET'], websocket=True)")
+    block = routes[route_at:routes.index("def live_dictation_socket")]
+    assert block.index("@swagger_route(security=get_auth_security())") < block.index("@login_required")
+    assert block.index("@login_required") < block.index("@user_required")
+    body = routes[route_at:routes.index("@bp.route('/api/speech/transcribe-chat'")]
+    assert "enable_speech_to_text_input" in body and "403" in body
+    assert "429" in body and "live_session_limiter.release(user_id)" in body
+    assert "closed_response(connection)" in body
+    # The browser no longer receives Speech credentials of any kind.
+    assert "/api/speech/token" not in routes
+    assert "speech_live_dictation_allow_entra_token" not in _read(APP / "functions_settings.py")
+
+    app_source = _read(APP / "app.py")
+    prefixes = app_source[app_source.index("GET_STATE_CHANGING_PATH_PREFIXES = ("):]
+    prefixes = prefixes[:prefixes.index(")")]
+    assert "'/api/speech/live'" in prefixes
+
+
+def test_deployers_turn_on_web_sockets():
+    """App Service refuses WebSocket handshakes unless web sockets are on."""
+    deployers = ROOT / "deployers"
+    for module in ("appService.bicep", "appServiceNativePython.bicep"):
+        assert "webSocketsEnabled: true" in _read(deployers / "bicep" / "modules" / module), module
+    assert _read(deployers / "bicep" / "main.json").count('"webSocketsEnabled": true') == 2
+    assert "websockets_enabled                      = true" in _read(deployers / "terraform" / "main.tf")
+    assert "--web-sockets-enabled true" in _read(deployers / "azurecli" / "deploy-simplechat.ps1")
+
+
+if __name__ == "__main__":
+    tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
+    failed = 0
+    for test in tests:
+        try:
+            test()
+            print(f"PASS {test.__name__}")
+        except Exception as error:
+            failed += 1
+            print(f"FAIL {test.__name__}: {error}")
+    sys.exit(1 if failed else 0)
