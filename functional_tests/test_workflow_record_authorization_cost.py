@@ -457,6 +457,24 @@ def test_a_copy_with_a_field_of_its_own_is_hashed_as_before(monkeypatch, change)
     assert derived != own
 
 
+@pytest.mark.parametrize("change", [
+    lambda workflow: workflow["tasks"].append(copy.deepcopy(workflow["tasks"][0])),
+    lambda workflow: workflow["tasks"][0].update(instructions="Changed during the run."),
+    lambda workflow: workflow["flow"]["nodes"][0].update(label="Changed during the run."),
+    lambda workflow: workflow["limits"].update(deadline_seconds=60),
+], ids=["task-appended", "task-key-set", "flow-key-set", "limits-key-set"])
+def test_a_field_changed_in_place_during_the_run_is_hashed_again(monkeypatch, change):
+    workflow, _, _, _ = finished_loop(monkeypatch, 3)
+    runner_copy = {**workflow, "_run_clock": {"started_at": "2026-01-01T00:00:00+00:00"}}
+    with identities.workflow_definition_scope(workflow):
+        before = node_identities(runner_copy, 3)
+        change(workflow)
+        after_snapshot = node_identities(workflow, 3)
+        after_copy = node_identities(runner_copy, 3)
+    assert after_snapshot == after_copy == node_identities(workflow, 3)
+    assert after_snapshot != before
+
+
 def test_the_memo_ends_with_its_worker(monkeypatch):
     workflow, _, _, _ = finished_loop(monkeypatch, 3)
     with identities.workflow_definition_scope(workflow):

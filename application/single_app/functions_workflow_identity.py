@@ -6,6 +6,7 @@ import json
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import deepcopy
 
 from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS, workflow_definition_revision
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS, WORKFLOW_REPEAT_ITERATIONS_MAX
@@ -25,13 +26,15 @@ def workflow_definition_scope(workflow):
     """Compute the revision of the definition this worker runs once, for every identity it derives.
 
     Every execution and node identity hashes the whole definition, and a worker derives
-    thousands of them. Inside this scope a copy whose definition fields are the very objects of
-    ``workflow`` reuses its revision. A shallow copy, such as the runner's copy with its run-time
-    fields, is one; any copy with a field of its own, such as a prompt the runner extended, is
-    hashed as before. The worker's snapshot is verified against the run's control row before the
-    scope opens and is not changed while it runs.
+    thousands of them. Inside this scope a copy reuses the revision only when its definition
+    fields are the very objects of ``workflow`` and still hold what they held when the scope
+    opened, compared with a private copy taken then. A shallow copy, such as the runner's copy
+    with its run-time fields, is one. A copy with a field of its own, such as a prompt the runner
+    extended, and a field changed in place since the scope opened (an item appended, a key set)
+    are hashed as before. Comparing contents costs a small part of hashing them.
     """
-    token = _worker_definition.set((workflow, workflow_definition_revision(workflow)))
+    fields = {name: workflow.get(name) for name in WORKFLOW_DEFINITION_FIELDS}
+    token = _worker_definition.set((fields, deepcopy(fields), workflow_definition_revision(workflow)))
     try:
         yield
     finally:
@@ -41,8 +44,10 @@ def workflow_definition_scope(workflow):
 def _definition_revision(workflow):
     scope = _worker_definition.get()
     if scope is not None:
-        snapshot, revision = scope
-        if workflow is snapshot or all(workflow.get(name) is snapshot.get(name) for name in WORKFLOW_DEFINITION_FIELDS):
+        objects, contents, revision = scope
+        if all(workflow.get(name) is objects[name] for name in WORKFLOW_DEFINITION_FIELDS) and all(
+            objects[name] == contents[name] for name in WORKFLOW_DEFINITION_FIELDS
+        ):
             return revision
     return workflow_definition_revision(workflow)
 

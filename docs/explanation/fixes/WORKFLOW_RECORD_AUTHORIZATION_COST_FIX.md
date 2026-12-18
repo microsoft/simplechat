@@ -15,7 +15,7 @@
 
 - **A reader proves its lineage once, when it is opened.** Before each read it now checks only what can change: the run still exists, this reader can still see every publication in the lineage, and the result being read is still stored unchanged.
 - **The worker's kept lineage is matched by definition.** Two copies of a workflow share it when the fields that identities are derived from are the same: the workflow, its owner or group, and the definition fields. Run-time fields no longer count. These are every workflow field an identity or a proof is derived from: `_execution_digest` hashes the scope, the workflow id and the definition revision, and the walk reads only `id`, `user_id`, `group_id`, `flow`, `limits` and `definition_version`. Two definitions that differ in any one of them never share proofs.
-- **A worker hashes the definition it runs once.** Every execution and node identity includes a hash of the whole workflow definition, and a worker derives tens of thousands of them. `workflow_definition_scope` in `functions_workflow_identity.py` computes that hash once when the worker starts. A copy of the workflow reuses it only when each of its definition fields is the very same object as the worker's, as in the runner's shallow copy with its run-time fields. A copy with a field of its own, such as a prompt the runner extended with the run's time, is hashed as before. Outside a worker nothing is reused.
+- **A worker hashes the definition it runs once.** Every execution and node identity includes a hash of the whole workflow definition, and a worker derives tens of thousands of them. `workflow_definition_scope` in `functions_workflow_identity.py` computes that hash once when the worker starts. A copy of the workflow reuses it only when each of its definition fields is the very same object as the worker's, as in the runner's shallow copy with its run-time fields, and still holds what it held when the worker started, compared with a private copy taken then. A copy with a field of its own, such as a prompt the runner extended with the run's time, and a field changed in place during the run (an item appended, a key set) are hashed as before. The comparison takes about 4 µs where hashing a 20-task definition takes about 100 µs. Outside a worker nothing is reused.
 
 ```mermaid
 flowchart TD
@@ -68,7 +68,7 @@ flowchart TD
   - a deleted run, a missing control row, a lost publication destination, and a changed or removed result each stop the next read;
   - a cancelled run stops the worker's check beside its next read, and a withdrawn document item is refused when it is read;
   - an altered row underneath is refused when the lineage is next opened;
-  - a worker hashes its definition once for every identity it derives, each identity is the one derived without the memo, a copy with a field of its own is hashed as before, and the memo ends with its worker.
+  - a worker hashes its definition once for every identity it derives, each identity is the one derived without the memo, a copy with a field of its own is hashed as before, a field changed in place during the run is hashed again, and the memo ends with its worker.
 - `functional_tests/test_workflow_handoff_end_to_end.py`: the 200-document case runs again and limits the proofs the whole run may expand. The fixture model now answers the workflow answer check, so the 3-document case passes and is off the known-failures list.
 - `functional_tests/test_workflow_loop_reporting.py`: its readers now find the fixture's own run store.
 
