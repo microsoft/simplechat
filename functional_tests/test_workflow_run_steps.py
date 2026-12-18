@@ -23,7 +23,6 @@ sys.path.append(str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 
 import functions_workflow_execution_history as history  # noqa: E402
-from functions_workflow_execution_history import workflow_execution_summary_entries  # noqa: E402
 from functions_workflow_run_steps import (  # noqa: E402
     MAX_STEP_EXECUTIONS, STEP_STATE_BY_RAW, step_state, summarize_execution_steps, summarize_task_items,
     workflow_run_steps,
@@ -50,7 +49,7 @@ def structured_steps(workflow, store, run=None, since=None):
                   "definition_revision": workflow["definition_revision"]}
     return workflow_run_steps(
         workflow, run,
-        read_journal=lambda since, marker_of: workflow_execution_summary_entries(
+        read_journal=lambda since, marker_of: history.workflow_execution_summary_entries(
             workflow, "run", reader_user_id="owner", limit=5000, since=since, marker_of=marker_of,
         ),
         read_runtime=lambda: None,
@@ -211,7 +210,7 @@ def test_summarize_task_items_ignores_rows_that_are_not_tasks():
 def test_a_very_long_run_is_marked_partial_instead_of_read_without_end(runtime):
     workflow, store, _, _ = runtime
     run_flow(workflow, store)
-    entries = workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=2)
+    entries = history.workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=2)
     assert entries["partial"] is True and len(entries["executions"]) == 2
     response = workflow_run_steps(
         {"id": "wf"}, {"id": "run", "definition_version": 3, "durable_execution": True},
@@ -252,11 +251,11 @@ def test_each_record_version_is_proven_once_per_reader(runtime, monkeypatch):
         return real(*args, **kwargs)
 
     monkeypatch.setattr(history, "authorize_execution_payload", counted)
-    entries = workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=5000)
+    entries = history.workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=5000)
     assert len(proofs) == len(entries["executions"]) > 0
-    workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=5000)
+    history.workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=5000)
     assert len(proofs) == len(entries["executions"]), "Proven records are not proven again."
-    workflow_execution_summary_entries(workflow, "run", reader_user_id="someone-else", limit=5000)
+    history.workflow_execution_summary_entries(workflow, "run", reader_user_id="someone-else", limit=5000)
     assert len(proofs) == 2 * len(entries["executions"]), "Another reader's read proves each record itself."
 
 
@@ -270,7 +269,7 @@ def test_a_read_that_checked_a_publication_keeps_no_proofs(runtime, monkeypatch)
         return real(*args, **kwargs)
 
     monkeypatch.setattr(history, "authorize_execution_payload", with_publication)
-    workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=5000)
+    history.workflow_execution_summary_entries(workflow, "run", reader_user_id="owner", limit=5000)
     assert not history._proven
 
 

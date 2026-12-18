@@ -27392,7 +27392,10 @@
       "classification": "sdk-compatible",
       "contract": "One query returns whole journal rows as plain SDK JSON, bounded by TOP and by the journal sequence of a control row the caller read. Each row's identity, type and record kind are checked before use; the caller (workflow_execution_summary_entries) proves every payload with authorize_execution_payload and projects it through public_workflow_journal_entry, so no private payload field leaves the module. Added 1.0.296 for the run steps summary.",
       "tests": [
-        "functional_tests/test_workflow_run_steps.py"
+        "functional_tests/test_workflow_run_steps.py::test_a_poll_reads_the_journal_once_and_little_when_little_changed",
+        "functional_tests/test_workflow_run_steps.py::test_a_very_long_run_is_marked_partial_instead_of_read_without_end",
+        "functional_tests/test_workflow_run_steps.py::test_an_unchanged_run_is_answered_from_its_marker_and_a_changed_one_is_read_again",
+        "functional_tests/test_workflow_run_steps.py::test_each_record_version_is_proven_once_per_reader"
       ],
       "evidence_scope": "owner-runtime"
     },
@@ -34817,10 +34820,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "dfb121f1b63c00711becc2885063c5939cfede9f85865c84b0d522f9dff2fc58"
+        "module_sha256": "024040748a5bd6d8b819a1c4b75d1bdd7d166c77438ac7b812803c7f1ac01fec"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.296: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes.",
+      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.296: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (third): the module dropped an unused workflow_runtime_store import; this loader is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"
@@ -34838,10 +34841,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "dfb121f1b63c00711becc2885063c5939cfede9f85865c84b0d522f9dff2fc58"
+        "module_sha256": "024040748a5bd6d8b819a1c4b75d1bdd7d166c77438ac7b812803c7f1ac01fec"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.296: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes.",
+      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.296: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (third): the module dropped an unused workflow_runtime_store import; this loader is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"

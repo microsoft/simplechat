@@ -29,12 +29,10 @@ from ui_tests.fixtures.workflow_editor import (  # noqa: E402
     workflow_ui,
 )
 
-# pytest finds these fixtures by name in this module.
-__all__ = ["connect_options", "workflow_ui"]
 from ui_tests.fixtures.workflow_workbench import open_workflow_runs, workflow_editor, workflow_editor_path  # noqa: E402
 
-
-pytestmark = pytest.mark.ui
+# pytest finds these fixtures by name in this module.
+__all__ = ["connect_options", "workflow_ui"]
 
 QUARTERLY = "Quarterly review workflow"
 LATEST, EARLIER = "run-latest", "run-earlier"
@@ -85,6 +83,7 @@ def step_reads(ui, run_id):
     return [entry for entry in ui.requests if entry.path == f"/api/user/workflows/{WORKFLOW_ID}/runs/{run_id}/steps"]
 
 
+@pytest.mark.ui
 def test_the_latest_run_is_drawn_step_by_step_and_an_earlier_one_on_request(runs_ui):
     ui, page = runs_ui, runs_ui.page
     ui.open("/workspace/workflows", width=1440, height=1000)
@@ -119,6 +118,7 @@ def test_the_latest_run_is_drawn_step_by_step_and_an_earlier_one_on_request(runs
     ui.assert_no_overflow()
 
 
+@pytest.mark.ui
 def test_a_steps_technical_details_and_the_runs_full_record_open_under_it(runs_ui):
     ui, page = runs_ui, runs_ui.page
     ui.open("/workspace/workflows", width=1440, height=1000)
@@ -140,6 +140,7 @@ def test_a_steps_technical_details_and_the_runs_full_record_open_under_it(runs_u
     assert not ui.non_navigation_writes
 
 
+@pytest.mark.ui
 def test_a_run_the_server_no_longer_shows_says_so(runs_ui):
     ui, page = runs_ui, runs_ui.page
     ui.reject_next("GET", f"/api/user/workflows/{WORKFLOW_ID}/runs/{LATEST}/steps", status=404, error="Workflow run not found.")
@@ -148,6 +149,7 @@ def test_a_run_the_server_no_longer_shows_says_so(runs_ui):
     expect(runs.get_by_role("alert").filter(has_text="This workflow run is no longer available.")).to_be_visible()
 
 
+@pytest.mark.ui
 def test_the_task_builder_shows_the_latest_run_beside_editing(runs_ui):
     ui, page = runs_ui, runs_ui.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -175,6 +177,7 @@ def test_the_task_builder_shows_the_latest_run_beside_editing(runs_ui):
     assert not ui.non_navigation_writes
 
 
+@pytest.mark.ui
 def test_a_workflow_that_has_not_run_has_no_last_run_switch(workflow_ui):
     ui, page = workflow_ui, workflow_ui.page
     ui.workflow_runs[WORKFLOW_ID] = []
