@@ -107,6 +107,23 @@ Assumptions:
 
 At 100 documents with the check on, result chunk reads went from 212,070 to 2,950, and the run returned 5,677 MB from storage before and 266 MB after. Writes are the same before and after. With 6 ms a container call the run would take about 61 minutes before and 9 minutes after (estimate).
 
+### The definition hash, once per worker
+
+The same harness, run later on the same machine while it was less busy. It compares the first commit of this change, which has no memo, with the final code. Times in this table are lower than in the tables above for that reason, so compare its columns only with each other. Proofs and container calls are identical with and without the memo; only the hashing is saved.
+
+| Configuration | Without the memo | With the memo | Proofs | Container calls |
+|---|---|---|---|---|
+| 10 documents, answer check on | 2.0 s | 1.3 s | 44 both | 9,984 both |
+| 20 documents, answer check on | 4.0 s | 2.7 s | 84 both | 18,504 both |
+| 40 documents, answer check on | 7.6 s | 4.9 s | 164 both | 35,546 both |
+| 100 documents, answer check on | 13.5 s | 12.2 s | 404 both | 86,666 both |
+| 200 documents, answer check on | 30.6 s | 27.8 s | 804 both | 172,818 both |
+| 10 documents, answer check off | 0.7 s | 0.7 s | 44 both | 5,137 both |
+| 20 documents, answer check off | 1.4 s | 1.2 s | 84 both | 9,237 both |
+| 40 documents, answer check off | 2.6 s | 2.5 s | 164 both | 17,439 both |
+| 100 documents, answer check off | 7.1 s | 6.4 s | 404 both | 42,039 both |
+| 200 documents, answer check off | 18.8 s | 16.0 s | 804 both | 83,985 both |
+
 ### Many users
 
 Each user runs one 100-document workflow (answer check on) a day. "Busiest hour" assumes every user's run falls in the same hour, the worst case. All figures follow from the counts above and the RU assumption.
@@ -122,4 +139,4 @@ Each user runs one 100-document workflow (answer check on) a day. "Busiest hour"
 
 - **Before:** proofs, result reads and time grew with the square of the documents. 100 documents took 477 s of the app's own work with the answer check on, and the 200-document test was skipped.
 - **After:** each count grows in step with the documents: 4 proofs for each document, plus a constant. 200 documents take about a minute on the same machine, and the 200-document test runs in CI again.
-- **Test runs:** the new test file passes (23 tests), and six of its tests fail on the code before the change. The end-to-end hand-off file passes all three cases. All 108 workflow and saved-result test files that reach these readers pass, each run in its own process.
+- **Test runs:** the new test file passes (69 tests), and six of its cost tests fail on the code before the change. The end-to-end hand-off file passes all three cases. All 120 workflow, saved-result and route test files that reach these readers, the runtime or the identity module pass, each run in its own process.
