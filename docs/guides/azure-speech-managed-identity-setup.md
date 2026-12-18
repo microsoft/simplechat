@@ -377,13 +377,12 @@ In the Admin Settings → Search & Extract → Multimedia Support section:
 
 ## Voice input with managed identity
 
-With managed identity, voice input records each clip and the server transcribes it, so words
-appear after each pause rather than while the user speaks. Live dictation needs a credential in
-the browser, and the only browser credential managed identity can give is the identity's own
-Microsoft Entra token. That token works with every Azure AI resource the identity has a role on,
-Azure OpenAI included, so SimpleChat doesn't send it unless the setting
-`speech_live_dictation_allow_entra_token` is turned on. Key authentication has no such exposure:
-the browser gets a ten-minute token that works only with the Speech resource.
+Live dictation uses the same managed identity and role as the rest of the Speech features.
+The browser streams the microphone to SimpleChat, and SimpleChat recognizes it with its own
+identity; no token reaches the browser, and nothing else needs to be set up for managed
+identity. Live dictation does need **Web sockets** turned on for the App Service
+(**Configuration** > **General settings**); without them, voice input records each clip and
+words appear after each pause.
 
 ---
 

@@ -48,6 +48,10 @@ python -m gunicorn -c gunicorn.conf.py app:app
 
 
 
+Also confirm that **Web sockets** is **On** under the App Service's **Configuration** > **General settings**. Live dictation streams the microphone to SimpleChat over a WebSocket; with web sockets off, voice input records and uploads each clip instead.
+
+
+
 For a shorter decision guide that also covers container-based upgrades, see [Upgrade Paths]({{ '/guides/upgrade-paths/' | relative_url }}).
 
 

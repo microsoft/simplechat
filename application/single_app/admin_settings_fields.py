@@ -3050,8 +3050,7 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "text",
             "label": "Location",
             "help": (
-                "Needed for live dictation with a custom-domain endpoint, recognition "
-                "locale defaults, and text-to-speech when "
+                "Needed for recognition locale defaults, and for text-to-speech when "
                 "using a managed identity."
             ),
             "default": "",

@@ -393,12 +393,21 @@ Configure the Speech resource once and turn on whichever of the three you need. 
 authentication needs only the key; managed identity needs the resource id, which can be
 built from the subscription, resource group and resource name rather than typed by hand.
 
-Voice input is live when the Speech resource uses key authentication: the browser gets a
-ten-minute token for that resource, never the key, and recognizes speech as the user talks.
-Live dictation needs the region, so set **Location** when the endpoint is a custom domain
-(a regional endpoint such as `https://eastus.api.cognitive.microsoft.com/` carries it). With
-managed identity, in a custom cloud, or when the browser can't connect, voice input records
-and uploads each clip instead, and words appear after each pause.
+Voice input is live: the browser streams the microphone to SimpleChat over a WebSocket, and
+SimpleChat recognizes it with the Speech resource configured here, using the same key or
+managed identity as everything else. The browser never connects to the Speech resource, so
+live dictation works when Speech is reachable only on a private network.
+
+Live dictation needs **Web sockets** turned on for the App Service (**Configuration** >
+**General settings** > **Web sockets**: On). New deployments turn it on; turn it on yourself in
+an existing deployment. A gateway or proxy in front of SimpleChat must also pass WebSocket
+connections. Where they can't connect, voice input records and uploads each clip instead,
+and words appear after each pause.
+
+Each live session holds one request thread while the user speaks, for at most three minutes.
+A user can run two at once, and each worker process runs at most a quarter of its threads as
+live sessions; set `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change that limit. A user over
+a limit records and uploads instead.
 
 How many audio formats can be accepted depends on whether FFmpeg is present in the
 deployment. The tab reports what the current runtime supports; without FFmpeg, only formats
@@ -424,10 +433,10 @@ resource, so it lives with the other notification settings under
 | ARM API Version | Default for : | Not specified in defaults | `video_indexer_arm_api_version` |
 | Timeout (seconds) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 600 | `video_index_timeout` |
 | Enable Audio File Upload & Processing | Allows users to upload audio files for transcription through the configured Speech service. | Off | `enable_audio_file_support`; capability toggle |
-| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live with key authentication and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
+| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live when App Service web sockets are on and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
 | Enable Voice Responses (Text-to-Speech) | Allows voice responses from chat output through the configured Speech service. | Off | `enable_text_to_speech`; capability toggle |
 | Endpoint | Use the resource-specific custom-domain endpoint when selecting Managed Identity. | Empty | `speech_service_endpoint` |
-| Location | Required for live dictation with a custom-domain endpoint, for speech recognition locale defaults, and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
+| Location | Required for speech recognition locale defaults and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
 | Speech Subscription ID | Defines behavior for the related admin workflow; verify the affected feature after saving. | Empty | `speech_service_subscription_id` |
 | Speech Resource Group | Defines behavior for the related admin workflow; verify the affected feature after saving. | Empty | `speech_service_resource_group` |
 | Speech Resource Name | If you use a custom-domain Speech endpoint, this is usually the first part of that hostname. | Empty | `speech_service_resource_name` |
