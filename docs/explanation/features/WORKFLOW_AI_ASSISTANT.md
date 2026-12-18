@@ -36,6 +36,10 @@ Group, chat-capability and results-authoring parity implemented in version:
 Chat-execution schema/correction alignment and complete operation-name diagnostics
 fixed in version: **0.261.364**, tracked in `application/single_app/config.py`.
 
+Step operations (adding, moving, removing and setting up decisions, Skip ahead, For each, Gather
+results and Repeat until, and turning a plain list into steps after the author agrees) implemented
+in version: **1.0.293**, tracked in `application/single_app/config.py`. See [Steps](#steps).
+
 ## Chat capabilities and results
 
 Ask AI can author `chat_execution` at workflow or task level: automatic
@@ -342,7 +346,8 @@ properties) before anything is applied. At most 64 operations are accepted per r
 | Runner | `set_workflow_runner`, `set_task_runner` (inherit, an agent handle or a model handle) |
 | Chat capabilities | `set_workflow_chat_execution`, `set_task_chat_execution`, `inherit_task_chat_execution` |
 | Results delivery | `set_results_delivery`, `set_results_recipients`, `set_results_all_group_members` |
-| Tasks | `add_task`, `remove_task`, `move_task`, `set_task_name`, `set_task_instructions`, `set_task_inputs` |
+| Tasks | `add_task`, `remove_task`, `move_task`, `set_task_name`, `set_task_instructions`, `set_task_inputs` (a plain list only), `set_task_result` |
+| Steps | `add_step`, `move_step`, `remove_step`, `set_decision`, `add_answer_check`, `set_skip_target`, `set_for_each`, `set_gather`, `set_repeat` (see [Steps](#steps)) |
 | Documents | `bind_reference`, `set_task_references`, `unbind_reference`, `set_task_document_target`, `clear_task_document_target`, `set_task_document_selection`, `update_task_document_window`, `replace_task_document_filter`, `set_task_document_scope`, `set_task_merge_options` |
 
 Schedules go through the same normalizer and minimum-interval rule a save uses. A calendar
@@ -365,7 +370,7 @@ A `#` document is placed by what the instruction asks for, following the roadmap
 | "Compare every new document against #X", "follow #X" | `bind_reference`: a shared reference used by all tasks, or by the tasks listed. |
 | "Summarize #X every Friday" | `bind_reference` for that one task. Tasks that read every reference are given explicit lists, so they keep reading only the references they already had. |
 | "Investigate #X", "compare #A with #B" | `set_task_document_target`: that task's document action, with the documents selected. |
-| "Review each of #A, #B and #C" | Needs a For each block, which isn't available yet, so the model explains. |
+| "Review each of #A, #B and #C" | `add_step` with a For each, `set_for_each` with those documents, and the reviewing task inside it. |
 | Unclear | `question`, and nothing changes. |
 
 A `#` document here is a bound input by construction. It never narrows a search the way a
@@ -376,13 +381,14 @@ reference narrows a plan in the plan editor (roadmap gotcha 60).
 Whatever the model emits, these are refused:
 
 - Every field in 3a's `ASSIST_FORBIDDEN_FIELDS`: `is_enabled`, `m365_run_as_user_id`,
-  `definition_version`, `id`, `user_id`, `group_id` and `url_access_enabled`.
+  `definition_version`, `id`, `user_id`, `group_id` and `url_access_enabled`. The one exception is
+  a plain list becoming a flow (definition version 3), which the editor confirms first (see
+  [Steps](#steps)). A flow never goes back to a plain list.
 - A task's `approval` (`ASSIST_FORBIDDEN_TASK_FIELDS`).
 - Anything outside `WORKFLOW_AUTHORED_FIELDS`, which covers sharing and ownership.
 - An ID that changes meaning: a task, reference or flow block ID reused for something else.
 - File Sync. There are no File Sync operations yet, and a workflow triggered by File Sync keeps
   its trigger.
-- For each and If blocks. The model explains instead.
 
 The Python lists in `functions_workflow_assist_editor.py` are the server's own source of truth.
 `test_workflow_assist_field_parity.py` reads `WorkflowAuthoringHistory.tsx` and fails when the two
@@ -390,13 +396,72 @@ drift.
 
 ### Flow (definition version 3) drafts
 
-For a flow draft, the assistant can change the workflow's name, description, schedule, alerts and
-runner, and for each task: its name, instructions, runner, shared references and document target.
-It can't add, remove or reorder tasks or set their inputs, because those change the flow graph. The
-`flow` object itself must come back unchanged. That's stricter than the editor, which allows flow
-edits that keep every ID's meaning. A task that analyzes the current For each document, a
-publication task's runner and documents, and an advanced document action are shown to the model as
-not editable.
+For a flow draft, the assistant can change everything it changes in a plain list, and its steps
+through the [step operations](#steps). `add_task`, `remove_task`, `move_task` and
+`set_task_inputs` work on a plain list only; on a flow they're refused with a pointer to
+`add_step`, `move_step` and `remove_step`. Every ID the candidate keeps must keep its meaning, as
+the editor's `workflowIdentityChange` requires: a step keeps its kind, task, paths and join, a task
+stays in its step, and the flow keeps its root ID. A task that analyzes the current For each
+document, a publication task's runner and documents, and an advanced document action are shown to
+the model as not editable.
+
+### Steps
+
+Since 1.0.293, the assistant builds every kind of step the [task builder](WORKFLOW_TASK_BUILDER.md)
+offers. The step operations live in `functions_workflow_assist_steps.py`, mixed into the operations
+applier. They edit the draft through `functions_workflow_assist_structure.py`, a Python port of the
+builder's own edits, so a step the model adds is the step the builder would add:
+
+- A new step reads the result of the step before it, and after a decision, the result of the path
+  that ran.
+- When steps move or are removed, an input named `previous` follows the line, as in the builder.
+  Other inputs keep what was chosen.
+- A step's ID comes from a new task ID, as in the builder: `if-<id>` with `then-<id>`, `else-<id>`
+  and `join-<id>`, `for_each-<id>` with `body-<id>`, and so on.
+
+`test_workflow_assist_structure_parity.py` replays the same builder edits through the TypeScript
+and the port and requires identical workflows after every command.
+
+| Operation | What it does |
+| --- | --- |
+| `add_step` | Adds a task, decision (`if`), Skip ahead (`route`), For each, Repeat until or Gather results (`collect`) at a `place`: `{after}` or `{before}` a step, `{inside, path}` (`yes` or `no` of a decision, `loop` of a For each or Repeat until) with an optional `at: "start"`, or `{at}` the start or end of the workflow. A task needs a name and instructions. Each new step gets a `new_N` key for later operations. |
+| `move_step`, `remove_step` | Move a step to a `place`, or remove it with the steps inside it. A step holding an approval task isn't removed, and one task must remain. |
+| `set_decision` | Points a decision or Skip ahead at a step that always runs before it, and at one of its answers, a comparison and a value. Comparisons follow the answer's type: yes or no answers use `eq`, choices `eq` or `ne`, numbers any of the six. |
+| `add_answer_check` | For a result with no answers (plain text), puts a check step just before the decision that answers one question with yes or no, a number or one of a list of choices, and points the decision at it. The checked task is left as it was. |
+| `set_skip_target` | Skips to a later step on the same path, or to `end_of_path` of a decision's path (not a loop's). |
+| `set_for_each` | Loops over a list result of an earlier step (`over`), or over documents attached with `#` (`documents`), with an optional `max_items`. Documents it loops over count as placed, not as read for context. |
+| `set_gather` | Gathers a list result from a step inside an earlier For each on the same path, adding the loop output it needs. |
+| `set_repeat` | Sets a Repeat until's most rounds (no more than `choices.max_repeat_rounds`, the administrator's limit that runs enforce), the values it carries (each started by one step and updated by another, of the same kind), when it stops, and which values it hands on. |
+| `set_task_result` | Sets a task's result to plain text, answers (`json` with named fields) or a list (`records`). |
+
+The model sees a flow as a list of steps in the order they run (`draft.flow`): each with its
+handle, kind, task, where it sits (`inside` and `path`), and how it's set up: a decision's
+`looks_at`, `answer`, `is` and `value`, a Skip ahead's `to`, a loop's source and limits, a Repeat
+until's values and stop condition, and each task's result answers. A task's own **Run only when**
+condition and a For each over matching documents are shown as set in the editor, and the model
+explains rather than changes them.
+
+A step the model adds must be set up in the same reply: the save check refuses a step that can't
+run as set up, and the correction round tells the model why.
+
+**Turning a plain list into steps.** When the first decision, loop or skip is added to a plain
+list, the applier converts the draft to a flow with a new root ID, as the builder does, and the
+candidate carries `definition_version` 3. The server's `workflow_assist_violation` and the editor's
+`workflowAssistViolation` both allow exactly this change of format. The editor never applies it
+straight away: `applyAssist` asks **Use decisions and loops in this workflow?**, because a saved
+flow can't go back to a plain list, and applies the change only on **Apply changes**. The turn card
+shows **Confirm to apply these changes.** while it waits. On a server whose editor options don't
+offer definition version 3, the operation is refused and the model explains that the steps stay a
+plain list.
+
+The server's change list reports changes to steps exactly as the editor's change list does: added,
+removed and changed steps (`node:<id>` keys), with only the outermost of a group of steps added or
+removed together; a path's order and outputs (`region:<id>:order`, `region:<id>:outputs`) as
+**Block order**, **Outputs** or **Final outputs**, named by the path and pointing Jump to at the
+loop that holds it; and, after a plain list is converted, no **Position in flow** row per task.
+`test_workflow_assist_candidate_parity.py` checks the two lists match, Jump to targets included,
+in its own test. A reply that only changes steps is listed as changes rather than as an
+explanation.
 
 ### Validation: apply, then check, with one correction round
 
@@ -415,7 +480,10 @@ Each model reply goes through these steps:
    own errors.
 
 A failure in steps 1 to 6 sends server-authored error messages back to the model for **one**
-correction round. A dry-run message that mentions a known ID is replaced with its error code. If
+correction round. The dry run stops at its first problem, so when the draft already failed it, a
+candidate with the same problem is accepted only if it leaves the steps (the flow and which tasks
+there are) as they were; a reply that changes steps there goes back to the model, which fixes the
+draft's problem in the same reply or explains it. A dry-run message that mentions a known ID is replaced with its error code. If
 the second reply also fails, the request returns 502 `assistant_output_invalid` and changes
 nothing. A `workflow_definition_conflict` or `workflow_deleted` from the dry run returns 409
 immediately.
@@ -725,7 +793,8 @@ On `changed`, three steps follow:
    treated as an explanation.
 3. **Apply.** `applyAssist(candidate, {turnId, label: "Ask AI: <instruction>"})` applies it as one
    history step with origin `ai`. When the change removes blocks or affects other references, 3a's
-   impact confirmation asks first, and Send stays busy until you answer it. A candidate that
+   impact confirmation asks first, and Send stays busy until you answer it. A change that turns a
+   plain list into steps always asks first (see [Steps](#steps)). A candidate that
    `applyAssist` refuses, such as one that changes a forbidden field, applies nothing, and the card
    says why.
 
@@ -899,7 +968,9 @@ All tests use a scripted model. None calls a live model.
 | `test_ask_ai_debug_diagnostics.py` | Debug-on/off behavior in both logging sinks, every supported workflow operation name, per-attempt schema/apply/save and chat-availability rejection rules, provider failures and fallback, finish reasons, content privacy and observer failure isolation |
 | `test_workflow_assist_chat_results.py` | Workflow/task mode-selection schema parity, runtime validation, unavailable choices, atomic correction and repeated rejection, a blank Wednesday email-review draft with missing-time clarification, normal/optimized network-blocked subprocesses, and existing group/results audience restrictions |
 | `test_workflow_assist_field_parity.py` | The Python field lists, violation messages and editor vocabularies against the V2 TypeScript, read as text |
-| `test_workflow_assist_candidate_parity.py` | 24 Python candidates replayed through the real V2 editor code under Node, and the type-strict corpus of numbers, whitespace, JSON literals and File Sync saves. Tables of known JavaScript answers also run without Node. |
+| `test_workflow_assist_structure_parity.py` | Builder edits (converting a plain list, adding every kind of step, moving, removing, check steps and decision sources) replayed through the task builder's TypeScript and the Python port, identical after every command |
+| `test_workflow_assist_step_operations.py` | Every kind of step built by Ask AI passing the real save check and saving as checked, plain lists staying plain, the model's view of the steps, and each refusal the correction round sees |
+| `test_workflow_assist_candidate_parity.py` | 26 Python candidates, including steps changed in a flow and a decision added to a plain list, replayed through the real V2 editor code under Node, and the type-strict corpus of numbers, whitespace, JSON literals and File Sync saves. Tables of known JavaScript answers also run without Node. |
 | `route_tests/test_workflow_assist_policy.py` | The decorator order, the gates and their status codes, `is_workflow_assistant_enabled_for_user` and the V2 bootstrap flag built from it, and strict response serialization |
 
 The Node tests build the editor code with the V2 app's esbuild, and skip when
@@ -923,7 +994,7 @@ so a change on either side that breaks the contract fails a test.
 | `test_v2_workflow_ask_ai_logic.ts` | Code-point counting and cutting, the request each kind of draft builds, replay (whole exchanges, the control characters, the cap after the suffix, earlier sessions and pending confirmations), each turn's state read from a real authoring session, the response guard and every failure message, the browser request with `Retry-After` and the deadline, the rebase and the change check, and the stores: the card cap, the rate-limit wait, the thread options and held-thread pruning, including a held thread that another conversation's sweep or the 50-thread cap would otherwise drop |
 | `test_v2_workflow_ask_ai_parity.py` | Requests the tab builds from editor-normalized drafts (new, proposal, saved version 2 with its revision, saved version 3, focus, time zone, references, a 20-item conversation with emoji, tabs and new lines, and a 2,000-code-point instruction) are each posted as their exact text through 3b's real Flask route with a scripted model. Every candidate-parity scenario is answered the same way. `test_v2_workflow_ask_ai_parity_logic.ts` then replays each real 200 body through the tab: the guard reads it, the rebased candidate passes `workflowAssistViolation`, and the changes it finds are exactly the server's `changes[].key`. |
 | `test_v2_assist_thread.py` | A1's and A2's checks, updated for the shared thread's new options |
-| `ui_tests/test_v2_workflow_ask_ai.py` | 32 browser cases: the "Done when" instruction from Send to Confirm and save, Run as warnings, each `#` placement and a document read as context, the lock with Cancel and Retry, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z waiting while a turn or a reload holds the draft, the stale-draft guard, the request a new, saved, focused or flow-focused draft sends, the code-point limit, Undo skipping a field changed later, **Jump to** a task field (including one the turn no longer changes, so it has no highlight) and a flow block, every failure and the 409 reload, a reload that's closed, superseded by another workflow's editor, or overtaken by a save while it loads, or that fails, hostile model text, where the tab is hidden (setting off, group, reader, unsupported, schedule), the keyboard and Escape, a narrow screen, Draft with AI on a List task and on a Flow block (each under 6x CPU throttling, with focus checked on the drafted instructions, again after a settle, and in a log showing nothing else took focus on the way), the quick actions, and a card from an earlier editing session |
+| `ui_tests/test_v2_workflow_ask_ai.py` | 34 browser cases: the "Done when" instruction from Send to Confirm and save, Run as warnings, each `#` placement and a document read as context, the lock with Cancel and Retry, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z waiting while a turn or a reload holds the draft, the stale-draft guard, the request a new, saved, focused or flow-focused draft sends, the code-point limit, Undo skipping a field changed later, **Jump to** a task field (including one the turn no longer changes, so it has no highlight) and a flow block, every failure and the 409 reload, a reload that's closed, superseded by another workflow's editor, or overtaken by a save while it loads, or that fails, hostile model text, where the tab is hidden (setting off, group, reader, unsupported, schedule), the keyboard and Escape, a narrow screen, Draft with AI on a List task and on a Flow block (each under 6x CPU throttling, with focus checked on the drafted instructions, again after a settle, and in a log showing nothing else took focus on the way), the quick actions, a card from an earlier editing session, and a decision added to a plain list, applied only after **Use decisions and loops in this workflow?** is accepted and saved as a flow |
 | `ui_tests/test_v2_workflow_ask_ai_proposal.py` | A proposal opened with **Edit** sends no base and saves through review, the tab is hidden when the assistant is off, and the editor's thread leaves the chat's idle image thread alone |
 
 The browser tests answer `POST /api/user/workflows/assist` inside the page with 3b's real
@@ -967,8 +1038,10 @@ python -u -m pytest ui_tests/test_v2_workflow_ask_ai.py -q
   `workflowForSave` port now saves an edited File Sync configuration as the editor does. The
   assistant still has no File Sync operations and won't change a File Sync trigger. Adding them is
   a follow-up.
-- **Structural flow edits.** For each and If blocks, and adding or moving tasks in a flow, aren't
-  supported. The model explains instead.
+- **Settings left to the task builder.** A task's own **Run only when** condition and a For each
+  over matching documents (`workspace_query`) are set in the task builder; the model explains them.
+  A decision or Repeat until condition that combines several comparisons is shown to the model as
+  set in the editor.
 - **Build errors.** Some dry-run failures have no structured message, and reach the model only as
   a generic "fails a save check" line. Structured errors from Phase 2 would let the correction
   round repair them.
