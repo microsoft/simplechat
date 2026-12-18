@@ -366,6 +366,7 @@ class StepOperations:
         kind = op['kind']
         self._new_key(key)
         self._step_kind(kind)
+        name = instructions = None
         if kind == 'task':
             self._room_for_task()
             name = self._clean(op['name'], 'The task name', self.task_name_limit)
@@ -382,7 +383,7 @@ class StepOperations:
                 add_step, self.candidate, region_id, op['kind'], before_id, task_id, self.handles.options,
             )
             task = next((item for item in self.candidate['tasks'] if item['id'] == task_id), None)
-        if kind == 'task':
+        if name is not None:
             task['name'] = name
             task['instructions'] = instructions
             self.new_tasks[key] = task['id']

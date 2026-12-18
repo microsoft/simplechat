@@ -19,6 +19,7 @@ candidate Ask AI returns.
 """
 
 import copy
+import math
 import re
 
 from functions_workflow_assist_editor import same_editor_value
@@ -786,8 +787,8 @@ def scalar_schema_fields(schema):
             if isinstance(value.get('enum'), list):
                 field['values'] = [
                     item for item in value['enum']
-                    if item is None or isinstance(item, (str, bool)) or (isinstance(item, (int, float)) and item == item
-                                                                       and item not in (float('inf'), float('-inf')))
+                    # Number.isFinite: a number that is neither NaN nor infinite.
+                    if item is None or isinstance(item, (str, bool)) or isinstance(item, int) or (isinstance(item, float) and math.isfinite(item))
                 ]
             fields.append(field)
         properties = value.get('properties')
