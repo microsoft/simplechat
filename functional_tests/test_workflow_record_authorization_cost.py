@@ -2,8 +2,8 @@
 # test_workflow_record_authorization_cost.py
 """
 Functional test for the cost of reading a workflow's saved records and the checks each read keeps.
-Version: 1.0.280
-Implemented in: 1.0.280
+Version: 1.0.282
+Implemented in: 1.0.282
 
 This test ensures that a saved record input proves its lineage once and that reading its records
 one at a time proves nothing again, so a loop's cost grows with its items and not their square;
@@ -42,7 +42,7 @@ from functions_workflow_runtime_store import (  # noqa: E402
 from functions_workflow_structured_execution import StructuredWorkflowExecution  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
-MINIMUM_VERSION = "1.0.280"
+MINIMUM_VERSION = "1.0.282"
 PUBLICATION = {
     "version": 1, "id": "receipt-source", "document_id": "published-source",
     "destination": {"workspace_scope": "group", "group_id": "group"},

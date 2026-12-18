@@ -1,7 +1,7 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 1.0.280
+Version: 1.0.282
 VectorizedQuery stubbed on its SDK module, not on config, from: 1.0.186
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.117

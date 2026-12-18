@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.117**
 
-Updated in version: **1.0.280**.
+Updated in version: **1.0.282**.
 
 Application version source: `application\single_app\config.py`.
 
@@ -221,7 +221,7 @@ optional absence. Since 0.261.231, saved item outputs, collected records and
 inspection pages are generated output and are not re-checked against the
 documents they came from.
 
-Since **1.0.280**, reading saved records checks two different things at two
+Since **1.0.282**, reading saved records checks two different things at two
 different times, so a run's time grows in proportion to its items:
 
 | When | What is checked |

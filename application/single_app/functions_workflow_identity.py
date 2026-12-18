@@ -17,7 +17,7 @@ _NODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 _ITEM_ID = re.compile(r"[a-f0-9]{64}\Z")
 
 
-# The definition one worker runs, with its revision computed once (from 1.0.280).
+# The definition one worker runs, with its revision computed once (from 1.0.282).
 _worker_definition = ContextVar("workflow_worker_definition", default=None)
 # A field the definition does not hold: the revision hashes only the fields present, so a missing
 # field and a field holding None are different definitions.

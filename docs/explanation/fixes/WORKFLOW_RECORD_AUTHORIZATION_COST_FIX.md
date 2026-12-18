@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** A workflow that loops over many documents slows down with the square of their number
-- **Version:** 1.0.280
+- **Version:** 1.0.282
 - **Issue:** Twice as many documents in a For each took nearly four times as long, before any model time. The end-to-end test for 200 documents had to be skipped.
 - **Root cause:** Two faults in `functions_workflow_node_results.py`.
   - **Each record read proved everything again.** Before every read, `AuthorizedWorkflowRecordInput.recheck` walked all the saved results the collection was built from. Collect's result has four such proofs for each document, and a report reads its records one at a time, so reading N records cost N walks of about 4N proofs.
@@ -56,7 +56,7 @@ flowchart TD
 - `application/single_app/functions_workflow_identity.py`: the worker's definition hash, computed once.
 - `application/single_app/functions_workflow_runtime.py`: opens that scope beside the worker's own.
 - `application/single_app/functions_workflow_runner.py`: the hashed run id in the answer check's log records.
-- `application/single_app/config.py`: version 1.0.280.
+- `application/single_app/config.py`: version 1.0.282.
 - `scripts/benchmark_workflow_record_authorization.py` and `scripts/benchmark_workflow_record_authorization_driver.py` (new).
 - `functional_tests/cosmos_response_boundaries.json`: refreshed digests. No storage call changed.
 
