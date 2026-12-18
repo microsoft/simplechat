@@ -38,3 +38,19 @@ accesslog = '-'
 errorlog = '-'
 capture_output = True
 preload_app = False
+
+
+def worker_exit(server, worker):
+    """Let live dictation sessions finish before a worker goes (recycling or shutdown).
+
+    They run on a hub thread rather than a request, so gunicorn would not wait for them.
+    Each open session delivers the words in flight and tells the browser it is done.
+    """
+    try:
+        from functions_live_dictation import drain_live_dictation_sessions
+    except Exception:
+        return
+    try:
+        drain_live_dictation_sessions()
+    except Exception:
+        pass

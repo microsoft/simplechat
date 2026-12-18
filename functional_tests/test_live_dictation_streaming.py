@@ -337,14 +337,13 @@ def test_limiter_caps_per_user_and_per_process():
     assert limiter.acquire("a") and limiter.acquire("a")
 
 
-def test_process_cap_follows_the_thread_count():
+def test_process_cap_is_independent_of_request_threads():
+    """Sessions run on the hub, so the per-process cap no longer follows GUNICORN_THREADS."""
     saved = {key: os.environ.get(key) for key in ("GUNICORN_THREADS", "SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS")}
     try:
         os.environ.pop("SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS", None)
-        os.environ["GUNICORN_THREADS"] = "16"
-        assert live._default_process_session_cap() == 4
         os.environ["GUNICORN_THREADS"] = "4"
-        assert live._default_process_session_cap() == 2
+        assert live._default_process_session_cap() == live.DEFAULT_MAX_SESSIONS_PER_PROCESS == 64
         os.environ["SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS"] = "7"
         assert live._default_process_session_cap() == 7
     finally:
@@ -353,6 +352,167 @@ def test_process_cap_follows_the_thread_count():
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
+
+
+# --- the hub: many sessions on one thread ----------------------------------------------------------
+
+class HubClient:
+    """A browser end of a real socket whose server end has been handed to the hub."""
+
+    def __init__(self, sock, protocol):
+        self.sock = sock
+        self.protocol = protocol
+        self.events = []
+        self.closed = False
+
+    def send_binary(self, data):
+        self.protocol.send_binary(data)
+        self._flush()
+
+    def send_json(self, event):
+        self.protocol.send_text(json.dumps(event).encode("utf-8"))
+        self._flush()
+
+    def _flush(self):
+        for data in self.protocol.data_to_send():
+            if data:
+                self.sock.sendall(data)
+
+    def read_until(self, kind, timeout=5):
+        """Read events until one of type ``kind`` arrives or the server closes."""
+        import time as _time
+        deadline = _time.monotonic() + timeout
+        self.sock.settimeout(0.2)
+        while _time.monotonic() < deadline:
+            for event in self.protocol.events_received():
+                if getattr(event, "opcode", None) == Opcode.TEXT:
+                    self.events.append(json.loads(event.data))
+                elif getattr(event, "opcode", None) == Opcode.CLOSE:
+                    self.closed = True
+                    self._flush()
+            if any(e.get("type") == kind for e in self.events) or self.closed:
+                return self.events
+            try:
+                data = self.sock.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                self.closed = True
+                return self.events
+            if not data:
+                self.closed = True
+                self.protocol.receive_eof()
+            else:
+                self.protocol.receive_data(data)
+        return self.events
+
+
+def _hub_session(hub, ended, user, script_session=None):
+    server_sock, client_sock = socket.socketpair()
+    protocol, environ = _client_handshake(client_sock)
+    environ["gunicorn.socket"] = server_sock
+    server_sock.recv(65536)
+    ws = WsgiWebSocket.accept(environ, max_message_bytes=live.MAX_MESSAGE_BYTES)
+    _client_events(protocol, client_sock)  # the 101
+    sessions = []
+
+    def open_session(emit):
+        sessions.append(FakeSession(emit))
+        return sessions[-1]
+
+    run = live.LiveDictationRun(ws, open_session, WebSocketClosed)
+    assert run.start()
+    assert ws.can_hand_off()
+    ws.hand_off(live.HUB_SEND_TIMEOUT_SECONDS)
+    # The server's own handle closes when the request returns; the hub's copy keeps it open.
+    server_sock.close()
+    hub.add(run, ws, on_end=lambda outcome: ended.append((user, outcome)))
+    return HubClient(client_sock, protocol), sessions[0]
+
+
+def _wait(predicate, timeout=5):
+    import time as _time
+    deadline = _time.monotonic() + timeout
+    while _time.monotonic() < deadline:
+        if predicate():
+            return True
+        _time.sleep(0.02)
+    return False
+
+
+def test_hub_runs_fifty_sessions_on_one_thread():
+    hub = live.LiveDictationHub()
+    ended = []
+    threads_before = threading.active_count()
+    clients = []
+    try:
+        for user in range(50):
+            clients.append(_hub_session(hub, ended, user))
+        assert hub.active() == 50
+        # One hub thread, plus the closer pool once sessions end; never a thread per session.
+        assert threading.active_count() - threads_before <= 2
+
+        for client, _session in clients:
+            assert client.read_until("ready")[0] == {"type": "ready"}
+            client.send_binary(b"\x00\x01" * 4000)
+        for client, session in clients:
+            assert any(e["type"] == "interim" for e in client.read_until("interim"))
+        assert all(len(session.audio) == 1 for _client, session in clients)
+
+        # Half stop (and get their last words), half cancel.
+        for index, (client, _session) in enumerate(clients):
+            client.send_json({"type": "stop" if index % 2 == 0 else "cancel"})
+        for index, (client, session) in enumerate(clients):
+            events = client.read_until("done")
+            if index % 2 == 0:
+                assert {"type": "final", "text": "the whole phrase"} in events
+                assert events[-1] == {"type": "done"}
+        assert _wait(lambda: len(ended) == 50), len(ended)
+        outcomes = sorted(outcome for _user, outcome in ended)
+        assert outcomes.count("stopped") == 25 and outcomes.count("cancelled") == 25
+        assert all(session.closed for _client, session in clients)
+        assert hub.active() == 0
+        assert threading.active_count() - threads_before <= 1 + live.HUB_CLOSER_THREADS
+    finally:
+        for client, _session in clients:
+            client.sock.close()
+
+
+def test_hub_drops_a_browser_that_disconnects():
+    hub = live.LiveDictationHub()
+    ended = []
+    client, session = _hub_session(hub, ended, "gone")
+    client.read_until("ready")
+    client.sock.close()
+    assert _wait(lambda: ended == [("gone", "disconnected")])
+    assert session.closed
+
+
+def test_hub_drain_finishes_open_sessions():
+    """A recycling worker lets each session deliver its words and say done."""
+    hub = live.LiveDictationHub()
+    ended = []
+    clients = [_hub_session(hub, ended, user) for user in range(3)]
+    for client, _session in clients:
+        client.read_until("ready")
+    assert hub.drain(timeout=5) == 0
+    for client, _session in clients:
+        events = client.read_until("done")
+        assert {"type": "final", "text": "the whole phrase"} in events
+        assert events[-1] == {"type": "done"}
+    assert _wait(lambda: sorted(outcome for _u, outcome in ended) == ["shutdown"] * 3)
+    for client, _session in clients:
+        client.sock.close()
+
+
+def test_route_hands_sessions_to_the_hub():
+    routes = _read(APP / "route_backend_speech.py")
+    body = routes[routes.index("def live_dictation_socket"):routes.index("@bp.route('/api/admin/speech/live-check'")]
+    assert body.index("run.start()") < body.index("connection.hand_off(") < body.index("get_live_dictation_hub().add(")
+    assert "drive_live_dictation(run)" in body, "the development server still runs sessions in the request"
+    gunicorn_conf = _read(APP / "gunicorn.conf.py")
+    assert "def worker_exit(server, worker):" in gunicorn_conf
+    assert "drain_live_dictation_sessions()" in gunicorn_conf
 
 
 # --- the route ------------------------------------------------------------------------------------

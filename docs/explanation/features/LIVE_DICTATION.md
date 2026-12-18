@@ -26,15 +26,15 @@ WebSocket framing), App Service **Web sockets** on, and the existing
 ### Architecture
 
 ```
-Browser                                         SimpleChat (one worker thread per session)
-───────                                         ──────────────────────────────────────────
+Browser                                         SimpleChat (one hub thread per worker process)
+───────                                         ──────────────────────────────────────────────
 useDictation (React) / liveDictationClassic (Flask pages)
   │  text session: liveDictation.ts
   │  engines: dictationEngines.ts
   │
   ├─ live engine                                GET /api/speech/live  (WebSocket upgrade)
   │    mic → 16 kHz PCM, 250 ms messages ─────►   WsgiWebSocket (functions_wsgi_websocket.py)
-  │    {"type":"stop"} / {"type":"cancel"} ───►   run_live_dictation  (functions_live_dictation.py)
+  │    {"type":"stop"} / {"type":"cancel"} ───►   LiveDictationHub → LiveDictationRun (functions_live_dictation.py)
   │    ◄── ready / interim / final / done ────     AzureSpeechLiveSession: push stream,
   │                                                 continuous recognition, dictation mode,
   │                                                 _get_speech_config (key or managed identity)
@@ -52,8 +52,7 @@ several instances without session affinity (`clientAffinityEnabled: false`), and
 runs several gunicorn worker processes (`GUNICORN_WORKERS`, default 2). Sending the audio as
 POSTs and reading results from a separate event stream would need every request to reach the
 same process, which affinity cannot promise even when it is on, because affinity picks an
-instance, not a process. A WebSocket is one TCP connection, held by one thread of one process
-for its whole life, so audio in and words out can never land on different processes. There is
+instance, not a process. A WebSocket is one TCP connection to one process for its whole life, so audio in and words out can never land on different processes. There is
 nothing to route and nothing to fail over: if the connection cannot be made or drops, the
 browser records and uploads instead.
 
@@ -63,22 +62,37 @@ browser records and uploads instead.
   threaded worker and the Werkzeug development server both expose the client socket in the
   request environ (`gunicorn.socket`, `werkzeug.socket`), so the route completes the handshake on
   that socket with the `websockets` sans-I/O `ServerProtocol` and exchanges frames directly, the
-  same arrangement flask-sock uses. When the session ends, the route returns a response that
-  tells the server the connection was taken over (gunicorn closes it quietly; the development
-  server is told the connection dropped, after the socket is shut down). The route is an
-  ordinary authenticated GET until it answers 101, so the usual decorators apply.
-- **Session loop** (`run_live_dictation`). One thread owns the socket. Recognizer callbacks run
-  on SDK threads and only put events on a queue; the loop forwards them, feeds audio to the push
-  stream, and handles Stop, Cancel, the idle timeout, the session cap and disconnects. The
-  recognizer is closed on every way out (`stop_continuous_recognition` and `disconnect_all` on
-  each signal), so no SDK thread outlives the session.
+  same arrangement flask-sock uses. The route returns a response that tells the server the
+  connection was taken over (gunicorn closes its handle quietly; the development server is told
+  the connection dropped). The route is an ordinary authenticated GET until it answers 101, so
+  the usual decorators apply.
+- **One hub thread per process** (`LiveDictationHub`). A session must not hold a request thread
+  while the user talks, or a few dictating users would use up gunicorn's threads (default 16 per
+  process). The request thread authenticates, completes the handshake and starts recognition
+  (the one slow step), then calls `hand_off`, which takes the connection's own handle on the
+  socket, and gives the session to the hub. Gunicorn closes only its own handle when the
+  request returns, so the connection stays open, and the request thread goes back to serving.
+  The hub waits on every live socket at once (`selectors`), and each turn feeds audio to
+  recognizers, relays their events and applies the limits. Recognizer callbacks run on the
+  Speech SDK's threads and only queue events. Closing a recognizer can block, so sessions that
+  end are closed on a pool of 4 threads, and the recognizer is closed on every way out
+  (`stop_continuous_recognition` and `disconnect_all` on each signal). The development server,
+  and TLS terminated by gunicorn itself, cannot hand a connection over; there the request thread
+  drives the session with the same state machine (`LiveDictationRun`, `drive_live_dictation`).
+- **Worker recycling.** Gunicorn does not wait for sessions on the hub, so `gunicorn.conf.py`'s
+  `worker_exit` hook calls `drain_live_dictation_sessions()`: each open session delivers the words
+  in flight and sends `done` (up to 6 s) before the worker goes.
 - **Provider seam** (`open_live_transcription_session`). Returns an object with
   `start / write / end_audio / stopped / close` that reports through `emit`. A later
   transcription provider adds a branch here; the route, the loop and the browser are unchanged.
-- **Limits** (`LiveSessionLimiter`, process-local). Two sessions per user and, per process, a
-  quarter of the gunicorn threads (minimum 2), since each session holds a request thread. Set
-  `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change the process limit. Over a limit the route
-  answers 429 before the upgrade and the browser records and uploads.
+- **Limits** (`LiveSessionLimiter`, process-local). Two sessions per user and 64 per worker
+  process (128 per instance at the default two workers); set
+  `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change the process limit. The cap guards the Speech
+  SDK's per-recognizer cost, measured at about 0.6 MB and 3 native threads each, and leaves
+  room for connections landing unevenly between workers (50 sessions split 35/15 in testing).
+  Over a limit the route answers 429 before the upgrade and the browser records and uploads.
+  A browser that stops reading for 5 s is dropped, so one stuck connection cannot hold up the
+  hub.
 
 | Limit | Value | What happens |
 | --- | --- | --- |
@@ -258,6 +272,13 @@ custom editor, and every field when live recognition is unavailable record and u
 - `functional_tests/test_classic_live_dictation_wiring.py`: classic loaders, live-before-upload
   order, voice turn kept, fixed build path.
 - `functional_tests/test_v2_voice_dictation_and_ask_ai.py`: updated for the shared hook.
+- Load under gunicorn 25 (`gthread`, 2 workers, only **4** request threads each) with a scripted
+  recognizer: **50** and **100** browsers dictating at once, every one completed with all its
+  words; the busier process held 55 sessions with 10 Python threads in all, and ordinary requests
+  were answered in 63 ms or less throughout. With `max_requests` forcing both workers to recycle
+  mid-session, all 6 open sessions received their last words and `done`.
+- `test_live_dictation_streaming.py` also runs 50 sessions on one hub over real sockets (one
+  thread, Stop and Cancel, disconnects, drain).
 - End to end under gunicorn 25 (`gthread`, 2 workers) and the Werkzeug development server with a
   real WebSocket client and a scripted recognizer: stream and Stop, Cancel, idle timeout, the
   per-user 429, and the worker serving ordinary requests afterwards.
@@ -270,8 +291,10 @@ custom editor, and every field when live recognition is unavailable record and u
 ### Limitations
 
 - Not yet exercised against a live Azure Speech resource with a real microphone.
-- Each live session holds a request thread for its length (at most three minutes), which is why
-  sessions are capped per process.
+- The per-recognizer cost was measured with recognizers connecting rather than recognizing;
+  a streaming session may use a little more.
+- A recycling worker gives open sessions up to 6 s to finish; a session cut off by a crash ends
+  with the browser keeping the words it has.
 - A plain classic textarea cannot draw part of its text muted, so classic pages show interim words
   in the normal color.
 - Existing deployments need App Service web sockets turned on before dictation is live; until

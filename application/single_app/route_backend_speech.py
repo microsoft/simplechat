@@ -9,13 +9,16 @@ from functions_authentication import admin_required, login_required, user_requir
 from functions_debug import debug_print
 from functions_documents import _get_speech_config, _transcribe_audio_with_fast_api
 from functions_live_dictation import (
+    HUB_SEND_TIMEOUT_SECONDS,
     MAX_MESSAGE_BYTES,
     PROBE_MAX_MESSAGE_BYTES,
+    LiveDictationRun,
     LiveSessionLimiter,
+    drive_live_dictation,
+    get_live_dictation_hub,
     live_dictation_not_configured_reason,
     open_live_transcription_session,
     run_connection_probe,
-    run_live_dictation,
 )
 from functions_settings import get_settings
 from functions_wsgi_websocket import (
@@ -165,7 +168,8 @@ def _transcribe_chat_wav(temp_audio_path, settings, speech_endpoint, speech_loca
 def register_route_backend_speech(bp):
     """Register speech-to-text routes"""
 
-    # Live sessions in this process; each holds one request thread while it runs.
+    # Live sessions in this process. They run on the process's live dictation hub thread, not
+    # on request threads, so the cap is about Speech SDK resources rather than gunicorn threads.
     live_session_limiter = LiveSessionLimiter()
 
     # websocket=True: Werkzeug routes WebSocket handshakes only to rules marked for them.
@@ -204,19 +208,12 @@ def register_route_backend_speech(bp):
             return jsonify({'success': False, 'error': 'Too many live dictation sessions'}), 429
 
         connection = None
-        try:
-            connection = WsgiWebSocket.accept(environ, max_message_bytes=MAX_MESSAGE_BYTES)
-            if connection is None:
-                return jsonify({'success': False, 'error': 'WebSocket handshake failed'}), 400
+        run = None
+        handed_off = False
+        started = time.monotonic()
 
-            started = time.monotonic()
-            outcome = run_live_dictation(
-                connection,
-                lambda emit: open_live_transcription_session(
-                    settings, emit, _get_speech_config, speechsdk,
-                ),
-                WebSocketClosed,
-            )
+        def session_ended(outcome):
+            live_session_limiter.release(user_id)
             log_event(
                 "[SPEECH] Live dictation session ended.",
                 extra={
@@ -226,6 +223,28 @@ def register_route_backend_speech(bp):
                 },
                 debug_only=True,
             )
+
+        try:
+            connection = WsgiWebSocket.accept(environ, max_message_bytes=MAX_MESSAGE_BYTES)
+            if connection is None:
+                return jsonify({'success': False, 'error': 'WebSocket handshake failed'}), 400
+
+            run = LiveDictationRun(
+                connection,
+                lambda emit: open_live_transcription_session(
+                    settings, emit, _get_speech_config, speechsdk,
+                ),
+                WebSocketClosed,
+            )
+            # Starting recognition is the one slow step; it runs here, then the session moves
+            # to this process's hub and this thread goes back to serving requests.
+            if run.start():
+                if connection.can_hand_off():
+                    connection.hand_off(HUB_SEND_TIMEOUT_SECONDS)
+                    get_live_dictation_hub().add(run, connection, on_end=session_ended)
+                    handed_off = True
+                else:
+                    drive_live_dictation(run)
         except Exception as session_error:
             log_event(
                 "[SPEECH] Live dictation session failed.",
@@ -233,9 +252,12 @@ def register_route_backend_speech(bp):
                 level=logging.WARNING,
             )
         finally:
-            live_session_limiter.release(user_id)
-            if connection is not None:
-                connection.close()
+            if not handed_off:
+                if run is not None:
+                    run.close()
+                if connection is not None:
+                    connection.close()
+                session_ended(run.outcome if run is not None else None)
         if connection is None:
             return jsonify({'success': False, 'error': 'Live dictation could not start'}), 500
         return closed_response(connection)

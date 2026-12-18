@@ -415,10 +415,11 @@ of the test, and reports one of:
 - **Not configured**: voice input is off or there is no Speech endpoint. The test uses saved
   settings, so save first.
 
-Each live session holds one request thread while the user speaks, for at most three minutes.
-A user can run two at once, and each worker process runs at most a quarter of its threads as
-live sessions; set `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change that limit. A user over
-a limit records and uploads instead.
+Live sessions last at most three minutes, and a user can run two at once. They don't tie up
+request threads: each worker process runs all of its sessions on one thread, up to 64 per
+process (128 per instance with the default two workers). Set
+`SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change the per-process limit. A user over a limit
+records and uploads instead.
 
 How many audio formats can be accepted depends on whether FFmpeg is present in the
 deployment. The tab reports what the current runtime supports; without FFmpeg, only formats

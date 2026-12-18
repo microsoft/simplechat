@@ -13,12 +13,14 @@ When the handler is done, ``closed_response`` hands back a response that tells t
 connection was taken over, so it neither writes an HTTP response nor reuses the connection.
 This is the same arrangement flask-sock uses.
 
-The connection is meant to be used by one thread: the request's. Other threads hand it data
-through a queue.
+The connection is used by one thread at a time: the request's, or, after ``hand_off``, the live
+dictation hub's. ``hand_off`` takes the connection's own handle on the socket, so the server
+closing its handle when the request returns leaves the connection open for the new owner.
 """
 
 import select
 import socket
+import ssl
 import time
 
 from flask import Response
@@ -74,6 +76,7 @@ class WsgiWebSocket:
         self.protocol = protocol
         self.max_message_bytes = max_message_bytes
         self.closed = False
+        self.owns_socket = False
         self._pending = []
         self._fragments = []
         self._fragment_opcode = None
@@ -173,6 +176,22 @@ class WsgiWebSocket:
             self.closed = True
             raise WebSocketClosed() from error
 
+    def can_hand_off(self):
+        """
+        Whether the connection can outlive the request. Gunicorn closes only its own handle on
+        a taken-over connection, so a duplicate keeps it open. Not for the development server,
+        which keeps reading the connection, nor for TLS terminated in this process, whose
+        state a duplicate does not carry.
+        """
+        return self.mode == "gunicorn" and not isinstance(self.sock, ssl.SSLSocket)
+
+    def hand_off(self, send_timeout):
+        """Take this connection's own handle on the socket before the request returns."""
+        self.sock = self.sock.dup()
+        # Sends are small; a browser that stops reading for this long is dropped.
+        self.sock.settimeout(send_timeout)
+        self.owns_socket = True
+
     def close(self, code=1000, reason=""):
         """Close the WebSocket and make sure the server does not reuse the connection."""
         if not self.closed:
@@ -187,6 +206,12 @@ class WsgiWebSocket:
             # The development server would otherwise read the next bytes as a new request.
             try:
                 self.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        if self.owns_socket:
+            self.owns_socket = False
+            try:
+                self.sock.close()
             except OSError:
                 pass
 
