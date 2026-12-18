@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_control_pins.py
 """
 Functional test for workflow chat delivery control generation pins.
-Version: 1.0.238
+Version: 1.0.296
 Implemented in: 0.261.227
 
 This test pins that terminal workflow runtime controls only advance delivery generation on resume
@@ -61,6 +61,7 @@ READ_ONLY = {
     "journal_page",
     "journal_read",
     "journal_row",
+    "journal_rows",
     "read",
     "run_definition",
 }

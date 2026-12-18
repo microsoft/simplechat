@@ -71,6 +71,11 @@ const IN_PROGRESS_STATUSES = ['running', 'queued', 'pending', 'in_progress', 'st
 /** A run paused until a person acts on it: an approval, a sign-in, a decision. */
 const WAITING_STATUS = /^(?:(?:awaiting|waiting)_|paused$)/;
 
+/** A run parked until a person acts on it: an approval, a sign-in, a decision, a pause. */
+export function workflowRunIsWaiting(status: unknown): boolean {
+    return WAITING_STATUS.test(normalizedStatus(status));
+}
+
 /** Known active run states, including waits that may be resolved in another browser. */
 export function workflowRunIsActive(status: unknown): boolean {
     const value = normalizedStatus(status);

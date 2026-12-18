@@ -64,6 +64,13 @@
     box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-glass);
 }
 
+/* A run drawn on the workflow: the box's edge takes the tone of what it did. */
+.wf-builder-run.wf-builder-run-ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--edge-strong)); }
+.wf-builder-run.wf-builder-run-warn { border-color: color-mix(in srgb, var(--warn) 65%, var(--edge-strong)); }
+.wf-builder-run.wf-builder-run-accent { border-color: var(--accent); }
+.wf-builder-run.wf-builder-run-danger { border-color: var(--danger); }
+.wf-builder-run.wf-builder-run-neutral { border-style: dashed; }
+
 .wf-builder-pill {
     position: relative;
     display: flex;

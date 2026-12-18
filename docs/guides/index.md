@@ -51,6 +51,7 @@ for those explanations.
 | [Use tags on conversations]({{ '/guides/use-tags-on-conversations/' | relative_url }}) | Organize conversation work by tagging the documents and document sets that drive the chat. | Users |
 | [Use prompts in chat]({{ '/guides/use-prompts-in-chat/' | relative_url }}) | Reuse saved instructions while keeping the message, selected context, and model choice visible. | Users |
 | [Read and discuss saved Analyze results]({{ '/guides/analyze-results/' | relative_url }}) | Review findings, evidence, coverage, and limitations, then discuss the saved result without claiming a fresh source pass. | Users |
+| [Listen to replies]({{ '/guides/listen-to-replies/' | relative_url }}) | Have replies read aloud, follow along as each sentence is highlighted, and choose HD or SD voice quality. | Users |
 | [Export a conversation]({{ '/guides/export-a-conversation/' | relative_url }}) | Download one or more conversations as JSON, Markdown, or PDF. | Users |
 | [Fork a conversation]({{ '/guides/fork-a-conversation/' | relative_url }}) | Branch an existing chat so you can explore a different direction without changing the original thread. | Users |
 | [Reference and send between conversations]({{ '/guides/reference-and-send-conversations/' | relative_url }}) | Reuse accessible conversation context or hand work to another conversation with the intended destination visible. | Users |

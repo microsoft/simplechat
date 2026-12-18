@@ -16,6 +16,43 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Sessions last up to three minutes, two per user at a time. Sessions don't hold request threads: each worker process runs all of its sessions on one thread, up to 64 per process, and a recycling worker lets open sessions finish their words first. At the default gunicorn settings one instance went from 8 live sessions at once to 100 in testing, with chat latency unchanged.
     *   (Ref: `functions_live_dictation.py`, `functions_wsgi_websocket.py`, `route_backend_speech.py`, `liveDictation.ts`, `dictationEngines.ts`, `useDictation.ts`, `VoiceInput.tsx`, `liveDictationClassic.ts`, `chat-speech-input.js`, `form-voice-input.js`, `liveDictationProbe.ts`, `LiveDictationConnectionTest.tsx`, `admin_live_dictation_test.js`, deployers, `test_live_dictation_streaming.py`, `test_v2_live_dictation_logic.mjs`, `LIVE_DICTATION.md`)
 
+### **(v1.0.297)**
+
+#### New Features
+
+*   **Replies Read Aloud Sentence by Sentence, With Read-Along**
+    *   A reply is read a sentence at a time: speech starts as soon as the first sentence is ready and the rest follow without gaps. Headings, list markers, link addresses, table pipes and code are cleaned up before reading.
+    *   The sentence being read is highlighted, in amber while paused. Select any sentence to jump there.
+    *   Read aloud on a reply becomes a small control while it reads: Pause or Resume, Stop, and an **HD** (green) or **SD** (amber) label. Select the label to switch quality from the current sentence.
+    *   (Ref: `speechText.ts`, `speechPlayback.ts`, `useReadAlong.ts`, `SpeechCapsule.tsx`, `MessageActions.tsx`, `ReadAloudButton.tsx`, `SPOKEN_REPLIES_READ_ALONG.md`)
+
+*   **Voice Options Beside the Microphone, in Chat and Ask AI**
+    *   A speaker beside the microphone shows whether replies are read automatically and opens **Read replies aloud**, quality (Natural or Faster), speed, and the current voice, without going to Settings.
+    *   **Settings > Spoken replies** adds **Quality**. HD uses the voice's most natural version; SD starts sooner. A voice without an HD version is read in SD and shows **SD**.
+    *   `/api/chat/tts` accepts `quality` and names the voice and quality it used in `X-TTS-Voice` and `X-TTS-Quality`; the new `ttsQuality` preference accepts `hd` or `sd`.
+    *   (Ref: `VoiceReplyControl.tsx`, `Composer.tsx`, `AssistThread.tsx`, `VoiceAudioCards.tsx`, `route_backend_tts.py`, `route_backend_users.py`, `userSettings.ts`, `listen-to-replies.md`)
+
+#### Bug Fixes
+
+*   **Replies Are Read Automatically However They Arrive**
+    *   With automatic reading on, a reply that reached the screen more than about a second and a half after it finished, such as an orchestrated answer, was not read. Automatic reading now waits up to 30 seconds for the reply and stops waiting if you open another conversation.
+    *   Audio is unlocked on your next click or key press, so a reply that finishes long after you sent the question is not held back by the browser.
+    *   (Ref: `speechPlayback.ts`, `useNotificationRuntime.ts`, `test_v2_voice_replies_logic.mjs`, `test_v2_voice_replies.py`)
+
+### **(v1.0.296)**
+
+#### New Features
+
+*   **A Workflow Run, Step by Step**
+    *   A workflow's **Runs** tab draws the latest run on the workflow as it ran, the way the task builder draws it. Each box says what its step did: done, running (with the item a For each is on), waiting for your approval, delivered with points to confirm, skipped and why, stopped with its error, or not reached. A decision says which path it took.
+    *   Beside the drawing the same steps are told in order in plain words, under a headline such as **Stopped at "Summarize evidence"**. Pick another run in **Recent runs** to draw that one. A run is drawn as it ran even after the workflow changes, and the view says when it has.
+    *   Each step has **Technical details** (its exact execution or task item). The run row's old panel is now **Technical details for this run**, collapsed under the view.
+    *   The task builder has a **Last run** switch beside **Edit** once a saved workflow has run.
+    *   A new read-only route, `GET /api/{user|group}/workflows/<id>/runs/<run>/steps`, sums the run up per step through the run history's own access checks.
+    *   Every runtime state has a name, so a step that ended invalid or incomplete shows as stopped, and a step waiting on its output says so. A plain run that stopped early draws the rest of its tasks as not reached.
+    *   A running workflow is read again a few seconds after each read finishes (every 30 seconds while it waits on a person), and an unchanged run costs one read. On a 100-item For each with five steps, a read went from 15,392 point reads to 9,827 the first time, 6 after that, and 3 when nothing changed.
+    *   (Ref: `functions_workflow_run_steps.py`, `functions_workflow_execution_history.py`, `functions_workflow_journal.py`, `route_backend_workflows.py`, `workflowRunSteps.ts`, `WorkflowRunView.tsx`, `WorkflowRunHistory.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_RUN_VIEW.md`)
+
 ### **(v1.0.295)**
 
 #### Bug Fixes

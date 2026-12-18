@@ -27253,10 +27253,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.296: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py"
@@ -27275,10 +27275,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.296: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_runtime_store.py"
@@ -27297,10 +27297,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.296: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py"
@@ -27319,10 +27319,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.296: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_result_routes.py::test_structured_failure_projection_keeps_only_typed_diagnostics",
         "functional_tests/test_workflow_structured_flow.py",
@@ -27342,10 +27342,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
+      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged. Re-review at 1.0.296: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_runtime_store.py"
@@ -27364,14 +27364,38 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
       },
       "classification": "sdk-compatible",
-      "contract": "The row read of journal_read, for a caller that has already read and verified the control row (journal_read itself, and one lineage walk). The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery.",
+      "contract": "The row read of journal_read, for a caller that has already read and verified the control row (journal_read itself, and one lineage walk). The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery. Re-review at 1.0.296: only another function in the module changed (the new journal_rows reader); this function, its Cosmos calls and its response handling are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_repeat_round_cost.py"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_rows": {
+      "boundary": {
+        "sha256": "3d106d39d0b4900f6aef2a38a23962e00ccbd8e3029b84cfc6dbdb14f0f561ce",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "self.container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "e62206c64be8758c587bf7a0d605340483af291b8e4409454d9571db86998342"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One query returns whole journal rows as plain SDK JSON, bounded by TOP and by the journal sequence of a control row the caller read. Each row's identity, type and record kind are checked before use; the caller (workflow_execution_summary_entries) proves every payload with authorize_execution_payload and projects it through public_workflow_journal_entry, so no private payload field leaves the module. Added 1.0.296 for the run steps summary.",
+      "tests": [
+        "functional_tests/test_workflow_run_steps.py::test_a_poll_reads_the_journal_once_and_little_when_little_changed",
+        "functional_tests/test_workflow_run_steps.py::test_a_very_long_run_is_marked_partial_instead_of_read_without_end",
+        "functional_tests/test_workflow_run_steps.py::test_an_unchanged_run_is_answered_from_its_marker_and_a_changed_one_is_read_again",
+        "functional_tests/test_workflow_run_steps.py::test_each_record_version_is_proven_once_per_reader"
       ],
       "evidence_scope": "owner-runtime"
     },
@@ -34686,10 +34710,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "80b4bbafbf74304930dcf32de7f6e8051793027121695648581aedd79e96654e"
+        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
       },
       "classification": "sdk-compatible",
-      "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
+      "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_collaboration_profile_relationship_consumes_sdk_member_point_response"
@@ -34708,10 +34732,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "80b4bbafbf74304930dcf32de7f6e8051793027121695648581aedd79e96654e"
+        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
       },
       "classification": "sdk-compatible",
-      "contract": "Query results are plain scalar document IDs, materialized only for an existence check. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
+      "contract": "Query results are plain scalar document IDs, materialized only for an existence check. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_shared_document_profile_relationship_consumes_scalar_query_projection"
@@ -34730,10 +34754,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80b4bbafbf74304930dcf32de7f6e8051793027121695648581aedd79e96654e"
+        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
       },
       "classification": "sdk-compatible",
-      "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
+      "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_authorized_profile_point_response_preserves_sdk_fields_and_etag"
@@ -34752,10 +34776,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "80b4bbafbf74304930dcf32de7f6e8051793027121695648581aedd79e96654e"
+        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
       },
       "classification": "sdk-compatible",
-      "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
+      "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_collaboration_suggestions_consume_sdk_settings_and_plain_directory_rows"
@@ -34774,10 +34798,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80b4bbafbf74304930dcf32de7f6e8051793027121695648581aedd79e96654e"
+        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
       },
       "classification": "sdk-compatible",
-      "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
+      "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_user_info_route_consumes_sdk_point_response_without_graph_fallback"
@@ -34796,10 +34820,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f34843a45d05c481e88a9378b55213f77f79b242b737777ef307d21bb3c129e"
+        "module_sha256": "024040748a5bd6d8b819a1c4b75d1bdd7d166c77438ac7b812803c7f1ac01fec"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
+      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.296: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (third): the module dropped an unused workflow_runtime_store import; this loader is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"
@@ -34817,10 +34841,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f34843a45d05c481e88a9378b55213f77f79b242b737777ef307d21bb3c129e"
+        "module_sha256": "024040748a5bd6d8b819a1c4b75d1bdd7d166c77438ac7b812803c7f1ac01fec"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
+      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config. Re-review at 1.0.296: only other functions in the module changed (the new run steps route); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (second): only other functions in the module changed (the run steps route reads the journal once); this loader, its read_item call, its arguments and its response handling are unchanged, and the owner-runtime evidence test passes. Re-review at 1.0.296 (third): the module dropped an unused workflow_runtime_store import; this loader is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"

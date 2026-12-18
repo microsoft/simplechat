@@ -1,7 +1,7 @@
 # test_v2_workflow_flow_authoring.py
 """
 Offline real-bundle browser tests for editing a structured workflow's steps in the task builder.
-Version: 1.0.284
+Version: 1.0.296
 Implemented in: 0.261.122
 The task builder replaces List and Flow authoring: 1.0.284
 
@@ -882,7 +882,7 @@ def test_saved_and_frozen_run_flow_remain_inspection_only_after_authoring_save(a
     expect(saved.locator("button[data-workflow-node-id='evaluate']")).to_have_accessible_name("Select Saved authored evaluation (Task)")
     expect(saved.get_by_role("button", name="Save workflow", exact=True)).to_have_count(0)
     runs = open_workflow_runs(page, FLOW_NAME)
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     runs.get_by_role("button", name="Show Flow for this run", exact=True).click()
     run = page.get_by_role("region", name="Workflow Flow", exact=True)
     expect(run.get_by_text("Run's frozen definition", exact=True)).to_be_visible()

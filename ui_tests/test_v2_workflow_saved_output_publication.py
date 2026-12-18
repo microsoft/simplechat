@@ -1,7 +1,7 @@
 # test_v2_workflow_saved_output_publication.py
 """
 Closed V2 List coverage for exact saved-record file publication.
-Version: 0.261.271
+Version: 1.0.296
 Implemented in: 0.261.119
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 
@@ -530,7 +530,7 @@ def test_saved_export_keeps_exact_attempt_completion_and_unavailable_readback(sa
     if scope == "group":
         ui.select_group(GROUP_ID)
     runs = open_workflow_runs(page, saved_workflow(ui, scope)["name"])
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     page.get_by_role("button", name=f"Show execution attempts for {eid}", exact=True).click()
     details = page.get_by_role("region", name=f"Publication for execution {eid} attempt 2", exact=True)
     expect(details).to_contain_text(status["id"])

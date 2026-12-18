@@ -720,6 +720,7 @@
     "functions_workflow_result_store": "services",
     "functions_workflow_results": "services",
     "functions_workflow_results_delivery": "services",
+    "functions_workflow_run_steps": "services",
     "functions_workflow_runner": "services",
     "functions_workflow_runtime": "services",
     "functions_workflow_runtime_contract": "services",

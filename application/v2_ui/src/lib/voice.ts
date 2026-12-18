@@ -221,6 +221,53 @@ export async function transcribeAudio(wav: Blob, signal?: AbortSignal): Promise<
     return (await response.json()) as TranscriptionResult;
 }
 
+export type SpeechQuality = 'hd' | 'sd';
+
+export interface SpeechClip {
+    audio: ArrayBuffer;
+    /** The quality the server used, which differs from the request when the voice is missing. */
+    quality: SpeechQuality | null;
+    voice: string | null;
+}
+
+/**
+ * Synthesize one sentence and return its audio bytes with the voice and quality used.
+ *
+ * The bytes are decoded by the reader, which schedules sentences back to back.
+ */
+export async function synthesizeSpeechClip(
+    text: string,
+    options: { voice?: string; speed?: number; quality?: SpeechQuality; signal?: AbortSignal } = {},
+): Promise<SpeechClip> {
+    const body: Record<string, unknown> = { text };
+    if (options.voice) {
+        body.voice = options.voice;
+    }
+    if (typeof options.speed === 'number' && Number.isFinite(options.speed) && Math.abs(options.speed - 1) > 0.001) {
+        body.speed = options.speed;
+    }
+    if (options.quality) {
+        body.quality = options.quality;
+    }
+    const response = await fetch(apiUrl('/api/chat/tts'), {
+        method: 'POST',
+        credentials: CREDENTIALS_MODE,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: options.signal,
+    });
+    if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || `Speech synthesis failed (${response.status})`);
+    }
+    const quality = (response.headers.get('X-TTS-Quality') || '').toLowerCase();
+    return {
+        audio: await response.arrayBuffer(),
+        quality: quality === 'hd' || quality === 'sd' ? quality : null,
+        voice: response.headers.get('X-TTS-Voice'),
+    };
+}
+
 /**
  * Synthesize speech for a message.
  *
