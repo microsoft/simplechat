@@ -218,6 +218,46 @@ def open_live_transcription_session(settings, emit, speech_config_factory, speec
     return AzureSpeechLiveSession(speech_config, emit, speechsdk)
 
 
+# The admin connection test: how long to wait for the browser's ping.
+PROBE_TIMEOUT_SECONDS = 5
+PROBE_MAX_MESSAGE_BYTES = 1024
+
+
+def live_dictation_not_configured_reason(settings):
+    """Why live dictation cannot run with these settings, or None when it can."""
+    if not settings.get("enable_speech_to_text_input", False):
+        return "speech_input_off"
+    if not (settings.get("speech_service_endpoint") or "").strip():
+        return "endpoint_missing"
+    return None
+
+
+def run_connection_probe(ws, closed_error, clock=time.monotonic, timeout=PROBE_TIMEOUT_SECONDS):
+    """
+    The admin connection test on an accepted WebSocket: say ready, answer one ping, finish.
+
+    No Speech session and no audio: it proves only that a WebSocket from the admin's browser
+    reaches SimpleChat through whatever sits in front of it, as users' dictation must.
+    """
+    try:
+        _send(ws, {"type": "ready"})
+        deadline = clock() + timeout
+        while clock() < deadline:
+            message = ws.receive(timeout=RECEIVE_POLL_SECONDS)
+            if message is None or isinstance(message, (bytes, bytearray)):
+                continue
+            try:
+                kind = json.loads(message).get("type")
+            except (AttributeError, TypeError, ValueError):
+                continue
+            if kind == "ping":
+                _send(ws, {"type": "pong"})
+                return "pong"
+        return "timeout"
+    except closed_error:
+        return "disconnected"
+
+
 def _send(ws, event):
     ws.send_text(json.dumps(event, separators=(",", ":")))
 

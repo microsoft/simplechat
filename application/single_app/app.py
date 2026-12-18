@@ -703,8 +703,9 @@ def reload_kernel_if_needed():
 UNSAFE_STATE_CHANGING_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
 GET_STATE_CHANGING_PATH_PREFIXES = (
     '/api/chat/stream/reattach/',
-    # The live dictation WebSocket handshake is a GET; only this site may open one.
+    # Live dictation WebSocket handshakes are GETs; only this site may open one.
     '/api/speech/live',
+    '/api/admin/speech/live-probe',
 )
 SAME_ORIGIN_FETCH_SITE_VALUES = {'same-origin', 'same-site', 'none'}
 

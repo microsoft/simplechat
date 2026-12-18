@@ -25,6 +25,7 @@ import {
     startLiveEngine,
     type DictationEngine,
 } from '../lib/dictationEngines';
+import { PROBE_BLOCKED_STEPS, probeLiveDictation } from '../lib/liveDictationProbe';
 
 type DictationField = HTMLTextAreaElement | HTMLInputElement;
 
@@ -164,8 +165,15 @@ declare global {
     interface Window {
         SimpleChatLiveDictation?: {
             start: typeof startLiveDictation;
+            probe: typeof probeLiveDictation;
+            probeBlockedSteps: string[];
         };
     }
 }
 
-window.SimpleChatLiveDictation = { start: startLiveDictation };
+// The admin page's "Test live dictation" uses the same probe as the V2 admin pane.
+window.SimpleChatLiveDictation = {
+    start: startLiveDictation,
+    probe: probeLiveDictation,
+    probeBlockedSteps: PROBE_BLOCKED_STEPS,
+};

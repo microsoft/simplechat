@@ -387,6 +387,117 @@ def test_deployers_turn_on_web_sockets():
     assert "--web-sockets-enabled true" in _read(deployers / "azurecli" / "deploy-simplechat.ps1")
 
 
+# --- the admin connection test --------------------------------------------------------------------
+
+class ProbeSocket:
+    def __init__(self, clock, script):
+        self.clock = clock
+        self.script = list(script)
+        self.sent = []
+
+    def receive(self, timeout=None):
+        self.clock.now += timeout or 0.05
+        if not self.script:
+            return None
+        item = self.script.pop(0)
+        if item == "DROP":
+            raise WebSocketClosed()
+        return item
+
+    def send_text(self, text):
+        self.sent.append(json.loads(text))
+
+
+def test_probe_answers_one_ping():
+    clock = FakeClock()
+    ws = ProbeSocket(clock, [None, b"ignored", "not json", json.dumps({"type": "ping"})])
+    assert live.run_connection_probe(ws, WebSocketClosed, clock=clock) == "pong"
+    assert ws.sent == [{"type": "ready"}, {"type": "pong"}]
+
+
+def test_probe_gives_up_and_survives_drops():
+    clock = FakeClock()
+    ws = ProbeSocket(clock, [])
+    assert live.run_connection_probe(ws, WebSocketClosed, clock=clock, timeout=1) == "timeout"
+    assert ws.sent == [{"type": "ready"}]
+    assert live.run_connection_probe(ProbeSocket(FakeClock(), ["DROP"]), WebSocketClosed, clock=FakeClock()) == "disconnected"
+
+
+def test_probe_reports_why_live_dictation_is_not_configured():
+    reason = live.live_dictation_not_configured_reason
+    assert reason({}) == "speech_input_off"
+    assert reason({"enable_speech_to_text_input": True, "speech_service_endpoint": "  "}) == "endpoint_missing"
+    assert reason({"enable_speech_to_text_input": True, "speech_service_endpoint": "https://speech.example/"}) is None
+
+
+def test_probe_routes_are_admin_only_and_same_origin():
+    routes = _read(APP / "route_backend_speech.py")
+    for rule, handler in (
+        ("@bp.route('/api/admin/speech/live-check', methods=['GET'])", "def live_dictation_admin_check"),
+        ("@bp.route('/api/admin/speech/live-probe', methods=['GET'], websocket=True)", "def live_dictation_admin_probe"),
+    ):
+        block = routes[routes.index(rule):routes.index(handler)]
+        assert block.index("@swagger_route(security=get_auth_security())") < block.index("@login_required")
+        assert block.index("@login_required") < block.index("@admin_required"), rule
+    probe = routes[routes.index("def live_dictation_admin_probe"):routes.index("@bp.route('/api/speech/transcribe-chat'")]
+    # A connection check only: no Speech session, no audio.
+    assert "run_connection_probe(connection, WebSocketClosed)" in probe
+    assert "open_live_transcription_session" not in probe
+    assert "PROBE_MAX_MESSAGE_BYTES" in probe
+    assert "closed_response(connection)" in probe
+
+    app_source = _read(APP / "app.py")
+    prefixes = app_source[app_source.index("GET_STATE_CHANGING_PATH_PREFIXES = ("):]
+    prefixes = prefixes[:prefixes.index(")")]
+    assert "'/api/admin/speech/live-probe'" in prefixes
+
+
+def test_admin_decorator_refuses_non_admins():
+    """The probe's gate: admin_required answers 403 to a signed-in user without the Admin role."""
+    from flask import Flask, session
+    import functions_authentication as auth
+
+    app = Flask(__name__)
+    app.secret_key = "test"
+
+    @app.route("/api/admin/speech/live-check")
+    @auth.admin_required
+    def check():
+        return "ok"
+
+    client = app.test_client()
+    with client.session_transaction() as flask_session:
+        flask_session["user"] = {"roles": ["User"]}
+    assert client.get("/api/admin/speech/live-check").status_code == 403
+    with client.session_transaction() as flask_session:
+        flask_session["user"] = {"roles": ["Admin"]}
+    assert client.get("/api/admin/speech/live-check").status_code == 200
+
+
+def test_admin_test_button_on_both_admin_pages():
+    fields = _read(APP / "admin_settings_fields.py")
+    assert '"component": "live-dictation-connection-test"' in fields
+    page = _read(ROOT / "application" / "v2_ui" / "src" / "pages" / "AdminSettingsPage.tsx")
+    assert "case 'live-dictation-connection-test':" in page
+    assert "<LiveDictationConnectionTest" in page
+    component = _read(ROOT / "application" / "v2_ui" / "src" / "components" / "admin" / "LiveDictationConnectionTest.tsx")
+    assert "probeLiveDictation()" in component and "PROBE_BLOCKED_STEPS" in component
+    assert "'Test again'" in component
+
+    pane = _read(APP / "templates" / "admin" / "_panes" / "audio-video.html")
+    assert 'id="live_dictation_test_btn"' in pane
+    assert 'id="live_dictation_test_result"' in pane and "d-none" in pane
+    template = _read(APP / "templates" / "admin_settings.html")
+    assert "js/admin/admin_live_dictation_test.js" in template
+    script = _read(APP / "static" / "js" / "admin" / "admin_live_dictation_test.js")
+    assert script.startswith("// admin_live_dictation_test.js")
+    assert "api.probe()" in script and "probeBlockedSteps" in script
+    assert "alert(" not in script.replace("alert-", "")
+    assert "display" not in script and "innerHTML" not in script
+    classic = _read(ROOT / "application" / "v2_ui" / "src" / "classic" / "liveDictationClassic.ts")
+    assert "probe: probeLiveDictation" in classic
+
+
 if __name__ == "__main__":
     tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     failed = 0

@@ -84,9 +84,12 @@ export function resetLiveDictationAvailability(): void {
     unavailableUntil = 0;
 }
 
-/** The WebSocket address of the live dictation route, on the same host as the API. */
-export function liveDictationSocketUrl(pageUrl: string = window.location.href): string {
-    const url = new URL(apiUrl('/api/speech/live'), pageUrl);
+/** The WebSocket address of a live dictation route, on the same host as the API. */
+export function liveDictationSocketUrl(
+    pageUrl: string = window.location.href,
+    path: string = '/api/speech/live',
+): string {
+    const url = new URL(apiUrl(path), pageUrl);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.hash = '';
     return url.toString();

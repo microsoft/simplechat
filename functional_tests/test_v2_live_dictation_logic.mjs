@@ -47,6 +47,11 @@ const {
     resetLiveDictationAvailability,
     startLiveEngine,
 } = await import('../application/v2_ui/src/lib/dictationEngines.ts');
+const {
+    PROBE_BLOCKED_STEPS,
+    lastLiveDictationProbe,
+    probeLiveDictation,
+} = await import('../application/v2_ui/src/lib/liveDictationProbe.ts');
 
 function provisionalText(session) {
     return session.provisional ? session.text.slice(session.provisional.start, session.provisional.end) : null;
@@ -399,6 +404,80 @@ async function testLiveEngineFallsBack() {
     console.log('✓ refusals, start failures and early drops fall back to recording; later drops keep the words');
 }
 
+async function testAdminConnectionProbe() {
+    const checkSays = (body, status = 200) => async (url) => {
+        assert.equal(url, '/api/admin/speech/live-check');
+        return { ok: status === 200, status, json: async () => body };
+    };
+    const opened = [];
+    // A server that answers ready, then pong to the ping.
+    const answering = (url) => {
+        const socket = new FakeSocket(url);
+        opened.push(socket);
+        socket.send = (data) => {
+            socket.sent.push(data);
+            if (JSON.parse(data).type === 'ping') {
+                queueMicrotask(() => socket.serverSends({ type: 'pong' }));
+            }
+        };
+        queueMicrotask(() => {
+            socket.open();
+            socket.serverSends({ type: 'ready' });
+        });
+        return socket;
+    };
+    let result = await probeLiveDictation({
+        fetcher: checkSays({ configured: true, reason: null }),
+        createSocket: answering,
+        pageUrl: 'https://chat.example/admin/settings',
+    });
+    assert.equal(result.outcome, 'connected');
+    assert.match(result.message, /^Connected/);
+    assert.equal(opened[0].url, 'wss://chat.example/api/admin/speech/live-probe', 'the probe takes the same host and scheme as dictation');
+    assert.deepEqual(opened[0].sent.map((data) => JSON.parse(data)), [{ type: 'ping' }]);
+    assert.equal(opened[0].readyState, FakeSocket.CLOSED, 'the probe closes when it is done');
+    assert.equal(lastLiveDictationProbe().outcome, 'connected', 'the pane can show the last result again');
+
+    // Refused by App Service or a gateway: the socket closes without ever answering.
+    const refused = (url) => {
+        const socket = new FakeSocket(url);
+        queueMicrotask(() => socket.drop());
+        return socket;
+    };
+    result = await probeLiveDictation({ fetcher: checkSays({ configured: true }), createSocket: refused, pageUrl: 'https://chat.example/' });
+    assert.equal(result.outcome, 'blocked');
+    assert.match(result.message, /record and upload/);
+    assert.equal(PROBE_BLOCKED_STEPS.length, 2);
+    assert.match(PROBE_BLOCKED_STEPS[0], /Web sockets to On/);
+    assert.match(PROBE_BLOCKED_STEPS[1], /Application Gateway, Front Door or API Management/);
+
+    // A proxy that accepts the upgrade but never passes messages: times out as blocked.
+    result = await probeLiveDictation({
+        fetcher: checkSays({ configured: true }),
+        createSocket: (url) => new FakeSocket(url),
+        pageUrl: 'https://chat.example/',
+        timeoutMs: 20,
+    });
+    assert.equal(result.outcome, 'blocked');
+
+    // Not configured: no socket is opened.
+    let socketsOpened = 0;
+    result = await probeLiveDictation({
+        fetcher: checkSays({ configured: false, reason: 'speech_input_off' }),
+        createSocket: (url) => { socketsOpened += 1; return new FakeSocket(url); },
+    });
+    assert.equal(result.outcome, 'not_configured');
+    assert.match(result.message, /voice input/);
+    result = await probeLiveDictation({ fetcher: checkSays({ configured: false, reason: 'endpoint_missing' }) });
+    assert.match(result.message, /Speech endpoint/);
+    assert.equal(socketsOpened, 0);
+
+    // Not an admin, or the check failed: say the test could not run.
+    result = await probeLiveDictation({ fetcher: checkSays({ error: 'Forbidden' }, 403) });
+    assert.equal(result.outcome, 'error');
+    console.log('✓ the admin connection test reports connected, blocked (with steps), not configured, and errors');
+}
+
 testDiffAndMapping();
 testInterimReplacedInPlaceAndFinalCommitted();
 testUserEditsElsewhereSurvive();
@@ -410,4 +489,5 @@ testPcmFraming();
 await testLiveEngineStreamsAndStops();
 await testLiveEngineCancel();
 await testLiveEngineFallsBack();
+await testAdminConnectionProbe();
 console.log('All live dictation logic tests passed.');

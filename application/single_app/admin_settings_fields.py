@@ -3263,6 +3263,17 @@ ADMIN_SETTINGS_FIELDS = {
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },
         {
+            "type": "component",
+            "component": "live-dictation-connection-test",
+            "label": "Live dictation connection",
+            "help": (
+                "Opens a WebSocket from this browser to SimpleChat, the way users' dictation "
+                "does, so a gateway in front of SimpleChat is part of the test. Uses saved "
+                "settings."
+            ),
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
             # V1 prints this under the toggles as loose markup. Declaring it keeps
             # the reason a format is unsupported next to the capability that
             # would otherwise silently skip the file.

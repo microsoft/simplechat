@@ -400,9 +400,20 @@ live dictation works when Speech is reachable only on a private network.
 
 Live dictation needs **Web sockets** turned on for the App Service (**Configuration** >
 **General settings** > **Web sockets**: On). New deployments turn it on; turn it on yourself in
-an existing deployment. A gateway or proxy in front of SimpleChat must also pass WebSocket
-connections. Where they can't connect, voice input records and uploads each clip instead,
-and words appear after each pause.
+an existing deployment. If SimpleChat is behind Application Gateway, Front Door or API
+Management, allow WebSockets there too: API Management needs a WebSocket API, and Application
+Gateway supports WebSockets by default. Where they can't connect, voice input records and
+uploads each clip instead, and words appear after each pause.
+
+To check, select **Test live dictation** in the Voice section. It opens a WebSocket from your
+browser to SimpleChat the way users' dictation does, so a gateway in front of SimpleChat is part
+of the test, and reports one of:
+
+- **Connected**: live dictation is available.
+- **Blocked**: the WebSocket was refused or never opened, so voice input records and uploads.
+  The result lists the steps above; fix them and select **Test again**.
+- **Not configured**: voice input is off or there is no Speech endpoint. The test uses saved
+  settings, so save first.
 
 Each live session holds one request thread while the user speaks, for at most three minutes.
 A user can run two at once, and each worker process runs at most a quarter of its threads as

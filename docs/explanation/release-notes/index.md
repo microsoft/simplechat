@@ -614,9 +614,10 @@ This page includes the latest release notes inline. Older release sections are s
     *   Words still being recognized show in a lighter color until they are final. Finishing delivers what you just said; **Esc** stops at once; Cancel removes only the dictated words and keeps what you typed.
     *   Works the same in the chat composer, Ask AI, and the classic chat and form fields. Classic chat still sends a dictated turn as a voice turn after its short countdown.
     *   Recognition runs through SimpleChat: the browser streams the microphone to SimpleChat over a WebSocket, and SimpleChat recognizes it with its own key or managed identity. The browser never connects to the Speech resource or receives a credential for it, so live dictation works when Speech is reachable only on a private network.
-    *   Live dictation needs App Service **Web sockets**. New deployments turn them on; turn them on in an existing deployment. Without them, or when a session can't start, voice input records and uploads as before.
+    *   Live dictation needs App Service **Web sockets**. New deployments turn them on; turn them on in an existing deployment, and allow WebSockets in any Application Gateway, Front Door or API Management in front of SimpleChat. Without them, or when a session can't start, voice input records and uploads as before.
+    *   **Test live dictation** in the Voice section of Admin Settings (both admin pages) opens a WebSocket from your browser to SimpleChat and reports Connected, Blocked (with the steps to fix it) or Not configured.
     *   Sessions last up to three minutes, two per user at a time.
-    *   (Ref: `functions_live_dictation.py`, `functions_wsgi_websocket.py`, `route_backend_speech.py`, `liveDictation.ts`, `dictationEngines.ts`, `useDictation.ts`, `VoiceInput.tsx`, `liveDictationClassic.ts`, `chat-speech-input.js`, `form-voice-input.js`, deployers, `test_live_dictation_streaming.py`, `test_v2_live_dictation_logic.mjs`, `LIVE_DICTATION.md`)
+    *   (Ref: `functions_live_dictation.py`, `functions_wsgi_websocket.py`, `route_backend_speech.py`, `liveDictation.ts`, `dictationEngines.ts`, `useDictation.ts`, `VoiceInput.tsx`, `liveDictationClassic.ts`, `chat-speech-input.js`, `form-voice-input.js`, `liveDictationProbe.ts`, `LiveDictationConnectionTest.tsx`, `admin_live_dictation_test.js`, deployers, `test_live_dictation_streaming.py`, `test_v2_live_dictation_logic.mjs`, `LIVE_DICTATION.md`)
 
 ### **(v1.0.295)**
 

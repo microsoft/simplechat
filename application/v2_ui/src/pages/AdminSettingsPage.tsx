@@ -57,6 +57,7 @@ import { DocumentAccessIndexPanel } from '../components/admin/DocumentAccessInde
 import { DocumentReadinessCard, type DocumentReadiness } from '../components/admin/DocumentReadinessCard';
 import { EndpointLinks } from '../components/admin/EndpointLinks';
 import { EnhancedCitationsStorageTest } from '../components/admin/EnhancedCitationsStorageTest';
+import { LiveDictationConnectionTest } from '../components/admin/LiveDictationConnectionTest';
 import { EnhancedExtractionEngine } from '../components/admin/EnhancedExtractionEngine';
 import { EntryListEditor } from '../components/admin/EntryListEditor';
 import { ExternalLinksEditor } from '../components/admin/ExternalLinksEditor';
@@ -1902,6 +1903,10 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                                 'office_docs_storage_account_blob_endpoint',
                             )}
                         />
+                    );
+                case 'live-dictation-connection-test':
+                    return (
+                        <LiveDictationConnectionTest key={key} label={field.label} help={field.help} />
                     );
                 case 'key-vault-secret-reminders':
                     return (

@@ -5,13 +5,16 @@ Backend routes for speech-to-text functionality.
 from config import *
 from flask import jsonify, request
 from functions_appinsights import log_event
-from functions_authentication import login_required, user_required, get_current_user_id
+from functions_authentication import admin_required, login_required, user_required, get_current_user_id
 from functions_debug import debug_print
 from functions_documents import _get_speech_config, _transcribe_audio_with_fast_api
 from functions_live_dictation import (
     MAX_MESSAGE_BYTES,
+    PROBE_MAX_MESSAGE_BYTES,
     LiveSessionLimiter,
+    live_dictation_not_configured_reason,
     open_live_transcription_session,
+    run_connection_probe,
     run_live_dictation,
 )
 from functions_settings import get_settings
@@ -237,6 +240,58 @@ def register_route_backend_speech(bp):
             return jsonify({'success': False, 'error': 'Live dictation could not start'}), 500
         return closed_response(connection)
     
+    @bp.route('/api/admin/speech/live-check', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def live_dictation_admin_check():
+        """
+        For the admin connection test: whether the saved settings let live dictation run.
+        Returns ``{"configured": bool, "reason": "speech_input_off" | "endpoint_missing" | null}``.
+        """
+        reason = live_dictation_not_configured_reason(get_settings())
+        return jsonify({'configured': reason is None, 'reason': reason})
+
+    # websocket=True: Werkzeug routes WebSocket handshakes only to rules marked for them.
+    @bp.route('/api/admin/speech/live-probe', methods=['GET'], websocket=True)
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def live_dictation_admin_probe():
+        """
+        The admin connection test: a WebSocket along the same path as users' dictation that
+        answers one ping and closes. It opens no Speech session and takes no audio, so it shows
+        only whether App Service and any gateway in front of SimpleChat pass WebSockets.
+        """
+        environ = request.environ
+        if not is_websocket_upgrade(environ) or not websocket_available(environ):
+            return jsonify({'success': False, 'error': 'A WebSocket connection is required'}), 400
+
+        connection = None
+        outcome = None
+        try:
+            connection = WsgiWebSocket.accept(environ, max_message_bytes=PROBE_MAX_MESSAGE_BYTES)
+            if connection is None:
+                return jsonify({'success': False, 'error': 'WebSocket handshake failed'}), 400
+            outcome = run_connection_probe(connection, WebSocketClosed)
+        except Exception as probe_error:
+            log_event(
+                "[SPEECH] Live dictation connection test failed.",
+                extra={"error_type": type(probe_error).__name__},
+                level=logging.WARNING,
+            )
+        finally:
+            if connection is not None:
+                connection.close()
+        log_event(
+            "[SPEECH] Live dictation connection test.",
+            extra={"user_id": get_current_user_id(), "outcome": outcome},
+            debug_only=True,
+        )
+        if connection is None:
+            return jsonify({'success': False, 'error': 'The connection test could not run'}), 500
+        return closed_response(connection)
+
     @bp.route('/api/speech/transcribe-chat', methods=['POST'])
     @swagger_route(security=get_auth_security())
     @login_required

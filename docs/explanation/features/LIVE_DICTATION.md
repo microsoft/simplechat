@@ -150,6 +150,27 @@ Messages:
 Error reasons: `endpoint_missing`, `start_failed`, `recognition_failed`, `recognition_stopped`,
 `message_too_large`.
 
+### Admin connection test
+
+**Test live dictation** sits in the Voice section of both admin pages (the V2 pane's
+`live-dictation-connection-test` component and the classic Audio and Video pane). Both use
+`application/v2_ui/src/lib/liveDictationProbe.ts`; the classic page gets it through the classic
+live dictation module (`window.SimpleChatLiveDictation.probe`).
+
+1. `GET /api/admin/speech/live-check` (admin only) says whether the saved settings let live
+   dictation run: `{"configured": bool, "reason": "speech_input_off" | "endpoint_missing" | null}`.
+2. If they do, the browser opens a WebSocket to `GET /api/admin/speech/live-probe` (admin only,
+   same decorators and same-origin boundary as the live route). The server sends `ready`, answers
+   one `{"type":"ping"}` with `pong` and closes: no Speech session, no audio, 1 KB messages,
+   5 s to ping.
+3. The result is **Connected**, **Blocked** (refused, closed, or no `pong` within 8 s; the
+   portal and gateway steps are shown with **Test again**), or **Not configured**. The last result
+   is kept in memory for the page session only.
+
+The test runs from the admin's browser rather than reading App Service through Azure Resource
+Manager, which would need management permissions and would miss a gateway that blocks
+WebSockets.
+
 ### Configuration
 
 | Setting | Effect |
@@ -157,7 +178,7 @@ Error reasons: `endpoint_missing`, `start_failed`, `recognition_failed`, `recogn
 | `enable_speech_to_text_input` | Gates the controls, the live route and the upload route. |
 | `speech_service_endpoint`, `speech_service_authentication_type`, `speech_service_key`, `speech_service_resource_id` | The same Speech configuration the upload path uses (`_get_speech_config`). Key and managed identity both work. |
 | `speech_service_locale` | Recognition language. |
-| App Service **Web sockets** | Must be on. New deployments turn it on (`webSocketsEnabled` in Bicep, `websockets_enabled` in Terraform, `--web-sockets-enabled` in the Azure CLI deployer). |
+| App Service **Web sockets** | Must be on. New deployments turn it on (`webSocketsEnabled` in Bicep, `websockets_enabled` in Terraform, `--web-sockets-enabled` in the Azure CLI deployer). A gateway in front of SimpleChat must pass WebSockets too (API Management needs a WebSocket API; Application Gateway passes them by default). |
 | `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` | Optional environment variable: live sessions per worker process. |
 
 ### File structure
@@ -167,7 +188,10 @@ Error reasons: `endpoint_missing`, `start_failed`, `recognition_failed`, `recogn
 | `application/single_app/functions_wsgi_websocket.py` | New: WebSocket on a WSGI route. |
 | `application/single_app/functions_live_dictation.py` | New: session loop, Azure Speech session, provider seam, limits. |
 | `application/single_app/route_backend_speech.py` | New `GET /api/speech/live`. |
-| `application/single_app/app.py` | Same-origin boundary for the handshake. |
+| `application/single_app/app.py` | Same-origin boundary for the handshakes. |
+| `application/v2_ui/src/lib/liveDictationProbe.ts` | New: the admin connection test. |
+| `application/v2_ui/src/components/admin/LiveDictationConnectionTest.tsx`, `pages/AdminSettingsPage.tsx`, `admin_settings_fields.py` | **Test live dictation** in the V2 admin pane. |
+| `application/single_app/templates/admin/_panes/audio-video.html`, `static/js/admin/admin_live_dictation_test.js`, `templates/admin_settings.html` | **Test live dictation** on the classic admin page. |
 | `application/v2_ui/src/lib/liveDictation.ts` | New: text session. |
 | `application/v2_ui/src/lib/dictationEngines.ts` | New: streaming and upload engines. |
 | `application/v2_ui/src/lib/useDictation.ts` | New: the hook every React box uses. |
@@ -187,7 +211,8 @@ Error reasons: `endpoint_missing`, `start_failed`, `recognition_failed`, `recogn
 Turn on **Voice input (speech-to-text)** with the Speech resource configured (key or managed
 identity). In an existing deployment, turn on **Web sockets** for the App Service
 (**Configuration** > **General settings**), and make sure any gateway in front of SimpleChat
-passes WebSocket connections. Without them, voice input records and uploads as before.
+passes WebSocket connections. Without them, voice input records and uploads as before. Then
+select **Test live dictation** in the Voice section of Admin Settings to confirm.
 
 ### React chat composer and Ask AI
 
@@ -224,6 +249,12 @@ custom editor, and every field when live recognition is unavailable record and u
   caret mapping, repeated-space diffs), PCM framing and the socket URL, and the live engine
   against fake Web Audio and a fake socket (audio held until ready, streaming, Stop, Cancel,
   refusal, start failure, early and late drops, session limit).
+- The admin connection test: `test_live_dictation_streaming.py` covers the probe loop (ping,
+  timeout, drop), the not-configured reasons, the routes' admin gating, decorators and
+  same-origin boundary, `admin_required` refusing a non-admin, and both pages' wiring;
+  `test_v2_live_dictation_logic.mjs` runs `probeLiveDictation` for connected, refused, silent
+  proxy, not configured and failed check. Checked in a browser on the classic pane against the
+  real probe loop: Connected, Blocked with steps, and Not configured.
 - `functional_tests/test_classic_live_dictation_wiring.py`: classic loaders, live-before-upload
   order, voice turn kept, fixed build path.
 - `functional_tests/test_v2_voice_dictation_and_ask_ai.py`: updated for the shared hook.

@@ -381,8 +381,9 @@ Live dictation uses the same managed identity and role as the rest of the Speech
 The browser streams the microphone to SimpleChat, and SimpleChat recognizes it with its own
 identity; no token reaches the browser, and nothing else needs to be set up for managed
 identity. Live dictation does need **Web sockets** turned on for the App Service
-(**Configuration** > **General settings**); without them, voice input records each clip and
-words appear after each pause.
+(**Configuration** > **General settings**), and any gateway in front of SimpleChat must pass
+WebSockets; without them, voice input records each clip and words appear after each pause.
+**Test live dictation** in the Voice section of Admin Settings checks the connection.
 
 ---
 
