@@ -38,7 +38,9 @@ export type WorkflowEditCommand =
     | { type: 'task'; taskId: string; value: WorkflowTask; expected?: WorkflowTask }
     | { type: 'outputs'; regionId: string; value: WorkflowFlowBinding[] }
     | { type: 'join'; nodeId: string; value: WorkflowIfNode['join'] }
-    | { type: 'limits'; value: WorkflowFlowLimits };
+    | { type: 'limits'; value: WorkflowFlowLimits }
+    /** A change to several steps at once, such as a decision and the check step it now looks at. */
+    | { type: 'draft'; value: WorkflowDefinition; label: string; selectedId: string };
 
 export interface WorkflowEditImpact {
     nodeId: string;
@@ -448,6 +450,11 @@ export function applyWorkflowEdit(
         selectedId = target.id;
     } else if (command.type === 'limits') {
         next = { ...workflow, limits: command.value };
+    } else if (command.type === 'draft') {
+        const invalid = workflowCandidateEligibility(workflow, command.value, mutationOptions);
+        if (invalid) return reject(invalid);
+        next = command.value;
+        selectedId = command.selectedId;
     } else {
         const target = targets.get(command.nodeId);
         if (target?.kind !== 'node') return reject('Choose an existing executable block; regions and joins cannot be moved or removed independently.');

@@ -35,6 +35,7 @@ sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
 # The shared fixtures import pure application helpers after setting their paths.
 from ui_tests import test_v2_workflow_flow_authoring as authoring
+from ui_tests.fixtures import workflow_task_builder as steps
 from ui_tests.fixtures.color_contrast import CONTRAST_RATIO_SCRIPT as CONTRAST
 from ui_tests.fixtures.workflow_editor import OWNER_ID, WORKFLOW_ID
 from ui_tests.fixtures.workflow_flow import GROUP_ID, FLOW_WORKFLOW_ID, MALICIOUS_LABEL
@@ -111,11 +112,12 @@ def previously(frame):
 
 
 def task_item(scope, task_id):
-    return scope.locator(f"[data-workflow-change-item='task:{task_id}']")
+    """A task's settings in the task builder, which a workflow with more than one task is edited in."""
+    return steps.Step(scope.page, task_id)
 
 
-def task_items(scope):
-    return scope.locator("[data-workflow-change-item^='task:']")
+def task_count(editor, count):
+    expect(editor.get_by_role("region", name="Workflow tasks", exact=True)).to_contain_text(f"{count} tasks")
 
 
 def changes_toggle(editor):
@@ -128,6 +130,8 @@ def side_panel(editor):
 
 def open_panel(editor):
     toggle = changes_toggle(editor)
+    if toggle.get_attribute("aria-expanded") == "true":
+        return side_panel(editor)  # Put back on the way back from the task builder.
     toggle.focus()
     toggle.press("Enter")
     expect(toggle).to_have_attribute("aria-expanded", "true")
@@ -163,6 +167,7 @@ def confirm_if(page, title, button):
 
 
 def replay(ui, editor, direction):
+    steps.close_builder(ui.page)
     editor.get_by_role("button", name=f"{direction} workflow edit", exact=True).click()
     confirm_if(ui.page, f"{direction} workflow edit?", f"{direction} change")
 
@@ -240,26 +245,25 @@ def test_classic_edits_show_author_previous_value_revert_and_item_rows(authoring
     assert_readable(basics.locator("[data-contrast-sample='ai'] span"))
     basics.evaluate("section => section.querySelector('[data-contrast-sample]').remove()")
 
+    steps.close_builder(ui.page)
     name_frame.get_by_role("button", name="Revert", exact=True).click()
     expect(name).to_have_value("Quarterly review workflow")
     expect(changed(editor, "name")).to_have_count(0)
     expect(name).to_be_focused()
 
-    editor.get_by_role("button", name="Move Summarize evidence up", exact=True).click()
+    steps.select_step(ui.page, "task-b")
+    steps.builder(ui.page).get_by_role("toolbar").get_by_role("button", name="Run earlier", exact=True).click()
+    steps.close_builder(ui.page)
     order = changed(editor, "tasks:order")
     expect(order).to_contain_text("Task order changed")
     expect(author(order)).to_have_text("Edited")
-    expect(task_items(editor).first).to_have_attribute("data-workflow-change-item", "task:task-b")
-    expect(editor.locator("[data-workflow-change-key]")).to_have_count(3)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (3 unsaved)")
     order.get_by_role("button", name="Revert", exact=True).click()
     expect(changed(editor, "tasks:order")).to_have_count(0)
-    expect(task_items(editor).first).to_have_attribute("data-workflow-change-item", "task:task-a")
 
     editor.get_by_role("button", name="Add task", exact=True).click()
-    expect(task_items(editor)).to_have_count(3)
-    added = task_items(editor).last
-    added_key = added.get_attribute("data-workflow-change-item")
+    added = steps.selected_step(ui.page)
+    added_key = f"task:{added.id}"
     assert added_key not in {"task:task-a", "task:task-b"}
     header = changed(added, added_key)
     expect(header).to_contain_text("Added · by you")
@@ -267,25 +271,23 @@ def test_classic_edits_show_author_previous_value_revert_and_item_rows(authoring
     expect(author(added_name)).to_have_text("Edited")
     expect(added_name.get_by_role("button", name="Revert", exact=True)).to_have_count(0)
     expect(added_name.get_by_role("button", name="Previously", exact=True)).to_have_count(0)
-    expect(changes_toggle(editor)).to_have_accessible_name("Changes (3 unsaved)")
     header.get_by_role("button", name="Revert", exact=True).click()
-    expect(task_items(editor)).to_have_count(2)
+    steps.close_builder(ui.page)
+    task_count(editor, 2)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (2 unsaved)")
 
-    editor.get_by_role("button", name="Remove Collect evidence", exact=True).click()
+    steps.remove_step(ui.page, task_a)
+    steps.close_builder(ui.page)
+    # A workflow left with one task shows that task on the page, with the removed one under it.
     removed = changed(editor, "task:task-a")
     expect(removed).to_contain_text("Removed task · Collect evidence")
     expect(removed).to_have_class(re.compile(r"\bborder-dashed\b"))
     expect(changed(editor, "tasks:order")).to_have_count(0)
-    assert removed.evaluate("""row => Boolean(row.compareDocumentPosition(
-        document.querySelector("[data-workflow-change-item='task:task-b']")) & Node.DOCUMENT_POSITION_FOLLOWING)""")
     assert_dialog_fits(ui, editor)
     removed.get_by_role("button", name="Restore", exact=True).click()
     expect(changed(editor, "task:task-a")).to_have_count(0)
-    first = task_items(editor).first
-    expect(first).to_have_attribute("data-workflow-change-item", "task:task-a")
-    expect(first.get_by_label("Task name", exact=True)).to_be_focused()
-    expect(first.get_by_label("Instructions", exact=True)).to_have_value(LONG_INSTRUCTIONS)
+    task_count(editor, 2)
+    expect(task_item(editor, "task-a").get_by_label("Instructions", exact=True)).to_have_value(LONG_INSTRUCTIONS)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (1 unsaved)")
     assert not ui.workflow_writes
 
@@ -294,31 +296,27 @@ def test_structured_highlights_follow_undo_and_redo(authoring_ui):
     ui = authoring_ui
     stored = next(task for task in ui.personal_workflows[FLOW_WORKFLOW_ID]["tasks"] if task["id"] == "evaluate")["name"]
     editor = authoring.open_editor(ui)
-    evaluate = authoring.list_block(editor, "evaluate")
+    evaluate = steps.Step(ui.page, "evaluate")
     name = evaluate.get_by_label("Task name", exact=True)
     expect(name).to_have_value(stored)
     name.fill("Evaluate the request")
     name.press("Tab")
     expect(author(changed(evaluate, "task:evaluate:name"))).to_have_text("Edited")
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (1 unsaved)")
-    editor.get_by_role("button", name="Move Optional note up", exact=True).click()
-    confirm_if(ui.page, "Move this flow block?", "Move block")
-    order = changed(editor, "region:root:order")
-    expect(order).to_contain_text("Block order changed")
+    steps.select_step(ui.page, "note")
+    steps.builder(ui.page).get_by_role("toolbar").get_by_role("button", name="Run earlier", exact=True).click()
+    confirm_if(ui.page, "Move this step?", "Move step")
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (2 unsaved)")
 
     replay(ui, editor, "Undo")
-    expect(changed(editor, "region:root:order")).to_have_count(0)
     expect(changed(evaluate, "task:evaluate:name")).to_have_count(1)
     replay(ui, editor, "Undo")
     expect(changed(evaluate, "task:evaluate:name")).to_have_count(0)
-    expect(name).to_have_value(stored)
+    expect(evaluate.get_by_label("Task name", exact=True)).to_have_value(stored)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (0 unsaved)")
     replay(ui, editor, "Redo")
     expect(changed(evaluate, "task:evaluate:name")).to_have_count(1)
-    expect(changed(editor, "region:root:order")).to_have_count(0)
     replay(ui, editor, "Redo")
-    expect(changed(editor, "region:root:order")).to_have_count(1)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (2 unsaved)")
     assert not ui.workflow_writes
 
@@ -344,10 +342,10 @@ def test_structured_alert_edits_apply_and_undo(authoring_ui):
     assert not ui.workflow_writes
 
 
-def test_flow_removed_block_can_be_restored_from_either_surface(authoring_ui):
+def test_removed_step_can_be_restored_from_the_tasks_card(authoring_ui):
     ui, page = authoring_ui, authoring_ui.page
     editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
+    view = authoring.show_builder(editor)
     fields = authoring.select_node(view, "finish")
     task_name = fields.get_by_label("Task name", exact=True)
     task_name.fill("Finish the review")
@@ -356,33 +354,16 @@ def test_flow_removed_block_can_be_restored_from_either_surface(authoring_ui):
     expect(author(frame)).to_have_text("Edited")
     expect(previously(frame)).to_have_text("Finish")
 
-    authoring.select_node(view, "note")
-    view.get_by_role("button", name="Remove selected block", exact=True).click()
-    confirmation = page.get_by_role("dialog", name="Remove this flow block?", exact=True)
-    confirmation.get_by_role("button", name="Remove block", exact=True).click()
+    steps.remove_step(page, authoring.select_node(view, "note"), confirm=True)
     expect(authoring.node_button(view, "note")).to_have_count(0)
-    expect(view.get_by_text("Removed blocks", exact=True)).to_be_visible()
-    row = changed(view, "task:note")
+    authoring.show_page(editor)
+    row = changed(editor, "task:note")
     expect(row).to_contain_text("Removed task · Optional note")
     expect(row).to_have_class(re.compile(r"\bborder-dashed\b"))
-
-    authoring.switch_surface(editor, "List")
-    list_row = changed(editor, "task:note")
-    expect(list_row).to_contain_text("Removed task · Optional note")
-    assert list_row.evaluate("""row => {
-        const route = document.querySelector("section[data-workflow-authoring-id='bypass-note']");
-        const finish = document.querySelector("section[data-workflow-authoring-id='finish']");
-        return Boolean(route.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
-            && Boolean(row.compareDocumentPosition(finish) & Node.DOCUMENT_POSITION_FOLLOWING);
-    }""")
-
-    view = authoring.switch_surface(editor, "Flow")
-    changed(view, "task:note").get_by_role("button", name="Restore", exact=True).click()
-    confirmed = confirm_if(page, "Restore this item?", "Restore")
-    expect(authoring.node_button(view, "note")).to_have_attribute("aria-pressed", "true")
-    expect(changed(view, "task:note")).to_have_count(0)
-    if not confirmed:
-        expect(authoring.node_button(view, "note")).to_be_focused()
+    row.get_by_role("button", name="Restore", exact=True).click()
+    confirm_if(page, "Restore this item?", "Restore")
+    expect(changed(editor, "task:note")).to_have_count(0)
+    expect(authoring.node_button(authoring.show_builder(editor), "note")).to_be_attached()
     assert not ui.workflow_writes
 
 
@@ -397,6 +378,7 @@ def test_changes_tab_lists_every_change_with_jump_revert_and_restore(authoring_u
     task_b = task_item(editor, "task-b")
     instructions = task_b.get_by_label("Instructions", exact=True)
     instructions.fill("Summarize the signed findings.")
+    steps.close_builder(page)
 
     panel = open_panel(editor)
     expect(panel.locator("li[data-workflow-change-row]")).to_have_count(3)
@@ -415,7 +397,11 @@ def test_changes_tab_lists_every_change_with_jump_revert_and_restore(authoring_u
     page.keyboard.press("Tab")
     expect(change_row(panel, "name").get_by_role("button", name="Jump", exact=True)).to_be_focused()
     instructions_row.get_by_role("button", name="Jump", exact=True).click()
+    # The change is on a step, so the task builder opens with its box selected.
+    expect(instructions).to_have_value("Summarize the signed findings.")
     expect(instructions).to_be_focused()
+    steps.close_builder(page)
+    panel = open_panel(editor)
 
     change_row(panel, "name").get_by_role("button", name="Revert", exact=True).click()
     expect(unsaved_heading(panel, 2)).to_be_visible()
@@ -423,18 +409,17 @@ def test_changes_tab_lists_every_change_with_jump_revert_and_restore(authoring_u
     expect(announced(editor, "Revert Workflow name. The workflow has not been saved.")).to_have_count(1)
     expect(change_row(panel, "description").get_by_role("button", name="Jump", exact=True)).to_be_focused()
 
-    steps = panel.locator("li[data-workflow-history-step]")
-    expect(steps).to_have_count(5)
+    history = panel.locator("li[data-workflow-history-step]")
+    expect(history).to_have_count(5)
     name_step = history_step(page, panel, "Edit Workflow name")
     restore = name_step.get_by_role("button", name="Restore to here", exact=True)
     restore.click()
     expect(unsaved_heading(panel, 1)).to_be_visible()
     expect(name).to_have_value("Quarterly review, revised")
     expect(description).to_have_value("Runs the recurring review.")
-    expect(instructions).to_have_value("Summarize findings.")
-    expect(steps).to_have_count(6)
-    expect(steps.first).to_contain_text("Restore to after “Edit Workflow name”")
-    expect(steps.first).to_contain_text("Current")
+    expect(history).to_have_count(6)
+    expect(history.first).to_contain_text("Restore to after “Edit Workflow name”")
+    expect(history.first).to_contain_text("Current")
     expect(announced(editor, "Your later steps stay in history.")).to_have_count(1)
     expect(restore).to_be_focused()
 
@@ -444,8 +429,8 @@ def test_changes_tab_lists_every_change_with_jump_revert_and_restore(authoring_u
     expect(panel.get_by_text("No unsaved changes.", exact=True)).to_be_visible()
     expect(unsaved_heading(panel, 0)).to_be_visible()
     expect(name).to_have_value("Quarterly review workflow")
-    expect(steps).to_have_count(7)
-    expect(steps.first).to_contain_text("Restore to the opened version")
+    expect(history).to_have_count(7)
+    expect(history.first).to_contain_text("Restore to the opened version")
     expect(opened.get_by_role("button", name="Restore to here", exact=True)).to_be_focused()
 
     page.keyboard.press("Escape")
@@ -455,28 +440,32 @@ def test_changes_tab_lists_every_change_with_jump_revert_and_restore(authoring_u
     assert not ui.workflow_writes
 
 
-def test_jump_on_flow_selects_the_changed_block_and_restore_to_opened(authoring_ui):
+def test_jump_selects_the_changed_box_and_restore_to_opened(authoring_ui):
     ui, page = authoring_ui, authoring_ui.page
     editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
+    view = authoring.show_builder(editor)
     fields = authoring.select_node(view, "finish")
     fields.get_by_label("Task name", exact=True).fill("Finish the review")
     fields.get_by_label("Task name", exact=True).press("Tab")
-    authoring.select_node(view, "evaluate")
+    authoring.select_node(view, "evaluate").get_by_label("Task name", exact=True)
+    authoring.show_page(editor)
 
     panel = open_panel(editor)
     row = change_row(panel, "task:finish:name")
     expect(row).to_contain_text("Finish the review · Task name")
     row.get_by_role("button", name="Jump", exact=True).click()
-    expect(authoring.node_button(view, "finish")).to_have_attribute("aria-pressed", "true")
-    expect(authoring.configuration(view).get_by_label("Task name", exact=True)).to_be_focused()
+    authoring.expect_selected(view, "finish")
+    expect(steps.settings(page).get_by_label("Task name", exact=True)).to_be_focused()
+    authoring.show_page(editor)
+    panel = open_panel(editor)
 
     panel.locator("li[data-workflow-history-step='opened']").get_by_role(
         "button", name="Restore to here", exact=True,
     ).click()
     confirm_if(page, "Restore this version?", "Restore version")
     expect(panel.get_by_text("No unsaved changes.", exact=True)).to_be_visible()
-    expect(authoring.node_button(view, "finish")).to_have_accessible_name("Select Finish (Task)")
+    view = authoring.show_builder(editor)
+    expect(authoring.node_button(view, "finish")).not_to_contain_text("Finish the review")
     assert not ui.workflow_writes
 
 
@@ -506,6 +495,8 @@ def test_saving_as_your_own_run_as_account_needs_no_reapproval(authoring_ui):
 
     # A change Run as covers, saved by the Run as account itself, is that person's own revision.
     task_item(editor, "task-a").get_by_label("Instructions", exact=True).fill("Collect only signed evidence.")
+    steps.close_builder(ui.page)
+    panel = open_panel(editor)
     expect(change_row(panel, "task:task-a:instructions")).to_have_count(1)
     expect(panel.get_by_text(RUN_AS_NOTE, exact=True)).to_have_count(0)
     payload = authoring.save(ui, editor)
@@ -666,7 +657,7 @@ def test_arrow_keys_on_repeats_keep_focus_as_the_highlight_appears_and_goes(auth
 def test_run_when_toggled_with_space_keeps_focus_and_shows_its_condition(authoring_ui):
     ui, page = authoring_ui, authoring_ui.page
     editor = authoring.open_editor(ui)
-    finish = authoring.list_block(editor, "finish")
+    finish = steps.Step(page, "finish")
     toggle = finish.get_by_role("checkbox", name=re.compile("^Run when"))
     condition = finish.get_by_label("Run when for Finish left input", exact=True)
     expect(toggle).not_to_be_checked()
@@ -724,18 +715,19 @@ def test_other_highlights_around_several_controls_keep_focus(authoring_ui, field
         expect(control).to_have_value("any")
     else:
         editor = authoring.open_editor(ui)
-        control, key = editor.get_by_label("Final outputs input 1 name", exact=True), "region:root:outputs"
+        item = steps.finish(page)
+        control, key = item.get_by_label("Final outputs input 1 name", exact=True), "region:root:outputs"
         expect(control).to_have_value("report")
         control.focus()
         page.keyboard.press("End")
         page.keyboard.type("_")
-    expect(author(changed(editor, key))).to_have_text("Edited")
+    expect(author(changed(item, key))).to_have_text("Edited")
     expect(control).to_be_focused()
 
     if field == "output_contract":
         page.keyboard.press("ArrowUp")
         expect(control).to_have_value("")
-        expect(changed(editor, key)).to_have_count(0)
+        expect(changed(item, key)).to_have_count(0)
     else:
         page.keyboard.type("final")
         expect(control).to_have_value("report_final")

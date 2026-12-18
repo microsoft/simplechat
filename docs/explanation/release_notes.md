@@ -12,6 +12,41 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Plans are checked, refused and run as before. The import layering guard's allow-list goes from 58 to 52 links.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_step_preparers.py`, `functions_orchestration_workflow_availability.py`, `import_layers.json`, `test_orchestration_validator_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_VALIDATOR_FIX.md`)
 
+### **(v1.0.286)**
+
+#### Bug Fixes
+
+*   **Choose at Run Time Works in a Workflow That Is Not Durable**
+    *   A workflow run that is not durable failed a task set to **Choose at run time** as soon as it captured its documents or its decision. The capture now completes, a second call reuses it, and later changes to the task's inputs do not change what the run saved. Durable runs were not affected.
+    *   (Ref: `functions_workflow_runner.py`, `test_workflow_runner_choice_snapshot.py`, `test_workflow_goal_first_authoring.py`, `WORKFLOW_RUNTIME_CHOICE_SNAPSHOT_FIX.md`)
+
+### **(v1.0.285)**
+
+#### Bug Fixes
+
+*   **Workflows That Choose Their Action at Run Time Resume After a Wait**
+    *   A durable run failed when it resumed (after an approval, a Microsoft 365 sign-in, a recovery decision or a worker restart) and passed a completed task set to **Choose at run time**. It now resumes: the completed task is not run again, and its saved choice is used without asking the model again.
+    *   The saved choice is now checked against the task's prompt as it was first given, so the run is not paused with "The saved task inputs changed". Runs already waiting when you update resume the same way.
+    *   (Ref: `functions_workflow_runner.py`, `test_workflow_choose_task_resume.py`, `WORKFLOW_CHOOSE_TASK_RESUME_FIX.md`)
+
+### **(v1.0.284)**
+
+#### User Interface Enhancements
+
+*   **Edit a Workflow's Steps Only in the Task Builder**
+    *   The **Tasks** card shows a workflow with one task as that task's fields. Any other workflow is shown as a drawing of its steps, and **Add task** or **Open task builder** opens the task builder.
+    *   **List authoring**, **Flow authoring** and **Enable structured control flow** are gone. Workflows made with them open in the builder as they are, and nothing is migrated.
+    *   A workflow with steps this editor doesn't support opens read-only with the reason. You can still look at its steps. A workflow running now, or one you can only view, works the same way.
+    *   A plain list of tasks can turn on detailed settings, such as what the workflow returns, from its **Finish** box.
+    *   **Jump to**, in Changes or in an Ask AI answer, opens the step it is about with the changed field ready. The side panel is back when you return to the workflow page. A removed step is listed under the drawing with **Restore**.
+    *   (Ref: `WorkflowEditorDialog.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_TASK_BUILDER.md`, `create-a-workflow.md`)
+
+*   **Set Up a Decision in Plain Words**
+    *   A decision or skip asks which step's result to look at, and when the answer is Yes. If that result has no answer to check, you ask a question about it, such as "Risky clauses found?", answered with yes or no, a number, or one of a list.
+    *   A short check step goes before the decision to answer it. The step it checks, and everything that reads it, is unchanged. The check is one more model call each time it runs.
+    *   Boxes read the same way, such as "Risky clauses found?". The full inputs and combined conditions stay under **Advanced**, and open by themselves for a decision that checks more than one thing.
+    *   (Ref: `workflowDecision.ts`, `WorkflowDecisionForm.tsx`, `workflowBuilder.ts`, `test_workflow_task_builder_logic.mjs`, `test_workflow_task_builder.py`)
+
 ### **(v1.0.283)**
 
 #### Bug Fixes

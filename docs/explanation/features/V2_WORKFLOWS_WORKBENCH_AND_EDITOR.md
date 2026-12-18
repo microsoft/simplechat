@@ -1,5 +1,7 @@
 # V2 Workflows Workbench and Editor
 
+> From **1.0.284** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
+
 ## Overview
 
 The V2 Workflows section now uses the design language of V2 Admin Settings. Before this change,

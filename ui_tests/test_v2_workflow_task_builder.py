@@ -1,8 +1,9 @@
 # test_v2_workflow_task_builder.py
 """
 Offline real-bundle browser tests for the workflow task builder.
-Version: 1.0.275
+Version: 1.0.284
 Implemented in: 1.0.275
+The Tasks card and the builder are the only way to edit steps: 1.0.284
 
 Uses the closed API fixture of the Flow authoring tests and the real Python compiler, so a
 workflow built by dragging is one the server accepts. No model, run or publication is reached.
@@ -97,7 +98,11 @@ def save(ui, editor, builder):
     expect(builder).to_have_count(0)
     before = len(ui.workflow_writes)
     editor.get_by_role("button", name="Save workflow", exact=True).click()
-    expect(editor).to_have_count(0)
+    try:
+        expect(editor).to_have_count(0)
+    except AssertionError:
+        raise AssertionError(f"Save did not finish: {editor.get_by_role('alert').all_inner_texts()} "
+                             f"{editor.get_by_role('status').all_inner_texts()}") from None
     assert len(ui.workflow_writes) == before + 1
     return ui.workflow_writes[-1].body
 
@@ -261,3 +266,26 @@ def test_a_phone_shows_the_steps_and_opens_settings_over_them(authoring_ui):
     assert ui.page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     settings.get_by_role("button", name="Close settings", exact=True).click()
     expect(settings).to_have_count(0)
+
+
+def test_a_server_without_the_structured_format_offers_a_plain_list(authoring_ui):
+    ui = authoring_ui
+    serve = ui._options
+    ui._options = lambda group: {**serve(group), "supported_definition_versions": [1, 2]}
+    ui.personal_workflows[PLAIN_ID] = plain_record()
+    editor, builder = open_builder(ui, PLAIN_ID)
+    palette = builder.get_by_role("region", name="Add a step", exact=True)
+    expect(palette.get_by_role("button")).to_have_count(1)
+    expect(palette.get_by_role("button", name="Task", exact=True)).to_be_visible()
+    box(builder, "builder:finish").click()
+    settings = builder.get_by_role("complementary", name="Step settings", exact=True)
+    expect(settings).to_contain_text("This workflow returns the result of its last task.")
+    expect(settings.get_by_role("button", name="Turn on detailed settings", exact=True)).to_have_count(0)
+    add_button(builder, "Step 1").click()
+    expect(builder.get_by_role("menu", name="Add a step", exact=True).get_by_role("menuitem")).to_have_count(1)
+    builder.get_by_role("menuitem").click()
+    settings.get_by_label("Task name", exact=True).fill("Check the first part")
+    settings.get_by_label("Instructions", exact=True).fill("Check the first part.")
+    payload = save(ui, editor, builder)
+    assert payload["definition_version"] == 2 and "flow" not in payload
+    assert [task["name"] for task in payload["tasks"]][:2] == ["Step 1", "Check the first part"]

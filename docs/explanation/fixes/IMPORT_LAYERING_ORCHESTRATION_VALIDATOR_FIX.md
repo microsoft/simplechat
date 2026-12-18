@@ -59,7 +59,8 @@ statements in 20 modules). The old modules keep no alias: each still imports onl
 uses itself, 11 in the registry and 12 in the planning context.
 
 Tests that replaced a moved check on the planning context would otherwise patch a copy the registry
-no longer calls. The four such patches now patch the availability module, and the 22 reads and 2
+no longer calls. The four such patches now patch the availability module, a test that recorded the allowlist's
+log call on the registry records it on the allowlist module, and the 22 reads and 2
 identity checks of moved names in tests use the new modules.
 
 ### Behaviour
@@ -92,7 +93,7 @@ step module.
   `functions_orchestration_registry.py`, `functions_orchestration_workflow_context.py`,
   `functions_orchestration_workflow_run_wait.py`.
 - `functional_tests/import_layers.json`: four new modules, six links removed.
-- 43 test files that call the validator directly pass `workflow_step_preparers()`. Five tests that
+- 44 test files and test helpers pass `workflow_step_preparers()` in 88 calls to the validator. Five tests that
   read which module defines or imports a moved name were pointed at the new modules, and two shared
   test helpers that call the validator or rebuild the registry from source pass or load the new
   modules.
