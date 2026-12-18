@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.286)**
+
+#### Bug Fixes
+
+*   **Startup No Longer Holds an Unusable Default Agent Step**
+    *   The startup check that creates the **researcher** global agent also tried to save a default agent through a function that doesn't exist. It ran only for a default agent setting edited by hand, and then logged "Error ensuring default global agent exists".
+    *   That step is removed. The default agent setting already falls back to **researcher**, and nobody's default agent changes.
+    *   (Ref: `functions_global_agents.py`, `test_global_agents_default_selection_startup.py`, `DEFAULT_GLOBAL_AGENT_STARTUP_CHECK_FIX.md`)
+
 ### **(v1.0.281)**
 
 #### Bug Fixes
