@@ -88,10 +88,11 @@ def _codes(refusals):
 
 
 def _task(replay, record=None, settings=None):
+    replay_contract = importlib.import_module("functions_workflow_plan_replay_contract")
     freeze = replay.freeze_source_run(record or _record(), _conversation(), OWNER, settings or REPLAY_SETTINGS)
     require(freeze["refusals"] == [], f"The fixture plan must be eligible: {freeze['refusals']}")
     payload = replay.build_plan_replay_payload(freeze, OWNER, "2026-09-28T09:00:00+00:00")
-    return replay.attach_plan_replay({"id": "task-1", "type": "instructions"}, payload)
+    return replay_contract.attach_plan_replay({"id": "task-1", "type": "instructions"}, payload)
 
 
 def _workflow(**changes):
@@ -423,13 +424,14 @@ def test_the_stored_task_runs_only_while_its_hash_is_unchanged(replay):
 
 
 def test_any_edit_to_the_frozen_plan_through_a_save_is_refused(replay):
+    replay_contract = importlib.import_module("functions_workflow_plan_replay_contract")
     task = _task(replay)
     existing = {**_workflow(), "name": "Weekly notes", "tasks": [task]}
     edited_task = deepcopy(task)
     edited_task["plan_replay"]["frozen_plan"]["steps"][0]["title"] = "Rewritten"
-    _refused(replay, lambda: replay.normalize_plan_replay_update(existing, {"name": "x", "tasks": [edited_task]}),
+    _refused(replay, lambda: replay_contract.normalize_plan_replay_update(existing, {"name": "x", "tasks": [edited_task]}),
              "plan_replay_read_only")
-    kept = replay.normalize_plan_replay_update(existing, {"name": "Renamed", "tasks": [deepcopy(task)]})
+    kept = replay_contract.normalize_plan_replay_update(existing, {"name": "Renamed", "tasks": [deepcopy(task)]})
     require(kept["name"] == "Renamed", "The name stays editable.")
 
 

@@ -81,9 +81,8 @@ from functions_m365_runtime import (
 )
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
-from functions_workflow_runtime import (
-    check_durable_workflows_once, queue_durable_workflow_run, resume_m365_durable_workflow_run,
-)
+from functions_workflow_runtime import queue_durable_workflow_run
+from functions_workflow_runtime_worker import check_durable_workflows_once, resume_m365_durable_workflow_run
 
 
 def _get_lock_holder_id():

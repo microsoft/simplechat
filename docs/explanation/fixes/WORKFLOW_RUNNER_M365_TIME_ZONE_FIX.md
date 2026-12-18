@@ -68,7 +68,7 @@ context variable unless the context is copied, so each path from the run to a to
 - The agent delegation runtime awaits an agent with `asyncio.ensure_future`, which copies the
   context, or, for a stream, in a context copied from the current one (`await_agent_operation`
   in `agent_delegation_runtime.py`).
-- A durable run starts on a worker thread (`functions_workflow_runtime.py`), which does not
+- A durable run starts on a worker thread (`functions_workflow_runtime_worker.py`), which does not
   inherit its caller's context. The zone is entered inside the run, on that thread.
 - A task run through chat orchestration (`functions_workflow_chat_execution.py`) runs on the
   run's thread, and Orchestrate's steps enter the zone its turn records, the schedule's.

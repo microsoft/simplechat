@@ -92,7 +92,7 @@ from functions_citation_tracking import (
     resolve_citation_location,
 )
 from functions_activity_logging import log_conversation_creation, log_token_usage, log_workflow_run
-from functions_appinsights import log_event
+from functions_appinsights import log_event, workflow_log_context
 from functions_ai_connections import require_model_capability
 from functions_assistant_table_exports import (
     build_safe_csv_headers,
@@ -7594,7 +7594,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
         log_event(
             '[WORKFLOW_RUNNER] Task completeness progress.',
             debug_only=True,
-            extra={'run_id': run_id, 'task_id': task['id'], 'status': state['status'],
+            extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'status': state['status'],
                    'corrections': state['corrections'], 'checks': state['checks']},
         )
 
@@ -7624,7 +7624,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
                 capabilities=(getattr(client, '_simplechat_route_policy', None) or {}).get('capabilities'),
                 on_adjustment=lambda details: log_event(
                     '[WORKFLOW_RUNNER] Retrying answer checking with a compatible response format.',
-                    level=logging.INFO, extra={'run_id': run_id, 'task_id': task['id'], 'stage': stage, **details},
+                    level=logging.INFO, extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'stage': stage, **details},
                 ),
             )
         except Exception as error:
@@ -7692,7 +7692,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             run_record=task_run_record(task, earlier_tasks, reads), results=tuple(reads),
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',
-                level=logging.WARNING, extra={'run_id': run_id, 'task_id': task['id'], 'error_type': error_type},
+                level=logging.WARNING, extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'error_type': error_type},
             ),
         )
     report = public_completeness_report(state)
@@ -7711,7 +7711,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
         log_event(
             '[WORKFLOW_RUNNER] Task answer delivered without passing its check.',
             level=logging.WARNING, extra={
-                'run_id': run_id, 'task_id': task['id'], 'check_status': state['status'],
+                **workflow_log_context(run_id=run_id), 'task_id': task['id'], 'check_status': state['status'],
                 'reason_code': state.get('reason_code'),
                 **{
                     f'requirement_{status}_count': sum(
@@ -12672,7 +12672,8 @@ def _execute_workflow_task_sequence(
                 if task.get('type') == 'plan_replay':
                     # A frozen chat plan replays as the workflow's creator, never through a runner.
                     # Imported here so workflows without a replay task keep the runner's import graph.
-                    from functions_workflow_plan_replay import PLAN_REPLAY_TASK_TYPE, execute_plan_replay_task
+                    from functions_workflow_plan_replay import execute_plan_replay_task
+                    from functions_workflow_plan_replay_contract import PLAN_REPLAY_TASK_TYPE
 
                     task_stage = 'execution'
                     task_result = workflow_unit(
