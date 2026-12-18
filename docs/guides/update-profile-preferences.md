@@ -113,9 +113,11 @@ turned on:
   something else, such as another conversation, another page, or another window. Pick a
   sound and volume, and use **Preview** to hear it. **Mute for now** silences it without losing
   your choice.
-- **Spoken replies** sets the voice and speed used when a reply is read aloud, with a
-  sample you can play. Turn on **Read replies aloud automatically** to hear each reply in
-  the open conversation as soon as it finishes.
+- **Spoken replies** sets the voice, quality (**HD**, the most natural, or **SD**, which
+  starts sooner) and speed used when a reply is read aloud, with a sample you can play. Turn
+  on **Read replies aloud automatically** to hear each reply in the open conversation as soon
+  as it finishes. The speaker beside the microphone in the message box changes the same
+  settings without leaving the chat. See [Listen to replies]({{ '/guides/listen-to-replies/' | relative_url }}).
 - **Microphone** shows whether this browser lets the site use your microphone for voice
   input, and lets you allow it.
 

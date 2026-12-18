@@ -154,6 +154,7 @@ import { ActionRecoveryNotice } from './ActionRecoveryNotice';
 import { requestDesktopNotificationPermission } from '../../lib/desktopNotifications';
 import { appendDictatedText, revertDictatedSegments } from '../../lib/voice';
 import { VoiceInput, type RecordingState } from './VoiceInput';
+import { VoiceReplyControl } from './VoiceReplyControl';
 import { WebSearchNotice } from './WebSearchNotice';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { useImageEditCapability } from '../../lib/imageRevisions';
@@ -2613,6 +2614,7 @@ export function Composer({
                                     }
                                 />
                             )}
+                            {features.enable_text_to_speech && <VoiceReplyControl />}
 
                             <button
                                 type="button"

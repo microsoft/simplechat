@@ -2,6 +2,7 @@
 import { ReasoningAdjustmentNotice } from './ReasoningAdjustmentNotice';
 import { EvidenceStatusFooter } from './EvidenceStatus';
 import { readEvidenceStatus } from '../../lib/evidenceStatus';
+import { useReadAlong } from '../../lib/useReadAlong';
 // Renders the message thread, the in-flight streaming bubble and the reasoning panel.
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -860,6 +861,8 @@ function MessageBubbleInner({
     const replayButtonRef = useRef<HTMLButtonElement>(null);
     const [expandedReplayRun, setExpandedReplayRun] = useState<string | null>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
+    // Tints the sentence being read aloud; a no-op unless this reply is the one being read.
+    useReadAlong(message.id, bodyRef);
     const editMessage = useChatStore((state) => state.editMessage);
     const applyMask = useChatStore((state) => state.applyMask);
     const currentUserId = useBootstrapStore((state) => state.data?.user?.id);

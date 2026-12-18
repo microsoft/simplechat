@@ -20,6 +20,7 @@ import {
     TTS_SPEED_MAX,
     TTS_SPEED_MIN,
     TTS_SPEED_STEP,
+    normalizeTtsQuality,
     normalizeTtsSpeed,
     speak,
     stopSpeech,
@@ -160,6 +161,7 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
 
     const voice = String(settings.ttsVoice ?? '');
     const speed = normalizeTtsSpeed(settings.ttsSpeed);
+    const quality = normalizeTtsQuality(settings.ttsQuality);
     const autoplay = settings.ttsAutoplay === true;
 
     useEffect(() => {
@@ -197,7 +199,7 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
             stopSpeech();
             return;
         }
-        void speak(PREVIEW_KEY, PREVIEW_TEXT, { voice: voice || undefined, speed }).catch((error: unknown) => {
+        void speak(PREVIEW_KEY, PREVIEW_TEXT, { voice: voice || undefined, speed, quality }).catch((error: unknown) => {
             toast.error(error instanceof Error ? error.message : 'The sample could not be played.');
         });
     };
@@ -232,6 +234,21 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
                         ))}
                     </select>
                     {voicesWarning && <span className="mt-1 block text-xs text-text-3">{voicesWarning}</span>}
+                </label>
+
+                <label className="block">
+                    <span className="block text-sm font-medium text-text-1">Quality</span>
+                    <select
+                        value={quality}
+                        onChange={(event) => update({ ttsQuality: normalizeTtsQuality(event.target.value) })}
+                        className={SELECT_CLASS}
+                    >
+                        <option value="hd">HD: most natural</option>
+                        <option value="sd">SD: starts faster</option>
+                    </select>
+                    <span className="mt-1 block text-xs text-text-3">
+                        Reads the chosen voice at this quality when the speech service offers it.
+                    </span>
                 </label>
 
                 <label className="block">

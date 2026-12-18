@@ -1007,3 +1007,39 @@ html[data-font-size='xl'] {
 .hljs-strong {
     font-weight: 600;
 }
+
+/* Read-along (lib/useReadAlong.ts): the sentence being read aloud, and the one paused on. */
+::highlight(speech-reading) {
+    background-color: var(--accent-soft);
+}
+
+::highlight(speech-paused) {
+    background-color: var(--warn-soft);
+}
+
+/* While a reply is read, its sentences can be clicked to jump there. */
+[data-read-along='active'] {
+    cursor: pointer;
+}
+
+/* The speaking waveform in the Read aloud capsule. */
+@keyframes speech-wave {
+    0%, 100% { transform: scaleY(0.45); }
+    50% { transform: scaleY(1); }
+}
+
+.speech-wave > span {
+    animation: speech-wave 0.9s ease-in-out infinite;
+    transform-origin: center;
+}
+
+.speech-wave[data-paused='true'] > span {
+    animation-play-state: paused;
+    opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .speech-wave > span {
+        animation: none;
+    }
+}
