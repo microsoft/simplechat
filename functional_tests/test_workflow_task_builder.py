@@ -2,7 +2,7 @@
 # test_workflow_task_builder.py
 """
 Functional test for the workflow task builder.
-Version: 1.0.278
+Version: 1.0.284
 Implemented in: 1.0.275
 
 This test ensures that the definitions the task builder produces, and the saved workflows it only

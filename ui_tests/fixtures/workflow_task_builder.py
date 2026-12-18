@@ -1,10 +1,10 @@
 # workflow_task_builder.py
 """
 Shared steps for driving the V2 workflow task builder in browser tests.
-Version: 1.0.278
-Implemented in: 1.0.278
+Version: 1.0.284
+Implemented in: 1.0.284
 
-From 1.0.278 a workflow's steps are edited only in the task builder, one at a time, in the settings
+From 1.0.284 a workflow's steps are edited only in the task builder, one at a time, in the settings
 beside the canvas. `Step` lets a test keep hold of several steps: reading anything through one opens
 the builder when needed and selects that step's box first.
 """
@@ -196,6 +196,8 @@ def drag_to(page: Page, step_id_, region_id, before_id=""):
     page.mouse.move(end["x"] + end["width"] / 2 + 6, end["y"] + end["height"] / 2, steps=8)
     page.mouse.move(end["x"] + end["width"] / 2, end["y"] + end["height"] / 2, steps=2)
     page.mouse.up()
+    # The drop is applied, and the canvas drawn again, over the next frames.
+    page.wait_for_timeout(300)
 
 
 def expect_ready(page: Page):

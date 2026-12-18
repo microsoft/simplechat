@@ -1,7 +1,7 @@
 // test_workflow_task_builder_logic.mjs
 /*
 Offline contracts for the workflow task builder's model.
-Version: 1.0.278
+Version: 1.0.284
 Implemented in: 1.0.275
 
 Runs the production TypeScript (lib/workflowBuilder.ts) with the repository's Node loader:
@@ -455,6 +455,9 @@ function registerTests() {
             properties: { risky_clauses_found: { type: 'boolean' } },
         });
         assert.equal(check.document_action.type, 'none');
+        assert.deepEqual(check.reference_ids, []);
+        assert.deepEqual(check.chat_execution, { version: 1, mode: 'off', required_capabilities: [], visual_requirements: [] });
+        assert.deepEqual(check.runner, { type: 'inherit' });
         assert.match(check.instructions, /Read the result of "Step 2" and answer: Risky clauses found\?/);
     });
 

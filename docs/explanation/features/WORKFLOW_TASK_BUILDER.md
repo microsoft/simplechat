@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.275**
 
-Updated in version: **1.0.278** (the only way to edit a workflow's steps; decisions in plain words)
+Updated in version: **1.0.284** (the only way to edit a workflow's steps; decisions in plain words)
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -13,7 +13,7 @@ window, and lets an author build the workflow by dragging. It opens from **Open 
 task** in the **Tasks** card of the V2 workflow editor, for personal and group workflows.
 
 The card itself shows a workflow with one task as that task's fields, and any other workflow as a
-drawing of its steps. From 1.0.278 this replaces List authoring, Flow authoring and **Enable
+drawing of its steps. From 1.0.284 this replaces List authoring, Flow authoring and **Enable
 structured control flow**, which were removed with their components (`WorkflowStructuredList.tsx`,
 `WorkflowFlowAuthoring.tsx`).
 
@@ -83,7 +83,9 @@ The check reads the step's whole result and returns only the answer, as a `json`
 requires that one field, so the server validates it on every run. The step being checked is not
 changed: a task has one authoritative output, and turning its text into JSON would change what every
 later step, the chat post and any email built from it receive. The cost is one more model call per
-run, or per item inside a loop. A condition that is not a single comparison with a fixed value shows
+run, or per item inside a loop. The check runs on the workflow's runner (`runner: inherit`, so the
+workflow's model or agent), with no shared documents, no document action and chat capabilities off: it
+sees only the bound result and its instructions. An agent runner still brings its own instructions. A condition that is not a single comparison with a fixed value shows
 the full inputs and condition editor instead.
 
 ### When the steps can't be edited

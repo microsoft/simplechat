@@ -1,9 +1,9 @@
 # test_v2_workflow_flow_authoring.py
 """
 Offline real-bundle browser tests for editing a structured workflow's steps in the task builder.
-Version: 1.0.278
+Version: 1.0.284
 Implemented in: 0.261.122
-The task builder replaces List and Flow authoring: 1.0.278
+The task builder replaces List and Flow authoring: 1.0.284
 
 Uses the existing fictional, closed API harness and real Python compiler.
 Only explicit scoped Save and data-only compiler previews may write requests.

@@ -50,7 +50,7 @@ See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 Starting in **0.261.108**, open `/v2/workspace/workflows` for personal workflows,
 or select a group under `/v2/groups`. Choose **Create workflow** or edit an
 existing workflow in the native V2 editor. A workflow with one task is edited on
-the page. From **1.0.278**, a workflow with more is shown as a drawing in its
+the page. From **1.0.284**, a workflow with more is shown as a drawing in its
 **Tasks** card and edited in the [task builder](#build-with-the-task-builder).
 
 From **0.261.271**, Workflows lists each workflow on one line: its name, how it
@@ -732,7 +732,7 @@ why. Its steps are kept exactly as saved. You can also look at the steps of a
 workflow that is running, or that you can't edit, without changing them.
 
 List authoring, Flow authoring and **Enable structured control flow** were
-replaced by the task builder in **1.0.278**. Workflows made with them open in it
+replaced by the task builder in **1.0.284**. Workflows made with them open in it
 as they are.
 
 ### Undo unsaved edits

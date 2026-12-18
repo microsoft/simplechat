@@ -143,7 +143,8 @@ export function withAnswerCheck(
     const check: WorkflowTask = {
         ...base, name: `${asked}?`, inputs: [flowBinding('result', source.nodeId, 'authoritative')],
         instructions: `Read the result of "${source.label}" and answer: ${asked}? Answer with ${kind} in ${name}, and nothing else.`,
-        reference_ids: [], document_action: { type: 'none' },
+        // It reads only the result it is given: no shared documents, no document action and no tools.
+        reference_ids: [], document_action: { type: 'none' }, chat_execution: { version: 1, mode: 'off', required_capabilities: [], visual_requirements: [] },
         output_contract: {
             kind: 'json', require_complete_coverage: false, allow_partial: false,
             schema: { type: 'object', additionalProperties: false, required: [name],

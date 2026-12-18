@@ -1,6 +1,6 @@
 # Read-only workflow Flow inspection
 
-> From **1.0.278** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
+> From **1.0.284** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
 
 Implemented in version: **0.261.121**
 

@@ -1,9 +1,9 @@
 # test_v2_workflow_task_builder.py
 """
 Offline real-bundle browser tests for the workflow task builder.
-Version: 1.0.278
+Version: 1.0.284
 Implemented in: 1.0.275
-The Tasks card and the builder are the only way to edit steps: 1.0.278
+The Tasks card and the builder are the only way to edit steps: 1.0.284
 
 Uses the closed API fixture of the Flow authoring tests and the real Python compiler, so a
 workflow built by dragging is one the server accepts. No model, run or publication is reached.
