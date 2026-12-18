@@ -948,6 +948,8 @@ export interface OrchestrationRequestError {
     current_run_id?: string;
     /** The validation rule a failed planning names with its code. */
     rule?: string;
+    /** Set when the model connection's token quota is used up, with when it resets if known. */
+    token_quota?: unknown;
 }
 
 /**
@@ -1516,6 +1518,7 @@ export function orchestrationErrorInfo(
         message: typeof data.error === 'string' ? data.error : undefined,
         current_run_id: typeof data.current_run_id === 'string' ? data.current_run_id : undefined,
         rule: typeof data.error_rule === 'string' ? data.error_rule : undefined,
+        token_quota: data.token_quota ?? undefined,
     };
 }
 

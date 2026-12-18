@@ -292,6 +292,8 @@ def test_failure_reason_text_pins_all_known_codes_and_unknown_default():
         "repeat_iteration_limit": "it reached its repeat limit",
         "m365_authorization": "Microsoft 365 access needs to be reconnected",
         "authorization": "your workflow access must be restored",
+        "provider_quota_exceeded": "the token quota is used up",
+        "provider_rate_limited": "the request limit was reached",
     }
     require(set(expected) == set(delivery.FAILURE_REASON_CODES), "failure reason code inventory changed")
     for code, text in expected.items():

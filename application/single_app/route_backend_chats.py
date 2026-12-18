@@ -89,6 +89,7 @@ from functions_fact_memory_context import (
     normalize_fact_memory_type,
     retrieve_relevant_fact_memory_entries,
 )
+from functions_model_endpoint_diagnostics import rate_limit_fields
 from functions_model_endpoint_runtime import (
     MODEL_ENDPOINT_PROVIDER_ALLOWLIST,
     build_legacy_chat_client,
@@ -18818,7 +18819,7 @@ def register_route_backend_chats(bp):
 
                     yield build_stream_error_event(
                         stream_failure_message,
-                        rate_limited=stream_rate_limited or None,
+                        **(rate_limit_fields(e) if stream_rate_limited else {}),
                         status_code=429 if stream_rate_limited else None,
                         partial_content=safe_partial_content,
                         conversation_id=conversation_id,
@@ -18875,7 +18876,7 @@ def register_route_backend_chats(bp):
                 if is_rate_limit_error(str(e), e):
                     yield build_stream_error_event(
                         get_rate_limit_message(),
-                        rate_limited=True,
+                        **rate_limit_fields(e),
                         status_code=429,
                     )
                 else:

@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 from functions_m365_workflow_binding import M365_WAITING_STATES
 from functions_person_wait import workflow_person_wait
+from functions_rate_limit import LIMIT_CODES
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_chat_delivery import (
     CHAT_TRIGGER_SOURCE,
@@ -154,6 +155,7 @@ _PROJECTION = ', '.join((
     'c.chat_delivery.delivered_at AS delivery_delivered_at',
     'c.chat_delivery.outcome_reason AS delivery_outcome_reason',
     'c.file_counts AS file_counts',
+    'c.error_code AS run_error_code',
 ))
 _OWNER_FILTER = 'c.user_id = @user_id AND c.trigger_source = @source AND IS_DEFINED(c.chat_invocation)'
 _NEWEST_FIRST = 'ORDER BY c.chat_invocation.requested_at DESC'
@@ -512,12 +514,13 @@ def _files(item):
     return {'delivered': delivered, 'not_delivered': not_delivered}
 
 
-def _failure(status, state, view):
+def _failure(status, state, view, run_error_code=None):
     """The closed failure code and its fixed sentence; never the run's own error text."""
     if status == 'expired':
         code = REASON_DEADLINE_EXCEEDED
     elif status == 'failed':
-        candidate = view['gate_reason_code'] or state
+        limit = run_error_code if run_error_code in LIMIT_CODES else None
+        candidate = view['gate_reason_code'] or limit or state
         code = candidate if candidate in FAILURE_REASON_CODES else 'failed'
     else:
         return None, None
@@ -596,7 +599,7 @@ def _status_row(item, reads, now):
     expired = not terminal and (raw_delivery_status == STATUS_EXPIRED or _deadline_paused(state, view))
     status, phase = _status_and_phase(state, expired=expired)
     waiting = _waiting(state, view, run_id)
-    error, error_code = _failure(status, state, view)
+    error, error_code = _failure(status, state, view, item.get('run_error_code'))
 
     retry_blocked = None
     if state in RUNTIME_RESUMABLE_STATES:
