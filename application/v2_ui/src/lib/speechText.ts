@@ -57,6 +57,9 @@ export function cleanTextForSpeech(markdown: string): string {
         .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, '$1$2')
         .replace(/~~(.+?)~~/g, '$1')
         .replace(/<[^>]+>/g, '')
+        // A nested tag such as `<scr<script>ipt>` leaves a tag behind after one pass; no angle
+        // bracket is ever worth reading aloud, so any that remain go too.
+        .replace(/[<>]/g, '')
         .replace(/[ \t]+/g, ' ')
         .replace(/ *\n */g, '\n')
         .replace(/\n{2,}/g, '\n')

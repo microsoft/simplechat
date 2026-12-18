@@ -45,6 +45,12 @@ function testCleaningMarkdownForSpeech() {
     assert.ok(!cleaned.includes('print('), 'Code is not read character by character');
     assert.ok(cleaned.includes(CODE_BLOCK_SPOKEN), 'A code block is mentioned instead');
     assert.ok(cleaned.includes('See a link for details.'), 'A bare address is read as "a link"');
+
+    // Nested tags cannot leave a tag (or any angle bracket) behind.
+    for (const nested of ['<scr<script>ipt>alert(1)</script>', 'a <<b>i>c</i> d', '<<>>x<>']) {
+        const spoken = cleanTextForSpeech(nested);
+        assert.ok(!/[<>]/.test(spoken), `No angle bracket survives cleaning: ${JSON.stringify(spoken)}`);
+    }
 }
 
 function testSplittingIntoSentences() {
