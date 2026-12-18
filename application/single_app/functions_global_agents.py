@@ -27,8 +27,10 @@ def ensure_default_global_agent_exists():
     Ensure at least one global agent exists in the global_agents container.
     If none exist, create a default global agent (using the researcher agent template).
 
-    The default selection is not set here: get_settings() fills a missing or empty
-    global_selected_agent with "researcher", the agent this function creates.
+    The default selection is not set here. get_settings() adds a missing
+    global_selected_agent, or fills one stored as {}, with "researcher", the agent this
+    function creates. A hand-edited value that is not a dict, or has an empty name, is
+    left unchanged, and chats then run as they do with no default agent selected.
     """
     try:
         agents = get_global_agents(include_disabled=True) or []

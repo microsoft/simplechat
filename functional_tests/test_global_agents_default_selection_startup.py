@@ -8,7 +8,7 @@ Implemented in: 1.0.289
 ensure_default_global_agent_exists() used to finish by choosing a default global agent
 and passing settings to save_settings(), a function that exists nowhere in the app. It
 reached that call only for a stored selection that was not a dict or whose name was "",
-which no code writes; get_settings() fills a missing or empty selection with
+which no code writes; get_settings() fills a missing selection (or one stored as {}) with
 "researcher" on every read. The block never saved anything, so it was removed.
 
 This test loads the real module with its Cosmos, Key Vault and settings boundaries

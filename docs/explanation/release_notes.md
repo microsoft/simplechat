@@ -8,7 +8,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Startup No Longer Holds an Unusable Default Agent Step**
     *   The startup check that creates the **researcher** global agent also tried to save a default agent, through a function that doesn't exist. It reached that step only when the default agent setting had been edited by hand into something other than an agent with a name, and then logged "Error ensuring default global agent exists".
-    *   The step is removed, and nobody's default agent changes. A missing or empty default agent setting already becomes **researcher** and is saved the first time settings are read. Repairing the step would have changed the default agent for a hand-edited setting, so it was removed instead.
+    *   The step is removed, and nobody's default agent changes. A missing default agent setting already becomes **researcher** and is saved the first time settings are read. A setting edited by hand to a blank name or to something other than an agent entry is left unchanged, as it was before, and chats then run as they do with no default agent selected. Repairing the step would have changed the default agent for those settings, so it was removed instead.
     *   (Ref: `functions_global_agents.py`, `test_global_agents_default_selection_startup.py`, `DEFAULT_GLOBAL_AGENT_STARTUP_CHECK_FIX.md`)
 
 ### **(v1.0.288)**

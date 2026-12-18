@@ -21,6 +21,8 @@ job, and it almost never ran:
   whose name was exactly `""`. No code in the app writes either value. Only a settings document
   edited by hand or written from outside the app could hold one.
 
+`get_settings()` only adds keys that are missing, so it leaves those two values as they are.
+
 So on a normal deployment, fresh or old, startup logged no error and the block saved nothing.
 
 Fixed in version: **1.0.289**
@@ -65,8 +67,10 @@ It also reads the `get_settings()` defaults and checks that the default selectio
 
 ### Impact
 
-No change to which agent anyone gets by default, to chats, or to workflows. The undefined name is
-gone.
+No change to which agent anyone gets by default, to chats, or to workflows. A missing setting still
+becomes **researcher**. A hand-edited setting with a blank name, or one that is not an agent entry,
+is still left unchanged, and chats then run as they do with no default agent selected, as before.
+The undefined name is gone.
 
 ## Validation
 
