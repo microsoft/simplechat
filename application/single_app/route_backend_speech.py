@@ -8,6 +8,7 @@ from functions_appinsights import log_event
 from functions_authentication import login_required, user_required, get_current_user_id
 from functions_debug import debug_print
 from functions_documents import _get_speech_config, _transcribe_audio_with_fast_api
+from functions_live_dictation import LiveDictationUnavailable, issue_live_transcription_session
 from functions_settings import get_settings
 from swagger_wrapper import swagger_route, get_auth_security
 import azure.cognitiveservices.speech as speechsdk
@@ -146,8 +147,58 @@ def _transcribe_chat_wav(temp_audio_path, settings, speech_endpoint, speech_loca
     )
 
 
+def _no_store(response):
+    """Keep speech credentials out of browser and proxy caches."""
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 def register_route_backend_speech(bp):
     """Register speech-to-text routes"""
+
+    @bp.route('/api/speech/token', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def get_live_dictation_token():
+        """
+        Hand the browser a short-lived credential for live dictation.
+
+        Returns ``{"success": true, "provider", "token", "region", "host", "locale",
+        "expires_in"}``. When live dictation cannot run with this configuration the response is
+        503 with a reason code, and the browser keeps the record-and-upload path. The Speech key
+        is never sent.
+        """
+        user_id = get_current_user_id()
+        settings = get_settings()
+        if not settings.get('enable_speech_to_text_input', False):
+            return jsonify({
+                'success': False,
+                'error': 'Speech-to-text chat input is not enabled'
+            }), 403
+
+        try:
+            session = issue_live_transcription_session(
+                settings,
+                AZURE_ENVIRONMENT,
+                cognitive_services_scope,
+            )
+        except LiveDictationUnavailable as unavailable:
+            log_event(
+                "[SPEECH] Live dictation unavailable; browser uses the upload path.",
+                extra={"user_id": user_id, "reason": unavailable.reason},
+                debug_only=True,
+            )
+            return _no_store(jsonify({'success': False, 'reason': unavailable.reason})), 503
+        except Exception as token_error:
+            log_event(
+                "[SPEECH] Could not issue a live dictation token.",
+                extra={"user_id": user_id, "error_type": type(token_error).__name__},
+                level=logging.WARNING,
+            )
+            return _no_store(jsonify({'success': False, 'reason': 'token_exchange_failed'})), 503
+
+        return _no_store(jsonify({'success': True, **session}))
     
     @bp.route('/api/speech/transcribe-chat', methods=['POST'])
     @swagger_route(security=get_auth_security())

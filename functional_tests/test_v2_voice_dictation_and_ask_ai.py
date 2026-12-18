@@ -2,9 +2,10 @@
 # test_v2_voice_dictation_and_ask_ai.py
 """
 Functional test for V2 voice dictation speedup, progressive segmentation, and Ask AI voice input.
-Version: 0.261.388
+Version: 1.0.296
 Implemented in: 0.261.386
 Bootstrap selector regression fixed in: 0.261.388
+Live dictation (shared useDictation hook, upload path as fallback engine): 1.0.296
 
 This test ensures that:
 1. /api/speech/transcribe-chat uses Azure Speech Fast Transcription API on the configured
@@ -145,8 +146,14 @@ def test_v2_voice_input_and_composer_ux_contract():
     assert 'data-testid="voice-input-error-pill"' in voice_input
     assert "Last clip failed" in voice_input
     assert "Retry" in voice_input
-    assert "shouldFlushSpeechSegment(" in voice_input
-    assert "pcmChunksToWav(" in voice_input
+    # The recording logic lives in the shared engines; the upload path stays the fallback.
+    engines = _read(V2_SRC / "lib" / "dictationEngines.ts")
+    hook = _read(V2_SRC / "lib" / "useDictation.ts")
+    assert "shouldFlushSpeechSegment(" in engines
+    assert "pcmChunksToWav(" in engines
+    assert "startUploadEngine(stream, handlers)" in hook
+    assert "startLiveEngine(stream, live, handlers)" in hook
+    assert "dictation: DictationController" in voice_input
 
     # Ensure no user-facing "chunk" label appears in VoiceInput or ComposerEditor.
     assert "chunks transcribed" not in voice_input.lower()
@@ -157,11 +164,13 @@ def test_v2_voice_input_and_composer_ux_contract():
     assert "Listening…" in composer_editor
     assert "Finishing…" in composer_editor
 
-    # Composer and AssistThread must both wire VoiceInput with progressive append and cancel rollback.
+    # Composer and AssistThread both dictate through the one shared hook, and draw the
+    # provisional run muted.
     for name, source in (("Composer.tsx", composer), ("AssistThread.tsx", assist_thread)):
         assert "<VoiceInput" in source, f"{name} must render VoiceInput"
-        assert "appendDictatedText(" in source, f"{name} must use appendDictatedText"
-        assert "revertDictatedSegments(" in source, f"{name} must roll back cancelled dictation"
+        assert "useDictation(" in source, f"{name} must dictate through useDictation"
+        assert "dictation={dictation}" in source, f"{name} must hand VoiceInput its dictation"
+        assert "provisionalRange={dictation.provisional}" in source, f"{name} must show provisional words"
         assert "voiceStatus={voiceStatus}" in source, f"{name} must pass voiceStatus to ComposerEditor"
 
     print("V2 VoiceInput, Composer, and AssistThread UX contract test passed!")
