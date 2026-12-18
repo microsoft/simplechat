@@ -1,7 +1,7 @@
 # test_chat_workflow_results.py
 """
 Browser regressions for asking chat about a finished workflow run's stored result.
-Version: 0.261.253
+Version: 1.0.299
 Implemented in: 0.261.214
 A run's own post hidden once its reply is mirrored in: 0.261.253
 
@@ -234,6 +234,14 @@ class ResultsServer:
             return False
         if match := re.fullmatch(r"/api/user/workflows/([^/]+)/runs/([^/]+)/result-context", path):
             self.answer_descriptor(route, path, unquote(match.group(1)), unquote(match.group(2)))
+        elif match := re.fullmatch(r"/api/user/workflows/([^/]+)/runs/([^/]+)/steps", path):
+            # The Runs tab draws the picked run; these runs record no steps.
+            run = next((item for item in RUNS if item["id"] == unquote(match.group(2))), {"id": unquote(match.group(2))})
+            route.fulfill(json={
+                "workflow_id": unquote(match.group(1)), "run_id": run["id"], "structured": False, "partial": False,
+                "changed_since": False, "run": copy.deepcopy(run), "definition": {"tasks": []}, "steps": [],
+                "runtime": None,
+            })
         elif path == f"/api/user/workflows/{WORKFLOW_ID}/runs":
             route.fulfill(json={"runs": copy.deepcopy(RUNS)})
         elif path == f"/api/group/workflows/{GROUP_WORKFLOW_ID}/runs" and query.get("group_id") == GROUP_ID:

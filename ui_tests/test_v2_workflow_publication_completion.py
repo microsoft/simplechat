@@ -1,7 +1,7 @@
 # test_v2_workflow_publication_completion.py
 """
 UI coverage for publication completion authoring and exact run inspection.
-Version: 0.261.271
+Version: 1.0.299
 Implemented in: 0.261.118
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 
@@ -87,7 +87,8 @@ def open_run(ui, scope="user", **viewport):
     else:
         ui.open("/workspace/workflows", **viewport)
     runs = open_workflow_runs(ui.page, record["name"])
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    ui.runs = runs
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     expect(ui.page.get_by_text("Workflow execution history", exact=True)).to_be_visible()
     _, workflow_id, run_id = publication_key(scope)
     return execution_id(workflow_id, run_id, "publish")
@@ -377,8 +378,8 @@ def test_access_failure_removes_all_cached_publication_details(publication_ui, e
     path = f"/api/user/workflows/{workflow_id}/runs/{run_id}/{suffix}"
     ui.failures.append(("GET", path, status_code, {"error": "Publication access is no longer available."}))
     if endpoint != "runtime":
-        history = page.get_by_role("list", name="Workflow run history", exact=True)
-        history.get_by_role("button", name="Refresh", exact=True).nth(1 if endpoint == "attempts" else 0).click()
+        # The picked run's controls, then its technical details, sit above the list of recent runs.
+        ui.runs.get_by_role("button", name="Refresh", exact=True).nth(1 if endpoint == "attempts" else 0).click()
     expect(page.get_by_role("alert").filter(has_text="Cached run details were removed")).to_be_visible(timeout=10000)
     expect(page.get_by_role("region", name=re.compile("^Publication (status|for execution)"))).to_have_count(0)
     expect(page.get_by_text("published-personal-document", exact=False)).to_have_count(0)

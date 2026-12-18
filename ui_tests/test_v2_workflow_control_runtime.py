@@ -1,7 +1,7 @@
 # test_v2_workflow_control_runtime.py
 """
 UI tests for V2 workflow control-runtime run inspection.
-Version: 0.261.430
+Version: 1.0.299
 Implemented in: 0.261.116
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 
@@ -43,7 +43,7 @@ pytestmark = pytest.mark.ui
 
 def expand_run_history(page, workflow_name):
     runs = open_workflow_runs(page, workflow_name)
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     return runs
 
 
@@ -163,7 +163,8 @@ def test_v2_runs_keep_legacy_task_result_inspection(workflow_control_ui):
     expand_run_history(page, "Quarterly review workflow")
 
     expect(page.get_by_text("Workflow execution history", exact=True)).to_have_count(0)
-    expect(page.get_by_text("Collect evidence", exact=True)).to_be_visible()
+    # The run's drawing and step list name the task too; the legacy result is in the run's task results.
+    expect(page.get_by_label("Workflow run task results").get_by_text("Collect evidence", exact=True)).to_be_visible()
     page.get_by_role("button", name="Load result excerpt", exact=True).first.click()
     expect(page.get_by_text("First transport excerpt page for the authoritative output.", exact=True)).to_be_visible()
 

@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.299)**
+
+#### New Features
+
+*   **A Workflow Run, Step by Step**
+    *   A workflow's **Runs** tab draws the latest run on the workflow as it ran, the way the task builder draws it. Each box says what its step did: done, running (with the item a For each is on), waiting for your approval, delivered with points to confirm, skipped and why, stopped with its error, or not reached. A decision says which path it took.
+    *   Beside the drawing the same steps are told in order in plain words, under a headline such as **Stopped at "Summarize evidence"**. Pick another run in **Recent runs** to draw that one. A run is drawn as it ran even after the workflow changes, and the view says when it has.
+    *   Each step has **Technical details** (its exact execution or task item). The run row's old panel is now **Technical details for this run**, collapsed under the view.
+    *   The task builder has a **Last run** switch beside **Edit** once a saved workflow has run.
+    *   A new read-only route, `GET /api/{user|group}/workflows/<id>/runs/<run>/steps`, sums the run up per step through the run history's own access checks.
+    *   (Ref: `functions_workflow_run_steps.py`, `route_backend_workflows.py`, `workflowRunSteps.ts`, `WorkflowRunView.tsx`, `WorkflowRunHistory.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_RUN_VIEW.md`)
+
 ### **(v1.0.290)**
 
 #### Bug Fixes

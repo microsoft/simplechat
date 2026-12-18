@@ -8,7 +8,7 @@
 
 import {
     createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
-    type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode,
+    type CSSProperties, type DragEvent, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type ReactNode,
 } from 'react';
 import { clsx } from 'clsx';
 import {
@@ -18,8 +18,9 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
-    ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, CircleCheck, Flag, ListChecks, Play, Plus, Redo2, Repeat,
-    RotateCw, Rows3, SkipForward, SlidersHorizontal, Sparkles, Split, Trash2, Undo2, X, type LucideIcon,
+    ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, CircleCheck, CircleDashed, CircleX, Flag, Hourglass, ListChecks,
+    LoaderCircle, Play, Plus, Redo2, Repeat, RotateCw, Rows3, SkipForward, SlidersHorizontal, Sparkles, Split, Trash2, Undo2, X,
+    type LucideIcon,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
@@ -33,6 +34,7 @@ import {
     type BuilderBox, type BuilderBoxText, type BuilderDirection, type BuilderLine, type BuilderPoint, type BuilderProblem,
     type BuilderStepKind,
 } from '../../lib/workflowBuilder';
+import type { RunStepView, RunTone } from '../../lib/workflowRunSteps';
 import type { WorkflowAuthoringFocus } from './useWorkflowAuthoring';
 import './WorkflowTaskBuilder.css';
 
@@ -48,6 +50,8 @@ interface BoxData extends Record<string, unknown> {
     box: BuilderBox;
     text?: BuilderBoxText;
     problems: number;
+    /** What the box did in the run being looked at, when the canvas shows a run. */
+    run?: RunStepView;
 }
 type BuilderNode = Node<BoxData>;
 type BuilderEdge = Edge<{ line: BuilderLine; after: string }>;
@@ -125,6 +129,24 @@ function ProblemBadge({ count }: { count: number }) {
     );
 }
 
+const RUN_ICONS: Record<RunStepView['state'], LucideIcon> = {
+    done: CircleCheck, running: LoaderCircle, waiting: Hourglass, failed: CircleX, skipped: SkipForward, not_reached: CircleDashed,
+};
+const RUN_TONES: Record<RunTone, string> = {
+    ok: 'text-ok', warn: 'text-warn', accent: 'text-accent', danger: 'text-danger', neutral: 'text-text-3',
+};
+
+/** A box's line about the run: an icon and a few words, in the run's tone. */
+function RunLine({ run, className }: { run: RunStepView; className?: string }) {
+    const Icon = RUN_ICONS[run.state];
+    return (
+        <span className={clsx('flex min-w-0 items-center gap-1 font-medium', RUN_TONES[run.tone], className)} title={run.badge}>
+            <Icon size={12} aria-hidden="true" className={clsx('shrink-0', run.state === 'running' && 'motion-safe:animate-spin')} />
+            <span className="truncate">{run.badge}</span>
+        </span>
+    );
+}
+
 function StepBox({ id, data, selected }: NodeProps<BuilderNode>) {
     const side = useSides();
     const { direction } = useCanvas();
@@ -134,7 +156,8 @@ function StepBox({ id, data, selected }: NodeProps<BuilderNode>) {
     const accent = kind !== 'task';
     const across = direction === 'lr' ? box.height : box.width;
     return (
-        <div className={clsx('wf-builder-box', accent && 'wf-builder-box-accent', selected && 'is-selected')}>
+        <div className={clsx('wf-builder-box', accent && 'wf-builder-box-accent', selected && 'is-selected',
+            data.run && `wf-builder-run wf-builder-run-${data.run.tone}`, data.run?.state === 'not_reached' && 'opacity-60')}>
             <BoxActions id={id} title={text?.title ?? ''} />
             <ProblemBadge count={data.problems} />
             <Port id="in" type="target" position={side.into} />
@@ -144,7 +167,8 @@ function StepBox({ id, data, selected }: NodeProps<BuilderNode>) {
                 <div className="min-w-0 flex-1">
                     <div className="truncate text-[11px] leading-4 font-medium text-text-3">{text?.kicker}</div>
                     <div className="truncate text-sm leading-5 font-semibold text-text-1" title={text?.title}>{text?.title}</div>
-                    <div className="mt-0.5 line-clamp-2 text-xs leading-4 text-text-3">{text?.detail}</div>
+                    {data.run ? <RunLine run={data.run} className="mt-1 text-xs leading-4" />
+                        : <div className="mt-0.5 line-clamp-2 text-xs leading-4 text-text-3">{text?.detail}</div>}
                 </div>
             </div>
             {kind === 'if' ? <>
@@ -167,14 +191,15 @@ function LoopFrame({ id, data, selected }: NodeProps<BuilderNode>) {
     const size = { width: LOOP_TAB.width, height: LOOP_TAB.height };
     const tab = clsx('wf-builder-tab', lr ? '-translate-y-1/2' : '-translate-x-1/2');
     return (
-        <div className={clsx('wf-builder-frame', selected && 'is-selected')}>
+        <div className={clsx('wf-builder-frame', selected && 'is-selected', data.run && `wf-builder-run wf-builder-run-${data.run.tone}`)}>
             <BoxActions id={id} title={text?.title ?? ''} />
             <ProblemBadge count={data.problems} />
             <div className="wf-builder-frame-head">
                 <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/40 bg-accent-soft text-accent"><Icon size={15} /></span>
                 <div className="min-w-0">
                     <div className="truncate text-sm leading-5 font-semibold text-text-1" title={text?.title}>{text?.title}</div>
-                    <div className="truncate text-[11px] leading-4 text-text-3">{text?.detail}</div>
+                    {data.run ? <RunLine run={data.run} className="text-[11px] leading-4" />
+                        : <div className="truncate text-[11px] leading-4 text-text-3">{text?.detail}</div>}
                 </div>
             </div>
             <Port id="in" type="target" position={side.into} style={at} />
@@ -202,7 +227,8 @@ function EndPill({ data, selected }: NodeProps<BuilderNode>) {
                 start ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-text-2')}>{start ? <Play size={12} /> : <Flag size={12} />}</span>
             <div className="min-w-0">
                 <div className="text-xs leading-4 font-semibold text-text-1">{start ? 'Start' : 'Finish'}</div>
-                <div className="truncate text-[11px] leading-4 text-text-3" title={start ? triggerLabel : undefined}>{start ? triggerLabel : 'The result'}</div>
+                {data.run ? <RunLine run={data.run} className="text-[11px] leading-4" />
+                    : <div className="truncate text-[11px] leading-4 text-text-3" title={start ? triggerLabel : undefined}>{start ? triggerLabel : 'The result'}</div>}
             </div>
             {start ? <Port id="out" type="source" position={side.out} /> : <Port id="in" type="target" position={side.into} still />}
         </div>
@@ -434,6 +460,8 @@ export interface WorkflowTaskBuilderProps {
     history: { undoLabel: string; redoLabel: string; blockedReason: string; request: (direction: 'undo' | 'redo') => void; notice: string };
     /** Absent when Ask AI is off. `about` is a task id, or null for the whole workflow. */
     askAi?: { open: boolean; onOpen: (about: string | null) => void; onClose: () => void; about: string | null; panel: ReactNode };
+    /** The workflow's latest run drawn step by step, shown by the Last run switch. Absent when it has not run. */
+    lastRun?: ReactNode;
 }
 
 function eventPoint(event: unknown): { x: number; y: number } | null {
@@ -456,8 +484,11 @@ function motion(duration: number): number {
 
 function Builder({
     workflow, options, messages, triggerLabel, statusLabel, selectedId, onSelect, onCommand, onClose, renderSettings,
-    disabled, error, banner, focusRequest, history, askAi,
+    disabled, error, banner, focusRequest, history, askAi, lastRun,
 }: WorkflowTaskBuilderProps) {
+    /** Editing the draft, or looking at the latest run. */
+    const [viewing, setViewing] = useState<'edit' | 'run'>('edit');
+    const showingRun = viewing === 'run' && Boolean(lastRun);
     const flow = useReactFlow<BuilderNode, BuilderEdge>();
     const updateNodeInternals = useUpdateNodeInternals();
     const canvasRef = useRef<HTMLDivElement>(null);
@@ -653,7 +684,8 @@ function Builder({
             heldEscape.current = false;
             return;
         }
-        if (adding) setAdding(null);
+        if (showingRun) setViewing('edit');
+        else if (adding) setAdding(null);
         else if (askAi?.open) askAi.onClose();
         else if (selected) closeSettings();
         else onClose();
@@ -684,6 +716,18 @@ function Builder({
                 </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+                {lastRun ? (
+                    <div role="radiogroup" aria-label="Show" className="glass-flat flex items-center gap-0.5 rounded-xl p-0.5">
+                        {([['edit', 'Edit'], ['run', 'Last run']] as const).map(([value, label]) => (
+                            <button key={value} type="button" role="radio" aria-checked={viewing === value} onClick={() => setViewing(value)}
+                                className={clsx('inline-flex h-8 items-center rounded-[0.625rem] px-3 text-sm font-medium transition-colors',
+                                    viewing === value ? 'bg-accent-soft text-accent' : 'text-text-2 hover:bg-surface-2 hover:text-text-1')}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
+                {showingRun ? null : <>
                 {workflow.definition_version === 3 ? (
                     <div role="group" aria-label="Workflow edit history" data-workflow-history-controls className="flex items-center">
                         {historyButton('undo')}{historyButton('redo')}
@@ -705,6 +749,7 @@ function Builder({
                         <Sparkles size={14} aria-hidden="true" /> Ask AI
                     </GlassButton>
                 ) : null}
+                </>}
                 <GlassButton type="button" size="sm" variant="primary" onClick={onClose}>Done</GlassButton>
             </div>
         </header>
@@ -762,8 +807,9 @@ function Builder({
             {error || history.notice ? (
                 <p role="alert" className="mx-3 mt-3 shrink-0 rounded-xl border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{error || history.notice}</p>
             ) : null}
+            {showingRun ? <div className="flex min-h-0 flex-1 flex-col p-3" data-workflow-builder-last-run>{lastRun}</div> : null}
             <CanvasContext.Provider value={context}>
-                <div className="relative flex min-h-0 flex-1">
+                <div className={clsx('relative min-h-0 flex-1', showingRun ? 'hidden' : 'flex')}>
                     <div ref={canvasRef} className="wf-builder-flow relative min-h-0 min-w-0 flex-1" role="group" aria-label="Workflow steps"
                         onKeyDownCapture={(event) => {
                             // React Flow treats Escape on a box as "select it". Here Escape backs out instead.
@@ -847,11 +893,10 @@ function Builder({
 
 const still = () => undefined;
 
-function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
-    const flow = useReactFlow<BuilderNode, BuilderEdge>();
-    const ref = useRef<HTMLDivElement>(null);
+/** The builder's boxes and lines for a workflow, drawn read-only, with a run's status on each box when given. */
+function useDrawing(workflow: WorkflowDefinition, run?: ReadonlyMap<string, RunStepView>, selectedId?: string | null) {
     const direction: BuilderDirection = 'lr';
-    const { layout, nodes, edges } = useMemo(() => {
+    return useMemo(() => {
         const region = builderRegion(workflow);
         if (!region) return { layout: null, nodes: [], edges: [] };
         const steps = builderSteps(region);
@@ -860,10 +905,12 @@ function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinit
             layout: drawn,
             nodes: drawn.boxes.map((box): BuilderNode => {
                 const step = steps.get(box.id);
+                const status = run?.get(box.id);
                 return {
                     id: box.id, type: box.kind, position: { x: box.x, y: box.y }, width: box.width, height: box.height,
                     measured: { width: box.width, height: box.height }, ...(box.parentId ? { parentId: box.parentId } : {}),
-                    data: { box, problems: 0, text: step ? builderBoxText(workflow, step.node, steps) : undefined },
+                    selected: Boolean(selectedId) && box.id === selectedId,
+                    data: { box, problems: 0, text: step ? builderBoxText(workflow, step.node, steps) : undefined, ...(status ? { run: status } : {}) },
                 };
             }),
             edges: drawn.lines.map((line): BuilderEdge => ({
@@ -871,26 +918,39 @@ function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinit
                 targetHandle: line.targetHandle, data: { line, after: '' }, markerEnd: marker(line), zIndex: line.frameId ? 1 : 0,
             })),
         };
-    }, [workflow]);
+    }, [workflow, run, selectedId]);
+}
+
+/** Fit the drawing to its frame, and again whenever the frame changes size. */
+function useFitted(element: RefObject<HTMLDivElement | null>, layout: { width: number; height: number } | null) {
+    const flow = useReactFlow<BuilderNode, BuilderEdge>();
+    const width = layout?.width ?? 0;
+    const height = layout?.height ?? 0;
     useEffect(() => {
-        const element = ref.current;
-        if (!element || !layout) return undefined;
+        const frame = element.current;
+        if (!frame || !width) return undefined;
         const fit = () => {
-            const zoom = Math.max(MIN_ZOOM, Math.min(0.9, (element.clientWidth - 40) / layout.width, (element.clientHeight - 40) / layout.height));
+            const zoom = Math.max(MIN_ZOOM, Math.min(0.9, (frame.clientWidth - 40) / width, (frame.clientHeight - 40) / height));
             void flow.setViewport({
-                x: Math.max(20, (element.clientWidth - layout.width * zoom) / 2), y: (element.clientHeight - layout.height * zoom) / 2, zoom,
+                x: Math.max(20, (frame.clientWidth - width * zoom) / 2), y: (frame.clientHeight - height * zoom) / 2, zoom,
             });
         };
         const observer = new ResizeObserver(fit);
-        observer.observe(element);
+        observer.observe(frame);
         const timer = window.setTimeout(fit, 40);
         return () => {
             observer.disconnect();
             window.clearTimeout(timer);
         };
-    }, [flow, layout]);
+    }, [flow, element, width, height]);
+}
+
+function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const { layout, nodes, edges } = useDrawing(workflow);
+    useFitted(ref, layout);
     const context = useMemo<CanvasValue>(() => ({
-        direction, disabled: true, hotId: null, triggerLabel, canRemove: () => false, canShift: () => false,
+        direction: 'lr', disabled: true, hotId: null, triggerLabel, canRemove: () => false, canShift: () => false,
         onShift: still, onRemove: still, onAddAt: still,
     }), [triggerLabel]);
     if (!layout) return null;
@@ -915,6 +975,49 @@ function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinit
 /** A workflow's steps as the task builder draws them, to look at. Clicking it opens the builder. */
 export function WorkflowTaskDrawing(props: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
     return <ReactFlowProvider><Drawing {...props} /></ReactFlowProvider>;
+}
+
+export interface WorkflowRunDrawingProps {
+    workflow: WorkflowDefinition;
+    run: ReadonlyMap<string, RunStepView>;
+    triggerLabel: string;
+    selectedId?: string | null;
+    /** A box was clicked: its step id, or the Start or Finish id. */
+    onPick?: (id: string) => void;
+    className?: string;
+}
+
+function RunDrawing({ workflow, run, triggerLabel, selectedId = null, onPick, className }: WorkflowRunDrawingProps) {
+    const ref = useRef<HTMLDivElement>(null);
+    const { layout, nodes, edges } = useDrawing(workflow, run, selectedId);
+    useFitted(ref, layout);
+    const context = useMemo<CanvasValue>(() => ({
+        direction: 'lr', disabled: true, hotId: null, triggerLabel, canRemove: () => false, canShift: () => false,
+        onShift: still, onRemove: still, onAddAt: still,
+    }), [triggerLabel]);
+    if (!layout) return <p role="alert" className="p-4 text-sm text-text-3">This run's workflow cannot be drawn.</p>;
+    return (
+        <CanvasContext.Provider value={context}>
+            {/* The account beside the drawing names every step; the drawing is for finding your way. */}
+            <div ref={ref} className={clsx('wf-builder-flow relative min-h-0 overflow-hidden', className)} data-workflow-run-drawing>
+                <ReactFlow<BuilderNode, BuilderEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+                    nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
+                    onNodeClick={(_event, node) => {
+                        if (onPick && node.type !== 'slot' && node.type !== 'join') onPick(node.id);
+                    }}
+                    panOnDrag zoomOnScroll={false} zoomOnPinch zoomOnDoubleClick={false} preventScrolling={false}
+                    minZoom={MIN_ZOOM} maxZoom={1.5}>
+                    <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--edge-strong)" />
+                    <Controls showInteractive={false} position="bottom-left" />
+                </ReactFlow>
+            </div>
+        </CanvasContext.Provider>
+    );
+}
+
+/** A run drawn on the workflow that ran: each box says what it did. */
+export function WorkflowRunDrawing(props: WorkflowRunDrawingProps) {
+    return <ReactFlowProvider><RunDrawing {...props} /></ReactFlowProvider>;
 }
 
 export function WorkflowTaskBuilder(props: WorkflowTaskBuilderProps) {

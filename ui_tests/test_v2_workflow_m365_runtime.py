@@ -1,7 +1,7 @@
 # test_v2_workflow_m365_runtime.py
 """
 Closed-browser compatibility tests for Microsoft 365 workflow authorization waits.
-Version: 0.261.271
+Version: 1.0.299
 Implemented in: 0.261.122
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 
@@ -67,7 +67,7 @@ def open_runtime(ui, name, *, group=False, structured=False):
         ui.select_group(GROUP_ID)
     runs = open_workflow_runs(ui.page, name)
     detail = workflow_detail(ui.page, name)
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     memory_label = "Runtime memory summary" if structured else "Run memory"
     expect(runs.get_by_text(memory_label, exact=True)).to_be_visible()
     expect(runs.get_by_text(AUTHORIZATION_REASON, exact=True)).to_be_visible()

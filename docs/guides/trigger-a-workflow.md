@@ -52,6 +52,26 @@ A workflow only helps when it runs at the right moment and leaves evidence you c
 
 The workflow's **Last Run** updates, and the activity view or history shows the run status and task output.
 
+## Read a run step by step
+
+Open the workflow's **Runs** tab. The latest run is drawn on the workflow as it
+ran, and each box says what that step did: done, running (with the item it is on
+in a For each), waiting for your approval, skipped and why, stopped with its
+error, or not reached. A decision says which path it took, and a step whose
+answer was delivered with points to confirm says so. Beside the drawing, the
+same steps are listed in order in plain words.
+
+- Pick another run in **Recent runs** to draw that one.
+- Select a box to find its step in the list.
+- Open **Technical details** under a step for its execution ids, attempts,
+  inputs and result. **Technical details for this run** holds the run's full
+  record, including **Show Flow for this run** for structured workflows.
+- If the workflow has changed since the run, a note says so. The run is still
+  drawn as it was when it ran.
+
+In the task builder, **Last run** shows the same view beside the canvas, and
+**Edit** returns to editing. Escape also returns to editing.
+
 ## Run a workflow from chat
 
 Since **0.261.212**, you can ask chat orchestration to start one of your saved personal
@@ -244,8 +264,9 @@ with its reason in the task results, or retries within the workflow's retry
 setting.
 
 Since **0.261.362**, a local input-budget or model-token configuration refusal
-instead records a failed task with an explanation. Expand that run's task
-results to inspect the reason and, for oversized input, its context budget.
+instead records a failed task with an explanation. Pick that run in **Runs**
+and open **Technical details** under the failed step to inspect the reason and,
+for oversized input, its context budget.
 Correct the request or the model's verified configuration, then explicitly
 start a separate run. The failed run remains available for comparison. Normal
 task retry settings do not repeat these policy refusals.
@@ -297,8 +318,8 @@ data cannot silently choose a different branch. See
 
 ## Inspect a run's frozen Flow
 
-In **0.261.121**, expand a version-3 run in V2 history and choose **Show Flow
-for this run**. **Run's frozen definition** is the exact configuration admitted
+Pick a version-3 run in the workflow's **Runs** tab, open **Technical details for
+this run** and choose **Show Flow for this run**. **Run's frozen definition** is the exact configuration admitted
 for that run, even if someone later edited the saved workflow or reused a node
 name. Missing snapshots report an error instead of showing today's definition.
 **Hide Flow for this run** returns to the execution list.

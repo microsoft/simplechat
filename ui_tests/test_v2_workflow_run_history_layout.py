@@ -1,7 +1,7 @@
 # test_v2_workflow_run_history_layout.py
 """
 UI tests for a run in a workflow's run history, in the V2 Workflows workbench, on a phone.
-Version: 0.261.448
+Version: 1.0.299
 Implemented in: 0.261.448
 
 A finished personal run's row holds the run's status and times, the Open activity link to the
@@ -53,7 +53,7 @@ RUNS = [
     },
 ]
 
-# A row's parts in order: the expander, the status, the time, then the links. Each is measured
+# A row's parts in order: the button that picks the run (its status and time), then the links. Each is measured
 # against the row and against every ancestor that would clip it, such as the workbench's grid.
 MEASURE_ROW = r"""
 (item) => {
@@ -110,7 +110,7 @@ def test_a_run_row_fits_a_phone_and_keeps_its_time_readable_beside_its_links(wor
     ui.open("/workspace/workflows", width=width, height=844)
     panel = open_workflow_runs(page, QUARTERLY)
 
-    rows = panel.locator("li", has=page.get_by_role("button", name="Show run task results", exact=True))
+    rows = panel.get_by_role("list", name="Workflow run history", exact=True).locator(":scope > li")
     expect(rows).to_have_count(len(RUNS))
     # Open activity on every run, and Ask in chat on the finished ones when it is offered.
     expect(rows.get_by_test_id("v2-workflow-run-activity-link")).to_have_count(len(RUNS))
@@ -129,8 +129,11 @@ def test_a_run_row_fits_a_phone_and_keeps_its_time_readable_beside_its_links(wor
             assert part["right"] <= measured["screen"], label
             assert not part["clippedByAncestor"], label
         # The time, which is what tells one run from another, keeps room to be read and is not cut.
-        time = measured["parts"][2]
-        assert time["width"] >= 120, label
-        assert not time["textClipped"], label
-        assert "2026" in time["text"], label
+        time = row.locator("[data-run-time]").evaluate(
+            "(element) => ({ width: element.getBoundingClientRect().width,"
+            " clipped: element.scrollWidth > element.clientWidth + 1, text: element.textContent })",
+        )
+        assert time["width"] >= 120, f"{label}; time {time}"
+        assert not time["clipped"], f"{label}; time {time}"
+        assert "2026" in time["text"], f"{label}; time {time}"
     ui.assert_no_overflow()

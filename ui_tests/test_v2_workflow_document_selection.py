@@ -1,7 +1,7 @@
 # test_v2_workflow_document_selection.py
 """
 Real-bundle UI tests for explanatory per-task document filters and advisory preview.
-Version: 0.261.335
+Version: 1.0.299
 Implemented in: 0.261.332
 
 Uses the shared Azure Playwright-compatible closed browser harness. No production
@@ -443,7 +443,7 @@ def test_run_history_exposes_safe_runtime_action_and_separate_selection_cost(wor
                lambda route: route.fulfill(json={'attempts': [execution], 'next_cursor': None}))
     ui.open('/workspace/workflows')
     runs = open_workflow_runs(page, 'Quarterly review workflow')
-    runs.get_by_role('button', name='Show run task results', exact=True).click()
+    runs.get_by_role('button', name='Technical details for this run', exact=True).click()
     expect(runs.get_by_text(f'Runtime document action: {"Analyze" if kind == "analyze" else "Refused"}', exact=True)).to_be_visible()
     expect(runs.get_by_text(summary, exact=True)).to_be_visible()
     expect(runs.get_by_text('Selection-model tokens: 15.', exact=False)).to_be_visible()

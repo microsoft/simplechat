@@ -1,7 +1,7 @@
 # test_v2_workflow_flow_canvas_stability.py
 """
 Offline real-bundle browser regressions for a stable workflow Flow canvas (#1573).
-Version: 1.0.284
+Version: 1.0.299
 Implemented in: 0.261.205
 The task builder's canvas replaces the editor's Flow surface: 1.0.284
 
@@ -210,7 +210,7 @@ def test_runtime_polls_keep_read_only_flow_nodes_and_edges_mounted(workflow_flow
     ui.workflow_runtimes[key]["state"] = "running"
     ui.open("/workspace/workflows")
     runs = open_workflow_runs(page, FLOW_NAME)
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     runs.get_by_role("button", name="Show Flow for this run", exact=True).click()
     view = page.get_by_role("region", name="Workflow Flow", exact=True)
     expect(view.get_by_text("Run's frozen definition", exact=True)).to_be_visible()

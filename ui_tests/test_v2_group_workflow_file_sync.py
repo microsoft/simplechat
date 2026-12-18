@@ -1,7 +1,7 @@
 # test_v2_group_workflow_file_sync.py
 """
 UI tests for group workflow File Sync triggers, stored alerts and approvals in native V2.
-Version: 0.261.271
+Version: 1.0.299
 Implemented in: 0.261.141
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 
@@ -498,7 +498,7 @@ def test_group_durable_run_approval_decides_through_the_group_route(workflow_ui)
     ), scope_type="group")
     open_group_workflows(ui)
     runs = open_workflow_runs(page, "Group review workflow")
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     expect(page.get_by_text("Approval is required before the group task starts.", exact=True)).to_be_visible()
     page.get_by_role("button", name="Approve task", exact=True).click()
     expect(page.get_by_text("queued", exact=True).first).to_be_visible()

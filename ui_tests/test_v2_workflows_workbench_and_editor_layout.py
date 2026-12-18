@@ -1,7 +1,7 @@
 # test_v2_workflows_workbench_and_editor_layout.py
 """
 UI tests for the V2 Workflows workbench and editor in the Admin Settings design language.
-Version: 0.261.271
+Version: 1.0.299
 Implemented in: 0.261.271
 
 These tests drive the real V2 SPA bundle against the closed workflow API fixture. They check the
@@ -186,7 +186,7 @@ def test_the_list_and_the_tabs_follow_the_keyboard(workflow_ui):
     page.keyboard.press("ArrowRight")
     expect(runs).to_be_focused()
     expect(runs).to_have_attribute("aria-selected", "true")
-    expect(detail.get_by_role("tabpanel", name="Runs", exact=True)).to_contain_text("The most recent runs.")
+    expect(detail.get_by_role("tabpanel", name="Runs", exact=True)).to_contain_text("The latest run, drawn on the workflow as it ran.")
     page.keyboard.press("Home")
     expect(overview).to_be_focused()
     expect(overview).to_have_attribute("aria-selected", "true")

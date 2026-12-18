@@ -1,7 +1,7 @@
 # test_v2_workflow_flow_inspection.py
 """
 Offline browser regressions for approved M5A read-only workflow Flow inspection.
-Version: 0.261.271
+Version: 1.0.299
 Implemented in: 0.261.121
 Group saved Flow opens through the group route only: 0.261.178
 An unavailable authored source is marked on its own row: 0.261.231
@@ -102,7 +102,7 @@ def open_run_flow(ui, *, workflow_name=FLOW_NAME, workflow_id=FLOW_WORKFLOW_ID, 
     if group:
         ui.select_group(GROUP_ID)
     runs = open_workflow_runs(ui.page, workflow_name)
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     expect(runs.get_by_role("list", name="Workflow node executions", exact=True)).to_be_visible()
     before = len([entry for entry in ui.requests if entry.path.endswith("/executions")])
     runs.get_by_role("button", name="Show Flow for this run", exact=True).click()

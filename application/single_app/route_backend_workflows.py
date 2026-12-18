@@ -119,8 +119,9 @@ from functions_workflow_runtime import (
     queue_durable_workflow_run,
     workflow_runtime_status,
 )
-from functions_workflow_runtime_store import RuntimeUnavailable, WorkflowRuntimeConflict
+from functions_workflow_runtime_store import RuntimeUnavailable, WorkflowRuntimeConflict, workflow_runtime_store
 from functions_workflow_execution_history import workflow_execution_history, workflow_execution_result_page
+from functions_workflow_run_steps import EXECUTION_PAGE, workflow_run_steps
 from functions_workflow_inspection import (
     WorkflowFlowDetailTooLarge, WorkflowFlowUnsupported, preview_workflow_flow,
     workflow_flow_inspection, workflow_run_flow_inspection,
@@ -464,7 +465,7 @@ def _workflow_inspection_cache_response(response):
         prefix in {'get_user', 'get_group'} and operation in {
             'flow', 'run_flow', 'executions', 'execution_attempts', 'execution_result',
             'execution_records', 'execution_provenance', 'loop_items',
-            'repeat_iterations', 'repeat_state', 'decisions', 'runtime',
+            'repeat_iterations', 'repeat_state', 'decisions', 'runtime', 'run_steps',
         }
         or prefix in {'preview_user', 'preview_group'} and operation in {'flow', 'document_selection'}
     ):
@@ -537,6 +538,57 @@ def _workflow_flow_response(workflow_id=None, run_id=None, *, group=False, previ
             level=logging.ERROR,
         )
         return jsonify({'error': 'Workflow Flow inspection is temporarily unavailable.'}), 503
+
+
+def _workflow_run_steps_response(workflow_id, run_id, *, group=False):
+    """One status per step for a run, read through the run history's own access checks."""
+    user_id = get_current_user_id()
+    try:
+        group_id = None
+        if group:
+            group_id, _ = _resolve_group_workflow_request_group(user_id)
+            workflow = get_group_workflow(group_id, workflow_id)
+            run = get_group_workflow_run(group_id, run_id)
+            list_items = list_group_workflow_run_items
+        else:
+            workflow = get_personal_workflow(user_id, workflow_id)
+            run = get_personal_workflow_run(user_id, run_id)
+            list_items = list_personal_workflow_run_items
+        if not workflow or not run or _normalize_identifier(run.get('workflow_id')) != _normalize_identifier(workflow_id):
+            return jsonify({'error': 'Workflow run not found.'}), 404
+        # The frozen definition is read here, so the run must belong to this reader as on the run's flow.
+        _assert_workflow_flow_reader_scope(workflow, workflow_id, user_id, group_id=group_id, run=run, run_id=run_id)
+
+        def read_items():
+            return [_workflow_run_item_response(item, run) for item in sanitize_workflow_analysis_history(
+                workflow, run, user_id, items=list_items(run_id, limit=1000),
+            )[1]]
+
+        response = workflow_run_steps(
+            workflow, run, reader_user_id=user_id,
+            read_executions=lambda cursor: workflow_execution_history(
+                workflow, run_id, reader_user_id=user_id, cursor=cursor, limit=EXECUTION_PAGE,
+            ),
+            read_runtime=lambda: workflow_runtime_status(workflow, run_id, reader_user_id=user_id),
+            read_definition=lambda: workflow_runtime_store(workflow, run_id).run_definition(),
+            read_items=read_items,
+        )
+        return jsonify({'workflow_id': workflow_id, 'run_id': run_id, **response})
+    except WorkflowRuntimeConflict as exc:
+        return jsonify({'error': exc.public_message, 'code': exc.code}), 409
+    except AnalysisResultUnavailable:
+        return jsonify({'error': 'This saved execution record could not be verified.'}), 409
+    except PermissionError:
+        return jsonify({'error': 'Current access to this run could not be confirmed.'}), 403
+    except (LookupError, CosmosResourceNotFoundError):
+        return jsonify({'error': 'Workflow run not found.'}), 404
+    except (ValueError, TypeError):
+        return jsonify({'error': 'This run cannot be shown step by step.'}), 400
+    except (AzureError, RuntimeUnavailable, WorkflowResultStorageUnavailableError) as exc:
+        log_event('[WORKFLOW_ROUTES] Run steps read failed',
+                  extra={'workflow_id': workflow_id, 'run_id': run_id, 'error_type': type(exc).__name__},
+                  level=logging.ERROR)
+        return jsonify({'error': 'Workflow run steps are temporarily unavailable.'}), 503
 
 
 def _workflow_execution_history_response(workflow_id, run_id, *, group=False, kind='execution',
@@ -1675,6 +1727,24 @@ def register_route_backend_workflows(bp):
         return _workflow_execution_history_response(
             workflow_id, run_id, group=True, execution_id=execution_id, attempt=attempt, representation='provenance',
         )
+
+    @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/steps', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('allow_user_workflows')
+    @workflow_user_required
+    def get_user_workflow_run_steps(workflow_id, run_id):
+        return _workflow_run_steps_response(workflow_id, run_id)
+
+    @bp.route('/api/group/workflows/<workflow_id>/runs/<run_id>/steps', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def get_group_workflow_run_steps(workflow_id, run_id):
+        return _workflow_run_steps_response(workflow_id, run_id, group=True)
 
     @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/executions', methods=['GET'])
     @swagger_route(security=get_auth_security())

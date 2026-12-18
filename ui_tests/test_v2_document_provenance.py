@@ -1,7 +1,7 @@
 # test_v2_document_provenance.py
 """
 Production-SPA coverage for where a V2 document came from.
-Version: 0.261.271
+Version: 1.0.299
 Implemented in: 0.261.194
 A workflow alert's Open workflow, followed while that workflows list is already open: 0.261.199
 One more list read, and no more, for a workflow the open list lacks: 0.261.199
@@ -390,15 +390,17 @@ def test_workflow_origin_links_to_its_run_in_the_workflow_history(provenance_ui)
     history = runs.get_by_role("list", name="Workflow run history", exact=True)
     linked = history.locator('li[aria-current="true"]')
     expect(linked).to_have_count(1)
-    expect(linked.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
-    expect(linked).to_contain_text("Collect evidence")
-    expect(history.get_by_role("button", name="Hide run task results", exact=True)).to_have_count(1)
-    expect(history.get_by_role("button", name="Show run task results", exact=True)).to_have_count(1)
+    expect(linked.locator('button[aria-pressed="true"]')).to_have_count(1)
+    expect(runs.get_by_role("region", name="Run, step by step", exact=True)).to_contain_text("Collect evidence")
+    expect(history.locator('button[aria-pressed="true"]')).to_have_count(1)
+    expect(history.locator('button[aria-pressed="false"]')).to_have_count(1)
     expect(ui.page.get_by_text("The linked run is not among the most recent runs shown here.")).to_have_count(0)
     expect(ui.page.get_by_role("region", name="Edit workflow", exact=True)).to_have_count(0)
-    assert [entry.path for entry in ui.requests if entry.path.endswith("/items")] == [
-        f"/api/user/workflows/{WORKFLOW_ID}/runs/{LINKED_RUN_ID}/items",
+    # The linked run is drawn step by step; its task items are read only when its details open.
+    assert [entry.path for entry in ui.requests if entry.path.endswith("/steps")] == [
+        f"/api/user/workflows/{WORKFLOW_ID}/runs/{LINKED_RUN_ID}/steps",
     ]
+    assert not [entry for entry in ui.requests if entry.path.endswith("/items")]
     assert not [entry for entry in ui.writes if entry.path != "/api/user/settings"]
 
 
@@ -413,9 +415,8 @@ def test_a_run_link_outside_the_recent_runs_says_so_and_a_workflow_link_still_ed
     runs = workflow_detail(ui.page, "Quarterly review workflow").get_by_role("tabpanel", name="Runs", exact=True)
     expect(runs).to_be_visible()
     history = runs.get_by_role("list", name="Workflow run history", exact=True)
-    expect(history.get_by_role("button", name="Show run task results", exact=True)).to_have_count(2)
+    expect(history.locator(":scope > li")).to_have_count(2)
     expect(history.locator("li[aria-current]")).to_have_count(0)
-    expect(history.get_by_role("button", name="Hide run task results", exact=True)).to_have_count(0)
     expect(ui.page.get_by_role("region", name="Edit workflow", exact=True)).to_have_count(0)
     ui.open(f"/workspace/workflows?workflow_id={WORKFLOW_ID}")
     detail = workflow_detail(ui.page, "Quarterly review workflow")
@@ -436,11 +437,11 @@ def test_open_run_from_an_alert_while_the_list_is_open(alert_workflows_ui, scope
     if scope == "group":
         ui.open("/groups")
         ui.select_group(GROUP_ID)
-        items_path = f"/api/group/workflows/{workflow_id}/runs/{run_id}/items"
+        items_path = f"/api/group/workflows/{workflow_id}/runs/{run_id}/steps"
         list_api = "/api/group/workflows"
     else:
         ui.open("/workspace/workflows")
-        items_path = f"/api/user/workflows/{workflow_id}/runs/{run_id}/items"
+        items_path = f"/api/user/workflows/{workflow_id}/runs/{run_id}/steps"
         list_api = "/api/user/workflows"
     detail = select_workflow(ui.page, other)
     run_other = detail.get_by_role("button", name=f"Run {other}", exact=True)
@@ -451,7 +452,8 @@ def test_open_run_from_an_alert_while_the_list_is_open(alert_workflows_ui, scope
     target = f"{ORIGIN}/v2{list_path}?workflow_id={workflow_id}&run_id={run_id}"
 
     def item_reads():
-        return [entry.path for entry in ui.requests if entry.path.endswith("/items")]
+        # The linked run is drawn from its steps.
+        return [entry.path for entry in ui.requests if entry.path.endswith("/steps") and entry.path == items_path]
 
     open_run_from(ui, raise_workflow_alert(ui, scope, "alert-1", "Review found blocking items"))
     expect(ui.page).to_have_url(target)
@@ -459,20 +461,18 @@ def test_open_run_from_an_alert_while_the_list_is_open(alert_workflows_ui, scope
     history = runs.get_by_role("list", name="Workflow run history", exact=True)
     linked = history.locator('li[aria-current="true"]')
     expect(linked).to_have_count(1)
-    expect(linked.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
-    expect(linked).to_contain_text("Collect evidence")
+    expect(linked.locator('button[aria-pressed="true"]')).to_have_count(1)
+    expect(runs.get_by_role("region", name="Run, step by step", exact=True)).to_contain_text("Collect evidence")
     expect(ui.page.get_by_role("region", name="Edit workflow", exact=True)).to_have_count(0)
     wait_until(ui, lambda: ui.read_calls == ["alert-1"], lambda: f"Opening marked {ui.read_calls} as read.")
     assert item_reads() == [items_path]
 
-    # The reader closes the run; the same Open run, on a second alert, opens it again.
-    linked.get_by_role("button", name="Hide run task results", exact=True).click()
-    expect(linked.get_by_role("button", name="Show run task results", exact=True)).to_be_visible()
+    # The same Open run, on a second alert, draws the run again.
     open_run_from(ui, raise_workflow_alert(ui, scope, "alert-2", "Review still has blocking items"))
     runs = workflow_detail(ui.page, ALERT_CASES[scope][1]).get_by_role("tabpanel", name="Runs", exact=True)
     history = runs.get_by_role("list", name="Workflow run history", exact=True)
     linked = history.locator('li[aria-current="true"]')
-    expect(linked.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
+    expect(linked.locator('button[aria-pressed="true"]')).to_have_count(1)
     wait_until(ui, lambda: ui.read_calls == ["alert-1", "alert-2"], lambda: f"Opening marked {ui.read_calls} as read.")
     assert item_reads() == [items_path, items_path]
 
@@ -489,12 +489,11 @@ def test_open_run_from_an_alert_while_the_list_is_open(alert_workflows_ui, scope
         lambda: "Running the workflow did not refresh the list.",
     )
     ui.page.wait_for_timeout(500)
-    # Run shows the other workflow's Runs tab; its new run is listed, and nothing is expanded.
+    # Run shows the other workflow's Runs tab; its new run is listed, and no run is marked as linked.
     runs = workflow_detail(ui.page, other).get_by_role("tabpanel", name="Runs", exact=True)
     expect(runs).to_be_visible()
     history = runs.get_by_role("list", name="Workflow run history", exact=True)
     expect(history).to_be_visible()
-    expect(history.get_by_role("button", name="Hide run task results", exact=True)).to_have_count(0)
     expect(history.locator("li[aria-current]")).to_have_count(0)
     expect(ui.page).to_have_url(target)
     assert item_reads().count(items_path) == 2
@@ -569,16 +568,16 @@ def test_open_run_reads_the_list_again_for_a_workflow_created_since(alert_workfl
     history = runs.get_by_role("list", name="Workflow run history", exact=True)
     linked = history.locator('li[aria-current="true"]')
     expect(linked).to_have_count(1)
-    expect(linked.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
-    expect(linked).to_contain_text("Collect evidence")
+    expect(linked.locator('button[aria-pressed="true"]')).to_have_count(1)
+    expect(runs.get_by_role("region", name="Run, step by step", exact=True)).to_contain_text("Collect evidence")
     expect(workflow_detail(ui.page, name).get_by_role("button", name=f"Run {name}", exact=True)).to_be_visible()
     expect(ui.page.get_by_role("region", name="Edit workflow", exact=True)).to_have_count(0)
     wait_until(ui, lambda: ui.read_calls == ["alert-1"], lambda: f"Opening marked {ui.read_calls} as read.")
     ui.page.wait_for_timeout(QUIET_MS)
     extra_reads = workflow_list_reads(ui, scope) - list_reads
     assert extra_reads == 1, f"Open run read the list {extra_reads} more times, not once."
-    assert [entry.path for entry in ui.requests if entry.path.endswith("/items")] == [
-        f"{workflows_api(scope)}/{workflow_id}/runs/{run_id}/items",
+    assert [entry.path for entry in ui.requests if entry.path.endswith("/steps")] == [
+        f"{workflows_api(scope)}/{workflow_id}/runs/{run_id}/steps",
     ]
     assert [entry.path for entry in ui.non_navigation_writes if entry.path != "/api/user/settings"] == [
         "/api/notifications/alert-1/read",

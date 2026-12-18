@@ -3,7 +3,7 @@
 //
 // Drawn the way Admin's Model Catalog draws a selected profile: a header with the name, a few
 // chips and the actions, then tabs that each scroll inside the pane. Overview is a list of facts
-// in the Admin field layout; Runs is the run history, unchanged inside; Flow is the saved
+// in the Admin field layout; Runs draws the picked run on the workflow, then lists the runs; Flow is the saved
 // structured definition, for workflows that have one.
 
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
@@ -16,6 +16,7 @@ import { WorkflowRunHistory } from './WorkflowRunHistory';
 import { WorkflowStatusChip } from './WorkflowStatusChip';
 import { WorkflowActivityLink } from '../workflowActivity/WorkflowActivityLinks';
 import { workflowScopeKey, type WorkflowDefinition, type WorkflowScope } from '../../lib/workflowEditor';
+import { workflowTriggerSummary } from '../../lib/workflowEditorSections';
 import { workflowDetailMeta, workflowIsRunning, workflowOverviewFacts } from '../../lib/workflowWorkbench';
 
 export type WorkflowDetailTab = 'overview' | 'runs' | 'flow';
@@ -211,14 +212,15 @@ export function WorkflowWorkbenchDetail({
                 {shown === 'runs' && workflowId ? (
                     <div className="-mx-3">
                         <p className="px-3 pb-3 text-[0.8125rem] leading-relaxed text-text-3">
-                            The most recent runs. Expand one to read its task results.
+                            The latest run, drawn on the workflow as it ran. Pick another run below to see it the same way.
                         </p>
                         <WorkflowRunHistory
                             // Following a run link again remounts the history: a fresh read, with
-                            // the run expanded again even if it was collapsed since.
+                            // the linked run drawn again even if another was picked since.
                             key={`${scopeKey}:${workflowId}:${linkedRun?.navigation ?? ''}`}
                             scope={scope}
                             workflowId={workflowId}
+                            triggerLabel={workflowTriggerSummary(workflow)}
                             refreshToken={historyRefreshToken}
                             initialRunId={linkedRun?.runId ?? null}
                             onWorkflowRefresh={onWorkflowRefresh}

@@ -1322,8 +1322,8 @@ for destination holds.
 Starting in **0.261.194**, a document that a workflow publishes to a workspace
 records which workflow and run created it. In the V2 workspace, its document
 details show **Created by *workflow name* · run *date and time*** under
-**Origin**. Select it to open this Workflows section with that run expanded in
-the history. If the run isn't among the 10 most recent runs, the history says
+**Origin**. Select it to open this Workflows section with that run drawn in
+**Runs**. If the run isn't among the 10 most recent runs, the history says
 so.
 
 These documents also get a removable `workflow` tag, so you can filter a

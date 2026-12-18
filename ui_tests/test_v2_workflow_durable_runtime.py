@@ -1,7 +1,7 @@
 # test_v2_workflow_durable_runtime.py
 """
 UI tests for native V2 durable workflow runtime controls.
-Version: 0.261.430
+Version: 1.0.299
 Implemented in: 0.261.111
 Workflow status freshness and readable run labels: 0.261.362
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
@@ -78,7 +78,7 @@ def runtime_decisions(ui):
 
 def expand_durable_history(page):
     runs = open_workflow_runs(page, "Durable approval workflow")
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     expect(runs.get_by_text("Run memory", exact=True)).to_be_visible()
     runs.get_by_text("Run memory", exact=True).click()
     expect(runs.get_by_text("Checkpoint units and attempts", exact=True)).to_be_visible()
@@ -101,7 +101,7 @@ def test_failed_task_history_shows_safe_error_without_loading_an_absent_excerpt(
     }))
     ui.open("/workspace/workflows")
     runs = open_workflow_runs(page, "Quarterly review workflow")
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     details = runs.get_by_label("Failure details")
     expect(details).to_contain_text(failure)
     expect(details).to_contain_text("model_endpoint_configuration_invalid")
@@ -169,7 +169,7 @@ def test_queued_run_response_expands_live_runtime_without_blocking(workflow_ui):
     detail = select_workflow(page, "Durable approval workflow")
     detail.get_by_role("button", name="Run Durable approval workflow", exact=True).click()
     expect(detail.locator("header").get_by_text("Queued", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Show run task results", exact=True).first.click()
+    page.get_by_role("button", name="Technical details for this run", exact=True).first.click()
     expect(page.get_by_text("Version 1", exact=True)).to_be_visible()
 
     run_posts = [

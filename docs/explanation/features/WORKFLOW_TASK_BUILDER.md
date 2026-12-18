@@ -4,6 +4,8 @@ Implemented in version: **1.0.275**
 
 Updated in version: **1.0.284** (the only way to edit a workflow's steps; decisions in plain words)
 
+Updated in version: **1.0.299** (**Last run** shows the latest run on the canvas; see [Workflow run view](WORKFLOW_RUN_VIEW.md))
+
 Application version tracking: `application/single_app/config.py`.
 
 ## Overview
@@ -119,6 +121,8 @@ the full inputs and condition editor instead.
 - **Undo** and **Redo** are offered for structured workflows, as in the rest of the editor.
 - Escape closes the menu, then the panel, then the builder. Delete removes the focused step.
 - The choice of left to right or top to bottom is remembered in the browser.
+- **Last run**, shown once a saved workflow has run, draws its latest run beside the canvas with what
+  each step did. **Edit** or Escape returns to editing. See [Workflow run view](WORKFLOW_RUN_VIEW.md).
 
 ## Testing
 
@@ -135,4 +139,4 @@ the full inputs and condition editor instead.
 - Ask AI changes step settings. It does not yet add or rearrange decisions and loops.
 - The inputs of a task, For each and Repeat until still use the full technical fields.
 - A step after a loop does not start with the loop's results. Add **Gather results** to use them.
-- The canvas shows how the workflow is built. Runs are still read in **Runs** and the activity page.
+- **Last run** shows the latest run only. Earlier runs are picked in the workflow's **Runs** tab.
