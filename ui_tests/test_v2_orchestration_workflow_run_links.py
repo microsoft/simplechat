@@ -1,7 +1,7 @@
 # test_v2_orchestration_workflow_run_links.py
 """
 Real-component browser tests for the run links under an answer whose plan started saved workflows.
-Version: 1.0.257
+Version: 1.0.296
 Implemented in: 0.261.212
 Refs: microsoft/simplechat#1551
 
@@ -506,13 +506,13 @@ def test_open_run_lands_on_the_run_expanded_in_its_workflow_history(spa_ui):
     history = ui.page.get_by_role("list", name="Workflow run history", exact=True)
     linked = history.locator('li[aria-current="true"]')
     expect(linked).to_have_count(1)
-    expect(linked.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
-    expect(linked).to_contain_text("Collect evidence")
-    expect(history.get_by_role("button", name="Hide run task results", exact=True)).to_have_count(1)
+    expect(linked.locator('button[aria-pressed="true"]')).to_have_count(1)
+    expect(ui.page.get_by_role("region", name="Run, step by step", exact=True)).to_contain_text("Collect evidence")
+    expect(history.locator('button[aria-pressed="true"]')).to_have_count(1)
     expect(ui.page.get_by_text("The linked run is not among the most recent runs shown here.")).to_have_count(0)
     expect(ui.page.get_by_role("dialog", name="Edit workflow", exact=True)).to_have_count(0)
-    assert [entry.path for entry in ui.requests if entry.path.endswith("/items")] == [
-        f"/api/user/workflows/{WORKFLOW_ID}/runs/{SPA_WORKFLOW_RUN_ID}/items",
+    assert [entry.path for entry in ui.requests if entry.path.endswith("/steps")] == [
+        f"/api/user/workflows/{WORKFLOW_ID}/runs/{SPA_WORKFLOW_RUN_ID}/steps",
     ]
     # Following the link reads and writes nothing else: it never starts, stops or changes a run.
     assert not [entry for entry in ui.writes if entry.path != "/api/user/settings"]

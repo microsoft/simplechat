@@ -1,7 +1,7 @@
 # test_v2_workflow_loops.py
 """
 Closed browser regressions for serial For each, exact Collect and explicit saved-record reporting.
-Version: 0.261.335
+Version: 1.0.296
 Implemented in: 0.261.117
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 
@@ -90,7 +90,7 @@ def expand_history(ui, *, group=False):
     if group:
         ui.select_group(GROUP_ID)
     runs = open_workflow_runs(page, "Group source loop" if group else "Source loop review")
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     return runs
 
 

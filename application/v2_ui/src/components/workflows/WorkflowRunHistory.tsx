@@ -1,19 +1,23 @@
 // WorkflowRunHistory.tsx
-// Workflow run history and task-result inspection for V2 workflows.
+// A workflow's runs: the picked run drawn step by step on the workflow that ran (the latest run
+// unless a link or a click picks another), its approval and recovery controls, then the list of
+// recent runs to pick from. Each step's technical details open under it in the run view.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clsx } from 'clsx';
 import { ChevronDown, ChevronRight, FileJson, Loader2 } from 'lucide-react';
 import { WorkflowExecutionHistory } from './WorkflowExecutionHistory';
 import { WorkflowDocumentChoiceDetails } from './WorkflowDocumentChoiceDetails';
-import { WorkflowRuntimePanel } from './WorkflowRuntimePanel';
 import { WorkflowFlowView } from './WorkflowFlowView';
+import { WorkflowRuntimePanel } from './WorkflowRuntimePanel';
+import { WorkflowRunView } from './WorkflowRunView';
 import { WorkflowRunAskInChat } from './WorkflowRunAskInChat';
 import { WorkflowFailureDetails } from './WorkflowFailureDetails';
 import { fetchWorkflowExecutionAttemptResult } from '../../lib/workflowExecutionHistory';
 import { WorkflowRunActivityLink } from '../workflowActivity/WorkflowActivityLinks';
 import { GlassButton, GlassPanel } from '../ui/primitives';
 import { TaskCompletenessDetails } from '../ui/TaskCompletenessDetails';
-import { Pill, RowAction } from '../workspace/primitives';
+import { Pill } from '../workspace/primitives';
 import { useWorkflowResource } from './useWorkflowResource';
 import { workflowRunIsActive, workflowStatusLabel } from '../../lib/workflowWorkbench';
 import {
@@ -287,6 +291,52 @@ function ResultExcerpt({
     );
 }
 
+/** One task item's technical details: its status, inputs, checks and the start of its result. */
+export function WorkflowRunItemPanel({ scope, workflowId, runId, item, index = 0 }: {
+    scope: WorkflowScope;
+    workflowId: string;
+    runId: string;
+    item: WorkflowRunItem;
+    index?: number;
+}) {
+    const status = String(item.status ?? 'unknown');
+    const resultRef = item.workflow_result?.result_ref;
+    const outputs = item.workflow_result?.outputs;
+    const planReplayResult = readPlanReplayResult(planReplayValue(item));
+    const authoritative = item.workflow_result?.authoritative_output;
+    const consumedInputs = item.consumed_inputs ?? item.workflow_result?.consumed_inputs ?? [];
+    const producerSummary = consumedInputs
+        .map((input) => input.input_name || input.producer?.task_id || input.output_ref || input.output_name)
+        .filter(Boolean)
+        .join(', ');
+    const audit = item.context_budget ? stringify(item.context_budget) : '';
+    const validation = validationSummary(item.workflow_validation);
+    return (
+        <GlassPanel elevation="flat" className="space-y-2 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <Pill tone={statusTone(status)}>{status}</Pill>
+                <span className="text-sm font-medium text-text-1">
+                    {String(item.label ?? item.task_name ?? item.task_id ?? `Task ${index + 1}`)}
+                </span>
+            </div>
+            <WorkflowFailureDetails failure={item} />
+            {validation ? <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-3">
+                <span>Validation:</span>
+                <Pill tone={validationTone(item.workflow_validation)}>{validation}</Pill>
+            </p> : null}
+            {producerSummary ? <p className="text-xs text-text-3">Consumed inputs: {producerSummary}</p> : null}
+            {resultRef ? <p className="text-xs text-text-3">Result ref: {stringify(resultRef)}</p> : null}
+            {outputs ? <p className="text-xs text-text-3">Outputs: {Object.keys(outputs).join(', ')}</p> : null}
+            {authoritative ? <p className="text-xs text-text-3">Authoritative output: {authoritative}</p> : null}
+            <WorkflowDocumentChoiceDetails choice={item.workflow_result?.document_action_choice} />
+            <TaskCompletenessDetails value={item.workflow_result?.task_completeness} />
+            {audit ? <p className="text-xs text-text-3">Context budget: {audit}</p> : null}
+            {planReplayResult ? <PlanReplayRunBlock result={planReplayResult} /> : null}
+            <ResultExcerpt scope={scope} workflowId={workflowId} runId={runId} item={item} />
+        </GlassPanel>
+    );
+}
+
 function RunItems({
     scope,
     workflowId,
@@ -326,69 +376,70 @@ function RunItems({
                 }
             });
         return () => controller.abort();
+        // `scope` is read through its key.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [runId, scopeKey, workflowId, status]);
 
     if (loading) {
-        return <p role="status" className="px-3 pb-3 text-xs text-text-3">Loading task results…</p>;
+        return <p role="status" className="pb-3 text-xs text-text-3">Loading task results…</p>;
     }
     if (error) {
-        return <p role="alert" className="px-3 pb-3 text-xs text-danger">{error}</p>;
+        return <p role="alert" className="pb-3 text-xs text-danger">{error}</p>;
     }
     const hasTypedItems = items.some((item) => typeof item.item_type === 'string');
     const taskItems = hasTypedItems ? items.filter((item) => item.item_type === 'task') : items;
     if (!taskItems.length) {
-        return <p className="px-3 pb-3 text-xs text-text-3">No task results were recorded for this run.</p>;
+        return <p className="pb-3 text-xs text-text-3">No task results were recorded for this run.</p>;
     }
-
     return (
-        <ul className="space-y-2 px-3 pb-3" aria-label="Workflow run task results">
-            {taskItems.map((item, index) => {
-                const status = String(item.status ?? 'unknown');
-                const resultRef = item.workflow_result?.result_ref;
-                const outputs = item.workflow_result?.outputs;
-                const planReplayResult = readPlanReplayResult(planReplayValue(item));
-                const authoritative = item.workflow_result?.authoritative_output;
-                const consumedInputs = item.consumed_inputs ?? item.workflow_result?.consumed_inputs ?? [];
-                const producerSummary = consumedInputs
-                    .map((input) => input.input_name || input.producer?.task_id || input.output_ref || input.output_name)
-                    .filter(Boolean)
-                    .join(', ');
-                const audit = item.context_budget ? stringify(item.context_budget) : '';
-                const validation = validationSummary(item.workflow_validation);
-                return (
-                    <li key={String(item.id ?? item.task_id ?? index)}>
-                        <GlassPanel elevation="flat" className="space-y-2 p-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Pill tone={statusTone(status)}>{status}</Pill>
-                                <span className="text-sm font-medium text-text-1">
-                                    {String(item.label ?? item.task_name ?? item.task_id ?? `Task ${index + 1}`)}
-                                </span>
-                            </div>
-                            <WorkflowFailureDetails failure={item} />
-                            {validation ? <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-3">
-                                <span>Validation:</span>
-                                <Pill tone={validationTone(item.workflow_validation)}>{validation}</Pill>
-                            </p> : null}
-                            {producerSummary ? <p className="text-xs text-text-3">Consumed inputs: {producerSummary}</p> : null}
-                            {resultRef ? <p className="text-xs text-text-3">Result ref: {stringify(resultRef)}</p> : null}
-                            {outputs ? <p className="text-xs text-text-3">Outputs: {Object.keys(outputs).join(', ')}</p> : null}
-                            {authoritative ? <p className="text-xs text-text-3">Authoritative output: {authoritative}</p> : null}
-                            <WorkflowDocumentChoiceDetails choice={item.workflow_result?.document_action_choice} />
-                            <TaskCompletenessDetails value={item.workflow_result?.task_completeness} />
-                            {audit ? <p className="text-xs text-text-3">Context budget: {audit}</p> : null}
-                            {planReplayResult ? <PlanReplayRunBlock result={planReplayResult} /> : null}
-                            <ResultExcerpt scope={scope} workflowId={workflowId} runId={runId} item={item} />
-                        </GlassPanel>
-                    </li>
-                );
-            })}
+        <ul className="space-y-2 pb-3" aria-label="Workflow run task results">
+            {taskItems.map((item, index) => (
+                <li key={String(item.id ?? item.task_id ?? index)}>
+                    <WorkflowRunItemPanel scope={scope} workflowId={workflowId} runId={runId} item={item} index={index} />
+                </li>
+            ))}
         </ul>
+    );
+}
+
+/** Everything recorded about one run, for checking it closely: collapsed under the run view. */
+function RunTechnicalDetails({ scope, workflowId, runId, status, structured, runtime, onAccessLost }: {
+    scope: WorkflowScope; workflowId: string; runId: string; status: string; structured: boolean;
+    /** The run's runtime as its panel last read it, for the Flow's gate. */
+    runtime: WorkflowRuntimeProjection | null;
+    /** Set when a read found the run gone or out of reach: what was shown is cleared. */
+    onAccessLost: (status: number) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [showFlow, setShowFlow] = useState(false);
+    return (
+        <div>
+            <GlassButton size="sm" variant="subtle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+                {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                {open ? 'Hide technical details for this run' : 'Technical details for this run'}
+            </GlassButton>
+            {open ? (
+                <div className="space-y-2 pt-2">
+                    {structured ? <>
+                        <GlassButton size="sm" aria-expanded={showFlow} onClick={() => setShowFlow((value) => !value)}>
+                            {showFlow ? 'Hide Flow for this run' : 'Show Flow for this run'}
+                        </GlassButton>
+                        {showFlow ? <div className="min-w-0">
+                            <WorkflowFlowView key={`${workflowScopeKey(scope)}:${workflowId}:${runId}`}
+                                scope={scope} target={{ kind: 'run', workflowId, runId }} runtime={runtime} onAccessLost={onAccessLost} />
+                        </div> : <WorkflowExecutionHistory key={`${workflowScopeKey(scope)}:${workflowId}:${runId}`}
+                            scope={scope} workflowId={workflowId} runId={runId} onAccessLost={onAccessLost} />}
+                    </> : <RunItems scope={scope} workflowId={workflowId} runId={runId} status={status} />}
+                </div>
+            ) : null}
+        </div>
     );
 }
 
 export function WorkflowRunHistory({
     scope,
     workflowId,
+    triggerLabel = '',
     refreshToken = 0,
     onWorkflowRefresh,
     statusUnavailable = false,
@@ -396,10 +447,12 @@ export function WorkflowRunHistory({
 }: {
     scope: WorkflowScope;
     workflowId: string;
+    /** What the drawn Start box says, such as "Every 24 hours". */
+    triggerLabel?: string;
     refreshToken?: number;
     onWorkflowRefresh?: () => void;
     statusUnavailable?: boolean;
-    /** A run a link named: expanded and scrolled into view once the history loads. */
+    /** A run a link named: drawn and scrolled into view once the history loads. */
     initialRunId?: string | null;
 }) {
     const scopeKey = workflowScopeKey(scope);
@@ -418,22 +471,24 @@ export function WorkflowRunHistory({
             }
         },
     );
-    const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
-    const [showFlow, setShowFlow] = useState(false);
+    // A linked run is drawn from the start, so the latest run is never read on the way to it.
+    const [pickedRunId, setPickedRunId] = useState<string | null>(initialRunId);
+    const [viewRefresh, setViewRefresh] = useState(0);
     const [runtimeSnapshot, setRuntimeSnapshot] = useState<{ runId: string; runtime: WorkflowRuntimeProjection | null } | null>(null);
     const onRuntimeSnapshot = useCallback((runId: string, runtime: WorkflowRuntimeProjection | null) => {
         setRuntimeSnapshot((current) => current?.runId === runId && current.runtime === runtime ? current : { runId, runtime });
     }, []);
-    const [unavailableRun, setUnavailableRun] = useState<{ id: string | null; status: number } | null>(null);
+    const [lostRun, setLostRun] = useState<{ id: string; status: number } | null>(null);
+    const pickedRef = useRef('');
     const onAccessLost = useCallback((status: number) => {
-        setUnavailableRun({ id: expandedRunId, status });
+        setLostRun({ id: pickedRef.current, status });
         setRuntimeSnapshot(null);
-    }, [expandedRunId]);
+    }, []);
     const shown = useMemo(() => items.slice(0, 10), [items]);
     const initialRunHandled = useRef(false);
-    const runElements = useRef(new Map<string, HTMLLIElement>());
-    const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+    const viewRef = useRef<HTMLDivElement>(null);
     const [linkedRunMissing, setLinkedRunMissing] = useState(false);
+    const runIdOf = (run: WorkflowRunSummary, index: number) => String(run.id ?? run.run_id ?? index);
 
     useEffect(() => {
         if (!initialRunId || initialRunHandled.current || loading) {
@@ -443,21 +498,24 @@ export function WorkflowRunHistory({
         if (error) {
             return;
         }
-        if (shown.some((run) => String(run.id ?? run.run_id ?? '') === initialRunId)) {
-            setExpandedRunId(initialRunId);
-            setScrollTarget(initialRunId);
+        if (shown.some((run, index) => runIdOf(run, index) === initialRunId)) {
+            setPickedRunId(initialRunId);
+            requestAnimationFrame(() => viewRef.current?.scrollIntoView?.({ block: 'nearest' }));
         } else {
             setLinkedRunMissing(true);
         }
     }, [initialRunId, loading, error, shown]);
 
+    // A run's status changing in the list (it finished, or waits for someone) reads its steps again.
+    const statuses = shown.length ? shown.map((run) => run.status).join('|') : null;
+    const seenStatuses = useRef<string | null>(null);
     useEffect(() => {
-        if (!scrollTarget) {
-            return;
-        }
-        runElements.current.get(scrollTarget)?.scrollIntoView?.({ block: 'nearest' });
-        setScrollTarget(null);
-    }, [scrollTarget]);
+        if (statuses === null || seenStatuses.current === statuses) return;
+        const first = seenStatuses.current === null;
+        seenStatuses.current = statuses;
+        // The first list read draws the run; only a later change reads it again.
+        if (!first) setViewRefresh((value) => value + 1);
+    }, [statuses]);
 
     useEffect(() => {
         if (refreshToken > 0) {
@@ -479,47 +537,83 @@ export function WorkflowRunHistory({
         return <p className="px-3 pb-3 text-xs text-text-3">This workflow has not run yet.</p>;
     }
 
+    const pickedIndex = Math.max(0, shown.findIndex((run, index) => runIdOf(run, index) === pickedRunId));
+    const picked = shown[pickedIndex];
+    const pickedId = runIdOf(picked, pickedIndex);
+    const definitionVersion = picked.definition_version;
+    const unsupported = definitionVersion !== undefined && ![1, 2, 3].includes(definitionVersion);
+    const isStructuredRun = definitionVersion === 3;
+    pickedRef.current = pickedId;
+
     return (
         <>
         {readError}
         {linkedRunMissing ? <p role="status" className="px-3 pb-2 text-xs text-text-3">
             The linked run is not among the most recent runs shown here.
         </p> : null}
-        <ul className="space-y-2 px-3 pb-3" aria-label="Workflow run history">
+        <div ref={viewRef} className="space-y-2 px-3 pb-4" data-workflow-picked-run={pickedId}>
+            {lostRun?.id === pickedId ? (
+                // Nothing read for a run the reader lost access to stays on screen.
+                <p role="alert" className="text-xs text-danger">
+                    {lostRun.status === 403 ? 'You no longer have access to this workflow run.' : 'This workflow run history is no longer available.'}
+                    {' '}Cached run details were removed. Reopen this run to check access again.
+                </p>
+            ) : unsupported ? (
+                <p role="alert" className="text-xs text-warn">
+                    This run uses workflow definition v{String(definitionVersion)}, which this view does not support yet.
+                </p>
+            ) : (
+                <>
+                    <WorkflowRunView key={`${scopeKey}:${workflowId}:${pickedId}`} scope={scope} workflowId={workflowId}
+                        runId={pickedId} triggerLabel={triggerLabel} refreshToken={viewRefresh} />
+                    <WorkflowRuntimePanel
+                        key={`${scopeKey}:${workflowId}:${pickedId}:runtime`}
+                        onAccessLost={isStructuredRun ? onAccessLost : undefined}
+                        onRuntimeSnapshot={isStructuredRun ? onRuntimeSnapshot : undefined}
+                        scope={scope}
+                        workflowId={workflowId}
+                        runId={pickedId}
+                        durable={picked.durable_execution === true}
+                        actionsDisabled={statusUnavailable || loadFailed}
+                        structuredRun={isStructuredRun}
+                        onRuntimeChanged={() => {
+                            setViewRefresh((value) => value + 1);
+                            void refresh();
+                            onWorkflowRefresh?.();
+                        }}
+                    />
+                    <RunTechnicalDetails key={`${scopeKey}:${workflowId}:${pickedId}:details`} scope={scope} workflowId={workflowId}
+                        runId={pickedId} status={String(picked.status ?? '')} structured={isStructuredRun}
+                        runtime={runtimeSnapshot?.runId === pickedId ? runtimeSnapshot.runtime : null} onAccessLost={onAccessLost} />
+                </>
+            )}
+        </div>
+        <h3 className="px-3 pb-1.5 text-sm font-semibold text-text-1">Recent runs</h3>
+        <ul className="space-y-1 px-3 pb-3" aria-label="Workflow run history">
             {shown.map((run, index) => {
-                const runId = String(run.id ?? run.run_id ?? index);
-                const expanded = expandedRunId === runId;
+                const runId = runIdOf(run, index);
+                const selected = runId === pickedId;
                 const linked = initialRunId === runId;
                 const status = String(run.status ?? 'unknown');
                 const validation = validationSummary(run.workflow_validation);
-                const definitionVersion = run.definition_version;
-                const isStructuredRun = definitionVersion === 3;
-                const unsupportedDefinitionVersion = definitionVersion !== undefined && ![1, 2, 3].includes(definitionVersion);
                 return (
-                    <li key={runId}
-                        ref={(element) => {
-                            if (element) runElements.current.set(runId, element);
-                            else runElements.current.delete(runId);
-                        }}
-                        aria-current={linked ? 'true' : undefined}
-                        className={linked ? 'rounded-xl border border-accent' : 'rounded-xl border border-edge'}>
+                    <li key={runId} aria-current={linked ? 'true' : undefined}
+                        className={clsx('rounded-xl border', selected ? 'border-accent bg-accent-soft' : 'border-edge')}>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 text-xs text-text-3">
-                            <RowAction
-                                icon={expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                                label={expanded ? 'Hide run task results' : 'Show run task results'}
-                                onClick={() => {
-                                    setExpandedRunId(expanded ? null : runId);
-                                    setUnavailableRun(null);
-                                    setShowFlow(false);
-                                    setRuntimeSnapshot(null);
-                                }}
-                            />
-                            <Pill tone={statusTone(status)}>{workflowStatusLabel(status)}</Pill>
-                            {/* The links wrap under the time when the row is narrow, so the run stays identifiable. */}
-                            <span className="min-w-[9rem] flex-1 max-sm:whitespace-normal sm:truncate">
-                                {formatTimestamp(run.started_at) || 'Not started'}
-                                {run.completed_at ? ` → ${formatTimestamp(run.completed_at)}` : ''}
-                            </span>
+                            <button type="button" aria-pressed={selected} onClick={() => {
+                                // Picking the run again checks access again.
+                                setLostRun((current) => current?.id === runId ? null : current);
+                                setPickedRunId(runId);
+                            }}
+                                className="flex min-w-[9rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg text-left hover:text-text-1">
+                                <Pill tone={statusTone(status)}>{workflowStatusLabel(status)}</Pill>
+                                {/* The links wrap under the time when the row is narrow, so the run stays identifiable. */}
+                                <span data-run-time className="min-w-[9rem] flex-1 max-sm:whitespace-normal sm:truncate">
+                                    <span className="sr-only">Show run from </span>
+                                    {formatTimestamp(run.started_at) || 'Not started'}
+                                    {run.completed_at ? ` → ${formatTimestamp(run.completed_at)}` : ''}
+                                </span>
+                            </button>
                             <WorkflowRunActivityLink scope={scope} workflowId={workflowId} run={run} />
                             <WorkflowRunAskInChat scope={scope} workflowId={workflowId} run={run} />
                         </div>
@@ -527,55 +621,6 @@ export function WorkflowRunHistory({
                             <span>Validation:</span>
                             <Pill tone={validationTone(run.workflow_validation)}>{validation}</Pill>
                         </p> : null}
-                        {expanded ? (
-                            unavailableRun?.id === runId ? (
-                                <p role="alert" className="px-3 pb-3 text-xs text-danger">
-                                    {unavailableRun.status === 403
-                                        ? 'You no longer have access to this workflow run.'
-                                        : 'This workflow run history is no longer available.'}
-                                    {' '}Cached run details were removed. Reopen this run to check access again.
-                                </p>
-                            ) : unsupportedDefinitionVersion ? (
-                                <p role="alert" className="px-3 pb-3 text-xs text-warn">
-                                    This run uses workflow definition v{String(definitionVersion)}, which this inspector does not support yet.
-                                </p>
-                            ) : (
-                                <>
-                                    <WorkflowRuntimePanel
-                                        key={`${workflowScopeKey(scope)}:${workflowId}:${runId}`}
-                                        scope={scope}
-                                        workflowId={workflowId}
-                                        runId={runId}
-                                        durable={run.durable_execution === true}
-                                        actionsDisabled={statusUnavailable || loadFailed}
-                                        structuredRun={isStructuredRun}
-                                        onAccessLost={isStructuredRun ? onAccessLost : undefined}
-                                        onRuntimeSnapshot={isStructuredRun ? onRuntimeSnapshot : undefined}
-                                        onRuntimeChanged={() => {
-                                            void refresh();
-                                            onWorkflowRefresh?.();
-                                        }}
-                                    />
-                                    {isStructuredRun ? <div className="px-3 pb-3">
-                                        <GlassButton size="sm" aria-expanded={showFlow} onClick={() => setShowFlow((value) => !value)}>
-                                            {showFlow ? 'Hide Flow for this run' : 'Show Flow for this run'}
-                                        </GlassButton>
-                                    </div> : null}
-                                    {isStructuredRun ? (
-                                        showFlow ? <div className="min-w-0 px-3 pb-3">
-                                            <WorkflowFlowView key={`${workflowScopeKey(scope)}:${workflowId}:${runId}`}
-                                                scope={scope} target={{ kind: 'run', workflowId, runId }}
-                                                runtime={runtimeSnapshot?.runId === runId ? runtimeSnapshot.runtime : null}
-                                                onAccessLost={onAccessLost} />
-                                        </div> :
-                                        <WorkflowExecutionHistory key={`${workflowScopeKey(scope)}:${workflowId}:${runId}`}
-                                            scope={scope} workflowId={workflowId} runId={runId} onAccessLost={onAccessLost} />
-                                    ) : (
-                                        <RunItems scope={scope} workflowId={workflowId} runId={runId} status={status} />
-                                    )}
-                                </>
-                            )
-                        ) : null}
                     </li>
                 );
             })}

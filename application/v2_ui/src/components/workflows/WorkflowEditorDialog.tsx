@@ -39,6 +39,7 @@ import {
     WorkflowFlowLimitFields, WorkflowRegionOutputFields, WorkflowStructuredNodeFields, WorkflowStructuredOutputFields,
 } from './WorkflowStructuredFields';
 import { WorkflowTaskBuilder, WorkflowTaskDrawing } from './WorkflowTaskBuilder';
+import { WorkflowRunView } from './WorkflowRunView';
 import { WorkflowFileSyncFields, useWorkflowFileSyncSources } from './WorkflowFileSyncFields';
 import { WorkflowScheduleFields } from './WorkflowScheduleFields';
 import { WorkflowAlertEditor } from './WorkflowAlertEditor';
@@ -81,6 +82,7 @@ import {
     workflowPlanReplayTask,
     workflowScheduleTimezones,
     workflowScopeKey,
+    fetchScopedWorkflowRuns,
     workflowValidationErrors,
     safeWorkflowAlias,
     WORKFLOW_FILE_SYNC_SOURCE_UNAVAILABLE_CODE,
@@ -214,6 +216,8 @@ export function WorkflowEditorDialog({
     const [addingConversationRef, setAddingConversationRef] = useState(false);
     const [accessLost, setAccessLost] = useState(false);
     const [builderOpen, setBuilderOpen] = useState(false);
+    /** The saved workflow's latest run, read when the builder opens, for its Last run switch. */
+    const [lastRunId, setLastRunId] = useState<string | null>(null);
     const [builderAskAi, setBuilderAskAi] = useState(false);
     /** A step that a plain list cannot hold, waiting for the author to agree to the structured format. */
     const [builderConversion, setBuilderConversion] = useState<WorkflowEditCommand | 'settings' | null>(null);
@@ -356,6 +360,25 @@ export function WorkflowEditorDialog({
     };
     /** Whether the side panel was open beside the page, to put it back on return from the builder. */
     const panelBeforeBuilder = useRef(false);
+    const savedWorkflowId = original?.id ?? '';
+    const builderScopeKey = workflowScopeKey(scope);
+    useEffect(() => {
+        if (!builderOpen || !savedWorkflowId) {
+            setLastRunId(null);
+            return undefined;
+        }
+        const controller = new AbortController();
+        void fetchScopedWorkflowRuns(scope, savedWorkflowId, controller.signal)
+            .then((runs) => {
+                const latest = runs[0];
+                if (!controller.signal.aborted) setLastRunId(latest ? String(latest.id ?? latest.run_id ?? '') || null : null);
+            })
+            // Without its runs the builder still edits; it only has no Last run switch.
+            .catch(() => undefined);
+        return () => controller.abort();
+        // `scope` is read through its key.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [builderOpen, savedWorkflowId, builderScopeKey]);
     const openBuilder = () => {
         history.session.closeGroup();
         panelBeforeBuilder.current = changesOpen;
@@ -1483,7 +1506,9 @@ export function WorkflowEditorDialog({
                         },
                         onClose: () => setBuilderAskAi(false),
                         panel: <WorkflowAskAiTab assist={assist} inputId={askAiInputId} onReload={original ? reloadSaved : undefined} />,
-                    } : undefined} />
+                    } : undefined}
+                    lastRun={lastRunId && savedWorkflowId ? <WorkflowRunView scope={scope} workflowId={savedWorkflowId} runId={lastRunId}
+                        triggerLabel={workflowTriggerSummary(original ?? draft)} layout="side" /> : undefined} />
             </WorkflowHistoryBoundary></div> : null}
             {builderConversion ? <ConfirmDialog title={builderConversion === 'settings' ? 'Turn on detailed settings?' : 'Use decisions and loops in this workflow?'}
                 description="Your tasks keep their order, and what each one reads is written down. After you save, this workflow can't go back to a plain list of tasks."
