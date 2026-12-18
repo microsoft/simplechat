@@ -557,6 +557,9 @@ function Builder({
         // A step just added opens on its first field; anything else asked for is found on the canvas.
         if (!focusRequest) return undefined;
         const frame = requestAnimationFrame(() => {
+            // Someone already working in the settings keeps their place.
+            const active = document.activeElement;
+            if (active && active !== document.body && panelRef.current?.contains(active) && active.matches('input, textarea, select')) return;
             const field = focusRequest.fields ? panelRef.current?.querySelector<HTMLElement>(
                 'input:not(:disabled), textarea:not(:disabled), select:not(:disabled)') : null;
             const box = [...canvasRef.current?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []]
