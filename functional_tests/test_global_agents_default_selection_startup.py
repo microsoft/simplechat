@@ -42,10 +42,6 @@ def _module(name, **attributes):
     return module
 
 
-class _SettingsReadForbidden(AssertionError):
-    """Raised when the startup check reads app settings."""
-
-
 @pytest.fixture
 def startup(monkeypatch):
     """Load the real functions_global_agents with in-memory service boundaries."""
@@ -167,8 +163,8 @@ def test_a_failure_creating_the_agent_is_logged(startup, monkeypatch):
     monkeypatch.setattr(startup.module, "save_global_agent", refuse)
     startup.agents[:] = []
     startup.module.ensure_default_global_agent_exists()
-    assert len(startup.calls.errors) == 1
-    assert "write refused" in startup.calls.errors[0]
+    errors = startup.calls.errors
+    assert errors[1:] == [] and "write refused" in errors[0]
     assert startup.calls.settings_writes == []
 
 
