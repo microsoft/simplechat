@@ -2,8 +2,8 @@
 # test_v2_voice_replies.py
 """
 Functional test for smoother spoken replies, read-along and voice controls.
-Version: 1.0.298
-Implemented in: 1.0.298
+Version: 1.0.299
+Implemented in: 1.0.299
 
 This test ensures that the text-to-speech route reads the same voice persona at HD or SD
 quality and reports the voice and quality it actually used; that the ttsQuality preference is
@@ -45,8 +45,8 @@ def _read(*parts: str) -> str:
 
 
 def test_version_at_least_implemented():
-    """Verify VERSION in config.py is at least 1.0.298."""
-    assert_app_version_at_least("1.0.298")
+    """Verify VERSION in config.py is at least 1.0.299."""
+    assert_app_version_at_least("1.0.299")
     return True
 
 

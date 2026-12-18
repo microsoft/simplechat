@@ -12,8 +12,8 @@ automatic reading on or off and sets HD or SD quality, speed and voice without o
 Automatic reading now waits for a finished reply to reach the screen, so orchestrated answers,
 which can arrive several seconds after the run finishes, are spoken.
 
-**Version:** 1.0.298
-**Implemented in:** 1.0.298
+**Version:** 1.0.299
+**Implemented in:** 1.0.299
 **Dependencies:** Azure Speech (`enable_text_to_speech`), Web Audio API, CSS Custom Highlight API
 (optional; without it reading works and no tint is shown)
 

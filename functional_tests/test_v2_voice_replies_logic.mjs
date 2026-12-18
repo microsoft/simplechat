@@ -1,6 +1,6 @@
 // test_v2_voice_replies_logic.mjs
-// Version: 1.0.298
-// Implemented in: 1.0.298
+// Version: 1.0.299
+// Implemented in: 1.0.299
 // Executes the real V2 spoken-reply modules in Node: how a reply is cleaned and split into the
 // sentences read one request at a time, how each spoken sentence is found again in the text on
 // screen for the read-along tint, the stored quality preference, and auto-play waiting for a
