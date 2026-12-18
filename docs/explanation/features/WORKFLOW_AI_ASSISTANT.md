@@ -1,5 +1,7 @@
 # Workflow AI Assistant (v0.261.364)
 
+> From **1.0.284** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
+
 ## Overview
 
 The AI workflow assistant lets a person change a personal or authorized group workflow by describing the change in

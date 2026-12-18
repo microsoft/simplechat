@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **0.261.379**.
+Updated in version: **1.0.282**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -216,7 +216,10 @@ and decision history. **Run memory** is a read-only projection of durable state,
 not an editable Markdown file and not an authority for validation or approval.
 
 Full task results continue to use their scoped, lineage-verified readers. Since
-0.261.231 those readers don't re-check the documents a run read.
+0.261.231 those readers don't re-check the documents a run read. Since 1.0.282 a
+record reader verifies a result's lineage once, when it is opened, and checks
+current access before every read. See
+[For each and Collect](WORKFLOW_FOR_EACH_COLLECT.md).
 Internal journal rows, lease tokens, request payloads, and checkpoint control
 records are excluded from ordinary task-item lists.
 
@@ -264,7 +267,9 @@ editing types.
 `functions_workflow_runtime_store.py` owns the Cosmos journal and renewable
 lease. `functions_workflow_execution.py` provides operation-boundary checkpoints
 around the existing dispatcher. `functions_workflow_runtime.py` handles
-submission, continuation, runtime controls, and progress projections.
+submission, runtime controls, and progress projections. From 1.0.283, the scheduler's
+continuation of a run is in `functions_workflow_runtime_worker.py`, and the access
+check both repeat is in `functions_workflow_execution_access.py`.
 
 Functional coverage exercises recreated workers/stores, approval persistence,
 input changes, interrupted external actions, stale decisions, cancellation,

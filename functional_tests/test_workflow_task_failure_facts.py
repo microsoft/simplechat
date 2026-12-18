@@ -206,7 +206,7 @@ def test_a_task_that_recorded_an_effect_waits_at_a_gate_with_its_facts(e2e, monk
     _real_document_action(e2e, monkeypatch, fail)
     run_id = _start(e2e)
 
-    e2e.runtime.continue_durable_workflow_run(stored_workflow(e2e.hw), run_id)
+    e2e.runtime_worker.continue_durable_workflow_run(stored_workflow(e2e.hw), run_id)
 
     runtime = _runtime(e2e, run_id)
     assert runtime["state"] == "waiting_recovery", runtime

@@ -996,8 +996,8 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
     )
     attach_plan_replay = None
     if has_replay_payload:
-        # Plan replay is a server-owned task envelope; importing here avoids a workflow-store import cycle.
-        from functions_workflow_plan_replay import (
+        # Plan replay is a server-owned task envelope; only a workflow with one loads its contract.
+        from functions_workflow_plan_replay_contract import (
             PlanReplaySaveError,
             attach_plan_replay,
             normalize_plan_replay_update,

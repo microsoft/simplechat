@@ -70,8 +70,6 @@ export interface WorkflowEditorSectionContext {
     scopeType: WorkflowAlertScope;
     /** The group File Sync gate once the group's source list has loaded; null when unknown. */
     groupFileSyncEnabled?: boolean | null;
-    /** Which surface a structured draft is being edited on, for the task card's title. */
-    structuredSurface?: 'list' | 'flow';
     /** The time zones the editor offers, for a calendar schedule's label. */
     scheduleTimezones?: ReadonlySet<string> | null;
 }
@@ -208,11 +206,6 @@ export function workflowAlertsSummary(workflow: WorkflowDefinition): string {
         : mode;
 }
 
-function tasksLabel(workflow: WorkflowDefinition, context: WorkflowEditorSectionContext): string {
-    if (workflow.definition_version !== 3) return WORKFLOW_EDITOR_SECTION_LABELS.tasks;
-    return context.structuredSurface === 'flow' ? 'Structured Flow' : 'Structured List';
-}
-
 /**
  * The cards a draft shows, in reading order, each with its status and a line of facts.
  *
@@ -280,7 +273,7 @@ export function workflowEditorSections(
     sections.push(
         {
             id: 'tasks',
-            label: tasksLabel(workflow, context),
+            label: WORKFLOW_EDITOR_SECTION_LABELS.tasks,
             status: !tasks || needingAttention ? 'incomplete' : 'ready',
             meta: `${plural(tasks, 'task', 'tasks')}${needingAttention ? ` · ${needingAttention} ${needingAttention === 1 ? 'needs' : 'need'} attention` : ''}`,
         },
