@@ -1027,7 +1027,7 @@ export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowA
             }
             if (binding) {
                 const schema = flowBindingSchema(workflow, binding);
-                if (!schema) errors.push(`${label} must select a schema-validated producer field.`);
+                if (!schema) errors.push(`${label} needs an answer to check. Choose one, or add one to the step it looks at.`);
                 else {
                     const field = workflowSchemaAtPointer(schema, value.path);
                     if (!field) errors.push(`${label} references a field that is not declared in its producer's schema.`);

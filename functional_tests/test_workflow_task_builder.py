@@ -2,7 +2,7 @@
 # test_workflow_task_builder.py
 """
 Functional test for the workflow task builder.
-Version: 1.0.275
+Version: 1.0.284
 Implemented in: 1.0.275
 
 This test ensures that the definitions the task builder produces, and the saved workflows it only
@@ -51,6 +51,7 @@ def test_builder_logic_contracts():
 def test_every_definition_the_builder_produces_compiles(definitions):
     assert set(definitions) == {
         "untouched_structured", "untouched_chain", "inserted_task", "reordered", "first_removed", "decision_with_branch",
+        "plain_decision", "plain_choice",
     }
     for name, item in definitions.items():
         assert item["errors"] == [], name
@@ -94,6 +95,18 @@ def test_moving_a_step_is_the_only_layout_like_edit_that_changes_the_revision(de
     chain = definitions["untouched_chain"]["definition"]
     assert workflow_definition_revision(chain) == workflow_definition_revision(copy.deepcopy(chain))
     assert workflow_definition_revision(chain) != workflow_definition_revision(definitions["reordered"]["definition"])
+
+
+def test_a_checked_step_keeps_its_own_output(definitions):
+    """A decision's check step reads the step; the step and its readers compile exactly as before."""
+    plain = compile_workflow_flow(copy.deepcopy(definitions["plain_decision"]["definition"]))
+    tasks = {task["id"]: task for task in plain["tasks"]}
+    assert "output_contract" not in tasks["step-2"], "The checked step still returns its own text."
+    check = next(task for task in plain["tasks"] if (task.get("output_contract") or {}).get("kind") == "json")
+    assert check["inputs"][0]["source"] == {"kind": "node_output", "node_id": "step-2", "output": "authoritative", "scope": "current"}
+    decision = next(node for node in plain["flow"]["nodes"] if node["kind"] == "if")
+    assert decision["inputs"][0]["source"]["node_id"] == check["id"]
+    assert tasks["step-3"]["inputs"][0]["source"]["node_id"] == "step-2"
 
 
 def test_steps_read_the_one_before_them_after_an_edit(definitions):

@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.284)**
+
+#### User Interface Enhancements
+
+*   **Edit a Workflow's Steps Only in the Task Builder**
+    *   The **Tasks** card shows a workflow with one task as that task's fields. Any other workflow is shown as a drawing of its steps, and **Add task** or **Open task builder** opens the task builder.
+    *   **List authoring**, **Flow authoring** and **Enable structured control flow** are gone. Workflows made with them open in the builder as they are, and nothing is migrated.
+    *   A workflow with steps this editor doesn't support opens read-only with the reason. You can still look at its steps. A workflow running now, or one you can only view, works the same way.
+    *   A plain list of tasks can turn on detailed settings, such as what the workflow returns, from its **Finish** box.
+    *   **Jump to**, in Changes or in an Ask AI answer, opens the step it is about with the changed field ready. The side panel is back when you return to the workflow page. A removed step is listed under the drawing with **Restore**.
+    *   (Ref: `WorkflowEditorDialog.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_TASK_BUILDER.md`, `create-a-workflow.md`)
+
+*   **Set Up a Decision in Plain Words**
+    *   A decision or skip asks which step's result to look at, and when the answer is Yes. If that result has no answer to check, you ask a question about it, such as "Risky clauses found?", answered with yes or no, a number, or one of a list.
+    *   A short check step goes before the decision to answer it. The step it checks, and everything that reads it, is unchanged. The check is one more model call each time it runs.
+    *   Boxes read the same way, such as "Risky clauses found?". The full inputs and combined conditions stay under **Advanced**, and open by themselves for a decision that checks more than one thing.
+    *   (Ref: `workflowDecision.ts`, `WorkflowDecisionForm.tsx`, `workflowBuilder.ts`, `test_workflow_task_builder_logic.mjs`, `test_workflow_task_builder.py`)
+
 ### **(v1.0.283)**
 
 #### Bug Fixes
