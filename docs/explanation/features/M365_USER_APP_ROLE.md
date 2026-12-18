@@ -46,12 +46,16 @@ the Access & Roles page lists it with the other role requirements.
   reads Microsoft 365.
 - Every workflow run a person starts is checked against that person's own roles before
   anything is queued or run: Run now (durable or not, personal or group), resuming failed
-  items, durable decisions and resume, and a saved workflow started from chat orchestration.
-  The check,
+  items, durable decisions and resume, a saved workflow started from chat orchestration,
+  accepting a workflow hand-off, and the inbound MCP `execute_workflow` tool. The MCP tool
+  checks the app roles in the caller's delegated token (its `roles` claim), the same roles it
+  already checks for workflows; a token that carries no roles is refused for a workflow that
+  uses Microsoft 365 whenever the requirement is on. The check,
   `functions_m365_runtime.require_m365_workflow_admission()`, resolves the workflow's typed
   Microsoft 365 manifest (`workflow_m365_manifests`) only for a person the requirement leaves
   out, and refuses with `m365_role_required` when the workflow uses Microsoft 365 (403 from the
-  routes, a "not started" reason in chat). A workflow whose Microsoft 365
+  routes, a "not started" reason in chat, `handoff_m365_role_required` (403) for a hand-off, a
+  permission error from the MCP tool). A workflow whose Microsoft 365
   use can't be resolved is refused too. A workflow that doesn't use Microsoft 365 is not
   affected. The check sits at the start because a queued, durable or group run later executes
   without the person who started it.
@@ -88,8 +92,10 @@ the Access & Roles page lists it with the other role requirements.
 - `application/single_app/functions_m365_enterprise.py`: `m365_caller_has_access`,
   `M365AccessNotGranted`, the per-caller `get_m365_source_policy`
 - `application/single_app/functions_m365_runtime.py`: `require_m365_workflow_admission`
-- `application/single_app/route_backend_workflows.py` (`_m365_admission_refusal`) and
-  `functions_orchestration_workflow_runs.py`: the run starts that call it
+- `application/single_app/route_backend_workflows.py` (`_m365_admission_refusal`),
+  `functions_orchestration_workflow_runs.py`, `functions_orchestration_workflow_handoff_decisions.py`,
+  `functions_mcp_server_tools.py` and `application/v2_ui/src/lib/workflowHandoffs.ts`: the run
+  starts that call it
 - `application/single_app/functions_m365_connections.py`: the token gate in
   `get_m365_access_token`, ahead of the workflow branch
 - `application/single_app/functions_workflow_runner.py` (`_ensure_execution_context`) and
@@ -134,7 +140,13 @@ to everyone again, turn the requirement off; the role assignments can stay.
   - that the setting is registered, saved, shown and defined for the app registration
 - `functional_tests/test_admin_app_role_settings_consistency.py`: the admin copy, and the role
   in the app registration manifest.
-- `functional_tests/test_orchestration_workflow_run_adapter.py`: a chat-started run is refused
-  before anything is queued, with the caller's own roles.
+- `functional_tests/test_orchestration_workflow_run_adapter.py` and
+  `test_orchestration_workflow_handoff_routes.py`: a chat-started run and a hand-off accept are
+  refused before anything is queued, with the caller's own roles.
+- `functional_tests/test_m365_run_admission_entrypoints.py`: the MCP tool refuses a token
+  without the role or without roles before queueing or taking the run lock, admits a holder, a
+  workflow without Microsoft 365 and everyone while the requirement is off; and the storage
+  readers in the MCP tool and hand-off modules run against the installed Cosmos SDK's response
+  types, the owner-runtime evidence the Cosmos boundary inventory records for them.
 
 A user whose role changes keeps their current token until they sign in again.

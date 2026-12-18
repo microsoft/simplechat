@@ -84,13 +84,11 @@ class M365SourceNotEnabled(M365PolicyError, ValueError):
     It is also a ValueError so action save routes answer 400 with this message.
     """
 
-    def __init__(self, sources):
-        names = ", ".join(M365_SOURCE_LABELS.get(source, source) for source in sources)
-        super().__init__(
-            "m365_source_not_enabled",
-            f"Your administrator has not turned on Microsoft 365 {names}.",
-            sources=sorted(sources),
-        )
+    def __init__(self, sources, *, code="m365_source_not_enabled", message=None):
+        if message is None:
+            names = ", ".join(M365_SOURCE_LABELS.get(source, source) for source in sources)
+            message = f"Your administrator has not turned on Microsoft 365 {names}."
+        super().__init__(code, message, sources=sorted(sources))
 
 
 class M365AccessNotGranted(M365SourceNotEnabled):
@@ -101,11 +99,10 @@ class M365AccessNotGranted(M365SourceNotEnabled):
     """
 
     def __init__(self, sources=()):
-        M365PolicyError.__init__(
-            self,
-            "m365_role_required",
-            "Your administrator has not given you access to Microsoft 365.",
-            sources=sorted(sources),
+        super().__init__(
+            sources,
+            code="m365_role_required",
+            message="Your administrator has not given you access to Microsoft 365.",
         )
 
 
