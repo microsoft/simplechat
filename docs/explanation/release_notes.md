@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.284)**
+### **(v1.0.287)**
 
 #### Bug Fixes
 
@@ -10,6 +10,72 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Retrying a backup that had started failed with "Data Management job retry could not be queued." Only a backup canceled before it started could be retried.
     *   A failed, canceled or stale backup is queued again and continues from what it already saved: finished resources are kept and only the rest runs.
     *   (Ref: `functions_data_management.py`, `test_data_management_backup_retry.py`, `DATA_MANAGEMENT_BACKUP_RETRY_STATUS_FIX.md`)
+
+### **(v1.0.286)**
+
+#### Bug Fixes
+
+*   **Choose at Run Time Works in a Workflow That Is Not Durable**
+    *   A workflow run that is not durable failed a task set to **Choose at run time** as soon as it captured its documents or its decision. The capture now completes, a second call reuses it, and later changes to the task's inputs do not change what the run saved. Durable runs were not affected.
+    *   (Ref: `functions_workflow_runner.py`, `test_workflow_runner_choice_snapshot.py`, `test_workflow_goal_first_authoring.py`, `WORKFLOW_RUNTIME_CHOICE_SNAPSHOT_FIX.md`)
+
+### **(v1.0.285)**
+
+#### Bug Fixes
+
+*   **Workflows That Choose Their Action at Run Time Resume After a Wait**
+    *   A durable run failed when it resumed (after an approval, a Microsoft 365 sign-in, a recovery decision or a worker restart) and passed a completed task set to **Choose at run time**. It now resumes: the completed task is not run again, and its saved choice is used without asking the model again.
+    *   The saved choice is now checked against the task's prompt as it was first given, so the run is not paused with "The saved task inputs changed". Runs already waiting when you update resume the same way.
+    *   (Ref: `functions_workflow_runner.py`, `test_workflow_choose_task_resume.py`, `WORKFLOW_CHOOSE_TASK_RESUME_FIX.md`)
+
+### **(v1.0.284)**
+
+#### User Interface Enhancements
+
+*   **Edit a Workflow's Steps Only in the Task Builder**
+    *   The **Tasks** card shows a workflow with one task as that task's fields. Any other workflow is shown as a drawing of its steps, and **Add task** or **Open task builder** opens the task builder.
+    *   **List authoring**, **Flow authoring** and **Enable structured control flow** are gone. Workflows made with them open in the builder as they are, and nothing is migrated.
+    *   A workflow with steps this editor doesn't support opens read-only with the reason. You can still look at its steps. A workflow running now, or one you can only view, works the same way.
+    *   A plain list of tasks can turn on detailed settings, such as what the workflow returns, from its **Finish** box.
+    *   **Jump to**, in Changes or in an Ask AI answer, opens the step it is about with the changed field ready. The side panel is back when you return to the workflow page. A removed step is listed under the drawing with **Restore**.
+    *   (Ref: `WorkflowEditorDialog.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_TASK_BUILDER.md`, `create-a-workflow.md`)
+
+*   **Set Up a Decision in Plain Words**
+    *   A decision or skip asks which step's result to look at, and when the answer is Yes. If that result has no answer to check, you ask a question about it, such as "Risky clauses found?", answered with yes or no, a number, or one of a list.
+    *   A short check step goes before the decision to answer it. The step it checks, and everything that reads it, is unchanged. The check is one more model call each time it runs.
+    *   Boxes read the same way, such as "Risky clauses found?". The full inputs and combined conditions stay under **Advanced**, and open by themselves for a decision that checks more than one thing.
+    *   (Ref: `workflowDecision.ts`, `WorkflowDecisionForm.tsx`, `workflowBuilder.ts`, `test_workflow_task_builder_logic.mjs`, `test_workflow_task_builder.py`)
+
+### **(v1.0.283)**
+
+#### Bug Fixes
+
+*   **The Workflow Runtime No Longer Imports What a Run Executes**
+    *   The workflow runtime, plan replay, chat execution and output readiness modules imported each other, the workflow stores and the runner in a ring. Eighteen such links are gone.
+    *   Continuing a run in the background moved to `functions_workflow_runtime_worker`, above the runner. Three smaller pieces moved below the modules that share them.
+    *   Workflows run, resume, cancel and replay saved plans as before. The import layering guard's allow-list goes from 76 to 58 links.
+    *   (Ref: `functions_workflow_runtime.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_plan_replay_contract.py`, `import_layers.json`, `test_workflow_execution_layering.py`, `IMPORT_LAYERING_WORKFLOW_RUNTIME_FIX.md`)
+
+### **(v1.0.282)**
+
+#### Bug Fixes
+
+*   **Workflows That Loop Over Many Documents Finish Much Faster**
+    *   A workflow's own work grew with the square of the documents it looped over, because every saved record it read proved again where all the saved results came from. That is now proved once, when a step opens them, so the time grows in step with the number of documents.
+    *   A run over 100 documents took 477 seconds of the app's own work before this change and 23 seconds after, and makes 6 times fewer storage calls. A 200-document run now takes about a minute.
+    *   A workflow worker now hashes the definition it runs once, rather than for every step and item identity it derives.
+    *   Access is still checked before every read: a deleted run, a lost workspace or a changed result stops the next one.
+    *   The workflow answer check's log records now carry a hashed run id (`run_id_hash`) in place of the raw one.
+    *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_identity.py`, `functions_workflow_runtime.py`, `functions_workflow_runner.py`, `benchmark_workflow_record_authorization.py`, `test_workflow_record_authorization_cost.py`, `WORKFLOW_RECORD_AUTHORIZATION_COST_FIX.md`)
+
+### **(v1.0.281)**
+
+#### Bug Fixes
+
+*   **Group Workflows Can Be Deleted Again**
+    *   Deleting a group workflow always failed with "Unable to delete workflow right now." and left the workflow and its history in place. It now deletes the workflow, its runs, their run items and saved results, and logs the deletion, as it does for personal workflows.
+    *   A run that is still waiting, for example for an approval, is cancelled when its workflow is deleted and can't continue.
+    *   (Ref: `functions_group_workflows.py`, `test_workflow_delete_real_function.py`, `GROUP_WORKFLOW_DELETE_FIX.md`)
 
 ### **(v1.0.277)**
 

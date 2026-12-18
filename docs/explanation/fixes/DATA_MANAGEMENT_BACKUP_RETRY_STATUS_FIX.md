@@ -1,6 +1,6 @@
 # Data Management Backup Retry Fix
 
-**Fixed in version: 1.0.284**
+**Fixed in version: 1.0.287**
 
 ## Issue Description
 
@@ -28,7 +28,7 @@ added in 0.250.073.
 
 - `application/single_app/functions_data_management.py`: `BACKUP_RESOURCE_STATUS_PENDING`
   added to the existing import from `functions_data_management_backup_state`.
-- `application/single_app/config.py`: version 1.0.284.
+- `application/single_app/config.py`: version 1.0.287.
 - `functional_tests/test_data_management_backup_retry.py`: new.
 
 ### Code Change

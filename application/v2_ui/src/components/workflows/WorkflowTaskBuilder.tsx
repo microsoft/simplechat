@@ -33,7 +33,7 @@ import {
     type BuilderBox, type BuilderBoxText, type BuilderDirection, type BuilderLine, type BuilderPoint, type BuilderProblem,
     type BuilderStepKind,
 } from '../../lib/workflowBuilder';
-import type { WorkflowAuthoringFocus } from './WorkflowFlowAuthoring';
+import type { WorkflowAuthoringFocus } from './useWorkflowAuthoring';
 import './WorkflowTaskBuilder.css';
 
 const PALETTE_MIME = 'application/x-simplechat-workflow-step';
@@ -227,7 +227,7 @@ function EmptySlot({ id, data }: NodeProps<BuilderNode>) {
     return <>
         <Port id="in" type="target" position={side.into} still />
         <button type="button" disabled={disabled} className={clsx('wf-builder-slot nodrag nopan', hotId === id && 'is-hot')}
-            aria-label="Add the first step here" onClick={(event) => point && onAddAt(point, event.currentTarget)}>
+            data-region={point?.regionId} data-before="" aria-label="Add the first step here" onClick={(event) => point && onAddAt(point, event.currentTarget)}>
             <Plus size={14} aria-hidden="true" /> Drop a step here
         </button>
         <Port id="out" type="source" position={side.out} still />
@@ -297,7 +297,7 @@ function BuilderLineView({ id, data, markerEnd }: EdgeProps<BuilderEdge>) {
                 <div className="nodrag nopan pointer-events-auto absolute"
                     style={{ transform: `translate(-50%, -50%) translate(${at[0]}px, ${at[1]}px) scale(${Math.min(Math.max(1, 0.75 / zoom), 1.8)})`, zIndex: 2 }}>
                     {point && !disabled ? (
-                        <button type="button" className="wf-builder-insert" title="Add a step here" aria-label={`Add a step after ${after}`}
+                        <button type="button" className="wf-builder-insert" data-region={point.regionId} data-before={point.beforeId ?? ''} data-last-of={point.beforeId ? undefined : line.target} title="Add a step here" aria-label={`Add a step after ${after}`}
                             onClick={(event) => onAddAt(point, event.currentTarget)}><Plus size={14} /></button>
                     ) : null}
                     {line.label ? (
@@ -557,6 +557,9 @@ function Builder({
         // A step just added opens on its first field; anything else asked for is found on the canvas.
         if (!focusRequest) return undefined;
         const frame = requestAnimationFrame(() => {
+            // Someone already working in the settings keeps their place.
+            const active = document.activeElement;
+            if (active && active !== document.body && panelRef.current?.contains(active) && active.matches('input, textarea, select')) return;
             const field = focusRequest.fields ? panelRef.current?.querySelector<HTMLElement>(
                 'input:not(:disabled), textarea:not(:disabled), select:not(:disabled)') : null;
             const box = [...canvasRef.current?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []]
@@ -639,6 +642,12 @@ function Builder({
         window.addEventListener('keydown', capture, true);
         return () => window.removeEventListener('keydown', capture, true);
     }, []);
+    /** Close a step's settings, and carry on from its box. */
+    const closeSettings = () => {
+        const id = selected;
+        onSelect(null);
+        if (id) requestAnimationFrame(() => canvasRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus());
+    };
     const escape = () => {
         if (heldEscape.current) {
             heldEscape.current = false;
@@ -646,7 +655,7 @@ function Builder({
         }
         if (adding) setAdding(null);
         else if (askAi?.open) askAi.onClose();
-        else if (selected) onSelect(null);
+        else if (selected) closeSettings();
         else onClose();
     };
 
@@ -731,7 +740,7 @@ function Builder({
                 <div className="flex shrink-0 items-center gap-1">
                     {/* A task's own fields offer Ask AI for that task. */}
                     {step && step.node.kind !== 'task' && askAbout ? <GlassButton type="button" size="sm" variant="subtle" className="!text-accent" onClick={() => askAbout(selected)}><Sparkles size={14} aria-hidden="true" /> Ask AI</GlassButton> : null}
-                    <GlassButton type="button" size="icon" aria-label="Close settings" title="Close settings" onClick={() => onSelect(null)}><X size={16} /></GlassButton>
+                    <GlassButton type="button" size="icon" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X size={16} /></GlassButton>
                 </div>
             </header>
             <div className="@container min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
@@ -756,6 +765,13 @@ function Builder({
             <CanvasContext.Provider value={context}>
                 <div className="relative flex min-h-0 flex-1">
                     <div ref={canvasRef} className="wf-builder-flow relative min-h-0 min-w-0 flex-1" role="group" aria-label="Workflow steps"
+                        onKeyDownCapture={(event) => {
+                            // React Flow treats Escape on a box as "select it". Here Escape backs out instead.
+                            if (event.key !== 'Escape' || !(event.target as HTMLElement).closest('.react-flow__node')) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            escape();
+                        }}
                         onKeyDown={(event) => {
                             const target = event.target as HTMLElement;
                             if (['Delete', 'Backspace'].includes(event.key) && selected && target.closest('.react-flow__node')) {
@@ -825,6 +841,80 @@ function Builder({
             </CanvasContext.Provider>
         </Modal>
     );
+}
+
+/* ---------- the same drawing, on the workflow page ---------- */
+
+const still = () => undefined;
+
+function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
+    const flow = useReactFlow<BuilderNode, BuilderEdge>();
+    const ref = useRef<HTMLDivElement>(null);
+    const direction: BuilderDirection = 'lr';
+    const { layout, nodes, edges } = useMemo(() => {
+        const region = builderRegion(workflow);
+        if (!region) return { layout: null, nodes: [], edges: [] };
+        const steps = builderSteps(region);
+        const drawn = layoutWorkflowBuilder(region, direction);
+        return {
+            layout: drawn,
+            nodes: drawn.boxes.map((box): BuilderNode => {
+                const step = steps.get(box.id);
+                return {
+                    id: box.id, type: box.kind, position: { x: box.x, y: box.y }, width: box.width, height: box.height,
+                    measured: { width: box.width, height: box.height }, ...(box.parentId ? { parentId: box.parentId } : {}),
+                    data: { box, problems: 0, text: step ? builderBoxText(workflow, step.node, steps) : undefined },
+                };
+            }),
+            edges: drawn.lines.map((line): BuilderEdge => ({
+                id: line.id, type: 'line', source: line.source, target: line.target, sourceHandle: line.sourceHandle,
+                targetHandle: line.targetHandle, data: { line, after: '' }, markerEnd: marker(line), zIndex: line.frameId ? 1 : 0,
+            })),
+        };
+    }, [workflow]);
+    useEffect(() => {
+        const element = ref.current;
+        if (!element || !layout) return undefined;
+        const fit = () => {
+            const zoom = Math.max(MIN_ZOOM, Math.min(0.9, (element.clientWidth - 40) / layout.width, (element.clientHeight - 40) / layout.height));
+            void flow.setViewport({
+                x: Math.max(20, (element.clientWidth - layout.width * zoom) / 2), y: (element.clientHeight - layout.height * zoom) / 2, zoom,
+            });
+        };
+        const observer = new ResizeObserver(fit);
+        observer.observe(element);
+        const timer = window.setTimeout(fit, 40);
+        return () => {
+            observer.disconnect();
+            window.clearTimeout(timer);
+        };
+    }, [flow, layout]);
+    const context = useMemo<CanvasValue>(() => ({
+        direction, disabled: true, hotId: null, triggerLabel, canRemove: () => false, canShift: () => false,
+        onShift: still, onRemove: still, onAddAt: still,
+    }), [triggerLabel]);
+    if (!layout) return null;
+    return (
+        <CanvasContext.Provider value={context}>
+            <div ref={ref} className="wf-builder-flow relative h-64 overflow-hidden rounded-2xl border border-edge">
+                {/* A picture of the steps: they are named in the builder, which the button over it opens. */}
+                <div aria-hidden="true" ref={(element) => element?.setAttribute('inert', '')} className="h-full w-full">
+                    <ReactFlow<BuilderNode, BuilderEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+                        nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
+                        panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling={false} minZoom={MIN_ZOOM} maxZoom={1}>
+                        <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--edge-strong)" />
+                    </ReactFlow>
+                </div>
+                <button type="button" tabIndex={-1} aria-hidden="true" onClick={onOpen} title="Open task builder"
+                    className="absolute inset-0 cursor-pointer" />
+            </div>
+        </CanvasContext.Provider>
+    );
+}
+
+/** A workflow's steps as the task builder draws them, to look at. Clicking it opens the builder. */
+export function WorkflowTaskDrawing(props: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
+    return <ReactFlowProvider><Drawing {...props} /></ReactFlowProvider>;
 }
 
 export function WorkflowTaskBuilder(props: WorkflowTaskBuilderProps) {

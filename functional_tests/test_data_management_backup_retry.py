@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for retrying a Data Management backup from its checkpoints.
-Version: 1.0.284
-Implemented in: 1.0.284
+Version: 1.0.287
+Implemented in: 1.0.287
 
 This test ensures that retrying a failed or canceled backup through the real
 retry function saves pending, queued checkpoint state, keeps completed
@@ -120,7 +120,7 @@ def load_data_management_module(monkeypatch, job_container, module_name):
     """Load the real Data Management module over fake storage."""
     config_module = types.ModuleType("config")
     config_module.CLIENTS = {}
-    config_module.VERSION = "1.0.284"
+    config_module.VERSION = "1.0.287"
     config_module.cosmos_data_management_jobs_container = job_container
     config_module.cosmos_data_management_job_items_container = job_container
     config_module.cosmos_settings_container = job_container
@@ -283,7 +283,8 @@ def assert_worker_resumes_from_checkpoints(module, job_container):
     assert claimed_job is not None
     assert claimed_job["status"] == "running"
     assert claimed_job["backup_source_lock"]["lease_generation"] == 2
-    assert module._get_backup_source_lock_id(SOURCE_SCOPE) in job_container.documents
+    lock_id = module._get_backup_source_lock_id(SOURCE_SCOPE)
+    assert lock_id in job_container.documents
 
     resumed_state = module.initialize_backup_state(
         claimed_job.get("backup_state"),
@@ -299,9 +300,12 @@ def assert_worker_resumes_from_checkpoints(module, job_container):
     )
     assert resumed_state["status"] == "in_progress"
     assert resumed_state["resume_count"] == 1
-    assert len(resumed_state["attempt_history"]) == 2
-    assert module.is_backup_resource_completed(resumed_state, COMPLETED_RESOURCE)
-    assert not module.is_backup_resource_completed(resumed_state, FAILED_RESOURCE)
+    attempt_count = len(resumed_state["attempt_history"])
+    assert attempt_count == 2
+    completed_is_done = module.is_backup_resource_completed(resumed_state, COMPLETED_RESOURCE)
+    failed_is_done = module.is_backup_resource_completed(resumed_state, FAILED_RESOURCE)
+    assert completed_is_done
+    assert not failed_is_done
     resumed_resource = module.start_backup_resource(resumed_state, FAILED_RESOURCE, "export")
     assert resumed_resource["attempts"] == 2
 
@@ -457,7 +461,8 @@ def test_retry_route_queues_checkpointed_backup(monkeypatch):
     saved_job = job_container.documents[BACKUP_ID]
     assert_queued_job_cleared(saved_job)
     assert_checkpoint_state_requeued(saved_job["backup_state"])
-    assert len(admin_actions) == 1
+    admin_action_count = len(admin_actions)
+    assert admin_action_count == 1
     assert admin_actions[0][0][2] == "data_management_job_retry_queued"
 
 

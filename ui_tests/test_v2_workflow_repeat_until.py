@@ -45,20 +45,29 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     workflow_editor_path,
 )
 
+from ui_tests.fixtures.workflow_task_builder import (
+    add_first,
+    add_last,
+    drop_inputs,
+    save_workflow,
+    step_named,
+    step_of_kind,
+)
+
 
 pytestmark = pytest.mark.ui
 
 
 def repeat_block(page):
-    return page.get_by_role("region", name="Repeat until block", exact=True)
+    return step_of_kind(page, "repeat_until")
 
 
 def task_block(page, name):
-    return page.get_by_role("region", name=f"{name} block", exact=True)
+    return step_named(page, name)
 
 
 def details(block):
-    block.get_by_text("Runner, inputs, references and outputs", exact=True).click()
+    block.open()
 
 
 def open_repeat(ui, *, group=False, **kwargs):
@@ -77,20 +86,16 @@ def test_author_repeat_with_explicit_maximum_next_state_and_typed_condition(work
     create_workflow(page)
     page.get_by_label("Workflow name", exact=True).fill("Authored Repeat review")
     page.get_by_label("Model", exact=True).select_option(label="Workspace GPT \u00b7 aoai")
-    page.get_by_role("button", name="Enable structured control flow", exact=True).click()
-    page.get_by_role("button", name="Convert draft", exact=True).click()
     page.get_by_label("Task name", exact=True).fill("Seed review")
+    page.get_by_label("Instructions", exact=True).fill("Return ready false in the declared JSON schema.")
+    repeat = add_last(page, "Repeat until", convert=True)
     seed = task_block(page, "Seed review")
-    seed.get_by_label("Instructions", exact=True).fill("Return ready false in the declared JSON schema.")
     details(seed)
     seed.get_by_label("Output contract for Seed review", exact=True).select_option("json")
     seed.get_by_label("Decision field name", exact=True).fill("ready")
     seed.get_by_role("button", name="Add decision field", exact=True).click()
-    page.get_by_role("button", name="Add Repeat until to Main", exact=True).click()
-    repeat = repeat_block(page)
     maximum = repeat.get_by_label("Maximum rounds before manual continuation", exact=True)
     expect(maximum).to_have_value("")
-    expect(maximum).to_be_focused()
     expect(repeat.get_by_role("alert")).to_contain_text("Choose an explicit maximum")
     maximum.fill("2")
     repeat.get_by_role("button", name="Add state slot", exact=True).click()
@@ -100,9 +105,9 @@ def test_author_repeat_with_explicit_maximum_next_state_and_typed_condition(work
     repeat.get_by_label("State 1 initial producer", exact=True).select_option(label="Seed review")
     repeat.get_by_label("State 1 initial output", exact=True).select_option("json")
     repeat.get_by_role("button", name="State 1 use initial schema", exact=True).click()
-    repeat.get_by_role("button", name="Add task to Repeat body", exact=True).click()
-    repeat.get_by_label("Task name", exact=True).fill("Review again")
-    review = task_block(page, "Review again")
+    review = add_first(page)
+    drop_inputs(review)
+    review.get_by_label("Task name", exact=True).fill("Review again")
     review.get_by_label("Instructions", exact=True).fill("Review the current saved decision and produce the next ready Boolean.")
     details(review)
     review.get_by_role("button", name="Add review again inputs input", exact=True).click()
@@ -125,7 +130,7 @@ def test_author_repeat_with_explicit_maximum_next_state_and_typed_condition(work
     repeat.get_by_label("Repeat export 1 name", exact=True).fill("review")
     repeat.get_by_label("Repeat export 1 output", exact=True).select_option("next_review")
     ui.assert_no_overflow()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page, CREATE_WORKFLOW)).to_have_count(0)
     payload = ui.workflow_writes[-1].body
     node = payload["flow"]["nodes"][1]
@@ -143,8 +148,8 @@ def test_author_repeat_with_explicit_maximum_next_state_and_typed_condition(work
     assert node["until"] == {"op": "eq", "left": {"input": "review", "path": "/ready"}, "right": {"literal": True}}
     assert node["exports"] == [{"name": "review", "output": "next_review"}]
     edit_workflow(page, "Authored Repeat review")
-    expect(page.get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("2")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    expect(repeat_block(page).get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("2")
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"] == payload["flow"]
     assert not any(request.path.endswith("/run") for request in ui.writes)
@@ -186,7 +191,7 @@ def test_invalid_or_over_policy_maximum_is_not_clamped_or_saved(workflow_repeat_
     repeat = open_repeat(ui)
     repeat.get_by_label("Maximum rounds before manual continuation", exact=True).fill(maximum)
     expect(repeat.get_by_role("alert")).to_contain_text("administrator ceiling" if maximum == "26" else "whole number from 1 to 1,000")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_be_visible()
     assert not ui.workflow_writes
     assert ui.personal_workflows[REPEAT_WORKFLOW_ID] == original
@@ -482,7 +487,7 @@ def test_lifetime_round_1001_remains_distinct_and_uncommitted_after_state_is_not
     "summary_state", "state_array",
 ])
 def test_repeat_iteration_metadata_is_strict_and_never_loads_saved_values_on_failure(workflow_repeat_ui, malformed):
-    ui, page = workflow_repeat_ui, workflow_repeat_ui.page
+    ui = workflow_repeat_ui
     pages = ui.repeat_iteration_pages[runtime_key()]
     rows = pages[""]["items"]
     if malformed == "hybrid_path":
@@ -618,7 +623,7 @@ def test_revoked_repeat_state_refresh_clears_cached_metadata_and_content(workflo
 
 
 def test_repeat_final_named_records_use_existing_exact_reader(workflow_repeat_ui):
-    ui, page = workflow_repeat_ui, workflow_repeat_ui.page
+    ui = workflow_repeat_ui
     ui.complete_with_records_export()
     open_repeat_run(ui)
     rounds = open_rounds(ui)
@@ -646,7 +651,7 @@ def test_current_repeat_collection_can_be_selected_for_saved_record_reporting(wo
     revise.get_by_label("Revise draft inputs input 3 source", exact=True).select_option("repeat_state")
     revise.get_by_label("Revise draft inputs input 3 state", exact=True).select_option(kind)
     revise.get_by_label("Large saved inputs", exact=True).select_option("saved_record_report")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     saved = ui.workflow_writes[-1].body["tasks"][2]
     assert saved["input_processing"] == "saved_record_report"
@@ -679,13 +684,14 @@ def test_for_each_freezes_current_repeat_collection_with_typed_item_fields(workf
     })
     ui.personal_workflows[REPEAT_WORKFLOW_ID] = record
     open_repeat(ui)
-    loop = page.get_by_role("region", name="For each block", exact=True)
+    loop = step_of_kind(page, "for_each")
     loop.get_by_label("Saved collection output", exact=True).select_option(
         label=f"Current Repeat {REPEAT_ID} state {kind} ({kind.replace('_', ' ')})",
     )
-    expect(loop).to_contain_text("start of this Repeat round")
-    expect(loop.get_by_label("If / else condition left field", exact=True)).to_have_value("/value/finding")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    expect(loop.get_by_text("start of this Repeat round", exact=False).first).to_be_visible()
+    branch = step_of_kind(page, "if").open("Advanced: inputs and combined conditions")
+    expect(branch.get_by_label("If / else condition left field", exact=True)).to_have_value("/value/finding")
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     saved_loop = ui.workflow_writes[-1].body["flow"]["nodes"][-1]["body"]["nodes"][0]
     assert saved_loop["inputs"] == [state_binding("rows", kind, kind)]
@@ -710,12 +716,12 @@ def test_nested_repeat_initial_state_is_explicitly_named_outer_state(workflow_re
     ]
     ui.personal_workflows[REPEAT_WORKFLOW_ID] = record
     open_repeat(ui)
-    nested = repeat_block(page).last
+    nested = step_of_kind(page, "repeat_until", 1)
     expect(nested.get_by_label("State 1 initial source", exact=True)).to_have_value("repeat_state")
     expect(nested.get_by_label("State 1 initial Repeat", exact=True)).to_have_value(REPEAT_ID)
     expect(nested.get_by_label("State 1 initial state", exact=True)).to_have_value("draft")
     nested.get_by_label("Maximum rounds before manual continuation", exact=True).fill("3")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     inner["max_iterations"] = 3
     assert ui.workflow_writes[-1].body["flow"] == record["flow"]
@@ -735,7 +741,7 @@ def test_permission_loss_closes_open_repeat_confirmation_without_a_grant(workflo
 
 
 def test_repeat_body_attempt_inspection_keeps_round_and_retry_identity(workflow_repeat_ui):
-    ui, page = workflow_repeat_ui, workflow_repeat_ui.page
+    ui = workflow_repeat_ui
     open_repeat_run(ui)
     rounds = open_rounds(ui)
     rounds.get_by_role("button", name="Inspect round execution review-round-0", exact=True).click()
@@ -838,7 +844,7 @@ def test_repeat_state_contracts_cannot_coerce_or_silently_omit_atomic_next_slots
         node["body"]["outputs"][1]["required"] = False
     original = copy.deepcopy(record)
     open_repeat(ui)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="required, declared next body output" if invalid == "optional_next" else "exactly kind json")).to_be_visible()
     expect(workflow_editor(page)).to_be_visible()
     assert not ui.workflow_writes
@@ -851,7 +857,7 @@ def test_explicit_supported_batch_boundaries_save_exactly(workflow_repeat_ui, ma
     ui.repeat_ceiling = 1000
     repeat = open_repeat(ui)
     repeat.get_by_label("Maximum rounds before manual continuation", exact=True).fill(str(maximum))
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"]["nodes"][-1]["max_iterations"] == maximum
 
@@ -864,7 +870,7 @@ def test_partial_current_state_pass_through_requires_explicit_opt_in(workflow_re
     repeat.get_by_label("State 3 allow partial", exact=True).check()
     repeat.get_by_label("Repeat body outputs input 3 allow partial", exact=True).check()
     expect(repeat.get_by_text("Partial coverage and limitations stay attached", exact=False)).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     node = ui.workflow_writes[-1].body["flow"]["nodes"][-1]
     assert node["state"][2]["output_contract"]["allow_partial"] is True
@@ -942,12 +948,12 @@ def test_lowered_repeat_policy_preserves_schema_valid_authored_maximum(workflow_
     expect(page.get_by_role("alert").filter(has_text="cannot safely save")).to_have_count(0)
     expect(repeat.get_by_role("alert")).to_contain_text("administrator ceiling of 25 for new runs")
     expect(repeat.get_by_role("alert")).to_contain_text("authored value is preserved")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
-    expect(maximum).to_have_value("30")
+    save_workflow(page)
+    expect(repeat.get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("30")
     assert ui.personal_workflows[REPEAT_WORKFLOW_ID] == original
     assert not ui.workflow_writes
     maximum.fill("25")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"]["nodes"][-1]["max_iterations"] == 25
 
@@ -976,7 +982,7 @@ def test_state_rename_retains_dependent_bindings_and_reports_missing_slot(workfl
     revise = task_block(page, "Revise draft")
     details(revise)
     expect(revise.get_by_label("Revise draft inputs input 1 state", exact=True)).to_have_value("draft")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="named current state slot")).to_be_visible()
     assert not ui.workflow_writes
 
@@ -986,7 +992,7 @@ def test_stale_save_keeps_repeat_draft_and_exact_next_state(workflow_repeat_ui):
     repeat = open_repeat(ui)
     repeat.get_by_label("Maximum rounds before manual continuation", exact=True).fill("7")
     ui.mutate_revision(REPEAT_WORKFLOW_ID)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="draft has been retained")).to_be_visible()
     expect(repeat.get_by_label("Maximum rounds before manual continuation", exact=True)).to_have_value("7")
     expect(repeat.get_by_label("State 1 next body output", exact=True)).to_have_value("next_draft")

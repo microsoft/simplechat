@@ -1,7 +1,7 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 1.0.236
+Version: 1.0.282
 VectorizedQuery stubbed on its SDK module, not on config, from: 1.0.186
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.117
@@ -826,6 +826,15 @@ class LoopInputTests(unittest.TestCase):
         forged["source"]["storage_locator"] = {"path": "PRIVATE"}
         with self.assertRaises(WorkflowLoopInputError):
             reauthorize_workflow_loop_document(self.workflow, forged, actor_user_id="owner")
+
+    def test_a_document_held_after_it_was_selected_is_refused_on_recheck(self):
+        document = self.add_document("a")
+        self.mark_screened(document)
+        entry = self.resolve(self.selected("a"))[0]
+        reauthorize_workflow_loop_document(self.workflow, entry, actor_user_id="owner")
+        document["content_screening"]["state"] = "held"
+        with self.assertRaises(WorkflowLoopInputError):
+            reauthorize_workflow_loop_document(self.workflow, entry, actor_user_id="owner")
 
     def test_late_source_change_never_marks_a_staged_prefix_complete(self):
         self.add_document("a")
