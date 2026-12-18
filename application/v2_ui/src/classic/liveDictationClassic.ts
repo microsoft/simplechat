@@ -123,9 +123,13 @@ export async function startLiveDictation(
             },
             onLevel: (bars) => options.onLevel?.(bars),
             onError: (message) => options.onError?.(message),
-            onEnded: () => {
+            onEnded: (reason) => {
                 apply(dropProvisional(session));
                 release();
+                if (reason === 'unheard') {
+                    // The next attempt records and uploads (the engine marked live unavailable).
+                    options.onError?.('Live dictation could not connect. Try again to record instead.');
+                }
                 options.onEnded?.();
             },
         });

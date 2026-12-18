@@ -237,7 +237,22 @@ export function useDictation({ text, setText, textareaRef }: UseDictationOptions
                     }
                     : null));
             },
-            onEnded: () => finishRun(run),
+            onEnded: (reason) => {
+                const stream = streamRef.current;
+                if (reason === 'unheard' && current() && stream) {
+                    // Live recognition dropped before hearing anything; record and upload
+                    // on the same microphone instead.
+                    try {
+                        const upload = startUploadEngine(stream, handlers);
+                        engineRef.current = upload;
+                        setMode(upload.mode);
+                        return;
+                    } catch {
+                        // Fall through and end the run.
+                    }
+                }
+                finishRun(run);
+            },
         };
 
         let engine: DictationEngine | null = null;

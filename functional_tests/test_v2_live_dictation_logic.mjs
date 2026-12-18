@@ -37,6 +37,7 @@ const {
 } = await import('../application/v2_ui/src/lib/liveDictation.ts');
 const {
     fetchLiveSpeechSession,
+    markLiveDictationUnavailable,
     resetLiveSpeechSessionCache,
 } = await import('../application/v2_ui/src/lib/dictationEngines.ts');
 
@@ -202,6 +203,13 @@ async function testTokenFetchCachesAndFallsBack() {
     const offline = async () => { throw new TypeError('network'); };
     assert.equal(await fetchLiveSpeechSession(offline, () => clock), null);
     assert.equal((await fetchLiveSpeechSession(ok, () => clock)).region, 'eastus', 'a network failure is not remembered');
+
+    // A live connection that fails before hearing anything sends the next attempt to upload.
+    const before = calls;
+    markLiveDictationUnavailable(() => clock);
+    assert.equal(await fetchLiveSpeechSession(ok, () => clock + 1000), null);
+    assert.equal(calls, before, 'no token is requested while live dictation is marked unavailable');
+    assert.ok(await fetchLiveSpeechSession(ok, () => clock + 6 * 60 * 1000), 'live dictation is tried again later');
     console.log('✓ the token request is cached, refusals fall back, network failures retry');
 }
 

@@ -45,8 +45,11 @@ export interface DictationHandlers {
     onLevel: (bars: number[]) => void;
     /** A problem worth telling the user; `retry` re-sends the clip that failed, when there is one. */
     onError: (message: string, retry?: () => Promise<void>) => void;
-    /** The engine stopped on its own, for example the connection dropped. */
-    onEnded: () => void;
+    /**
+     * The engine stopped on its own. `unheard` means the live connection failed before any
+     * words arrived, so the caller can carry on with the upload engine on the same stream.
+     */
+    onEnded: (reason?: 'unheard') => void;
 }
 
 export interface DictationEngine {
@@ -68,6 +71,12 @@ export interface LiveSpeechSession {
 
 let cachedSession: { session: LiveSpeechSession; expiresAt: number } | null = null;
 let unavailableUntil = 0;
+
+/** Keep the browser on the upload path for a while, for example after a failed connection. */
+export function markLiveDictationUnavailable(now: () => number = Date.now): void {
+    cachedSession = null;
+    unavailableUntil = now() + LIVE_UNAVAILABLE_RETRY_MS;
+}
 
 /** Forget cached tokens and refusals; for tests and after settings change. */
 export function resetLiveSpeechSessionCache(): void {
@@ -203,6 +212,7 @@ export async function startLiveEngine(
 
     let finished = false;
     let started = false;
+    let heard = false;
     let refreshTimer = 0;
 
     const scheduleRefresh = (seconds: number) => {
@@ -232,6 +242,7 @@ export async function startLiveEngine(
 
     recognizer.recognizing = (_sender, event) => {
         if (!finished && event.result.text) {
+            heard = true;
             handlers.onInterim(event.result.text);
         }
     };
@@ -240,6 +251,7 @@ export async function startLiveEngine(
             return;
         }
         if (event.result.reason === sdk.ResultReason.RecognizedSpeech) {
+            heard = heard || Boolean(event.result.text);
             handlers.onFinal(event.result.text || '');
         } else if (event.result.reason === sdk.ResultReason.NoMatch) {
             handlers.onFinal('');
@@ -258,6 +270,13 @@ export async function startLiveEngine(
             }
             finished = true;
             release();
+            if (!heard) {
+                // The connection failed before any words arrived: nothing is lost by
+                // switching to recording, and the user keeps talking.
+                markLiveDictationUnavailable();
+                handlers.onEnded('unheard');
+                return;
+            }
             handlers.onError('Live dictation stopped. What you said so far is kept.');
             handlers.onEnded();
         }
