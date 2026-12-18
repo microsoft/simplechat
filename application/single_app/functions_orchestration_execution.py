@@ -2359,7 +2359,7 @@ class HarnessExecution:
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
             # A model limit that ended the turn: the administrator's message is part of the reply,
-            # as it is in chat (from 1.0.278). An attempt the server continues may still answer.
+            # as it is in chat (from 1.0.283). An attempt the server continues may still answer.
             limit_message = build_rate_limit_message(self.settings) if (
                 status == "failed" and disposition != TURN_SERVER_CONTINUES
                 and any(failure.get("code") in LIMIT_CODES for failure in failures)
@@ -2650,7 +2650,7 @@ class HarnessExecution:
             "replace_content": True, "blocked": blocked,
             # The saved record holds the run's outgoing actions as the close keeps them.
             **self._pending_action_payload(saved_record),
-            # For the page's token allowance display (from 1.0.278). When it resets is not kept
+            # For the page's token allowance display (from 1.0.283). When it resets is not kept
             # with a step's failure.
             **({"token_quota": {
                 "retry_after_seconds": None, "message": build_rate_limit_message(self.settings),

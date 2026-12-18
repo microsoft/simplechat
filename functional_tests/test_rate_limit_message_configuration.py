@@ -2,7 +2,7 @@
 # test_rate_limit_message_configuration.py
 """
 Functional test for the admin-configurable rate limiting (429) response message.
-Version: 1.0.278
+Version: 1.0.283
 Implemented in: 0.261.001
 
 This test ensures that a rate limited user always receives a usable message,
@@ -263,7 +263,7 @@ def test_chat_streaming_reports_exhausted_throttling():
             "Chat must classify throttling separately from other failures."
         assert "stream_rate_limited = is_rate_limit_error(error_msg, e)" in chat_source, \
             "The streaming failure path must classify the error."
-        # From 1.0.278 the flag comes with the limit's fields (rate_limited, and token_quota for a
+        # From 1.0.283 the flag comes with the limit's fields (rate_limited, and token_quota for a
         # used-up quota).
         assert "**(rate_limit_fields(e) if stream_rate_limited else {})," in chat_source, \
             "The stream error event must flag rate limiting for the client."

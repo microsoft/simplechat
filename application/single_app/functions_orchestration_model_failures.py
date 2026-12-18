@@ -173,7 +173,7 @@ def provider_wait_failure(error):
 
 
 def model_limit_failure(error):
-    """The limit that ended a piece of work, read from the error it ended with, or None (from 1.0.278).
+    """The limit that ended a piece of work, read from the error it ended with, or None (from 1.0.283).
 
     A used-up token quota a gateway marked, or a model's request limit, on the error or on any
     error it was raised from. Only a model's own error counts as a request limit: a 429 from
@@ -204,7 +204,7 @@ def model_limit_failure(error):
 
 
 def model_limit_stop(error, settings, stopped):
-    """The message and fields for work a model limit stopped, or None (from 1.0.278).
+    """The message and fields for work a model limit stopped, or None (from 1.0.283).
 
     ``stopped`` begins the sentence, such as "Your request was not planned". The planner keeps
     the model's error as the cause of its own, so the limit is read from that and not from any

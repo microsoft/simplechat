@@ -2,8 +2,8 @@
 # test_workflow_token_quota_message.py
 """
 Functional test for what a workflow run says when a model limit stops it.
-Version: 1.0.278
-Implemented in: 1.0.278
+Version: 1.0.283
+Implemented in: 1.0.283
 
 This test ensures that a run stopped by a used-up token quota keeps its own reason, shows the
 administrator's rate limit message with the task it stopped at and the results it saved, is not

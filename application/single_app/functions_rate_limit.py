@@ -20,7 +20,7 @@ RATE_LIMIT_MESSAGE_DEFAULT = (
 )
 RATE_LIMIT_MESSAGE_MAX_LENGTH = 3000
 
-# The limits that can stop a piece of work, by the typed failure's code (from 1.0.278).
+# The limits that can stop a piece of work, by the typed failure's code (from 1.0.283).
 TOKEN_QUOTA_CODE = 'provider_quota_exceeded'
 REQUEST_LIMIT_CODE = 'provider_rate_limited'
 _LIMIT_REASONS = {

@@ -205,7 +205,7 @@ def _workflow_policy_failure(error):
     return None
 
 
-# What a task says when a limit stopped its model request (from 1.0.278).
+# What a task says when a limit stopped its model request (from 1.0.283).
 _LIMIT_MESSAGES = {
     "provider_quota_exceeded": "The token quota for the model this task uses is used up for now.",
     "provider_rate_limited": "The model this task uses is over its request limit for the moment.",
@@ -213,7 +213,7 @@ _LIMIT_MESSAGES = {
 
 
 def _workflow_limit_failure(error):
-    """The typed facts of a model limit that ended a task, or {} (from 1.0.278).
+    """The typed facts of a model limit that ended a task, or {} (from 1.0.283).
 
     Before, a used-up token quota was recorded as any refused request. It repeats until the quota
     resets, so the runner does not try it again at once, but it is not terminal: a run resumed
@@ -295,7 +295,7 @@ MAX_NAMED_TASKS = 5
 
 def workflow_run_error_text(error, settings, *, resumable=False):
     """What a failed run says of its end. For a model limit, the administrator's message and where
-    the run stopped (from 1.0.278).
+    the run stopped (from 1.0.283).
 
     Plain text, because the run page, the workflow list and alerts show it as it is. ``resumable``
     is for a durable run, which keeps its finished tasks' results.

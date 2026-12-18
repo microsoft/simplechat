@@ -2,8 +2,8 @@
 # test_document_analysis_token_quota.py
 """
 Functional test for document analysis that meets a used-up token quota.
-Version: 1.0.278
-Implemented in: 1.0.278
+Version: 1.0.283
+Implemented in: 1.0.283
 
 This test ensures that a window refused because the token quota is used up is not tried again,
 that the windows after it are not sent, and that an analysis with no window done raises the
