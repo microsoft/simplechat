@@ -46,6 +46,9 @@ useDictation (React) / liveDictationClassic (Flask pages)
   - *Live*: Speech SDK continuous recognition in dictation mode over `AudioConfig.fromStreamInput`,
     so the meter and recognizer share one microphone prompt. The token is renewed before it
     expires. Stop asks the service to finish the utterance in flight and waits up to 2.5 s.
+    If the connection drops before any words arrive, the hook carries on with the upload engine
+    on the same microphone stream, and the next few minutes of attempts go straight to upload.
+    A drop after words arrived keeps them and ends the session with a short message.
   - *Upload*: the previous behavior, moved out of `VoiceInput.tsx` unchanged: 16 kHz WAV segments
     cut at natural pauses, transcribed in order, with Retry for a failed clip.
 - **Hook** (`application/v2_ui/src/lib/useDictation.ts`). Owns the session, the engine, the
