@@ -14,6 +14,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The workflow answer check's log records now carry a hashed run id (`run_id_hash`) in place of the raw one.
     *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_identity.py`, `functions_workflow_runtime.py`, `functions_workflow_runner.py`, `benchmark_workflow_record_authorization.py`, `test_workflow_record_authorization_cost.py`, `WORKFLOW_RECORD_AUTHORIZATION_COST_FIX.md`)
 
+### **(v1.0.281)**
+
+#### Bug Fixes
+
+*   **Group Workflows Can Be Deleted Again**
+    *   Deleting a group workflow always failed with "Unable to delete workflow right now." and left the workflow and its history in place. It now deletes the workflow, its runs, their run items and saved results, and logs the deletion, as it does for personal workflows.
+    *   A run that is still waiting, for example for an approval, is cancelled when its workflow is deleted and can't continue.
+    *   (Ref: `functions_group_workflows.py`, `test_workflow_delete_real_function.py`, `GROUP_WORKFLOW_DELETE_FIX.md`)
+
 ### **(v1.0.277)**
 
 #### New Features
