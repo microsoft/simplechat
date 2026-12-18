@@ -19,6 +19,9 @@ _ITEM_ID = re.compile(r"[a-f0-9]{64}\Z")
 
 # The definition one worker runs, with its revision computed once (from 1.0.280).
 _worker_definition = ContextVar("workflow_worker_definition", default=None)
+# A field the definition does not hold: the revision hashes only the fields present, so a missing
+# field and a field holding None are different definitions.
+_ABSENT = object()
 
 
 @contextmanager
@@ -33,8 +36,9 @@ def workflow_definition_scope(workflow):
     extended, and a field changed in place since the scope opened (an item appended, a key set)
     are hashed as before. Comparing contents costs a small part of hashing them.
     """
-    fields = {name: workflow.get(name) for name in WORKFLOW_DEFINITION_FIELDS}
-    token = _worker_definition.set((fields, deepcopy(fields), workflow_definition_revision(workflow)))
+    fields = {name: workflow.get(name, _ABSENT) for name in WORKFLOW_DEFINITION_FIELDS}
+    contents = {name: deepcopy(value) for name, value in fields.items() if value is not _ABSENT}
+    token = _worker_definition.set((fields, contents, workflow_definition_revision(workflow)))
     try:
         yield
     finally:
@@ -45,8 +49,8 @@ def _definition_revision(workflow):
     scope = _worker_definition.get()
     if scope is not None:
         objects, contents, revision = scope
-        if all(workflow.get(name) is objects[name] for name in WORKFLOW_DEFINITION_FIELDS) and all(
-            objects[name] == contents[name] for name in WORKFLOW_DEFINITION_FIELDS
+        if all(workflow.get(name, _ABSENT) is objects[name] for name in WORKFLOW_DEFINITION_FIELDS) and all(
+            objects[name] == value for name, value in contents.items()
         ):
             return revision
     return workflow_definition_revision(workflow)

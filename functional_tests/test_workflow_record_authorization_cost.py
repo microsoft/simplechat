@@ -475,6 +475,18 @@ def test_a_field_changed_in_place_during_the_run_is_hashed_again(monkeypatch, ch
     assert after_snapshot != before
 
 
+def test_a_copy_without_a_field_the_worker_holds_as_none_is_hashed_as_before(monkeypatch):
+    workflow, _, _, _ = finished_loop(monkeypatch, 3)
+    workflow["alert_rules"] = None
+    without = {name: value for name, value in workflow.items() if name != "alert_rules"}
+    expected = node_identities(without, 3)
+    with identities.workflow_definition_scope(workflow):
+        derived = node_identities(without, 3)
+        own = node_identities(workflow, 3)
+    assert derived == expected
+    assert derived != own
+
+
 def test_the_memo_ends_with_its_worker(monkeypatch):
     workflow, _, _, _ = finished_loop(monkeypatch, 3)
     with identities.workflow_definition_scope(workflow):
