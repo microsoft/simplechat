@@ -124,7 +124,7 @@ When a quota runs out, APIM returns HTTP 403, the same status as a denied permis
 </on-error>
 ```
 
-Keep the header name and value exactly as shown. SimpleChat then shows your rate limit message and does not retry the request. You can skip this step if you set only a tokens-per-minute rate.
+Keep the header name and value exactly as shown. SimpleChat then shows your rate limit message and does not retry the request. If APIM sends a `Retry-After` header with the 403, SimpleChat also tells the user when to try again. You can skip this step if you set only a tokens-per-minute rate.
 
 ### Decide what happens without a header
 
@@ -155,7 +155,8 @@ APIM trusts whatever value arrives in the header. Anyone else with the subscript
 5. Sign in as a second user and send a message. It should succeed, which shows that each user has their own counter.
 6. Run a workflow that uses the same connection and check whether its requests carry the header.
 7. Set a low `token-quota`, use it up, and confirm that chat shows your rate limit message.
-8. Restore your real limits.
+8. With the quota still used up, start an orchestrated request and a workflow that uses the same connection. Confirm that each one names the quota and shows your message.
+9. Restore your real limits.
 
 ## What users see
 
@@ -164,6 +165,18 @@ APIM trusts whatever value arrives in the header. Anyone else with the subscript
 | Tokens per minute | 429 | SimpleChat retries. If the limit still applies, chat shows your rate limit message. |
 | Quota | 403 with `x-simplechat-limit: token-quota` | Chat shows your rate limit message without retrying. |
 | Quota, without the `<on-error>` policy | 403 | The user sees an error instead of your rate limit message. |
+
+The same limits stop other work too. Each place shows your message and says what stopped:
+
+| Where | What the user sees |
+| --- | --- |
+| Planning an orchestrated request | Your message, then "Your request was not planned because the token quota is used up." Editing a plan keeps the previous plan. |
+| An orchestrated run | The reply shows your message and names the step that met the limit. |
+| A workflow | The run shows your message, the task it stopped at, and the results it already saved. A run that can be resumed says so: resume it after the quota resets. It is not tried again sooner. |
+| A workflow that posts back to chat | The chat note says the run stopped because the token quota is used up, followed by your message. |
+| The **Context** tab of a chat (new interface) | A **Token allowance** section says that the quota is used up and shows your message, and the context ring gets a red dot. It says when to try again if APIM sent `Retry-After`. It clears after the next reply that works on that connection. |
+
+The classic interface shows the messages but has no Token allowance section. SimpleChat does not yet show how many tokens are left.
 
 Write the message under **Admin Settings > Security > [Rate Limiting]({{ '/admin/security/#rate-limiting' | relative_url }})**. The same message covers both limits, so say that a user may need to wait a minute or until the quota resets, and who to contact for more capacity.
 

@@ -94,6 +94,7 @@ ALLOWED_PROJECTION_PATHS = {
     "workflow_id",
     "workflow_name",
     "status",
+    "error_code",
     "started_at",
     "completed_at",
     "progress",
@@ -539,6 +540,23 @@ def test_failed_unknown_gate_reason_maps_to_generic_failure_sentence():
     expected_error = f"{failure_reason_text('failed')[:1].upper()}{failure_reason_text('failed')[1:]}."
     require(row["error_code"] == "failed", f"unknown gate reason should fall back to failed: {row}")
     require(row["error"] == expected_error, f"generic failure sentence mismatch: {row}")
+
+
+@pytest.mark.parametrize("stored_code,expected", [
+    ("provider_quota_exceeded", "provider_quota_exceeded"),
+    ("provider_rate_limited", "provider_rate_limited"),
+    ("provider_failure", "failed"),
+])
+def test_a_failed_run_names_a_token_quota_or_request_limit(stored_code, expected):
+    runtime = {"version": 6, "state": "failed", "can_resume": False}
+    row, _harness = row_for(run_doc(
+        RUN_ID, state="failed", runtime=runtime, completed_at=NOW, error_code=stored_code,
+        last_run_error="PRIVATE run error text",
+    ))
+    text = failure_reason_text(expected)
+    require(row["error_code"] == expected, f"limit code not projected: {row}")
+    require(row["error"] == f"{text[:1].upper()}{text[1:]}.", f"limit sentence mismatch: {row}")
+    require("PRIVATE" not in json.dumps(row), f"run error text leaked: {row}")
 
 
 def test_live_reads_are_capped_fallback_safe_and_use_editor_workflow():
