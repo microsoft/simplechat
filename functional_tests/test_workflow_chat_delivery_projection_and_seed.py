@@ -472,6 +472,8 @@ def test_chat_delivery_seed_gates_fields_and_logs_warning(monkeypatch):
     settings_module = ModuleType("functions_settings")
     settings_module.is_chat_workflow_results_enabled_for_user = lambda settings, user_roles=None: True
     monkeypatch.setitem(sys.modules, "functions_settings", settings_module)
+    # The M365User run check (1.0.294) admits this caller; it is tested in test_m365_user_app_role.py.
+    monkeypatch.setattr(wr, "_require_m365_admission", lambda workflow, user_roles, settings: None)
     logs = []
     monkeypatch.setattr(wr, "_log", lambda *args, **kwargs: logs.append((args, kwargs)))
     context = SimpleNamespace(
@@ -556,6 +558,8 @@ def test_start_sets_chat_delivery_sidecar_only_when_seed_applies(monkeypatch):
     settings_module.is_user_workflows_enabled_for_user = lambda settings, user_roles=None: True
     settings_module.is_chat_workflow_results_enabled_for_user = lambda settings, user_roles=None: True
     monkeypatch.setitem(sys.modules, "functions_settings", settings_module)
+    # The M365User run check (1.0.294) admits this caller; it is tested in test_m365_user_app_role.py.
+    monkeypatch.setattr(wr, "_require_m365_admission", lambda workflow, user_roles, settings: None)
     monkeypatch.setattr(wr, "_read_conversation", lambda conversation_id: {"id": conversation_id, "user_id": USER})
     monkeypatch.setattr(wr, "refresh_workflow_planning_privacy", lambda planning, conversation, user_id: planning)
     monkeypatch.setattr(wr, "_read_workflow", lambda user_id, workflow_id: workflow(id=workflow_id, active_run_id=""))
@@ -626,6 +630,8 @@ def _workflow_start_harness(monkeypatch):
     settings_module.is_user_workflows_enabled_for_user = lambda settings, user_roles=None: True
     settings_module.is_chat_workflow_results_enabled_for_user = lambda settings, user_roles=None: True
     monkeypatch.setitem(sys.modules, "functions_settings", settings_module)
+    # The M365User run check (1.0.294) admits this caller; it is tested in test_m365_user_app_role.py.
+    monkeypatch.setattr(wr, "_require_m365_admission", lambda workflow, user_roles, settings: None)
     monkeypatch.setattr(wr, "_read_conversation", lambda conversation_id: {"id": conversation_id, "user_id": USER})
     monkeypatch.setattr(wr, "refresh_workflow_planning_privacy", lambda planning, conversation, user_id: planning)
     monkeypatch.setattr(wr, "_read_workflow", lambda user_id, workflow_id: workflow(id=workflow_id, active_run_id=""))
