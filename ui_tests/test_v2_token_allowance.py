@@ -1,8 +1,8 @@
 # test_v2_token_allowance.py
 """
 Browser coverage for a used-up token quota in the new interface.
-Version: 1.0.283
-Implemented in: 1.0.283
+Version: 1.0.291
+Implemented in: 1.0.291
 
 Runs the real message list, composer, conversation drawer and stores with production CSS. Only
 HTTP and streaming responses are replaced. A chat reply refused because the token quota is used up

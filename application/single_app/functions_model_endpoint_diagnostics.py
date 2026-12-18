@@ -37,7 +37,7 @@ MAX_RETRY_AFTER_SECONDS = 300
 GATEWAY_LIMIT_HEADER = "x-simplechat-limit"
 GATEWAY_TOKEN_QUOTA = "token-quota"
 # The longest Retry-After kept for a used-up token quota: the longest quota period is a year. It is
-# only told to the person, never waited (from 1.0.283).
+# only told to the person, never waited (from 1.0.291).
 MAX_TOKEN_QUOTA_RETRY_SECONDS = 366 * 24 * 60 * 60
 
 
@@ -110,7 +110,7 @@ def token_quota_exceeded_of(error):
 
 
 def token_quota_retry_seconds_of(error):
-    """When a used-up token quota resets, in whole seconds from now, or None (from 1.0.283).
+    """When a used-up token quota resets, in whole seconds from now, or None (from 1.0.291).
 
     The Retry-After of the gateway's marked 403. Unlike ``retry_after_seconds_of`` it may be days:
     nothing waits for it, it only says when trying again can work.
@@ -130,7 +130,7 @@ def token_quota_retry_seconds_of(error):
 
 
 def rate_limit_fields(error, code=None):
-    """What an error event says of a limit, for the page's own display (from 1.0.283).
+    """What an error event says of a limit, for the page's own display (from 1.0.291).
 
     ``rate_limited`` as before; ``token_quota`` only for a used-up quota, with when it resets if
     the gateway said.
@@ -203,7 +203,7 @@ class SanitizedModelEndpointError(RuntimeError):
         super().__init__(public_message)
         # Whether the gateway marked its 403 as a used-up token quota (from 1.0.277).
         self.token_quota_exceeded = token_quota_exceeded is True
-        # When that quota resets, in whole seconds, or None (from 1.0.283).
+        # When that quota resets, in whole seconds, or None (from 1.0.291).
         self.token_quota_retry_seconds = (
             token_quota_retry_seconds if self.token_quota_exceeded and type(token_quota_retry_seconds) is int
             and 0 < token_quota_retry_seconds <= MAX_TOKEN_QUOTA_RETRY_SECONDS else None

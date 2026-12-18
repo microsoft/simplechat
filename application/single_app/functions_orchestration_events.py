@@ -356,7 +356,7 @@ def build_error_event(message, conversation_id=None, *, code=None, stage=None, r
             raise ValueError('Invalid orchestration planning attempt.')
         payload['error_attempt'] = attempt
     if limit:
-        # A model limit stopped planning: which one, for the page's own display (from 1.0.283).
+        # A model limit stopped planning: which one, for the page's own display (from 1.0.291).
         payload.update(limit)
     return serialize_sse(payload)
 

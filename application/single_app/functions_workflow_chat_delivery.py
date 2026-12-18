@@ -873,7 +873,7 @@ _FAILURE_REASONS = {
     'repeat_iteration_limit': 'it reached its repeat limit',
     'm365_authorization': 'Microsoft 365 access needs to be reconnected',
     'authorization': 'your workflow access must be restored',
-    # A model limit that ended the run (from 1.0.283).
+    # A model limit that ended the run (from 1.0.291).
     'provider_quota_exceeded': 'the token quota is used up',
     'provider_rate_limited': 'the request limit was reached',
 }

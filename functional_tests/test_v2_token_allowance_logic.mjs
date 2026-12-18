@@ -1,6 +1,6 @@
 // test_v2_token_allowance_logic.mjs
-// Version: 1.0.283
-// Implemented in: 1.0.283
+// Version: 1.0.291
+// Implemented in: 1.0.291
 // Executes the real V2 helpers behind the Context tab's Token allowance section. A used-up quota
 // is read only from the server's typed fields, never from the message; it is kept per model
 // connection, ends at its reset time, and is cleared by the next successful reply on the same

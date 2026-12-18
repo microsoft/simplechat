@@ -337,6 +337,7 @@ from functions_settings import (
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_model_routing import answer_selection, validate_auto_bindings
 from functions_prompt_metadata import build_prompt_selection_metadata
+from functions_workflow_definitions import WorkflowPublicValidationError
 from swagger_wrapper import get_auth_security, swagger_route
 
 # SSE responses must not be buffered by an intermediary, or progress arrives all at once at
@@ -7197,7 +7198,7 @@ def register_route_backend_orchestration(bp):
         except (replay.PlanReplayRefused, replay.PlanReplaySaveError) as exc:
             body, code = replay.plan_replay_error_response(exc.code, exc.public_message, exc.refusals)
             return jsonify(body), code
-        except replay.WorkflowPublicValidationError as exc:
+        except WorkflowPublicValidationError as exc:
             # A reviewed, data-free settings error, such as a schedule below the shared minimum.
             return jsonify({'error': exc.public_message, 'code': exc.code}), 422
         except ValueError as exc:

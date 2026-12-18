@@ -171,10 +171,10 @@ treat such fields as credentials. File names are the only user content stored, a
 | `application/v2_ui/src/components/chat/ContextUsage.tsx` | Composer ring, header button, Context tab |
 | `application/v2_ui/src/components/chat/ConversationDrawer.tsx` | Adds the Context tab |
 | `application/v2_ui/src/pages/ChatPage.tsx` | Adds the header button |
-| `application/v2_ui/src/lib/tokenAllowance.ts` | Reads a used-up token quota from an event (from 1.0.283) |
-| `application/v2_ui/src/stores/tokenAllowanceStore.ts` | Keeps it for each model connection (from 1.0.283) |
+| `application/v2_ui/src/lib/tokenAllowance.ts` | Reads a used-up token quota from an event (from 1.0.291) |
+| `application/v2_ui/src/stores/tokenAllowanceStore.ts` | Keeps it for each model connection (from 1.0.291) |
 
-### Token allowance (from 1.0.283)
+### Token allowance (from 1.0.291)
 
 When a gateway refuses a request because the user's token quota is used up, the Context tab adds
 a **Token allowance** section with the administrator's rate limit message and, when the gateway

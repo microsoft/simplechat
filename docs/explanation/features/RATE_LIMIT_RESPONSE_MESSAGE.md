@@ -36,8 +36,8 @@ Both keys are non-sensitive and pass through `sanitize_settings_for_user()` unch
 | `normalize_rate_limit_message(value)` | Normalizes line endings, trims, bounds to 3000 characters, and substitutes the default when blank. |
 | `build_rate_limit_message(settings)` | Returns the message to display, honoring the toggle. |
 | `build_rate_limit_error_payload(settings, **extra)` | Returns the JSON body, including `rate_limited: true`. |
-| `build_limit_stop_message(settings, code, stopped, *, extra='', markdown=True)` | From 1.0.283. The message, then a sentence on what stopped and which limit stopped it. `markdown=False` gives one plain line for a workflow run. |
-| `plain_limit_text(message)` | From 1.0.283. A Markdown message as one plain line; a link keeps its address. |
+| `build_limit_stop_message(settings, code, stopped, *, extra='', markdown=True)` | From 1.0.291. The message, then a sentence on what stopped and which limit stopped it. `markdown=False` gives one plain line for a workflow run. |
+| `plain_limit_text(message)` | From 1.0.291. A Markdown message as one plain line; a link keeps its address. |
 
 `functions_settings.get_rate_limit_message(settings=None)` wraps the resolver and looks settings up when a caller does not already hold them.
 
@@ -68,7 +68,7 @@ The global handler returns JSON when the request path starts with `/api/` or `/e
 
 The accompanying toast uses `toPlainTextSummary()` to strip Markdown syntax down to a short single-line summary, because raw Markdown in a toast is unreadable.
 
-### Limits that stop other work (from 1.0.283)
+### Limits that stop other work (from 1.0.291)
 
 A used-up token quota (`provider_quota_exceeded`) and a request limit (`provider_rate_limited`) are read from the typed error a piece of work ended with, never from its text. `model_limit_failure` in `functions_orchestration_model_failures.py` follows the error's causes, so it finds the model's error under the planner's or a workflow task's own. Only a model's error counts as a request limit: a 429 from the database is not one.
 

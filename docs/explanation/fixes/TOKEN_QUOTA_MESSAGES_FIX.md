@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** Planning, orchestrated runs and workflows say when a token quota or request limit stopped them
-- **Fixed/Implemented in version:** **1.0.283**, tracked in `application/single_app/config.py`
+- **Fixed/Implemented in version:** **1.0.291**, tracked in `application/single_app/config.py`
 - **Issue:**
   - From 1.0.277 chat showed the administrator's rate limit message when an API Management (APIM) token quota was used up. Planning, an orchestrated run and a workflow still ended with a general error, so the user could not tell that a limit had stopped them.
   - A workflow task that met the quota was tried again at once, and its failure was saved as terminal, so resuming the run after the quota reset failed again without a request.

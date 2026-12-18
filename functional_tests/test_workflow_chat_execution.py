@@ -544,7 +544,7 @@ def test_workflow_renderer_continuation_reuses_prepared_content_and_child(harnes
     assert background["counts"]["outputs_processed"] == 0
     assert harness.blobs.file_uploads == 0 and len(harness.model_calls) == 2
     if cancel:
-        from functions_workflow_chat_execution import cancel_workflow_chat_executions
+        from functions_workflow_chat_cancellation import cancel_workflow_chat_executions
 
         original_query = harness.runs.query_items
 

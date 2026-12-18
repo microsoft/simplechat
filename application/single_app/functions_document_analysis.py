@@ -40,7 +40,7 @@ from functions_orchestration_execution_policy import generated_file_publication_
 from functions_orchestration_model_failures import model_limit_failure
 from functions_rate_limit import TOKEN_QUOTA_CODE
 
-# What a window that was not analyzed because the token quota is used up says (from 1.0.283).
+# What a window that was not analyzed because the token quota is used up says (from 1.0.291).
 QUOTA_WINDOW_ERROR = 'The token quota is used up, so this document window was not analyzed.'
 from search_scope_utils import normalize_search_id_list, normalize_search_scope
 from functions_workflow_result_store import AnalysisWorkUnitConflictError
@@ -1545,7 +1545,7 @@ def run_document_analysis(
     raw_analysis_items = []
     source_citations = {}
     failed_range_labels = []
-    # The model error of a window that met a used-up token quota (from 1.0.283).
+    # The model error of a window that met a used-up token quota (from 1.0.291).
     quota_error = None
     analysis_sources = []
     analysis_work_units = []

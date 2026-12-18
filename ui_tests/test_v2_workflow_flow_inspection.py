@@ -53,6 +53,8 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
 from functions_workflow_definitions import workflow_definition_revision
 from functions_workflow_identity import workflow_execution_id
 
+from ui_tests.fixtures import workflow_task_builder as steps  # noqa: E402
+
 
 pytestmark = pytest.mark.ui
 
@@ -91,29 +93,8 @@ def open_editor(ui, workflow_id=FLOW_WORKFLOW_ID, **options):
     ui.open(workflow_editor_path(workflow_id), **options)
     editor = workflow_editor(ui.page)
     expect(editor).to_be_visible()
-    surface = editor.get_by_role("group", name="Workflow authoring surface", exact=True)
-    expect(surface.get_by_role("button", name="List authoring", exact=True)).to_have_attribute("aria-pressed", "true")
-    expect(surface.get_by_role("button", name="Flow authoring", exact=True)).to_be_visible()
-    assert not ui.preview_requests, "Flow preview must remain opt-in for existing List users."
+    expect(editor.get_by_role("button", name="Open task builder", exact=True)).to_be_visible()
     return editor
-
-
-def show_preview(editor):
-    editor.get_by_role("button", name="Flow authoring", exact=True).click()
-    view = editor.get_by_role("region", name="Workflow Flow authoring", exact=True)
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Compiler-validated draft\."))).to_be_visible()
-    expect(node_button(view, "root")).to_be_visible()
-    return view
-
-
-def select_authoring_node(view, node_id):
-    node = node_button(view, node_id)
-    node.focus()
-    node.press("Enter")
-    expect(node).to_have_attribute("aria-pressed", "true")
-    fields = view.get_by_role("region", name="Selected block configuration", exact=True)
-    expect(fields.get_by_text(f"Canonical ID: {node_id}", exact=True)).to_be_visible()
-    return fields
 
 
 def open_run_flow(ui, *, workflow_name=FLOW_NAME, workflow_id=FLOW_WORKFLOW_ID, run_id=FLOW_RUN_ID, group=False):
@@ -243,8 +224,8 @@ def test_v1_v2_have_no_implicit_flow_conversion_or_preview_request(workflow_flow
         detail = select_workflow(page, name)
         expect(detail.get_by_role("tab", name="Flow", exact=True)).to_have_count(0)
     editor = edit_workflow(page, "Quarterly review workflow")
-    expect(page.get_by_role("button", name="Flow authoring", exact=True)).to_have_count(0)
-    expect(page.get_by_role("button", name="Enable structured control flow", exact=True)).to_be_visible()
+    # A plain list is drawn and edited as a list; nothing converts it until a decision or loop is added.
+    expect(page.get_by_role("region", name="Workflow tasks", exact=True).locator(".react-flow__node")).not_to_have_count(0)
     editor.get_by_role("button", name="Cancel", exact=True).click()
     expect(editor).to_have_count(0)
     assert not ui.topology_requests and not ui.preview_requests
@@ -377,121 +358,49 @@ def test_layout_collapse_and_keyboard_focus_do_not_change_definition_revision_or
     expect(page.get_by_role("dialog")).to_have_count(0)
 
 
-def test_list_flow_authoring_updates_without_save_or_cas_changes_and_uses_desktop_columns(workflow_flow_ui):
+def test_the_tasks_card_draws_the_saved_steps_and_follows_unsaved_edits(workflow_flow_ui):
     ui = workflow_flow_ui
     original = copy.deepcopy(ui.personal_workflows[FLOW_WORKFLOW_ID])
     editor = open_editor(ui)
-    view = show_preview(editor)
-    expect(node_button(view, "evaluate")).to_have_accessible_name("Select Later live evaluation (Task)")
-    select_authoring_node(view, "evaluate")
-    wrapper = view.locator(".react-flow__node[data-id='evaluate']")
-    original_transform = wrapper.evaluate("element => getComputedStyle(element).transform")
-    requests_before_move = len(ui.preview_requests)
-    view.get_by_role("button", name="Move box right", exact=True).click()
-    expect(wrapper).not_to_have_css("transform", original_transform)
-    moved_transform = wrapper.evaluate("element => getComputedStyle(element).transform")
-    assert len(ui.preview_requests) == requests_before_move
-    editor.get_by_role("button", name="List authoring", exact=True).click()
-    task = editor.get_by_role("region", name="Later live evaluation block", exact=True)
-    task.get_by_label("Task name", exact=True).fill("Edited only in List")
-    view = show_preview(editor)
-    expect(node_button(view, "evaluate")).to_have_accessible_name("Select Edited only in List (Task)")
-    expect(wrapper).to_have_css("transform", moved_transform)
-    assert ui.preview_requests[-1].body["definition"]["definition_revision"] == original["definition_revision"]
+    card = editor.get_by_role("region", name="Workflow tasks", exact=True)
+    expect(card.locator(".react-flow__node[data-id='evaluate']")).to_contain_text("Later live evaluation")
+    steps.Step(ui.page, "evaluate").get_by_label("Task name", exact=True).fill("Edited in the builder")
+    steps.close_builder(ui.page)
+    expect(card.locator(".react-flow__node[data-id='evaluate']")).to_contain_text("Edited in the builder")
     assert ui.personal_workflows[FLOW_WORKFLOW_ID] == original
-    assert not ui.workflow_writes
-    flow_box = view.locator(".workflow-flow-canvas").bounding_box()
-    fields_box = view.get_by_role("region", name="Selected block configuration", exact=True).bounding_box()
-    assert flow_box and fields_box and flow_box["x"] + flow_box["width"] <= fields_box["x"] + 1
-    expect(editor.get_by_role("button", name="List authoring", exact=True)).to_be_visible()
+    assert not ui.workflow_writes and not ui.preview_requests
 
 
-def test_opening_and_layout_of_unchanged_preview_does_not_make_editor_dirty(workflow_flow_ui):
+def test_opening_and_turning_the_builder_does_not_make_the_editor_dirty(workflow_flow_ui):
     ui, page = workflow_flow_ui, workflow_flow_ui.page
     original = copy.deepcopy(ui.personal_workflows[FLOW_WORKFLOW_ID])
     editor = open_editor(ui)
-    view = show_preview(editor)
-    for name in ("Zoom in", "Zoom out", "Fit Flow", "Reset layout"):
+    view = steps.open_builder(page)
+    for name in ("Zoom In", "Zoom Out", "Fit View"):
         view.get_by_role("button", name=name, exact=True).click()
-    editor.get_by_role("button", name="List authoring", exact=True).click()
-    expect(editor.get_by_role("region", name="Workflow Flow authoring", exact=True)).to_have_count(0)
+    view.get_by_role("radio", name="Top to bottom", exact=True).click()
+    view.get_by_role("radio", name="Left to right", exact=True).click()
+    steps.close_builder(page)
     editor.get_by_role("button", name="Cancel", exact=True).click()
     expect(editor).to_have_count(0)
     assert ui.personal_workflows[FLOW_WORKFLOW_ID] == original
 
 
-def test_invalid_authoring_draft_retains_blocks_without_stale_control_paths(workflow_flow_ui):
+def test_an_invalid_step_stays_drawn_and_says_what_to_fix(workflow_flow_ui):
     ui = workflow_flow_ui
     original = copy.deepcopy(ui.personal_workflows[FLOW_WORKFLOW_ID])
-    editor = open_editor(ui)
-    view = show_preview(editor)
-    expect(node_button(view, "evaluate")).to_have_count(1)
-    instructions = select_authoring_node(view, "evaluate").get_by_label("Instructions", exact=True)
+    open_editor(ui)
+    evaluate = steps.Step(ui.page, "evaluate")
+    instructions = evaluate.get_by_label("Instructions", exact=True)
     instructions.fill("")
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Unvalidated draft\."))).to_be_visible()
-    expect(editor.get_by_role("status").filter(
-        has_text="Resolve these validation issues before saving:",
-    )).to_contain_text("Later live evaluation needs instructions.")
-    expect(node_button(view, "evaluate")).to_have_count(1)
-    expect(view.locator(".workflow-flow-control-edge")).to_have_count(0)
-    expect(instructions).to_have_value("")
+    steps.expect_problems(ui.page)
+    expect(evaluate.get_by_role("list", name="Things to fix on this step", exact=True)).to_contain_text(
+        "Later live evaluation needs instructions.")
+    expect(steps.box(ui.page, "evaluate")).to_have_count(1)
     assert ui.personal_workflows[FLOW_WORKFLOW_ID] == original
     instructions.fill("A repaired but still unsaved instruction.")
-    expect(node_button(view, "evaluate")).to_have_count(1)
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Compiler-validated draft\."))).to_be_visible()
-    expect(editor.get_by_role("status").filter(has_text="needs instructions.")).to_have_count(0)
-    expect(view.get_by_role("alert")).to_have_count(0)
-    assert ui.preview_requests[-1].body["definition"]["definition_revision"] == original["definition_revision"]
-
-
-def test_delayed_draft_projection_cannot_replace_a_newer_list_edit(workflow_flow_ui):
-    ui, page = workflow_flow_ui, workflow_flow_ui.page
-    editor = open_editor(ui)
-    view = show_preview(editor)
-    fields = select_authoring_node(view, "evaluate")
-    ui.hold_next_flow(source_kind="draft")
-    with page.expect_request(lambda request: request.url.endswith("/flow-preview")):
-        fields.get_by_label("Task name", exact=True).fill("Older queued draft")
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Validating draft\."))).to_be_visible()
-    expect(view.locator(".workflow-flow-control-edge")).to_have_count(0)
-    fields.get_by_label("Task name", exact=True).fill("Newest retained draft")
-    expect(node_button(view, "evaluate")).to_have_accessible_name("Select Newest retained draft (Task)")
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Compiler-validated draft\."))).to_be_visible()
-    assert len(ui.held_flow_responses) == 1
-    ui.release_flow_responses()
-    page.wait_for_load_state("networkidle")
-    expect(node_button(view, "evaluate")).to_have_accessible_name("Select Newest retained draft (Task)")
-    expect(view.get_by_text("Older queued draft", exact=True)).to_have_count(0)
-
-
-def test_delayed_valid_preview_cannot_resurrect_a_graph_for_an_invalid_draft(workflow_flow_ui):
-    ui, page = workflow_flow_ui, workflow_flow_ui.page
-    editor = open_editor(ui)
-    view = show_preview(editor)
-    fields = select_authoring_node(view, "evaluate")
-    ui.hold_next_flow(source_kind="draft")
-    with page.expect_request(lambda request: request.url.endswith("/flow-preview")):
-        fields.get_by_label("Task name", exact=True).fill("Pending valid draft")
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Validating draft\."))).to_be_visible()
-    expect(view.locator(".workflow-flow-control-edge")).to_have_count(0)
-    instructions = fields.get_by_label("Instructions", exact=True)
-    instructions.fill("")
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Unvalidated draft\."))).to_be_visible()
-    expect(editor.get_by_role("status").filter(
-        has_text="Resolve these validation issues before saving:",
-    )).to_contain_text("Pending valid draft needs instructions.")
-    expect(node_button(view, "evaluate")).to_have_count(1)
-    expect(view.locator(".workflow-flow-control-edge")).to_have_count(0)
-    assert len(ui.held_flow_responses) == 1
-    ui.release_flow_responses()
-    page.wait_for_load_state("networkidle")
-    expect(view.get_by_role("status").filter(has_text=re.compile(r"^Unvalidated draft\."))).to_be_visible()
-    expect(editor.get_by_role("status").filter(
-        has_text="Resolve these validation issues before saving:",
-    )).to_contain_text("Pending valid draft needs instructions.")
-    expect(node_button(view, "evaluate")).to_have_count(1)
-    expect(view.locator(".workflow-flow-control-edge")).to_have_count(0)
-    expect(instructions).to_have_value("")
+    steps.expect_ready(ui.page)
+    expect(evaluate.get_by_role("list", name="Things to fix on this step", exact=True)).to_have_count(0)
 
 
 def test_delayed_node_details_cannot_replace_a_new_selection(workflow_flow_ui):
@@ -1149,28 +1058,23 @@ def test_saved_mobile_structure_and_diagram_keep_focus_and_fit_the_page(workflow
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_mobile_defaults_to_list_and_optional_flow_has_no_page_overflow(workflow_flow_ui, theme):
+def test_mobile_draws_the_steps_and_the_builder_fits_the_page(workflow_flow_ui, theme):
     ui, page = workflow_flow_ui, workflow_flow_ui.page
     page.emulate_media(reduced_motion="reduce")
     editor = open_editor(ui, width=390, height=844, theme=theme)
-    main = editor.get_by_role("group", name="Main region", exact=True, include_hidden=True)
-    expect(main).to_be_visible()
-    assert not ui.preview_requests
     ui.assert_no_overflow()
-    view = show_preview(editor)
-    expect(main).to_be_hidden()
-    expect(view.locator(".workflow-flow-canvas")).to_be_visible()
-    fields = select_authoring_node(view, "evaluate")
-    view.get_by_role("button", name="Configure selected block", exact=True).click()
-    expect(fields.get_by_label("Task name", exact=True)).to_be_focused()
-    fields.get_by_role("button", name="Return to selected block", exact=True).click()
-    expect(node_button(view, "evaluate")).to_be_focused()
-    expect(editor.get_by_label("Task name", exact=True)).to_have_count(1)
-    view.get_by_role("button", name="Fit Flow", exact=True).click()
-    ui.assert_no_overflow()
-    assert editor.evaluate("element => element.scrollWidth <= element.clientWidth + 1")
+    view = steps.open_builder(page)
+    fields = steps.select_step(page, "evaluate")
+    expect(fields.get_by_label("Task name", exact=True)).to_be_visible()
+    fields.get_by_role("button", name="Close settings", exact=True).click()
+    expect(steps.box(page, "evaluate")).to_be_focused()
+    view.get_by_role("button", name="Fit View", exact=True).click()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
     assert all(asset.startswith("/static/") for asset in ui.loaded_assets)
-    editor.get_by_role("button", name="List authoring", exact=True).click()
-    expect(editor.get_by_role("region", name="Workflow Flow authoring", exact=True)).to_have_count(0)
-    expect(main).to_be_visible()
+    steps.close_builder(page)
+    ui.assert_no_overflow()
+    assert editor.evaluate("element => element.scrollWidth <= element.clientWidth + 1")
+    assert not ui.preview_requests
+
+

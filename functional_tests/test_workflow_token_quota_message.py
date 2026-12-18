@@ -2,8 +2,8 @@
 # test_workflow_token_quota_message.py
 """
 Functional test for what a workflow run says when a model limit stops it.
-Version: 1.0.283
-Implemented in: 1.0.283
+Version: 1.0.291
+Implemented in: 1.0.291
 
 This test ensures that a run stopped by a used-up token quota keeps its own reason, shows the
 administrator's rate limit message with the task it stopped at and the results it saved, is not
@@ -20,6 +20,7 @@ from openai import PermissionDeniedError, RateLimitError
 from test_workflow_runtime_integration import integration  # noqa: F401
 from test_workflow_policy_failures import MODEL, prepare, run_once
 import functions_workflow_runtime as runtime
+import functions_workflow_runtime_worker as runtime_worker
 from functions_model_endpoint_diagnostics import GATEWAY_LIMIT_HEADER, GATEWAY_TOKEN_QUOTA
 from functions_rate_limit import build_rate_limit_message, plain_limit_text
 from functions_workflow_context import WorkflowModelClient
@@ -80,7 +81,7 @@ def test_quota_stops_the_run_once_and_a_resume_finishes_it(integration, monkeypa
     store = make_store(workflow, run_id)
     resumed = store.resume(expected_version=control["version"], actor_user_id="owner", request_id="resume")
     runtime._bind_active_run(services, workflow, run_id, runtime_version=resumed["version"])
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     record = services["runs"].read_item(item=run_id, partition_key=services["partition"])
     assert record["status"] == "completed", record
     assert len(calls) == 2

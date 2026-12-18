@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.283)**
+### **(v1.0.291)**
 
 #### Bug Fixes
 
@@ -12,6 +12,100 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   In the new interface, the **Context** tab shows a **Token allowance** section with the message and, when the gateway says, when to try again, and the context ring gets a red dot. Error messages there now show their formatting instead of raw asterisks.
     *   An ordinary 403 and other failures are reported as before.
     *   (Ref: `functions_orchestration_model_failures.py`, `functions_rate_limit.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runner.py`, `route_backend_orchestration.py`, `ContextUsage.tsx`, `tokenAllowanceStore.ts`, `test_workflow_token_quota_message.py`, `test_orchestration_token_quota_messages.py`, `test_v2_token_allowance_logic.mjs`, `TOKEN_QUOTA_MESSAGES_FIX.md`)
+
+### **(v1.0.290)**
+
+#### Bug Fixes
+
+*   **CI Stops Names That Nothing Binds**
+    *   Six names the app read were bound nowhere, which broke group workflow deletion, workflow resume and "choose" tasks, backup retry, the MCP path check and the default global agent. Those are fixed in 1.0.281 and 1.0.285 to 1.0.289; this release adds the check that keeps new ones out.
+    *   The Python syntax workflow now fails a pull request on a module global that nothing binds, such as a missing import, and on any local read before its function binds it, in the order Python runs the code. Star imports such as `from config import *` are resolved from the repository's source.
+    *   It covers `application/single_app`, `scripts`, `deployers`, `functional_tests` and `ui_tests`, and runs in under a minute. Three test files that read names they never imported are fixed.
+    *   (Ref: `check_names_before_assignment.py`, `python-syntax-check.yml`, `test_names_before_assignment_check.py`, `UNBOUND_NAMES_CHECK_FIX.md`)
+
+### **(v1.0.289)**
+
+#### Bug Fixes
+
+*   **Startup No Longer Holds an Unusable Default Agent Step**
+    *   The startup check that creates the **researcher** global agent also tried to save a default agent, through a function that doesn't exist. It reached that step only when the default agent setting had been edited by hand into something other than an agent with a name, and then logged "Error ensuring default global agent exists".
+    *   The step is removed, and nobody's default agent changes. A missing default agent setting already becomes **researcher** and is saved the first time settings are read. A setting edited by hand to a blank name or to something other than an agent entry is left unchanged, as it was before, and chats then run as they do with no default agent selected. Repairing the step would have changed the default agent for those settings, so it was removed instead.
+    *   (Ref: `functions_global_agents.py`, `test_global_agents_default_selection_startup.py`, `DEFAULT_GLOBAL_AGENT_STARTUP_CHECK_FIX.md`)
+
+### **(v1.0.288)**
+
+#### Bug Fixes
+
+*   **Inbound MCP Check Reports an Endpoint It Cannot Reach**
+    *   When the check that App Service Authentication lets requests reach the inbound MCP endpoints could not reach one (a timeout or a refused connection), it failed with an error: the check returned HTTP 500, and saving Admin Settings while turning inbound MCP on failed the same way.
+    *   The check now lists that endpoint as failed and logs a warning, so the check returns its endpoint results and the save is refused with the message that names the excluded paths.
+    *   (Ref: `functions_mcp_server_config.py`, `test_inbound_mcp_probe_failure_logging.py`, `INBOUND_MCP_PROBE_FAILURE_LOGGING_FIX.md`)
+
+### **(v1.0.287)**
+
+#### Bug Fixes
+
+*   **Retrying a Backup Works Again**
+    *   Retrying a backup that had started failed with "Data Management job retry could not be queued." Only a backup canceled before it started could be retried.
+    *   A failed, canceled or stale backup is queued again and continues from what it already saved: finished resources are kept and only the rest runs.
+    *   (Ref: `functions_data_management.py`, `test_data_management_backup_retry.py`, `DATA_MANAGEMENT_BACKUP_RETRY_STATUS_FIX.md`)
+
+### **(v1.0.286)**
+
+#### Bug Fixes
+
+*   **Choose at Run Time Works in a Workflow That Is Not Durable**
+    *   A workflow run that is not durable failed a task set to **Choose at run time** as soon as it captured its documents or its decision. The capture now completes, a second call reuses it, and later changes to the task's inputs do not change what the run saved. Durable runs were not affected.
+    *   (Ref: `functions_workflow_runner.py`, `test_workflow_runner_choice_snapshot.py`, `test_workflow_goal_first_authoring.py`, `WORKFLOW_RUNTIME_CHOICE_SNAPSHOT_FIX.md`)
+
+### **(v1.0.285)**
+
+#### Bug Fixes
+
+*   **Workflows That Choose Their Action at Run Time Resume After a Wait**
+    *   A durable run failed when it resumed (after an approval, a Microsoft 365 sign-in, a recovery decision or a worker restart) and passed a completed task set to **Choose at run time**. It now resumes: the completed task is not run again, and its saved choice is used without asking the model again.
+    *   The saved choice is now checked against the task's prompt as it was first given, so the run is not paused with "The saved task inputs changed". Runs already waiting when you update resume the same way.
+    *   (Ref: `functions_workflow_runner.py`, `test_workflow_choose_task_resume.py`, `WORKFLOW_CHOOSE_TASK_RESUME_FIX.md`)
+
+### **(v1.0.284)**
+
+#### User Interface Enhancements
+
+*   **Edit a Workflow's Steps Only in the Task Builder**
+    *   The **Tasks** card shows a workflow with one task as that task's fields. Any other workflow is shown as a drawing of its steps, and **Add task** or **Open task builder** opens the task builder.
+    *   **List authoring**, **Flow authoring** and **Enable structured control flow** are gone. Workflows made with them open in the builder as they are, and nothing is migrated.
+    *   A workflow with steps this editor doesn't support opens read-only with the reason. You can still look at its steps. A workflow running now, or one you can only view, works the same way.
+    *   A plain list of tasks can turn on detailed settings, such as what the workflow returns, from its **Finish** box.
+    *   **Jump to**, in Changes or in an Ask AI answer, opens the step it is about with the changed field ready. The side panel is back when you return to the workflow page. A removed step is listed under the drawing with **Restore**.
+    *   (Ref: `WorkflowEditorDialog.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_TASK_BUILDER.md`, `create-a-workflow.md`)
+
+*   **Set Up a Decision in Plain Words**
+    *   A decision or skip asks which step's result to look at, and when the answer is Yes. If that result has no answer to check, you ask a question about it, such as "Risky clauses found?", answered with yes or no, a number, or one of a list.
+    *   A short check step goes before the decision to answer it. The step it checks, and everything that reads it, is unchanged. The check is one more model call each time it runs.
+    *   Boxes read the same way, such as "Risky clauses found?". The full inputs and combined conditions stay under **Advanced**, and open by themselves for a decision that checks more than one thing.
+    *   (Ref: `workflowDecision.ts`, `WorkflowDecisionForm.tsx`, `workflowBuilder.ts`, `test_workflow_task_builder_logic.mjs`, `test_workflow_task_builder.py`)
+
+### **(v1.0.283)**
+
+#### Bug Fixes
+
+*   **The Workflow Runtime No Longer Imports What a Run Executes**
+    *   The workflow runtime, plan replay, chat execution and output readiness modules imported each other, the workflow stores and the runner in a ring. Eighteen such links are gone.
+    *   Continuing a run in the background moved to `functions_workflow_runtime_worker`, above the runner. Three smaller pieces moved below the modules that share them.
+    *   Workflows run, resume, cancel and replay saved plans as before. The import layering guard's allow-list goes from 76 to 58 links.
+    *   (Ref: `functions_workflow_runtime.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_plan_replay_contract.py`, `import_layers.json`, `test_workflow_execution_layering.py`, `IMPORT_LAYERING_WORKFLOW_RUNTIME_FIX.md`)
+
+### **(v1.0.282)**
+
+#### Bug Fixes
+
+*   **Workflows That Loop Over Many Documents Finish Much Faster**
+    *   A workflow's own work grew with the square of the documents it looped over, because every saved record it read proved again where all the saved results came from. That is now proved once, when a step opens them, so the time grows in step with the number of documents.
+    *   A run over 100 documents took 477 seconds of the app's own work before this change and 23 seconds after, and makes 6 times fewer storage calls. A 200-document run now takes about a minute.
+    *   A workflow worker now hashes the definition it runs once, rather than for every step and item identity it derives.
+    *   Access is still checked before every read: a deleted run, a lost workspace or a changed result stops the next one.
+    *   The workflow answer check's log records now carry a hashed run id (`run_id_hash`) in place of the raw one.
+    *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_identity.py`, `functions_workflow_runtime.py`, `functions_workflow_runner.py`, `benchmark_workflow_record_authorization.py`, `test_workflow_record_authorization_cost.py`, `WORKFLOW_RECORD_AUTHORIZATION_COST_FIX.md`)
 
 ### **(v1.0.281)**
 
