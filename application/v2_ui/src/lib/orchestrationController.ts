@@ -76,6 +76,7 @@ import { choosePlanSubmissionId, rememberPlanSubmission } from './planSubmission
 import { canonicalPlanReferences, PlanReferenceError, type PlanReference } from './planReferences';
 import { announceCompletedReply } from './replyEvents';
 import { currentConversationEpoch, useChatStore } from '../stores/chatStore';
+import { currentConnection, useTokenAllowanceStore } from '../stores/tokenAllowanceStore';
 import { chatPendingActionsStore } from '../stores/m365PendingActionsStore';
 import {
     selectEdits,
@@ -845,6 +846,7 @@ async function dispatchPlan(
                 }
                 errored = true;
                 failure = message;
+                useTokenAllowanceStore.getState().noteFailure(currentConnection(), error, message);
                 if (context.serverManaged) {
                     updateQuestionPlanning({
                         conversation_id: currentConversationId, turn_id: currentTurnId,
@@ -2523,7 +2525,11 @@ export async function submitPlanRevision(
                     );
                 }
             },
-            onError: (message, error) => { failure = message; info = error; },
+            onError: (message, error) => {
+                failure = message;
+                info = error;
+                useTokenAllowanceStore.getState().noteFailure(currentConnection(), error, message);
+            },
         }, controller.signal);
         if (!isEditorRequestCurrent(target, controller)) {
             return stale();

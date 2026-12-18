@@ -61,6 +61,7 @@ export type WorkflowRetryBlockedCode = typeof WORKFLOW_RETRY_BLOCKED_CODES[numbe
 export const WORKFLOW_FAILURE_CODES = [
     'failed', 'invalid', 'incomplete', 'skipped', 'deadline_exceeded', 'execution_budget_exceeded',
     'repeat_iteration_limit', 'm365_authorization', 'authorization',
+    'provider_quota_exceeded', 'provider_rate_limited',
 ] as const;
 export type WorkflowFailureCode = typeof WORKFLOW_FAILURE_CODES[number];
 

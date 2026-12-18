@@ -260,6 +260,7 @@ from functions_orchestration_planner import (
     plan_request,
     resolve_conversation_request,
 )
+from functions_orchestration_model_failures import model_limit_failure, model_limit_stop
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
     ANSWER_STATES_GAP_CODE, HELD_ANSWER_KIND, HOLD_ENDING_REASONS, OFFER_PATH_RETRY_REQUEST,
@@ -544,7 +545,7 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                 )
                 return
 
-    def fail(message, code='planning_failed', **fields):
+    def fail(message, code='planning_failed', limit=None, **fields):
         if holder.get('owned'):
             try:
                 _update_planning_owner(holder, status='failed', error=message, error_code=code, **fields)
@@ -553,7 +554,7 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                     '[ORCHESTRATION] Planning failure could not update its saved question.',
                     level=logging.WARNING, extra={'stage': 'planning_finalize', 'error_type': type(exc).__name__},
                 )
-        emit(serialize_sse({'error': message, 'code': code, 'done': True, **fields}))
+        emit(serialize_sse({'error': message, 'code': code, 'done': True, **fields, **(limit or {})}))
 
     @copy_current_request_context
     def worker():
@@ -587,6 +588,7 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                         if payload.get('error'):
                             fail(
                                 payload['error'], payload.get('code') or 'planning_failed',
+                                limit={key: payload[key] for key in ('rate_limited', 'token_quota') if key in payload},
                                 **{key: payload[key] for key in ('error_stage', 'error_rule', 'error_attempt')
                                    if key in payload},
                             )
@@ -4306,6 +4308,10 @@ def _plan_edit_error(exc):
             'code': 'plan_changed',
         }
         status = 409
+    elif isinstance(exc, PlannerError) and model_limit_failure(exc) is not None:
+        limited = model_limit_stop(exc, get_settings(), 'Your previous plan is unchanged: the change was not planned')
+        payload = {'error': limited['message'], 'code': limited['code'], **limited['limit']}
+        status = 429
     elif isinstance(exc, PlannerError):
         payload = {
             'error': 'The requested change could not be planned. Your previous plan is unchanged. Please retry.',
@@ -5793,7 +5799,10 @@ def register_route_backend_orchestration(bp):
                         'resource': f"conversation:{hashlib.sha256(resolved_conversation_id.encode('utf-8')).hexdigest()}",
                     },
                 )
+                limited = model_limit_stop(exc, settings, 'Your request was not planned')
                 yield build_error_event(
+                    limited['message'], resolved_conversation_id, code=limited['code'], limit=limited['limit'],
+                ) if limited else build_error_event(
                     'The conversation could not be interpreted. Please retry your request.',
                     resolved_conversation_id,
                 )
@@ -5807,6 +5816,13 @@ def register_route_backend_orchestration(bp):
                     conversation_id,
                 )
             except PlannerError as exc:
+                limited = model_limit_stop(exc, settings, 'Your request was not planned')
+                if limited:
+                    yield build_error_event(
+                        limited['message'], resolved_conversation_id, code=limited['code'],
+                        stage=exc.stage, attempt=exc.attempt, limit=limited['limit'],
+                    )
+                    return
                 yield build_error_event(
                     exc.message, resolved_conversation_id,
                     code=exc.code, stage=exc.stage, rule=exc.rule, attempt=exc.attempt,

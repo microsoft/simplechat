@@ -12,6 +12,63 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Plans are checked, refused and run as before. The import layering guard's allow-list goes from 58 to 52 links.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_step_preparers.py`, `functions_orchestration_workflow_availability.py`, `import_layers.json`, `test_orchestration_validator_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_VALIDATOR_FIX.md`)
 
+### **(v1.0.292)**
+
+#### Bug Fixes
+
+*   **Microsoft 365 Reads Wait Out Short Throttling**
+    *   A read of mail, calendar, OneDrive or SharePoint failed as soon as Microsoft Graph answered 429 (throttled) or 503 (unavailable), even when Graph asked for a wait of a second or two. Large tenants share one SharePoint and OneDrive budget per app, so this showed up as failed answers and steps at scale.
+    *   Reads, including Microsoft Search and Copilot retrieval queries, now wait the `Retry-After` interval when it is 10 seconds or less, or back off exponentially with jitter when there is none, up to 3 retries and 20 seconds per request. A longer `Retry-After` still returns `throttled` with its interval. Sends and other writes are never resent.
+    *   Each throttled response is logged with its source, status, wait and throttle scope (no content or tokens), so App Insights can count throttling by source before a large rollout.
+    *   (Ref: `functions_m365_transport.py`, `test_m365_graph_throttle_retry.py`, `M365_GRAPH_THROTTLE_RETRY_FIX.md`)
+### **(v1.0.291)**
+
+#### Bug Fixes
+
+*   **Planning, Orchestrated Runs and Workflows Say When a Token Quota Stopped Them**
+    *   A used-up token quota or a request limit used to stop planning, an orchestrated run or a workflow with a general error. Each now shows the administrator's rate limit message and says what stopped, such as "This workflow stopped at task 3, "Summarize findings", because the token quota is used up."
+    *   A workflow also lists the results it already saved and, when it can be resumed, says to resume it after the quota resets. It no longer tries the same request again at once, and a resumed run makes the request again.
+    *   In the new interface, the **Context** tab shows a **Token allowance** section with the message and, when the gateway says, when to try again, and the context ring gets a red dot. Error messages there now show their formatting instead of raw asterisks.
+    *   An ordinary 403 and other failures are reported as before.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_rate_limit.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runner.py`, `route_backend_orchestration.py`, `ContextUsage.tsx`, `tokenAllowanceStore.ts`, `test_workflow_token_quota_message.py`, `test_orchestration_token_quota_messages.py`, `test_v2_token_allowance_logic.mjs`, `TOKEN_QUOTA_MESSAGES_FIX.md`)
+
+### **(v1.0.290)**
+
+#### Bug Fixes
+
+*   **CI Stops Names That Nothing Binds**
+    *   Six names the app read were bound nowhere, which broke group workflow deletion, workflow resume and "choose" tasks, backup retry, the MCP path check and the default global agent. Those are fixed in 1.0.281 and 1.0.285 to 1.0.289; this release adds the check that keeps new ones out.
+    *   The Python syntax workflow now fails a pull request on a module global that nothing binds, such as a missing import, and on any local read before its function binds it, in the order Python runs the code. Star imports such as `from config import *` are resolved from the repository's source.
+    *   It covers `application/single_app`, `scripts`, `deployers`, `functional_tests` and `ui_tests`, and runs in under a minute. Three test files that read names they never imported are fixed.
+    *   (Ref: `check_names_before_assignment.py`, `python-syntax-check.yml`, `test_names_before_assignment_check.py`, `UNBOUND_NAMES_CHECK_FIX.md`)
+
+### **(v1.0.289)**
+
+#### Bug Fixes
+
+*   **Startup No Longer Holds an Unusable Default Agent Step**
+    *   The startup check that creates the **researcher** global agent also tried to save a default agent, through a function that doesn't exist. It reached that step only when the default agent setting had been edited by hand into something other than an agent with a name, and then logged "Error ensuring default global agent exists".
+    *   The step is removed, and nobody's default agent changes. A missing default agent setting already becomes **researcher** and is saved the first time settings are read. A setting edited by hand to a blank name or to something other than an agent entry is left unchanged, as it was before, and chats then run as they do with no default agent selected. Repairing the step would have changed the default agent for those settings, so it was removed instead.
+    *   (Ref: `functions_global_agents.py`, `test_global_agents_default_selection_startup.py`, `DEFAULT_GLOBAL_AGENT_STARTUP_CHECK_FIX.md`)
+
+### **(v1.0.288)**
+
+#### Bug Fixes
+
+*   **Inbound MCP Check Reports an Endpoint It Cannot Reach**
+    *   When the check that App Service Authentication lets requests reach the inbound MCP endpoints could not reach one (a timeout or a refused connection), it failed with an error: the check returned HTTP 500, and saving Admin Settings while turning inbound MCP on failed the same way.
+    *   The check now lists that endpoint as failed and logs a warning, so the check returns its endpoint results and the save is refused with the message that names the excluded paths.
+    *   (Ref: `functions_mcp_server_config.py`, `test_inbound_mcp_probe_failure_logging.py`, `INBOUND_MCP_PROBE_FAILURE_LOGGING_FIX.md`)
+
+### **(v1.0.287)**
+
+#### Bug Fixes
+
+*   **Retrying a Backup Works Again**
+    *   Retrying a backup that had started failed with "Data Management job retry could not be queued." Only a backup canceled before it started could be retried.
+    *   A failed, canceled or stale backup is queued again and continues from what it already saved: finished resources are kept and only the rest runs.
+    *   (Ref: `functions_data_management.py`, `test_data_management_backup_retry.py`, `DATA_MANAGEMENT_BACKUP_RETRY_STATUS_FIX.md`)
+
 ### **(v1.0.286)**
 
 #### Bug Fixes
