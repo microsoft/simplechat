@@ -32,7 +32,6 @@ from ui_tests.fixtures.workflow_flow import (
     FLOW_WORKFLOW_ID,
     GROUP_ID,
     MALICIOUS_LABEL,
-    SECOND_GROUP_ID,
     WorkflowFlowFixture,
     connect_options,  # noqa: F401
     flow_binding,
@@ -41,7 +40,6 @@ from ui_tests.fixtures.workflow_flow import (
 from ui_tests.fixtures.workflow_loops import record_contract
 from ui_tests.fixtures.workflow_repeat_until import WorkflowRepeatFixture
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
-    discard_and_leave,
     edit_workflow,
     leave_prompt,
     open_workflow_flow,
@@ -753,7 +751,7 @@ def test_active_run_race_rejects_save_without_losing_the_authored_draft(authorin
 
 
 def test_looking_around_never_dirties_or_saves(authoring_ui):
-    ui, page = authoring_ui, authoring_ui.page
+    ui = authoring_ui
     original = copy.deepcopy(ui.personal_workflows[FLOW_WORKFLOW_ID])
     editor = open_editor(ui)
     view = show_builder(editor)

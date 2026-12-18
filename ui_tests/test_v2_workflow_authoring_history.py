@@ -29,8 +29,6 @@ from ui_tests.test_v2_workflow_flow_authoring import authoring_ui, connect_optio
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     create_workflow,
     edit_workflow,
-    workflow_editor,
-    workflow_editor_path,
     leave_prompt,
 )
 

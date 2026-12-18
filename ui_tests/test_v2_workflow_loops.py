@@ -52,19 +52,16 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     workflow_editor_path,
 )
 
-from ui_tests.fixtures.workflow_task_builder import (  # noqa: F401
+from ui_tests.fixtures.workflow_task_builder import (
     add_last,
     builder,
     close_builder,
-    drag_to,
     finish as workflow_result,
     move_to,
-    open_builder,
     place,
     region_inside,
     remove_step,
     save_workflow,
-    settings,
     step_named,
     step_of_kind,
     use_detailed_settings,
@@ -1043,7 +1040,7 @@ def test_malformed_reporting_diagnostics_do_not_hide_exact_result_inspection(wor
 
 
 def test_changing_query_invalidates_an_inflight_preview(workflow_loops_ui):
-    ui, page = workflow_loops_ui, workflow_loops_ui.page
+    ui = workflow_loops_ui
     ui.query_count = 99
     loop = open_loop(ui)
     loop.get_by_label("For each source", exact=True).select_option("workspace_query")

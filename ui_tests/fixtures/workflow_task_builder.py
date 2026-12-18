@@ -260,4 +260,4 @@ def remove_step(page: Page, removed: Step, *, confirm=False):
 def region_inside(page: Page, holder: Step):
     """The id of an empty loop's region."""
     open_builder(page)
-    return builder(page).locator(f".react-flow__node-slot[data-id^='slot:']").first.get_attribute("data-id")[len("slot:"):]
+    return builder(page).locator(".react-flow__node-slot[data-id^='slot:']").first.get_attribute("data-id")[len("slot:"):]

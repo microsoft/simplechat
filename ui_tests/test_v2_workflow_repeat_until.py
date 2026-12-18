@@ -45,17 +45,11 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     workflow_editor_path,
 )
 
-from ui_tests.fixtures.workflow_task_builder import (  # noqa: F401
+from ui_tests.fixtures.workflow_task_builder import (
     add_first,
     add_last,
     drop_inputs,
-    builder,
-    close_builder,
-    drag_to,
-    finish as workflow_result,
-    open_builder,
     save_workflow,
-    settings,
     step_named,
     step_of_kind,
 )
@@ -493,7 +487,7 @@ def test_lifetime_round_1001_remains_distinct_and_uncommitted_after_state_is_not
     "summary_state", "state_array",
 ])
 def test_repeat_iteration_metadata_is_strict_and_never_loads_saved_values_on_failure(workflow_repeat_ui, malformed):
-    ui, page = workflow_repeat_ui, workflow_repeat_ui.page
+    ui = workflow_repeat_ui
     pages = ui.repeat_iteration_pages[runtime_key()]
     rows = pages[""]["items"]
     if malformed == "hybrid_path":
@@ -629,7 +623,7 @@ def test_revoked_repeat_state_refresh_clears_cached_metadata_and_content(workflo
 
 
 def test_repeat_final_named_records_use_existing_exact_reader(workflow_repeat_ui):
-    ui, page = workflow_repeat_ui, workflow_repeat_ui.page
+    ui = workflow_repeat_ui
     ui.complete_with_records_export()
     open_repeat_run(ui)
     rounds = open_rounds(ui)
@@ -747,7 +741,7 @@ def test_permission_loss_closes_open_repeat_confirmation_without_a_grant(workflo
 
 
 def test_repeat_body_attempt_inspection_keeps_round_and_retry_identity(workflow_repeat_ui):
-    ui, page = workflow_repeat_ui, workflow_repeat_ui.page
+    ui = workflow_repeat_ui
     open_repeat_run(ui)
     rounds = open_rounds(ui)
     rounds.get_by_role("button", name="Inspect round execution review-round-0", exact=True).click()
