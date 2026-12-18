@@ -17,7 +17,7 @@ import httpx
 import openai
 import pytest
 
-from test_orchestration_planner_failure_diagnostics import PROMPT, plan, planner_case  # noqa: F401
+from test_orchestration_planner_failure_diagnostics import plan, planner_case  # noqa: F401
 from test_orchestration_research_selection import ScriptedClient
 from test_orchestration_document_planning_recovery import modules, planning, real_http_harness, source_runtime  # noqa: F401
 
@@ -67,7 +67,8 @@ def test_plan_call_that_meets_a_used_up_quota_is_a_limit(planner_case):  # noqa:
 def test_plan_call_with_an_ordinary_403_keeps_its_own_message(planner_case):  # noqa: F811
     with pytest.raises(PlannerError) as failure:
         plan(planner_case, ScriptedClient(sdk_error()))
-    assert model_limit_stop(failure.value, SETTINGS, "Your request was not planned") is None
+    limit = model_limit_stop(failure.value, SETTINGS, "Your request was not planned")
+    assert limit is None
     assert failure.value.message == "The request could not be planned. Please retry."
 
 
@@ -84,7 +85,8 @@ def test_each_planner_stage_keeps_the_limit(outer, status, headers, code):
     for cause in (sdk_error(status, headers), build_sanitized_model_endpoint_error(
         "Custom model request failed.", sdk_error(status, headers), api_type="openai",
     )):
-        assert model_limit_failure(raised_from(cause, outer()))["code"] == code
+        failure = model_limit_failure(raised_from(cause, outer()))
+        assert failure["code"] == code
 
 
 def test_a_cause_that_was_suppressed_is_not_read():
@@ -94,34 +96,40 @@ def test_a_cause_that_was_suppressed_is_not_read():
         except Exception:
             raise PlannerError("Not planned.") from None
     except PlannerError as raised:
-        assert model_limit_failure(raised) is None
+        failure = model_limit_failure(raised)
+    assert failure is None
 
 
 def test_another_services_429_is_not_a_model_limit():
     class HttpResponseError(Exception):
         status_code = 429
 
-    assert model_limit_failure(raised_from(HttpResponseError("busy"), PlannerError("x"))) is None
+    failure = model_limit_failure(raised_from(HttpResponseError("busy"), PlannerError("x")))
+    assert failure is None
 
 
 def test_quota_retry_after_is_kept_for_days_and_named_on_the_event():
     error = sdk_error(headers={**QUOTA, "retry-after": str(3 * 24 * 3600)})
     sanitized = build_sanitized_model_endpoint_error("Custom model request failed.", error, api_type="openai")
-    assert token_quota_retry_seconds_of(sanitized) == 3 * 24 * 3600
+    retry_seconds = token_quota_retry_seconds_of(sanitized)
+    assert retry_seconds == 3 * 24 * 3600
     assert sanitized.retry_after_seconds is None, "a wait of days is never waited"
     fields = rate_limit_fields(raised_from(sanitized, PlannerError("x")))
     assert fields == {"rate_limited": True, "token_quota": {"retry_after_seconds": 259200}}
-    assert rate_limit_fields(sdk_error(429)) == {"rate_limited": True}
+    request_limit_fields = rate_limit_fields(sdk_error(429))
+    assert request_limit_fields == {"rate_limited": True}
     frame = json.loads(build_error_event("m", "c1", code="provider_quota_exceeded", limit=fields)[len("data: "):])
     assert frame["token_quota"] == {"retry_after_seconds": 259200} and frame["code"] == "provider_quota_exceeded"
 
 
 def test_shared_message_builder():
-    assert build_limit_stop_message({}, "provider_rate_limited", "This workflow stopped", markdown=False) == (
+    message = build_limit_stop_message({}, "provider_rate_limited", "This workflow stopped", markdown=False)
+    plain = plain_limit_text("# Heading\n- **One** and [docs](https://example.com/a) `code`")
+    assert message == (
         "You have reached the request limit. Too many requests were sent in a short period of time. "
         "Please wait a moment and try again. This workflow stopped because the request limit was reached."
     )
-    assert plain_limit_text("# Heading\n- **One** and [docs](https://example.com/a) `code`") == (
+    assert plain == (
         "Heading One and docs (https://example.com/a) code"
     )
 

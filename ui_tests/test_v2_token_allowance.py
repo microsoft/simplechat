@@ -16,7 +16,6 @@ import pytest
 from playwright.sync_api import expect
 
 import test_v2_chat_retry as retry
-from test_v2_chat_retry import RetryApi, start
 
 connect_options = retry.connect_options
 editor_assets = retry.editor_assets
@@ -26,7 +25,7 @@ pytestmark = pytest.mark.ui
 MESSAGE = "**Your token quota is used up.** See [the policy](https://example.com/policy)."
 
 
-class QuotaApi(RetryApi):
+class QuotaApi(retry.RetryApi):
     def handle(self, route):
         path = route.request.url.split("?", 1)[0]
         if self.stream_mode == "quota" and path.endswith("/api/chat/stream"):
@@ -68,7 +67,7 @@ def open_context_tab(page):
 def test_used_up_quota_shows_formatted_message_and_token_allowance(quota_ui, tmp_path):
     page, api = quota_ui
     api.stream_mode = "quota"
-    start(page, api)
+    retry.start(page, api)
     page.get_by_role("button", name="Retry", exact=True).first.click()
 
     error = page.locator("[data-retry-error]").first
@@ -93,11 +92,12 @@ def test_used_up_quota_shows_formatted_message_and_token_allowance(quota_ui, tmp
 def test_ordinary_error_adds_no_token_allowance(quota_ui):
     page, api = quota_ui
     api.stream_mode = "failure"
-    start(page, api)
+    retry.start(page, api)
     page.get_by_role("button", name="Retry", exact=True).first.click()
     expect(page.get_by_text(retry.FAILURE, exact=True)).to_be_visible()
     open_context_tab(page)
     expect(page.locator("[data-token-allowance]")).to_have_count(0)
-    assert page.evaluate(
+    failures = page.evaluate(
         "() => window.OrchHarness.stores.tokenAllowance.useTokenAllowanceStore.getState().byConnection"
-    ) == {}
+    )
+    assert failures == {}

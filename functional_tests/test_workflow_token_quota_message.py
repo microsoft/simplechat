@@ -69,13 +69,15 @@ def test_quota_stops_the_run_once_and_a_resume_finishes_it(integration, monkeypa
     run_id, record = run_once(workflow, services)
     control = make_store(workflow, run_id).read()
 
-    assert len(calls) == 1, "a used-up quota must not be tried again at once"
+    requests_sent = len(calls)
+    assert requests_sent == 1, "a used-up quota must not be tried again at once"
     assert record["status"] == control["state"] == "failed"
     assert record["error_code"] == "provider_quota_exceeded"
     assert "because the token quota is used up." in record["error"]
     assert '"Check records"' in record["error"]
     assert "You can resume this run once the quota resets." in record["error"]
-    assert "PRIVATE" not in str(record)
+    record_text = str(record)
+    assert "PRIVATE" not in record_text
 
     reset.append(True)
     store = make_store(workflow, run_id)
@@ -84,8 +86,9 @@ def test_quota_stops_the_run_once_and_a_resume_finishes_it(integration, monkeypa
     runtime_worker.continue_durable_workflow_run(workflow, run_id)
     record = services["runs"].read_item(item=run_id, partition_key=services["partition"])
     assert record["status"] == "completed", record
-    assert len(calls) == 2
-    assert not record.get("error_code")
+    requests_sent = len(calls)
+    assert requests_sent == 2
+    assert "error_code" not in record or not record["error_code"]
 
 
 def test_ordinary_403_is_unchanged(integration, monkeypatch):  # noqa: F811
@@ -121,7 +124,8 @@ def test_limit_is_read_from_a_cause_and_a_database_429_is_not_one(status, header
     class CosmosHttpResponseError(Exception):
         status_code = 429
 
-    assert workflow_policy_failure(wrapped(CosmosHttpResponseError("busy"))) is None
+    database_failure = workflow_policy_failure(wrapped(CosmosHttpResponseError("busy")))
+    assert database_failure is None
 
 
 def stopped_error(code="provider_quota_exceeded", **stopped):
@@ -144,8 +148,9 @@ def test_message_names_the_task_and_saved_results():
 
 def test_message_for_a_run_that_cannot_be_resumed_promises_nothing():
     text = workflow_run_error_text(stopped_error(order=2, name="", finished=["Collect"]), {}, resumable=False)
+    admin_message = plain_limit_text(build_rate_limit_message({}))
     assert text == (
-        f"{plain_limit_text(build_rate_limit_message({}))} "
+        f"{admin_message} "
         "This workflow stopped at task 2 because the token quota is used up."
     )
 
@@ -156,7 +161,8 @@ def test_many_saved_results_are_counted_and_other_failures_keep_their_text():
         {}, resumable=True,
     )
     assert '"T4" and 2 more.' in text and "the request limit was reached" in text
-    assert workflow_run_error_text(ValueError("Plain failure."), {}, resumable=True) == "Plain failure."
+    other = workflow_run_error_text(ValueError("Plain failure."), {}, resumable=True)
+    assert other == "Plain failure."
 
 
 if __name__ == "__main__":

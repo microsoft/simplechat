@@ -55,8 +55,10 @@ def test_a_used_up_quota_sends_one_request_and_names_the_quota(result_version):
     with document_analysis_runtime(DOCUMENTS) as runtime:
         with pytest.raises(Exception) as raised:
             analyze(runtime, client, result_version)
-    assert len(client.calls) == 1, "no retry, and no later window is sent"
-    assert model_limit_failure(raised.value)["code"] == "provider_quota_exceeded"
+    requests_sent = len(client.calls)
+    assert requests_sent == 1, "no retry, and no later window is sent"
+    failure = model_limit_failure(raised.value)
+    assert failure["code"] == "provider_quota_exceeded"
 
 
 def test_an_ordinary_403_is_still_retried_on_every_window():
@@ -64,5 +66,7 @@ def test_an_ordinary_403_is_still_retried_on_every_window():
     with document_analysis_runtime(DOCUMENTS) as runtime:
         with pytest.raises(Exception) as raised:
             analyze(runtime, client, None)
-    assert len(client.calls) == 9, "three windows, three attempts each"
-    assert model_limit_failure(raised.value) is None
+    requests_sent = len(client.calls)
+    assert requests_sent == 9, "three windows, three attempts each"
+    failure = model_limit_failure(raised.value)
+    assert failure is None
