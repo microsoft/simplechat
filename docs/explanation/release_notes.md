@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.292)**
+
+#### Bug Fixes
+
+*   **Microsoft 365 Reads Wait Out Short Throttling**
+    *   A read of mail, calendar, OneDrive or SharePoint failed as soon as Microsoft Graph answered 429 (throttled) or 503 (unavailable), even when Graph asked for a wait of a second or two. Large tenants share one SharePoint and OneDrive budget per app, so this showed up as failed answers and steps at scale.
+    *   Reads, including Microsoft Search and Copilot retrieval queries, now wait the `Retry-After` interval when it is 10 seconds or less, or back off exponentially with jitter when there is none, up to 3 retries and 20 seconds per request. A longer `Retry-After` still returns `throttled` with its interval. Sends and other writes are never resent.
+    *   Each throttled response is logged with its source, status, wait and throttle scope (no content or tokens), so App Insights can count throttling by source before a large rollout.
+    *   (Ref: `functions_m365_transport.py`, `test_m365_graph_throttle_retry.py`, `M365_GRAPH_THROTTLE_RETRY_FIX.md`)
+
 ### **(v1.0.290)**
 
 #### Bug Fixes
