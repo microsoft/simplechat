@@ -20,6 +20,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Boxes read the same way, such as "Risky clauses found?". The full inputs and combined conditions stay under **Advanced**, and open by themselves for a decision that checks more than one thing.
     *   (Ref: `workflowDecision.ts`, `WorkflowDecisionForm.tsx`, `workflowBuilder.ts`, `test_workflow_task_builder_logic.mjs`, `test_workflow_task_builder.py`)
 
+### **(v1.0.281)**
+
+#### Bug Fixes
+
+*   **Group Workflows Can Be Deleted Again**
+    *   Deleting a group workflow always failed with "Unable to delete workflow right now." and left the workflow and its history in place. It now deletes the workflow, its runs, their run items and saved results, and logs the deletion, as it does for personal workflows.
+    *   A run that is still waiting, for example for an approval, is cancelled when its workflow is deleted and can't continue.
+    *   (Ref: `functions_group_workflows.py`, `test_workflow_delete_real_function.py`, `GROUP_WORKFLOW_DELETE_FIX.md`)
+
 ### **(v1.0.277)**
 
 #### New Features
