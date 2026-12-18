@@ -18,7 +18,8 @@ TESTS = os.environ["BENCH_TESTS"]
 sys.path.insert(0, TESTS)
 
 import test_workflow_handoff_end_to_end as base  # noqa: E402
-from test_workflow_handoff_end_to_end import *  # noqa: E402,F401,F403 (fixtures)
+# The pytest fixtures this run uses, from the measured version of the end-to-end test.
+from test_workflow_handoff_end_to_end import e2e, hw, modules  # noqa: E402,F401
 from test_support.claim_check_stand_in import reply_to_completion  # noqa: E402
 
 OUT = os.environ["BENCH_OUT"]

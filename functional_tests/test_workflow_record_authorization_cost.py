@@ -363,10 +363,7 @@ def test_a_cancelled_run_stops_the_worker_beside_its_next_read(monkeypatch):
             with pytest.raises(WorkflowRuntimeConflict):
                 execution.check()
     finally:
-        try:
-            lease.__exit__(None, None, None)
-        except WorkflowRuntimeConflict:
-            pass
+        lease.__exit__(None, None, None)
 
 
 # reauthorize_workflow_loop_document refuses each of these from the document's current state
