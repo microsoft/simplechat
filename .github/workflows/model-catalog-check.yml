@@ -42,6 +42,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh extension install github/gh-aw --pin v1.2.2
+          gh extension install github/gh-aw --pin v1.4.8
           gh aw compile refresh-model-catalog --no-check-update --no-logo
           git diff --exit-code -- .github/workflows/refresh-model-catalog.lock.yml .github/aw/actions-lock.json
