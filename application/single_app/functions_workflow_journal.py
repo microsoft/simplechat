@@ -323,6 +323,36 @@ class WorkflowJournalMixin:
         return {"items": entries, "next_cursor": next_cursor,
                 "total_count": total}
 
+    def journal_rows(self, kind, control, *, limit):
+        """Up to ``limit`` whole rows of one kind in journal order, as of a control row the caller read.
+
+        One query serves the whole read, for a caller that proves each row's payload itself
+        (``workflow_execution_summary_entries``); ``journal_page`` serves public pages.
+        """
+        if kind not in {"execution", "attempt", "decision"} or type(limit) is not int or limit < 1:
+            raise ValueError("Journal rows require a supported kind and a positive limit.")
+        rows = list(self.container.query_items(
+            query=(
+                f"SELECT TOP {limit} * FROM c WHERE c.run_id = @run_id AND c.workflow_id = @workflow_id "
+                "AND c.item_type = 'workflow_runtime_journal' AND c.record_kind = @kind "
+                "AND c.sequence > @after AND c.sequence <= @through ORDER BY c.sequence ASC"
+            ),
+            parameters=[
+                {"name": "@run_id", "value": self.identity["run_id"]},
+                {"name": "@workflow_id", "value": self.identity["workflow_id"]},
+                {"name": "@kind", "value": kind}, {"name": "@after", "value": 0},
+                {"name": "@through", "value": int(control.get("journal_sequence") or 0)},
+            ],
+            partition_key=self.identity["run_id"],
+        ))
+        for row in rows:
+            if (
+                any(row.get(name) != value for name, value in self.identity.items())
+                or row.get("type") != JOURNAL_TYPE or row.get("record_kind") != kind
+            ):
+                self._journal_conflict("identity_mismatch")
+        return rows
+
     def journal_decide(self, *, expected_version, gate_id, choice, actor_user_id, request_id, prepare_repeat_grant):
         """Record one decision. ``prepare_repeat_grant`` authorizes a manual Repeat continuation.
 

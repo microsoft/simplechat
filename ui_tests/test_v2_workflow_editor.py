@@ -1,7 +1,7 @@
 # test_v2_workflow_editor.py
 """
 UI tests for the native V2 LIST workflow editor.
-Version: 0.261.362
+Version: 1.0.296
 Implemented in: 0.261.108
 Readable run-history status labels: 0.261.362
 Personal workflow row delete coverage: 0.261.178
@@ -189,7 +189,7 @@ def test_edit_preserves_legacy_fields_and_run_inspection_surfaces_validation(wor
     history = page.get_by_role("list", name="Workflow run history", exact=True)
     expect(history.get_by_text("Completed with task errors", exact=True)).to_be_visible()
 
-    page.get_by_role("button", name="Show run task results", exact=True).click()
+    page.get_by_role("button", name="Technical details for this run", exact=True).click()
     expect(history.get_by_text("Completed with task errors", exact=True)).to_be_visible()
     expect(page.get_by_text("accepted_partial", exact=False)).to_be_visible()
     expect(page.get_by_text("partial_coverage", exact=False)).to_be_visible()
