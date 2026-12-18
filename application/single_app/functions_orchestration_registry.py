@@ -41,9 +41,8 @@ from copy import deepcopy
 
 from functions_appinsights import log_event
 from functions_document_readiness import documents_available
-from functions_orchestration_capability_allowlist import (  # noqa: F401 - names other modules import from here
+from functions_orchestration_capability_allowlist import (
     _allowed_ids,
-    capability_allowlisted,
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
     CAPABILITY_WORKFLOW_RESULTS,

@@ -2,7 +2,7 @@
 # test_workflow_handoff_status_route.py
 """
 Functional test for following an accepted workflow hand-off's run through the status route V2 polls.
-Version: 0.261.253
+Version: 1.0.299
 Implemented in: 0.261.295
 
 V2's hand-off card follows the run an accept queued through 6b-2's run tracker, which reads 6b-1's
@@ -66,7 +66,7 @@ def tracked(hw, monkeypatch):
     live runtime reader and the settings are the real ones.
     """
     delivery = importlib.import_module("functions_workflow_chat_delivery_status")
-    context = importlib.import_module("functions_orchestration_workflow_context")
+    availability = importlib.import_module("functions_orchestration_workflow_availability")
     containers = []
 
     def services():
@@ -76,7 +76,7 @@ def tracked(hw, monkeypatch):
             runs=runs,
             workflows=hw.workflows,
             get_settings=lambda: deepcopy(hw.state.settings),
-            settings_gate=context.workflow_run_settings_gate,
+            settings_gate=availability.workflow_run_settings_gate,
             live_status=hw.runtime.workflow_runtime_status,
             clock=lambda: hw.clock.now,
         )

@@ -51,11 +51,11 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_m365_workflow_binding import M365_ACTIVE_STATES
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_registry import (
-    CAPABILITY_WORKFLOW_RUN,
     ROLE_GATHER,
     WORKFLOW_HANDLE_PATTERN,
     WORKFLOW_RUNS_MAX_PER_PLAN,
 )
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RUN
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -82,12 +82,14 @@ from functions_orchestration_schema import (
 )
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
+    clean_catalog_text,
+    refresh_workflow_planning_privacy,
+)
+from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
     WORKFLOW_REASON_ROLE_REQUIRED,
     WORKFLOW_REASON_SHARED_CONVERSATION,
     WORKFLOW_RUNS_REASON_DISABLED,
-    clean_catalog_text,
-    refresh_workflow_planning_privacy,
     workflow_run_gate,
     workflow_run_ready,
     workflow_run_settings_gate,

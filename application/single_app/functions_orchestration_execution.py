@@ -189,8 +189,13 @@ from functions_orchestration_models import (
     resolve_orchestration_model,
 )
 from functions_orchestration_registry import (
-    CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_RESULTS, CapabilityResolutionError,
-    resolve_admitted_export_catalog, resolve_available_capability_ids,
+    resolve_admitted_export_catalog,
+    resolve_available_capability_ids,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CapabilityResolutionError,
 )
 from functions_orchestration_result_contracts import (
     InputBinding, ResultContractError, ResultRef, TaskResult,

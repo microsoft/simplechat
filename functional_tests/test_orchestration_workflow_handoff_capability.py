@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_capability.py
 """
 Functional test for the workflow_handoff capability's registry entry, gates and plan rules.
-Version: 1.0.208
+Version: 1.0.299
 Implemented in: 0.261.250
 
 This test ensures that ``workflow_handoff``:
@@ -116,6 +116,10 @@ def _schema():
 
 def _workflow_context():
     return importlib.import_module("functions_orchestration_workflow_context")
+
+
+def _workflow_availability():
+    return importlib.import_module("functions_orchestration_workflow_availability")
 
 
 def _descriptor():
@@ -337,7 +341,7 @@ def test_the_request_gate_reports_a_closed_reason(modules, key_state, variant):
     request_context = _gate_request(context)
     expected = GATE_REASONS[(key_state, variant)]
 
-    reason = _workflow_context().workflow_handoff_unavailable_reason(deepcopy(settings), request_context)
+    reason = _workflow_availability().workflow_handoff_unavailable_reason(deepcopy(settings), request_context)
     passed = registry._workflow_handoff_request_gate(deepcopy(settings), request_context)
     _same(reason, expected, f"the hand-off reason for {key_state}/{variant}")
     _same(passed, expected is None, f"the registry's request gate for {key_state}/{variant}")
@@ -358,7 +362,7 @@ def test_a_request_without_a_ready_hand_off_context_is_refused(modules, planning
         "no_catalog": {**context, "workflow_handoff": {key: value for key, value in marker.items() if key != "catalog"}},
     }[planning]
 
-    reason = _workflow_context().workflow_handoff_unavailable_reason(deepcopy(settings), _gate_request(planned))
+    reason = _workflow_availability().workflow_handoff_unavailable_reason(deepcopy(settings), _gate_request(planned))
     _same(reason, "workflow_context_unavailable", f"the reason for a {planning} context")
     _require(
         HANDOFF_CAPABILITY not in _ids(_resolution(settings, planned)),
@@ -367,7 +371,8 @@ def test_a_request_without_a_ready_hand_off_context_is_refused(modules, planning
 
 
 def test_a_hand_off_access_check_that_raises_fails_closed_with_a_content_free_log(modules, monkeypatch):
-    wf = _workflow_context()
+    # The access checks live in the availability module (from 1.0.299), with their own log call.
+    wf = _workflow_availability()
     settings, context = _context("on")
     entries = []
     monkeypatch.setattr(wf, "log_event", _recorder(entries))
@@ -387,7 +392,7 @@ def test_a_registry_hand_off_check_that_raises_leaves_hand_off_out_and_plans_the
     settings, context = _context("on")
     entries = []
     monkeypatch.setattr(registry, "log_event", _recorder(entries))
-    monkeypatch.setattr(_workflow_context(), "workflow_handoff_unavailable_reason", _raise)
+    monkeypatch.setattr(_workflow_availability(), "workflow_handoff_unavailable_reason", _raise)
     expected = {
         "message": REGISTRY_LOG, "level": logging.WARNING,
         "extra": {"reason": "workflow_context_unavailable", "error_type": "RuntimeError"},

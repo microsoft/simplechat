@@ -75,18 +75,20 @@ from functions_orchestration_model_routing import (
 )
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_ANALYZE,
-    CAPABILITY_WORKFLOW_HANDOFF,
-    CAPABILITY_WORKFLOW_PROPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     DEPENDENCY_PLAN_CONTRACT_VERSION,
     WORKFLOW_RUNS_MAX_PER_PLAN,
-    CapabilityResolutionError,
     build_planner_capability_projection,
     get_capability_document_limit,
     planner_capabilities_for_workflows,
     required_capability_ids,
     resolve_available_capabilities,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
+    CapabilityResolutionError,
 )
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
@@ -3156,7 +3158,7 @@ def plan_request(
             if (parsed.get('clarification_context') or {}).get('reason') == 'workflow_schedule':
                 # A workflow's schedule is asked by the server from the trigger schema, once a
                 # turn (from 1.0.179; run 22, TRIB-10 and OIG-10). Loaded only for that question.
-                from functions_orchestration_workflow_context import workflow_planning_ready
+                from functions_orchestration_workflow_availability import workflow_planning_ready
                 from functions_orchestration_workflow_schedule import (
                     WorkflowScheduleQuestionError, workflow_schedule_question,
                 )
@@ -3191,7 +3193,7 @@ def plan_request(
                 # (from 1.0.231; run 24, ARMY-10 proposed a new workflow after "Use" was chosen).
                 try:
                     if question_reason == REASON_WORKFLOW_CHOICE:
-                        from functions_orchestration_workflow_context import workflow_planning_ready
+                        from functions_orchestration_workflow_availability import workflow_planning_ready
 
                         parsed, typed_choice_spec = workflow_choice_question(
                             parsed, workflow_planning=workflow_planning,

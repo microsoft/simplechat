@@ -228,10 +228,12 @@ from functions_orchestration_workflow_context import (
     workflow_planning_configured,
     workflow_planning_documents,
     workflow_planning_option,
-    workflow_planning_ready,
-    workflow_proposals_configured,
     workflow_run_options,
     workflow_time_zone_configured,
+)
+from functions_orchestration_workflow_availability import (
+    workflow_planning_ready,
+    workflow_proposals_configured,
 )
 from functions_orchestration_plan_editing import (
     build_plan_edit_outcome,
@@ -276,10 +278,10 @@ from functions_orchestration_turn_ledger import (
 )
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
-    CapabilityResolutionError,
     required_capability_ids,
     resolve_available_capability_ids,
 )
+from functions_orchestration_capability_allowlist import CapabilityResolutionError
 from functions_orchestration_runs import (
     ElicitationStateError,
     cancel_pending_question,

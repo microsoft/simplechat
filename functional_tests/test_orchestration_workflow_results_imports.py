@@ -71,11 +71,13 @@ with offline_app_imports() as environment:
         raise AssertionError("The results checks and the approval card resolved different catalog lookups")
     if results.refresh_workflow_planning_privacy is not workflow_context.refresh_workflow_planning_privacy:
         raise AssertionError("The results module resolved a different workflow privacy refresher")
-    if results.workflow_results_gate is not workflow_context.workflow_results_gate:
+    availability = importlib.import_module("functions_orchestration_workflow_availability")
+    if results.workflow_results_gate is not availability.workflow_results_gate:
         raise AssertionError("The results module resolved a different workflow results gate")
     if results.resolve_turn_time_zone is not workflow_context.resolve_turn_time_zone:
         raise AssertionError("The results module resolved a different turn time zone resolver")
-    if results.CAPABILITY_WORKFLOW_RESULTS != registry.CAPABILITY_WORKFLOW_RESULTS:
+    allowlist = importlib.import_module("functions_orchestration_capability_allowlist")
+    if results.CAPABILITY_WORKFLOW_RESULTS is not allowlist.CAPABILITY_WORKFLOW_RESULTS:
         raise AssertionError("The results module and registry resolved different capability names")
     if registry.CAPABILITY_WORKFLOW_RESULTS != "workflow_results":
         raise AssertionError("The workflow results capability name changed")

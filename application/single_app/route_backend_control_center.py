@@ -49,7 +49,8 @@ from functions_control_center_dashboard_chat import (
 )
 from functions_action_catalog import build_accessible_action_catalog
 from functions_governance import is_global_action_access_allowed
-from functions_orchestration_registry import CAPABILITY_ACTION_INVOKE, capability_allowlisted
+from functions_orchestration_registry import CAPABILITY_ACTION_INVOKE
+from functions_orchestration_capability_allowlist import capability_allowlisted
 from functions_control_center_activity_display import (
     ACTIVITY_LOOKUP_LIMIT,
     ActivityNameCache,

@@ -1,7 +1,7 @@
 # test_orchestration_workflow_results_capability.py
 """
 Functional test for the workflow_results orchestration capability (registry, gates, catalog, schema, planner).
-Version: 1.0.209
+Version: 1.0.299
 Implemented in: 0.261.217
 
 This test ensures stored workflow results are offered, planned, validated, degraded, and surfaced only through the approved read-only workflow_results path.
@@ -99,6 +99,11 @@ def admin_fields(modules):
 @pytest.fixture
 def planning(wf):
     return _build(wf, [], RESULTS_ONLY, request_text="What did my weekly digest find?")
+
+def _availability():
+    """The workflow availability checks, below the registry (from 1.0.299)."""
+    return importlib.import_module("functions_orchestration_workflow_availability")
+
 
 
 def _result(handle, step_id="read_digest", **extra):
@@ -299,9 +304,9 @@ def test_the_registry_descriptor_is_read_only_dormant_and_ordered(registry, plan
 ])
 def test_results_gates_are_role_aware_and_fail_closed(wf, planning, changes, roles, reason):
     settings = _settings(**changes)
-    settings_reason = wf.workflow_results_settings_gate(settings)
+    settings_reason = _availability().workflow_results_settings_gate(settings)
     gate_reason = wf.workflow_results_gate(settings, roles)
-    unavailable = wf.workflow_results_unavailable_reason(
+    unavailable = _availability().workflow_results_unavailable_reason(
         settings,
         {"user_roles": roles, "workflow_planning": planning},
     )
@@ -314,7 +319,7 @@ def test_results_gates_are_role_aware_and_fail_closed(wf, planning, changes, rol
 def test_results_gate_accepts_workflow_user_when_the_role_is_required(wf, planning):
     settings = _settings(require_member_of_workflow_user=True)
     gate_reason = wf.workflow_results_gate(settings, ["User", "WorkflowUser"])
-    unavailable = wf.workflow_results_unavailable_reason(
+    unavailable = _availability().workflow_results_unavailable_reason(
         settings,
         {"user_roles": ["User", "WorkflowUser"], "workflow_planning": planning},
     )
@@ -324,7 +329,7 @@ def test_results_gate_accepts_workflow_user_when_the_role_is_required(wf, planni
 
 @pytest.mark.parametrize("context", [None, {}, {"conversation_private": False}, {"conversation_private": True}])
 def test_results_unavailable_reason_needs_a_ready_private_catalog(wf, context):
-    reason = wf.workflow_results_unavailable_reason(
+    reason = _availability().workflow_results_unavailable_reason(
         RESULTS_ONLY,
         {"user_roles": ["User"], "workflow_planning": context},
     )
@@ -594,7 +599,7 @@ def test_empty_results_catalog_is_unavailable_and_not_offered(registry, wf):
     calls = []
     context = _build(wf, calls, RESULTS_ONLY, workflows=lambda user_id=None: [])
     request_context = {"user_roles": ["User"], "workflow_planning": context}
-    reason = wf.workflow_results_unavailable_reason(RESULTS_ONLY, request_context)
+    reason = _availability().workflow_results_unavailable_reason(RESULTS_ONLY, request_context)
     ids, unavailable = _available(registry, RESULTS_ONLY, request_context)
     projection = wf.workflow_results_projection(context)
     assert context["conversation_private"] is True

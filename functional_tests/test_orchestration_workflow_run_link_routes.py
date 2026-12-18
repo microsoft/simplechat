@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_link_routes.py
 """
 Functional test for the links to saved workflow runs a chat orchestration plan started.
-Version: 0.261.212
+Version: 1.0.299
 Implemented in: 0.261.212
 
 This test ensures that only the requester, in a private conversation where starting workflows
@@ -358,15 +358,15 @@ def test_every_runtime_state_has_a_link_state_the_client_knows():
 
 def test_every_reason_the_route_returns_has_client_text():
     links = importlib.import_module("functions_orchestration_workflow_run_links")
-    context = importlib.import_module("functions_orchestration_workflow_context")
+    availability = importlib.import_module("functions_orchestration_workflow_availability")
     source = TS_LINKS.read_text(encoding="utf-8")
     block = re.search(r"const REASON_TEXT: Record<string, string> = \{(.*?)\n\};", source, re.S)
     assert block, "the client's reason text moved"
     keys = set(re.findall(r"^\s+([a-z_]+):", block.group(1), re.M))
     reasons = {
         links.REASON_WORKFLOW_DELETED, links.REASON_RUN_MISSING, links.REASON_CONTENT_REVIEW,
-        context.WORKFLOW_RUNS_REASON_DISABLED, context.WORKFLOW_REASON_ROLE_REQUIRED,
-        context.WORKFLOW_REASON_SHARED_CONVERSATION,
+        availability.WORKFLOW_RUNS_REASON_DISABLED, availability.WORKFLOW_REASON_ROLE_REQUIRED,
+        availability.WORKFLOW_REASON_SHARED_CONVERSATION,
     }
     assert reasons == keys
 
