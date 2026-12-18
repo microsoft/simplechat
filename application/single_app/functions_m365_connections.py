@@ -1472,12 +1472,14 @@ def get_m365_access_token(scopes, context=None, *, include_auth_url=True):
     """Never fall back from a workflow binding to a caller, owner, or app token."""
     context = context or get_m365_execution_context()
     try:
-        if context is not None and context.workflow_id:
-            return _service.acquire_workflow_token(scopes, context)
-        # Every delegated call made for the signed-in caller, legacy Microsoft Graph
-        # operations outside the four sources included, stops here without the role.
+        # Every delegated call a signed-in caller starts stops here without the role:
+        # their own chat, legacy Microsoft Graph operations outside the four sources, and
+        # a workflow they run in a request (Run now, chat, orchestration), even one whose
+        # Run as binding was approved earlier. Background runs have no caller to check.
         if not m365_caller_has_access():
             raise M365AccessNotGranted()
+        if context is not None and context.workflow_id:
+            return _service.acquire_workflow_token(scopes, context)
         return _direct_access_token(scopes, context, include_auth_url=include_auth_url)
     except M365ApprovalRequired:
         raise

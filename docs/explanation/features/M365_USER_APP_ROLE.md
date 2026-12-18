@@ -44,18 +44,27 @@ the Access & Roles page lists it with the other role requirements.
   Microsoft 365 routes answer it with 403. This covers connecting in Profile, saving sharing
   preferences, saving a personal or group Microsoft 365 action, and saving a workflow that
   reads Microsoft 365.
-- `functions_m365_connections.get_m365_access_token()` checks the role before it issues a
-  delegated token for the signed-in caller. Legacy Microsoft Graph operations outside the four
-  sources stop there too.
+- `functions_m365_connections.get_m365_access_token()` checks the role before it issues any
+  delegated token in a request. Legacy Microsoft Graph operations outside the four sources stop
+  there too. So does a workflow the caller runs in a request (Run now, a chat-triggered
+  workflow, orchestration running a saved workflow), even when its Run as binding was approved
+  earlier. The caller's roles are the ones checked, because they are the only roles
+  SimpleChat has: the sign-in token carries them, and an owner's roles are not stored.
+- The workflow runner and pending delivery push a synthetic request for background work, with
+  a session user assembled for the run (roles `['User']`). They call
+  `mark_m365_request_without_caller()`, so the requirement is not judged from those assembled
+  roles; the work runs as it would with no request.
 - `GET /api/m365/preferences` returns `access_granted`. Profile (classic and V2) uses it to say
   that the caller has not been given access, instead of saying that no source is turned on.
 
 ### What is not gated
 
-- **Background work outside a request.** A scheduled workflow runs under the Run as binding
-  its owner approved while signed in. There is no caller to check, so it keeps the
-  organization's policy. Taking the role away does not stop a binding that already exists;
-  revoke the workflow's Microsoft 365 Run as binding to stop it.
+- **Run as approvals already given.** Turning the requirement on doesn't revoke them. A
+  scheduled workflow, and a pending delivery, runs under the binding or approval its owner gave
+  while signed in, with no caller to check, so it keeps the organization's policy. Those
+  scheduled runs continue until the binding is revoked. The same holds for a group workflow a
+  member runs: it runs as its owner, under the owner's binding. A new binding can't be made
+  without the role, because connecting a workflow's sources is refused.
 - **Admin Settings > Enterprise Connections.** The administrator pane reads the organization's
   policy directly, so an administrator without the role still sees and edits every source.
 - **Reading history.** Approvals, audit records and conversations that already used
@@ -68,7 +77,9 @@ the Access & Roles page lists it with the other role requirements.
 - `application/single_app/functions_m365_enterprise.py`: `m365_caller_has_access`,
   `M365AccessNotGranted`, the per-caller `get_m365_source_policy`
 - `application/single_app/functions_m365_connections.py`: the token gate in
-  `get_m365_access_token`
+  `get_m365_access_token`, ahead of the workflow branch
+- `application/single_app/functions_workflow_runner.py` (`_ensure_execution_context`) and
+  `functions_m365_runtime.py` (`delivery_context`): mark their synthetic requests
 - `application/single_app/route_backend_m365.py`: 403 for `m365_role_required`, and
   `access_granted` on the preferences read
 - `application/single_app/admin_app_roles.py`, `admin_settings_fields.py`,

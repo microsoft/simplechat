@@ -109,12 +109,28 @@ class M365AccessNotGranted(M365SourceNotEnabled):
         )
 
 
+_NO_CALLER_ATTRIBUTE = "m365_no_signed_in_caller"
+
+
+def mark_m365_request_without_caller():
+    """Say this request context was made for background work, not for a signed-in person.
+
+    The workflow runner and pending delivery push a synthetic request so the code they call
+    can read ``session`` and ``g``. Its session user is assembled for the run, without the
+    roles a sign-in token would carry, so the M365User requirement must not be judged
+    from it: the work runs under the Run as binding or approval its owner already gave.
+    """
+    setattr(g, _NO_CALLER_ATTRIBUTE, True)
+    forget_m365_source_policy()
+
+
 def m365_caller_has_access():
     """Whether the signed-in caller passes the M365User requirement.
 
-    Outside a request there is no caller, and the bound is the organization's.
+    Outside a request, or in one made for background work, there is no caller, and the
+    bound is the organization's.
     """
-    if not has_request_context():
+    if not has_request_context() or getattr(g, _NO_CALLER_ATTRIBUTE, False):
         return True
     return _caller_admitted()
 

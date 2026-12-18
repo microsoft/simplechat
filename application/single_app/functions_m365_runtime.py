@@ -971,7 +971,14 @@ def configure_m365_pending_delivery_runtime(request_context_factory):
     def delivery_context(action, *, automatic=False):
         delivery = action["m365_execution"]
         context = M365ExecutionContext(**delivery["context"])
-        with nullcontext() if has_request_context() else request_context_factory("/api/internal/m365-delivery"):
+        background = not has_request_context()
+        with request_context_factory("/api/internal/m365-delivery") if background else nullcontext():
+            if background:
+                # Imported here like this module's other Enterprise Connections reads.
+                from functions_m365_enterprise import mark_m365_request_without_caller
+
+                # A delayed delivery has no signed-in caller; its owner already approved it.
+                mark_m365_request_without_caller()
             if context.tenant_id != TENANT_ID or context.data_user_id != action.get("user_id"):
                 raise M365PolicyError("m365_principal_mismatch", "The action belongs to a different tenant or data owner.")
             current_endpoint = get_m365_cloud_config().graph_base_url.rstrip("/").removesuffix("/v1.0")

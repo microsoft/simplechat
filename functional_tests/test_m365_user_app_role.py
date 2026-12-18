@@ -161,11 +161,77 @@ def test_every_delegated_token_for_a_caller_passes_the_gate():
     gate = source.index("m365_caller_has_access()")
     assert "raise M365AccessNotGranted()" in source
     assert gate < source.index("_direct_access_token("), "The role is checked after the token is issued"
-    assert source.index("acquire_workflow_token(") < gate, (
-        "A workflow binding runs in the background, where there is no caller to check"
+    assert gate < source.index("acquire_workflow_token("), (
+        "A signed-in caller's workflow run (Run now, chat, orchestration) skips the role check"
     )
     handlers = {ast.unparse(handler.type) for handler in guarded.handlers if handler.type is not None}
     assert "M365PolicyError" in handlers, "The refusal must come back as an error result, not an exception"
+
+
+def test_workflow_token_follows_the_caller_and_spares_background_runs():
+    """A caller without the role gets no workflow token in a request; a background run does."""
+    try:
+        enterprise = _enterprise_module({SETTING: True})
+        import functions_m365_connections as connections
+
+        issued = []
+
+        class Service:
+            def acquire_workflow_token(self, scopes, context):
+                issued.append(context.workflow_id)
+                return {"access_token": "workflow-token"}
+
+        original = connections._service
+        connections._service = Service()
+        context = types.SimpleNamespace(workflow_id="wf-1")
+        app = Flask(__name__)
+        app.secret_key = "test-only"
+        try:
+            with app.test_request_context("/"):
+                session["user"] = {"oid": "owner", "roles": ["User"]}
+                refused = connections.get_m365_access_token(["Mail.Read"], context=context)
+                assert refused.get("error") == "m365_role_required", refused
+                assert issued == [], "A workflow token was issued to a caller without the role"
+
+            with app.test_request_context("/"):
+                session["user"] = {"oid": "owner", "roles": ["User", ROLE]}
+                assert connections.get_m365_access_token(["Mail.Read"], context=context) == {
+                    "access_token": "workflow-token"
+                }
+
+            # The workflow runner and pending delivery push a request with assembled roles.
+            with app.test_request_context("/api/internal/workflows/run"):
+                session["user"] = {"oid": "owner", "roles": ["User"]}
+                enterprise.mark_m365_request_without_caller()
+                assert enterprise.m365_caller_has_access() is True
+                assert enterprise.get_m365_source_policy() == ORG_POLICY
+                assert connections.get_m365_access_token(["Mail.Read"], context=context) == {
+                    "access_token": "workflow-token"
+                }
+
+            # No request at all: a scheduled run.
+            assert connections.get_m365_access_token(["Mail.Read"], context=context) == {
+                "access_token": "workflow-token"
+            }
+            assert issued == ["wf-1", "wf-1", "wf-1"]
+        finally:
+            connections._service = original
+    finally:
+        _cleanup()
+
+
+def test_synthetic_background_requests_are_marked():
+    """The runner's and pending delivery's assembled requests say they have no caller."""
+    runner = (APP / "functions_workflow_runner.py").read_text(encoding="utf-8")
+    start = runner.index("def _ensure_execution_context(")
+    body = runner[start:runner.index("\ndef ", start + 1)]
+    assert body.index("session['user'] = {") < body.index("mark_m365_request_without_caller()")
+
+    runtime = (APP / "functions_m365_runtime.py").read_text(encoding="utf-8")
+    start = runtime.index("def delivery_context(")
+    body = runtime[start:runtime.index("\n    def ", start + 1)]
+    assert 'request_context_factory("/api/internal/m365-delivery") if background' in body
+    assert "mark_m365_request_without_caller()" in body
 
 
 def test_routes_answer_forbidden_and_tell_profile_why():
@@ -224,6 +290,8 @@ if __name__ == "__main__":
         test_source_policy_is_empty_for_a_caller_without_the_role,
         test_requirement_off_leaves_everyone_the_organization_policy,
         test_every_delegated_token_for_a_caller_passes_the_gate,
+        test_workflow_token_follows_the_caller_and_spares_background_runs,
+        test_synthetic_background_requests_are_marked,
         test_routes_answer_forbidden_and_tell_profile_why,
         test_setting_is_registered_saved_and_shown,
     )
