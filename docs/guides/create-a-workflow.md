@@ -648,9 +648,11 @@ To take one path or another, add a **Decision** after the task whose result it
 should look at:
 
 1. Under **Look at the result of**, choose the task.
-2. If that task has no answer to check yet, say **What should it answer?**, such
-   as "Risky clauses found", and whether that is yes or no, a number, or one of a
-   list. The task then returns that answer with its result every time it runs.
+2. If that task's result has no answer to check, ask a question about it, such as
+   "Risky clauses found?", and say whether the answer is yes or no, a number, or
+   one of a list. A short check step goes before the decision: it reads the
+   result and answers the question. The task itself, and everything that reads
+   it, is unchanged. The check runs every time, so it is one more model call.
 3. Under **The answer is Yes when**, choose the answer and what it has to be.
 4. Drop tasks onto the **Yes** and **No** paths. A path can stay empty.
 

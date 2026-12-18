@@ -97,6 +97,18 @@ def test_moving_a_step_is_the_only_layout_like_edit_that_changes_the_revision(de
     assert workflow_definition_revision(chain) != workflow_definition_revision(definitions["reordered"]["definition"])
 
 
+def test_a_checked_step_keeps_its_own_output(definitions):
+    """A decision's check step reads the step; the step and its readers compile exactly as before."""
+    plain = compile_workflow_flow(copy.deepcopy(definitions["plain_decision"]["definition"]))
+    tasks = {task["id"]: task for task in plain["tasks"]}
+    assert "output_contract" not in tasks["step-2"], "The checked step still returns its own text."
+    check = next(task for task in plain["tasks"] if (task.get("output_contract") or {}).get("kind") == "json")
+    assert check["inputs"][0]["source"] == {"kind": "node_output", "node_id": "step-2", "output": "authoritative", "scope": "current"}
+    decision = next(node for node in plain["flow"]["nodes"] if node["kind"] == "if")
+    assert decision["inputs"][0]["source"]["node_id"] == check["id"]
+    assert tasks["step-3"]["inputs"][0]["source"]["node_id"] == "step-2"
+
+
 def test_steps_read_the_one_before_them_after_an_edit(definitions):
     compiled = compile_workflow_flow(copy.deepcopy(definitions["inserted_task"]["definition"]))
     order = [node["id"] for node in compiled["flow"]["nodes"]]

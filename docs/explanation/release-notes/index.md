@@ -603,7 +603,8 @@ This page includes the latest release notes inline. Older release sections are s
     *   (Ref: `WorkflowEditorDialog.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_TASK_BUILDER.md`, `create-a-workflow.md`)
 
 *   **Set Up a Decision in Plain Words**
-    *   A decision or skip asks which step's result to look at, and when the answer is Yes. If that step has no answer to check, you say what it should answer (yes or no, a number, or one of a list), and it returns that with its result from then on.
+    *   A decision or skip asks which step's result to look at, and when the answer is Yes. If that result has no answer to check, you ask a question about it, such as "Risky clauses found?", answered with yes or no, a number, or one of a list.
+    *   A short check step goes before the decision to answer it. The step it checks, and everything that reads it, is unchanged. The check is one more model call each time it runs.
     *   Boxes read the same way, such as "Risky clauses found?". The full inputs and combined conditions stay under **Advanced**, and open by themselves for a decision that checks more than one thing.
     *   (Ref: `workflowDecision.ts`, `WorkflowDecisionForm.tsx`, `workflowBuilder.ts`, `test_workflow_task_builder_logic.mjs`, `test_workflow_task_builder.py`)
 

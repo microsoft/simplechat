@@ -3,14 +3,13 @@
 // Yes. This reads and writes the same inputs and condition the server runs; a condition that says
 // more than one comparison stays in the full condition editor.
 
-import type { WorkflowDefinition, WorkflowOutputContract, WorkflowTask } from './workflowEditor';
+import { createWorkflowTask, type WorkflowDefinition, type WorkflowTask } from './workflowEditor';
 import {
     FLOW_ALIAS_PATTERN, analyzeWorkflowFlow, defaultFlowPredicate, flowBinding, flowProducers, flowSourceOutput, isFlowRegion,
-    scalarSchemaFields, type WorkflowComparison, type WorkflowFlowBinding, type WorkflowIfNode, type WorkflowRouteNode,
+    scalarSchemaFields, updateFlowRegion, type WorkflowComparison, type WorkflowFlowBinding, type WorkflowIfNode, type WorkflowRouteNode,
     type WorkflowScalar,
 } from './workflowFlow';
 import { builderAnswerLabel, builderSourceLabel, builderSteps, PREVIOUS_INPUT } from './workflowBuilder';
-import { isRecord } from './workspaceAuthoring';
 
 export type DecisionNode = WorkflowIfNode | WorkflowRouteNode;
 export type AnswerType = 'boolean' | 'number' | 'choice';
@@ -29,8 +28,8 @@ export interface DecisionSource {
     /** The output that carries the answers. */
     output: string;
     answers: DecisionAnswer[];
-    /** The task to add an answer to, when its result can hold one. */
-    task: WorkflowTask | null;
+    /** Whether a check step can be added to answer a question about this result: one with no answers of its own. */
+    checkable: boolean;
 }
 
 export interface SimpleDecision {
@@ -77,30 +76,16 @@ function answersOf(schema: Record<string, unknown> | undefined): DecisionAnswer[
     });
 }
 
-/** Whether a task's result can also carry a named answer without changing what it already promises. */
-function canHoldAnswer(task: WorkflowTask): boolean {
-    const contract = task.output_contract;
-    if (task.publication) return false;
-    if (!contract) return true;
-    if (contract.kind === 'any') return !contract.schema;
-    return contract.kind === 'json' && (!contract.schema || contract.schema.type === undefined || contract.schema.type === 'object');
-}
-
 /** The steps a decision can look at: those that always run before it. */
 export function decisionSources(workflow: WorkflowDefinition, nodeId: string): DecisionSource[] {
     if (!isFlowRegion(workflow.flow)) return [];
     const steps = builderSteps(workflow.flow);
     const definite = analyzeWorkflowFlow(workflow).definite.get(nodeId) ?? new Set<string>();
     return flowProducers(workflow).filter((producer) => definite.has(producer.id)).flatMap((producer): DecisionSource[] => {
-        const node = steps.get(producer.id)?.node;
-        const task = node?.kind === 'task' ? workflow.tasks.find((item) => item.id === node.task_id) ?? null : null;
         const output = producer.outputs.find((item) => answersOf(item.schema).length) ?? producer.outputs[0];
         if (!output) return [];
-        const answers = answersOf(output.schema);
-        const holds = task && canHoldAnswer(task) ? task : null;
-        if (!answers.length && !holds) return [];
         return [{
-            nodeId: producer.id, output: output.name, answers, task: holds,
+            nodeId: producer.id, output: output.name, answers: answersOf(output.schema), checkable: !answersOf(output.schema).length,
             label: builderSourceLabel(workflow, flowBinding('', producer.id), steps) || producer.label,
         }];
     });
@@ -137,16 +122,47 @@ export function answerFieldName(text: string): string {
     return FLOW_ALIAS_PATTERN.test(name) ? name : '';
 }
 
-/** Add an answer to a task's result. The task then has to return it, which the server checks on every run. */
-export function withTaskAnswer(task: WorkflowTask, name: string, type: AnswerType, choices: readonly string[] = []): WorkflowTask {
-    const contract: WorkflowOutputContract = task.output_contract?.kind === 'json' ? task.output_contract
-        : { ...task.output_contract, kind: 'json', require_complete_coverage: task.output_contract?.require_complete_coverage ?? false,
-            allow_partial: task.output_contract?.allow_partial ?? false };
-    const schema = isRecord(contract.schema) ? contract.schema : {};
-    const required = Array.isArray(schema.required) ? schema.required.filter((item) => item !== name) : [];
-    return { ...task, output_contract: { ...contract, schema: {
-        ...schema, type: 'object',
-        properties: { ...(isRecord(schema.properties) ? schema.properties : {}), [name]: type === 'choice' ? { type: 'string', enum: [...choices] } : { type } },
-        required: [...required, name],
-    } } };
+/**
+ * Answer a question about a step's result with a small check step, placed just before the decision.
+ * The step it reads is left exactly as it was, so whatever already reads that result keeps getting
+ * it. The check reads the result and returns only the answer, which the server validates on every
+ * run; the decision then looks at the check. Returns the workflow and the check's id.
+ */
+export function withAnswerCheck(
+    workflow: WorkflowDefinition, decisionId: string, source: DecisionSource, question: string, type: AnswerType,
+    choices: readonly string[] = [],
+): { workflow: WorkflowDefinition; checkId: string } | null {
+    const name = answerFieldName(question);
+    if (!name || !isFlowRegion(workflow.flow)) return null;
+    const steps = builderSteps(workflow.flow);
+    const decision = steps.get(decisionId);
+    if (decision?.node.kind !== 'if' && decision?.node.kind !== 'route') return null;
+    const base = createWorkflowTask(workflow.tasks.length);
+    const asked = question.trim().replace(/[?.!\s]+$/, '');
+    const kind = type === 'boolean' ? 'yes or no' : type === 'number' ? 'a number' : `one of: ${choices.join(', ')}`;
+    const check: WorkflowTask = {
+        ...base, name: `${asked}?`, inputs: [flowBinding('result', source.nodeId, 'authoritative')],
+        instructions: `Read the result of "${source.label}" and answer: ${asked}? Answer with ${kind} in ${name}, and nothing else.`,
+        reference_ids: [], document_action: { type: 'none' },
+        output_contract: {
+            kind: 'json', require_complete_coverage: false, allow_partial: false,
+            schema: { type: 'object', additionalProperties: false, required: [name],
+                properties: { [name]: type === 'choice' ? { type: 'string', enum: [...choices] } : { type } } },
+        },
+    };
+    const node = decision.node;
+    const answer: DecisionAnswer = { path: `/${name}`, label: builderAnswerLabel(`/${name}`), type: type === 'choice' ? 'string' : type,
+        ...(type === 'choice' ? { values: [...choices] } : {}) };
+    const looking = withDecisionSource(workflow, node, { nodeId: base.id, label: check.name, output: 'json', answers: [answer], checkable: false });
+    const inputs = looking.inputs.map((input) => ({ ...input, expected_kind: 'json' as const }));
+    return {
+        checkId: base.id,
+        workflow: {
+            ...workflow, tasks: [...workflow.tasks, { ...check, order: workflow.tasks.length + 1 }],
+            flow: updateFlowRegion(workflow.flow, decision.region.id, (region) => ({
+                ...region, nodes: region.nodes.flatMap((item) => item.id === decisionId
+                    ? [{ id: base.id, kind: 'task', task_id: base.id }, { ...looking, inputs }] : [item]),
+            })),
+        },
+    };
 }

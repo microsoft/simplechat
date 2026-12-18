@@ -294,7 +294,7 @@ export function WorkflowEditorDialog({
         onChange: (next, command, selectedId) => {
             const structural = command.type === 'add' || command.type === 'move' || command.type === 'remove';
             const affectedId = command.type === 'move' || command.type === 'remove' ? command.nodeId : selectedId;
-            const accepted = history.session.changeDraft(next, structural ? {
+            const accepted = history.session.changeDraft(next, command.type === 'draft' ? { label: command.label, targetId: selectedId } : structural ? {
                 label: command.type === 'add' ? `Add ${command.kind.replaceAll('_', ' ')}`
                     : command.type === 'move' ? 'Move block' : 'Remove block',
                 targetId: affectedId,

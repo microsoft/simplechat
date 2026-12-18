@@ -77,10 +77,14 @@ with nothing to read, the builder shows what is affected and asks first.
 ### Decisions
 
 `workflowDecision.ts` reads and writes a decision or skip in plain terms: the step whose result it
-looks at, one answer in that result, and what makes it Yes. A step with no answer can be given one in
-the same form: the task's output becomes `json` with that field required, so the server checks it on
-every run. This is offered only when the task's output can hold it. A condition that is not a single
-comparison with a fixed value shows the full inputs and condition editor instead.
+looks at, one answer in that result, and what makes it Yes. When that result has no answer to compare,
+the author asks a question about it, and `withAnswerCheck` puts a check task just before the decision.
+The check reads the step's whole result and returns only the answer, as a `json` output whose schema
+requires that one field, so the server validates it on every run. The step being checked is not
+changed: a task has one authoritative output, and turning its text into JSON would change what every
+later step, the chat post and any email built from it receive. The cost is one more model call per
+run, or per item inside a loop. A condition that is not a single comparison with a fixed value shows
+the full inputs and condition editor instead.
 
 ### When the steps can't be edited
 

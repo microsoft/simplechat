@@ -138,7 +138,7 @@ export function WorkflowStructuredNodeFields({ node, region, workflow, options, 
     const routeTargetId = node.kind === 'route' && 'node_id' in node.target ? node.target.node_id : undefined;
     return <>
         <WorkflowDecisionForm workflow={workflow} node={node} onChange={change}
-            onTaskChange={(value) => onEdit({ type: 'task', taskId: value.id, value })}>
+            onWorkflowChange={(value) => onEdit({ type: 'draft', value, label: 'Add a check', selectedId: node.id })}>
         <WorkflowFlowInputs workflow={workflow} nodeId={node.id} bindings={node.inputs} label={`${title} inputs`}
             onChange={(inputs) => change({ ...node, inputs })} />
         <WorkflowConditionEditor workflow={workflow} bindings={node.inputs} value={node.condition} label={`${title} condition`}

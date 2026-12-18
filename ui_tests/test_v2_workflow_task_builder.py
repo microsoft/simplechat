@@ -98,7 +98,11 @@ def save(ui, editor, builder):
     expect(builder).to_have_count(0)
     before = len(ui.workflow_writes)
     editor.get_by_role("button", name="Save workflow", exact=True).click()
-    expect(editor).to_have_count(0)
+    try:
+        expect(editor).to_have_count(0)
+    except AssertionError:
+        raise AssertionError(f"Save did not finish: {editor.get_by_role('alert').all_inner_texts()} "
+                             f"{editor.get_by_role('status').all_inner_texts()}") from None
     assert len(ui.workflow_writes) == before + 1
     return ui.workflow_writes[-1].body
 

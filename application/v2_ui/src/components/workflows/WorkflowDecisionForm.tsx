@@ -3,15 +3,15 @@
 // Yes. A step with no answer to compare can be given one here. The full inputs and condition stay
 // below for anything the form cannot say, and open by themselves when the saved decision needs them.
 
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { GlassButton } from '../ui/primitives';
 import { WorkflowField, WorkflowFieldList, workflowFieldInputClass } from './WorkflowField';
-import type { WorkflowDefinition, WorkflowTask } from '../../lib/workflowEditor';
+import type { WorkflowDefinition } from '../../lib/workflowEditor';
 import type { WorkflowScalar } from '../../lib/workflowFlow';
 import {
     DECISION_COMPARISONS, answerFieldName, decisionSources, decisionValueFor, simpleDecision, withDecisionCondition,
-    withDecisionSource, withTaskAnswer,
+    withAnswerCheck, withDecisionSource,
     type AnswerType, type DecisionAnswer, type DecisionNode, type DecisionSource,
 } from '../../lib/workflowDecision';
 
@@ -23,10 +23,7 @@ function ValueField({ id, answer, value, onChange }: {
             <option value="true">yes</option><option value="false">no</option>
         </select>
     );
-    if (answer.type === 'number') return (
-        <input id={id} aria-label="Value" type="number" step="any" className={workflowFieldInputClass}
-            value={typeof value === 'number' && Number.isFinite(value) ? value : ''} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
-    );
+    if (answer.type === 'number') return <NumberValue id={id} value={value} onChange={onChange} />;
     if (answer.values) return (
         <select id={id} aria-label="Value" className={workflowFieldInputClass} value={String(value)} onChange={(event) => onChange(event.target.value)}>
             {!answer.values.includes(String(value)) ? <option value={String(value)}>{String(value) || 'Choose a value'}</option> : null}
@@ -36,8 +33,35 @@ function ValueField({ id, answer, value, onChange }: {
     return <input id={id} aria-label="Value" className={workflowFieldInputClass} value={String(value)} onChange={(event) => onChange(event.target.value)} />;
 }
 
+/**
+ * A number to compare with. The condition only ever holds a real number: while the field is empty or
+ * unfinished it keeps the last one, and the field says it needs a value.
+ */
+function NumberValue({ id, value, onChange }: { id: string; value: WorkflowScalar; onChange: (value: WorkflowScalar) => void }) {
+    const saved = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    const [text, setText] = useState(String(saved));
+    const finished = text.trim() !== '' && Number.isFinite(Number(text));
+    // A number chosen elsewhere, such as Undo, replaces a finished entry; an unfinished one is the author's.
+    useEffect(() => {
+        if (finished && Number(text) !== saved) setText(String(saved));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the saved number changes
+    }, [saved]);
+    const invalid = !finished;
+    return <>
+        <input id={id} aria-label="Value" type="number" step="any" inputMode="decimal" className={workflowFieldInputClass}
+            aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-needed` : undefined} value={text}
+            onChange={(event) => {
+                const next = event.currentTarget.value;
+                setText(next);
+                const number = Number(next);
+                if (next.trim() !== '' && Number.isFinite(number)) onChange(number);
+            }} />
+        {invalid ? <span id={`${id}-needed`} role="status" className="col-span-2 text-xs text-warn">Enter a number. Until then it compares with {saved}.</span> : null}
+    </>;
+}
+
 function NewAnswer({ source, onAdd, onCancel }: {
-    source: DecisionSource; onAdd: (name: string, type: AnswerType, choices: string[]) => void; onCancel?: () => void;
+    source: DecisionSource; onAdd: (question: string, type: AnswerType, choices: string[]) => void; onCancel?: () => void;
 }) {
     const ids = useId();
     const [text, setText] = useState('');
@@ -45,15 +69,14 @@ function NewAnswer({ source, onAdd, onCancel }: {
     const [choicesText, setChoicesText] = useState('');
     const name = answerFieldName(text);
     const choices = [...new Set(choicesText.split('\n').map((item) => item.trim()).filter(Boolean))];
-    const taken = source.answers.some((answer) => answer.path === `/${name}`);
-    const ready = Boolean(name) && !taken && (type !== 'choice' || choices.length > 1);
+    const ready = Boolean(name) && (type !== 'choice' || choices.length > 1);
     return (
         <fieldset className="min-w-0 space-y-3 rounded-xl border border-edge bg-surface-sunken p-3">
-            <legend className="px-1 text-sm font-semibold text-text-1">What should "{source.label}" answer?</legend>
-            <p className="text-xs text-text-3">It will return this with its result every time it runs, so the decision has something to check.</p>
+            <legend className="px-1 text-sm font-semibold text-text-1">What should be checked in "{source.label}"?</legend>
+            <p className="text-xs text-text-3">A short check step goes before this decision. It reads the result and answers this question, and the decision looks at its answer. "{source.label}" and everything that reads it are not changed. The check runs every time, so it is one more model call.</p>
             <label className="block text-xs text-text-2" htmlFor={`${ids}-name`}>
-                Answer
-                <input id={`${ids}-name`} className={workflowFieldInputClass} maxLength={80} placeholder="e.g. Risky clauses found" value={text}
+                Question
+                <input id={`${ids}-name`} className={workflowFieldInputClass} maxLength={80} placeholder="e.g. Risky clauses found?" value={text}
                     onChange={(event) => setText(event.target.value)} />
             </label>
             <label className="block text-xs text-text-2" htmlFor={`${ids}-type`}>
@@ -69,20 +92,21 @@ function NewAnswer({ source, onAdd, onCancel }: {
                 </label>
             ) : null}
             {text && !name ? <p role="status" className="text-xs text-warn">Use a name with at least one letter from A to Z.</p> : null}
-            {taken ? <p role="status" className="text-xs text-warn">It already returns an answer with this name.</p> : null}
+
             <div className="flex flex-wrap gap-2">
-                <GlassButton type="button" size="sm" variant="primary" disabled={!ready} onClick={() => onAdd(name, type, choices)}><Plus size={14} aria-hidden="true" /> Add answer</GlassButton>
+                <GlassButton type="button" size="sm" variant="primary" disabled={!ready} onClick={() => onAdd(text, type, choices)}><Plus size={14} aria-hidden="true" /> Add check</GlassButton>
                 {onCancel ? <GlassButton type="button" size="sm" onClick={onCancel}>Cancel</GlassButton> : null}
             </div>
         </fieldset>
     );
 }
 
-export function WorkflowDecisionForm({ workflow, node, onChange, onTaskChange, children }: {
+export function WorkflowDecisionForm({ workflow, node, onChange, onWorkflowChange, children }: {
     workflow: WorkflowDefinition;
     node: DecisionNode;
     onChange: (node: DecisionNode) => void;
-    onTaskChange: (task: WorkflowTask) => void;
+    /** Apply a change to the whole draft: adding a check step changes more than this step. */
+    onWorkflowChange: (workflow: WorkflowDefinition) => void;
     /** The full inputs and condition. */
     children: ReactNode;
 }) {
@@ -95,11 +119,10 @@ export function WorkflowDecisionForm({ workflow, node, onChange, onTaskChange, c
     const source = sources.find((item) => item.nodeId === simple?.sourceId);
     const answer = source?.answers.find((item) => item.path === simple?.path);
     const yes = node.kind === 'if' ? 'The answer is Yes when' : 'Skip ahead when';
-    const add = (name: string, type: AnswerType, choices: string[]) => {
-        if (!source?.task) return;
-        const added: DecisionAnswer = { path: `/${name}`, label: name, type: type === 'choice' ? 'string' : type, ...(type === 'choice' ? { values: choices } : {}) };
-        onTaskChange(withTaskAnswer(source.task, name, type, choices));
-        onChange(withDecisionSource(workflow, node, { ...source, output: source.answers.length ? source.output : 'authoritative', answers: [added] }));
+    const add = (question: string, type: AnswerType, choices: string[]) => {
+        if (!source?.checkable) return;
+        const checked = withAnswerCheck(workflow, node.id, source, question, type, choices);
+        if (checked) onWorkflowChange(checked.workflow);
         setAdding(false);
     };
     return <>
@@ -143,9 +166,9 @@ export function WorkflowDecisionForm({ workflow, node, onChange, onTaskChange, c
                 ) : null}
             </WorkflowFieldList>
         ) : <p className="text-sm text-text-2">This decision checks more than one thing. Its full settings are below.</p>}
-        {source?.task && (adding || !source.answers.length)
+        {source?.checkable && (adding || !source.answers.length)
             ? <NewAnswer key={source.nodeId} source={source} onAdd={add} onCancel={source.answers.length ? () => setAdding(false) : undefined} />
-            : source?.task ? <GlassButton type="button" size="sm" variant="subtle" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" /> Add another answer to "{source.label}"</GlassButton> : null}
+            : source?.checkable ? <GlassButton type="button" size="sm" variant="subtle" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" /> Check something else in "{source.label}"</GlassButton> : null}
         <details open={advanced || !simple} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="min-w-0 rounded-xl border border-edge">
             <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-text-1">Advanced: inputs and combined conditions</summary>
             <div className="min-w-0 space-y-3 px-3 pb-3">{children}</div>
