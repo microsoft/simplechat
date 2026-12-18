@@ -98,8 +98,8 @@
     "functional_tests/test_orchestration_output_enrollment.py::test_competing_enrollment_workers_keep_one_durable_fence_per_output::point-seam-1": "cf35de3b0b53438b42e873a9f42c5247ea4d0f8d1f9ffcb0891a7d24ce3ad200",
     "functional_tests/test_orchestration_output_enrollment.py::test_completion_marker_requires_persistence_and_reconciles_uncertain_ack::point-seam-1": "ba9cb4f2972dc8d91225202927b7e6287a96bdc5ea2838dd00894bf4585fbe97",
     "functional_tests/test_orchestration_plan_revision_routes.py::PlanRevisionRouteTests.test_storage_failure_does_not_publish_or_discard_previous_plan::point-seam-1": "fd011e247b496901a32f6389e24930d482bc34682bdb6caec05ac8b9b78d39a8",
-    "functional_tests/test_orchestration_render_waiting_runtime.py::test_initial_render_read_outage_preserves_admitted_wait_without_a_task::point-seam-1": "1b2a02f8e873debbb0cb3d647a41275e1dedaef78e22c3cc14f2867b1e313795",
-    "functional_tests/test_orchestration_render_waiting_runtime.py::test_waiting_render_passes_full_checkpoint_to_public_resumer.observe::point-seam-1": "4bd89900255c8a7a17ff42adf8c41aa703bcb23d3f8ea919860af0a905a06694",
+    "functional_tests/test_orchestration_render_waiting_runtime.py::test_initial_render_read_outage_preserves_admitted_wait_without_a_task::point-seam-1": "6c0849d83db058632a5b5efe836b637ace76866331c2c418527be36e955ded5e",
+    "functional_tests/test_orchestration_render_waiting_runtime.py::test_waiting_render_passes_full_checkpoint_to_public_resumer.observe::point-seam-1": "de16b32ea574f24a5634977975fda470c5ab49b0c049bfa012f39d7d34c4d7ec",
     "functional_tests/test_orchestration_waiting_continuation.py::test_cancellation_after_run_cas_finishes_without_dispatch::point-seam-1": "8f55835a1dc4d1a3d01b5dd18e89585119c7fb4115d590da9d69b42b36b646fa",
     "functional_tests/test_orchestration_waiting_continuation.py::test_lost_claim_acknowledgment_reconciles_exact_submission::point-seam-1": "20e7660c38676cb2ced97f5c9e4d7f599b0d2965fb3a565bd2a0480d7c4c7d13",
     "functional_tests/test_orchestration_waiting_continuation.py::test_racing_claims_have_one_cas_winner::point-seam-1": "dd60031f4d7d0e9e3773355958af8960ef3162042eeb1f6dc13fa610614d51b8",
@@ -4228,7 +4228,7 @@
         "inherited_bases": [
           "CosmosContainer"
         ],
-        "imports_sha256": "fe6dc023722e2c7a24751e56d4d4a75f5aa360d664aaebcc2789079b14e61157"
+        "imports_sha256": "6eba2def2da7799812ebe7536bef00659af3f12f1655f3e9c7ca20d5274ed2d0"
       },
       "classification": "sdk-default",
       "contract": "Inherits CosmosContainer SDK-default CosmosDict point responses and partition batch checks for orchestration conversation_send tests.",
@@ -4304,7 +4304,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "5a172dca09372be6f191944f2ded71f1ffd21091325a2fc77a082de8eadb8daf"
+        "imports_sha256": "e24661ca3e25ecea29e55357b7daeb73febbbf9359be07dc01bf0c771e42fa66"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -4697,7 +4697,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "5998a5c08f046abfc0fb031949b9999dd9cb866b6d81c1ae06156620090c6c95"
+        "imports_sha256": "e27eed887a1218f32ddf5e6ce31d8a6767aede4dd75a76a96690e0a8e0a6c031"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -4713,7 +4713,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "5998a5c08f046abfc0fb031949b9999dd9cb866b6d81c1ae06156620090c6c95"
+        "imports_sha256": "e27eed887a1218f32ddf5e6ce31d8a6767aede4dd75a76a96690e0a8e0a6c031"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -5247,7 +5247,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "3902ae6d69888dc1a63c08e5c5ab1f528df85f2346835d51e5f44ca69d3ac705"
+        "imports_sha256": "67239fa6d4f18785effab25d3b4d3d2bd568a3eca97fda262ceef3114306022b"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -5262,7 +5262,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "3902ae6d69888dc1a63c08e5c5ab1f528df85f2346835d51e5f44ca69d3ac705"
+        "imports_sha256": "67239fa6d4f18785effab25d3b4d3d2bd568a3eca97fda262ceef3114306022b"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -7925,12 +7925,12 @@
     "functional_tests/test_mixed_source_hardening.py::test_citation_artifact_cancellation_rolls_back_partial_publication.CitationContainer": "3bc2ea64f5faed266e047265eb7332a141209523df97a35bb2e45b637c68ee25",
     "functional_tests/test_mixed_source_manifest_contracts.py::FakeItemContainer": "726452b10b6d643018640bf35a3e14267f9778b5551f78d910a755c20bee8a43",
     "functional_tests/test_native_tabular_compute_service.py::MemoryContainer": "31376695d35dccaff34112f5061d0f50c8691dea0c13a6e69554bfb75d95ea60",
-    "functional_tests/test_orchestration_deliverables.py::test_the_approval_route_never_pays_twice_for_a_planned_image.Messages": "c924a9b032582bdca61c02deeb5ae07b03d30ecfe134d9cbb69b55fd0251dd27",
+    "functional_tests/test_orchestration_deliverables.py::test_the_approval_route_never_pays_twice_for_a_planned_image.Messages": "e0522f20f2d8bd9ff7c6e11ac3adb18eafcfebaa52668f0fb1e9d1a27c38f3b8",
     "functional_tests/test_orchestration_elicitation_context.py::MemoryContainer": "58b6664323cd3f3d7a7226ec7799a8790adb7ad263368b8d1606e3067781a877",
     "functional_tests/test_orchestration_external_bootstrap.py::BoundedMemoryContainer": "bd58572f9260ba7706b856aabc59262354fb55e3349c6d9b93acb8d4886732fe",
     "functional_tests/test_orchestration_external_metadata.py::RecordedContainer": "d549c7964480d85b7edd0b04753a5bf222896290f29f118a7541a33bf762d6f0",
-    "functional_tests/test_orchestration_image_references.py::test_candidate_computation_images_only_and_conversation_mismatch.Messages": "c83f012c8945ca7cfc3ecf94073bdb6a28ea0de7043bc52d266d98130aa939b8",
-    "functional_tests/test_orchestration_image_references.py::test_candidates_use_enriched_metadata_scopes_and_fold_uploads.Messages": "19f833896f6ef02d8b9ba8aebe79e81c21622ddc55d5ba4218dea3f7afbef91b",
+    "functional_tests/test_orchestration_image_references.py::test_candidate_computation_images_only_and_conversation_mismatch.Messages": "a9b61fdbe3b0461b6bfb81dde8966802decbf6f96b41358d86eb0931207825ae",
+    "functional_tests/test_orchestration_image_references.py::test_candidates_use_enriched_metadata_scopes_and_fold_uploads.Messages": "6f8e1a16334ca40920757c8edd75e1c345f2f912a00617095ebff4c8a9786aad",
     "functional_tests/test_orchestration_publication_policy.py::embedded-APPROVAL_PROBE::Messages": "2a3b0594aa169126b37006a4fd16a41679d68d8b6a0a733f48a60d1828c7b618",
     "functional_tests/test_orchestration_source_access.py::AuthorityContainer": "3a51c1de837a9e4a06faf8efdb6fa856cddf21db1b35c54def3404f673ee5e68",
     "functional_tests/test_orchestration_workflow_handoff_routes.py::Items": "6914cac3c722eef349cf1501a2be418bb3f6b4f43313a2417b7011488b0a70e2",
@@ -22948,7 +22948,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6cb122e5bd8513e5abe93f291d9d4c4d921ddf676a4efa4821dad5182d0ae6db"
+        "module_sha256": "514189299ad687dc5a791025c9d7c4f80115ebeb53b29531a926ef3d525a4d38"
       },
       "classification": "sdk-compatible",
       "contract": "Enabled global-agent discovery materializes plain cross-partition query rows; nested catalog shape checks do not consume a point wrapper.",
@@ -22969,7 +22969,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6cb122e5bd8513e5abe93f291d9d4c4d921ddf676a4efa4821dad5182d0ae6db"
+        "module_sha256": "514189299ad687dc5a791025c9d7c4f80115ebeb53b29531a926ef3d525a4d38"
       },
       "classification": "sdk-compatible",
       "contract": "Projected personal-agent query rows are plain dictionaries materialized into a list in the user partition; no point document reaches the planning catalog.",
@@ -22990,7 +22990,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6cb122e5bd8513e5abe93f291d9d4c4d921ddf676a4efa4821dad5182d0ae6db"
+        "module_sha256": "514189299ad687dc5a791025c9d7c4f80115ebeb53b29531a926ef3d525a4d38"
       },
       "classification": "sdk-compatible",
       "contract": "The explicit workflow-id selection returns a list of plain query rows from the user partition, or an empty list before storage for an empty selection. Review 1.0.97: only the docstring changed, which now names its second reader, existing_workflow_reports; the query, its partition and the rows it returns are unchanged, and that reader reads the same plain rows (it keeps those whose user_id matches and that are not being deleted).",
@@ -23011,7 +23011,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6cb122e5bd8513e5abe93f291d9d4c4d921ddf676a4efa4821dad5182d0ae6db"
+        "module_sha256": "514189299ad687dc5a791025c9d7c4f80115ebeb53b29531a926ef3d525a4d38"
       },
       "classification": "sdk-compatible",
       "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary. Review 1.0.156: the query is now WORKFLOW_CATALOG_QUERY, written from WORKFLOW_CATALOG_COLUMNS, and adds two projected array columns (the reference inputs' document ids and the tasks' document actions, each an ARRAY subquery); it is still one TOP-bounded query in the user partition, its rows are still plain dictionaries materialized into a list, and the catalog keeps only the named columns of each row.",

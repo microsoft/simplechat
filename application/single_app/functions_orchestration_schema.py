@@ -2043,15 +2043,17 @@ def validate_dependency_plan(
                     code='plan_structure_invalid', rule='model_binding_object_required',
                 )
             if capability_id == CAPABILITY_WORKFLOW_RUN:
-                # Runs before the generic limit and contract checks, so each problem with the
-                # step is reported with its own rule.
-                workflow_step_preparers.prepare_workflow_run_arguments(
+                # Loaded only when a plan starts a workflow. It runs before the generic limit and
+                # contract checks, so each problem with the step is reported with its own rule.
+                prepare_workflow_run_arguments = workflow_step_preparers.load_workflow_run_preparer()
+                prepare_workflow_run_arguments(
                     raw, raw.get('arguments', {}), workflow_planning=workflow_planning, seen=workflow_run_seen,
                 )
             if capability_id == CAPABILITY_WORKFLOW_RESULTS:
-                # Checked before the generic limit and contract checks, like a run step, so
-                # each problem has its own rule.
-                workflow_step_preparers.prepare_workflow_results_arguments(
+                # Loaded only when a plan reads a workflow's results; checked before the generic
+                # limit and contract checks, like a run step, so each problem has its own rule.
+                prepare_workflow_results_arguments = workflow_step_preparers.load_workflow_results_preparer()
+                prepare_workflow_results_arguments(
                     raw, raw.get('arguments', {}), workflow_planning=workflow_planning,
                     seen=workflow_results_seen, run_handles=workflow_run_handles,
                 )
@@ -2157,11 +2159,15 @@ def validate_dependency_plan(
                         raw, code='plan_arguments_invalid', rule=exc.rule, **native_error_diagnostics(exc),
                     ) from exc
             if capability_id == CAPABILITY_WORKFLOW_PROPOSE:
-                arguments = workflow_step_preparers.prepare_workflow_proposal_arguments(
+                # Loaded only when a plan proposes a workflow; the draft service is not needed otherwise.
+                prepare_workflow_proposal_arguments = workflow_step_preparers.load_workflow_proposal_preparer()
+                arguments = prepare_workflow_proposal_arguments(
                     raw, arguments, settings=settings, workflow_planning=workflow_planning,
                 )
             if capability_id == CAPABILITY_WORKFLOW_HANDOFF:
-                arguments = workflow_step_preparers.prepare_workflow_handoff_arguments(
+                # Loaded only when a plan hands work off; the draft service is not needed otherwise.
+                prepare_workflow_handoff_arguments = workflow_step_preparers.load_workflow_handoff_preparer()
+                arguments = prepare_workflow_handoff_arguments(
                     raw, arguments, settings=settings, workflow_planning=workflow_planning, plan=plan,
                 )
             if capability_id == 'conversation_read':

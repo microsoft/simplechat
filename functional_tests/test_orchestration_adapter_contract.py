@@ -26,6 +26,8 @@ ADAPTERS = 'functions_orchestration_adapters.py'
 EXECUTOR = 'functions_orchestration_executor.py'
 PLANNER = 'functions_orchestration_planner.py'
 REGISTRY = 'functions_orchestration_registry.py'
+# The workflow capability ids sit below the registry, which imports them (from 1.0.284).
+CAPABILITY_ALLOWLIST = 'functions_orchestration_capability_allowlist.py'
 ROUTE = 'route_backend_orchestration.py'
 
 EXPECTED_POSITIONAL = ['step', 'context']
@@ -89,7 +91,7 @@ def _assert_signature(callable_obj):
 def test_every_executable_capability_resolves_to_an_adapter_or_executor_extension():
     assert_app_version_at_least('0.261.139')
     registry_tree = _tree(REGISTRY)
-    constants = _capability_constants(registry_tree)
+    constants = {**_capability_constants(_tree(CAPABILITY_ALLOWLIST)), **_capability_constants(registry_tree)}
     registered = _registered_adapter_names(_tree(ADAPTERS))
     registered_ids = {constants[name] for name in registered}
     assert 'respond' not in registered_ids

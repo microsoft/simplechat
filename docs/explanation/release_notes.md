@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.284)**
+
+#### Bug Fixes
+
+*   **The Plan Validator and the Capability Registry No Longer Import the Workflow Steps**
+    *   The plan validator imported the four workflow step preparers from the modules that run those steps, and those modules import the validator. The executor, the planner and the plan editor now pass the preparers in one required object.
+    *   The capability registry imported the workflow planning context for its four workflow availability checks. The checks moved to a module below the registry, with the allowlist pieces they read.
+    *   Plans are checked, refused and run as before. The import layering guard's allow-list goes from 58 to 52 links.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_step_preparers.py`, `functions_orchestration_workflow_availability.py`, `import_layers.json`, `test_orchestration_validator_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_VALIDATOR_FIX.md`)
+
 ### **(v1.0.283)**
 
 #### Bug Fixes

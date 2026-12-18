@@ -33,6 +33,7 @@ from test_support.claim_check_stand_in import reply_to_completion
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import ResultFixture
 from test_support.orchestration_revisions import AtomicMemoryContainer
+from test_support.workflow_step_preparers import workflow_step_preparers
 from test_workflow_result_store import FakeBlobService
 
 
@@ -305,6 +306,7 @@ class HarnessEnvironment:
             ],
             composition_profiles=self.service_bindings.composition_profiles(),
             seeds=turn_updates.get("seeds"),
+            workflow_step_preparers=workflow_step_preparers(),
         )
         for message in history:
             self.messages.create_item(message)
