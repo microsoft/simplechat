@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.298)**
+
+#### Bug Fixes
+
+*   **Dependabot Updates Brought Into Development**
+    *   The browser assets check, the functional test suite and the staging UI smoke test now pin `actions/setup-node` v7.2.0, replacing v7.1.0.
+    *   The weekly model catalog review is now compiled with gh-aw v1.4.8, replacing v1.2.2. That moves it to `github/gh-aw-actions/setup` v1.4.8 and `actions/setup-node` v7.2.0, and the compile check in CI pins the same compiler. The new compiler gives the workflow's setup and wrap-up jobs an OIDC token permission; the agent's own job does not get one.
+    *   The catalog review sets `model-routing: false`, so it keeps the model it used before instead of the new compiler's default of routing to cheaper models.
+    *   `filelock` 4.3.0, the other open Dependabot update, was already in Development.
+    *   (Ref: `browser-assets-check.yml`, `functional-test-suite.yml`, `staging-ui-smoke.yml`, `refresh-model-catalog.md`, `refresh-model-catalog.lock.yml`, `actions-lock.json`, `model-catalog-check.yml`)
+
 ### **(v1.0.297)**
 
 #### New Features
