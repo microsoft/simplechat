@@ -468,7 +468,8 @@ def test_a_field_changed_in_place_during_the_run_is_hashed_again(monkeypatch, ch
         change(workflow)
         after_snapshot = node_identities(workflow, 3)
         after_copy = node_identities(runner_copy, 3)
-    assert after_snapshot == after_copy == node_identities(workflow, 3)
+    unscoped = node_identities(workflow, 3)
+    assert after_snapshot == after_copy == unscoped
     assert after_snapshot != before
 
 
