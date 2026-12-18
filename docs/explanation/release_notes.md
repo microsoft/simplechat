@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.287)**
+
+#### Bug Fixes
+
+*   **CI Stops Names That Nothing Binds**
+    *   Six names the app read were bound nowhere, which broke group workflow deletion, workflow resume and "choose" tasks, backup retry, the MCP path check and the default global agent. Those are fixed in 1.0.281 to 1.0.286; this release adds the check that keeps new ones out.
+    *   The Python syntax workflow now fails a pull request on a module global that nothing binds, such as a missing import, and on any local read before its function binds it, in the order Python runs the code. Star imports such as `from config import *` are resolved from the repository's source.
+    *   It covers `application/single_app`, `scripts`, `deployers`, `functional_tests` and `ui_tests`, and runs in under a minute. Three test files that read names they never imported are fixed.
+    *   (Ref: `check_names_before_assignment.py`, `python-syntax-check.yml`, `test_names_before_assignment_check.py`, `UNBOUND_NAMES_CHECK_FIX.md`)
+
 ### **(v1.0.281)**
 
 #### Bug Fixes

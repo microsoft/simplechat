@@ -14,6 +14,7 @@ download settings stay hidden until administrators enable group downloads.
 import base64
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
