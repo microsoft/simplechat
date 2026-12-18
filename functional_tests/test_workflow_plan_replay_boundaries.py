@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
 TESTS = ROOT / "functional_tests"
 REPLAY_MODULE = "functions_workflow_plan_replay"
+CONTRACT_MODULE = "functions_workflow_plan_replay_contract"
 
 with patch.object(sys, "path", [str(APP), str(TESTS), *sys.path]):
     import functions_orchestration_scheduler as scheduler
@@ -165,15 +166,23 @@ def test_the_replay_module_never_imports_the_web_layer():
 
 def test_the_application_reaches_the_replay_module_only_from_inside_a_function():
     expected = {
-        "functions_workflow_runner": [("PLAN_REPLAY_TASK_TYPE", False), ("execute_plan_replay_task", False)],
-        "functions_group_workflows": [("PlanReplaySaveError", False)],
+        "functions_workflow_runner": [("execute_plan_replay_task", False)],
+        "functions_group_workflows": [],
+        "functions_personal_workflows": [],
     }
     for name, reached in expected.items():
         found = _imports_of(_module(name), REPLAY_MODULE)
         require(found == reached, f"{name} reaches the replay module as {found}, not {reached}")
-    personal = _imports_of(_module("functions_personal_workflows"), REPLAY_MODULE)
-    require(personal and not any(at_load for _name, at_load in personal),
-            f"The personal store reaches the replay module as {personal}")
+    # The workflow stores read only the saved form of a replay task, from a module below them both.
+    contract = {
+        "functions_workflow_runner": ["PLAN_REPLAY_TASK_TYPE"],
+        "functions_group_workflows": ["PlanReplaySaveError"],
+        "functions_personal_workflows": ["PlanReplaySaveError", "attach_plan_replay", "normalize_plan_replay_update"],
+    }
+    for name, reached in contract.items():
+        found = _imports_of(_module(name), CONTRACT_MODULE)
+        require(found == [(attribute, False) for attribute in reached],
+                f"{name} reaches the replay contract as {found}, not {reached}")
     routes = _module("route_backend_orchestration")
     owners = sorted(
         (owner.name if owner is not routes else "<module>")

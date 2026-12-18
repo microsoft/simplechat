@@ -303,8 +303,8 @@ for that run, even if someone later edited the saved workflow or reused a node
 name. Missing snapshots report an error instead of showing today's definition.
 **Hide Flow for this run** returns to the execution list.
 
-This viewer remains read-only in **0.261.122**. **Flow authoring** edits a draft
-in the workflow editor, never a run's frozen definition or saved evidence.
+This viewer is read-only. The task builder edits a draft in the workflow editor,
+never a run's frozen definition or saved evidence.
 
 Select a node to inspect its exact execution and attempts. One bounded
 metadata page is loaded; **Not loaded** does not mean Pending or Completed.

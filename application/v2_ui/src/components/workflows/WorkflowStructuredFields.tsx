@@ -6,6 +6,7 @@ import { GlassButton } from '../ui/primitives';
 import { WorkflowConditionEditor, WorkflowFlowInputs } from './WorkflowConditionEditor';
 import { WorkflowCollectFields, WorkflowForEachFields } from './WorkflowLoopFields';
 import { WorkflowRepeatFields, WorkflowRepeatExports } from './WorkflowRepeatFields';
+import { WorkflowDecisionForm } from './WorkflowDecisionForm';
 import { WorkflowChangedField } from './WorkflowChangeTracking';
 import { WorkflowField, WorkflowFieldList, workflowFieldInputClass } from './WorkflowField';
 import { workflowRegionKey } from '../../lib/workflowChangeTracking';
@@ -136,13 +137,16 @@ export function WorkflowStructuredNodeFields({ node, region, workflow, options, 
     const index = region.nodes.findIndex((item) => item.id === node.id);
     const routeTargetId = node.kind === 'route' && 'node_id' in node.target ? node.target.node_id : undefined;
     return <>
+        <WorkflowDecisionForm workflow={workflow} node={node} onChange={change}
+            onWorkflowChange={(value) => onEdit({ type: 'draft', value, label: 'Add a check', selectedId: node.id })}>
         <WorkflowFlowInputs workflow={workflow} nodeId={node.id} bindings={node.inputs} label={`${title} inputs`}
             onChange={(inputs) => change({ ...node, inputs })} />
         <WorkflowConditionEditor workflow={workflow} bindings={node.inputs} value={node.condition} label={`${title} condition`}
             onChange={(condition) => change({ ...node, condition })} />
-        {node.kind === 'if' ? <p className="text-xs text-text-3">True selects Then; false selects Else. The choice is saved before either path starts.</p>
+        </WorkflowDecisionForm>
+        {node.kind === 'if' ? null
             : <label className="block text-xs text-text-2">
-                Route when true
+                Skip to
                 <select className={inputClass} aria-label="Forward route target"
                     value={'node_id' in node.target ? `node:${node.target.node_id}` : `exit:${node.target.exit_region_id}`}
                     onChange={(event) => {
@@ -150,13 +154,13 @@ export function WorkflowStructuredNodeFields({ node, region, workflow, options, 
                         change({ ...node, target: value.startsWith('exit:')
                             ? { exit_region_id: value.slice(5) } : { node_id: value.slice(5) } });
                     }}>
-                    <option value={routeTargetId !== undefined && !region.nodes.slice(index + 1).some((item) => item.id === routeTargetId) ? `node:${routeTargetId}` : ''} disabled>Choose a later sibling or branch exit</option>
+                    <option value={routeTargetId !== undefined && !region.nodes.slice(index + 1).some((item) => item.id === routeTargetId) ? `node:${routeTargetId}` : ''} disabled>Choose a later step</option>
                     {region.nodes.slice(index + 1).map((item) => <option key={item.id} value={`node:${item.id}`}>
                         {item.kind === 'task' ? workflow.tasks.find((task) => task.id === item.task_id)?.name || item.id : `${item.kind} (${item.id})`}
                     </option>)}
-                    {branch ? <option value={`exit:${region.id}`}>Exit this branch to its join</option> : null}
+                    {branch ? <option value={`exit:${region.id}`}>The end of this path</option> : null}
                 </select>
-                <span className="mt-1 block text-xs text-text-3">False continues to the next node. Routing cannot bypass required inputs.</span>
+                <span className="mt-1 block text-xs text-text-3">A step that needs a skipped result will ask for another choice.</span>
             </label>}
     </>;
 }
@@ -190,7 +194,10 @@ export function WorkflowStructuredOutputFields({ node, workflow, onEdit }: {
     onEdit: (command: WorkflowEditCommand) => void;
 }) {
     const change = (value: WorkflowFlowNode) => onEdit({ type: 'node', nodeId: node.id, value, expected: node });
-    if (node.kind === 'if') return <WorkflowJoinFields node={node} workflow={workflow} onChange={change} />;
+    if (node.kind === 'if') return <details className="min-w-0 rounded-xl border border-edge">
+        <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-text-1">Advanced: what later steps can read</summary>
+        <div className="min-w-0 px-3 pb-3"><WorkflowJoinFields node={node} workflow={workflow} onChange={change} /></div>
+    </details>;
     if (node.kind !== 'for_each' && node.kind !== 'repeat_until') return null;
     return <>
         <WorkflowRegionOutputFields workflow={workflow} region={node.body} owner={node} onEdit={onEdit} />

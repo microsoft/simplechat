@@ -21,7 +21,7 @@ import {
 import {
     analyzeWorkflowFlow, convertToStructuredWorkflow, defaultFlowPredicate, flowBinding, flowTaskIds, isFlowBinding,
     isFlowRegion, loopItemBinding, predicateSummary, supportsWorkflowRepeat, updateFlowRegion,
-    type WorkflowFlowBinding, type WorkflowFlowNode, type WorkflowFlowRegion, type WorkflowIfNode, type WorkflowJoinExport,
+    type WorkflowComparison, type WorkflowFlowBinding, type WorkflowFlowNode, type WorkflowFlowRegion, type WorkflowIfNode, type WorkflowJoinExport,
     type WorkflowPredicate,
 } from './workflowFlow';
 import { workflowTasksInOrder } from './workflowChangeTracking';
@@ -129,9 +129,31 @@ function conditionUnset(condition: WorkflowPredicate): boolean {
     return [condition.left, condition.right].some((operand) => 'input' in operand && !operand.input);
 }
 
+const COMPARISON_WORDS: Record<WorkflowComparison, string> = {
+    eq: 'is', ne: 'is not', gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most',
+};
+
+/** An answer's name as people read it: `/risky_clauses` is "risky clauses". */
+export function builderAnswerLabel(path: string): string {
+    return path.slice(1).replaceAll('/', ' · ').replaceAll('~1', '/').replaceAll('~0', '~').replaceAll('_', ' ');
+}
+
+/** One comparison in plain words, such as "amount is more than 100". Anything longer keeps its full form. */
+export function builderConditionText(condition: WorkflowPredicate): string {
+    if (!('left' in condition) || !('input' in condition.left) || !condition.left.path || !('literal' in condition.right)) return predicateSummary(condition);
+    const { literal } = condition.right;
+    const value = literal === true ? 'yes' : literal === false ? 'no' : literal === null ? 'empty' : String(literal);
+    return `${builderAnswerLabel(condition.left.path)} ${COMPARISON_WORDS[condition.op]} ${value}`;
+}
+
+function decisionQuestion(condition: WorkflowPredicate): string {
+    const text = builderConditionText(condition).replace(/ is yes$/, '');
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)}?`;
+}
+
 export function builderStepTitle(workflow: WorkflowDefinition, node: WorkflowFlowNode, steps: Map<string, BuilderStep>): string {
     if (node.kind === 'task') return workflow.tasks.find((task) => task.id === node.task_id)?.name.trim() || 'Untitled task';
-    if (node.kind === 'if') return conditionUnset(node.condition) ? 'New decision' : `${predicateSummary(node.condition)}?`;
+    if (node.kind === 'if') return conditionUnset(node.condition) ? 'New decision' : decisionQuestion(node.condition);
     if (node.kind === 'route') {
         if ('exit_region_id' in node.target) return 'Skip to the end of this path';
         const target = steps.get(node.target.node_id);
@@ -139,7 +161,7 @@ export function builderStepTitle(workflow: WorkflowDefinition, node: WorkflowFlo
     }
     if (node.kind === 'collect') return 'Gather results';
     if (node.kind === 'repeat_until') {
-        return conditionUnset(node.until) ? 'Repeat until' : `Repeat until ${predicateSummary(node.until)}`;
+        return conditionUnset(node.until) ? 'Repeat until' : `Repeat until ${builderConditionText(node.until)}`;
     }
     const iterable = node.iterable;
     if (iterable.kind === 'workspace_query') return 'For each matching document';
@@ -175,7 +197,7 @@ export function builderBoxText(workflow: WorkflowDefinition, node: WorkflowFlowN
         const looksAt = sources.length ? `Looks at ${sources.map((name) => `"${name}"`).join(', ')}` : 'Choose what this looks at';
         return node.kind === 'if' ? { kicker: 'Decision', title, detail: looksAt } : {
             kicker: 'Skip ahead', title,
-            detail: conditionUnset(node.condition) ? looksAt : `When ${predicateSummary(node.condition)}`,
+            detail: conditionUnset(node.condition) ? looksAt : `When ${builderConditionText(node.condition)}`,
         };
     }
     if (node.kind === 'collect') {

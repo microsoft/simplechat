@@ -1,6 +1,6 @@
 # Inbound MCP Probe Failure Logging Fix
 
-Fixed in version: **1.0.285**
+Fixed in version: **1.0.288**
 
 ## Issue
 
@@ -29,7 +29,7 @@ time a request failed.
 |------|--------|
 | `application/single_app/functions_mcp_server_config.py` | Imports `log_event` from `functions_appinsights`. |
 | `functional_tests/test_inbound_mcp_probe_failure_logging.py` | New regression test. |
-| `application/single_app/config.py` | Version `1.0.285`. |
+| `application/single_app/config.py` | Version `1.0.288`. |
 
 ### Code Change
 

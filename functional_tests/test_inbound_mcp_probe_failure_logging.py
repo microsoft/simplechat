@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the inbound MCP Easy Auth exclusion probe when a request fails.
-Version: 1.0.285
-Implemented in: 1.0.285
+Version: 1.0.288
+Implemented in: 1.0.288
 
 This test ensures that when a probe of an inbound MCP endpoint fails at the network
 level (a timeout or a refused connection), the Easy Auth exclusion check records a
