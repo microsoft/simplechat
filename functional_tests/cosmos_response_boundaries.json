@@ -17308,10 +17308,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "50c3838f056301512dbd7bc24802cf1f298a2ba9bd9d4af17586e489aae52799"
+        "module_sha256": "da1fa36943d514adcf0de7c53e991b7714a7839e85a7a7744920eb2609209dcb"
       },
       "classification": "sdk-compatible",
-      "contract": "Authorized SDK point mapping supplies id and bound secret metadata; cleanup uses mapping access and delete response is unused. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "Authorized SDK point mapping supplies id and bound secret metadata; cleanup uses mapping access and delete response is unused. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.286: only ensure_default_global_agent_exists changed (an unused settings block removed); this boundary's Cosmos calls and response handling are unchanged.",
       "tests": [
         "functional_tests/test_agent_credential_owner_runtime.py::test_classic_agent_owner_sdk_contracts"
       ],
@@ -17329,10 +17329,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "50c3838f056301512dbd7bc24802cf1f298a2ba9bd9d4af17586e489aae52799"
+        "module_sha256": "da1fa36943d514adcf0de7c53e991b7714a7839e85a7a7744920eb2609209dcb"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK point response is consumed through mapping/item access; internal NAME retains credential bindings while UI reads mask values. No exact-dictionary sink. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "SDK point response is consumed through mapping/item access; internal NAME retains credential bindings while UI reads mask values. No exact-dictionary sink. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.286: only ensure_default_global_agent_exists changed (an unused settings block removed); this boundary's Cosmos calls and response handling are unchanged.",
       "tests": [
         "functional_tests/test_agent_credential_owner_runtime.py::test_classic_agent_owner_sdk_contracts"
       ],
@@ -17350,10 +17350,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "50c3838f056301512dbd7bc24802cf1f298a2ba9bd9d4af17586e489aae52799"
+        "module_sha256": "da1fa36943d514adcf0de7c53e991b7714a7839e85a7a7744920eb2609209dcb"
       },
       "classification": "sdk-compatible",
-      "contract": "Query rows are plain dictionaries; mapping projections mask all credential slots without Key Vault reads and retain safe setup metadata.",
+      "contract": "Query rows are plain dictionaries; mapping projections mask all credential slots without Key Vault reads and retain safe setup metadata. Reviewed in 1.0.286: only ensure_default_global_agent_exists changed (an unused settings block removed); this boundary's Cosmos calls and response handling are unchanged.",
       "tests": [
         "functional_tests/test_agent_credential_owner_runtime.py::test_classic_agent_owner_sdk_contracts"
       ],
@@ -17376,10 +17376,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "50c3838f056301512dbd7bc24802cf1f298a2ba9bd9d4af17586e489aae52799"
+        "module_sha256": "da1fa36943d514adcf0de7c53e991b7714a7839e85a7a7744920eb2609209dcb"
       },
       "classification": "sdk-compatible",
-      "contract": "Point read/upsert results are mapping-compatible; secret helpers consume mappings, preserve server credential bindings, and mask browser projections. Real SDK CRUD is exercised.",
+      "contract": "Point read/upsert results are mapping-compatible; secret helpers consume mappings, preserve server credential bindings, and mask browser projections. Real SDK CRUD is exercised. Reviewed in 1.0.286: only ensure_default_global_agent_exists changed (an unused settings block removed); this boundary's Cosmos calls and response handling are unchanged.",
       "tests": [
         "functional_tests/test_agent_credential_owner_runtime.py::test_classic_agent_owner_sdk_contracts"
       ],
@@ -17402,10 +17402,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "50c3838f056301512dbd7bc24802cf1f298a2ba9bd9d4af17586e489aae52799"
+        "module_sha256": "da1fa36943d514adcf0de7c53e991b7714a7839e85a7a7744920eb2609209dcb"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK point read/upsert results are consumed as mutable mappings; enabled-state writes preserve secret fields, bindings and ETags. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "SDK point read/upsert results are consumed as mutable mappings; enabled-state writes preserve secret fields, bindings and ETags. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.286: only ensure_default_global_agent_exists changed (an unused settings block removed); this boundary's Cosmos calls and response handling are unchanged.",
       "tests": [
         "functional_tests/test_agent_credential_owner_runtime.py::test_classic_agent_owner_sdk_contracts"
       ],
