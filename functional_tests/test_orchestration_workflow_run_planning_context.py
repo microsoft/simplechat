@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_planning_context.py
 """
 Functional test for the workflow planning context when chat orchestration may start saved workflows.
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.212
 Time zone kept with every turn from: 1.0.6
 Time zone given to every run from: 1.0.6
@@ -61,7 +61,7 @@ SHARED_CHANGES = (
 DIGEST_REQUEST = "Please run my WEEKLY DIGEST now."
 
 def _availability():
-    """The workflow availability checks, below the registry (from 1.0.299)."""
+    """The workflow availability checks, below the registry (from 1.0.295)."""
     return importlib.import_module("functions_orchestration_workflow_availability")
 
 

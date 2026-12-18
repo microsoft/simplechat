@@ -29,6 +29,7 @@ from azure.cosmos import exceptions
 
 import functions_personal_workflows
 from functions_appinsights import log_event, workflow_log_context
+from functions_m365_context import M365PolicyError
 from functions_orchestration_capability_allowlist import (
     CAPABILITY_WORKFLOW_HANDOFF,
     CAPABILITY_WORKFLOW_PROPOSE,
@@ -128,6 +129,7 @@ ERROR_MESSAGES = {
     'workflow_shared_conversation': 'Workflow hand-off is available only in your own private chats.',
     'handoff_results_off': 'Workflow hand-off needs workflow results in chat, which is turned off.',
     'handoff_access_lost': 'You no longer have access to a document, workspace or agent this workflow uses.',
+    'handoff_m365_role_required': 'The workflow uses Microsoft 365, and your administrator has not given you access to Microsoft 365.',
     'run_not_found': 'Run not found.',
     'handoff_not_found': 'Workflow hand-off not found.',
     'handoff_unavailable': 'This workflow hand-off is no longer available.',
@@ -154,6 +156,7 @@ _ERROR_STATUS = {
     'workflow_shared_conversation': 403,
     'handoff_results_off': 403,
     'handoff_access_lost': 403,
+    'handoff_m365_role_required': 403,
     'run_not_found': 404,
     'handoff_not_found': 404,
     'handoff_unavailable': 409,
@@ -638,6 +641,12 @@ def _read_workflow_run(user_id, run_id):
         return None
 
 
+def _require_m365_admission(workflow, user_roles, settings):
+    from functions_m365_runtime import require_m365_workflow_admission
+
+    require_m365_workflow_admission(workflow, user_roles, settings=settings)
+
+
 def _queue_workflow_run(workflow, **options):
     from functions_workflow_runtime import queue_durable_workflow_run
 
@@ -780,6 +789,15 @@ def _queue(handoff, workflow, *, identity, settings):
         # A run record the workflow does not hold: queueing the same request finishes starting it.
     if workflow.get('durable_execution') is not True:
         raise HandoffError('handoff_unavailable', state=STATE_CREATED)
+    # The queued run executes without this person, so their M365User role is checked now.
+    try:
+        _require_m365_admission({'id': workflow_id, 'user_id': user_id}, identity.get('roles'), settings)
+    except M365PolicyError as exc:
+        raise HandoffError('handoff_m365_role_required', state=STATE_CREATED) from exc
+    except PermissionError as exc:
+        raise HandoffError('handoff_access_lost', state=STATE_CREATED) from exc
+    except AzureError as exc:
+        raise HandoffError('handoff_queue_failed', state=STATE_CREATED) from exc
     sidecar = handoff.sidecar
     chat_delivery = chat_delivery_seed_for(
         settings, user_roles=identity.get('roles'), time_zone=sidecar.get('time_zone'),

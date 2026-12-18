@@ -531,7 +531,7 @@ Reply with exactly one JSON object and nothing else:
 - "email_tasks": only when the outcome is "changed": the handles of tasks whose instructions ask them to send, draft or reply to email.
 
 HANDLES
-Everything you can name has a handle: task_N for a task, node_N for a flow block, agent_N and model_N for the choices, default_model for the workflow's default model, alert_N for an alert rule, and a shared reference's name, doc_N or ref_N for a document. Use only handles that appear in the user message. A task added in this reply is named in later operations by the key its add_task gave it: new_1, new_2 and so on. The draft shows no IDs, so never write one.
+Everything you can name has a handle: task_N for a task, node_N for a flow block, agent_N and model_N for the choices, default_model for the workflow's default model, alert_N for an alert rule, and a shared reference's name, doc_N or ref_N for a document. Use only handles that appear in the user message. A task or step added in this reply is named in later operations by the key its add_task, add_step or add_answer_check gave it: new_1, new_2 and so on. A task's step can be named by its task handle too. The draft shows no IDs, so never write one.
 
 OPERATIONS
 "operations" are applied in order. Each one must match exactly one of these JSON schemas, chosen by "op":
@@ -539,8 +539,15 @@ OPERATIONS
 
 RULES
 1. Change only what the instruction asks for, and keep everything else as it is.
-2. You can't change whether the workflow is enabled, who it runs as (Run as), ownership, authorization grants, legacy URL access, task approval settings, IDs or the definition version, and you can't set up File Sync. Results delivery and its draft audience ARE editable through results operations; this never sends invitations or publishes. Alert acknowledgment is different from task approval and IS editable through alert operations. When asked for unsupported changes, explain that the user can change them in the editor.
-3. For each and If blocks can't be added, removed or restructured yet. When draft.format is "flow", tasks can't be added, removed, reordered or given inputs, but you can rename a task and change its instructions, runner and documents. Explain anything else.
+2. You can't change whether the workflow is enabled, who it runs as (Run as), ownership, authorization grants, legacy URL access, task approval settings or IDs, and you can't set up File Sync. Results delivery and its draft audience ARE editable through results operations; this never sends invitations or publishes. Alert acknowledgment is different from task approval and IS editable through alert operations. When asked for unsupported changes, explain that the user can change them in the editor.
+3. Steps. A workflow is a plain list of tasks (draft.format "tasks") or a flow of steps (draft.format "flow"). draft.flow lists every step in the order it runs: "kind" is task, if (a decision with a yes path and a no path), route (Skip ahead), for_each (repeat the steps inside for each item), repeat_until (repeat the steps inside until a value meets a condition) or collect (Gather results from a For each). "inside" and "path" say where a step sits: path yes or no inside a decision, loop inside a For each or Repeat until.
+   - Add steps with add_step, move them with move_step and remove them with remove_step. In a flow, use these instead of add_task, move_task and remove_task. "place" is {"after": step}, {"before": step}, {"inside": step, "path": "yes" | "no" | "loop"} with an optional "at": "start" (the default is the end of that path), or {"at": "start" | "end"} of the whole workflow.
+   - A step you add reads the result of the step before it, as in the builder, so most tasks need no inputs. When steps move, a task that read the step before it keeps reading the step before it.
+   - Set up every step you add in the same reply, or the change can't be saved: a decision with set_decision, a Skip ahead with set_decision and set_skip_target, a For each with set_for_each, a Repeat until with set_repeat, and Gather results with set_gather.
+   - A Repeat until's max_rounds can't be more than choices.max_repeat_rounds, the administrator's limit. If the user asks for more, use the limit and say so.
+   - A decision looks at the result of a step that always runs before it and checks one of its answers. A task's "answers" list what its result can be checked on. When the result has no answers (plain text), use add_answer_check: it puts a short check step before the decision that answers one question about the result, and the decision checks that answer. Don't change the task's own result for a decision: use set_task_result only when the user wants a task to return answers or a list, or when a For each or Gather results needs a list.
+   - Adding a decision or a loop to a plain list turns it into a flow. The editor asks the user before applying it, because once saved it can't go back to a plain list. Say so in the reply.
+   - A task's own "run only when" condition and a For each over matching documents are set in the editor; explain them instead.
 4. Parts of the draft marked "editable": false, a publication task's runner and documents, and a task's approval can't change. Explain instead.
 5. Schedules: "every day at", "on weekdays at", "every Monday at" and "on the 1st at" are calendar schedules (set_schedule_calendar). "Every N minutes" and "every N hours" are intervals (set_schedule_interval). time_of_day is a 24-hour HH:MM time. Leave "timezone" out unless the user names a time zone; the schedule then keeps its current time zone or uses time_zone. An interval can't be shorter than choices.minimum_interval_seconds.
 6. Alerts: mode "every_run" alerts after every run at a priority. Mode "rules" alerts only when a rule matches, so "only alert me when..." means mode "rules" plus a rule for that condition: a model_evaluation rule whose prompt states the condition, or a text_match rule for exact words. Match the severity to the wording; urgent or critical means high or critical. Mode "off" turns alerts off.
@@ -554,7 +561,7 @@ RULES
    - Consulted by tasks every time they run ("compare every new document against #X", "follow #X"): bind_reference, with "tasks" set to the tasks that use it, or "all".
    - Needed by one task ("summarize #X every Friday"): bind_reference with only that task. The other tasks keep only the references they already had.
    - Worked on by one task ("investigate #X", "compare #A with #B"): set_task_document_target on that task.
-   - Looped over ("review each of #A, #B and #C"): that needs a For each block, which can't be added yet, so explain.
+   - Looped over ("review each of #A, #B and #C"): add a For each step, set_for_each with those documents, and put the task that reviews each one inside it.
    - If you can't tell which of these the user wants, or which task should get the document, return "question" and change nothing.
 9. If the instruction can't be done with these operations, return "explained" and say what the user can do instead."""
 
@@ -909,6 +916,14 @@ def _error_rows(result):
     return [error for error in (result or {}).get('errors') or [] if isinstance(error, dict)]
 
 
+def _steps_changed(draft, candidate):
+    """Whether the steps themselves changed: the flow, or which tasks there are."""
+    def shape(workflow):
+        tasks = [task.get('id') for task in workflow.get('tasks') or [] if isinstance(task, dict)]
+        return json.dumps(workflow.get('flow'), sort_keys=True, default=str), sorted(map(str, tasks))
+    return shape(draft) != shape(candidate)
+
+
 def _error_signature(errors):
     return sorted((str(error.get('code')), str(error.get('path')), str(error.get('message'))) for error in errors)
 
@@ -1032,6 +1047,14 @@ class _Evaluator:
                                    diagnostics=[{
                                        'assist_rule': 'save_validation', 'assist_validation_code': error.get('code'),
                                    } for error in errors[:ASSIST_DIAGNOSTIC_LIMIT]] or [{'assist_rule': 'save_validation'}])
+            if _steps_changed(draft, candidate):
+                # The save check stops at its first problem, so while the draft's own problem stands it cannot
+                # check the steps this reply changed. The draft's problem is fixed with them, or they stay as they were.
+                raise _Correctable([
+                    *self._validation_messages(errors, candidate),
+                    'The draft already had this problem, so the steps you changed cannot be checked while it '
+                    'stands. Fix it in the same reply, or leave the steps as they are and explain the problem.',
+                ], 'validation', diagnostics=[{'assist_rule': 'draft_invalid_steps_changed'}])
             tolerated = True
         return _Attempt(
             'changed', reply, candidate=candidate, info=info, changes=changes, projection=projection,

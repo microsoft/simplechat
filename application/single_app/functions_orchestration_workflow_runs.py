@@ -48,6 +48,7 @@ from azure.core.exceptions import AzureError
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from functions_appinsights import log_event, workflow_log_context
+from functions_m365_context import M365PolicyError
 from functions_m365_workflow_binding import M365_ACTIVE_STATES
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_registry import (
@@ -209,6 +210,7 @@ REASON_RUN_TOMBSTONED = 'workflow_run_tombstoned'
 REASON_ACCESS_LOST = 'workflow_access_lost'
 REASON_NOT_STARTED = 'workflow_run_not_started'
 REASON_ONE_TIME = 'workflow_one_time'
+REASON_M365_ROLE_REQUIRED = 'workflow_m365_role_required'
 
 # Application-owned text for each reason. It never repeats a handle, a name or an error.
 WORKFLOW_RUN_REASON_TEXT = {
@@ -241,6 +243,9 @@ WORKFLOW_RUN_REASON_TEXT = {
     REASON_ACCESS_LOST: 'You no longer have access to start this workflow.',
     REASON_NOT_STARTED: "The workflow couldn't be started. Open it in Workflows to run it.",
     REASON_ONE_TIME: 'It was created for a single run. Open it in Workflows to run it again.',
+    REASON_M365_ROLE_REQUIRED: (
+        'The workflow uses Microsoft 365, and your administrator has not given you access to Microsoft 365.'
+    ),
 }
 # The workflow runtime's conflict codes. Any other code, including one added later, reads as
 # not started; the runtime's code and message are never shown.
@@ -611,6 +616,13 @@ def _read_workflow_run(user_id, run_id):
     return _point_read(cosmos_personal_workflow_runs_container, run_id, user_id)
 
 
+def _require_m365_admission(workflow, user_roles, settings):
+    # Imported here for the same reason as _workflow_run_id.
+    from functions_m365_runtime import require_m365_workflow_admission
+
+    require_m365_workflow_admission(workflow, user_roles, settings=settings)
+
+
 def _queue_workflow_run(workflow, **options):
     # Imported here for the same reason as _workflow_run_id.
     from functions_workflow_runtime import queue_durable_workflow_run
@@ -937,6 +949,15 @@ def _start(step, context, *, settings, user_id, recheck, requested_at):
         return unavailable(REASON_ONE_TIME, workflow_id)
     if workflow.get('status') in M365_ACTIVE_STATES:
         return unavailable(REASON_WAITING_FOR_MICROSOFT_365, workflow_id)
+    # The queued run executes without this person, so their M365User role is checked now.
+    try:
+        _require_m365_admission(workflow, getattr(context, 'user_roles', None), settings)
+    except M365PolicyError:
+        return unavailable(REASON_M365_ROLE_REQUIRED, workflow_id)
+    except PermissionError:
+        return unavailable(REASON_ACCESS_LOST, workflow_id)
+    except AzureError as exc:
+        raise _WorkflowRunStepFailure(FAILURE_RUNTIME_UNAVAILABLE) from exc
     chat_delivery = _chat_delivery_seed(settings, context, planning)
 
     recheck()

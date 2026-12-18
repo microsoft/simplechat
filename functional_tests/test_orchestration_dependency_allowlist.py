@@ -1,7 +1,7 @@
 # test_orchestration_dependency_allowlist.py
 """Functional tests for authoritative capability allowlists and admin metadata.
 
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Workflow proposal capability described in: 0.261.207
@@ -98,7 +98,7 @@ def test_a_saved_answering_step_is_read_as_prepare_content_without_rewriting(run
 ])
 def test_malformed_allowlists_fail_closed_and_are_logged(runtime, monkeypatch, source, malformed):
     events = []
-    # The allowlist check and its log call sit below the registry (from 1.0.299), so record them there.
+    # The allowlist check and its log call sit below the registry (from 1.0.295), so record them there.
     allowlist = importlib.import_module('functions_orchestration_capability_allowlist')
     monkeypatch.setattr(allowlist, 'log_event', lambda message, **kwargs: events.append((message, kwargs)))
     settings = {CAPABILITIES_KEY: malformed if source == 'saved' else []}

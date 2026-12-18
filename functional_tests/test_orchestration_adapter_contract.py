@@ -26,7 +26,7 @@ ADAPTERS = 'functions_orchestration_adapters.py'
 EXECUTOR = 'functions_orchestration_executor.py'
 PLANNER = 'functions_orchestration_planner.py'
 REGISTRY = 'functions_orchestration_registry.py'
-# The workflow capability ids sit below the registry, which imports them (from 1.0.299).
+# The workflow capability ids sit below the registry, which imports them (from 1.0.295).
 CAPABILITY_ALLOWLIST = 'functions_orchestration_capability_allowlist.py'
 ROUTE = 'route_backend_orchestration.py'
 

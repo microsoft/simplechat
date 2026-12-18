@@ -1,8 +1,8 @@
 # Import Layering: Orchestration Validator Fix
 
-**Version: 1.0.299**
+**Version: 1.0.295**
 
-Fixed in version: **1.0.299**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.295**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

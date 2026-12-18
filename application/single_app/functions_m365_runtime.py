@@ -521,6 +521,31 @@ def workflow_m365_manifests(workflow):
     return selected_actions, fingerprint_workflow
 
 
+def require_m365_workflow_admission(workflow, user_roles, *, settings=None):
+    """Refuse a person's run of a workflow that uses Microsoft 365 when they lack M365User.
+
+    Called where a signed-in person starts, queues, resumes or continues a run, with their
+    own roles, before anything is queued. Queued, durable and group runs then execute in a
+    context with no signed-in caller, so this is where the person is checked. A scheduled
+    run has no person and is not checked here; the token check stays a second line.
+    Raises M365AccessNotGranted; returns None when the run may start.
+    """
+    from functions_m365_enterprise import M365AccessNotGranted
+    from functions_settings import get_settings, is_m365_enabled_for_user
+
+    settings = get_settings() if settings is None else settings
+    if is_m365_enabled_for_user(settings, user_roles=list(user_roles or ())):
+        return None
+    try:
+        manifests, _fingerprint_workflow = workflow_m365_manifests(load_current_workflow(workflow))
+    except M365PolicyError as error:
+        # A workflow whose Microsoft 365 use can't be resolved is refused, not let through.
+        raise M365AccessNotGranted() from error
+    if manifests:
+        raise M365AccessNotGranted()
+    return None
+
+
 @contextmanager
 def workflow_m365_context(workflow, run_id, conversation_id, *, actor_user_id=None):
     current = load_current_workflow(workflow)
@@ -971,7 +996,14 @@ def configure_m365_pending_delivery_runtime(request_context_factory):
     def delivery_context(action, *, automatic=False):
         delivery = action["m365_execution"]
         context = M365ExecutionContext(**delivery["context"])
-        with nullcontext() if has_request_context() else request_context_factory("/api/internal/m365-delivery"):
+        background = not has_request_context()
+        with request_context_factory("/api/internal/m365-delivery") if background else nullcontext():
+            if background:
+                # Imported here like this module's other Enterprise Connections reads.
+                from functions_m365_enterprise import mark_m365_request_without_caller
+
+                # A delayed delivery has no signed-in caller; its owner already approved it.
+                mark_m365_request_without_caller()
             if context.tenant_id != TENANT_ID or context.data_user_id != action.get("user_id"):
                 raise M365PolicyError("m365_principal_mismatch", "The action belongs to a different tenant or data owner.")
             current_endpoint = get_m365_cloud_config().graph_base_url.rstrip("/").removesuffix("/v1.0")

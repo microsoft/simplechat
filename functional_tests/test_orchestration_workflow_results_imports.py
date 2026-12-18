@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_imports.py
 """
 Functional test for cold imports of the chat workflow results module.
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.217
 
 This test ensures that the workflow results module loads in fresh normal and optimized
@@ -256,7 +256,7 @@ def test_the_schema_reaches_the_results_module_only_to_prepare_results_arguments
             for alias in node.names
         ]
 
-    # The schema calls the preparer its caller passes (from 1.0.299); the builder loads it
+    # The schema calls the preparer its caller passes (from 1.0.295); the builder loads it
     # inside a function, when a plan has the step.
     assert reached(schema) == []
     assert reached(builder) == [("prepare_workflow_results_arguments", False)]
@@ -284,7 +284,7 @@ def test_no_application_module_imports_results_at_module_level():
                 module_level_imports.append(path.name)
 
     assert module_level_imports == []
-    # The schema calls the preparer its caller passes; the builder loads it (from 1.0.299).
+    # The schema calls the preparer its caller passes; the builder loads it (from 1.0.295).
     assert {
         "functions_orchestration_workflow_step_preparers",
         "functions_orchestration_planner",

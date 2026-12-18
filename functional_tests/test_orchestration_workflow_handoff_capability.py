@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_capability.py
 """
 Functional test for the workflow_handoff capability's registry entry, gates and plan rules.
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.250
 
 This test ensures that ``workflow_handoff``:
@@ -371,7 +371,7 @@ def test_a_request_without_a_ready_hand_off_context_is_refused(modules, planning
 
 
 def test_a_hand_off_access_check_that_raises_fails_closed_with_a_content_free_log(modules, monkeypatch):
-    # The access checks live in the availability module (from 1.0.299), with their own log call.
+    # The access checks live in the availability module (from 1.0.295), with their own log call.
     wf = _workflow_availability()
     settings, context = _context("on")
     entries = []

@@ -40,6 +40,7 @@ from functions_m365_citations import (
 )
 from functions_workflow_alert_safety import sanitize_workflow_alert_decision
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
+from functions_m365_enterprise import mark_m365_request_without_caller
 from functions_m365_runtime import (
     attach_m365_message_provenance, cancel_m365_workflow_requests, complete_m365_request,
     workflow_m365_context, workflow_m365_manifests,
@@ -6506,6 +6507,9 @@ def _ensure_execution_context(user_id):
             'preferred_username': email,
             'name': display_name or user_id,
         }
+        # These roles are assembled, not signed in: the M365User requirement is not
+        # judged from them, and the run uses the binding its owner approved.
+        mark_m365_request_without_caller()
 
     try:
         yield

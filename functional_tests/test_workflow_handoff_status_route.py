@@ -2,7 +2,7 @@
 # test_workflow_handoff_status_route.py
 """
 Functional test for following an accepted workflow hand-off's run through the status route V2 polls.
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.295
 
 V2's hand-off card follows the run an accept queued through 6b-2's run tracker, which reads 6b-1's

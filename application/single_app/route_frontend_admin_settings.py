@@ -2600,6 +2600,7 @@ def register_route_frontend_admin_settings(bp):
             new_settings = {
                 **ui_settings,
                 **m365_settings,
+                'require_member_of_m365_user': form_data.get('require_member_of_m365_user') == 'on',
                 **chat_content_form_updates(form_data, settings),
                 # Logging
                 'enable_appinsights_global_logging': enable_appinsights_global_logging,

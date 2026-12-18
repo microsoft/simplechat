@@ -139,7 +139,7 @@ def _person_field_definitions():
 
 
 def _capability_allowlist_definitions():
-    """The workflow capability ids, settings keys and allowlist, below the registry (from 1.0.299)."""
+    """The workflow capability ids, settings keys and allowlist, below the registry (from 1.0.295)."""
     return _definitions("functions_orchestration_capability_allowlist.py")
 
 
@@ -184,7 +184,7 @@ def _definitions(filename, seed=None, names=None):
             "IMAGE_ASSET_KIND": contracts["IMAGE_ASSET_KIND"], "RESULT_KINDS": contracts["RESULT_KINDS"],
             "TABULAR_COLUMN_MAPPING_PROFILE": merge["TABULAR_COLUMN_MAPPING_PROFILE"],
             "deepcopy": copy.deepcopy, **web_iq,
-            # The workflow capability ids and the allowlist sit below the registry (from 1.0.299).
+            # The workflow capability ids and the allowlist sit below the registry (from 1.0.295).
             **_capability_allowlist_definitions(),
             # Document search follows the real readiness answer, a pure function of the settings.
             **_definitions(
@@ -253,7 +253,7 @@ def _definitions(filename, seed=None, names=None):
             # Where each field only a person gives comes from (from 1.0.268). Pure, so loaded real.
             **_person_field_definitions(),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
-            # The validator requires the workflow step preparers its caller passes (from 1.0.299).
+            # The validator requires the workflow step preparers its caller passes (from 1.0.295).
             "require_workflow_step_preparers": _workflow_step_preparer_definitions()[
                 "require_workflow_step_preparers"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
@@ -306,7 +306,7 @@ def _definitions(filename, seed=None, names=None):
             # (see ``log_event`` below); it never changes the plan. Its own behaviour is
             # checked in test_orchestration_plan_shape_logging.py.
             "log_accepted_plan": lambda *_args, **_kwargs: None,
-            # The planner builds the workflow step preparers it passes the validator (from 1.0.299).
+            # The planner builds the workflow step preparers it passes the validator (from 1.0.295).
             "build_workflow_step_preparers": _workflow_step_preparer_definitions()[
                 "build_workflow_step_preparers"],
             # The wait after a provider's rate limit or outage. No evaluation call meets one,

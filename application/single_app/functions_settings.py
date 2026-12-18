@@ -963,6 +963,7 @@ def _apply_mixed_source_env_kill_switch(settings_payload):
 CHAT_FILE_UPLOAD_APP_ROLE = "ChatFileUploadUser"
 WORKFLOW_USER_APP_ROLE = "WorkflowUser"
 ORCHESTRATION_USER_APP_ROLE = "OrchestrationUser"
+M365_USER_APP_ROLE = "M365User"
 DOCUMENT_INTELLIGENCE_PDF_IMAGE_EXTRACTION_MODES = {"read", "layout", "auto"}
 DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES = {"read", "layout"}
 DOCUMENT_INTELLIGENCE_AUTO_SAMPLE_PAGES_DEFAULT = 3
@@ -1340,6 +1341,12 @@ def has_orchestration_user_app_role(user_roles):
     return ORCHESTRATION_USER_APP_ROLE.lower() in normalized_roles
 
 
+def has_m365_user_app_role(user_roles):
+    """Return True when authenticated claims include the Microsoft 365 user app role."""
+    normalized_roles = {role.lower() for role in normalize_app_role_claims(user_roles)}
+    return M365_USER_APP_ROLE.lower() in normalized_roles
+
+
 def normalize_group_workflow_assignment_settings(settings):
     """Normalize persisted group workflow assignment settings in-place."""
     if not isinstance(settings, dict):
@@ -1523,6 +1530,23 @@ def is_chat_orchestration_enabled_for_user(settings, user_roles=None):
     if (
         source_settings.get('require_member_of_orchestration_user', False)
         and not has_orchestration_user_app_role(user_roles)
+    ):
+        return False
+    return True
+
+
+def is_m365_enabled_for_user(settings, user_roles=None):
+    """Return True when the optional app role policy admits the user to Microsoft 365.
+
+    Which Microsoft 365 sources exist is decided by Admin Settings > Enterprise Connections;
+    ``require_member_of_m365_user`` narrows who may use them to holders of the M365User
+    app role. This answers only the role half: a user it admits still gets only the
+    sources an administrator turned on.
+    """
+    source_settings = settings or {}
+    if (
+        source_settings.get('require_member_of_m365_user', False)
+        and not has_m365_user_app_role(user_roles)
     ):
         return False
     return True
@@ -1868,6 +1892,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_time_plugin': True,
         'm365_retrieval_provider': 'auto',
         'm365_trusted_download_hosts': [],
+        # Narrows Microsoft 365 to holders of the M365User app role (from 1.0.294).
+        'require_member_of_m365_user': False,
         'enable_http_plugin': True,
         'enable_wait_plugin': True,
         'enable_math_plugin': True,

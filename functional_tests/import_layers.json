@@ -658,6 +658,8 @@
     "functions_workflow_assist_limits": "services",
     "functions_workflow_assist_operations": "services",
     "functions_workflow_assist_runtime": "services",
+    "functions_workflow_assist_steps": "base",
+    "functions_workflow_assist_structure": "base",
     "functions_workflow_bindings": "services",
     "functions_workflow_chat_cancellation": "services",
     "functions_workflow_chat_delivery": "base",

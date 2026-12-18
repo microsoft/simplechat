@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_imports.py
 """
 Functional test for cold imports of the chat workflow run modules.
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.212
 
 This test ensures that the workflow run module and its links module load in fresh normal and
@@ -130,7 +130,7 @@ def test_the_schema_reaches_the_run_module_only_to_check_a_run_step():
             for alias in node.names
         ]
 
-    # The schema calls the preparer its caller passes (from 1.0.299); the builder loads it
+    # The schema calls the preparer its caller passes (from 1.0.295); the builder loads it
     # inside a function, when a plan has the step.
     assert reached(schema) == []
     assert reached(builder) == [("prepare_workflow_run_arguments", False)]

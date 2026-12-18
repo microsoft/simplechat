@@ -12,16 +12,21 @@ Everything else reads that bound from here:
 - Profile offers sharing preferences and sign-in only for its sources, and
 - sign-in asks Microsoft only for the permissions its operations need.
 
-Import exception: functions_global_actions and functions_appinsights are imported inside
-the functions that use them. Sign-in (functions_m365_connections) imports this module
-before config, Cosmos DB and App Insights may load, and must not load them itself.
+When Admin Settings requires the M365User app role, the bound a signed-in caller gets is
+empty unless they hold it, so every one of those readers sees no sources for them. Outside a
+request there is no caller to check: background work runs under the bound an administrator
+set, through the workflow binding its owner approved while they were signed in.
+
+Import exception: functions_global_actions, functions_settings and functions_appinsights are
+imported inside the functions that use them. Sign-in (functions_m365_connections) imports this
+module before config, Cosmos DB and App Insights may load, and must not load them itself.
 """
 
 import logging
 from copy import deepcopy
 from datetime import datetime, timezone
 
-from flask import g, has_request_context
+from flask import g, has_request_context, session
 
 from functions_m365_context import M365PolicyError
 from functions_m365_operations import (
@@ -79,13 +84,61 @@ class M365SourceNotEnabled(M365PolicyError, ValueError):
     It is also a ValueError so action save routes answer 400 with this message.
     """
 
-    def __init__(self, sources):
-        names = ", ".join(M365_SOURCE_LABELS.get(source, source) for source in sources)
+    def __init__(self, sources, *, code="m365_source_not_enabled", message=None):
+        if message is None:
+            names = ", ".join(M365_SOURCE_LABELS.get(source, source) for source in sources)
+            message = f"Your administrator has not turned on Microsoft 365 {names}."
+        super().__init__(code, message, sources=sorted(sources))
+
+
+class M365AccessNotGranted(M365SourceNotEnabled):
+    """The caller lacks the M365User app role that Admin Settings requires.
+
+    A subclass of M365SourceNotEnabled so every place that refuses a source that is off
+    refuses this caller the same way, with its own code and message.
+    """
+
+    def __init__(self, sources=()):
         super().__init__(
-            "m365_source_not_enabled",
-            f"Your administrator has not turned on Microsoft 365 {names}.",
-            sources=sorted(sources),
+            sources,
+            code="m365_role_required",
+            message="Your administrator has not given you access to Microsoft 365.",
         )
+
+
+_NO_CALLER_ATTRIBUTE = "m365_no_signed_in_caller"
+
+
+def mark_m365_request_without_caller():
+    """Say this request context was made for background work, not for a signed-in person.
+
+    The workflow runner and pending delivery push a synthetic request so the code they call
+    can read ``session`` and ``g``. Its session user is assembled for the run, without the
+    roles a sign-in token would carry, so the M365User requirement must not be judged
+    from it: the work runs under the Run as binding or approval its owner already gave.
+    """
+    setattr(g, _NO_CALLER_ATTRIBUTE, True)
+    forget_m365_source_policy()
+
+
+def m365_caller_has_access():
+    """Whether the signed-in caller passes the M365User requirement.
+
+    Outside a request, or in one made for background work, there is no caller, and the
+    bound is the organization's.
+    """
+    if not has_request_context() or getattr(g, _NO_CALLER_ATTRIBUTE, False):
+        return True
+    return _caller_admitted()
+
+
+def _caller_admitted():
+    """The settings and the session's roles decide; the caller is in a request."""
+    from functions_settings import get_settings, is_m365_enabled_for_user
+
+    user = session.get("user")
+    roles = user.get("roles") if isinstance(user, dict) else None
+    return is_m365_enabled_for_user(get_settings(), roles)
 
 
 def _function_source(action_type, function_name):
@@ -120,12 +173,15 @@ def _read_source_policy():
 
 
 def get_m365_source_policy():
-    """The organization's allowed Microsoft 365 operations, read once per request."""
+    """The Microsoft 365 operations this caller may use, read once per request.
+
+    The organization's bound, or nothing for a caller without a required M365User role.
+    """
     if has_request_context():
         cached = getattr(g, _POLICY_CACHE_ATTRIBUTE, None)
         if cached is not None:
             return cached
-    policy = _read_source_policy()
+    policy = _read_source_policy() if m365_caller_has_access() else {}
     if has_request_context():
         setattr(g, _POLICY_CACHE_ATTRIBUTE, policy)
     return policy
@@ -163,7 +219,14 @@ def require_m365_sources_enabled(sources, policy=None):
     policy = get_m365_source_policy() if policy is None else policy
     missing = {source for source in sources if not policy.get(source)}
     if missing:
-        raise M365SourceNotEnabled(missing)
+        _raise_not_enabled(missing)
+
+
+def _raise_not_enabled(missing):
+    """Refuse missing sources, saying so when the caller's role, not a switch, is why."""
+    if not m365_caller_has_access():
+        raise M365AccessNotGranted(missing)
+    raise M365SourceNotEnabled(missing)
 
 
 def require_m365_action_source_enabled(action, policy=None):
@@ -219,7 +282,7 @@ def m365_task_source_actions(sources, global_actions, policy=None):
         else:
             actions.append(action)
     if missing:
-        raise M365SourceNotEnabled(missing)
+        _raise_not_enabled(missing)
     return actions
 
 

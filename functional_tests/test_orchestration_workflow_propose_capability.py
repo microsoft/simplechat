@@ -2,7 +2,7 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
@@ -379,7 +379,7 @@ def test_a_failing_access_check_never_raises_and_logs_only_the_error_type(regist
     def fail(*args, **kwargs):
         raise RuntimeError(f"catalog text {INSTRUCTIONS}")
 
-    # The registry calls the check in the availability module (from 1.0.299), so patch it there.
+    # The registry calls the check in the availability module (from 1.0.295), so patch it there.
     monkeypatch.setattr(importlib.import_module("functions_orchestration_workflow_availability"), "workflow_planning_unavailable_reason", fail)
     ids, unavailable = _available(registry, AGENT_SETTINGS, {"user_roles": ["User"], "workflow_planning": planning})
     assert ids == [] and unavailable == {"workflow_propose": "workflow_context_unavailable"}

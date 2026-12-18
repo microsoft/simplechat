@@ -1,7 +1,7 @@
 # test_orchestration_workflow_results_capability.py
 """
 Functional test for the workflow_results orchestration capability (registry, gates, catalog, schema, planner).
-Version: 1.0.299
+Version: 1.0.295
 Implemented in: 0.261.217
 
 This test ensures stored workflow results are offered, planned, validated, degraded, and surfaced only through the approved read-only workflow_results path.
@@ -101,7 +101,7 @@ def planning(wf):
     return _build(wf, [], RESULTS_ONLY, request_text="What did my weekly digest find?")
 
 def _availability():
-    """The workflow availability checks, below the registry (from 1.0.299)."""
+    """The workflow availability checks, below the registry (from 1.0.295)."""
     return importlib.import_module("functions_orchestration_workflow_availability")
 
 
