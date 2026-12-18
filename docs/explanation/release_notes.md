@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.279)**
+### **(v1.0.283)**
 
 #### Bug Fixes
 
@@ -11,6 +11,27 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Continuing a run in the background moved to `functions_workflow_runtime_worker`, above the runner. Three smaller pieces moved below the modules that share them.
     *   Workflows run, resume, cancel and replay saved plans as before. The import layering guard's allow-list goes from 76 to 58 links.
     *   (Ref: `functions_workflow_runtime.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_plan_replay_contract.py`, `import_layers.json`, `test_workflow_execution_layering.py`, `IMPORT_LAYERING_WORKFLOW_RUNTIME_FIX.md`)
+
+### **(v1.0.282)**
+
+#### Bug Fixes
+
+*   **Workflows That Loop Over Many Documents Finish Much Faster**
+    *   A workflow's own work grew with the square of the documents it looped over, because every saved record it read proved again where all the saved results came from. That is now proved once, when a step opens them, so the time grows in step with the number of documents.
+    *   A run over 100 documents took 477 seconds of the app's own work before this change and 23 seconds after, and makes 6 times fewer storage calls. A 200-document run now takes about a minute.
+    *   A workflow worker now hashes the definition it runs once, rather than for every step and item identity it derives.
+    *   Access is still checked before every read: a deleted run, a lost workspace or a changed result stops the next one.
+    *   The workflow answer check's log records now carry a hashed run id (`run_id_hash`) in place of the raw one.
+    *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_identity.py`, `functions_workflow_runtime.py`, `functions_workflow_runner.py`, `benchmark_workflow_record_authorization.py`, `test_workflow_record_authorization_cost.py`, `WORKFLOW_RECORD_AUTHORIZATION_COST_FIX.md`)
+
+### **(v1.0.281)**
+
+#### Bug Fixes
+
+*   **Group Workflows Can Be Deleted Again**
+    *   Deleting a group workflow always failed with "Unable to delete workflow right now." and left the workflow and its history in place. It now deletes the workflow, its runs, their run items and saved results, and logs the deletion, as it does for personal workflows.
+    *   A run that is still waiting, for example for an approval, is cancelled when its workflow is deleted and can't continue.
+    *   (Ref: `functions_group_workflows.py`, `test_workflow_delete_real_function.py`, `GROUP_WORKFLOW_DELETE_FIX.md`)
 
 ### **(v1.0.277)**
 

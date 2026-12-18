@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.117**
 
-Updated in version: **0.261.120**.
+Updated in version: **1.0.282**.
 
 Application version source: `application\single_app\config.py`.
 
@@ -220,6 +220,20 @@ source revision or revoked permission refuses the item and cannot become
 optional absence. Since 0.261.231, saved item outputs, collected records and
 inspection pages are generated output and are not re-checked against the
 documents they came from.
+
+Since **1.0.282**, reading saved records checks two different things at two
+different times, so a run's time grows in proportion to its items:
+
+| When | What is checked |
+| --- | --- |
+| Once, when a step opens a saved collection | Everything the collection was built from: each saved item belongs to this workflow and run, and its content, references and receipts match. |
+| Before every read of its records | The run still exists, the reader can still open every workspace the run published to, and the collection itself is still stored unchanged. |
+
+Cancellation, the worker's lease, workspace membership and the access of a
+frozen document item are checked beside each read, as before. A stored row the
+collection was built from that is altered while a step is reading is refused the
+next time the collection is opened, not at the next read.
+
 Cancellation/deletion fences subsequent writes, including Analyze preparation.
 It does not undo external actions that already completed.
 
@@ -262,6 +276,7 @@ actual local V2 bundle and closed API fixtures.
 Key tests include `test_workflow_for_each_execution.py`,
 `test_workflow_loop_native_analysis.py`, `test_workflow_collection_pages.py`,
 `test_workflow_loop_inputs.py`, `test_workflow_loop_reporting.py`,
+`test_workflow_record_authorization_cost.py`,
 `route_tests\test_workflow_loop_policy.py`, and
 `ui_tests\test_v2_workflow_loops.py`.
 

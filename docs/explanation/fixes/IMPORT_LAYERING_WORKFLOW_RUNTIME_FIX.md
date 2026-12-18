@@ -1,8 +1,8 @@
 # Import Layering: Workflow Runtime Fix
 
-**Version: 1.0.279**
+**Version: 1.0.283**
 
-Fixed in version: **1.0.279**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.283**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

@@ -2,8 +2,8 @@
 # test_workflow_execution_layering.py
 """
 Functional test for the workflow runtime, its background worker and the modules a run executes.
-Version: 1.0.279
-Implemented in: 1.0.279
+Version: 1.0.283
+Implemented in: 1.0.283
 
 This test ensures that the definitions moved out of the workflow runtime, the plan replay and the
 chat execution modules have one copy, that submitting, reading or cancelling a run does not load the

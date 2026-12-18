@@ -135,7 +135,7 @@ band, because a `sys.modules` lookup is a dependency this guard does not see.
 list went to 90 links.
 1.0.274 moved nine pieces below the modules that read a workflow's saved results: the list went to
 76 links.
-1.0.279 split the workflow runtime from its background worker and moved three pieces below the runtime,
+1.0.283 split the workflow runtime from its background worker and moved three pieces below the runtime,
 plan replay and chat execution: the list went to 58 links.
 
 ## Usage Instructions

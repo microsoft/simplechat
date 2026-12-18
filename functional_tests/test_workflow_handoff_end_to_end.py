@@ -2,7 +2,7 @@
 # test_workflow_handoff_end_to_end.py
 """
 Functional test for one-time workflow hand-off, end to end.
-Version: 1.0.207
+Version: 1.0.282
 Implemented in: 0.261.250
 
 This test ensures that an accepted hand-off over a workspace query of 3 and of 200 documents:
@@ -13,6 +13,8 @@ This test ensures that an accepted hand-off over a workspace query of 3 and of 2
   record, whole for 3 records and in pages of at most 100 records and 128 KiB for 200;
 * records ``one_time_status``, leaves the workflow idle and disabled, and readies chat delivery;
 * posts one summary back to the chat through 6b-1's delivery worker and the real result reader;
+* expands each document's lineage proofs once in the whole run, however many records the report
+  reads (from 1.0.282; counted, not timed);
 * keeps private values out of every response and log, and internal hand-off IDs out of every app
   log from accept through delivery, including the runner's, the runtime's and the worker's.
 
@@ -55,6 +57,7 @@ from test_orchestration_workflow_handoff_routes import (  # noqa: E402
     stored_workflow,
 )
 from test_orchestration_workflow_proposal_routes import CONVERSATION, OWNER, _log_recorder, login  # noqa: E402
+from test_support.claim_check_stand_in import reply_to_completion  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.workflow_chat_delivery_fakes import make_conversation, make_world  # noqa: E402
 from test_workflow_for_each_execution import LoopJournalContainer  # noqa: E402
@@ -137,9 +140,15 @@ class FixtureModel:
         self.pages = []
         self.reductions = []
         self.supports = 0
+        self.checks = 0
         self.others = []
 
     def create(self, model=None, messages=None, **kwargs):
+        # The workflow answer check (on by default) asks about each task's answer claim by claim.
+        checked = reply_to_completion({"messages": messages or [], **kwargs})
+        if checked is not None:
+            self.checks += 1
+            return _completion(checked)
         content = str(((messages or [{}])[-1] or {}).get("content") or "")
         if self.marker not in content:
             self.others.append(len(content.encode("utf-8")))
@@ -433,6 +442,19 @@ def e2e(modules, monkeypatch, request):
     return world
 
 
+def count_lineage_proofs(monkeypatch):
+    """Every lineage proof the run expands, so its growth with the documents is counted, not timed."""
+    lineage = importlib.import_module("functions_workflow_node_results").WorkflowLineageAuthorization
+    real_children, proofs = lineage._children, []
+
+    def children(self, proof, reads):
+        proofs.append(proof[0])
+        return real_children(self, proof, reads)
+
+    monkeypatch.setattr(lineage, "_children", children)
+    return proofs
+
+
 def drive(e2e, run_id):
     """Continue the durable run the way the worker does, until it reaches a terminal state."""
     terminal = e2e.runtime.RUNTIME_TERMINAL_STATES
@@ -536,18 +558,12 @@ def require_consumption(e2e, count):
     return consumption
 
 
-# The run authorizes every saved record again at each read, so its time grows with the square of the
-# documents: 5 s for 10, 15 s for 20 and 55 s for 40 (1.0.271 and 1.0.273 alike), over 20 minutes for
-# 200. Until 1.0.273 the run ended at its first task, whose answer check the fixture model cannot
-# answer, so this case failed early instead of reaching that work.
-@pytest.mark.parametrize("count", [
-    pytest.param(3, id="three-documents"),
-    pytest.param(200, id="two-hundred-documents", marks=pytest.mark.skip(
-        reason="product: authorizing every saved record again at each read takes over 20 minutes for 200 documents",
-    )),
-])
-def test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat(e2e, count):
+# Until 1.0.282 the run proved every saved record's whole lineage again at each read, so its time
+# grew with the square of the documents and 200 took over ten minutes; that case was skipped.
+@pytest.mark.parametrize("count", [3, 200], ids=["three-documents", "two-hundred-documents"])
+def test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat(e2e, count, monkeypatch):
     hw = e2e.hw
+    proofs = count_lineage_proofs(monkeypatch)
     e2e.use_documents(count)
     seed_handoff_run(hw, loop=query_loop(hw))
     login(hw)
@@ -596,6 +612,13 @@ def test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat(e2e, count)
     _same(set(e2e.max_items), {HANDOFF_ITEM_LIMIT}, "the For each's item limit")
 
     require_consumption(e2e, count)
+    # Each document's result, receipt, path and frozen item are proved once in the whole run (804
+    # proofs for 200 documents). Until 1.0.282 every record read proved them all again: about
+    # 335,000 for 200.
+    _require(
+        len(proofs) <= 6 * count + 12,
+        f"The run expanded {len(proofs)} lineage proofs for {count} documents.",
+    )
 
     _require((OWNER, run_id) in e2e.signals, f"The finished run never readied chat delivery: {e2e.signals!r}")
     outcome, world, reads = deliver(e2e, run)

@@ -4,14 +4,56 @@
 import hashlib
 import json
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
 
-from functions_workflow_definitions import workflow_definition_revision
+from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS, workflow_definition_revision
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS, WORKFLOW_REPEAT_ITERATIONS_MAX
 from functions_workflow_loop_schema import WORKFLOW_LOOP_MAX_ITEMS
 
 
 _NODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 _ITEM_ID = re.compile(r"[a-f0-9]{64}\Z")
+
+
+# The definition one worker runs, with its revision computed once (from 1.0.282).
+_worker_definition = ContextVar("workflow_worker_definition", default=None)
+# A field the definition does not hold: the revision hashes only the fields present, so a missing
+# field and a field holding None are different definitions.
+_ABSENT = object()
+
+
+@contextmanager
+def workflow_definition_scope(workflow):
+    """Compute the revision of the definition this worker runs once, for every identity it derives.
+
+    Every execution and node identity hashes the whole definition, and a worker derives
+    thousands of them. Inside this scope a copy reuses the revision only when its definition
+    fields are the very objects of ``workflow`` and still hold what they held when the scope
+    opened, compared with a private copy taken then. A shallow copy, such as the runner's copy
+    with its run-time fields, is one. A copy with a field of its own, such as a prompt the runner
+    extended, and a field changed in place since the scope opened (an item appended, a key set)
+    are hashed as before. Comparing contents costs a small part of hashing them.
+    """
+    fields = {name: workflow.get(name, _ABSENT) for name in WORKFLOW_DEFINITION_FIELDS}
+    contents = {name: deepcopy(value) for name, value in fields.items() if value is not _ABSENT}
+    token = _worker_definition.set((fields, contents, workflow_definition_revision(workflow)))
+    try:
+        yield
+    finally:
+        _worker_definition.reset(token)
+
+
+def _definition_revision(workflow):
+    scope = _worker_definition.get()
+    if scope is not None:
+        objects, contents, revision = scope
+        if all(workflow.get(name, _ABSENT) is objects[name] for name in WORKFLOW_DEFINITION_FIELDS) and all(
+            objects[name] == value for name, value in contents.items()
+        ):
+            return revision
+    return workflow_definition_revision(workflow)
 
 
 def canonical_digest(value):
@@ -140,7 +182,7 @@ def _execution_digest(workflow, run_id, node_id, path):
         "scope_type": "group" if workflow.get("group_id") else "personal",
         "scope_id": workflow.get("group_id") or workflow["user_id"],
         "workflow_id": workflow["id"], "run_id": run_id,
-        "definition_revision": workflow_definition_revision(workflow),
+        "definition_revision": _definition_revision(workflow),
         "node_id": node_id, "iteration_path": path,
     })
 
