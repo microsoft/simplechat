@@ -31,16 +31,17 @@ This is the first part of stage 7 of the import layering plan.
 
 | New module | Holds |
 |---|---|
-| `functions_orchestration_step_preparers` | `WorkflowStepPreparers`, a frozen object with the four preparers as required fields, and `require_workflow_step_preparers` |
-| `functions_orchestration_workflow_step_preparers` | `build_workflow_step_preparers`, which imports the four preparers when it is called |
+| `functions_orchestration_step_preparers` | `WorkflowStepPreparers`, a frozen object with one required, callable field per preparer, and `require_workflow_step_preparers` |
+| `functions_orchestration_workflow_step_preparers` | `build_workflow_step_preparers`, whose four loaders each import one preparer from its step module |
 
 `validate_dependency_plan`, `validate_plan` and `normalize_plan` take a required keyword
 `workflow_step_preparers` with no default. A call without it raises `TypeError`, and so does an
 object of another type. The executor (`_execute_dependency_plan`), the planner (`_normalize`) and
 the plan editor (`validate_edited_plan`) build it.
 
-The object holds the preparers themselves, not wrappers, so the frames of a refusal are the same as
-before. The recorded error sites in the golden fixtures, such as
+Each field is a loader: the validator calls it when a plan has that step and then calls the
+returned preparer itself. A step module is still loaded only when a plan has that step, as when the
+validator imported it, and the frames of a refusal are the same as before. The recorded error sites in the golden fixtures, such as
 `functions_orchestration_workflows.py:prepare_workflow_proposal_arguments <
 functions_orchestration_schema.py:validate_dependency_plan`, do not change.
 
@@ -67,15 +68,13 @@ Unchanged. Of 493 definitions in the three changed modules and the two new ones,
   `extra` that `_log_context` built for them. `_log_context` stays in the planning context for its
   other callers.
 
-The step modules are now loaded when a plan is checked, not when a plan first contains a workflow
-step.
-
 ### Guards
 
 `test_orchestration_validator_layering.py` (new) checks that the six links stay off the allow-list,
 that the schema does not import the step modules, that the registry and the run waits do not import
 the planning context, that each moved definition has one copy, that the keyword is required with no
-default, and that the object holds the step modules' own functions.
+default, that each loader returns the step module's own function, and that building the object loads no
+step module.
 
 ### Files modified
 
@@ -86,8 +85,10 @@ default, and that the object holds the step modules' own functions.
   `functions_orchestration_registry.py`, `functions_orchestration_workflow_context.py`,
   `functions_orchestration_workflow_run_wait.py`.
 - `functional_tests/import_layers.json`: four new modules, six links removed.
-- 43 test files that call the validator directly pass `workflow_step_preparers()`. Two tests that
-  read which module the schema or the planning context imports from were pointed at the new modules.
+- 43 test files that call the validator directly pass `workflow_step_preparers()`. Five tests that
+  read which module defines or imports a moved name were pointed at the new modules, and two shared
+  test helpers that call the validator or rebuild the registry from source pass or load the new
+  modules.
 
 ## Validation
 

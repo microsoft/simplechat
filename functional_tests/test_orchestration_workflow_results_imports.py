@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_imports.py
 """
 Functional test for cold imports of the chat workflow results module.
-Version: 0.261.217
+Version: 1.0.284
 Implemented in: 0.261.217
 
 This test ensures that the workflow results module loads in fresh normal and optimized
@@ -244,13 +244,20 @@ def test_the_results_reader_and_followup_stay_lazy_until_runtime_wrappers(optimi
 def test_the_schema_reaches_the_results_module_only_to_prepare_results_arguments():
     schema = _module("functions_orchestration_schema")
     results = _module(RESULTS_MODULE)
-    reached = [
-        (alias.name, node in schema.body)
-        for node in ast.walk(schema)
-        if isinstance(node, ast.ImportFrom) and node.module == RESULTS_MODULE
-        for alias in node.names
-    ]
-    assert reached == [("prepare_workflow_results_arguments", False)]
+    builder = _module("functions_orchestration_workflow_step_preparers")
+
+    def reached(tree):
+        return [
+            (alias.name, node in tree.body)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module == RESULTS_MODULE
+            for alias in node.names
+        ]
+
+    # The schema calls the preparer its caller passes (from 1.0.284); the builder loads it
+    # inside a function, when a plan has the step.
+    assert reached(schema) == []
+    assert reached(builder) == [("prepare_workflow_results_arguments", False)]
     assert "workflow_run_catalog_entry" in _functions(schema)
     assert "workflow_run_catalog_entry" not in _functions(results)
     assert any(
