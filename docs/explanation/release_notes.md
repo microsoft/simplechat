@@ -16,6 +16,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Sessions last up to three minutes, two per user at a time. Sessions don't hold request threads: each worker process runs all of its sessions on one thread, up to 64 per process, and a recycling worker lets open sessions finish their words first. At the default gunicorn settings one instance went from 8 live sessions at once to 100 in testing, with chat latency unchanged.
     *   (Ref: `functions_live_dictation.py`, `functions_wsgi_websocket.py`, `route_backend_speech.py`, `liveDictation.ts`, `dictationEngines.ts`, `useDictation.ts`, `VoiceInput.tsx`, `liveDictationClassic.ts`, `chat-speech-input.js`, `form-voice-input.js`, `liveDictationProbe.ts`, `LiveDictationConnectionTest.tsx`, `admin_live_dictation_test.js`, deployers, `test_live_dictation_streaming.py`, `test_v2_live_dictation_logic.mjs`, `LIVE_DICTATION.md`)
 
+### **(v1.0.298)**
+
+#### Bug Fixes
+
+*   **Dependabot Updates Brought Into Development**
+    *   The browser assets check, the functional test suite and the staging UI smoke test now pin `actions/setup-node` v7.2.0, replacing v7.1.0.
+    *   The weekly model catalog review is now compiled with gh-aw v1.4.8, replacing v1.2.2. That moves it to `github/gh-aw-actions/setup` v1.4.8 and `actions/setup-node` v7.2.0, and the compile check in CI pins the same compiler. The new compiler gives the workflow's setup and wrap-up jobs an OIDC token permission; the agent's own job does not get one.
+    *   The catalog review sets `model-routing: false`, so it keeps the model it used before instead of the new compiler's default of routing to cheaper models.
+    *   `filelock` 4.3.0, the other open Dependabot update, was already in Development.
+    *   (Ref: `browser-assets-check.yml`, `functional-test-suite.yml`, `staging-ui-smoke.yml`, `refresh-model-catalog.md`, `refresh-model-catalog.lock.yml`, `actions-lock.json`, `model-catalog-check.yml`)
+
 ### **(v1.0.297)**
 
 #### New Features
