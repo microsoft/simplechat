@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.298)**
+
+#### New Features
+
+*   **Live Dictation You Can Edit While You Speak**
+    *   Voice input now shows your words in the box as you say them. You can click anywhere in the box and edit while you keep talking: your changes stay where you made them, and new words keep arriving where dictation started.
+    *   Words still being recognized show in a lighter color until they are final. Finishing delivers what you just said; **Esc** stops at once; Cancel removes only the dictated words and keeps what you typed.
+    *   Works the same in the chat composer, Ask AI, and the classic chat and form fields. Classic chat still sends a dictated turn as a voice turn after its short countdown.
+    *   The browser gets a ten-minute token for the Speech resource from a new route, never the key. Live dictation needs key authentication and the region (**Location**, or a regional endpoint). With managed identity, in a custom cloud, or when the connection fails, voice input records and uploads as before.
+    *   (Ref: `functions_live_dictation.py`, `route_backend_speech.py`, `liveDictation.ts`, `dictationEngines.ts`, `useDictation.ts`, `VoiceInput.tsx`, `liveDictationClassic.ts`, `chat-speech-input.js`, `form-voice-input.js`, `test_v2_live_dictation_logic.mjs`, `test_live_dictation_token_route.py`, `LIVE_DICTATION.md`)
+
 ### **(v1.0.295)**
 
 #### Bug Fixes

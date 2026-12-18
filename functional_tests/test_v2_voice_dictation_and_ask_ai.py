@@ -2,10 +2,10 @@
 # test_v2_voice_dictation_and_ask_ai.py
 """
 Functional test for V2 voice dictation speedup, progressive segmentation, and Ask AI voice input.
-Version: 1.0.296
+Version: 1.0.298
 Implemented in: 0.261.386
 Bootstrap selector regression fixed in: 0.261.388
-Live dictation (shared useDictation hook, upload path as fallback engine): 1.0.296
+Live dictation (shared useDictation hook, upload path as fallback engine): 1.0.298
 
 This test ensures that:
 1. /api/speech/transcribe-chat uses Azure Speech Fast Transcription API on the configured

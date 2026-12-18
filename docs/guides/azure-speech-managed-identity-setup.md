@@ -375,6 +375,18 @@ In the Admin Settings → Search & Extract → Multimedia Support section:
 
 ---
 
+## Voice input with managed identity
+
+With managed identity, voice input records each clip and the server transcribes it, so words
+appear after each pause rather than while the user speaks. Live dictation needs a credential in
+the browser, and the only browser credential managed identity can give is the identity's own
+Microsoft Entra token. That token works with every Azure AI resource the identity has a role on,
+Azure OpenAI included, so SimpleChat doesn't send it unless the setting
+`speech_live_dictation_allow_entra_token` is turned on. Key authentication has no such exposure:
+the browser gets a ten-minute token that works only with the Speech resource.
+
+---
+
 ## References
 
 - [Azure Cognitive Services custom subdomain documentation](https://learn.microsoft.com/azure/cognitive-services/cognitive-services-custom-subdomains)

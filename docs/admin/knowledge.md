@@ -385,12 +385,20 @@ first and the capabilities follow:
 
 - **Audio file upload and transcription** transcribes and indexes uploaded recordings, so
   meetings, interviews and lectures become searchable.
-- **Voice input** lets users record up to 90 seconds in the chat box instead of typing.
+- **Voice input** lets users dictate in the chat box, Ask AI and text fields. Words appear
+  as they speak and stay editable while they talk.
 - **Voice responses** adds a speaker button to each message that reads the response aloud.
 
 Configure the Speech resource once and turn on whichever of the three you need. Key
 authentication needs only the key; managed identity needs the resource id, which can be
 built from the subscription, resource group and resource name rather than typed by hand.
+
+Voice input is live when the Speech resource uses key authentication: the browser gets a
+ten-minute token for that resource, never the key, and recognizes speech as the user talks.
+Live dictation needs the region, so set **Location** when the endpoint is a custom domain
+(a regional endpoint such as `https://eastus.api.cognitive.microsoft.com/` carries it). With
+managed identity, in a custom cloud, or when the browser can't connect, voice input records
+and uploads each clip instead, and words appear after each pause.
 
 How many audio formats can be accepted depends on whether FFmpeg is present in the
 deployment. The tab reports what the current runtime supports; without FFmpeg, only formats
@@ -416,10 +424,10 @@ resource, so it lives with the other notification settings under
 | ARM API Version | Default for : | Not specified in defaults | `video_indexer_arm_api_version` |
 | Timeout (seconds) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 600 | `video_index_timeout` |
 | Enable Audio File Upload & Processing | Allows users to upload audio files for transcription through the configured Speech service. | Off | `enable_audio_file_support`; capability toggle |
-| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and sends captured speech to the configured Speech service. | Off | `enable_speech_to_text_input`; capability toggle |
+| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live with key authentication and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
 | Enable Voice Responses (Text-to-Speech) | Allows voice responses from chat output through the configured Speech service. | Off | `enable_text_to_speech`; capability toggle |
 | Endpoint | Use the resource-specific custom-domain endpoint when selecting Managed Identity. | Empty | `speech_service_endpoint` |
-| Location | Required for speech recognition locale defaults and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
+| Location | Required for live dictation with a custom-domain endpoint, for speech recognition locale defaults, and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
 | Speech Subscription ID | Defines behavior for the related admin workflow; verify the affected feature after saving. | Empty | `speech_service_subscription_id` |
 | Speech Resource Group | Defines behavior for the related admin workflow; verify the affected feature after saving. | Empty | `speech_service_resource_group` |
 | Speech Resource Name | If you use a custom-domain Speech endpoint, this is usually the first part of that hostname. | Empty | `speech_service_resource_name` |

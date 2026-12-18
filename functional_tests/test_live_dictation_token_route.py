@@ -2,8 +2,8 @@
 # test_live_dictation_token_route.py
 """
 Functional test for the live dictation token route.
-Version: 1.0.296
-Implemented in: 1.0.296
+Version: 1.0.298
+Implemented in: 1.0.298
 
 This test ensures that /api/speech/token hands the browser a short-lived Speech token and never
 the key, that managed identity stays on the upload path unless explicitly allowed, that sovereign

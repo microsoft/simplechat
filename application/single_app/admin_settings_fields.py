@@ -3050,7 +3050,8 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "text",
             "label": "Location",
             "help": (
-                "Needed for recognition locale defaults, and for text-to-speech when "
+                "Needed for live dictation with a custom-domain endpoint, recognition "
+                "locale defaults, and text-to-speech when "
                 "using a managed identity."
             ),
             "default": "",
@@ -3247,7 +3248,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_speech_to_text_input",
             "type": "switch",
             "label": "Voice input (speech-to-text)",
-            "help": "Users can record up to 90 seconds in the chat box instead of typing.",
+            "help": (
+                "Users dictate into the chat box and text fields; words appear as they "
+                "speak and stay editable."
+            ),
             "default": False,
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },

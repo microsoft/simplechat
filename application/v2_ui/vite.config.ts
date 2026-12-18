@@ -62,8 +62,16 @@ export default defineConfig({
         emptyOutDir: true,
         sourcemap: false,
         rollupOptions: {
+            // The classic Flask pages load live dictation from a fixed path, so that one entry
+            // is not hashed; it is versioned by the `?v=` the page adds instead.
+            input: {
+                main: 'index.html',
+                'classic-live-dictation': 'src/classic/liveDictationClassic.ts',
+            },
             output: {
-                entryFileNames: 'assets/[name]-[hash].js',
+                entryFileNames: (chunk) => (chunk.name === 'classic-live-dictation'
+                    ? 'classic/live-dictation.js'
+                    : 'assets/[name]-[hash].js'),
                 chunkFileNames: 'assets/[name]-[hash].js',
                 assetFileNames: 'assets/[name]-[hash][extname]',
             },
