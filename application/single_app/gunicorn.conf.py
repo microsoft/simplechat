@@ -49,8 +49,10 @@ def worker_exit(server, worker):
     try:
         from functions_live_dictation import drain_live_dictation_sessions
     except Exception:
+        # Not the SimpleChat app (or it never loaded), so there are no sessions to drain.
         return
     try:
         drain_live_dictation_sessions()
-    except Exception:
-        pass
+    except Exception as drain_error:
+        # The worker exits regardless; browsers keep the words they have.
+        worker.log.warning("Live dictation sessions were not drained: %s", type(drain_error).__name__)

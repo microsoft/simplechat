@@ -815,7 +815,7 @@
   <script>
     // Live dictation for classic pages, built with the V2 UI; form-voice-input.js and the chat
     // input load it on first use and record-and-upload when it is missing.
-    window.simplechatLiveDictationUrl = {{ (url_for('static', filename='v2/classic/live-dictation.js') ~ '?v=' ~ config['VERSION']) | tojson }};
+    window.simplechatLiveDictationUrl = {{ live_dictation_bundle_url | tojson }};
   </script>
   <script src="{{ url_for('static', filename='js/form-voice-input.js') }}?v={{ config['VERSION'] }}"></script>
   {% endif %}

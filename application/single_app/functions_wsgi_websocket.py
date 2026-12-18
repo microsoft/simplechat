@@ -200,6 +200,7 @@ class WsgiWebSocket:
                 self._flush()
                 self._await_close_reply()
             except Exception:
+                # The browser left without a closing handshake; the connection is over either way.
                 pass
             self.closed = True
         if self.mode == "werkzeug":
@@ -207,12 +208,14 @@ class WsgiWebSocket:
             try:
                 self.sock.shutdown(socket.SHUT_RDWR)
             except OSError:
+                # Already disconnected: there is nothing left for the server to read.
                 pass
         if self.owns_socket:
             self.owns_socket = False
             try:
                 self.sock.close()
             except OSError:
+                # The handle is released even when close reports an error.
                 pass
 
     def _await_close_reply(self):

@@ -81,6 +81,7 @@ def _default_process_session_cap():
         try:
             return max(0, int(configured))
         except ValueError:
+            # Not a number: use the default rather than refuse every session.
             pass
     return DEFAULT_MAX_SESSIONS_PER_PROCESS
 
@@ -193,6 +194,8 @@ class AzureSpeechLiveSession:
         try:
             self.end_audio()
         except Exception:
+            # The push stream may already be closed (Stop ends it first); closing the
+            # recognizer below is what releases its resources.
             pass
         if recognizer is None:
             return
@@ -211,6 +214,7 @@ class AzureSpeechLiveSession:
                 try:
                     signal.disconnect_all()
                 except Exception:
+                    # A signal the recognizer already tore down has nothing left to release.
                     pass
 
 
@@ -232,6 +236,20 @@ def open_live_transcription_session(settings, emit, speech_config_factory, speec
 # The admin connection test: how long to wait for the browser's ping.
 PROBE_TIMEOUT_SECONDS = 5
 PROBE_MAX_MESSAGE_BYTES = 1024
+
+
+# The classic pages' live dictation module, built with the V2 UI into static/v2 (not committed).
+CLASSIC_BUNDLE_PATH = "v2/classic/live-dictation.js"
+
+
+def classic_bundle_url(static_folder, url_for, version):
+    """
+    The URL of the classic pages' live dictation module, or None when this deployment has no
+    V2 build. The pages record and upload when it is None, instead of requesting a missing file.
+    """
+    if not static_folder or not os.path.isfile(os.path.join(static_folder, *CLASSIC_BUNDLE_PATH.split("/"))):
+        return None
+    return f"{url_for('static', filename=CLASSIC_BUNDLE_PATH)}?v={version}"
 
 
 def live_dictation_not_configured_reason(settings):
@@ -354,6 +372,8 @@ class LiveDictationRun:
         try:
             self.session.end_audio()
         except Exception:
+            # Ending audio twice, or after the service stopped, is harmless: the finish
+            # deadline below still sends done.
             pass
 
     def handle(self, message):
@@ -497,6 +517,8 @@ class LiveDictationHub:
         try:
             self._wake_write.send(b"\0")
         except OSError:
+            # The wake pipe is full, so a wake is already pending; the hub also wakes on
+            # its own every poll interval.
             pass
 
     def drain(self, timeout):
@@ -555,8 +577,9 @@ class LiveDictationHub:
             if key.data is None:
                 try:
                     while self._wake_read.recv(4096):
-                        pass
+                        continue
                 except OSError:
+                    # BlockingIOError: the wake pipe is empty, which is what draining it means.
                     pass
                 continue
             run, ws = key.data
@@ -582,6 +605,8 @@ class LiveDictationHub:
         try:
             self._selector.unregister(ws.sock)
         except (KeyError, ValueError, OSError):
+            # Never registered (it ended before the hub took it) or its socket is already
+            # closed; either way the selector no longer watches it.
             pass
         with self._lock:
             self._runs.pop(id(run), None)
@@ -591,17 +616,28 @@ class LiveDictationHub:
     def _close(run, ws, on_end):
         try:
             run.close()
-        except Exception:
-            pass
+        except Exception as close_error:
+            log_event(
+                "[SPEECH] Live dictation recognizer did not close cleanly.",
+                extra={"error_type": type(close_error).__name__},
+                level=logging.WARNING,
+            )
         try:
             ws.close()
         except Exception:
+            # The browser has usually gone already; close() still releases the socket handle
+            # on its own error paths.
             pass
         if on_end is not None:
             try:
                 on_end(run.outcome)
-            except Exception:
-                pass
+            except Exception as end_error:
+                # on_end releases the session limit; a failure here would leave a slot taken.
+                log_event(
+                    "[SPEECH] Live dictation session cleanup failed.",
+                    extra={"error_type": type(end_error).__name__},
+                    level=logging.ERROR,
+                )
 
 
 _hub = None

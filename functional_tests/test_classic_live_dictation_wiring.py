@@ -11,6 +11,7 @@ the fallback, keep the classic chat's voice-in, voice-out turn, and that the V2 
 module at the fixed path the pages load.
 """
 
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,10 +36,34 @@ def test_build_emits_classic_entry_at_fixed_path():
 
 def test_base_template_points_pages_at_the_module():
     base = _read(APP / "templates" / "base.html")
-    assert "window.simplechatLiveDictationUrl = {{ (url_for('static', filename='v2/classic/live-dictation.js')" in base
+    # The module is a V2 build output, not a committed asset: the server names it only when built.
+    assert "window.simplechatLiveDictationUrl = {{ live_dictation_bundle_url | tojson }};" in base
+    assert "filename='v2/" not in base
     url_at = base.index("window.simplechatLiveDictationUrl")
     helper_at = base.index("js/form-voice-input.js")
     assert url_at < helper_at, "the URL must be set before form-voice-input.js loads"
+    app_source = _read(APP / "app.py")
+    assert "live_dictation_bundle_url=classic_bundle_url(app.static_folder, url_for, VERSION)" in app_source
+
+
+def test_bundle_url_only_when_the_v2_build_has_it(tmp_path):
+    sys.path.insert(0, str(APP))
+    from functions_live_dictation import CLASSIC_BUNDLE_PATH, classic_bundle_url
+
+    def fake_url_for(endpoint, filename):
+        return f"/static/{filename}"
+
+    assert classic_bundle_url(str(tmp_path), fake_url_for, "1.0.299") is None
+    assert classic_bundle_url(None, fake_url_for, "1.0.299") is None
+    bundle = tmp_path.joinpath(*CLASSIC_BUNDLE_PATH.split("/"))
+    bundle.parent.mkdir(parents=True)
+    bundle.write_text("// built", encoding="utf-8")
+    assert classic_bundle_url(str(tmp_path), fake_url_for, "1.0.299") == "/static/v2/classic/live-dictation.js?v=1.0.299"
+
+
+def test_admin_test_explains_a_missing_v2_build():
+    admin = _read(APP / "static" / "js" / "admin" / "admin_live_dictation_test.js")
+    assert "window.simplechatLiveDictationUrl === null" in admin
 
 
 def test_form_helper_tries_live_then_uploads():

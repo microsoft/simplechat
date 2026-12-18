@@ -60,6 +60,14 @@
                 label.textContent = 'Testing…';
             }
             try {
+                if (window.simplechatLiveDictationUrl === null) {
+                    // The server found no V2 build, which carries live dictation.
+                    showResult(container, {
+                        outcome: 'not_configured',
+                        message: 'This deployment was built without the V2 UI, which provides live dictation. Voice input records and uploads instead.',
+                    }, []);
+                    return;
+                }
                 const api = await loadProbe();
                 if (!api || typeof api.probe !== 'function') {
                     showResult(container, {
