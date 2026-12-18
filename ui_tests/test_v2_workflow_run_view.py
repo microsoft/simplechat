@@ -25,9 +25,12 @@ sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
 from ui_tests.fixtures.workflow_editor import (  # noqa: E402
     WORKFLOW_ID,
-    connect_options,  # noqa: F401
-    workflow_ui,  # noqa: F401
+    connect_options,
+    workflow_ui,
 )
+
+# pytest finds these fixtures by name in this module.
+__all__ = ["connect_options", "workflow_ui"]
 from ui_tests.fixtures.workflow_workbench import open_workflow_runs, workflow_editor, workflow_editor_path  # noqa: E402
 
 

@@ -2,7 +2,7 @@
 # test_v2_workflow_activity.py
 """
 Functional test for the V2 Workflow Activity page (/v2/workflow-activity).
-Version: 0.261.526
+Version: 1.0.299
 Implemented in: 0.261.448
 
 This test ensures the V2 page is what the classic `/workflow-activity` page is, in React: it takes the
@@ -272,7 +272,8 @@ def test_a_busy_button_stays_focusable_a_long_word_wraps_and_work_for_a_page_tha
 
     # The run history's row wraps its links under the time instead of squeezing the time to nothing.
     history = read_v2("components/workflows/WorkflowRunHistory.tsx")
-    row = re.search(r'<div className="([^"]+)">\s*<RowAction', history)
+    # The row holds the button that picks the run (1.0.299), then the run's links.
+    row = re.search(r'<div className="([^"]+)">\s*<button type="button" aria-pressed=\{selected\}', history)
     assert row and "flex-wrap" in row.group(1).split(), "the run history row does not wrap"
     assert "min-w-[9rem] flex-1" in history, "the run's time can shrink to nothing"
 

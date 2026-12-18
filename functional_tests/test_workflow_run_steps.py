@@ -29,7 +29,7 @@ from functions_workflow_run_steps import (  # noqa: E402
     workflow_run_steps,
 )
 from functions_workflow_runtime_contract import ALL_STATES  # noqa: E402
-from test_workflow_structured_flow import definition, run_flow, runtime  # noqa: E402,F401
+from test_workflow_structured_flow import run_flow, runtime  # noqa: E402,F401
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUTES = ROOT / "application" / "single_app" / "route_backend_workflows.py"
