@@ -155,8 +155,12 @@ def _workflow_availability_definitions():
     })
 
 
+@functools.lru_cache(maxsize=None)
 def _workflow_step_preparer_definitions():
-    """The plan validator's workflow step preparers object and its builder, loaded real."""
+    """The plan validator's workflow step preparers object and its builder, loaded real.
+
+    Loaded once, so the planner's builder and the schema's type check share one class.
+    """
     preparers = _definitions("functions_orchestration_step_preparers.py", seed={"Callable": Callable})
     builder = _definitions("functions_orchestration_workflow_step_preparers.py", seed={
         "WorkflowStepPreparers": preparers["WorkflowStepPreparers"],

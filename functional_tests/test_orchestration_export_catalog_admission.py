@@ -1,7 +1,7 @@
 # test_orchestration_export_catalog_admission.py
 """Functional tests for server-admitted export format/profile subsets.
 
-Version: 0.261.139
+Version: 1.0.299
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Real registry, compiler, planner, leases, checkpoints and rendering services are used.
@@ -317,8 +317,10 @@ def test_saved_contract_cannot_be_reinterpreted_by_an_editor_keyword(runtime, op
     plan = _normalize(runtime, _raw_plan())
     original = deepcopy(plan)
     arguments = (plan, {}) if operation == 'apply_plan_edits' else (plan,)
+    # Only the validator takes the workflow step preparers (from 1.0.299).
+    preparers = {} if operation == 'apply_plan_edits' else {'workflow_step_preparers': workflow_step_preparers()}
     with pytest.raises(runtime.schema.PlanValidationError):
-        getattr(runtime.schema, operation)(*arguments, contract_version=version, export_catalog=[])
+        getattr(runtime.schema, operation)(*arguments, contract_version=version, export_catalog=[], **preparers)
     assert plan == original
 
 
