@@ -46,6 +46,7 @@ from test_orchestration_workflow_run_planning_context import (  # noqa: E402,F40
 )
 from test_support.orchestration_harness_execution import input_binding, render_step  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 
 WORKFLOW_RESULTS = "workflow_results"
@@ -128,6 +129,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=RESULTS_ONLY
         available_capability_ids=list(available),
         contract_version=2,
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     return schema.validate_plan(
         normalized,
@@ -135,6 +137,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=RESULTS_ONLY
         available_capability_ids=list(available),
         contract_version=2,
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

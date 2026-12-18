@@ -34,6 +34,7 @@ import pytest
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 IMPLEMENTED_IN = "0.261.293"
@@ -126,6 +127,7 @@ def _normalize(harness, raw, *, strict=False):
         available_capability_ids=AVAILABLE, actions=[ACTION],
         deliverable_availability=_availability(harness) if strict else None,
         composition_profiles=harness.service_bindings.composition_profiles(),
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

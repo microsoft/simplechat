@@ -144,6 +144,7 @@ from functions_orchestration_timing import (
     initial_execution_deadline, step_timeout_seconds,
 )
 from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 
@@ -1950,7 +1951,7 @@ def _execute_dependency_plan(
         actions=context.action_catalog,
         existing_results=context.result_aliases, composition_profiles=context.composition_profiles,
         export_catalog=context.export_catalog, contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION,
-        seeds=getattr(context, 'seeds', None),
+        seeds=getattr(context, 'seeds', None), workflow_step_preparers=build_workflow_step_preparers(),
     )
     steps = plan['steps']
     context.conversation_send_plan_revision = plan.get(

@@ -40,6 +40,7 @@ from test_conversation_references import ReferenceContainer, setup as reference_
 from test_support.m365 import CosmosContainer
 from test_support.orchestration_research import stubbed_orchestration_imports
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = {
@@ -101,6 +102,7 @@ def test_conversation_send_enforces_manual_approval_floor_and_external_effects()
             approval_mode="auto",
             available_capability_ids=["conversation_send", "compose"],
             contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         assert plan["status"] == schema.PLAN_STATUS_AWAITING_APPROVAL
         assert plan["approval"]["mode"] == "manual"
@@ -128,6 +130,7 @@ def test_conversation_send_enforces_manual_approval_floor_and_external_effects()
                 settings=SETTINGS,
                 available_capability_ids=["conversation_send"],
                 contract_version=2,
+                workflow_step_preparers=workflow_step_preparers(),
             )
 
 

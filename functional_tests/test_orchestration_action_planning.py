@@ -18,6 +18,7 @@ import pytest
 
 from test_support.app_stubs import stubbed_config
 from test_support.orchestration_research import document_action_policy_module
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = {
@@ -139,6 +140,7 @@ def test_normalized_plan_identifies_action_safely_with_server_owned_roles(module
         raw_plan(), 'conversation', 'actor', settings=SETTINGS,
         available_capability_ids=['action_invoke', 'compose'],
         actions=[{**ACTION, 'auth': {'api_key': 'PRIVATE_CONFIG'}, 'endpoint': 'PRIVATE_HOST'}],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert [step['role'] for step in plan['steps']] == ['gather', 'reason']
     assert plan['steps'][1]['depends_on'] == ['lookup']
@@ -154,6 +156,7 @@ def test_unoffered_actions_are_refused_rather_than_dropped(modules, actions, ref
         modules.schema.normalize_plan(
             raw_plan(ref), 'conversation', 'actor', settings=SETTINGS, actions=actions,
             available_capability_ids=['action_invoke', 'compose'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 

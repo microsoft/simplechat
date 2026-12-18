@@ -201,6 +201,7 @@ from test_orchestration_workflow_setting_off_golden import (
 )
 from test_support.orchestration_harness_execution import HarnessEnvironment, compose_step, decoded_frames, input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 GOLDEN = Path(__file__).resolve().parent / "test_support" / "orchestration_workflow_run_wait_off_golden.json"
@@ -337,6 +338,7 @@ def _normalize(schema, settings, planning, steps, final="answer"):
     return schema.normalize_plan(
         _raw_plan(steps, final), "conversation-1", OWNER, settings=deepcopy(settings), contract_version=2,
         available_capability_ids=list(AVAILABLE), workflow_planning=deepcopy(planning),
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

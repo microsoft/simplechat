@@ -29,6 +29,7 @@ import pytest
 from test_support.app_stubs import stubbed_app_imports
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_research import document_action_policy_module
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = documents_ready_settings({
@@ -101,6 +102,7 @@ def runtime(monkeypatch):
                     'compose', 'document_search', 'document_analyze', 'document_compare',
                 ],
                 existing_results=aliases, composition_profiles=profiles,
+                workflow_step_preparers=workflow_step_preparers(),
             )
             fixture = ResultFixture(blob=True)
             fixture.runs['run-1']['plan'] = deepcopy(plan)
@@ -303,6 +305,7 @@ def test_invalid_plans_fail_without_repair_or_dropping_work(runtime, case_name):
     with pytest.raises(runtime.schema.PlanValidationError):
         runtime.schema.validate_plan(
             raw, settings=settings, available_capability_ids=['compose', 'document_search'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
     assert raw == original
 
@@ -311,7 +314,7 @@ def test_kind_mismatch_and_unsupported_profile_are_rejected(runtime):
     case = runtime.make([compose(outputs=[{'name': 'data', 'kind': 'structured-v1'}])])
     case.plan['final_response'] = binding('draft', 'data')
     with pytest.raises(runtime.schema.PlanValidationError) as failure:
-        runtime.schema.validate_plan(case.plan, settings=SETTINGS, available_capability_ids=['compose'])
+        runtime.schema.validate_plan(case.plan, settings=SETTINGS, available_capability_ids=['compose'], workflow_step_preparers=workflow_step_preparers())
     assert failure.value.code == 'result_kind_incompatible'
     with pytest.raises(runtime.schema.PlanValidationError):
         runtime.make([compose(outputs=[{'name': 'slides', 'kind': 'structured-v1', 'profile': 'unimplemented-slides'}])])
@@ -924,12 +927,14 @@ def test_default_registry_and_plan_admission_use_the_single_contract(runtime):
     plan = runtime.schema.normalize_plan(
         {'steps': [compose()], 'final_response': binding('draft')},
         'conversation-1', 'owner', settings=SETTINGS, available_capability_ids=['compose'],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert plan['planner_contract_version'] == 2
     with pytest.raises(runtime.schema.LegacyPlanError):
         runtime.schema.normalize_plan(
             {'steps': [compose()]}, 'conversation-1', 'owner', available_capability_ids=['compose'],
             contract_version=1,
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -1117,7 +1122,7 @@ def test_fixed_outputs_reject_nonstring_names_as_contract_errors(runtime):
         'outputs': [{'name': [], 'kind': 'structured-v1'}],
     }]}
     with pytest.raises(runtime.schema.PlanValidationError):
-        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'])
+        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'], workflow_step_preparers=workflow_step_preparers())
 
 
 @pytest.mark.parametrize('document_ids', [[''], [' document-1'], ['document-1 ']])
@@ -1128,7 +1133,7 @@ def test_declared_source_ids_are_not_trimmed_or_dropped(runtime, document_ids):
     }]}
     original = deepcopy(raw)
     with pytest.raises(runtime.schema.PlanValidationError):
-        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'])
+        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'], workflow_step_preparers=workflow_step_preparers())
     assert raw == original
 
 
@@ -1182,6 +1187,7 @@ def test_required_work_limits_and_input_kinds_are_strict(runtime, problem, monke
         runtime.schema.validate_plan(
             raw, settings=settings, authorized_document_ids=authorized,
             available_capability_ids=['compose', 'document_analyze', 'document_search'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
     assert raw == original
 

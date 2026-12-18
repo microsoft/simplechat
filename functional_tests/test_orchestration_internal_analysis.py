@@ -45,6 +45,7 @@ from test_support import document_analysis as source_support
 from test_support.orchestration_research import document_action_policy_module
 from test_support.claim_check_stand_in import CLAIM_STAGES, claim_check_reply
 from test_support.orchestration_results import ResultFixture, complete, source
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def findings_from_original_source(prompt):
@@ -963,6 +964,7 @@ def test_executor_owned_digest_recovers_native_results_without_repeating_work(
         ]},
         'conversation-1', 'owner', settings=settings, contract_version=2,
         available_capability_ids=[capability_id], existing_results=aliases,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     internal.fixture.runs['run-1']['plan'] = plan
 
@@ -1059,6 +1061,7 @@ def _run_analyze_on_sources_named_by_an_earlier_run(internal, sources):
         }]},
         'conversation-1', 'owner', settings=settings, contract_version=2,
         available_capability_ids=['document_analyze'], existing_results=aliases,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     internal.fixture.runs['run-1']['plan'] = plan
     context = runtime.RunContext(

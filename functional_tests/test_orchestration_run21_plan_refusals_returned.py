@@ -41,6 +41,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.app_stubs import stubbed_config  # noqa: E402
 from test_support.orchestration_research import document_action_policy_module  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 
 SETTINGS = {
@@ -399,6 +400,7 @@ def _normalize(modules, plan, *, actions=CATALOG, capabilities=('action_invoke',
         plan, 'conversation', 'actor', settings=SETTINGS, actions=actions,
         available_capability_ids=list(capabilities),
         existing_results={EARLIER_ANSWER: earlier_answer(modules.result_contracts)}, **options,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -468,6 +470,7 @@ def test_a_name_the_request_does_not_offer_is_told_with_the_names_it_does(module
         modules.schema.normalize_plan(
             plan, 'conversation', 'actor', settings=SETTINGS, agent_names=['specialist'],
             available_capability_ids=['agent_invoke', 'compose'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
     error = caught.value
     assert (error.code, error.rule) == ('capability_unavailable', 'agent_unavailable')

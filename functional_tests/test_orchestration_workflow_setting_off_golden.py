@@ -161,6 +161,7 @@ import pytest
 from test_orchestration_harness_routes import modules  # noqa: F401
 from test_support.documents_ready import documents_ready_settings
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 GOLDEN = Path(__file__).resolve().parent / "test_support" / "orchestration_workflow_setting_off_golden.json"
@@ -351,6 +352,7 @@ def _capture(monkeypatch, case_name, replies):
             deepcopy(WORKFLOW_PLAN), "conversation", "owner", settings=deepcopy(settings),
             available_capability_ids=[capability["id"] for capability in capabilities],
             turn_id="turn", seeds={}, deliverable_availability=availability,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         strict_error = None
     except schema.PlanValidationError as exc:

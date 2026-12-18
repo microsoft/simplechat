@@ -333,6 +333,7 @@ from test_support.golden_records import golden_log_record
 from test_support.orchestration_research import _definitions as _research_definitions
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 GOLDEN = Path(__file__).resolve().parent / "test_support" / "orchestration_workflow_handoff_off_golden.json"
@@ -480,7 +481,7 @@ def _install_recorders(patch, planner):
 
     def recording_normalize(*args, **kwargs):
         try:
-            return normalize_plan(*args, **kwargs)
+            return normalize_plan(*args, **kwargs, workflow_step_preparers=workflow_step_preparers())
         except Exception as exc:
             recorder.errors.append({
                 "type": type(exc).__name__, "code": getattr(exc, "code", None),

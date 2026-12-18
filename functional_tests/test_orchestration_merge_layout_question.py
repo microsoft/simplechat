@@ -26,6 +26,7 @@ import pytest
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 MESSAGE = "Merge these three regional sales files into one Excel file."
@@ -255,6 +256,7 @@ def test_each_answer_plans_to_a_valid_merge(harness, layout):
         _merge_plan(layout), "conversation-1", "owner", settings=harness.settings, contract_version=2,
         available_capability_ids=available, deliverable_availability=truth,
         composition_profiles=harness.service_bindings.composition_profiles(),
+        workflow_step_preparers=workflow_step_preparers(),
     )
     steps = {step["step_id"]: step for step in plan["steps"]}
     assert steps["save"]["depends_on"] == ["merge"]

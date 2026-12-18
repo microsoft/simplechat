@@ -18,6 +18,7 @@ import pytest
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input
 from test_orchestration_render_waiting_runtime import lifecycle, production_modules, render_runtime
 from test_support.app_stubs import stubbed_config
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def _catalog(*pairs):
@@ -55,6 +56,7 @@ def _normalize(runtime, raw, catalog=None):
         raw, 'conversation-1', 'owner', settings={'chat_orchestration_max_steps': 8},
         contract_version=2, available_capability_ids=['compose', 'render_file'],
         export_catalog=catalog,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -203,6 +205,7 @@ def test_compiler_preserves_required_files_named_bindings_and_final_response(run
     plan = _normalize(runtime, raw, catalog)
     checked = runtime.schema.validate_plan(
         plan, available_capability_ids=['compose', 'render_file'], contract_version=2, export_catalog=catalog,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert [step['step_id'] for step in checked['steps']] == ['draft', 'file']
     assert checked['steps'][1]['depends_on'] == ['draft']

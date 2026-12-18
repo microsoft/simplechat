@@ -62,6 +62,7 @@ from test_orchestration_workflow_run_approval_floor import CONVERSATION, TURN_CO
 from test_orchestration_workflow_runs_off_golden import OWNER, PROPOSALS, RUNS, _request_context, _resolution
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 MINIMUM_VERSION = "0.261.250"
@@ -140,6 +141,7 @@ def _normalize(settings, context, raw, *, available=AVAILABLE, approval_mode=Non
         deepcopy(raw), CONVERSATION, OWNER, settings=deepcopy(settings), approval_mode=approval_mode,
         contract_version=2, turn_id=TURN_CONTEXT["turn_id"], available_capability_ids=list(available),
         workflow_planning=deepcopy(context),
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

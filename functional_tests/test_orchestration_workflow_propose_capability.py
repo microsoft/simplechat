@@ -60,6 +60,7 @@ from test_support.orchestration_harness_execution import (
     input_binding,
 )
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -156,6 +157,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=None):
         _raw_plan(steps, final), "conversation-1", OWNER, settings=deepcopy(settings or AGENT_SETTINGS),
         contract_version=2, available_capability_ids=["compose", "workflow_propose"],
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

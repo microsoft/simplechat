@@ -110,6 +110,7 @@ from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, Deliv
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
+from functions_orchestration_step_preparers import require_workflow_step_preparers
 from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
 from functions_orchestration_acts_on import (
     RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
@@ -1919,7 +1920,7 @@ def validate_dependency_plan(
     plan, *, settings=None, authorized_document_ids=None, available_capability_ids=None,
     agent_names=None, action_refs=None, existing_results=None, composition_profiles=None,
     export_catalog=None, deliverable_availability=None, image_selected=False, seeds=None,
-    workflow_planning=None, actions=None,
+    workflow_planning=None, actions=None, workflow_step_preparers,
 ):
     """Compile a plan without dropping required work, arguments, outputs, or dependencies.
 
@@ -1931,8 +1932,10 @@ def validate_dependency_plan(
     with ``plan_budget_exceeded`` instead of its usual code only when ``available_capability_ids``
     offered ``workflow_handoff``, so the planner can hand the work off. A step over its own
     document limit fails with ``document_limit_exceeded`` and its measure either way: more steps
-    of the same plan can share the documents (from 1.0.208).
+    of the same plan can share the documents (from 1.0.208). ``workflow_step_preparers`` is the
+    ``WorkflowStepPreparers`` that checks workflow run, results, proposal and handoff steps.
     """
+    require_workflow_step_preparers(workflow_step_preparers)
     settings = settings or {}
     canonical_bytes(composition_profiles or {})
     max_steps = effective_plan_step_limit(settings)
@@ -2040,19 +2043,15 @@ def validate_dependency_plan(
                     code='plan_structure_invalid', rule='model_binding_object_required',
                 )
             if capability_id == CAPABILITY_WORKFLOW_RUN:
-                # Loaded only when a plan starts a workflow. It runs before the generic limit and
-                # contract checks, so each problem with the step is reported with its own rule.
-                from functions_orchestration_workflow_runs import prepare_workflow_run_arguments
-
-                prepare_workflow_run_arguments(
+                # Runs before the generic limit and contract checks, so each problem with the
+                # step is reported with its own rule.
+                workflow_step_preparers.prepare_workflow_run_arguments(
                     raw, raw.get('arguments', {}), workflow_planning=workflow_planning, seen=workflow_run_seen,
                 )
             if capability_id == CAPABILITY_WORKFLOW_RESULTS:
-                # Loaded only when a plan reads a workflow's results; checked before the generic
-                # limit and contract checks, like a run step, so each problem has its own rule.
-                from functions_orchestration_workflow_results import prepare_workflow_results_arguments
-
-                prepare_workflow_results_arguments(
+                # Checked before the generic limit and contract checks, like a run step, so
+                # each problem has its own rule.
+                workflow_step_preparers.prepare_workflow_results_arguments(
                     raw, raw.get('arguments', {}), workflow_planning=workflow_planning,
                     seen=workflow_results_seen, run_handles=workflow_run_handles,
                 )
@@ -2158,17 +2157,11 @@ def validate_dependency_plan(
                         raw, code='plan_arguments_invalid', rule=exc.rule, **native_error_diagnostics(exc),
                     ) from exc
             if capability_id == CAPABILITY_WORKFLOW_PROPOSE:
-                # Loaded only when a plan proposes a workflow; the draft service is not needed otherwise.
-                from functions_orchestration_workflows import prepare_workflow_proposal_arguments
-
-                arguments = prepare_workflow_proposal_arguments(
+                arguments = workflow_step_preparers.prepare_workflow_proposal_arguments(
                     raw, arguments, settings=settings, workflow_planning=workflow_planning,
                 )
             if capability_id == CAPABILITY_WORKFLOW_HANDOFF:
-                # Loaded only when a plan hands work off; the draft service is not needed otherwise.
-                from functions_orchestration_workflow_handoffs import prepare_workflow_handoff_arguments
-
-                arguments = prepare_workflow_handoff_arguments(
+                arguments = workflow_step_preparers.prepare_workflow_handoff_arguments(
                     raw, arguments, settings=settings, workflow_planning=workflow_planning, plan=plan,
                 )
             if capability_id == 'conversation_read':
@@ -2535,7 +2528,7 @@ def validate_plan(
     deliverable_availability=None,
     image_selected=False,
     seeds=None,
-    workflow_planning=None, actions=None,
+    workflow_planning=None, actions=None, workflow_step_preparers,
 ):
     """Make a planner-authored plan safe to run, or refuse it.
 
@@ -2564,6 +2557,7 @@ def validate_plan(
         export_catalog=export_catalog,
         deliverable_availability=deliverable_availability, image_selected=image_selected,
         seeds=seeds, workflow_planning=workflow_planning, actions=actions,
+        workflow_step_preparers=workflow_step_preparers,
     )
 
 
@@ -4150,13 +4144,16 @@ def normalize_plan(
     deliverable_availability=None,
     image_selected=False,
     workflow_planning=None,
+    workflow_step_preparers,
 ):
     """Turn raw planner output into a complete, validated plan document.
 
     ``deliverable_availability`` and ``image_selected`` check a new plan's deliverables
     against what the server can produce right now; ``workflow_planning`` checks a workflow
-    proposal against the handles and limits offered with the request.
+    proposal against the handles and limits offered with the request. ``workflow_step_preparers``
+    is required; see ``validate_dependency_plan``.
     """
+    require_workflow_step_preparers(workflow_step_preparers)
     settings = settings if isinstance(settings, dict) else {}
     plan = dict(plan) if isinstance(plan, dict) else {}
     requested_version = plan.get('planner_contract_version', contract_version)
@@ -4237,6 +4234,7 @@ def normalize_plan(
         image_selected=image_selected,
         seeds=seeds,
         workflow_planning=workflow_planning,
+        workflow_step_preparers=workflow_step_preparers,
     )
 
     require_records_enumerations(plan['steps'])

@@ -20,6 +20,7 @@ import importlib
 import pytest
 
 from test_support.documents_ready import documents_ready_settings
+from test_support.workflow_step_preparers import workflow_step_preparers
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime
 from test_orchestration_output_lifecycle import lifecycle, production_modules
 
@@ -196,6 +197,7 @@ def test_denied_file_cannot_be_repaired_into_a_text_only_plan(lifecycle):
         schema.normalize_plan(
             raw, 'conversation-1', 'owner', settings=settings, available_capability_ids=available,
             contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
     assert raw == original
     assert lifecycle.render_calls == [] and lifecycle.blobs.uploads == 0

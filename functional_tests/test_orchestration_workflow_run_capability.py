@@ -56,6 +56,7 @@ from test_orchestration_workflow_setting_off_golden import (
 )
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 WORKFLOW_RUN = "workflow_run"
@@ -137,6 +138,7 @@ def _normalize(schema, planning, steps, final="answer", *, available=("compose",
     return schema.normalize_plan(
         _raw_plan(steps, final), "conversation-1", OWNER, settings=deepcopy(RUN_ONLY),
         contract_version=2, available_capability_ids=list(available), workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -569,6 +571,7 @@ def test_a_stored_plan_is_rechecked_for_its_shape_but_not_its_catalog(schema, ru
     revalidated = schema.normalize_plan(
         deepcopy(plan), "conversation-1", OWNER, settings=deepcopy(RUN_ONLY), contract_version=2,
         available_capability_ids=["compose", WORKFLOW_RUN],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     # Without the context, the step resolves and checks its workflow again when it runs.
     kept = runs.prepare_workflow_run_arguments({}, {"workflow": "workflow-anything"}, seen=set())

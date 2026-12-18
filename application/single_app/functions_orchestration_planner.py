@@ -136,6 +136,7 @@ from functions_orchestration_workflow_run_wait import (
     waitable_projection,
     with_headless_capability_ids,
 )
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 PLANNER_MAX_TOKENS = 4000
 PLANNER_TEMPERATURE = 0.1
@@ -2892,6 +2893,7 @@ def plan_request(
             export_catalog=export_catalog,
             deliverable_availability=availability,
             image_selected=selected_image,
+            workflow_step_preparers=build_workflow_step_preparers(),
             **options,
         )
         validate_plan_document_source_kinds(
