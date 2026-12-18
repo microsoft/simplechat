@@ -1,4 +1,4 @@
-# Default Global Agent Startup Check Fix (v1.0.286)
+# Default Global Agent Startup Check Fix (v1.0.289)
 
 ## Issue
 
@@ -23,7 +23,7 @@ job, and it almost never ran:
 
 So on a normal deployment, fresh or old, startup logged no error and the block saved nothing.
 
-Fixed in version: **1.0.286**
+Fixed in version: **1.0.289**
 
 ## Technical details
 
@@ -33,7 +33,7 @@ Fixed in version: **1.0.286**
   function now only creates the researcher agent when there are no global agents. Its docstring
   says the selection comes from the settings defaults.
 - `functional_tests/test_global_agents_default_selection_startup.py`: new.
-- `application/single_app/config.py`: version 1.0.286.
+- `application/single_app/config.py`: version 1.0.289.
 - `functional_tests/cosmos_response_boundaries.json`: refreshed for the changed module.
 
 ### Why the block was removed and not repaired

@@ -42,28 +42,24 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     workflow_editor_path,
 )
 
+from ui_tests.fixtures.workflow_task_builder import (
+    add_after,
+    add_first,
+    builder,
+    finish as workflow_result,
+    name_task,
+    open_builder,
+    save_workflow,
+    step,
+    Step,
+)
+
 
 pytestmark = pytest.mark.ui
 
 
-def task_block(page, name):
-    return page.get_by_role("region", name=f"{name} block", exact=True)
-
-
-def flow_region(page, name):
-    return page.get_by_role("group", name=f"{name} region", exact=True)
-
-
-def add_task(page, region, region_name, name):
-    region.get_by_role("button", name=f"Add task to {region_name}", exact=True).click()
-    region.get_by_label("Task name", exact=True).last.fill(name)
-    block = task_block(page, name)
-    block.get_by_label("Instructions", exact=True).fill(f"Produce {name.lower()}.")
-    return block
-
-
 def open_details(block):
-    block.get_by_text("Runner, inputs, references and outputs", exact=True).click()
+    block.open()
 
 
 def add_input(block, label, producer, alias, index=1, output=None):
@@ -85,25 +81,22 @@ def test_create_branches_skip_route_and_join_without_raw_json(workflow_ui):
     create_workflow(page)
     page.get_by_label("Workflow name", exact=True).fill("Authored structured flow")
     page.get_by_label("Model", exact=True).select_option(label="Workspace GPT \u00b7 aoai")
-    page.get_by_role("button", name="Enable structured control flow", exact=True).click()
-    page.get_by_role("button", name="Convert draft", exact=True).click()
-    # Converting moves focus to the converted tasks, whose List surface is the default.
-    expect(page.get_by_role("heading", name="Structured List", exact=True)).to_be_focused()
-    main = flow_region(page, "Main")
-    main.get_by_label("Task name", exact=True).fill("Evaluate")
-    evaluate = task_block(page, "Evaluate")
-    evaluate.get_by_label("Instructions", exact=True).fill("Return a JSON object with Boolean pass and add_note fields.")
+    # A workflow with one task is edited on the page.
+    page.get_by_label("Task name", exact=True).fill("Evaluate")
+    page.get_by_label("Instructions", exact=True).fill("Return a JSON object with Boolean pass and add_note fields.")
+    branch = add_after(page, "Evaluate", "Decision", convert=True)
+    evaluate = step(page, "Evaluate")
     open_details(evaluate)
     evaluate.get_by_label("Output contract for Evaluate", exact=True).select_option("json")
     for field in ("pass", "add_note"):
         evaluate.get_by_label("Decision field name", exact=True).fill(field)
         evaluate.get_by_role("button", name="Add decision field", exact=True).click()
-    main.get_by_role("button", name="Add If/else to Main", exact=True).click()
-    branch = page.get_by_role("region", name="If / else block", exact=True)
-    add_input(branch, "If / else inputs", "Evaluate", "decision")
+    branch.open("Advanced: inputs and combined conditions")
+    branch.get_by_label("If / else inputs input 1 name", exact=True).fill("decision")
     select_condition(branch, "If / else condition", "/pass")
-    add_task(page, flow_region(page, "Then"), "Then", "Accept")
-    add_task(page, flow_region(page, "Else"), "Else", "Review")
+    name_task(add_first(page), "Accept")
+    name_task(add_first(page), "Review")
+    branch.open("Advanced: what later steps can read")
     branch.get_by_role("button", name="Add joined output", exact=True).click()
     branch.get_by_label("Join output 1 Then producer", exact=True).select_option(label="Accept")
     branch.get_by_label("Join output 1 Then output", exact=True).select_option("text")
@@ -111,32 +104,31 @@ def test_create_branches_skip_route_and_join_without_raw_json(workflow_ui):
     branch.get_by_label("Join output 1 Else output", exact=True).select_option("text")
     branch.get_by_label("Join output 1 kind", exact=True).select_option("text")
 
-    main.get_by_role("button", name="Add forward route to Main", exact=True).click()
-    route = page.get_by_role("region", name="Forward route block", exact=True)
+    route = add_after(page, "the decision", "Skip ahead")
+    route.open("Advanced: inputs and combined conditions")
     add_input(route, "Forward route inputs", "Evaluate", "decision")
     select_condition(route, "Forward route condition", "/pass")
-    note = add_task(page, main, "Main", "Optional note")
+    note = name_task(add_after(page, "Skip ahead"), "Optional note")
     open_details(note)
     add_input(note, "Optional note inputs", "Evaluate", "decision")
     note.get_by_text("Run when", exact=True).click()
     expect(note.get_by_role("checkbox", name=re.compile("^Run when"))).to_be_checked()
     select_condition(note, "Run when for Optional note", "/add_note")
-    finish = add_task(page, main, "Main", "Finish")
+    finish = name_task(add_after(page, "Optional note"), "Finish the report")
     open_details(finish)
-    finish.get_by_role("button", name="Add finish inputs input", exact=True).click()
-    producer = finish.get_by_label("Finish inputs input 1 producer", exact=True)
+    finish.get_by_role("button", name="Add finish the report inputs input", exact=True).click()
+    producer = finish.get_by_label("Finish the report inputs input 1 producer", exact=True)
     join_id = producer.locator("option").filter(has_text=re.compile("^Join ")).get_attribute("value")
     assert join_id
     producer.select_option(join_id)
-    finish.get_by_label("Finish inputs input 1 name", exact=True).fill("report")
-    finish.get_by_label("Finish inputs input 1 output", exact=True).select_option("report")
-    add_input(finish, "Finish inputs", "Optional note", "note", index=2, output="text")
-    finish.get_by_label("Finish inputs input 2 required", exact=True).uncheck()
-    route.get_by_label("Forward route target", exact=True).select_option(label="Finish")
-    final_outputs = page.get_by_role("group", name="Final outputs", exact=True)
-    add_input(final_outputs, "Final outputs", "Finish", "report", output="text")
+    finish.get_by_label("Finish the report inputs input 1 name", exact=True).fill("report")
+    finish.get_by_label("Finish the report inputs input 1 output", exact=True).select_option("report")
+    add_input(finish, "Finish the report inputs", "Optional note", "note", index=2, output="text")
+    finish.get_by_label("Finish the report inputs input 2 required", exact=True).uncheck()
+    route.get_by_label("Forward route target", exact=True).select_option(label="Finish the report")
+    add_input(workflow_result(page), "Final outputs", "Finish the report", "report", output="text")
     ui.assert_no_overflow()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page, CREATE_WORKFLOW)).to_have_count(0)
 
     assert len(ui.workflow_writes) == 1
@@ -160,20 +152,20 @@ def test_skip_dependency_is_rejected_and_stale_save_retains_flow(workflow_ui):
     record = structured_record()
     ui.personal_workflows[STRUCTURED_ID] = record
     ui.open(workflow_editor_path(STRUCTURED_ID))
-    finish = task_block(page, "Finish")
+    finish = Step(page, "finish")
     open_details(finish)
     finish.get_by_label("Finish inputs input 2 required", exact=True).check()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="can be skipped")).to_be_visible()
     assert not ui.workflow_writes
     finish.get_by_label("Finish inputs input 2 required", exact=True).uncheck()
     page.get_by_label("Workflow name", exact=True).fill("Retained structured draft")
     ui.mutate_revision(STRUCTURED_ID)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="draft has been retained")).to_be_visible()
     expect(page.get_by_label("Workflow name", exact=True)).to_have_value("Retained structured draft")
-    expect(page.get_by_label("Forward route target", exact=True)).to_have_value("node:finish")
-    expect(flow_region(page, "Then")).to_be_visible()
+    route = next(node["id"] for node in record["flow"]["nodes"] if node["kind"] == "route")
+    expect(Step(page, route).get_by_label("Forward route target", exact=True)).to_have_value("node:finish")
     assert not ui.workflow_writes
     assert record["flow"]["nodes"][3]["run_when"] == condition("add_note")
 
@@ -195,6 +187,18 @@ def test_unknown_structured_semantics_are_read_only(workflow_ui, unsupported):
     ui.open(workflow_editor_path(STRUCTURED_ID))
     expect(page.get_by_role("alert").filter(has_text="cannot safely save")).to_be_visible()
     expect(page.get_by_role("button", name="Save workflow", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Add task", exact=True)).to_have_count(0)
+    tasks = page.get_by_role("region", name="Workflow tasks", exact=True)
+    if unsupported == "node_kind":
+        # Steps that can't be read at all are listed by task name, with nothing to open.
+        expect(tasks.get_by_role("list", name="Tasks in this workflow", exact=True).get_by_role("listitem")).to_have_count(len(record["tasks"]))
+        expect(page.get_by_role("button", name="Open task builder", exact=True)).to_have_count(0)
+    else:
+        # The rest are drawn, and can be looked at but not changed.
+        dialog = open_builder(page)
+        expect(dialog.get_by_role("region", name="Add a step", exact=True)).to_have_count(0)
+        expect(Step(page, "finish").get_by_label("Task name", exact=True)).to_be_disabled()
+        expect(dialog.get_by_role("toolbar")).to_have_count(0)
     assert not ui.workflow_writes
     assert ui.personal_workflows[STRUCTURED_ID] == original
 
@@ -242,10 +246,12 @@ def test_conversion_never_silently_changes_continue_on_error_inputs(workflow_ui)
     ui, page = workflow_ui, workflow_ui.page
     ui.personal_workflows[WORKFLOW_ID]["error_handling"]["strategy"] = "continue"
     ui.open(workflow_editor_path(WORKFLOW_ID))
-    page.get_by_role("button", name="Enable structured control flow", exact=True).click()
-    page.get_by_role("button", name="Convert draft", exact=True).click()
-    expect(page.get_by_role("alert").filter(has_text="explicit task inputs")).to_be_visible()
-    expect(page.get_by_role("button", name="Enable structured control flow", exact=True)).to_be_visible()
+    before = open_builder(page).locator(".react-flow__node").count()
+    dialog = builder(page)
+    dialog.get_by_role("region", name="Add a step", exact=True).get_by_role("button", name="Decision", exact=True).click()
+    page.get_by_role("button", name="Add it", exact=True).click()
+    expect(dialog.get_by_role("alert").filter(has_text="explicit task inputs")).to_be_visible()
+    expect(dialog.locator(".react-flow__node")).to_have_count(before)
     assert ui.personal_workflows[WORKFLOW_ID]["definition_version"] == 2
     assert not ui.workflow_writes
 
@@ -256,16 +262,16 @@ def test_structured_publication_uses_one_explicit_input_and_destination(workflow
     record["tasks"][1]["document_action"] = {"type": "analyze", "document_ids": ["personal-brief"]}
     ui.personal_workflows[STRUCTURED_ID] = record
     ui.open(workflow_editor_path(STRUCTURED_ID))
-    finish = task_block(page, "Finish")
+    finish = Step(page, "finish")
     open_details(finish)
     finish.get_by_text("Publish an existing analysis artifact", exact=True).click()
     finish.get_by_label("Publication scope for Finish", exact=True).select_option("group")
     finish.get_by_label("Publication workspace ID for Finish", exact=True).fill("explicit-destination")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="exactly one explicit native Analyze input")).to_be_visible()
     assert not ui.workflow_writes
     finish.get_by_role("button", name="Finish inputs remove input 2", exact=True).click()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     task = ui.workflow_writes[-1].body["tasks"][-1]
     assert task["publication"] == {

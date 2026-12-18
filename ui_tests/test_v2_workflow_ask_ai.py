@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
 # The shared fixtures import pure application helpers after setting their paths.
 from ui_tests import test_v2_workflow_flow_authoring as authoring
+from ui_tests.fixtures import workflow_task_builder as steps
 from ui_tests.fixtures.workflow_ask_ai import (
     ASSIST_ROUTE,
     DRAFT_INSTRUCTIONS_ROUTE,
@@ -262,11 +263,12 @@ def send_button(scope):
 
 def open_ask_ai(editor):
     toggle = ask_toggle(editor)
-    toggle.click()
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     panel = side_panel(editor)
     expect(panel.get_by_role("tab", name="Ask AI", exact=True)).to_have_attribute("aria-selected", "true")
-    expect(composer(panel)).to_be_focused()
+    expect(composer(panel)).to_be_visible()
     return panel
 
 
@@ -475,12 +477,16 @@ def test_run_as_warnings_and_review_before_saving(ask_ui, run_as, warned):
         *run_as_codes, "email_requires_m365_agent", "m365_not_connected", "draft_has_errors",
     ]
     expect(warnings).to_have_text([*run_as_texts, f"{EMAIL_MESSAGE}Jump to", M365_MESSAGE, DRAFT_ERRORS_MESSAGE])
-    frame = changed(editor, "task:task-a:instructions")
+    frame = changed(task_item(editor, "task-a"), "task:task-a:instructions")
     expect(author(frame)).to_have_text("AI assist")
     expect(frame.get_by_label("Instructions", exact=True)).to_have_value(instructions)
+    steps.close_builder(ui.page)
 
     found.get_by_role("button", name=f"Jump to: {EMAIL_MESSAGE}", exact=True).click()
-    expect(task_item(editor, "task-b").get_by_label("Task name", exact=True)).to_be_focused()
+    # The warning is about a task, so the task builder opens on it.
+    expect(steps.settings(ui.page).get_by_label("Task name", exact=True)).to_be_focused()
+    expect(steps.settings(ui.page)).to_have_attribute("data-workflow-authoring-id", "task-b")
+    steps.close_builder(ui.page)
 
     payload = confirm_save(ui, editor, run_as=warned)
     assert payload["m365_run_as_user_id"] == run_as
@@ -629,6 +635,7 @@ def test_an_answer_for_a_draft_that_changed_meanwhile_applies_nothing(ask_ui):
     expect(card(panel, body["submission_id"])).to_have_count(0)
     expect(editor.locator("[data-workflow-change-author='ai']")).to_have_count(0)
     expect(task_item(editor, "task-a").get_by_label("Instructions", exact=True)).to_have_value("Collect source evidence.")
+    steps.close_builder(page)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (1 unsaved)")
 
     # Retry is the same turn, sent with the draft as it is now.
@@ -639,7 +646,8 @@ def test_an_answer_for_a_draft_that_changed_meanwhile_applies_nothing(ask_ui):
     assert retried["conversation"] == []
     found = answered(panel, retried)
     assert change_keys(found) == ["task:task-a:instructions"]
-    expect(author(changed(editor, "task:task-a:instructions"))).to_have_text("AI assist")
+    expect(author(changed(task_item(editor, "task-a"), "task:task-a:instructions"))).to_have_text("AI assist")
+    steps.close_builder(page)
     expect(author(changed(editor, "description"))).to_have_text("Edited")
     expect(basics_description(editor)).to_have_value(description)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (2 unsaved)")
@@ -690,9 +698,8 @@ def test_task_focus_scopes_turns_and_only_completed_turns_are_replayed(ask_ui):
         ui.assist.said("explained", later),
     )
     editor = open_classic(ui)
-    editor.get_by_role("button", name="Ask AI about this task: Summarize evidence", exact=True).click()
-    panel = side_panel(editor)
-    expect(panel.get_by_role("tab", name="Ask AI", exact=True)).to_have_attribute("aria-selected", "true")
+    task_item(editor, "task-b").get_by_role("button", name="Ask AI about this task: Summarize evidence", exact=True).click()
+    panel = steps.builder(page).get_by_role("complementary", name="Ask AI", exact=True)
     chip = panel.locator("[data-workflow-assist-focus='task-b']")
     expect(chip).to_contain_text("About: Summarize evidence")
     expect(composer(panel)).to_be_focused()
@@ -706,7 +713,7 @@ def test_task_focus_scopes_turns_and_only_completed_turns_are_replayed(ask_ui):
     ui.assist.hold = 1
     second = ask(ui, panel, "What does it read?")
     assert second["focus"] == "task-b" and second["conversation"] == []
-    editor.locator("[data-workflow-assist-lock]").get_by_role("button", name="Cancel request", exact=True).click()
+    steps.builder(page).locator("[data-workflow-assist-lock]").get_by_role("button", name="Cancel request", exact=True).click()
     expect(exchanges(panel).last).to_have_attribute("data-status", "cancelled")
     ui.assist.release()
 
@@ -754,10 +761,10 @@ def test_flow_focus_sends_the_node_and_jump_selects_its_block(ask_ui):
 
     ui.assist.queue(ui.assist.changed(finish_instructions))
     editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
+    view = authoring.show_builder(editor)
     fields = authoring.select_node(view, "finish-step")
     fields.get_by_role("button", name="Ask AI about this task: Finish", exact=True).click()
-    panel = side_panel(editor)
+    panel = view.get_by_role("complementary", name="Ask AI", exact=True)
     expect(panel.locator("[data-workflow-assist-focus='finish']")).to_contain_text("About: Finish")
     expect(composer(panel)).to_be_focused()
 
@@ -767,13 +774,12 @@ def test_flow_focus_sends_the_node_and_jump_selects_its_block(ask_ui):
     found = answered(panel, body)
     assert change_keys(found) == ["task:finish:instructions"]
 
-    authoring.select_node(view, "evaluate")
     found.get_by_role("button", name="Jump to Finish: Instructions", exact=True).click()
-    expect(authoring.node_button(view, "finish-step")).to_have_attribute("aria-pressed", "true")
-    field = authoring.configuration(view).get_by_label("Instructions", exact=True)
+    authoring.expect_selected(view, "finish-step")
+    field = steps.settings(ui.page).get_by_label("Instructions", exact=True)
     expect(field).to_be_focused()
     expect(field).to_have_value(instructions)
-    expect(author(changed(authoring.configuration(view), "task:finish:instructions"))).to_have_text("AI assist")
+    expect(author(changed(steps.settings(ui.page), "task:finish:instructions"))).to_have_text("AI assist")
     assert not ui.workflow_writes
 
 
@@ -823,15 +829,20 @@ def test_undo_skips_a_field_changed_later_and_jump_reaches_a_task_field(ask_ui):
     ))
     editor = open_classic(ui)
     panel = open_ask_ai(editor)
-    found = answered(panel, ask(ui, panel, "Describe the review and have the first task collect signed evidence."))
+    sent = ask(ui, panel, "Describe the review and have the first task collect signed evidence.")
+    found = answered(panel, sent)
     assert change_keys(found) == ["description", "task:task-a:instructions"]
 
-    field = task_item(editor, "task-a").get_by_label("Instructions", exact=True)
     found.get_by_role("button", name="Jump to Collect evidence: Instructions", exact=True).click()
+    # The task is edited in the task builder, which opens with the changed field ready.
+    field = steps.settings(ui.page).get_by_label("Instructions", exact=True)
     expect(field).to_be_focused()
     expect(field).to_have_value(instructions)
-    # At this width the panel sits beside the editor, so it stays open.
+    steps.close_builder(ui.page)
+    # The panel was beside the editor, so it is there again on the way back.
     expect(ask_toggle(editor)).to_have_attribute("aria-expanded", "true")
+    panel = open_ask_ai(editor)
+    found = answered(panel, sent)
 
     basics_description(editor).fill(mine)
     expect(author(changed(editor, "description"))).to_have_text("Edited")
@@ -846,13 +857,16 @@ def test_undo_skips_a_field_changed_later_and_jump_reaches_a_task_field(ask_ui):
     expect(found).to_have_attribute("data-state", "partly_undone")
     expect(found.locator("[data-workflow-assist-state]")).to_have_text("Some of these changes were undone.")
     expect(undo_button(found)).to_have_count(0)
-    expect(field).to_have_value("Collect source evidence.")
-    expect(changed(editor, "task:task-a:instructions")).to_have_count(0)
+    expect(task_item(editor, "task-a").get_by_label("Instructions", exact=True)).to_have_value("Collect source evidence.")
+    expect(changed(task_item(editor, "task-a"), "task:task-a:instructions")).to_have_count(0)
+    steps.close_builder(ui.page)
+    panel = open_ask_ai(editor)
+    found = answered(panel, sent)
     expect(basics_description(editor)).to_have_value(mine)
     expect(author(changed(editor, "description"))).to_have_text("Edited")
     # Jump to still reaches a field the turn no longer changes, which has no highlight to find.
     found.get_by_role("button", name="Jump to Collect evidence: Instructions", exact=True).click()
-    expect(field).to_be_focused()
+    expect(steps.settings(ui.page).get_by_label("Instructions", exact=True)).to_be_focused()
     assert not ui.workflow_writes
 
 
@@ -1132,8 +1146,9 @@ def test_a_failed_reload_unlocks_the_draft_it_kept(ask_ui):
     expect(name).to_be_enabled()
     expect(name).to_have_value(mine)
     expect(undo_button(found)).to_be_enabled()
-    expect(author(changed(editor, "task:task-a:instructions"))).to_have_text("AI assist")
     expect(editor.get_by_role("button", name="Save workflow", exact=True)).to_be_enabled()
+    expect(author(changed(task_item(editor, "task-a"), "task:task-a:instructions"))).to_have_text("AI assist")
+    steps.close_builder(ui.page)
     expect(panel.get_by_role("group", name="Quick actions", exact=True).get_by_role("button").first).to_be_enabled()
     assert not ui.workflow_writes
 
@@ -1195,7 +1210,7 @@ def structured_editor_with_history(ui):
     expect(history_button(editor, "Undo")).to_have_attribute("aria-disabled", "false")
     expect(history_button(editor, "Redo")).to_have_attribute("aria-disabled", "false")
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (1 unsaved)")
-    return editor, name, authoring.list_block(editor, "evaluate")
+    return editor, name, editor.get_by_role("heading", name="Tasks", exact=True)
 
 
 def expect_history_keys_ignored(ui, editor, name, block, reason):
@@ -1308,9 +1323,9 @@ def test_model_text_renders_as_text_and_only_the_clients_diff_is_listed(ask_ui):
     assert page.evaluate("() => window.__hostile ?? null") is None
 
     expect(author(changed(editor, "description"))).to_have_text("AI assist")
-    expect(author(changed(editor, "task:task-a:instructions"))).to_have_text("AI assist")
     expect(changed(editor, "name")).to_have_count(0)
     expect(changes_toggle(editor)).to_have_accessible_name("Changes (2 unsaved)")
+    expect(author(changed(task_item(editor, "task-a"), "task:task-a:instructions"))).to_have_text("AI assist")
     assert not ui.workflow_writes
 
 
@@ -1346,9 +1361,11 @@ def test_ask_ai_is_offered_only_for_personal_workflows_the_editor_can_change(ask
     if restriction in ("setting_off", "group"):
         # The editor can change these workflows, so a task with no instructions would offer Draft with
         # AI if Ask AI were available.
-        instructions = editor.get_by_label("Instructions", exact=True).first
-        instructions.fill("")
-        expect(instructions).to_have_value("")
+        first = task_item(editor, "evaluate" if restriction == "group" else "task-a")
+        first.get_by_label("Instructions", exact=True).fill("")
+        expect(first.get_by_label("Instructions", exact=True)).to_have_value("")
+        expect(steps.builder(page).get_by_role("button", name=re.compile("Ask AI|Draft with AI"))).to_have_count(0)
+        steps.close_builder(page)
         panel = open_panel(editor)
         expect(panel.get_by_role("tab")).to_have_count(1)
         expect(panel.locator("[data-workflow-ask-ai]")).to_have_count(0)
@@ -1493,7 +1510,8 @@ def test_draft_with_ai_fills_an_empty_task_as_an_undoable_ai_change(ask_ui):
     editor.get_by_label("Model", exact=True).select_option(label="Workspace GPT · aoai")
     button = editor.get_by_role("button", name="Draft with AI: instructions for Task 1", exact=True)
     task_id = button.get_attribute("data-workflow-draft-ai")
-    task = task_item(editor, task_id)
+    # A workflow with one task is edited on the page.
+    task = editor.get_by_role("region", name="Workflow tasks", exact=True)
     status = task.locator("p[role='status']")
 
     # With nothing to go on, it asks for a name instead of guessing.
@@ -1535,11 +1553,11 @@ def test_draft_with_ai_on_a_flow_block_focuses_its_drafted_instructions(ask_ui):
     next(task for task in record["tasks"] if task["id"] == "finish")["instructions"] = ""
     record["definition_revision"] = workflow_definition_revision(record)
     editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
+    view = authoring.show_builder(editor)
     fields = authoring.select_node(view, "finish")
     instructions = fields.get_by_label("Instructions", exact=True)
     expect(instructions).to_have_value("")
-    expect(changed(editor, "task:finish:instructions")).to_have_count(0)
+    expect(changed(fields, "task:finish:instructions")).to_have_count(0)
 
     ui.drafts.queue(drafted)
     record_focus(ui.page)
@@ -1552,7 +1570,7 @@ def test_draft_with_ai_on_a_flow_block_focuses_its_drafted_instructions(ask_ui):
         assert instructions.evaluate("element => element === document.activeElement")
         # The block never took focus, even for a moment before the jump.
         assert stray_focus(instructions) == []
-    expect(authoring.node_button(view, "finish")).to_have_attribute("aria-pressed", "true")
+    authoring.expect_selected(view, "finish")
     expect(author(changed(fields, "task:finish:instructions"))).to_have_text("AI assist")
     assert ui.drafts.bodies == [{
         "workflow_scope": "personal", "name": record["name"], "description": record["description"], "brief": "Finish",

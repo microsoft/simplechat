@@ -93,12 +93,13 @@ def _settings(harness):
 
 
 def _frozen_task(harness, replay):
+    replay_contract = importlib.import_module("functions_workflow_plan_replay_contract")
     harness.create(replies=["The prepared content."], final_response=input_binding("prepare"))
     harness.prepare().execute()
     freeze = replay.freeze_source_run(harness.read(), harness.conversation, OWNER, _settings(harness))
     require(freeze["refusals"] == [], f"The harness plan must be eligible: {freeze['refusals']}")
     payload = replay.build_plan_replay_payload(freeze, OWNER, "2026-09-28T09:00:00+00:00")
-    return replay.attach_plan_replay({"id": TASK_ID, "type": "instructions"}, payload)
+    return replay_contract.attach_plan_replay({"id": TASK_ID, "type": "instructions"}, payload)
 
 
 def _workflow(task, **changes):

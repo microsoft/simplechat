@@ -1,5 +1,5 @@
 // test_v2_workflow_plan_replay_client.mjs
-// Version: 0.261.308
+// Version: 1.0.283
 // Implemented in: 0.261.308
 // Exercises the V2 plan-replay client contract: preview and save parsing, fixed refusal copy,
 // typed replay run results, stored replay summaries, capability labels, and workflow editor
@@ -95,7 +95,7 @@ def literal(module, name):
             return ast.literal_eval(node.value)
     raise AssertionError(f'{module}.{name} not found')
 print(json.dumps({
-    'refusals': literal('functions_workflow_plan_replay', 'REFUSAL_MESSAGES'),
+    'refusals': literal('functions_workflow_plan_replay_contract', 'REFUSAL_MESSAGES'),
     'alert_rule_name': literal('functions_workflow_plan_replay', 'PLAN_REPLAY_DEFAULT_ALERT_RULE_NAME'),
 }))
 `;

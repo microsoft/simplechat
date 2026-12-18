@@ -2,8 +2,8 @@
 # test_global_agents_default_selection_startup.py
 """
 Functional test for the default global agent check at startup.
-Version: 1.0.286
-Implemented in: 1.0.286
+Version: 1.0.289
+Implemented in: 1.0.289
 
 ensure_default_global_agent_exists() used to finish by choosing a default global agent
 and passing settings to save_settings(), a function that exists nowhere in the app. It
@@ -123,7 +123,7 @@ def _run(startup, agents, stored_settings):
 
 
 def test_version_at_least_implementation():
-    assert_app_version_at_least("1.0.286")
+    assert_app_version_at_least("1.0.289")
 
 
 def test_agents_present_with_none_selected(startup):
