@@ -28,21 +28,23 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'application' / 'single_app'))
 sys.path.insert(0, str(ROOT / 'functional_tests'))
 
+import test_orchestration_harness_execution as harness_execution  # noqa: E402
 import test_workflow_document_selection as selection_tests  # noqa: E402
 from test_workflow_document_picker_recent_targets import document_actions_over_stubs  # noqa: E402
-from test_workflow_document_selection import action  # noqa: E402
-from test_orchestration_harness_execution import initialized_application  # noqa: E402,F401 (fixture)
 
 
-# Register the shared fixture explicitly; pytest injects it by parameter name.
+# Register the shared fixtures explicitly; pytest injects them by parameter name.
 catalog = selection_tests.catalog
+initialized_application = harness_execution.initialized_application
+__all__ = ['catalog', 'initialized_application']
+action = selection_tests.action
+ENABLED = {'none', 'analyze', 'search', 'comparison', 'merge'}
 
 
 @pytest.fixture
 def runner_module(initialized_application):
     # Imported over the offline application before the catalog fixture stubs its storage.
     return importlib.import_module('functions_workflow_runner')
-ENABLED = {'none', 'analyze', 'search', 'comparison', 'merge'}
 
 
 def real_runner(runner, monkeypatch, catalog, decision):
@@ -85,13 +87,15 @@ def test_non_durable_choice_is_captured_once_and_kept_apart_from_the_caller(runn
         first, summary = runner._resolve_workflow_runtime_choice(workflow, config, catalog.settings, 'run')
         expected_keys = {'document-choice:one'} | (
             {'document-choice-inputs:one'} if capture == 'selected' else set())
-        assert expected_keys <= set(snapshots)
+        saved_keys = set(snapshots)
+        assert expected_keys <= saved_keys
         saved = json.dumps({key: snapshots[key]['inputs'] for key in expected_keys}, sort_keys=True, default=str)
 
         again, summary_again = runner._resolve_workflow_runtime_choice(workflow, config, catalog.settings, 'run')
         assert first['document_ids'] == again['document_ids'] == ['selected']
         assert summary == summary_again
-        assert len(calls) == 1, 'The second call reuses the saved decision.'
+        model_calls = len(calls)
+        assert model_calls == 1, 'The second call reuses the saved decision.'
 
         # The caller's action and its source list are the objects the snapshot was built from.
         if capture == 'recent':
