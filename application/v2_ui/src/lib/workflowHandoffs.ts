@@ -390,6 +390,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
     workflow_shared_conversation: 'Workflow hand-off is available only in your own private chats.',
     handoff_results_off: 'Workflow hand-off needs workflow results in chat, which is turned off.',
     handoff_access_lost: 'You no longer have access to a document, workspace or agent this workflow uses.',
+    handoff_m365_role_required: 'The workflow uses Microsoft 365, and your administrator has not given you access to Microsoft 365.',
     run_not_found: 'Run not found.',
     handoff_not_found: 'Workflow hand-off not found.',
     handoff_unavailable: 'This workflow hand-off is no longer available.',

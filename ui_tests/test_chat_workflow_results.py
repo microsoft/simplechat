@@ -1,7 +1,7 @@
 # test_chat_workflow_results.py
 """
 Browser regressions for asking chat about a finished workflow run's stored result.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.214
 A run's own post hidden once its reply is mirrored in: 0.261.253
 

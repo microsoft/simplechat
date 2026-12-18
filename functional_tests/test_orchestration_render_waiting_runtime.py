@@ -29,6 +29,7 @@ from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_schema import build_step_result, normalize_plan
 from test_orchestration_dependency_runtime import binding, compose, source_input
 from test_orchestration_output_lifecycle import lifecycle, production_modules
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 @pytest.fixture
@@ -78,7 +79,7 @@ def render_runtime(lifecycle, monkeypatch, request):
         'run_id': 'run-1', 'plan_id': 'render-plan', 'turn_id': 'render-turn',
         'steps': steps,
         'final_response': binding('draft'),
-    }, 'conversation-1', 'owner', settings=settings, contract_version=2, available_capability_ids=available)
+    }, 'conversation-1', 'owner', settings=settings, contract_version=2, available_capability_ids=available, workflow_step_preparers=workflow_step_preparers())
     initial = lifecycle.runs.read_item('run-1', 'conversation-1')
     initial.update(
         plan=plan, run_id='run-1', turn_id=plan['turn_id'], user_message='Prepare the report.',

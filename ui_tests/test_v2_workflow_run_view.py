@@ -1,8 +1,8 @@
 # test_v2_workflow_run_view.py
 """
 UI tests for a workflow run drawn step by step.
-Version: 1.0.299
-Implemented in: 1.0.299
+Version: 1.0.296
+Implemented in: 1.0.296
 
 A workflow's Runs tab draws the latest run on the workflow that ran, with what each step did on
 its box and the same steps told in order beside it. Picking an earlier run draws that one. Each

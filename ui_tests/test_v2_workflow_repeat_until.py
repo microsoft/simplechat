@@ -1,7 +1,7 @@
 # test_v2_workflow_repeat_until.py
 """
 Local closed-browser regressions for typed Repeat until and manual continuation.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.120
 source_snapshot_changed stopped being authoritative in: 0.261.231
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271

@@ -1,7 +1,7 @@
 # test_v2_workflows_workbench_and_editor_layout.py
 """
 UI tests for the V2 Workflows workbench and editor in the Admin Settings design language.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.271
 
 These tests drive the real V2 SPA bundle against the closed workflow API fixture. They check the

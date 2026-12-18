@@ -46,7 +46,7 @@ from functions_orchestration_deliverables import (
     PROPOSAL_OUTCOME_READY,
     PROPOSAL_OUTCOME_UNAVAILABLE,
 )
-from functions_orchestration_registry import CAPABILITY_WORKFLOW_PROPOSE
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_PROPOSE
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -74,8 +74,8 @@ from functions_orchestration_workflow_context import (
     WORKFLOW_DEFAULT_TIME_ZONE,
     clean_catalog_text,
     workflow_draft_handles,
-    workflow_planning_ready,
 )
+from functions_orchestration_workflow_availability import workflow_planning_ready
 from functions_workflow_drafts import (
     BLUEPRINT_TASK_TITLE_MAX_LENGTH,
     WORKFLOW_ORIGIN_SOURCE_ORCHESTRATION,

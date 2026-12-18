@@ -2,8 +2,8 @@
 # test_workflow_run_steps.py
 """
 Functional test for the run's step-by-step view.
-Version: 1.0.299
-Implemented in: 1.0.299
+Version: 1.0.296
+Implemented in: 1.0.296
 
 This test ensures that a workflow run is summed up as one status per step box: a structured run
 from its real execution journal (the runner writes it, the run history reads it back with its

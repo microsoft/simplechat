@@ -1,7 +1,7 @@
 # test_v2_workflow_flow_canvas_stability.py
 """
 Offline real-bundle browser regressions for a stable workflow Flow canvas (#1573).
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.205
 The task builder's canvas replaces the editor's Flow surface: 1.0.284
 

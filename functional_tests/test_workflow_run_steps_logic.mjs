@@ -1,8 +1,8 @@
 // test_workflow_run_steps_logic.mjs
 /*
 Offline contracts for the run view's words and tones.
-Version: 1.0.299
-Implemented in: 1.0.299
+Version: 1.0.296
+Implemented in: 1.0.296
 
 Runs the production TypeScript (lib/workflowRunSteps.ts) with the repository's Node loader:
  - the definition that ran is drawn by the task builder's own outline, box ids matching the steps;

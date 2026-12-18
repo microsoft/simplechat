@@ -1,7 +1,7 @@
 # test_v2_workflow_saved_output_publication.py
 """
 Closed V2 List coverage for exact saved-record file publication.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.119
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 

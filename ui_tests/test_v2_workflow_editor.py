@@ -1,7 +1,7 @@
 # test_v2_workflow_editor.py
 """
 UI tests for the native V2 LIST workflow editor.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.108
 Readable run-history status labels: 0.261.362
 Personal workflow row delete coverage: 0.261.178

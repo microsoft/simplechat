@@ -1,7 +1,7 @@
 # test_v2_workflow_status_freshness.py
 """
 UI regressions for authoritative workflow status reconciliation.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.362
 A failed task's recovery gate reads as needing the person's decision from: 1.0.194
 

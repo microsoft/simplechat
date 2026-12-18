@@ -1,7 +1,7 @@
 # test_v2_workflow_durable_runtime.py
 """
 UI tests for native V2 durable workflow runtime controls.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.111
 Workflow status freshness and readable run labels: 0.261.362
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271

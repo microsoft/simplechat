@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_imports.py
 """
 Functional test for cold imports of the chat workflow run modules.
-Version: 0.261.212
+Version: 1.0.295
 Implemented in: 0.261.212
 
 This test ensures that the workflow run module and its links module load in fresh normal and
@@ -120,13 +120,20 @@ def _functions(tree):
 def test_the_schema_reaches_the_run_module_only_to_check_a_run_step():
     schema = _module("functions_orchestration_schema")
     runs = _module(RUNS_MODULE)
-    reached = [
-        (alias.name, node in schema.body)
-        for node in ast.walk(schema)
-        if isinstance(node, ast.ImportFrom) and node.module == RUNS_MODULE
-        for alias in node.names
-    ]
-    assert reached == [("prepare_workflow_run_arguments", False)]
+    builder = _module("functions_orchestration_workflow_step_preparers")
+
+    def reached(tree):
+        return [
+            (alias.name, node in tree.body)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module == RUNS_MODULE
+            for alias in node.names
+        ]
+
+    # The schema calls the preparer its caller passes (from 1.0.295); the builder loads it
+    # inside a function, when a plan has the step.
+    assert reached(schema) == []
+    assert reached(builder) == [("prepare_workflow_run_arguments", False)]
     # One catalog lookup, in the schema, which the run module imports at load time.
     assert "workflow_run_catalog_entry" in _functions(schema)
     assert "workflow_run_catalog_entry" not in _functions(runs)

@@ -32,6 +32,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.app_stubs import stubbed_app_imports, stubbed_config  # noqa: E402
 from test_support.orchestration_research import document_action_policy_module  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 
 SETTINGS = {
@@ -92,6 +93,7 @@ def normalize(modules, raw, settings=SETTINGS):
     return modules.schema.normalize_plan(
         raw, 'conversation', 'actor', settings=settings,
         available_capability_ids=CAPABILITIES, agent_names=AGENTS,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

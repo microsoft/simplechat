@@ -73,6 +73,7 @@ ROLE_USERS = {
 ROUTE_HELPERS = (
     "_normalize_identifier",
     "_workflow_definition_response",
+    "_m365_admission_refusal",
     "_queue_workflow_response",
     "_request_workflow_run_cancellation",
     "_assert_group_workflow_feature_enabled",
@@ -398,6 +399,9 @@ class RealWorkflowRoutes:
             "WorkflowPublicValidationError": RuntimeError,
             "AnalysisResultUnavailable": RuntimeError,
             "M365_ACTIVE_STATES": ("waiting_approval", "waiting_sign_in"),
+            # The M365User run check admits everyone while the requirement is off (1.0.294).
+            "M365PolicyError": type("M365PolicyError", (Exception,), {}),
+            "require_m365_workflow_admission": lambda workflow, user_roles, settings=None: None,
             "GROUP_WORKFLOW_MEMBER_ROLES": GROUP_WORKFLOW_MEMBER_ROLES,
             "get_current_user_id": lambda: self.user_id,
             "get_current_user_info": lambda: {"id": self.user_id, "roles": ["User"]},

@@ -1,7 +1,7 @@
 # test_v2_workflow_publication_completion.py
 """
 UI coverage for publication completion authoring and exact run inspection.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.118
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 

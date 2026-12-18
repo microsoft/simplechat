@@ -4,7 +4,7 @@ Implemented in version: **1.0.275**
 
 Updated in version: **1.0.284** (the only way to edit a workflow's steps; decisions in plain words)
 
-Updated in version: **1.0.299** (**Last run** shows the latest run on the canvas; see [Workflow run view](WORKFLOW_RUN_VIEW.md))
+Updated in version: **1.0.296** (**Last run** shows the latest run on the canvas; see [Workflow run view](WORKFLOW_RUN_VIEW.md))
 
 Application version tracking: `application/single_app/config.py`.
 

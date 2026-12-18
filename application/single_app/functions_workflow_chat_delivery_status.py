@@ -206,7 +206,7 @@ def default_workflow_run_status_services():
     Imported here so importing this module never loads config or the runtime.
     """
     import config
-    from functions_orchestration_workflow_context import workflow_run_settings_gate
+    from functions_orchestration_workflow_availability import workflow_run_settings_gate
     from functions_settings import get_settings
     from functions_workflow_runtime import workflow_runtime_status
 

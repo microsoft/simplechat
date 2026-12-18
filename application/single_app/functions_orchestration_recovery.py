@@ -64,9 +64,13 @@ from functions_orchestration_plan_successor import (
 )
 from functions_orchestration_output_store import OutputError, build_output_cleanup_intent
 from functions_orchestration_registry import (
-    CAPABILITY_ACTION_INVOKE, CAPABILITY_WORKFLOW_RESULTS, admitted_export_pairs,
-    answer_without_when_unavailable_capability_ids, external_effect_capability_ids, get_capability,
+    CAPABILITY_ACTION_INVOKE,
+    admitted_export_pairs,
+    answer_without_when_unavailable_capability_ids,
+    external_effect_capability_ids,
+    get_capability,
 )
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RESULTS
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,

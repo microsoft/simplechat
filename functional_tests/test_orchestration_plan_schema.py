@@ -26,6 +26,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.orchestration_research import stubbed_orchestration_imports as stubbed_app_imports  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 SETTINGS = {
     'enable_user_workspace': True,
@@ -77,6 +78,7 @@ def _normalize(raw, **kwargs):
             available_capability_ids=kwargs.pop('available_capability_ids', ['compose', 'document_search', 'document_analyze']),
             contract_version=2,
             **kwargs,
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -92,7 +94,7 @@ def test_legacy_plan_markers_fail_closed_without_repair():
             assert failure.value.code == schema.LEGACY_PLAN_CODE
 
         with pytest.raises(schema.LegacyPlanError):
-            schema.normalize_plan({'planner_contract_version': 1, 'steps': []}, 'conv1', 'user1', settings=SETTINGS, contract_version=1)
+            schema.normalize_plan({'planner_contract_version': 1, 'steps': []}, 'conv1', 'user1', settings=SETTINGS, contract_version=1, workflow_step_preparers=workflow_step_preparers())
 
 
 def test_rejects_unknown_disabled_and_unauthorized_sources_without_mutation():
@@ -261,6 +263,7 @@ def test_approval_mode_decides_initial_status():
         auto = schema.normalize_plan(
             deepcopy(body), 'c', 'u', settings=SETTINGS, approval_mode='auto',
             available_capability_ids=['compose'], contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         assert auto['status'] == schema.PLAN_STATUS_APPROVED
         assert auto['approval']['state'] == schema.APPROVAL_STATE_APPROVED
@@ -269,6 +272,7 @@ def test_approval_mode_decides_initial_status():
             waiting = schema.normalize_plan(
                 deepcopy(body), 'c', 'u', settings=SETTINGS, approval_mode=mode,
                 available_capability_ids=['compose'], contract_version=2,
+                workflow_step_preparers=workflow_step_preparers(),
             )
             assert waiting['status'] == schema.PLAN_STATUS_AWAITING_APPROVAL
             assert waiting['approval']['state'] == schema.APPROVAL_STATE_PENDING
@@ -276,6 +280,7 @@ def test_approval_mode_decides_initial_status():
         unknown = schema.normalize_plan(
             deepcopy(body), 'c', 'u', settings=SETTINGS, approval_mode='nonsense',
             available_capability_ids=['compose'], contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         assert unknown['approval']['mode'] == 'manual'
 

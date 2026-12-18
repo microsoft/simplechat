@@ -26,6 +26,7 @@ from test_orchestration_external_configuration_capture import (
     _web_attestor, capture_runtime, gather_modules, run_gather,
 )
 from test_support.offline_bootstrap import OfflineContainer
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 class VirtualClock:
@@ -328,6 +329,7 @@ def _execute_web_plan(runtime, monkeypatch, *, step_budget=180, run_budget=600, 
         },
         "conversation-1", "owner", settings=settings, contract_version=2,
         available_capability_ids=["web_search"],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     clock = runtime.polling.clock
 

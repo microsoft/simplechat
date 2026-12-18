@@ -1,7 +1,7 @@
 # test_v2_workflow_m365_runtime.py
 """
 Closed-browser compatibility tests for Microsoft 365 workflow authorization waits.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.122
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 

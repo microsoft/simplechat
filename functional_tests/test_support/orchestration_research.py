@@ -39,7 +39,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, ClassVar, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Callable, ClassVar, Dict, Iterable, List, Mapping, Optional
 from unittest.mock import patch
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from jsonschema import Draft202012Validator
@@ -138,6 +138,39 @@ def _person_field_definitions():
     })
 
 
+def _capability_allowlist_definitions():
+    """The workflow capability ids, settings keys and allowlist, below the registry (from 1.0.295)."""
+    return _definitions("functions_orchestration_capability_allowlist.py")
+
+
+def _workflow_availability_definitions():
+    """The workflow availability checks, with the names they import from the allowlist module."""
+    allowlist = _capability_allowlist_definitions()
+    return _definitions("functions_orchestration_workflow_availability.py", seed={
+        **allowlist,
+        "WORKFLOW_HANDOFF_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_HANDOFF"],
+        "WORKFLOW_PROPOSE_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_PROPOSE"],
+        "WORKFLOW_RESULTS_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_RESULTS"],
+        "WORKFLOW_RUN_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_RUN"],
+    })
+
+
+@functools.lru_cache(maxsize=None)
+def _workflow_step_preparer_definitions():
+    """The plan validator's workflow step preparers object and its builder, loaded real.
+
+    Loaded once, so the planner's builder and the schema's type check share one class.
+    """
+    preparers = _definitions("functions_orchestration_step_preparers.py", seed={"Callable": Callable})
+    builder = _definitions("functions_orchestration_workflow_step_preparers.py", seed={
+        "WorkflowStepPreparers": preparers["WorkflowStepPreparers"],
+    })
+    return {
+        "require_workflow_step_preparers": preparers["require_workflow_step_preparers"],
+        "build_workflow_step_preparers": builder["build_workflow_step_preparers"],
+    }
+
+
 def _definitions(filename, seed=None, names=None):
     """Load real functions/constants with only explicitly supplied, offline dependencies."""
     if filename == REGISTRY_FILE:
@@ -151,6 +184,8 @@ def _definitions(filename, seed=None, names=None):
             "IMAGE_ASSET_KIND": contracts["IMAGE_ASSET_KIND"], "RESULT_KINDS": contracts["RESULT_KINDS"],
             "TABULAR_COLUMN_MAPPING_PROFILE": merge["TABULAR_COLUMN_MAPPING_PROFILE"],
             "deepcopy": copy.deepcopy, **web_iq,
+            # The workflow capability ids and the allowlist sit below the registry (from 1.0.295).
+            **_capability_allowlist_definitions(),
             # Document search follows the real readiness answer, a pure function of the settings.
             **_definitions(
                 "functions_document_readiness.py",
@@ -173,8 +208,13 @@ def _definitions(filename, seed=None, names=None):
             ),
         )
         # Every plan validation asks the real, import-light wait rules whether a workflow run waits.
+        availability = _workflow_availability_definitions()
         run_wait = _definitions(
-            "functions_orchestration_workflow_run_wait.py", seed={"datetime": datetime, "timedelta": timedelta},
+            "functions_orchestration_workflow_run_wait.py", seed={
+                "datetime": datetime, "timedelta": timedelta,
+                "workflow_results_configured": availability["workflow_results_configured"],
+                "workflow_runs_configured": availability["workflow_runs_configured"],
+            },
         )
         # The failure vocabulary is its own module (from 1.0.181); the schema binds its names
         # from it. Loaded from source with the storage code it reads, like the schema itself.
@@ -213,6 +253,9 @@ def _definitions(filename, seed=None, names=None):
             # Where each field only a person gives comes from (from 1.0.268). Pure, so loaded real.
             **_person_field_definitions(),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
+            # The validator requires the workflow step preparers its caller passes (from 1.0.295).
+            "require_workflow_step_preparers": _workflow_step_preparer_definitions()[
+                "require_workflow_step_preparers"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,
             "SchemaError": ValueError,
@@ -263,6 +306,9 @@ def _definitions(filename, seed=None, names=None):
             # (see ``log_event`` below); it never changes the plan. Its own behaviour is
             # checked in test_orchestration_plan_shape_logging.py.
             "log_accepted_plan": lambda *_args, **_kwargs: None,
+            # The planner builds the workflow step preparers it passes the validator (from 1.0.295).
+            "build_workflow_step_preparers": _workflow_step_preparer_definitions()[
+                "build_workflow_step_preparers"],
             # The wait after a provider's rate limit or outage. No evaluation call meets one,
             # so the call is made once. Its own behaviour is checked in
             # test_orchestration_run18_transient_waits.py.

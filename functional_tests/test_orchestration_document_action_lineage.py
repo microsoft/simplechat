@@ -21,6 +21,7 @@ import pytest
 from test_support.claim_check_stand_in import reply_to_completion
 from test_orchestration_harness_routes import modules
 from test_support.orchestration_harness_execution import compose_step, input_binding
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 __all__ = ["modules"]
@@ -145,7 +146,7 @@ def test_bound_native_findings_reach_the_final_composed_answer(
         "run_id": "answer-run", "plan_id": "answer-plan", "steps": [answer],
         "final_response": input_binding("answer"),
     }, "conversation-1", "owner", available_capability_ids=["compose"],
-        existing_results={"native_report": output}, contract_version=2)
+        existing_results={"native_report": output}, contract_version=2, workflow_step_preparers=workflow_step_preparers())
     contracts = importlib.import_module("functions_orchestration_result_contracts")
     producer = contracts.ProducerIdentity(
         "owner", "conversation-1", "answer-run", 1, "answer", "compose",

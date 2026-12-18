@@ -1,6 +1,6 @@
 # Workflow run view
 
-Implemented in version: **1.0.299**
+Implemented in version: **1.0.296**
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -111,7 +111,7 @@ fixture's Cosmos double:
 
 | Read | Point reads | Queries |
 | --- | --- | --- |
-| Before (1.0.299 first draft): every read | 15,392 | 6 |
+| Before (1.0.296 first draft): every read | 15,392 | 6 |
 | First read | 9,827 | 1 |
 | A run that changed, records already proven | 6 | 1 |
 | An unchanged run (`since` = marker) | 3 | 0 |

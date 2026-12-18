@@ -1,7 +1,7 @@
 # test_v2_document_provenance.py
 """
 Production-SPA coverage for where a V2 document came from.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.194
 A workflow alert's Open workflow, followed while that workflows list is already open: 0.261.199
 One more list read, and no more, for a workflow the open list lacks: 0.261.199

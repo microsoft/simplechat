@@ -1,7 +1,7 @@
 # test_v2_group_workflow_file_sync.py
 """
 UI tests for group workflow File Sync triggers, stored alerts and approvals in native V2.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.141
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 

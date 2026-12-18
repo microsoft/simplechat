@@ -11,6 +11,7 @@ import pytest
 
 import test_orchestration_action_planning as action_planning
 from test_orchestration_action_planning import ACTION, SETTINGS, binding
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 modules = action_planning.modules
@@ -45,6 +46,7 @@ def test_research_prepared_content_operation_answer_chain_is_valid(modules, capa
         settings={**SETTINGS, 'enable_web_search': True},
         available_capability_ids=['web_search', 'compose', capability],
         actions=[ACTION], agent_names=['specialist'],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert plan['steps'][2]['arguments']['execution_intent'] == 'operate'
     assert plan['steps'][2]['depends_on'] == ['draft']
@@ -60,6 +62,7 @@ def test_invalid_operation_intent_is_rejected(modules, intent):
         modules.schema.normalize_plan(
             raw, 'conversation', 'actor', settings=SETTINGS,
             available_capability_ids=['web_search', 'compose', 'action_invoke'], actions=[ACTION],
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -71,6 +74,7 @@ def test_partial_or_unbound_operation_input_is_rejected(modules):
             modules.schema.normalize_plan(
                 raw, 'conversation', 'actor', settings=SETTINGS,
                 available_capability_ids=['web_search', 'compose', 'action_invoke'], actions=[ACTION],
+                workflow_step_preparers=workflow_step_preparers(),
             )
 
 

@@ -25,8 +25,11 @@ from functions_generated_export_registry import (
     get_prepared_slide_deck_schema,
 )
 from functions_orchestration_output_store import OrchestrationOutputStore, OutputError
-from functions_orchestration_registry import (
-    CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_rendering import OrchestrationRenderingService, check_prepared_file_content
 from functions_orchestration_result_contracts import (

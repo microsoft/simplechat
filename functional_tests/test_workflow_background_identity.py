@@ -111,6 +111,8 @@ def runner():
         "Flask": Flask, "SECRET_KEY": "test-secret", "session": session, "has_request_context": has_request_context,
         "contextmanager": contextmanager, "AzureError": AzureError, "logging": logging, "log_event": log_event,
         "read_user_settings_snapshot": settings["read_user_settings_snapshot"],
+        # The assembled request has no signed-in caller for the M365User check (1.0.294).
+        "mark_m365_request_without_caller": lambda: None,
     })
     # A cross-user settings read inside another member's request would consult the signed-in user.
     authentication = refusing_module_stub(

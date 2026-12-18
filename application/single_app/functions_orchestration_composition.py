@@ -70,9 +70,20 @@ from functions_orchestration_failures import (
 )
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
-    CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
-    KNOWLEDGE_BASIS_GENERAL, KNOWLEDGE_BASIS_MIXED, KNOWLEDGE_BASIS_SOURCES, VISUAL_CHART, VISUAL_DIAGRAM,
-    VISUAL_IMAGE_PROPOSAL, public_web_capability_ids,
+    CAPABILITY_COMPOSE,
+    CAPABILITY_GENERATE_IMAGE,
+    COMPOSE_WORKFLOWS_ARGUMENT,
+    KNOWLEDGE_BASIS_GENERAL,
+    KNOWLEDGE_BASIS_MIXED,
+    KNOWLEDGE_BASIS_SOURCES,
+    VISUAL_CHART,
+    VISUAL_DIAGRAM,
+    VISUAL_IMAGE_PROPOSAL,
+    public_web_capability_ids,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_generated_export_registry import PREPARED_SLIDE_DECK_VERSION
 from functions_orchestration_result_contracts import (

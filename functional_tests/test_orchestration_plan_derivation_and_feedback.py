@@ -21,6 +21,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_dependency_planner import planner  # noqa: E402,F401 (fixture)
 from test_orchestration_dependency_runtime import binding, compose, runtime  # noqa: E402,F401 (fixture)
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 APPLICATION = Path(__file__).resolve().parents[1] / "application" / "single_app"
 PROMPT_SOURCES = (
@@ -138,6 +139,7 @@ def test_unknown_step_field_and_unused_selection_are_named(planner):
     try:
         schema.validate_dependency_plan(
             {'steps': [step], 'final_response': binding('draft')}, available_capability_ids=['compose'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
         raise AssertionError('The unknown step field was accepted.')
     except schema.PlanValidationError as error:

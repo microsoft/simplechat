@@ -20,6 +20,7 @@ from test_orchestration_internal_analysis import internal
 from test_support.app_stubs import stubbed_config
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import source
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def search_step():
@@ -405,6 +406,7 @@ def test_real_analyze_preserves_search_selection_coverage(internal, monkeypatch)
         ]},
         'conversation-1', 'owner', settings=settings, contract_version=2,
         available_capability_ids=['document_search', 'document_analyze'],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     internal.fixture.runs['run-1']['plan'] = plan
     context = executor.RunContext(

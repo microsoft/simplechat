@@ -1,7 +1,7 @@
 # test_v2_workflow_control_runtime.py
 """
 UI tests for V2 workflow control-runtime run inspection.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.116
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 

@@ -27,6 +27,7 @@ from test_orchestration_harness_routes import login
 from test_support.offline_bootstrap import offline_app_imports
 from test_support.orchestration_harness_execution import HarnessEnvironment, input_binding
 from test_support.orchestration_results import complete
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 DEFAULT_ANSWER = 'Completed answer using Saved findings a, Saved findings b, and Saved findings c.'
@@ -244,6 +245,7 @@ class RecoveryFixture(unittest.TestCase):
             self.conversation_id, self.user_id, settings=self.settings,
             available_capability_ids=['document_search', 'agent_invoke', 'compose'],
             agent_names=['RecoveryAgent'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
     def plan_attempt(self):

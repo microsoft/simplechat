@@ -1,7 +1,7 @@
 # test_v2_workflow_run_history_layout.py
 """
 UI tests for a run in a workflow's run history, in the V2 Workflows workbench, on a phone.
-Version: 1.0.299
+Version: 1.0.296
 Implemented in: 0.261.448
 
 A finished personal run's row holds the run's status and times, the Open activity link to the
