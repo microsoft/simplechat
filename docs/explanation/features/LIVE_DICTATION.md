@@ -8,7 +8,7 @@ sentence of their own while dictation carries on. Words still being recognized a
 lighter color until they are final. One shared implementation serves the React chat composer,
 Ask AI, and the classic chat and form fields.
 
-**Version implemented:** 1.0.298
+**Version implemented:** 1.0.299
 
 **Dependencies:** Azure Speech (the existing Speech resource), the Speech SDK for JavaScript
 (`microsoft-cognitiveservices-speech-sdk` 1.53.0, loaded on first use), the existing

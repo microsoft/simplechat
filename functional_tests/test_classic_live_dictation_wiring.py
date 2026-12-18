@@ -2,8 +2,8 @@
 # test_classic_live_dictation_wiring.py
 """
 Functional test for live dictation on the classic Flask pages.
-Version: 1.0.298
-Implemented in: 1.0.298
+Version: 1.0.299
+Implemented in: 1.0.299
 
 This test ensures that the classic chat input and form-voice-input.js load the shared live
 dictation module from the V2 build, try it before recording, keep the record-and-upload path as

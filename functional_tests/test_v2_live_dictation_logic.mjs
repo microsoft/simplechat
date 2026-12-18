@@ -1,6 +1,6 @@
 // test_v2_live_dictation_logic.mjs
-// Version: 1.0.298
-// Implemented in: 1.0.298
+// Version: 1.0.299
+// Implemented in: 1.0.299
 // Executes the real live dictation modules (liveDictation.ts, dictationEngines.ts) in Node:
 // dictation goes in at the caret, interim words are replaced in place, final words commit,
 // the user's edits anywhere in the box survive, editing the provisional run hands it to the
