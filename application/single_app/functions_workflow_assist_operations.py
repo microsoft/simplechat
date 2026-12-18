@@ -46,7 +46,7 @@ from functions_workflow_assist_editor import (
     workflow_alert_config,
     workflow_schedule_for_editor,
 )
-from functions_workflow_assist_steps import StepOperations, flow_steps_view, step_operation_schemas
+from functions_workflow_assist_steps import StepOperations, flow_steps_view, repeat_round_limit, step_operation_schemas
 from functions_workflow_definitions import WorkflowAlertValidationError, WorkflowPublicValidationError
 from functions_workflow_configuration import (
     WORKFLOW_CAPABILITY_IDS, WORKFLOW_VISUAL_REQUIREMENTS, WorkflowConfigurationError,
@@ -950,6 +950,7 @@ def build_options_view(handles):
             if handles.default_model is not None else None
         ),
         'max_tasks': assist_max_tasks(options),
+        'max_repeat_rounds': repeat_round_limit(options) or 0,
         'minimum_interval_seconds': schedule.get('min_interval_seconds') if _is_int(schedule.get('min_interval_seconds')) else 0,
     }
     execution = options.get('chat_execution') or {}

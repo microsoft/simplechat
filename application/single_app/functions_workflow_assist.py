@@ -544,6 +544,7 @@ RULES
    - Add steps with add_step, move them with move_step and remove them with remove_step. In a flow, use these instead of add_task, move_task and remove_task. "place" is {"after": step}, {"before": step}, {"inside": step, "path": "yes" | "no" | "loop"} with an optional "at": "start" (the default is the end of that path), or {"at": "start" | "end"} of the whole workflow.
    - A step you add reads the result of the step before it, as in the builder, so most tasks need no inputs. When steps move, a task that read the step before it keeps reading the step before it.
    - Set up every step you add in the same reply, or the change can't be saved: a decision with set_decision, a Skip ahead with set_decision and set_skip_target, a For each with set_for_each, a Repeat until with set_repeat, and Gather results with set_gather.
+   - A Repeat until's max_rounds can't be more than choices.max_repeat_rounds, the administrator's limit. If the user asks for more, use the limit and say so.
    - A decision looks at the result of a step that always runs before it and checks one of its answers. A task's "answers" list what its result can be checked on. When the result has no answers (plain text), use add_answer_check: it puts a short check step before the decision that answers one question about the result, and the decision checks that answer. Don't change the task's own result for a decision: use set_task_result only when the user wants a task to return answers or a list, or when a For each or Gather results needs a list.
    - Adding a decision or a loop to a plain list turns it into a flow. The editor asks the user before applying it, because once saved it can't go back to a plain list. Say so in the reply.
    - A task's own "run only when" condition and a For each over matching documents are set in the editor; explain them instead.
@@ -915,6 +916,14 @@ def _error_rows(result):
     return [error for error in (result or {}).get('errors') or [] if isinstance(error, dict)]
 
 
+def _steps_changed(draft, candidate):
+    """Whether the steps themselves changed: the flow, or which tasks there are."""
+    def shape(workflow):
+        tasks = [task.get('id') for task in workflow.get('tasks') or [] if isinstance(task, dict)]
+        return json.dumps(workflow.get('flow'), sort_keys=True, default=str), sorted(map(str, tasks))
+    return shape(draft) != shape(candidate)
+
+
 def _error_signature(errors):
     return sorted((str(error.get('code')), str(error.get('path')), str(error.get('message'))) for error in errors)
 
@@ -1038,6 +1047,14 @@ class _Evaluator:
                                    diagnostics=[{
                                        'assist_rule': 'save_validation', 'assist_validation_code': error.get('code'),
                                    } for error in errors[:ASSIST_DIAGNOSTIC_LIMIT]] or [{'assist_rule': 'save_validation'}])
+            if _steps_changed(draft, candidate):
+                # The save check stops at its first problem, so while the draft's own problem stands it cannot
+                # check the steps this reply changed. The draft's problem is fixed with them, or they stay as they were.
+                raise _Correctable([
+                    *self._validation_messages(errors, candidate),
+                    'The draft already had this problem, so the steps you changed cannot be checked while it '
+                    'stands. Fix it in the same reply, or leave the steps as they are and explain the problem.',
+                ], 'validation', diagnostics=[{'assist_rule': 'draft_invalid_steps_changed'}])
             tolerated = True
         return _Attempt(
             'changed', reply, candidate=candidate, info=info, changes=changes, projection=projection,

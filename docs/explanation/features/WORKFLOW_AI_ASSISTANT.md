@@ -428,10 +428,10 @@ and the port and requires identical workflows after every command.
 | `move_step`, `remove_step` | Move a step to a `place`, or remove it with the steps inside it. A step holding an approval task isn't removed, and one task must remain. |
 | `set_decision` | Points a decision or Skip ahead at a step that always runs before it, and at one of its answers, a comparison and a value. Comparisons follow the answer's type: yes or no answers use `eq`, choices `eq` or `ne`, numbers any of the six. |
 | `add_answer_check` | For a result with no answers (plain text), puts a check step just before the decision that answers one question with yes or no, a number or one of a list of choices, and points the decision at it. The checked task is left as it was. |
-| `set_skip_target` | Skips to a later step on the same path, or to `end_of_path`. |
-| `set_for_each` | Loops over a list result of an earlier step (`over`), or over documents attached with `#` (`documents`), with an optional `max_items`. |
+| `set_skip_target` | Skips to a later step on the same path, or to `end_of_path` of a decision's path (not a loop's). |
+| `set_for_each` | Loops over a list result of an earlier step (`over`), or over documents attached with `#` (`documents`), with an optional `max_items`. Documents it loops over count as placed, not as read for context. |
 | `set_gather` | Gathers a list result from a step inside an earlier For each on the same path, adding the loop output it needs. |
-| `set_repeat` | Sets a Repeat until's most rounds, the values it carries (each started by one step and updated by another, of the same kind), when it stops, and which values it hands on. |
+| `set_repeat` | Sets a Repeat until's most rounds (no more than `choices.max_repeat_rounds`, the administrator's limit that runs enforce), the values it carries (each started by one step and updated by another, of the same kind), when it stops, and which values it hands on. |
 | `set_task_result` | Sets a task's result to plain text, answers (`json` with named fields) or a list (`records`). |
 
 The model sees a flow as a list of steps in the order they run (`draft.flow`): each with its
@@ -454,9 +454,13 @@ shows **Confirm to apply these changes.** while it waits. On a server whose edit
 offer definition version 3, the operation is refused and the model explains that the steps stay a
 plain list.
 
-The server's change list reports changes to steps as the editor's `diffFlow` does: added, removed
-and changed steps (`node:<id>` keys), and a path's order and loop outputs (`region:<id>:order`,
-`region:<id>:outputs`). A reply that only changes steps is listed as changes rather than as an
+The server's change list reports changes to steps exactly as the editor's change list does: added,
+removed and changed steps (`node:<id>` keys), with only the outermost of a group of steps added or
+removed together; a path's order and outputs (`region:<id>:order`, `region:<id>:outputs`) as
+**Block order**, **Outputs** or **Final outputs**, named by the path and pointing Jump to at the
+loop that holds it; and, after a plain list is converted, no **Position in flow** row per task.
+`test_workflow_assist_candidate_parity.py` checks the two lists match, Jump to targets included,
+in its own test. A reply that only changes steps is listed as changes rather than as an
 explanation.
 
 ### Validation: apply, then check, with one correction round
@@ -476,7 +480,10 @@ Each model reply goes through these steps:
    own errors.
 
 A failure in steps 1 to 6 sends server-authored error messages back to the model for **one**
-correction round. A dry-run message that mentions a known ID is replaced with its error code. If
+correction round. The dry run stops at its first problem, so when the draft already failed it, a
+candidate with the same problem is accepted only if it leaves the steps (the flow and which tasks
+there are) as they were; a reply that changes steps there goes back to the model, which fixes the
+draft's problem in the same reply or explains it. A dry-run message that mentions a known ID is replaced with its error code. If
 the second reply also fails, the request returns 502 `assistant_output_invalid` and changes
 nothing. A `workflow_definition_conflict` or `workflow_deleted` from the dry run returns 409
 immediately.

@@ -209,6 +209,27 @@ SCENARIOS = [
         {"op": "move_step", "step": "task_1", "place": {"inside": "new_2", "path": "yes"}},
         {"op": "remove_step", "step": "task_7"},
     ], stored=wa.flow_stored()),
+    _scenario("loop added with steps nested inside it", [
+        {"op": "add_step", "key": "new_1", "kind": "for_each", "place": {"after": "node_12"}},
+        {"op": "set_for_each", "step": "new_1", "documents": ["ref_1"]},
+        {"op": "add_step", "key": "new_2", "kind": "task", "place": {"inside": "new_1", "path": "loop"},
+         "name": "Read", "instructions": "Read the document."},
+        {"op": "add_step", "key": "new_3", "kind": "task", "place": {"after": "new_2"},
+         "name": "Note", "instructions": "Note what changed."},
+        {"op": "set_task_result", "task": "new_3", "kind": "list", "fields": [{"name": "change", "type": "text"}]},
+        {"op": "add_step", "key": "new_4", "kind": "collect", "place": {"after": "new_1"}},
+        {"op": "set_gather", "step": "new_4", "from": "new_3"},
+    ], stored=wa.flow_stored(), references=[wa.INCIDENT]),
+    _scenario("steps reordered and a loop removed with its steps", [
+        {"op": "move_step", "step": "node_11", "place": {"at": "start"}},
+        {"op": "remove_step", "step": "node_8"},
+    ], stored=wa.flow_stored()),
+    _scenario("a loop's gathered result changed", [
+        {"op": "add_step", "key": "new_1", "kind": "task", "place": {"after": "node_6"},
+         "name": "Shorten", "instructions": "Shorten each finding."},
+        {"op": "set_task_result", "task": "new_1", "kind": "list", "fields": [{"name": "finding", "type": "text"}]},
+        {"op": "set_gather", "step": "node_7", "from": "new_1"},
+    ], stored=wa.flow_stored()),
     _scenario("decision added to a plain list", [
         {"op": "add_step", "key": "new_1", "kind": "if", "place": {"after": "task_1"}},
         {"op": "add_answer_check", "step": "new_1", "look_at": "task_1", "question": "Are there any new documents?",
@@ -740,6 +761,16 @@ def test_the_editor_agrees_with_every_candidate(parity_cases, editor_run):
     )
     passed = sum(1 for line in editor_run.stdout.split("\n") if line.startswith("  ok  "))
     assert passed == expected, f"expected {expected} editor checks, saw {passed}"
+
+
+def test_the_editor_lists_the_changes_the_server_reports(parity_cases, editor_run):
+    """The change list and Jump to targets alone, so a known failure elsewhere in the replay cannot hide them."""
+    label = "the editor lists the changes and Jump to targets the server reports"
+    lines = editor_run.stdout.split("\n")
+    failures = [line for line in lines if line.startswith("FAIL") and label in line]
+    assert not failures, "\n".join(failures)
+    checked = [line for line in lines if line.startswith("  ok  ") and label in line]
+    assert len(checked) == len(parity_cases), f"expected {len(parity_cases)} change list checks, saw {len(checked)}"
 
 
 def test_the_editor_opens_and_saves_every_result_exactly_as_the_server_does(parity_cases, editor_run):

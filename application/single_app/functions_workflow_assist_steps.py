@@ -199,6 +199,15 @@ def step_kinds(options):
     return result
 
 
+def repeat_round_limit(options):
+    """The most rounds a Repeat until may run here: the administrator's limit, which runs enforce."""
+    limits = (options or {}).get('flow_limits') if isinstance(options, dict) else None
+    ceiling = limits.get('max_repeat_iterations') if isinstance(limits, dict) else None
+    if isinstance(ceiling, int) and not isinstance(ceiling, bool) and 1 <= ceiling <= MAX_REPEAT_ITERATIONS:
+        return ceiling
+    return None
+
+
 def can_convert(options):
     versions = (options or {}).get('supported_definition_versions') if isinstance(options, dict) else None
     return isinstance(versions, list) and 3 in versions
@@ -485,6 +494,9 @@ class StepOperations:
         if op['to'] == 'end_of_path':
             if target['region_id'] == self.candidate['flow']['id']:
                 self._error('Skip to the end of a path works only inside a decision\'s path.', 'skip_target')
+            if flow_targets(self.candidate)[target['region_id']].get('owner', {}).get('kind') in ('for_each', 'repeat_until'):
+                self._error('Skip to the end of a path cannot be used inside a loop. Skip to a later step in the '
+                            'loop instead.', 'skip_target')
             destination = {'exit_region_id': target['region_id']}
         else:
             to_id = self._step_id(op['to'])
@@ -512,6 +524,7 @@ class StepOperations:
             for handle in op['documents']:
                 identity, _reference, _label = self._document(handle)
                 scope_type, scope_id, document_id = self._known_scope(identity)
+                self.placed.add(identity)
                 entry = {'scope_type': scope_type, 'document_id': document_id}
                 if scope_type != 'personal':
                     entry['scope_id'] = scope_id
@@ -564,6 +577,11 @@ class StepOperations:
     def op_set_repeat(self, op):
         step_id = self._step_id(op['step'])
         node = dict(self._node(step_id, ('repeat_until',), 'Only a Repeat until step repeats.'))
+        limit = repeat_round_limit(self.handles.options)
+        if limit is None or op['max_rounds'] > limit:
+            # Saving would pass, but every run would then be refused for going over the limit.
+            self._error(f'A Repeat until can run at most {limit or 0} rounds here (choices.max_repeat_rounds). '
+                        'Use that many or fewer, and say so in the reply if the user asked for more.', 'repeat_limit')
         names = [item['name'] for item in op['state']]
         if len(set(names)) != len(names):
             self._error('Give each repeated value its own name.', 'repeat_state')

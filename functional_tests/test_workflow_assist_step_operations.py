@@ -16,8 +16,13 @@ it builds saves. It runs the real personal workflow store and dry run (the doubl
   flow only where the server can hold one;
 * the model sees each step with where it sits and how it is set up, in plain terms;
 * a decision that looks at a later step, an answer the result does not have, a check on a result
-  that already has answers, a skip backwards and removing a step that holds an approval task are
-  each refused with a message for the correction round.
+  that already has answers, a skip backwards, a skip to the end of a loop's path, more Repeat until
+  rounds than the administrator allows and removing a step that holds an approval task are each
+  refused with a message for the correction round;
+* the model is told the Repeat until round limit, and documents a For each loops over are not
+  reported as read only for context;
+* changing steps in a draft that already fails the save check goes back to the model, because the
+  check cannot see past the draft's own problem.
 
 The model is scripted; nothing here reaches Azure or a model.
 """
@@ -210,7 +215,7 @@ def test_a_for_each_over_a_list_with_gather_results_saves(harness):
 
 
 def test_a_for_each_over_chosen_documents_saves(harness):
-    _result, saved, _model = _changed(harness, [
+    result, saved, _model = _changed(harness, [
         {"op": "add_step", "key": "new_1", "kind": "for_each", "place": {"after": "task_1"}},
         {"op": "set_for_each", "step": "new_1", "documents": ["ref_1"]},
         {"op": "move_step", "step": "task_2", "place": {"inside": "new_1", "path": "loop"}},
@@ -219,6 +224,8 @@ def test_a_for_each_over_chosen_documents_saves(harness):
     assert loop["iterable"] == {"kind": "documents", "documents": [
         {"scope_type": "personal", "document_id": CHECKLIST["id"]},
     ]}
+    # The loop reads the attached document every run, so it is not reported as read only for context.
+    assert result["context_documents"] == []
 
 
 def test_a_repeat_until_saves(harness):
@@ -317,11 +324,62 @@ def test_the_model_sees_each_step_with_its_place_and_setup(harness):
     ([{"op": "add_step", "key": "new_1", "kind": "if", "place": {"after": "task_1"}},
       {"op": "move_step", "step": "new_1", "place": {"inside": "new_1", "path": "yes"}}],
      "Operation 2 (move_step): A step cannot be moved inside itself."),
+    ([{"op": "add_step", "key": "new_1", "kind": "repeat_until", "place": {"after": "task_1"}},
+      {"op": "set_repeat", "step": "new_1", "max_rounds": 150,
+       "state": [{"name": "review", "start": "task_1", "next": "task_1"}],
+       "stop_when": {"state": "review", "value": "done"}}],
+     "Operation 2 (set_repeat): A Repeat until can run at most 100 rounds here (choices.max_repeat_rounds). Use "
+     "that many or fewer, and say so in the reply if the user asked for more."),
+    ([{"op": "set_task_result", "task": "task_1", "kind": "list", "fields": [{"name": "title", "type": "text"}]},
+      {"op": "add_step", "key": "new_1", "kind": "for_each", "place": {"after": "task_1"}},
+      {"op": "set_for_each", "step": "new_1", "over": "task_1"},
+      {"op": "add_step", "key": "new_2", "kind": "route", "place": {"inside": "new_1", "path": "loop"}},
+      {"op": "set_skip_target", "step": "new_2", "to": "end_of_path"}],
+     "Operation 5 (set_skip_target): Skip to the end of a path cannot be used inside a loop. Skip to a later step "
+     "in the loop instead."),
 ], ids=["a later step", "an unknown answer", "a check on answers", "a comparison that does not fit",
-        "a skip backwards", "a loop over text", "a step inside itself"])
+        "a skip backwards", "a loop over text", "a step inside itself", "more rounds than the limit",
+        "the end of a loop's path"])
 def test_a_step_set_up_wrongly_goes_back_to_the_model(harness, operations, message):
     errors = _correction(harness, operations)
     assert errors[0] == message
+
+
+def test_the_model_is_told_the_repeat_round_limit(harness):
+    _result, _saved, model = _changed(harness, [
+        {"op": "add_step", "key": "new_1", "kind": "task", "place": {"after": "task_1"},
+         "name": "Check", "instructions": "Check the summary."},
+    ])
+    assert model.envelope()["choices"]["max_repeat_rounds"] == 100
+
+
+def test_step_changes_on_a_draft_that_already_fails_go_back_to_the_model(harness):
+    """The save check stops at the draft's own problem, so it cannot vouch for the steps the reply changed."""
+    _result, saved, _model = _changed(harness, [
+        {"op": "set_task_result", "task": "task_1", "kind": "list", "fields": [{"name": "title", "type": "text"}]},
+        {"op": "add_step", "key": "new_1", "kind": "for_each", "place": {"after": "task_1"}},
+        {"op": "set_for_each", "step": "new_1", "over": "task_1"},
+        {"op": "move_step", "step": "task_2", "place": {"inside": "new_1", "path": "loop"}},
+    ])
+    draft = wa.editor_draft(saved)
+    # An unconfigured Skip ahead at the start: the draft fails the save check before Ask AI changes anything.
+    draft["flow"]["nodes"].insert(0, {
+        "id": "unset-skip", "kind": "route",
+        "condition": {"op": "eq", "left": {"literal": True}, "right": {"literal": True}},
+        "target": {"node_id": ""},
+    })
+    # Removing the task the For each loops over leaves the loop with nothing to read.
+    reply = wa.reply("changed", "Done.", [{"op": "remove_step", "step": "node_2"}])
+    model = wa.ScriptedModel(reply, reply)
+    bundle = _services(harness, model)
+    body = wa.request_body(draft, stored=saved, instruction="Remove the first task.")
+    with harness.guarded(), pytest.raises(WorkflowAssistError):
+        wa.run(body, bundle, user_id=OWNER_ID)
+    assert [step["kind"] for step in model.envelope()["draft"]["flow"]][:3] == ["route", "task", "for_each"]
+    errors = model.envelope(1)["previous_attempt_errors"]
+    assert errors[-1] == ("The draft already had this problem, so the steps you changed cannot be checked while "
+                          "it stands. Fix it in the same reply, or leave the steps as they are and explain the "
+                          "problem.")
 
 
 def test_a_step_holding_an_approval_task_is_not_removed(harness):
