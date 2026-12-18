@@ -1,0 +1,68 @@
+{
+    "description": "Builder edits replayed by the task builder (TypeScript) and by Ask AI's port of it (Python). New IDs are drawn in order as 00000000-0000-4000-8000-000000000001, -000000000002 and so on, so both sides name every new step the same way. A workflow of 'fixture' starts from workflow_flow_authoring.json's saved structured workflow.",
+    "plain": {
+        "definition_version": 2,
+        "name": "Document review",
+        "error_handling": {"strategy": "halt", "retry_count": 0},
+        "reference_inputs": [
+            {"id": "reference-style", "name": "Style_guide", "document_id": "doc-style", "scope_type": "personal", "scope_id": "user-1"}
+        ],
+        "tasks": [
+            {"id": "collect", "type": "instructions", "name": "Collect", "instructions": "Collect the new documents.", "order": 1,
+             "runner": {"type": "inherit"}, "document_action": {"type": "none"}, "inputs": [], "reference_ids": []},
+            {"id": "review", "type": "instructions", "name": "Review", "instructions": "Review each new document.", "order": 2,
+             "runner": {"type": "inherit"}, "document_action": {"type": "none"}, "inputs": []},
+            {"id": "report", "type": "instructions", "name": "Report", "instructions": "Write the report.", "order": 3,
+             "runner": {"type": "inherit"}, "document_action": {"type": "none"}, "inputs": []}
+        ]
+    },
+    "scenarios": [
+        {
+            "name": "a decision with a check step, added to a plain list",
+            "workflow": "plain",
+            "commands": [
+                {"op": "convert", "root": "root-fixed"},
+                {"op": "add", "region": "root-fixed", "kind": "if", "before": "review"},
+                {"op": "check", "decision": "if-00000000-0000-4000-8000-000000000001", "source": "collect",
+                 "question": "Are there any new documents?", "type": "boolean"},
+                {"op": "move", "step": "review", "region": "then-00000000-0000-4000-8000-000000000001", "before": null},
+                {"op": "add", "region": "else-00000000-0000-4000-8000-000000000001", "kind": "task", "before": null},
+                {"op": "move", "step": "report", "region": "root-fixed", "before": "collect"},
+                {"op": "remove", "step": "collect"}
+            ]
+        },
+        {
+            "name": "a choice, a skip ahead and a decision pointed at another step",
+            "workflow": "plain",
+            "commands": [
+                {"op": "convert", "root": "root-fixed"},
+                {"op": "add", "region": "root-fixed", "kind": "if", "before": null},
+                {"op": "check", "decision": "if-00000000-0000-4000-8000-000000000001", "source": "report",
+                 "question": "How serious are the problems", "type": "choice", "choices": ["none", "minor", "major"]},
+                {"op": "condition", "decision": "if-00000000-0000-4000-8000-000000000001", "path": "/how_serious_are_the_problems",
+                 "is": "ne", "value": "none"},
+                {"op": "add", "region": "then-00000000-0000-4000-8000-000000000001", "kind": "task", "before": null},
+                {"op": "add", "region": "then-00000000-0000-4000-8000-000000000001", "kind": "route",
+                 "before": "00000000-0000-4000-8000-000000000003"},
+                {"op": "source", "decision": "route-00000000-0000-4000-8000-000000000004", "source": "00000000-0000-4000-8000-000000000002"},
+                {"op": "add", "region": "root-fixed", "kind": "task", "before": null}
+            ]
+        },
+        {
+            "name": "loops in the saved structured workflow",
+            "workflow": "fixture",
+            "commands": [
+                {"op": "add", "region": "each-body", "kind": "task", "before": null},
+                {"op": "move", "step": "report-node", "region": "repeat-body", "before": "repeat-task-node"},
+                {"op": "add", "region": "then-region", "kind": "for_each", "before": "yes-node"},
+                {"op": "move", "step": "yes-node", "region": "body-00000000-0000-4000-8000-000000000002", "before": null},
+                {"op": "add", "region": "root", "kind": "collect", "before": "route-node"},
+                {"op": "add", "region": "root", "kind": "repeat_until", "before": null},
+                {"op": "move", "step": "each-node", "region": "else-region", "before": null},
+                {"op": "remove", "step": "choice"},
+                {"op": "add", "region": "root", "kind": "if", "before": "collect-node"},
+                {"op": "source", "decision": "if-00000000-0000-4000-8000-000000000005", "source": "seed-node"}
+            ]
+        }
+    ]
+}

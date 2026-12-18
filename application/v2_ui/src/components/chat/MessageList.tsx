@@ -31,6 +31,7 @@ import { resolveImageSource, imageEndpointBase } from '../../lib/images';
 import { useImageEditCapability, useImageRevisions } from '../../lib/imageRevisions';
 import { stripLegacyMapBlocks } from '../../lib/inlineMaps';
 import { EmptyState, GlassButton, GlassPanel, Skeleton } from '../ui/primitives';
+import { PlainMarkdown } from '../ui/PlainMarkdown';
 import { AssistantMarkdown, type TaskItemToggle } from './AssistantMarkdown';
 import { M365CitationProvider } from './M365CitationContext';
 import { WebCitationCards, WebCitationLinks, WebCitationProvider } from './WebCitationCards';
@@ -1706,7 +1707,10 @@ function ResponseError({ message, detail, authUrl, agentCredentialRecovery }: {
         <GlassPanel role="alert" elevation="flat" className="flex items-start gap-2 p-3 text-sm text-danger">
             <TriangleAlert size={16} className="mt-0.5 shrink-0" />
             <div className="min-w-0 space-y-2 break-words">
-                <p>{message}</p>
+                {/* Markdown, because an administrator writes the rate limit message in it. Raw HTML
+                    is not rendered and images are not loaded. */}
+                <PlainMarkdown content={message} size="sm" allowMedia={false}
+                    className="!text-danger [&_strong]:!text-danger" />
                 {detail && <p className="text-xs text-text-2" data-error-detail>{detail}</p>}
                 {safeAuthUrl && (
                     <>

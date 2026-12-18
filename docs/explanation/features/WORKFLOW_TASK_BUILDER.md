@@ -117,7 +117,10 @@ the full inputs and condition editor instead.
 - The settings beside the canvas are the same task and step fields the editor already has. Select
   **Finish** to choose what the workflow returns.
 - **Ask AI** at the top works on the whole workflow; on a task it works on that task. The microphone is
-  shown when speech input is enabled. **Jump to** in an answer opens the box it changed.
+  shown when speech input is enabled. **Jump to** in an answer opens the box it changed. Since
+  **1.0.293**, Ask AI also adds, moves, removes and sets up steps with the builder's own edits, and
+  asks before turning a plain list into steps
+  (see [AI workflow assistant](WORKFLOW_AI_ASSISTANT.md#steps)).
 - **Undo** and **Redo** are offered for structured workflows, as in the rest of the editor.
 - Escape closes the menu, then the panel, then the builder. Delete removes the focused step.
 - The choice of left to right or top to bottom is remembered in the browser.
@@ -136,7 +139,6 @@ the full inputs and condition editor instead.
 ## Known limitations
 
 - A hand-made arrangement cannot be kept, because positions are not saved.
-- Ask AI changes step settings. It does not yet add or rearrange decisions and loops.
 - The inputs of a task, For each and Repeat until still use the full technical fields.
 - A step after a loop does not start with the loop's results. Add **Gather results** to use them.
 - **Last run** shows the latest run only. Earlier runs are picked in the workflow's **Runs** tab.

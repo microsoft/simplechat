@@ -1633,3 +1633,51 @@ def test_quick_actions_send_visible_turns_and_cards_outlive_a_save(ask_ui):
     ]
     answered(panel, third)
     assert len(ui.workflow_writes) == 1
+
+
+# ---------------------------------------------------------------------------------------------
+# Steps
+# ---------------------------------------------------------------------------------------------
+
+NEW_EVIDENCE_DECISION = (
+    {"op": "add_step", "key": "new_1", "kind": "if", "place": {"after": "task_1"}},
+    {"op": "add_answer_check", "key": "new_2", "step": "new_1", "look_at": "task_1",
+     "question": "Is there any new evidence?", "answer_type": "yes_no"},
+    {"op": "move_step", "step": "task_2", "place": {"inside": "new_1", "path": "yes"}},
+)
+
+
+def test_a_decision_in_a_plain_list_is_applied_only_after_the_author_agrees(ask_ui):
+    ui = ask_ui
+    reply = "Added a check for new evidence; the summary runs only when there is some."
+    ui.assist.queue(ui.assist.changed(*NEW_EVIDENCE_DECISION, text=reply),
+                    ui.assist.changed(*NEW_EVIDENCE_DECISION, text=reply))
+    editor = open_classic(ui)
+    panel = open_ask_ai(editor)
+
+    first = answered(panel, ask(ui, panel, "Only summarize when there is new evidence."))
+    dialog = ui.page.get_by_role("dialog", name="Use decisions and loops in this workflow?")
+    expect(dialog).to_be_visible()
+    expect(dialog).to_contain_text("can't go back to a plain list of tasks")
+    expect(first).to_have_attribute("data-state", "pending")
+    expect(first.locator("[data-workflow-assist-state]")).to_have_text("Confirm to apply these changes.")
+    dialog.get_by_role("button", name="Keep draft unchanged", exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(first).to_have_attribute("data-state", "declined")
+    expect(changes_toggle(editor)).to_have_accessible_name("Changes (0 unsaved)")
+
+    second = answered(panel, ask(ui, panel, "Add that check again."))
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="Apply changes", exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(second).to_have_attribute("data-state", "applied")
+
+    payload = confirm_save(ui, editor)
+    assert payload["definition_version"] == 3
+    root = payload["flow"]["nodes"]
+    assert [node["kind"] for node in root] == ["task", "task", "if"]
+    check = next(task for task in payload["tasks"] if task["name"] == "Is there any new evidence?")
+    assert root[1]["task_id"] == check["id"]
+    assert [node.get("task_id") for node in root[2]["then"]["nodes"]] == ["task-b"]
+    assert root[2]["condition"]["left"]["path"] == "/is_there_any_new_evidence"
+    assert len(ui.assist.bodies) == 2

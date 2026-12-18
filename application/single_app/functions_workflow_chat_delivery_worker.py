@@ -23,12 +23,14 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Callable, Optional
 
 from azure.core import MatchConditions
 
+from functions_rate_limit import LIMIT_CODES, build_rate_limit_message
 from functions_workflow_chat_delivery import (
     CHAT_DELIVERY_KEY,
     COMPOSE_MAX_TOKENS,
@@ -1247,7 +1249,9 @@ def _failure_code(delivery):
         summary = _read_control_summary(delivery.services, delivery.user_id, delivery.run)
     except _Transient:
         summary = {}
-    return summary.get('gate_reason_code') or delivery.record.get('run_status')
+    run_error_code = delivery.run.get('error_code') if isinstance(delivery.run, Mapping) else None
+    limit = run_error_code if run_error_code in LIMIT_CODES else None
+    return summary.get('gate_reason_code') or limit or delivery.record.get('run_status')
 
 
 def _content(delivery, label, time_zone):
@@ -1255,7 +1259,12 @@ def _content(delivery, label, time_zone):
     if kind == KIND_RESULT:
         return _result_content(delivery, label, time_zone)
     if kind == KIND_FAILED:
-        return _note(delivery, label, KIND_FAILED, reason_code=_failure_code(delivery))
+        reason_code = _failure_code(delivery)
+        note = _note(delivery, label, KIND_FAILED, reason_code=reason_code)
+        if reason_code in LIMIT_CODES:
+            # The administrator's own message, as a chat reply that met the limit shows it.
+            note.text = f'{note.text}\n\n{build_rate_limit_message(delivery.settings)}'
+        return note
     if kind in {KIND_CANCELLED, KIND_SKIPPED}:
         return _note(delivery, label, kind)
     raise _Transient('unsupported_kind')

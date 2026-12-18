@@ -14,6 +14,39 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A new read-only route, `GET /api/{user|group}/workflows/<id>/runs/<run>/steps`, sums the run up per step through the run history's own access checks.
     *   (Ref: `functions_workflow_run_steps.py`, `route_backend_workflows.py`, `workflowRunSteps.ts`, `WorkflowRunView.tsx`, `WorkflowRunHistory.tsx`, `WorkflowTaskBuilder.tsx`, `WORKFLOW_RUN_VIEW.md`)
 
+### **(v1.0.293)**
+
+#### New Features
+
+*   **Ask AI Builds Decisions and Loops**
+    *   Ask AI can now add, move and remove workflow steps and set them up: decisions, Skip ahead, For each, Gather results and Repeat until, as well as tasks. For example, "only summarize when there are new documents" adds a decision with the summary on its Yes path.
+    *   Steps are added with the task builder's own rules: a new step reads the result before it, and inputs that read the step before follow the line when steps move. A decision on a plain-text result gets a short check step that answers one question, and the task it checks is left as it was.
+    *   Adding the first decision or loop to a plain list of tasks asks **Use decisions and loops in this workflow?** before anything changes, because a saved workflow can't go back to a plain list.
+    *   Every step Ask AI changes is listed on its answer card, highlighted, and can be undone, and it is checked the way saving checks it before it's shown. The answer card's list of changes matches the editor's, including Jump to for a loop's outputs.
+    *   A Repeat until gets no more rounds than the administrator allows, and Ask AI is told the limit. Documents a For each loops over are shown as placed, not as read for context.
+    *   When the draft already fails the save check, Ask AI changes its steps only together with a fix for that problem, because the check can't see past it.
+    *   (Ref: `functions_workflow_assist_steps.py`, `functions_workflow_assist_structure.py`, `functions_workflow_assist_editor.py`, `WorkflowAuthoringHistory.tsx`, `test_workflow_assist_structure_parity.py`, `test_workflow_assist_step_operations.py`, `WORKFLOW_AI_ASSISTANT.md`)
+
+### **(v1.0.292)**
+
+#### Bug Fixes
+
+*   **Microsoft 365 Reads Wait Out Short Throttling**
+    *   A read of mail, calendar, OneDrive or SharePoint failed as soon as Microsoft Graph answered 429 (throttled) or 503 (unavailable), even when Graph asked for a wait of a second or two. Large tenants share one SharePoint and OneDrive budget per app, so this showed up as failed answers and steps at scale.
+    *   Reads, including Microsoft Search and Copilot retrieval queries, now wait the `Retry-After` interval when it is 10 seconds or less, or back off exponentially with jitter when there is none, up to 3 retries and 20 seconds per request. A longer `Retry-After` still returns `throttled` with its interval. Sends and other writes are never resent.
+    *   Each throttled response is logged with its source, status, wait and throttle scope (no content or tokens), so App Insights can count throttling by source before a large rollout.
+    *   (Ref: `functions_m365_transport.py`, `test_m365_graph_throttle_retry.py`, `M365_GRAPH_THROTTLE_RETRY_FIX.md`)
+### **(v1.0.291)**
+
+#### Bug Fixes
+
+*   **Planning, Orchestrated Runs and Workflows Say When a Token Quota Stopped Them**
+    *   A used-up token quota or a request limit used to stop planning, an orchestrated run or a workflow with a general error. Each now shows the administrator's rate limit message and says what stopped, such as "This workflow stopped at task 3, "Summarize findings", because the token quota is used up."
+    *   A workflow also lists the results it already saved and, when it can be resumed, says to resume it after the quota resets. It no longer tries the same request again at once, and a resumed run makes the request again.
+    *   In the new interface, the **Context** tab shows a **Token allowance** section with the message and, when the gateway says, when to try again, and the context ring gets a red dot. Error messages there now show their formatting instead of raw asterisks.
+    *   An ordinary 403 and other failures are reported as before.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_rate_limit.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runner.py`, `route_backend_orchestration.py`, `ContextUsage.tsx`, `tokenAllowanceStore.ts`, `test_workflow_token_quota_message.py`, `test_orchestration_token_quota_messages.py`, `test_v2_token_allowance_logic.mjs`, `TOKEN_QUOTA_MESSAGES_FIX.md`)
+
 ### **(v1.0.290)**
 
 #### Bug Fixes

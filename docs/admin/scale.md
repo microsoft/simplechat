@@ -473,6 +473,7 @@ so saving a page that was loaded before a scale cannot reset a container's inter
 | A save is refused because an interval is shorter than the metrics window | The metrics window was raised past a scale interval. | Lengthen the interval or shorten the window. |
 | Scale up is unavailable with a message about 10,000 RU/s | The target is at or above SimpleChat's ceiling. | Change capacity in the Azure portal. |
 | A container has no policy to edit | It shares database throughput, is monitored only above 10,000 RU/s, or the global policy is enforced. | Use the database policy, the Azure portal, or turn off enforcement. |
+| Microsoft 365 answers or steps report that Microsoft 365 throttled the request | Microsoft Graph's limits were reached. SharePoint and OneDrive share one budget per app per tenant, so it grows with use, not users. | SimpleChat waits out waits of 10 seconds or less on reads. To size a rollout, count App Insights traces with the message "Microsoft Graph throttled a request" by `resource` and `reason` (the throttle scope). |
 | Cosmos scaling changes too often | Thresholds or intervals are too aggressive. | Widen the gap between Scale Up At and Scale Down At, or lengthen the intervals. |
 
 ## Related

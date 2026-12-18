@@ -28,6 +28,7 @@ import * as assistThreadStore from '../../../application/v2_ui/src/stores/assist
 import * as m365PendingActionsStore from '../../../application/v2_ui/src/stores/m365PendingActionsStore';
 import * as appSessionStore from '../../../application/v2_ui/src/stores/appSessionStore';
 import * as userInputStore from '../../../application/v2_ui/src/stores/userInputStore';
+import * as tokenAllowanceStore from '../../../application/v2_ui/src/stores/tokenAllowanceStore';
 import * as controller from '../../../application/v2_ui/src/lib/orchestrationController';
 import * as plan from '../../../application/v2_ui/src/lib/orchestrationPlan';
 import * as orchestration from '../../../application/v2_ui/src/lib/orchestration';
@@ -452,6 +453,7 @@ const harness = {
         pendingActions: m365PendingActionsStore,
         appSession: appSessionStore,
         userInput: userInputStore,
+        tokenAllowance: tokenAllowanceStore,
     },
     controller,
     plan,

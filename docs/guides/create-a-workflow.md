@@ -1009,6 +1009,43 @@ that task. When it can't tell, it asks.
 You can attach up to 20 documents in one message. Tags and whole workspaces
 aren't offered here, because a workflow refers to documents.
 
+### Ask for decisions and loops
+
+From **1.0.293**, Ask AI can add, move and remove steps, and set them up, as
+the [task builder](#build-with-the-task-builder) does. Describe the shape you
+want, for example:
+
+> Only summarize when there are new documents, and email me the summary.
+
+> Review each contract in the list, then put all the findings together.
+
+> Keep refining the draft until it says it's done, at most five times.
+
+- **Decisions.** Ask AI adds the decision and the steps on each path. When the
+  result it decides on is plain text, it puts a short check step before the
+  decision that answers one question, such as *Are there any new documents?*,
+  and the decision checks that answer. The task it checks is left as it was.
+- **For each and Gather results.** Ask AI loops over a list from an earlier
+  step, or over documents you pick with `#`, and can gather what each pass
+  found for the steps after the loop.
+- **Repeat until.** Ask AI sets the values each round passes on, when to stop,
+  and the most rounds to run.
+- **Skip ahead.** Ask AI can skip to a later step on the same path, or to the
+  end of the path.
+
+The steps appear in the task builder like ones you add yourself, and each step
+Ask AI changes is listed on its answer card.
+
+A workflow that is a plain list of tasks stays one until a decision, loop or
+skip is added. When Ask AI adds the first one, the editor asks
+**Use decisions and loops in this workflow?** before applying anything,
+because once saved, a workflow can't go back to a plain list. Choose
+**Apply changes** to accept it, or **Keep draft unchanged** to leave the list
+as it is.
+
+A task's own **Run only when** condition and a For each over matching documents
+are set in the task builder; Ask AI explains how.
+
 ### Review what it changed
 
 An answer that changes the draft shows a card listing the changes, and the
