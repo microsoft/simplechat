@@ -621,7 +621,7 @@ def register_route_backend_users(bp):
                     # Microphone permission settings
                     'microphonePermissionPreference', 'microphonePermissionState',
                     # Text-to-speech settings
-                    'ttsEnabled', 'ttsVoice', 'ttsSpeed', 'ttsAutoplay',
+                    'ttsEnabled', 'ttsVoice', 'ttsSpeed', 'ttsAutoplay', 'ttsQuality',
                     # AI response completion audio settings
                     'chatCompletionAudioEnabled', 'chatCompletionAudioMuted',
                     'chatCompletionAudioSound', 'chatCompletionAudioVolume',
@@ -765,6 +765,12 @@ def register_route_backend_users(bp):
                     if selected_sound not in CHAT_COMPLETION_AUDIO_SOUND_IDS:
                         return jsonify({"error": "Invalid completion audio sound"}), 400
                     settings_to_update["chatCompletionAudioSound"] = selected_sound
+
+                if "ttsQuality" in settings_to_update:
+                    tts_quality = str(settings_to_update.get("ttsQuality") or "").strip().lower()
+                    if tts_quality not in ("hd", "sd"):
+                        return jsonify({"error": "Invalid ttsQuality preference"}), 400
+                    settings_to_update["ttsQuality"] = tts_quality
 
                 if "chatCompletionAudioVolume" in settings_to_update:
                     volume = settings_to_update.get("chatCompletionAudioVolume")

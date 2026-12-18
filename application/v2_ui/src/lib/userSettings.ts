@@ -177,6 +177,8 @@ export interface UserSettings {
     ttsVoice?: string;
     ttsSpeed?: number;
     ttsAutoplay?: boolean;
+    /** Spoken-reply quality: 'hd' (DragonHD voices, the default) or 'sd' (standard neural). */
+    ttsQuality?: 'hd' | 'sd';
 
     /** The version the user hid the Latest Features shortcut for; the route accepts only the current one. */
     latestFeaturesHiddenVersion?: string | null;
@@ -285,6 +287,7 @@ export const WRITABLE_USER_SETTING_KEYS = [
     'ttsVoice',
     'ttsSpeed',
     'ttsAutoplay',
+    'ttsQuality',
     // Written by dismissAiNotice() rather than the preferences store, but listed here so
     // the whitelist test still proves the route will accept it.
     'aiNoticeDismissal',

@@ -24,6 +24,7 @@ import {
 import { speak, speechAutoplayAllowed, stopSpeechWhere } from '../../lib/speechPlayback';
 import { ComposerEditor } from './ComposerEditor';
 import { ReadAloudButton } from './ReadAloudButton';
+import { VoiceReplyControl } from './VoiceReplyControl';
 import { VoiceInput, type RecordingState } from './VoiceInput';
 import { CANCELLED_MESSAGE, type AssistExchange, type AssistThreadController } from '../../lib/assistThread';
 
@@ -443,6 +444,7 @@ export function AssistThread({
                                     }
                                 />
                             )}
+                            {ttsEnabled && <VoiceReplyControl compact />}
                             <button
                                 type="submit"
                                 disabled={!canSubmit}
