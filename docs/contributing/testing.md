@@ -406,6 +406,18 @@ New tests follow the template in `CLAUDE.md`. In short:
   `test_support/golden_records.py`, which stores where an error was raised as a
   file and function. `test_golden_fixtures_hold_no_source_line.py` fails and
   names any JSON fixture that holds a line of an application source file.
+* Every name a test reads must be bound where Python looks for it. The Python
+  syntax workflow runs `scripts/check_names_before_assignment.py` over
+  `application/single_app`, `scripts`, `deployers`, `functional_tests` and
+  `ui_tests`. It fails on a module global that nothing binds, such as a missing
+  import, and on a local read before its function binds it. A star import such as
+  `from config import *` is resolved from the repository's source, so the names it
+  supplies count. Run it before you push; it takes under a minute:
+
+  ```powershell
+  python scripts/check_names_before_assignment.py
+  ```
+
 * Import application code through `test_support.app_stubs` or
   `test_support.offline_bootstrap`, not the real `config.py`. If a test truly
   needs live services, call `require_live_cosmos(__file__)` before the first
