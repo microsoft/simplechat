@@ -6057,6 +6057,20 @@ ADMIN_SETTINGS_FIELDS = {
                 "to grant when they sign in."
             ),
         },
+        {
+            "key": "require_member_of_m365_user",
+            "type": "switch",
+            "label": "Require M365User App Role",
+            "help": (
+                "Narrows Microsoft 365 to holders of the M365User app role, so it can be "
+                "rolled out to a named audience first. Everyone else sees no Microsoft 365 "
+                "sources in Profile, chat, agents, orchestration or workflows. Assign the "
+                "role in the Enterprise App before turning this on, or nobody will be able "
+                "to use Microsoft 365."
+            ),
+            "default": False,
+            "group": {"id": "access", "label": "Access", "variant": "access"},
+        },
     ],
     "m365-retrieval-configuration": [
         {

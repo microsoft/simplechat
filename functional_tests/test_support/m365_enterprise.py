@@ -1,8 +1,9 @@
 # m365_enterprise.py
 """The Enterprise Connections bound that functional tests run under.
 
-Version: 0.261.557
+Version: 1.0.293
 Implemented in: 0.261.557
+Updated in: 1.0.293 (every caller is also admitted past the M365User app role requirement)
 
 Admin Settings > Enterprise Connections turns each Microsoft 365 source on by an enabled
 global action, and every personal, group and global Microsoft 365 action runs only inside
@@ -11,7 +12,8 @@ actions, so without this every Microsoft 365 test would run in an organization t
 turned everything off.
 
 The plugin below gives each test an organization that has turned every operation of every
-source on, which is what tests written before the switches assumed, whether the test
+source on and admits every caller whatever their app roles, which is what tests written
+before the switches and the M365User requirement assumed, whether the test
 imported the Microsoft 365 modules before it ran or imports them while it runs. A test
 that starts a fresh Python process sets the same policy there itself. A test of the switches
 themselves marks itself ``@pytest.mark.m365_enterprise_policy`` and reads the real policy,
@@ -45,11 +47,16 @@ def all_m365_operations_policy():
 
 
 def set_m365_source_policy(monkeypatch, policy):
-    """Make the organization allow exactly ``policy`` ({source: function names}) for one test."""
+    """Make the organization allow exactly ``policy`` ({source: function names}) for one test.
+
+    Every caller is admitted too, so the bound does not depend on the settings store or on
+    the session's roles; a test of the M365User requirement marks itself and sets neither.
+    """
     import functions_m365_enterprise
 
     frozen = {source: frozenset(functions) for source, functions in policy.items()}
     monkeypatch.setattr(functions_m365_enterprise, "_read_source_policy", lambda: frozen)
+    monkeypatch.setattr(functions_m365_enterprise, "_caller_admitted", lambda: True)
     functions_m365_enterprise.forget_m365_source_policy()
     return frozen
 

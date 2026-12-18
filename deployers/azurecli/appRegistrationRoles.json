@@ -97,6 +97,14 @@
   },
   {
     "allowedMemberTypes": [ "User" ],
+    "description": "Allows use of Microsoft 365 sources when the Microsoft 365 app role requirement is enabled.",
+    "displayName": "Microsoft 365 User",
+    "id": "5c1e7a3d-8f42-4b6e-9d17-2a6c0e9b4f81",
+    "isEnabled": true,
+    "value": "M365User"
+  },
+  {
+    "allowedMemberTypes": [ "User" ],
     "description": "Allows chat file uploads when the chat upload app role requirement is enabled.",
     "displayName": "Chat File Upload User",
     "id": "3f6ec07d-db95-4c0e-ab03-0645b95736e3",

@@ -9,6 +9,18 @@
                     </p>
                     <div id="m365-enterprise-status" class="alert alert-info" role="status" aria-live="polite">Loading Microsoft 365 sources...</div>
                     <div id="m365-enterprise-sources" class="d-grid gap-3" data-ignore-settings-change="true"></div>
+                    <div class="form-group form-check form-switch mt-3 mb-0">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="require_member_of_m365_user"
+                            name="require_member_of_m365_user"
+                            {% if settings.require_member_of_m365_user %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="require_member_of_m365_user">
+                            Require M365User App Role
+                        </label>
+                        <div class="form-text">Required app role value: <code>M365User</code>. Assign this role to users or groups in the Enterprise App before enabling the requirement. When enabled, only assigned users can connect Microsoft 365 and use its sources in chat, agents, orchestration and workflows; everyone else sees no Microsoft 365 sources.</div>
+                    </div>
                 </div>
                 <div class="card p-3 mb-4" id="m365-retrieval-configuration">
                     <h5>Microsoft 365 retrieval</h5>

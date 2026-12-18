@@ -36,6 +36,7 @@ from functions_m365_connections import (
 from functions_m365_context import _identifier
 from functions_m365_enterprise import (
     get_m365_source_policy,
+    m365_caller_has_access,
     m365_enabled_sources,
     require_m365_sources_enabled,
 )
@@ -198,7 +199,10 @@ def _error_details(exc):
         code = exc.code
         if code == "not_logged_in":
             status = 401
-        elif code in {"m365_principal_mismatch", "m365_account_mismatch", "m365_workflow_not_authorized", "m365_csrf_invalid"}:
+        elif code in {
+            "m365_principal_mismatch", "m365_account_mismatch", "m365_workflow_not_authorized", "m365_csrf_invalid",
+            "m365_role_required",
+        }:
             status = 403
         elif isinstance(exc, M365ApprovalConflict) or code in {
             "m365_approval_required", "m365_connection_busy", "m365_connection_changed",
@@ -567,6 +571,8 @@ def register_route_backend_m365(bp):
             "success": True,
             "preferences": get_m365_approval_service().get_preferences(user_id),
             "available_sources": m365_enabled_sources(),
+            # False when a required M365User role, not a switch, empties the sources.
+            "access_granted": m365_caller_has_access(),
             "csrf_token": get_m365_csrf_token(),
         })
 

@@ -95,9 +95,10 @@ and who retains access when it is left off, and links to the tab that owns it. A
 whose feature is currently switched off is marked as having no effect, because enforcing a
 role for a disabled feature looks like protection and is not.
 
-The eleven requirements cover the two admin reports above, Control Center access and its
+The thirteen requirements cover the two admin reports above, Control Center access and its
 dashboard-only tier, group and public workspace creation, chat file uploads, personal
-workflows, URL Access, Deep Research, and personal workspace file sync.
+workflows, chat orchestration, URL Access, Deep Research, Microsoft 365, and personal
+workspace file sync.
 
 Assign a role in the Enterprise App before requiring it. Switching a requirement on before
 anyone holds the role removes the capability from everybody.
