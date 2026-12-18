@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [Inbound MCP Probe Failure Logging Fix](INBOUND_MCP_PROBE_FAILURE_LOGGING_FIX.md)
 - [Agent Steps Bounded by the Plan Step Limit Fix](AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md)
 - [An Agent's Own Sources Read From Its Registered Actions Fix](AGENT_SOURCES_FROM_REGISTERED_ACTIONS_FIX.md)
 - [Staging Smoke Test Drives The Modern Interface Fix](STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md)

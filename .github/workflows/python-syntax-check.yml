@@ -64,8 +64,8 @@ jobs:
     - name: Check for names read where nothing binds them
       # A name a function binds anywhere is local to the whole function, so a read that
       # runs before the binding raises UnboundLocalError (from 1.0.220, run 24 NASA-02;
-      # every such read from 1.0.287). A module global that the module does not bind, no
-      # star import exports and is not a builtin raises NameError (from 1.0.287). Star
+      # every such read from 1.0.290). A module global that the module does not bind, no
+      # star import exports and is not a builtin raises NameError (from 1.0.290). Star
       # imports are resolved from source. Standard library only; scans
       # application/single_app, scripts, deployers, functional_tests and ui_tests.
       run: python scripts/check_names_before_assignment.py

@@ -1,7 +1,7 @@
 # test_workflow_goal_first_authoring.py
 """
 Functional tests for complete goal-first drafts and bounded runtime document choice.
-Version: 0.261.497
+Version: 1.0.286
 Implemented in: 0.261.335
 
 Uses the real assist core, selectors, closed chooser and runner dispatch functions.
@@ -232,7 +232,7 @@ def runtime(catalog, decision, *, durable=False):
     client.chat = SimpleNamespace(completions=client)
     execution = Execution() if durable else None
     namespace = extracted_runner('_resolve_workflow_runtime_choice', '_resolve_task_document_selection',
-        copy=copy, current_workflow_execution=lambda: execution,
+        deepcopy=copy.deepcopy, current_workflow_execution=lambda: execution,
         _get_recent_workflow_document_limit=lambda *_args: 10,
         _raise_if_workflow_run_cancelled=lambda *_args: check(), get_settings=lambda: catalog.settings,
         get_enabled_document_action_types=lambda **_kwargs: state['enabled'],

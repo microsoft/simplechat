@@ -1,4 +1,4 @@
-# Unbound Names Check Fix (v1.0.287)
+# Unbound Names Check Fix (v1.0.290)
 
 ## Issue
 
@@ -8,11 +8,11 @@ Six names the application read were bound nowhere, so each raised `NameError` or
 | Module | Name | What failed |
 |---|---|---|
 | `functions_group_workflows.py` | `datetime`, `timezone` | Deleting a group workflow (fixed in 1.0.281) |
-| `functions_workflow_runner.py` | `resolved_workflow` | Resuming a durable run at a completed task whose document action is "choose" (1.0.282) |
-| `functions_workflow_runner.py` | `copy` | A "choose" task in a run that is not durable (1.0.283) |
-| `functions_data_management.py` | `BACKUP_RESOURCE_STATUS_PENDING` | Retrying a backup job that had started (1.0.284) |
-| `functions_mcp_server_config.py` | `log_event` | The inbound MCP path check when a probe fails at the network level (1.0.285) |
-| `functions_global_agents.py` | `save_settings` | Saving the default global agent at startup (1.0.286) |
+| `functions_workflow_runner.py` | `resolved_workflow` | Resuming a durable run at a completed task whose document action is "choose" (1.0.285) |
+| `functions_workflow_runner.py` | `copy` | A "choose" task in a run that is not durable (1.0.286) |
+| `functions_data_management.py` | `BACKUP_RESOURCE_STATUS_PENDING` | Retrying a backup job that had started (1.0.287) |
+| `functions_mcp_server_config.py` | `log_event` | The inbound MCP path check when a probe fails at the network level (1.0.288) |
+| `functions_global_agents.py` | `save_settings` | Saving the default global agent at startup (1.0.289) |
 
 Three test files read names they did not import either: `pytest` in
 `test_retrieval_citation_system_prompt_restoration.py`, `request` in
@@ -33,7 +33,7 @@ Nothing in CI looked for a name that nothing binds.
 - Many tests lift a function out of its module with `ast` and run it in a namespace the test
   fills in. The test supplies the name the module forgot, so the test passes.
 
-Fixed in version: **1.0.287**
+Fixed in version: **1.0.290**
 
 ## Technical details
 
@@ -49,9 +49,9 @@ Fixed in version: **1.0.287**
 - `ui_tests/test_manage_group_page_branding.py`: imports `re`, which builds the expected
   class pattern for the download settings section.
 - `docs/contributing/testing.md`, `docs/contributing.md`: the check and how to run it.
-- `application/single_app/config.py`: version 1.0.287.
+- `application/single_app/config.py`: version 1.0.290.
 
-The six application findings are fixed by their own pull requests (1.0.281 to 1.0.286); this
+The six application findings are fixed by their own pull requests (1.0.281 and 1.0.285 to 1.0.289); this
 one adds the check that keeps the class out, and merges after them.
 
 ### Rule 1: a local read before its function binds it
@@ -119,7 +119,7 @@ Times were taken on a shared development machine with other work running, so the
 
 The check reports names that are missing. It does not report a name that resolves to the wrong
 thing: it would not have caught the saved-choice fingerprint mismatch fixed with
-`resolved_workflow` in 1.0.282. A name supplied only at run time, through `globals()` or a
+`resolved_workflow` in 1.0.285. A name supplied only at run time, through `globals()` or a
 module `__getattr__`, is reported as unbound.
 
 ## Validation
@@ -148,4 +148,5 @@ module `__getattr__`, is reported as unbound.
 On Development at 1.0.281, before the other fixes merged, the check reported exactly the
 application findings in the table above that were still open (`datetime` and `timezone` were
 fixed in 1.0.281), plus the three test files fixed here, and nothing else. The scan of the
-repository passes once 1.0.282 to 1.0.286 are in Development.
+repository passes once 1.0.285 to 1.0.289 are in Development. On Development at 1.0.289, with
+all six fixes merged, it reports no finding in any of the five folders.

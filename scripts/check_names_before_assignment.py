@@ -1,9 +1,9 @@
 # check_names_before_assignment.py
 """Report a name read where nothing Python will look binds it.
 
-Version: 1.0.287
+Version: 1.0.290
 Implemented in: 1.0.220 (reads before an assignment that an outer scope shadows);
-1.0.287 (every read before a function's own binding, and module globals nothing binds)
+1.0.290 (every read before a function's own binding, and module globals nothing binds)
 
 Two rules, with the standard library only, so CI installs nothing.
 
@@ -31,7 +31,7 @@ Two rules, with the standard library only, so CI installs nothing.
    checked until it is fixed.
 
 Run 24 NASA-02 turn 3 (rule 1, 1.0.220) and the group workflow deletion, workflow runner,
-backup retry, MCP probe and default global agent failures (1.0.281 to 1.0.287) are the
+backup retry, MCP probe and default global agent failures (1.0.281 and 1.0.285 to 1.0.289) are the
 cases these rules stop.
 
 Usage (from the repository root):

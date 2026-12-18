@@ -1,12 +1,12 @@
 # test_names_before_assignment_check.py
 """Functional test for the check of names read where nothing binds them.
 
-Version: 1.0.287
-Implemented in: 1.0.220; extended in 1.0.287
+Version: 1.0.290
+Implemented in: 1.0.220; extended in 1.0.290
 
 Run 24, NASA-02 turn 3: ``frames()`` in route_backend_user_input.py read the enclosing
 function's ``frame`` and, further down, bound ``frame`` as a loop variable, so the read raised
-UnboundLocalError and the turn ended with no reply. In 1.0.281 to 1.0.286, six names the app
+UnboundLocalError and the turn ended with no reply. In 1.0.281 and 1.0.285 to 1.0.289, six names the app
 read were bound nowhere: ``datetime`` and ``timezone`` in group workflow deletion, ``copy`` and
 ``resolved_workflow`` in the workflow runner, ``BACKUP_RESOURCE_STATUS_PENDING`` in backup
 retry, ``log_event`` in the MCP probe and ``save_settings`` in the default global agent.
