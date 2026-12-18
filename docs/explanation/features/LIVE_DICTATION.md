@@ -272,6 +272,36 @@ custom editor, and every field when live recognition is unavailable record and u
 - `functional_tests/test_classic_live_dictation_wiring.py`: classic loaders, live-before-upload
   order, voice turn kept, fixed build path.
 - `functional_tests/test_v2_voice_dictation_and_ask_ai.py`: updated for the shared hook.
+#### Before and after: one instance at the default gunicorn settings
+
+Gunicorn 25 `gthread` with the repository's `gunicorn.conf.py` defaults (2 workers × 16 request
+threads, one instance) and a scripted recognizer that answers each audio message at once, so the
+numbers measure SimpleChat rather than Azure Speech. N people each dictate for 14 s. While they
+talk, 80 chat-shaped requests (a little CPU, then 300 ms waiting, the way a chat turn waits on
+the model) run in 4 bursts of 20 at once. Latency is per chat request.
+
+| People dictating | Before: live (rest record and upload) | Before: chat p50 / p95 | After: live | After: chat p50 / p95 |
+|---:|---:|---:|---:|---:|
+| 0 | 0 | 313 / 656 ms | 0 | 313 / 672 ms |
+| 8 | 8 | 312 / 547 ms | 8 | 313 / 563 ms |
+| 20 | 8 (12 refused) | 313 / 499 ms | **20** | 312 / 625 ms |
+| 50 | 8 (42 refused) | 313 / 531 ms | **50** | 312 / 477 ms |
+| 100 | 8 (92 refused) | 312 / 609 ms | **100** | 312 / 657 ms |
+
+- **Before**, each session held a request thread, so the cap was a quarter of the threads: 4 per
+  worker, **8 per instance**. Chat stayed fast because the cap kept sessions from taking more
+  threads, but everyone past the eighth recorded and uploaded instead of seeing words live.
+- **What the cap protected against.** The same before-code with no cap: at 20 sessions chat p95
+  rose to 1.5 s; at 50 and 100, sessions filled all 32 threads, chat p95 reached **11.1 s**, and
+  the sessions that could not get a thread (18 of 50, 68 of 100) never started.
+- **After**, sessions run on one hub thread per worker: **100 at once** on one instance (the
+  per-process cap of 64 allows 128), every one got all its words, and chat p50 / p95 stayed
+  within the no-dictation baseline at every N. Chat latency is the 300 ms model wait plus
+  queuing behind the other 19 requests in the burst; the hub adds nothing measurable.
+- No session or chat request failed in any run.
+
+Other checks:
+
 - Load under gunicorn 25 (`gthread`, 2 workers, only **4** request threads each) with a scripted
   recognizer: **50** and **100** browsers dictating at once, every one completed with all its
   words; the busier process held 55 sessions with 10 Python threads in all, and ordinary requests
@@ -291,6 +321,8 @@ custom editor, and every field when live recognition is unavailable record and u
 ### Limitations
 
 - Not yet exercised against a live Azure Speech resource with a real microphone.
+- The benchmark uses a scripted recognizer on one machine; real Speech adds network time per
+  session but no request-thread time, since recognizer callbacks run on SDK threads.
 - The per-recognizer cost was measured with recognizers connecting rather than recognizing;
   a streaming session may use a little more.
 - A recycling worker gives open sessions up to 6 s to finish; a session cut off by a crash ends

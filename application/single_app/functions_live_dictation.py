@@ -520,7 +520,7 @@ class LiveDictationHub:
                 run._end("disconnected")
 
     def _read(self, run, ws):
-        """Everything the browser sent that is ready now."""
+        """Everything the browser sent that is ready now. A failure ends only this session."""
         try:
             message = ws.receive(timeout=0)
             while message is not None and not run.done:
@@ -528,6 +528,13 @@ class LiveDictationHub:
                 message = ws.receive(timeout=0)
         except run.closed_error:
             run._end("disconnected")
+        except Exception as session_error:
+            log_event(
+                "[SPEECH] Live dictation session failed.",
+                extra={"error_type": type(session_error).__name__},
+                level=logging.WARNING,
+            )
+            run._end("failed")
 
     def _loop(self):
         while True:

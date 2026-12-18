@@ -407,7 +407,7 @@ class HubClient:
         return self.events
 
 
-def _hub_session(hub, ended, user, script_session=None):
+def _hub_session(hub, ended, user, session_class=None):
     server_sock, client_sock = socket.socketpair()
     protocol, environ = _client_handshake(client_sock)
     environ["gunicorn.socket"] = server_sock
@@ -417,7 +417,7 @@ def _hub_session(hub, ended, user, script_session=None):
     sessions = []
 
     def open_session(emit):
-        sessions.append(FakeSession(emit))
+        sessions.append((session_class or FakeSession)(emit))
         return sessions[-1]
 
     run = live.LiveDictationRun(ws, open_session, WebSocketClosed)
@@ -476,6 +476,48 @@ def test_hub_runs_fifty_sessions_on_one_thread():
     finally:
         for client, _session in clients:
             client.sock.close()
+
+
+class WriteFails(FakeSession):
+    def write(self, pcm):
+        raise RuntimeError("recognizer broke")
+
+
+class TickFails(FakeSession):
+    def stopped(self):
+        if self.audio or self.ended:
+            raise RuntimeError("recognizer broke")
+        return False
+
+    def write(self, pcm):
+        self.audio.append(pcm)
+
+
+def test_hub_survives_sessions_that_error():
+    """A session that raises ends alone; the hub thread and the other sessions carry on."""
+    hub = live.LiveDictationHub()
+    ended = []
+    healthy, healthy_session = _hub_session(hub, ended, "healthy")
+    broken_write, broken_write_session = _hub_session(hub, ended, "write", WriteFails)
+    broken_tick, broken_tick_session = _hub_session(hub, ended, "tick", TickFails)
+    for client in (healthy, broken_write, broken_tick):
+        client.read_until("ready")
+
+    broken_write.send_binary(b"\x00\x01" * 100)
+    broken_tick.send_binary(b"\x00\x01" * 100)
+    assert _wait(lambda: sorted(user for user, _o in ended) == ["tick", "write"])
+    assert sorted(outcome for _u, outcome in ended) == ["failed", "failed"]
+    assert broken_write_session.closed and broken_tick_session.closed
+    assert hub._thread.is_alive()
+
+    healthy.send_binary(b"\x00\x01" * 4000)
+    assert any(e["type"] == "interim" for e in healthy.read_until("interim"))
+    healthy.send_json({"type": "stop"})
+    events = healthy.read_until("done")
+    assert {"type": "final", "text": "the whole phrase"} in events and events[-1] == {"type": "done"}
+    assert _wait(lambda: ("healthy", "stopped") in ended)
+    for client in (healthy, broken_write, broken_tick):
+        client.sock.close()
 
 
 def test_hub_drops_a_browser_that_disconnects():
