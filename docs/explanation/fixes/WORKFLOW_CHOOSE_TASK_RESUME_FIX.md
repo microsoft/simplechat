@@ -1,8 +1,8 @@
 # Workflow Choose Task Resume Fix
 
-**Version: 1.0.282**
+**Version: 1.0.285**
 
-Fixed in version: **1.0.282**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.285**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -56,7 +56,7 @@ Nothing else in the runner changed.
 
 - `application/single_app/functions_workflow_runner.py`: `prepare_task_attempt`, used by the attempt
   and by the resume check.
-- `application/single_app/config.py`: version 1.0.282.
+- `application/single_app/config.py`: version 1.0.285.
 - `functional_tests/test_workflow_choose_task_resume.py` (new).
 - `functional_tests/fixtures/workflow_choose_task_waiting_runs.json` (new): runs waiting for
   approval, saved by the 1.0.277 runner.
@@ -106,4 +106,4 @@ error handling, so the check setting it to `'input'` cannot change a later task'
 |---|---|
 | 1.0.277, unmodified | 14 failed with `UnboundLocalError` |
 | 1.0.277 with only the name fixed | 10 failed, paused with cancel only; 4 passed |
-| 1.0.282 | 14 passed |
+| 1.0.285 | 14 passed |

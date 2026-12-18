@@ -2,10 +2,10 @@
 # test_workflow_task_document_actions.py
 """
 Functional test for per-task workflow workspace documents and the document picker fix.
-Version: 1.0.282
+Version: 1.0.285
 Implemented in: 0.250.225
 Stub namespace extended for workflow Merge tasks in: 0.261.241
-Attempt preparation shared with the resume check in: 1.0.282
+Attempt preparation shared with the resume check in: 1.0.285
 
 This test ensures that:
   1. The workflow builder loads the workspace document picker whenever the document
@@ -541,7 +541,7 @@ def test_task_document_action_failures_stay_inside_the_retry_loop() -> None:
         "for attempt_index in (() if completed_task is not None else range(retry_count + 1)):"
     )
     # The attempt and a completed task's resume check share one preparation function (from
-    # 1.0.282), so the per-task workflow is built where the attempt calls it.
+    # 1.0.285), so the per-task workflow is built where the attempt calls it.
     prepare_node = next(
         node for node in ast.walk(sequence_node)
         if isinstance(node, ast.FunctionDef) and node.name == "prepare_task_attempt"

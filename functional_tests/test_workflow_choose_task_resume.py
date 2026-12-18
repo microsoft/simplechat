@@ -2,8 +2,8 @@
 # test_workflow_choose_task_resume.py
 """
 Functional test for resuming a durable workflow run past a completed "choose" task.
-Version: 1.0.282
-Implemented in: 1.0.282
+Version: 1.0.285
+Implemented in: 1.0.285
 
 This test ensures that a durable workflow run whose completed task let the run choose its document
 action resumes after it waited: the completed task is not run again, its saved choice is checked
@@ -438,7 +438,7 @@ def test_the_resume_check_writes_nothing(monkeypatch, version):
 def test_a_reference_withdrawn_before_resume_stops_before_the_check(monkeypatch, version):
     """A withdrawn reference is refused where every pass loads references, before any task runs.
 
-    This is the behaviour from before 1.0.282: a version 2 run raises the typed input refusal, a
+    This is the behaviour from before 1.0.285: a version 2 run raises the typed input refusal, a
     version 3 run pauses at its shared references. The completed task's check is not reached.
     """
     world, workflow = started_world(monkeypatch, version)
