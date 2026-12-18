@@ -71,6 +71,18 @@ def _definitions(name):
     }
 
 
+def _top_level_names(name):
+    """The functions, classes and constants a module defines itself, not the names it imports."""
+    names = set()
+    for node in _tree(name).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names |= {target.id for target in targets if isinstance(target, ast.Name)}
+    return names
+
+
 def _imports(name):
     nodes = list(ast.walk(_tree(name)))
     return {node.module for node in nodes if isinstance(node, ast.ImportFrom)} | {
@@ -99,6 +111,22 @@ def test_each_moved_definition_has_one_copy(module):
     assert names <= _definitions(module)
     assert names.isdisjoint(_definitions(came_from))
     assert came_from not in _imports(module)
+
+
+def test_no_module_imports_a_moved_name_through_its_old_module():
+    """A patch of the old module's copy would not reach a caller that uses the new module."""
+    moved = {module: (came_from, _top_level_names(module)) for module, (came_from, _names) in MOVED.items()}
+    found = []
+    for path in sorted(APP.glob("*.py")):
+        if path.stem in MOVED or path.stem in {came_from for came_from, _names in MOVED.values()}:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            for came_from, names in moved.values():
+                if node.module == came_from:
+                    found += [(path.stem, alias.name) for alias in node.names if alias.name in names]
+    assert found == []
 
 
 def test_the_validator_requires_the_preparers():

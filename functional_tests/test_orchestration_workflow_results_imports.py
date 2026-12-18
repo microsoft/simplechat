@@ -284,8 +284,9 @@ def test_no_application_module_imports_results_at_module_level():
                 module_level_imports.append(path.name)
 
     assert module_level_imports == []
+    # The schema calls the preparer its caller passes; the builder loads it (from 1.0.299).
     assert {
-        "functions_orchestration_schema",
+        "functions_orchestration_workflow_step_preparers",
         "functions_orchestration_planner",
         "functions_orchestration_execution",
         "functions_orchestration_composition",

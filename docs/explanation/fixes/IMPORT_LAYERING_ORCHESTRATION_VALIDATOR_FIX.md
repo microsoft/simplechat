@@ -52,8 +52,15 @@ functions_orchestration_schema.py:validate_dependency_plan`, do not change.
 | `functions_orchestration_capability_allowlist` | the four workflow capability ids and settings keys, `RETIRED_CAPABILITY_ALIASES`, `CapabilityResolutionError`, `_allowed_ids`, `capability_allowlisted` | `functions_orchestration_registry` |
 | `functions_orchestration_workflow_availability` | the workflow reason codes, the `*_configured`, `*_gate`, `*_settings_gate`, `*_ready` and `*_unavailable_reason` checks | `functions_orchestration_workflow_context` |
 
-Both old modules keep every moved name importable. The registry's gates and the run waits read the
-checks from `functions_orchestration_workflow_availability`.
+The registry's gates and the run waits read the checks from
+`functions_orchestration_workflow_availability`. Every other module that imported a moved name
+through the registry or the planning context now imports it from its new module (31 import
+statements in 20 modules). The old modules keep no alias: each still imports only the moved names it
+uses itself, 11 in the registry and 12 in the planning context.
+
+Tests that replaced a moved check on the planning context would otherwise patch a copy the registry
+no longer calls. The four such patches now patch the availability module, and the 22 reads and 2
+identity checks of moved names in tests use the new modules.
 
 ### Behaviour
 
