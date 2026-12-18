@@ -7204,6 +7204,26 @@
         "functional_tests/test_workflow_definition_store_integration.py"
       ]
     },
+    "functional_tests/test_workflow_delete_real_function.py::Container": {
+      "boundary": {
+        "sha256": "ae6dcbf13e4e3ef37beeea86b9e1e51a20d29be49e2011560200c9a4da91b55e",
+        "methods": [
+          "create_item",
+          "delete_item",
+          "read_item",
+          "replace_item",
+          "upsert_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "3e42d2f1d27f5ed80ce0bbc34ee54cfc1c0d56ff4f054230cbe46583559eca2e"
+      },
+      "classification": "sdk-default",
+      "contract": "Returns the installed SDK CosmosDict for point reads and returned create, upsert and replace documents, keyed by partition and id with IfNotModified ETag preconditions and SDK not-found, exists and precondition errors. Query rows are plain dictionaries filtered by the AND-joined equality parameters and the public run item filter; any other query shape is refused.",
+      "tests": [
+        "functional_tests/test_workflow_delete_real_function.py"
+      ]
+    },
     "functional_tests/test_workflow_draft_service.py::test_a_failed_orchestration_count_fails_closed_wherever_the_cap_is_checked::point-seam-1": {
       "boundary": {
         "sha256": "8e9f032b660c6a86ec2b45645f105082e3389402993d1edb694b186a161ac6ee",
@@ -18382,10 +18402,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Conversation point response is consumed only through Mapping.get for chat-type and workflow-group authorization; no strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Conversation point response is consumed only through Mapping.get for chat-type and workflow-group authorization; no strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18424,11 +18444,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "response-unused",
-      "contract": "Delete point responses are unused. Run/item query projections are ordinary SDK dictionary rows consumed only with get; workflow point read is normalized by get_group_workflow. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "tests": []
+      "contract": "Delete point responses are unused. Run/item query projections are ordinary SDK dictionary rows consumed only with get; workflow point read is normalized by get_group_workflow. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses. From 1.0.281 the real function runs end to end over SDK CosmosDict point responses and plain query rows in functional_tests/test_workflow_delete_real_function.py.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workflow_delete_real_function.py::test_delete_workflow_runs_end_to_end"
+      ]
     },
     "application/single_app/functions_group_workflows.py::get_due_group_workflows": {
       "boundary": {
@@ -18442,10 +18465,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Query yields SDK ordinary dictionary rows; each is projected through _strip_cosmos_metadata into a domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Query yields SDK ordinary dictionary rows; each is projected through _strip_cosmos_metadata into a domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18463,10 +18486,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK CosmosDict point response passes through metadata projection using Mapping.items, yielding an ordinary dictionary without a strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "SDK CosmosDict point response passes through metadata projection using Mapping.items, yielding an ordinary dictionary without a strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_real_backend_save_round_trip_with_sdk_point_and_write_responses"
@@ -18484,10 +18507,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK CosmosDict point response is metadata-projected into a plain domain dictionary; missing scoped points return None. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "SDK CosmosDict point response is metadata-projected into a plain domain dictionary; missing scoped points return None. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18505,10 +18528,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK point Mapping is checked for public item type using get, then metadata-projected to a dictionary; internal chunk points remain hidden. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "SDK point Mapping is checked for public item type using get, then metadata-projected to a dictionary; internal chunk points remain hidden. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18526,10 +18549,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Query rows are plain SDK dictionaries; metadata projection returns ordinary domain dictionaries in the requested group partition. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "Query rows are plain SDK dictionaries; metadata projection returns ordinary domain dictionaries in the requested group partition. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18547,10 +18570,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Latest-run query row is an ordinary dictionary and is metadata-projected; no strict point-response assumption. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "Latest-run query row is an ordinary dictionary and is metadata-projected; no strict point-response assumption. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18568,10 +18591,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Plain query rows are checked using Mapping.get, internal result chunks are excluded, and public rows become metadata-free dictionaries. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "Plain query rows are checked using Mapping.get, internal result chunks are excluded, and public rows become metadata-free dictionaries. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18589,10 +18612,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Run query rows use metadata projection and list slicing, accepting SDK ordinary dictionary query rows. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "Run query rows use metadata projection and list slicing, accepting SDK ordinary dictionary query rows. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18610,10 +18633,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
@@ -18631,10 +18654,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2aa06640f445bc8070771de08d64c93135b1c6beabab70a25d7f46bf17a26afe"
+        "module_sha256": "a1ca28be70193d6c8547fdb47334ba4893e929e231b43811ed53e623a1a88d71"
       },
       "classification": "sdk-compatible",
-      "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free public item dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free public item dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.281: the owner and its Cosmos call/response AST are unchanged; the module fingerprint changed only because the module now imports datetime and timezone, which delete_group_workflow uses.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_configuration.py::test_workflow_storage_owners_accept_sdk_points_and_plain_query_rows"
