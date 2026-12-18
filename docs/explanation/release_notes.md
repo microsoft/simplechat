@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.287)**
+
+#### Bug Fixes
+
+*   **Retrying a Backup Works Again**
+    *   Retrying a backup that had started failed with "Data Management job retry could not be queued." Only a backup canceled before it started could be retried.
+    *   A failed, canceled or stale backup is queued again and continues from what it already saved: finished resources are kept and only the rest runs.
+    *   (Ref: `functions_data_management.py`, `test_data_management_backup_retry.py`, `DATA_MANAGEMENT_BACKUP_RETRY_STATUS_FIX.md`)
+
 ### **(v1.0.286)**
 
 #### Bug Fixes
