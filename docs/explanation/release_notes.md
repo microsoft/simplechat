@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.292)**
+
+#### New Features
+
+*   **Ask AI Builds Decisions and Loops**
+    *   Ask AI can now add, move and remove workflow steps and set them up: decisions, Skip ahead, For each, Gather results and Repeat until, as well as tasks. For example, "only summarize when there are new documents" adds a decision with the summary on its Yes path.
+    *   Steps are added with the task builder's own rules: a new step reads the result before it, and inputs that read the step before follow the line when steps move. A decision on a plain-text result gets a short check step that answers one question, and the task it checks is left as it was.
+    *   Adding the first decision or loop to a plain list of tasks asks **Use decisions and loops in this workflow?** before anything changes, because a saved workflow can't go back to a plain list.
+    *   Every step Ask AI changes is listed on its answer card, highlighted, and can be undone, and it is checked the way saving checks it before it's shown.
+    *   (Ref: `functions_workflow_assist_steps.py`, `functions_workflow_assist_structure.py`, `functions_workflow_assist_editor.py`, `WorkflowAuthoringHistory.tsx`, `test_workflow_assist_structure_parity.py`, `test_workflow_assist_step_operations.py`, `WORKFLOW_AI_ASSISTANT.md`)
+
 ### **(v1.0.290)**
 
 #### Bug Fixes

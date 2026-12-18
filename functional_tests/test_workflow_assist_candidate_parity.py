@@ -2,7 +2,7 @@
 # test_workflow_assist_candidate_parity.py
 """
 Functional test for the agreement between the AI workflow assistant and the V2 workflow editor.
-Version: 0.261.208
+Version: 1.0.292
 Implemented in: 0.261.208
 
 The assistant returns an applied candidate that the V2 editor applies with ``applyAssist``
@@ -200,6 +200,21 @@ SCENARIOS = [
         {"op": "set_task_document_target", "task": "task_1", "action": "analyze", "documents": ["ref_1"]},
         {"op": "set_task_runner", "task": "task_5", "runner": "model", "model": "model_1"},
     ], stored=wa.flow_stored(), references=[wa.INCIDENT]),
+    _scenario("flow steps added, moved and removed", [
+        {"op": "add_step", "key": "new_1", "kind": "task", "place": {"after": "task_7"},
+         "name": "Draft", "instructions": "Draft a short note."},
+        {"op": "add_step", "key": "new_2", "kind": "if", "place": {"before": "task_1"}},
+        {"op": "add_answer_check", "step": "new_2", "look_at": "new_1", "question": "Is the note needed?",
+         "answer_type": "yes_no"},
+        {"op": "move_step", "step": "task_1", "place": {"inside": "new_2", "path": "yes"}},
+        {"op": "remove_step", "step": "task_7"},
+    ], stored=wa.flow_stored()),
+    _scenario("decision added to a plain list", [
+        {"op": "add_step", "key": "new_1", "kind": "if", "place": {"after": "task_1"}},
+        {"op": "add_answer_check", "step": "new_1", "look_at": "task_1", "question": "Are there any new documents?",
+         "answer_type": "yes_no"},
+        {"op": "move_step", "step": "task_2", "place": {"inside": "new_1", "path": "yes"}},
+    ], stored=wa.stored_workflow()),
     _scenario("new draft", [
         {"op": "set_name", "name": "Morning digest"},
         {"op": "set_schedule_interval", "unit": "hours", "value": 2},
@@ -225,11 +240,14 @@ def _refused_candidates(draft, candidate):
             {**task, "approval": {"required": True}} if task["id"] == first_task else task for task in candidate["tasks"]
         ]}, True),
     ]
-    if isinstance(candidate.get("flow"), dict):
+    if isinstance(draft.get("flow"), dict) and isinstance(candidate.get("flow"), dict):
         flow = copy.deepcopy(candidate["flow"])
         flow["id"] = "replacement-root"
-        # The server refuses any flow change; the editor refuses one that changes an ID's meaning.
-        bad.append(("the flow's identity", {**candidate, "flow": flow}, False))
+        # Steps may change, but an ID may not change its meaning.
+        bad.append(("the flow's identity", {**candidate, "flow": flow}, True))
+        # A flow never goes back to a plain list.
+        plain = {key: value for key, value in candidate.items() if key != "flow"}
+        bad.append(("the workflow format", {**plain, "definition_version": 2}, True))
     refused = []
     for label, bad_candidate, exact in bad:
         message = editor.workflow_assist_violation(draft, bad_candidate)

@@ -347,13 +347,17 @@ def _tasks_by_id(workflow):
 def workflow_assist_violation(current, candidate):
     """Why a candidate may not be applied to ``current``, or '' when it may.
 
-    Mirrors ``workflowAssistViolation``, returning its messages word for word. The structural
-    identity rule is stricter here: the flow may not change at all.
+    Mirrors ``workflowAssistViolation``, returning its messages word for word. A plain list may
+    become a flow (definition version 3), which the editor confirms with the author first; every
+    step that keeps its ID keeps its kind, task, paths and join (``workflowIdentityChange``).
     """
     if not isinstance(candidate, dict):
         return 'The assist candidate is not a workflow.'
+    converting = workflow_assist_converts(current, candidate)
     for field in dict.fromkeys([*current.keys(), *candidate.keys()]):
         if same_editor_value(_own(current, field), _own(candidate, field)):
+            continue
+        if field == 'definition_version' and converting:
             continue
         if field in _FORBIDDEN_FIELD_SET:
             return f'AI assist cannot change {field}. Change it yourself if it needs to change.'
@@ -367,8 +371,53 @@ def workflow_assist_violation(current, candidate):
                 _task_field_value(before.get(task_id), field), _task_field_value(after.get(task_id), field),
             ):
                 return 'AI assist cannot add, change, or remove a task approval. Change approvals yourself.'
-    if not same_editor_value(_own(current, 'flow'), _own(candidate, 'flow')):
-        return 'AI assist cannot change the flow of a structured workflow. Change its blocks yourself.'
+    return '' if converting else workflow_identity_change(current, candidate)
+
+
+def workflow_assist_converts(current, candidate):
+    """Whether a candidate turns a plain list of tasks into a flow."""
+    return (
+        isinstance(candidate, dict) and _js_strict_equals(candidate.get('definition_version'), 3)
+        and not _js_strict_equals(current.get('definition_version'), 3) and _is_region_row(candidate.get('flow'))
+    )
+
+
+def _owned_regions(entry):
+    node = entry['node']
+    return [node[branch]['id'] for branch in _REGION_BRANCHES.get(entry['kind'], ()) if _is_region_row(node.get(branch))]
+
+
+def _join_id(entry):
+    join = entry['node'].get('join') if entry['kind'] == 'if' else None
+    return join.get('id') if isinstance(join, dict) else None
+
+
+def workflow_identity_change(before, after):
+    """``workflowIdentityChange``: why ``after`` gives an ID it shares with ``before`` another meaning, or ''."""
+    a = _index_definition(before)
+    b = _index_definition(after)
+    if a['structured'] != b['structured']:
+        return 'The workflow format cannot change.'
+    if not a['flow'] or not b['flow']:
+        return ''
+    if a['flow']['root_id'] != b['flow']['root_id']:
+        return 'The flow must keep its root ID.'
+    for node_id, entry in a['flow']['nodes'].items():
+        following = b['flow']['nodes'].get(node_id)
+        if following is None:
+            continue
+        if following['kind'] != entry['kind'] or following['task_id'] != entry['task_id']:
+            return f'Block {node_id} must keep its kind and task.'
+        if _owned_regions(entry) != _owned_regions(following) or _join_id(entry) != _join_id(following):
+            return f'Block {node_id} must keep its branch, body, and join IDs.'
+    for task_id, node_id in a['flow']['task_nodes'].items():
+        following = b['flow']['task_nodes'].get(task_id)
+        if following is not None and following != node_id:
+            return f'Task {task_id} must stay in its block.'
+    for region_id, region in a['flow']['regions'].items():
+        following = b['flow']['regions'].get(region_id)
+        if following is not None and (following['owner'] != region['owner'] or following['branch'] != region['branch']):
+            return f'Region {region_id} must keep its block.'
     return ''
 
 
@@ -994,6 +1043,7 @@ _TASK_FIELD_RANK = {field: rank for rank, field in enumerate(_TASK_FIELD_LABELS)
 _NODE_FIELD_RANK = {field: rank for rank, field in enumerate(_NODE_FIELD_LABELS)}
 _REFERENCE_FIELD_RANK = {field: rank for rank, field in enumerate(_REFERENCE_FIELD_LABELS)}
 _TASK_SKIPPED_FIELDS = frozenset({'id', 'order'})
+_NODE_SKIPPED_FIELDS = frozenset({'id', 'then', 'else', 'body'})
 _REGION_BRANCHES = {'if': ('then', 'else'), 'for_each': ('body',), 'repeat_until': ('body',)}
 _FLOW_WALK_DEPTH = 32
 
@@ -1056,11 +1106,11 @@ def _index_flow(flow):
     task_nodes = {}
     order = []
 
-    def walk(region, depth, owner=None):
+    def walk(region, depth, owner=None, branch=None):
         if region['id'] in regions:
             return
         node_ids = []
-        regions[region['id']] = {'node_ids': node_ids, 'owner': owner}
+        regions[region['id']] = {'node_ids': node_ids, 'owner': owner, 'branch': branch, 'region': region}
         for node in region['nodes']:
             if not _is_row(node) or not isinstance(node.get('kind'), str) or node['id'] in nodes:
                 continue
@@ -1075,7 +1125,7 @@ def _index_flow(flow):
             for branch in _REGION_BRANCHES.get(node['kind'], ()):
                 child = node.get(branch)
                 if _is_region_row(child):
-                    walk(child, depth + 1, node['id'])
+                    walk(child, depth + 1, node['id'], branch)
 
     walk(flow, 0)
     return {'root_id': flow['id'], 'nodes': nodes, 'regions': regions, 'task_nodes': task_nodes, 'order': order}
@@ -1135,11 +1185,7 @@ def _reference_document(reference):
 
 
 def workflow_changed_keys(before, after):
-    """The change keys whose values differ, in the editor's insertion order (``keyDelta``).
-
-    The flow is not diffed: ``workflow_assist_violation`` refuses any candidate that changes it, and
-    for an unchanged flow the editor's flow diff reports nothing.
-    """
+    """The change keys whose values differ, in the editor's insertion order (``keyDelta``)."""
     changed = {}
     for key, _label, fields in _WORKFLOW_KEY_SPECS:
         if any(not _same_own(before, after, field) for field in fields):
@@ -1175,6 +1221,7 @@ def workflow_changed_keys(before, after):
     if not b['structured'] and list(a['tasks']) != list(b['tasks']):
         if not _same_relative_order(list(a['tasks']), list(b['tasks'])):
             changed[WORKFLOW_TASK_ORDER_KEY] = True
+    _diff_flow(a['flow'], b['flow'], changed)
     for reference_id in a['references']:
         if reference_id not in b['references']:
             changed[workflow_reference_key(reference_id)] = True
@@ -1193,6 +1240,50 @@ def workflow_changed_keys(before, after):
         if not _same_relative_order(list(a['references']), list(b['references'])):
             changed[WORKFLOW_REFERENCE_ORDER_KEY] = True
     return list(changed)
+
+
+def workflow_node_key(node_id, field=None):
+    key = f'node:{_encode_segment(node_id)}'
+    return f'{key}:{field}' if field else key
+
+
+def workflow_region_key(region_id, field):
+    return f'region:{_encode_segment(region_id)}:{field}'
+
+
+def _diff_flow(a, b, changed):
+    """``diffFlow``: steps other than tasks added, removed or changed, and each path's order and outputs."""
+    before = a['nodes'] if a else {}
+    after = b['nodes'] if b else {}
+    for node_id, entry in before.items():
+        following = after.get(node_id)
+        if entry['kind'] != 'task' and (following is None or following['kind'] == 'task'):
+            changed[workflow_node_key(node_id)] = True
+    for node_id, entry in after.items():
+        if entry['kind'] == 'task':
+            continue
+        previous = before.get(node_id)
+        if previous is None or previous['kind'] == 'task':
+            changed[workflow_node_key(node_id)] = True
+            changed[workflow_node_key(node_id, 'placement')] = True
+            for field in _field_names(entry['node'], None, _NODE_SKIPPED_FIELDS):
+                changed[workflow_node_key(node_id, field)] = True
+            continue
+        if previous['region_id'] != entry['region_id']:
+            changed[workflow_node_key(node_id, 'placement')] = True
+        for field in _field_names(previous['node'], entry['node'], _NODE_SKIPPED_FIELDS):
+            if not _same_own(previous['node'], entry['node'], field):
+                changed[workflow_node_key(node_id, field)] = True
+    if not a or not b:
+        return
+    for region_id, region in a['regions'].items():
+        following = b['regions'].get(region_id)
+        if following is None:
+            continue
+        if region['node_ids'] != following['node_ids'] and not _same_relative_order(region['node_ids'], following['node_ids']):
+            changed[workflow_region_key(region_id, 'order')] = True
+        if not _same_own(region['region'], following['region'], 'outputs'):
+            changed[workflow_region_key(region_id, 'outputs')] = True
 
 
 def _humanize(name):
@@ -1295,6 +1386,12 @@ def workflow_changes(before, after):
                 'owner_label': _reference_label(
                     nxt['references'].get(info['id']) or base['references'].get(info['id']),
                 ),
+                'target': {'focus_key': key},
+            }
+        if scope == 'region':
+            return {
+                'key': key, 'kind': 'order' if field == 'order' else 'field',
+                'label': 'Step order' if field == 'order' else 'Outputs', 'owner_label': 'Workflow',
                 'target': {'focus_key': key},
             }
         return {

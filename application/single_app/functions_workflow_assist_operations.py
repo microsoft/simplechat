@@ -46,6 +46,7 @@ from functions_workflow_assist_editor import (
     workflow_alert_config,
     workflow_schedule_for_editor,
 )
+from functions_workflow_assist_steps import StepOperations, flow_steps_view, step_operation_schemas
 from functions_workflow_definitions import WorkflowAlertValidationError, WorkflowPublicValidationError
 from functions_workflow_configuration import (
     WORKFLOW_CAPABILITY_IDS, WORKFLOW_VISUAL_REQUIREMENTS, WorkflowConfigurationError,
@@ -887,17 +888,7 @@ def build_draft_view(draft, handles):
             for identity in delivery.get('recipient_ids') or []
         ]
     if handles.flow_index:
-        flow = []
-        for node_id in handles.flow_index['order']:
-            entry = handles.flow_index['nodes'][node_id]
-            region = handles.flow_index['regions'].get(entry['region_id']) or {}
-            item = {'node': handles.node_handles[node_id], 'kind': entry['kind']}
-            if entry['task_id'] is not None:
-                item['task'] = handles.task_handles.get(entry['task_id'])
-            if region.get('owner') is not None:
-                item['inside'] = handles.node_handles.get(region['owner'])
-            flow.append(item)
-        view['flow'] = flow
+        view['flow'] = flow_steps_view(draft, handles)
     documents = []
     for handle, entry in handles.documents.items():
         if handle in handles.reference_handles.values():
@@ -1232,6 +1223,9 @@ OPERATION_SCHEMAS = {
         'filter': filter_schema(depth=1),
     }, ['task', 'path', 'filter']),
 }
+OPERATION_SCHEMAS.update(step_operation_schemas(
+    ASSIST_TASK_NAME_MAX_LENGTH, ASSIST_TASK_INSTRUCTIONS_MAX_LENGTH, HANDLE_PATTERN, ASSIST_MAX_TARGET_DOCUMENTS,
+))
 OPERATION_NAMES = tuple(OPERATION_SCHEMAS)
 
 ENVELOPE_SCHEMA = {
@@ -1402,8 +1396,11 @@ def _invalid_input_pairs(workflow):
     return pairs
 
 
-class _Applier:
+class _Applier(StepOperations):
     """Applies operations, in order, to a deep copy of the draft."""
+
+    task_name_limit = ASSIST_TASK_NAME_MAX_LENGTH
+    task_instructions_limit = ASSIST_TASK_INSTRUCTIONS_MAX_LENGTH
 
     def __init__(self, draft, handles, context):
         self.draft = draft
@@ -1427,6 +1424,15 @@ class _Applier:
         self.alert_rules = None
         self.added_rules = 0
         self.email_tasks = []
+        self._steps_init()
+
+    @staticmethod
+    def _error(message, rule='operation_invalid'):
+        raise _OperationError(message, rule)
+
+    @staticmethod
+    def _clean(value, label, max_length, multiline=False):
+        return model_text(value, label, max_length, multiline=multiline)
 
     # -- lookups ---------------------------------------------------------
 
@@ -1863,7 +1869,7 @@ class _Applier:
     def _refuse_structured(self):
         if self.structured:
             raise _OperationError(
-                'This workflow is a flow. Only the flow editor adds, removes, moves or connects its tasks.',
+                'This workflow has decisions or loops. Use add_step, move_step and remove_step for its steps.',
                 'protected_workflow',
             )
 
@@ -2427,6 +2433,7 @@ class _Applier:
             'new_references': [item for item in self.new_references if item not in self.removed_references],
             'placed_documents': set(self.placed),
             'email_tasks': list(self.email_tasks),
+            'converted': self.converted,
         }
 
 

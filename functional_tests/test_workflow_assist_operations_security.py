@@ -2,7 +2,7 @@
 # test_workflow_assist_operations_security.py
 """
 Functional test for the AI workflow assistant's operation allowlist and prompt security.
-Version: 0.261.332
+Version: 1.0.292
 Implemented in: 0.261.208
 
 This test ensures that a model reply can only change what the V2 personal editor authors, through
@@ -280,13 +280,27 @@ def test_the_violation_check_refuses_any_approval_change():
     assert workflow_assist_violation(plain, "not a workflow") == "The assist candidate is not a workflow."
 
 
-def test_the_violation_check_refuses_any_flow_change():
+def test_the_violation_check_allows_step_changes_but_never_a_step_with_a_new_meaning():
     current = wa.editor_draft(wa.flow_stored())
-    candidate = copy.deepcopy(current)
-    candidate["flow"]["nodes"] = candidate["flow"]["nodes"][:-1]
-    assert workflow_assist_violation(current, candidate) == (
-        "AI assist cannot change the flow of a structured workflow. Change its blocks yourself."
+    removed = copy.deepcopy(current)
+    removed["flow"]["nodes"] = removed["flow"]["nodes"][:-1]
+    assert workflow_assist_violation(current, removed) == ""
+    rekinded = copy.deepcopy(current)
+    step = next(node for node in rekinded["flow"]["nodes"] if node["kind"] == "task")
+    step["task_id"] = "another-task"
+    assert workflow_assist_violation(current, rekinded) == f"Block {step['id']} must keep its kind and task."
+    rerooted = copy.deepcopy(current)
+    rerooted["flow"]["id"] = "another-root"
+    assert workflow_assist_violation(current, rerooted) == "The flow must keep its root ID."
+    # A flow cannot go back to a plain list, and a plain list becomes a flow only as version 3.
+    plain = wa.editor_draft(wa.stored_workflow())
+    assert workflow_assist_violation(current, {**copy.deepcopy(current), "definition_version": 2}) == (
+        "AI assist cannot change definition_version. Change it yourself if it needs to change."
     )
+    assert workflow_assist_violation(plain, {**copy.deepcopy(plain), "definition_version": 3}) == (
+        "AI assist cannot change definition_version. Change it yourself if it needs to change."
+    )
+    assert workflow_assist_violation(plain, {**copy.deepcopy(plain), "definition_version": 3, "flow": current["flow"]}) == ""
 
 
 def test_a_candidate_that_breaks_the_rule_is_never_returned(monkeypatch):
@@ -612,13 +626,13 @@ def test_excerpt_text_is_cleaned_and_never_logged():
     {"op": "move_task", "task": "task_7", "after": "start"},
     {"op": "set_task_inputs", "task": "task_7", "mode": "none"},
 ])
-def test_a_flows_structure_is_left_to_the_flow_editor(operation):
+def test_a_flows_tasks_change_through_the_step_operations(operation):
     stored = wa.flow_stored()
     body = wa.request_body(stored=stored)
     _error, model, _bundle = _refused_twice(wa.reply("changed", "Done.", [operation]), body, stored=stored)
     assert model.envelope(1)["previous_attempt_errors"] == [
-        f"Operation 1 ({operation['op']}): This workflow is a flow. Only the flow editor adds, removes, moves or connects "
-        "its tasks.",
+        f"Operation 1 ({operation['op']}): This workflow has decisions or loops. Use add_step, move_step and "
+        "remove_step for its steps.",
     ]
 
 
