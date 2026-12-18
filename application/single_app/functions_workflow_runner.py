@@ -8155,10 +8155,10 @@ def _resolve_workflow_runtime_choice(workflow, action, settings, run_id, *, allo
             # A worker interruption after sending the model request has an unknown outcome.
             # Keep that visit non-replannable even when it has no completed decision yet.
             if key.startswith('document-choice:'):
-                snapshots[key] = {'inputs': copy.deepcopy(inputs), 'selection': None}
+                snapshots[key] = {'inputs': deepcopy(inputs), 'selection': None}
                 snapshots[key]['selection'] = operation()
             else:
-                snapshots[key] = {'inputs': copy.deepcopy(inputs), 'selection': operation()}
+                snapshots[key] = {'inputs': deepcopy(inputs), 'selection': operation()}
         return snapshots[key]['selection']
 
     check()
