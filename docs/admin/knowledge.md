@@ -421,6 +421,25 @@ process (128 per instance with the default two workers). Set
 `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change the per-process limit. A user over a limit
 records and uploads instead.
 
+#### Choose the speech models
+
+By default, replies are read and dictation is transcribed by the Speech resource above. You can
+choose other models from [AI Connections]({{ '/guides/configure-ai-connections/#spoken-replies-and-dictation' | relative_url }})
+instead, each independently:
+
+- **Spoken replies model**: a MAI voice on an Azure Speech connection, or a text-to-speech
+  deployment such as `gpt-4o-mini-tts` on an Azure OpenAI or Foundry connection. MAI voices
+  keep the HD and SD choice (HD reads with MAI-Voice 2.1, SD with its Flash model); an OpenAI
+  voice has one quality, so users see no HD or SD choice.
+- **Dictation transcription model**: MAI-Transcribe on an Azure Speech connection, or a
+  transcription deployment such as `gpt-4o-transcribe`. Live dictation runs only on the Speech
+  resource above, so with a model chosen here voice input records and uploads each clip to that
+  model. **Test live dictation** reports this.
+
+Leave either on **Azure Speech settings above** to keep the Speech resource. SimpleChat makes
+every call, so the browser still talks only to SimpleChat. Audio file transcription keeps using
+the Speech resource above.
+
 How many audio formats can be accepted depends on whether FFmpeg is present in the
 deployment. The tab reports what the current runtime supports; without FFmpeg, only formats
 that transcribe directly are accepted.
@@ -456,6 +475,8 @@ resource, so it lives with the other notification settings under
 | Locale | Defines behavior for the related admin workflow; verify the affected feature after saving. | en-US | `speech_service_locale` |
 | Authentication Type | Chooses whether SimpleChat authenticates to this service with a key, managed identity, or another supported method. | key | `speech_service_authentication_type` |
 | API Key | Provides the secret credential used when the selected authentication mode requires one. | Empty | `speech_service_key` |
+| Spoken replies model | Reads replies aloud with a model from AI Connections instead of the Speech settings. Saves immediately. | Azure Speech settings | `text_to_speech_model_selection`; new interface only |
+| Dictation transcription model | Transcribes recorded dictation with a model from AI Connections instead of the Speech settings; live dictation is not used while one is chosen. Saves immediately. | Azure Speech settings | `transcription_model_selection`; new interface only |
 
 ## File Sync {#file-sync}
 

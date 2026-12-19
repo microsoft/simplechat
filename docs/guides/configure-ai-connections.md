@@ -330,6 +330,35 @@ vectors remain. Clearing the default does not clear this restriction or restore
 legacy settings. See [Change embedding models safely](#change-embedding-models-safely)
 before preparing a switch.
 
+### Spoken replies and dictation
+
+Two speech defaults live in **Admin Settings** > **Audio & Video** > **Voice**, next to the Speech
+resource they can replace:
+
+| Default | Models it lists |
+| --- | --- |
+| **Spoken replies model** | MAI voices on an **Azure Speech** connection; text-to-speech deployments such as `gpt-4o-mini-tts` on Azure OpenAI or Foundry connections. |
+| **Dictation transcription model** | MAI-Transcribe 2.5 and 2 on an **Azure Speech** connection; transcription deployments such as `gpt-4o-transcribe`. |
+
+To use MAI models, add a connection with the provider **Azure Speech (MAI voices and
+transcription)**:
+
+1. Enter the Speech or Foundry resource endpoint, for example
+   `https://my-speech.cognitiveservices.azure.com`, and its region. Choose a resource in a region
+   that offers the MAI models.
+2. Choose **API key** or **Managed identity**. A managed identity needs the resource ID and the
+   **Cognitive Services Speech User** role on the resource.
+3. Select **Discover models**. The connection lists MAI-Voice 2.1 and MAI-Transcribe 2.5 and 2;
+   keep the ones you want and save.
+
+These models are used only for speech: they never appear in the chat, image or embedding
+defaults. Azure Speech connections are added in the application-wide AI Connections list, not in
+workspaces. MAI voices and MAI-Transcribe are in preview.
+
+Leaving a default on **Azure Speech settings above** keeps the Speech resource. Live dictation
+uses only that resource, so choosing a dictation transcription model switches voice input to
+record and upload.
+
 ## Change embedding models safely
 
 This release guards model changes but does not provide a bulk re-embedding or

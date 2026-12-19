@@ -51,6 +51,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from functions_appinsights import log_event
+from functions_speech_capabilities import TRANSCRIPTION_SELECTION_KEY
 
 
 LIVE_PROVIDER_AZURE_SPEECH = "azure_speech"
@@ -256,6 +257,11 @@ def live_dictation_not_configured_reason(settings):
     """Why live dictation cannot run with these settings, or None when it can."""
     if not settings.get("enable_speech_to_text_input", False):
         return "speech_input_off"
+    selection = settings.get(TRANSCRIPTION_SELECTION_KEY)
+    if isinstance(selection, dict) and selection.get("endpoint_id") and selection.get("model_id"):
+        # Dictation is transcribed by the model chosen in AI Connections; live recognition runs
+        # only on the Azure Speech settings, so voice input records and uploads to that model.
+        return "transcription_model_selected"
     if not (settings.get("speech_service_endpoint") or "").strip():
         return "endpoint_missing"
     return None

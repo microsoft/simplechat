@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.300)**
+
+#### New Features
+
+*   **Choose the Speech and Transcription Models in AI Connections**
+    *   Admin Settings > Audio & Video > Voice adds **Spoken replies model** and **Dictation transcription model**. Each lists models from AI Connections; leaving it on **Azure Speech settings above** keeps the Speech resource.
+    *   A new **Azure Speech (MAI voices and transcription)** connection type brings MAI-Voice (spoken replies, with HD and SD) and MAI-Transcribe 2.5 and 2 (dictation) into AI Connections, with a key or managed identity. MAI models are in preview.
+    *   OpenAI audio deployments such as `gpt-4o-mini-tts` and `gpt-4o-transcribe` on Azure OpenAI or Foundry connections can be chosen too. An OpenAI voice has one quality, so no HD or SD choice is shown.
+    *   Speech models are used only for speech; they never appear in the chat, image or embedding defaults. SimpleChat makes every call, so the browser still talks only to SimpleChat.
+    *   With a dictation transcription model chosen, voice input records and uploads to it; live dictation runs only on the Speech resource, and **Test live dictation** says so.
+    *   (Ref: `functions_speech_capabilities.py`, `functions_speech_connections.py`, `functions_ai_connections.py`, `route_backend_tts.py`, `route_backend_speech.py`, `route_backend_models.py`, `admin_settings_fields.py`, `CapabilityModelPicker.tsx`, `ModelConnectionsManager.tsx`, `test_speech_provider_choice.py`, `SPEECH_PROVIDER_CHOICE.md`)
+
 ### **(v1.0.299)**
 
 #### New Features

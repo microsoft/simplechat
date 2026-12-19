@@ -1276,6 +1276,8 @@ export interface BootstrapPayload {
      */
     capabilities?: {
         image_edit?: ImageEditCapability;
+        /** False when the spoken-replies model has a single quality (an OpenAI voice). */
+        spoken_replies?: { supports_quality?: boolean };
     };
     catalogs: {
         models: ModelOption[];

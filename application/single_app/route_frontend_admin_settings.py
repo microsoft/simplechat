@@ -31,6 +31,7 @@ from functions_model_endpoint_validation import (
     ModelEndpointValidationError,
     validate_custom_model_endpoints,
 )
+from functions_speech_connections import reresolve_speech_selections
 from functions_settings import *
 from model_endpoint_ca_bundles import CABundleError
 from functions_appinsights import log_event
@@ -3421,6 +3422,18 @@ def register_route_frontend_admin_settings(bp):
                     notices["image_generation"] = image_warning or "The image default was cleared."
                     new_settings["ai_connection_default_notices"] = notices
                     flash(notices["image_generation"], "warning")
+            # Spoken-replies and dictation models are re-checked against the saved connections too.
+            speech_updates, speech_notices = reresolve_speech_selections(settings, parsed_model_endpoints)
+            if speech_updates:
+                new_settings.update(speech_updates)
+                notices = dict(
+                    new_settings.get("ai_connection_default_notices")
+                    or settings.get("ai_connection_default_notices") or {}
+                )
+                notices.update(speech_notices)
+                new_settings["ai_connection_default_notices"] = notices
+                for notice in speech_notices.values():
+                    flash(notice, "warning")
             try:
                 embedding_settings = read_embedding_settings()
                 if not isinstance(embedding_settings, dict):

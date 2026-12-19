@@ -21,6 +21,9 @@ from functions_live_dictation import (
     run_connection_probe,
 )
 from functions_settings import get_settings
+from functions_ai_connections import AIConnectionError
+from functions_speech_capabilities import TRANSCRIPTION_CAPABILITY
+from functions_speech_connections import resolve_speech_binding, transcribe_with_speech_model
 from functions_wsgi_websocket import (
     WebSocketClosed,
     WsgiWebSocket,
@@ -194,6 +197,10 @@ def register_route_backend_speech(bp):
                 'success': False,
                 'error': 'Speech-to-text chat input is not enabled'
             }), 403
+        if live_dictation_not_configured_reason(settings) == 'transcription_model_selected':
+            # A transcription model chosen in AI Connections handles dictation; the browser
+            # records and uploads to it instead.
+            return jsonify({'success': False, 'error': 'Live dictation is not used with the selected transcription model'}), 409
 
         environ = request.environ
         if not is_websocket_upgrade(environ) or not websocket_available(environ):
@@ -362,7 +369,21 @@ def register_route_backend_speech(bp):
             
             speech_endpoint = (settings.get('speech_service_endpoint') or '').strip()
             speech_locale = settings.get('speech_service_locale', 'en-US')
-            
+
+            # A transcription model chosen in AI Connections replaces the Speech settings.
+            try:
+                transcription_binding = resolve_speech_binding(settings, TRANSCRIPTION_CAPABILITY)
+            except AIConnectionError as binding_error:
+                return jsonify({'success': False, 'error': binding_error.public_message}), 503
+            if transcription_binding is not None:
+                phrases = transcribe_with_speech_model(
+                    transcription_binding, settings, temp_audio_path, 'recording.wav', 'audio/wav', speech_locale,
+                )
+                combined_text = ' '.join(phrases).strip()
+                if combined_text:
+                    return jsonify({'success': True, 'text': combined_text})
+                return jsonify({'success': False, 'error': 'No speech could be recognized'})
+
             if not speech_endpoint:
                 return jsonify({
                     'success': False,

@@ -106,6 +106,8 @@ from functions_group import (
 )
 from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids
 from functions_image_edit import resolve_image_edit_capability
+from functions_speech_capabilities import AZURE_SPEECH_PROVIDER, TEXT_TO_SPEECH_SELECTION_KEY
+from functions_speech_connections import reresolve_speech_selections
 from functions_ai_connections import (
     AIConnectionError,
     CAPABILITY_DEFINITIONS,
@@ -608,7 +610,17 @@ def _build_capabilities(settings):
     authentication, provider payloads and internal model-routing paths never reach the browser.
     """
     capability = resolve_image_edit_capability(settings)
+    # Spoken replies have HD and SD only on Azure Speech (its settings, or a MAI voice); an
+    # OpenAI text-to-speech deployment has one quality, so the player shows no HD/SD choice.
+    spoken_selection = settings.get(TEXT_TO_SPEECH_SELECTION_KEY)
+    spoken_provider = (
+        str(spoken_selection.get("provider") or "").strip().lower()
+        if isinstance(spoken_selection, dict) and spoken_selection.get("endpoint_id") else ""
+    )
     return {
+        "spoken_replies": {
+            "supports_quality": spoken_provider in ("", AZURE_SPEECH_PROVIDER),
+        },
         "image_edit": {
             key: capability[key]
             for key in (
@@ -1777,6 +1789,17 @@ def _persist_global_model_endpoints(
             notices = dict(settings.get("ai_connection_default_notices") or {})
             notices["image_generation"] = image_reason or "The image default was cleared."
             updates["ai_connection_default_notices"] = notices
+
+    # Spoken-replies and dictation models follow the saved connections like the image default.
+    speech_updates, speech_notices = reresolve_speech_selections(settings, saved_endpoints)
+    if speech_updates:
+        updates.update(speech_updates)
+        notices = dict(
+            updates.get("ai_connection_default_notices")
+            or settings.get("ai_connection_default_notices") or {}
+        )
+        notices.update(speech_notices)
+        updates["ai_connection_default_notices"] = notices
 
     if embedding_settings_use_connections(settings):
         resolved_embedding, embedding_reason = resolve_capability_model_selection(

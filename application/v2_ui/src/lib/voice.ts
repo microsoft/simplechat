@@ -225,8 +225,11 @@ export type SpeechQuality = 'hd' | 'sd';
 
 export interface SpeechClip {
     audio: ArrayBuffer;
-    /** The quality the server used, which differs from the request when the voice is missing. */
-    quality: SpeechQuality | null;
+    /**
+     * The quality the server used, which differs from the request when the voice is missing.
+     * 'none' when the spoken-replies model has a single quality; null when not reported.
+     */
+    quality: SpeechQuality | 'none' | null;
     voice: string | null;
 }
 
@@ -263,7 +266,7 @@ export async function synthesizeSpeechClip(
     const quality = (response.headers.get('X-TTS-Quality') || '').toLowerCase();
     return {
         audio: await response.arrayBuffer(),
-        quality: quality === 'hd' || quality === 'sd' ? quality : null,
+        quality: quality === 'hd' || quality === 'sd' || quality === 'none' ? quality : null,
         voice: response.headers.get('X-TTS-Voice'),
     };
 }

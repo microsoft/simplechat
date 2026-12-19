@@ -109,11 +109,13 @@ export function SpeechCapsule({ speechKey, text, compact = false, renderIdle }: 
                     ? <Loader2 size={iconSize} className="animate-spin" aria-label="Preparing speech" />
                     : <Wave paused={paused} />}
             </span>
-            <QualityPill
-                compact={compact}
-                quality={progress.quality}
-                onClick={() => setSpeechQuality(progress.quality === 'hd' ? 'sd' : 'hd')}
-            />
+            {progress.quality ? (
+                <QualityPill
+                    compact={compact}
+                    quality={progress.quality}
+                    onClick={() => setSpeechQuality(progress.quality === 'hd' ? 'sd' : 'hd')}
+                />
+            ) : null}
         </span>
     );
 }
