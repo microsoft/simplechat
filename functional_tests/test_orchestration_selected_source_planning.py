@@ -1,7 +1,7 @@
 # test_orchestration_selected_source_planning.py
 """Selected attachments remain usable during planning and clarification.
 
-Version: 1.0.193
+Version: 1.0.304
 Implemented in: 0.261.355
 Shared two-correction allowance updated in: 0.261.422
 Referenced failed-turn source continuation added in: 0.261.437
@@ -764,6 +764,11 @@ def test_clarification_adds_an_authorized_source_without_duplicate_turns(
     runtime, harness = source_runtime, source_runtime.harness
     monkeypatch.setattr(
         importlib.import_module("functions_documents"), "cosmos_user_documents_container",
+        harness.config.cosmos_user_documents_container,
+    )
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(
+        importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container",
         harness.config.cosmos_user_documents_container,
     )
     request = "Review my selected sources."

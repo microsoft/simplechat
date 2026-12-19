@@ -1,7 +1,7 @@
 # test_group_document_collaboration.py
 """
 Functional tests for immutable group document sharing and repair.
-Version: 1.0.205
+Version: 1.0.304
 Implemented in: 0.261.131
 Workflow alert safety fixture updated in: 0.261.259
 Cache helper namespace given log_event in: 1.0.205
@@ -166,7 +166,8 @@ def sharing(management):
         "GroupDocumentProjectionConflict": fence.GroupDocumentProjectionConflict,
         "log_event": env.logs,
     }
-    execute_functions("functions_documents.py", {
+    # The Search write helpers live below functions_documents (import layering part C).
+    execute_functions("functions_document_revisions.py", {
         "_search_indexing_results_succeeded", "_execute_document_search_write", "_build_archived_scope_value",
     }, search_helpers)
     patch.setattr(env.collaboration, "_get_search_client", lambda **_kwargs: env.search)

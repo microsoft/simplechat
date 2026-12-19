@@ -143,8 +143,10 @@ the workflow availability checks below the capability registry: the list went to
 storage, plan revision and recovery, moved deleting a shared conversation's Orchestrate backing above
 them, and passed that deletion and recovery's output cleanup in as required arguments: the list went
 from 52 to 42 links.
+1.0.304 moved the document revision and tag filter helpers below `functions_documents`, and passed
+provenance's summary reader to `get_document` instead of importing it: the list went from 42 to 34 links.
 1.0.401 moved the planner client and its base error, the checkpoint error, and the external directory and
-configuration errors below the modules that use them: the list went from 42 to 37 links.
+configuration errors below the modules that use them: the list went from 34 to 29 links.
 
 ## Usage Instructions
 

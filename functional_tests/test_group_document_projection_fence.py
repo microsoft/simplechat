@@ -1,7 +1,7 @@
 # test_group_document_projection_fence.py
 """
 Functional test for scope-aware projection/collaboration exclusion.
-Version: 0.261.134
+Version: 1.0.304
 Implemented in: 0.261.130
 
 Conditional in-memory storage exercises the real pure fence helper without
@@ -209,7 +209,7 @@ def test_remote_writer_cannot_finish_after_a_successful_revocation():
 
 def _search_writer(store, *, frozen=False):
     names = {"_execute_document_search_write", "_search_indexing_results_succeeded"}
-    tree = ast.parse((APP_DIR / "functions_documents.py").read_text(encoding="utf-8"))
+    tree = ast.parse((APP_DIR / "functions_document_revisions.py").read_text(encoding="utf-8"))
     module = ast.Module(
         body=[node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names],
         type_ignores=[],
@@ -233,7 +233,7 @@ def _search_writer(store, *, frozen=False):
         "_build_archived_scope_value": lambda value: f"archived_{value}",
         "log_event": lambda *args, **kwargs: None,
     }
-    exec(compile(module, "functions_documents.py", "exec"), scope)
+    exec(compile(module, "functions_document_revisions.py", "exec"), scope)
     return scope["_execute_document_search_write"], events
 
 
@@ -304,7 +304,7 @@ def test_legacy_group_source_update_cannot_overwrite_a_new_collaboration_claim()
     store = ConditionalSource()
     source = store.read_item(item="doc", partition_key="doc")
     source["title"] = "An older metadata request"
-    tree = ast.parse((APP_DIR / "functions_documents.py").read_text(encoding="utf-8"))
+    tree = ast.parse((APP_DIR / "functions_document_revisions.py").read_text(encoding="utf-8"))
     module = ast.Module(
         body=[node for node in tree.body if isinstance(node, ast.FunctionDef)
               and node.name == "_upsert_document_and_sync_access_index"],
@@ -319,7 +319,7 @@ def test_legacy_group_source_update_cannot_overwrite_a_new_collaboration_claim()
         "MatchConditions": MatchConditions,
         "sync_document_access_index_for_document_fail_open": lambda *args, **kwargs: projected.append(args),
     }
-    exec(compile(module, "functions_documents.py", "exec"), scope)
+    exec(compile(module, "functions_document_revisions.py", "exec"), scope)
     def concurrent_claim(current_store):
         current_store.document[fence.GROUP_DOCUMENT_COLLABORATION_OPERATION] = operation("claimed")
         current_store.document["shared_group_ids"] = []
