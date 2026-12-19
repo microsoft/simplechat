@@ -25,15 +25,9 @@ from content_screening.extraction import heartbeat_publication, is_publication, 
 from functions_document_transform_sources import OFFICE_REFERENCE_MIME_TYPES, TEMPLATE_EXTENSIONS, native_template_pages
 
 
-def _document_helpers():
-    # The document module imports the reusable contracts; defer this reverse edge.
-    import functions_documents
-
-    return functions_documents
-
-
-def existing_chunks(document):
-    helpers = _document_helpers()
+def existing_chunks(document, *, document_helpers):
+    # functions_documents passes itself: it imports this module, so this module does not import it.
+    helpers = document_helpers
     subject = subject_from_document(document)
     client = helpers._get_search_client(
         group_id=subject.scope_id if subject.scope_type == "group" else None,
@@ -47,8 +41,8 @@ def existing_chunks(document):
     return sorted(chunks, key=lambda item: (item.get("chunk_sequence") or 0, item.get("id") or ""))
 
 
-def source_bytes(document):
-    helpers = _document_helpers()
+def source_bytes(document, *, document_helpers):
+    helpers = document_helpers
     container, path = helpers.get_document_blob_storage_info(
         document, prefer_archived=document.get("is_current_version") is False,
     )
@@ -91,8 +85,8 @@ def _metadata_from_units(units, file_name):
     return metadata
 
 
-def _project_blob(document, scan, file_name, content, content_type):
-    helpers = _document_helpers()
+def _project_blob(document, scan, file_name, content, content_type, *, document_helpers):
+    helpers = document_helpers
     subject = subject_from_document(document)
     container = helpers._get_blob_container_name(
         group_id=subject.scope_id if subject.scope_type == "group" else None,
@@ -131,14 +125,14 @@ def _project_blob(document, scan, file_name, content, content_type):
     }
 
 
-def _remove_previous_raw_projection(document, scan, projection, storage):
+def _remove_previous_raw_projection(document, scan, projection, storage, *, document_helpers):
     previous = scan.get("previous_blob") or {}
     if (
         not scan.get("sanitized") or not previous.get("container") or not previous.get("path")
         or (previous["container"], previous["path"]) == (projection["blob_container"], projection["blob_path"])
     ):
         return
-    helpers = _document_helpers()
+    helpers = document_helpers
     blob = helpers._get_blob_service_client().get_blob_client(
         container=previous["container"], blob=previous["path"],
     )
@@ -200,8 +194,8 @@ def _tabular_publication_chunks(units, file_name, max_characters, *, include_nat
     return chunks
 
 
-def publish_document(document, units, scan, actor_id, *, storage):
-    helpers = _document_helpers()
+def publish_document(document, units, scan, actor_id, *, storage, document_helpers):
+    helpers = document_helpers
     subject = subject_from_document(document)
     marker = document.get(SCREENING_FIELD) or {}
     if (
@@ -248,7 +242,7 @@ def publish_document(document, units, scan, actor_id, *, storage):
         "public_workspace_id": subject.scope_id if subject.scope_type == "public" else None,
     }
     client = helpers._get_search_client(**scope_args)
-    projection = _project_blob(document, scan, file_name, content, content_type)
+    projection = _project_blob(document, scan, file_name, content, content_type, document_helpers=helpers)
     helpers.delete_document_chunks(subject.document_id, **scope_args)
     total_tokens, model_name = 0, None
     batch = []
@@ -297,7 +291,7 @@ def publish_document(document, units, scan, actor_id, *, storage):
             group_id=scope_args["group_id"], document_id=subject.document_id,
             document_version=document.get("version") or 1,
         )
-    _remove_previous_raw_projection(document, scan, projection, storage)
+    _remove_previous_raw_projection(document, scan, projection, storage, document_helpers=helpers)
     return {
         **metadata, **projection, "num_chunks": len(chunks), "number_of_pages": len(chunks),
         "indexed_chunk_count_version": int(document.get("version") or 1),

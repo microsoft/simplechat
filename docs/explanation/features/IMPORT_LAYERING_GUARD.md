@@ -139,6 +139,8 @@ list went to 90 links.
 plan replay and chat execution: the list went to 58 links.
 1.0.295 passed the four workflow step preparers to the plan validator as one required object, and moved
 the workflow availability checks below the capability registry: the list went to 52 links.
+1.0.403 passed the document helpers to screening publication instead of importing them: the list lost
+one link.
 
 ## Usage Instructions
 
