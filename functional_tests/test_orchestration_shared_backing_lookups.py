@@ -188,8 +188,10 @@ def test_uploads_go_to_the_shared_conversation_not_the_backing(backed, monkeypat
 
 def test_microsoft_365_cards_keep_resolving_to_the_classic_source(backed, monkeypatch):
     runtime = importlib.import_module("functions_m365_runtime")
-    monkeypatch.setattr(runtime, "cosmos_conversations_container", backed.harness.conversations)
-    monkeypatch.setattr(runtime, "assert_user_can_participate_in_collaboration_conversation", view)
+    access = importlib.import_module("functions_m365_workflow_access")
+    for module in (runtime, access):
+        monkeypatch.setattr(module, "cosmos_conversations_container", backed.harness.conversations)
+        monkeypatch.setattr(module, "assert_user_can_participate_in_collaboration_conversation", view)
     for user_id in ("owner", "guest"):
         resolved_conversation_id = runtime.resolve_m365_audit_conversation_id(user_id, SHARED_ID)
         assert resolved_conversation_id == CLASSIC_SOURCE_ID

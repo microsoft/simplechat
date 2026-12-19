@@ -8,12 +8,11 @@ from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosHttpResponseError
 
 from config import (
-    CLIENTS,
-    build_enhanced_citations_blob_service_client,
     cosmos_conversations_container,
     cosmos_messages_container,
 )
 from functions_appinsights import log_event
+from functions_chat_memory_blob import get_chat_memory_blob_client
 from functions_collaboration import build_conversation_participation_context
 from functions_conversation_memory import (
     ConversationMemoryStore,
@@ -26,18 +25,9 @@ from functions_m365_execution import (
     authorize_m365_publication,
     get_m365_execution_context,
 )
-from functions_settings import get_settings
 
 
 MEMORY_ARTIFACT_KIND = "conversation_memory"
-
-
-def get_chat_memory_blob_client():
-    """Use configured chat storage independently from citation display settings."""
-    client = CLIENTS.get("storage_account_office_docs_client")
-    if client is not None:
-        return client
-    return build_enhanced_citations_blob_service_client(get_settings())
 
 
 def resolve_memory_context(execution=None):
@@ -49,7 +39,7 @@ def resolve_memory_context(execution=None):
     )
     if execution.workflow_id:
         # The workflow owner supplies a validated destination; this does not switch user identity.
-        from functions_m365_runtime import load_current_workflow, workflow_destination_access
+        from functions_m365_workflow_access import load_current_workflow, workflow_destination_access
         from flask import g
         workflow = load_current_workflow(g.m365_workflow)
         workflow_destination_access(execution.actor_user_id, workflow, execution.conversation_id)

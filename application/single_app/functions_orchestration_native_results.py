@@ -4086,8 +4086,10 @@ def execute_native_orchestration_step(
                 raise NativeOrchestrationBridgeError("native_request_invalid")
             # These services require bootstrap-owned native clients only when invoked.
             from functions_native_tabular_compute import (
-                NativeTabularComputeError, _compute_request, build_native_tabular_compute_callback,
+                NativeTabularComputeError,
+                _compute_request,
             )
+            from functions_native_tabular_compute_callback import build_native_tabular_compute_callback
             from functions_tabular_orchestration import execute_tabular_plan
 
             try:

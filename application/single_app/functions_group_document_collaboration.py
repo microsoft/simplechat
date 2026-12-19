@@ -192,7 +192,7 @@ def _positive_group(group):
 def _publication_view(document, user_id, group_id, context):
     # Publication loading is deferred because ordinary sharing has no dependency
     # on private artifact/source material and must not probe it.
-    from functions_group_document_publication import group_publication_view
+    from functions_group_document_publication_view import group_publication_view
 
     return group_publication_view(document, user_id, group_id, context=context)
 

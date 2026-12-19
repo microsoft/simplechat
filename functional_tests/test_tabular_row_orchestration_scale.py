@@ -1472,7 +1472,7 @@ def _load_idempotent_artifact_helper():
     namespace = {
         'hashlib': hashlib,
         'generated_chat_artifact_address': importlib.import_module(
-            'functions_generated_artifact_sources',
+            'functions_generated_artifact_address',
         ).generated_chat_artifact_address,
         'write_blob_with_container_recovery': importlib.import_module(
             'blob_container_readiness',

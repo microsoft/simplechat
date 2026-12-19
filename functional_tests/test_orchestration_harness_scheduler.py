@@ -876,7 +876,7 @@ def test_scheduler_reopens_native_once_per_tick_with_new_result_epochs(harness, 
             return open_result(**kwargs)
 
         monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", read_once)
         pending, _, _ = tick(harness, max_outputs=0)
         pending_record = harness.read()
@@ -1140,7 +1140,7 @@ def test_scheduler_continuation_io_retains_native_work_without_denial_or_replay(
         bridge = importlib.import_module("functions_orchestration_native_results")
         monkeypatch.setattr(scheduler._Tick, "claim", claim_then_interrupt)
         monkeypatch.setattr(bridge, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", forbidden)
         outcome, _, logs = tick(harness, max_outputs=0)
         current = harness.read()

@@ -139,6 +139,8 @@ list went to 90 links.
 plan replay and chat execution: the list went to 58 links.
 1.0.295 passed the four workflow step preparers to the plan validator as one required object, and moved
 the workflow availability checks below the capability registry: the list went to 52 links.
+1.0.394 moved eight small pieces, among them the native compute callback, the document publication
+views and the runtime usage recorder: the list went to 45 links.
 
 ## Usage Instructions
 

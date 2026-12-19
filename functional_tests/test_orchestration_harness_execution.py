@@ -2871,7 +2871,7 @@ def test_native_waiting_resumes_the_same_headless_attempt_without_resubmission(h
             return open_result(**kwargs)
 
         monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", read_once)
         pending = harness.continue_waiting("pending-native-event")
         pending_store = pending.services.results.store

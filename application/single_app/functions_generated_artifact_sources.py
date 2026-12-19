@@ -2,7 +2,6 @@
 """Shared source dispatch for generated files, independent of their renderer."""
 
 from copy import deepcopy
-import uuid
 
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_orchestration_artifacts import (
@@ -24,18 +23,6 @@ def has_generated_artifact_source(metadata):
             "generated-export:v1:", ORCHESTRATION_ARTIFACT_KEY_PREFIX,
         ))
     )
-
-
-def generated_chat_artifact_address(owner_id, conversation_id, file_name, idempotency_key, blob_container):
-    suffix = uuid.uuid5(
-        uuid.NAMESPACE_URL, f"simplechat-generated-artifact:{conversation_id}:{idempotency_key}",
-    ).hex if idempotency_key else uuid.uuid4().hex
-    message_id = f"{conversation_id}_generated_file_{suffix}"
-    return {
-        "conversation_id": conversation_id, "artifact_message_id": message_id,
-        "file_name": file_name, "blob_container": blob_container,
-        "blob_path": f"{owner_id}/{conversation_id}/generated/{message_id}/{file_name}",
-    }
 
 
 def generated_artifact_source_metadata(source):

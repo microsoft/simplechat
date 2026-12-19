@@ -88,9 +88,9 @@ from functions_generated_artifact_sources import (
     authorize_generated_artifact_preparation,
     authorize_generated_artifact_source,
     generated_artifact_source_metadata,
-    generated_chat_artifact_address,
     has_generated_artifact_source,
 )
+from functions_generated_artifact_address import generated_chat_artifact_address
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 import functions_group
 from functions_group import (
@@ -129,7 +129,6 @@ from utils_cache import invalidate_group_search_cache, invalidate_personal_searc
 
 
 SIMPLECHAT_PLUGIN_TYPE = "simplechat"
-SIMPLECHAT_DEFAULT_ENDPOINT = "simplechat://internal"
 # Marks a message an agent posted through add_conversation_message. Clients render it as
 # markdown, the same way they render the agent's replies (see isAgentPostedMessage in the V2 UI).
 AGENT_POSTED_MESSAGE_METADATA = {"posted_via": "agent_action", "content_format": "markdown"}

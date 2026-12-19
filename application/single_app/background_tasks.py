@@ -72,13 +72,13 @@ from functions_m365_execution import configure_m365_execution, validate_m365_wor
 from functions_m365_file_runtime import configure_m365_file_runtime
 from functions_m365_runtime import (
     configure_m365_pending_delivery_runtime,
-    load_current_workflow,
     resolve_m365_action_config,
     resolve_m365_action_selection,
     resolve_m365_workflow_binding,
     validate_m365_approval_decision,
     validate_m365_workflow_execution,
 )
+from functions_m365_workflow_access import load_current_workflow
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
 from functions_workflow_runtime import queue_durable_workflow_run
