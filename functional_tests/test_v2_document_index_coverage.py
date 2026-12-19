@@ -1,7 +1,7 @@
 # test_v2_document_index_coverage.py
 """
 Runtime regressions for shared V2 document access index coverage.
-Version: 0.261.407
+Version: 1.0.304
 Implemented in: 0.261.407
 
 Real application owners execute with network blocked. Storage point responses
@@ -94,6 +94,8 @@ def owners(monkeypatch):
     with fresh_application_imports():
         dai = importlib.import_module("functions_document_access_index")
         documents = importlib.import_module("functions_documents")
+        # Revision-family selection and repair live below functions_documents (import layering part C).
+        revisions = importlib.import_module("functions_document_revisions")
         group = importlib.import_module("functions_group_document_reads")
         public = importlib.import_module("functions_public_document_reads")
         knowledge = importlib.import_module("functions_assigned_knowledge")
@@ -107,7 +109,7 @@ def owners(monkeypatch):
         monkeypatch.setattr(dai, "cosmos_settings_container", state)
         monkeypatch.setattr(dai, "get_settings", lambda: settings)
         monkeypatch.setattr(dai.app_settings_cache, "get_app_cache_redis_client", lambda: None)
-        for module in (documents, knowledge, cache):
+        for module in (documents, revisions, knowledge, cache):
             for scope, name in (
                 ("personal", "cosmos_user_documents_container"),
                 ("group", "cosmos_group_documents_container"),
@@ -121,7 +123,7 @@ def owners(monkeypatch):
         monkeypatch.setattr(public, "require_public_document_read_context", lambda *args: ({}, "Owner"))
         monkeypatch.setattr(knowledge, "filter_available_results", lambda rows, **kwargs: rows)
         case = SimpleNamespace(
-            dai=dai, documents=documents, group=group, public=public, knowledge=knowledge,
+            dai=dai, documents=documents, revisions=revisions, group=group, public=public, knowledge=knowledge,
             search=search, cache=cache, index=index, state=state, sources=sources,
             settings=settings,
         )
@@ -275,7 +277,7 @@ def test_indexed_cache_hit_skips_source_enumeration_and_repair(owners, monkeypat
     owners.seed("document")
     search = configure_search(owners, monkeypatch, caching=True)
     repair = Mock(side_effect=AssertionError("Cache hits must not enumerate revisions."))
-    monkeypatch.setattr(owners.documents, "normalize_document_revision_families", repair)
+    monkeypatch.setattr(owners.revisions, "normalize_document_revision_families", repair)
     cache_store = Mock()
     cache_store.read_item.return_value = CosmosDict({
         "expiry_time": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
@@ -297,7 +299,7 @@ def test_disabled_result_cache_does_no_fingerprinting(owners, monkeypatch):
     monkeypatch.setattr(owners.dai, "query_document_access_index_fingerprint", fingerprint)
     monkeypatch.setattr(search, "generate_search_cache_key", fingerprint)
     monkeypatch.setattr(search, "generate_embedding", lambda *args, **kwargs: None)
-    monkeypatch.setattr(owners.documents, "normalize_document_revision_families", lambda **kwargs: False)
+    monkeypatch.setattr(owners.revisions, "normalize_document_revision_families", lambda **kwargs: False)
     result = search.hybrid_search("policy", "reader", doc_scope="personal")
     assert result is None and not fingerprint.called
 
@@ -344,7 +346,7 @@ def test_search_caches_only_with_unchanged_normalization(owners, monkeypatch, no
             raise RuntimeError("Injected normalization failure.")
         return normalization == "repair_changed"
 
-    monkeypatch.setattr(owners.documents, "normalize_document_revision_families", normalize)
+    monkeypatch.setattr(owners.revisions, "normalize_document_revision_families", normalize)
     result = search.hybrid_search("policy", "reader", doc_scope="personal")
     assert result == [] and transport.call_count == 1
     assert store.call_count == (1 if normalization == "unchanged" else 0)

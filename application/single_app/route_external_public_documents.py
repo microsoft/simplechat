@@ -7,6 +7,7 @@ from content_screening.contracts import ScreeningError
 import tempfile
 import os
 from functions_document_access_index import validate_document_access_index_shadow
+from functions_document_revisions import select_current_documents
 from config import *
 import uuid
 from flask import jsonify, request

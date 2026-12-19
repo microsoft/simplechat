@@ -1,7 +1,7 @@
 # test_v2_document_source_selection.py
 """
 Runtime regressions for workspace-sidebar discovery and additive source admission.
-Version: 0.261.407
+Version: 1.0.304
 Implemented in: 0.261.395
 Real configuration container naming covered in: 0.261.400
 DAI-first discovery and source fallback implemented in: 0.261.404
@@ -55,7 +55,7 @@ def sources(monkeypatch):
     monkeypatch.setitem(sys.modules, "config", config)
     index = Mock(return_value={"success": False, "status": "backfill_not_ready"})
     dependency(monkeypatch, "functions_document_access_index", query_document_access_index_documents=index)
-    dependency(monkeypatch, "functions_documents", select_current_documents=list)
+    dependency(monkeypatch, "functions_document_revisions", select_current_documents=list)
     dependency(monkeypatch, "functions_settings", get_settings=lambda: settings)
     dependency(monkeypatch, "functions_group", get_user_groups=lambda user_id: groups)
     dependency(monkeypatch, "functions_public_workspaces",

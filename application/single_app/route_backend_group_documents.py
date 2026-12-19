@@ -15,6 +15,7 @@ import tempfile
 import os
 from content_screening.contracts import ScreeningConflictError
 from functions_document_access_index import validate_document_access_index_shadow
+from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from config import *
 import uuid
 from flask import jsonify, request
@@ -1121,7 +1122,7 @@ def register_route_backend_group_documents(bp):
             param_count += 1
 
         if tags_filter:
-            from functions_documents import sanitize_tags_for_filter
+            from functions_document_tag_filters import sanitize_tags_for_filter
             tags_list = sanitize_tags_for_filter(tags_filter)
             if tags_list:
                 shadow_tags_filter = tags_list
@@ -2765,7 +2766,8 @@ def register_route_backend_group_documents(bp):
         if not tag_name:
             return jsonify({'error': 'tag_name is required'}), 400
 
-        from functions_documents import normalize_tag, validate_tag_color, validate_tags
+        from functions_documents import validate_tag_color, validate_tags
+        from functions_document_tag_filters import normalize_tag
         from datetime import datetime, timezone
 
         try:
@@ -2959,7 +2961,8 @@ def register_route_backend_group_documents(bp):
         new_name = data.get('new_name')
         new_color = data.get('color')
 
-        from functions_documents import normalize_tag, validate_tag_color, validate_tags, update_document
+        from functions_documents import validate_tag_color, validate_tags, update_document
+        from functions_document_tag_filters import normalize_tag
 
         try:
             normalized_old_tag = normalize_tag(tag_name)
@@ -3079,7 +3082,8 @@ def register_route_backend_group_documents(bp):
         if error_response:
             return error_response
 
-        from functions_documents import normalize_tag, update_document
+        from functions_documents import update_document
+        from functions_document_tag_filters import normalize_tag
 
         try:
             normalized_tag = normalize_tag(tag_name)

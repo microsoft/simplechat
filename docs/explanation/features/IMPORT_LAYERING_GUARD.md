@@ -143,9 +143,11 @@ the workflow availability checks below the capability registry: the list went to
 storage, plan revision and recovery, moved deleting a shared conversation's Orchestrate backing above
 them, and passed that deletion and recovery's output cleanup in as required arguments: the list went
 from 52 to 42 links.
+1.0.304 moved the document revision and tag filter helpers below `functions_documents`, and passed
+provenance's summary reader to `get_document` instead of importing it: the list went from 42 to 34 links.
 1.0.391 moved six orchestration step contracts (the source manifest resolver, the document transformation
 preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup
-and the workflow run outcomes) below the modules that use them: the list went from 42 to 33 links.
+and the workflow run outcomes) below the modules that use them: the list went from 34 to 25 links.
 
 ## Usage Instructions
 

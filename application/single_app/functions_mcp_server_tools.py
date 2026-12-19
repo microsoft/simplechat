@@ -22,14 +22,9 @@ from functions_collaboration import (
     list_personal_collaboration_conversations_for_user,
     serialize_collaboration_conversation,
 )
-from functions_documents import (
-    _query_accessible_documents,
-    get_workspace_tags,
-    normalize_tag,
-    sanitize_tags_for_filter,
-    select_current_documents,
-    sort_documents,
-)
+from functions_documents import get_workspace_tags, sort_documents
+from functions_document_revisions import _query_accessible_documents, select_current_documents
+from functions_document_tag_filters import normalize_tag, sanitize_tags_for_filter
 from functions_message_artifacts import filter_assistant_artifact_items
 from functions_message_deletion import is_soft_deleted_message
 from functions_personal_workflows import (

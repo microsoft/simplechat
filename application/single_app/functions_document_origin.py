@@ -146,3 +146,27 @@ def reject_origin_fields(payload):
                     pending.append(value)
         elif isinstance(current, (list, tuple)):
             pending.extend(item for item in current if isinstance(item, (Mapping, list, tuple)))
+
+
+_SERVER_TAG = re.compile(r"[a-z0-9_-]{1,50}\Z")
+
+
+def apply_document_provenance(metadata, *, origin=None, server_tags=None):
+    """Stamp new document-version metadata with its server-derived origin and server tags.
+
+    Any origin fields already present (for example carried from a copied record) are removed
+    first, so each version holds only the origin its own creator supplied.
+    """
+    for field_name in ORIGIN_FIELD_NAMES:
+        metadata.pop(field_name, None)
+    if origin is not None:
+        metadata[ORIGIN_FIELD] = validate_origin(origin)
+    tags = [tag for tag in (server_tags or ()) if isinstance(tag, str) and _SERVER_TAG.match(tag)]
+    if tags:
+        current = metadata.get("tags")
+        merged = [tag for tag in current if isinstance(tag, str)] if isinstance(current, list) else []
+        for tag in tags:
+            if tag not in merged:
+                merged.append(tag)
+        metadata["tags"] = merged
+    return metadata
