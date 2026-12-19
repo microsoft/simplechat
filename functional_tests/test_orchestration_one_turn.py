@@ -154,6 +154,7 @@ def test_a_later_attempt_is_checked_with_the_time_the_turn_began(real_http_harne
     clock = recovery._now
     # Every attempt the server prepares is created two minutes after the turn began.
     monkeypatch.setattr(recovery, "_now", lambda: clock() + timedelta(minutes=2))
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: clock() + timedelta(minutes=2))
     harness_ = real_http_harness.harness
     record = failing_then_completing(harness_, **{LOOP: True, ONE_TURN: True})
     run(real_http_harness, record)

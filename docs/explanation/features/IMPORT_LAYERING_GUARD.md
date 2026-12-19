@@ -139,6 +139,10 @@ list went to 90 links.
 plan replay and chat execution: the list went to 58 links.
 1.0.295 passed the four workflow step preparers to the plan validator as one required object, and moved
 the workflow availability checks below the capability registry: the list went to 52 links.
+1.0.392 moved the lease helpers, the chat Analyze cleanup and the chat file cleanup below collaboration
+storage, plan revision and recovery, moved deleting a shared conversation's Orchestrate backing above
+them, and passed that deletion and recovery's output cleanup in as required arguments: the list went
+from 52 to 42 links.
 
 ## Usage Instructions
 

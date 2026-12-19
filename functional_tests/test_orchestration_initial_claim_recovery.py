@@ -204,6 +204,9 @@ def test_first_binding_cas_cannot_overwrite_a_concurrent_owner_or_stop(harness, 
                     harness.recovery.cleanup_conversation_checkpoints(
                         "conversation-1", "owner", authorize_cleanup,
                         conversation_container=harness.conversations, message_container=harness.messages,
+                        output_cleanup=lambda run_id: harness.bootstrap.build_orchestration_cleanup_service(
+                            "owner", "conversation-1",
+                        ).enroll_run_cleanup(run_id),
                     )
                 else:
                     updates = (
@@ -346,7 +349,7 @@ def test_lost_initial_claim_acknowledgement_recovers_without_restarting_the_budg
     before = harness.read()
     assert len(writes) == 1 and before == writes[0]
     assert harness.model_calls == [] and harness.clients == []
-    execution_clock[0] += timedelta(seconds=harness.recovery.LEASE_SECONDS + 1)
+    execution_clock[0] += timedelta(seconds=importlib.import_module("functions_orchestration_leases").LEASE_SECONDS + 1)
     result, _, _ = tick(harness, clock=lambda: execution_clock[0])
     saved = harness.read()
     assert result["ok"], result["errors"]
@@ -370,7 +373,7 @@ def test_lost_first_binding_acknowledgement_cannot_adopt_a_successor_claim(
             previous = harness.runs.read_item(item, body["conversation_id"])
             saved = replace_item(item=item, body=body, **kwargs)
             if previous.get("execution_binding") is None and body.get("execution_binding") is not None:
-                execution_clock[0] += timedelta(seconds=harness.recovery.LEASE_SECONDS + 1)
+                execution_clock[0] += timedelta(seconds=importlib.import_module("functions_orchestration_leases").LEASE_SECONDS + 1)
                 winner = claim(harness, mode="execute")
                 if winner is None:
                     raise AssertionError("The successor did not acquire the expired claim.")
