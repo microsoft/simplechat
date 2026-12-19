@@ -5,10 +5,29 @@ Backend routes for speech-to-text functionality.
 from config import *
 from flask import jsonify, request
 from functions_appinsights import log_event
-from functions_authentication import login_required, user_required, get_current_user_id
+from functions_authentication import admin_required, login_required, user_required, get_current_user_id
 from functions_debug import debug_print
 from functions_documents import _get_speech_config, _transcribe_audio_with_fast_api
+from functions_live_dictation import (
+    HUB_SEND_TIMEOUT_SECONDS,
+    MAX_MESSAGE_BYTES,
+    PROBE_MAX_MESSAGE_BYTES,
+    LiveDictationRun,
+    LiveSessionLimiter,
+    drive_live_dictation,
+    get_live_dictation_hub,
+    live_dictation_not_configured_reason,
+    open_live_transcription_session,
+    run_connection_probe,
+)
 from functions_settings import get_settings
+from functions_wsgi_websocket import (
+    WebSocketClosed,
+    WsgiWebSocket,
+    closed_response,
+    is_websocket_upgrade,
+    websocket_available,
+)
 from swagger_wrapper import swagger_route, get_auth_security
 import azure.cognitiveservices.speech as speechsdk
 import logging
@@ -148,7 +167,153 @@ def _transcribe_chat_wav(temp_audio_path, settings, speech_endpoint, speech_loca
 
 def register_route_backend_speech(bp):
     """Register speech-to-text routes"""
+
+    # Live sessions in this process. They run on the process's live dictation hub thread, not
+    # on request threads, so the cap is about Speech SDK resources rather than gunicorn threads.
+    live_session_limiter = LiveSessionLimiter()
+
+    # websocket=True: Werkzeug routes WebSocket handshakes only to rules marked for them.
+    @bp.route('/api/speech/live', methods=['GET'], websocket=True)
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def live_dictation_socket():
+        """
+        Live dictation over one WebSocket: the browser sends microphone audio, SimpleChat
+        recognizes it with its own Speech configuration and sends the words back as they form.
+
+        The browser never connects to the Speech service. When this route cannot serve a session
+        (voice input off, not a WebSocket request, too many sessions, or the service fails to
+        start) the browser records and uploads instead. See functions_live_dictation.py for the
+        message protocol.
+        """
+        user_id = get_current_user_id()
+        settings = get_settings()
+        if not settings.get('enable_speech_to_text_input', False):
+            return jsonify({
+                'success': False,
+                'error': 'Speech-to-text chat input is not enabled'
+            }), 403
+
+        environ = request.environ
+        if not is_websocket_upgrade(environ) or not websocket_available(environ):
+            return jsonify({'success': False, 'error': 'A WebSocket connection is required'}), 400
+
+        if not live_session_limiter.acquire(user_id):
+            log_event(
+                "[SPEECH] Live dictation refused: session limit reached.",
+                extra={"user_id": user_id, "failure_code": "live_session_limit"},
+                level=logging.WARNING,
+            )
+            return jsonify({'success': False, 'error': 'Too many live dictation sessions'}), 429
+
+        connection = None
+        run = None
+        handed_off = False
+        started = time.monotonic()
+
+        def session_ended(outcome):
+            live_session_limiter.release(user_id)
+            log_event(
+                "[SPEECH] Live dictation session ended.",
+                extra={
+                    "user_id": user_id,
+                    "outcome": outcome,
+                    "duration_seconds": round(time.monotonic() - started, 1),
+                },
+                debug_only=True,
+            )
+
+        try:
+            connection = WsgiWebSocket.accept(environ, max_message_bytes=MAX_MESSAGE_BYTES)
+            if connection is None:
+                return jsonify({'success': False, 'error': 'WebSocket handshake failed'}), 400
+
+            run = LiveDictationRun(
+                connection,
+                lambda emit: open_live_transcription_session(
+                    settings, emit, _get_speech_config, speechsdk,
+                ),
+                WebSocketClosed,
+            )
+            # Starting recognition is the one slow step; it runs here, then the session moves
+            # to this process's hub and this thread goes back to serving requests.
+            if run.start():
+                if connection.can_hand_off():
+                    connection.hand_off(HUB_SEND_TIMEOUT_SECONDS)
+                    get_live_dictation_hub().add(run, connection, on_end=session_ended)
+                    handed_off = True
+                else:
+                    drive_live_dictation(run)
+        except Exception as session_error:
+            log_event(
+                "[SPEECH] Live dictation session failed.",
+                extra={"user_id": user_id, "error_type": type(session_error).__name__},
+                level=logging.WARNING,
+            )
+        finally:
+            if not handed_off:
+                if run is not None:
+                    run.close()
+                if connection is not None:
+                    connection.close()
+                session_ended(run.outcome if run is not None else None)
+        if connection is None:
+            return jsonify({'success': False, 'error': 'Live dictation could not start'}), 500
+        return closed_response(connection)
     
+    @bp.route('/api/admin/speech/live-check', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def live_dictation_admin_check():
+        """
+        For the admin connection test: whether the saved settings let live dictation run.
+        Returns ``{"configured": bool, "reason": "speech_input_off" | "endpoint_missing" | null}``.
+        """
+        reason = live_dictation_not_configured_reason(get_settings())
+        return jsonify({'configured': reason is None, 'reason': reason})
+
+    # websocket=True: Werkzeug routes WebSocket handshakes only to rules marked for them.
+    @bp.route('/api/admin/speech/live-probe', methods=['GET'], websocket=True)
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def live_dictation_admin_probe():
+        """
+        The admin connection test: a WebSocket along the same path as users' dictation that
+        answers one ping and closes. It opens no Speech session and takes no audio, so it shows
+        only whether App Service and any gateway in front of SimpleChat pass WebSockets.
+        """
+        environ = request.environ
+        if not is_websocket_upgrade(environ) or not websocket_available(environ):
+            return jsonify({'success': False, 'error': 'A WebSocket connection is required'}), 400
+
+        connection = None
+        outcome = None
+        try:
+            connection = WsgiWebSocket.accept(environ, max_message_bytes=PROBE_MAX_MESSAGE_BYTES)
+            if connection is None:
+                return jsonify({'success': False, 'error': 'WebSocket handshake failed'}), 400
+            outcome = run_connection_probe(connection, WebSocketClosed)
+        except Exception as probe_error:
+            log_event(
+                "[SPEECH] Live dictation connection test failed.",
+                extra={"error_type": type(probe_error).__name__},
+                level=logging.WARNING,
+            )
+        finally:
+            if connection is not None:
+                connection.close()
+        log_event(
+            "[SPEECH] Live dictation connection test.",
+            extra={"user_id": get_current_user_id(), "outcome": outcome},
+            debug_only=True,
+        )
+        if connection is None:
+            return jsonify({'success': False, 'error': 'The connection test could not run'}), 500
+        return closed_response(connection)
+
     @bp.route('/api/speech/transcribe-chat', methods=['POST'])
     @swagger_route(security=get_auth_security())
     @login_required

@@ -12,7 +12,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { FileText, FolderOpen, Loader2, PenLine, RotateCcw, Send, Tag as TagIcon, X } from 'lucide-react';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
-import { appendDictatedText, revertDictatedSegments } from '../../lib/voice';
+import { useDictation } from '../../lib/useDictation';
 import {
     assistSpokenReplies,
     createAssistAutoplayTracker,
@@ -189,7 +189,11 @@ export function AssistThread({
         useBootstrapStore((state) => state.data?.features?.enable_text_to_speech),
     );
     const [voiceStatus, setVoiceStatus] = useState<RecordingState>('idle');
-    const voiceBaselineRef = useRef('');
+    const dictation = useDictation({
+        text: thread.draft.text,
+        setText: (text) => thread.setDraft((current) => ({ ...current, text })),
+        textareaRef: thread.inputRef,
+    });
     const { exchanges, pending } = thread;
     // Replies are read through the app's one reader under keys only this thread uses.
     const speechPrefix = `assist:${inputId}:`;
@@ -390,6 +394,7 @@ export function AssistThread({
                             conversationId={conversationId}
                             disabled={inputDisabled}
                             voiceStatus={voiceStatus}
+                            provisionalRange={dictation.provisional}
                             placeholder={placeholder}
                             rows={3}
                             onSubmit={submit}
@@ -420,28 +425,10 @@ export function AssistThread({
                         <div className="ml-auto flex items-center gap-1.5">
                             {speechEnabled && (
                                 <VoiceInput
+                                    dictation={dictation}
                                     compact
                                     disabled={inputDisabled}
-                                    onSessionStart={() => {
-                                        voiceBaselineRef.current = thread.draft.text;
-                                    }}
                                     onStateChange={setVoiceStatus}
-                                    onCancelSession={(segments) =>
-                                        thread.setDraft((current) => ({
-                                            ...current,
-                                            text: revertDictatedSegments(
-                                                current.text,
-                                                voiceBaselineRef.current,
-                                                segments,
-                                            ),
-                                        }))
-                                    }
-                                    onTranscribed={(transcript) =>
-                                        thread.setDraft((current) => ({
-                                            ...current,
-                                            text: appendDictatedText(current.text, transcript),
-                                        }))
-                                    }
                                 />
                             )}
                             {ttsEnabled && <VoiceReplyControl compact />}

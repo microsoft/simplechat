@@ -3247,7 +3247,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_speech_to_text_input",
             "type": "switch",
             "label": "Voice input (speech-to-text)",
-            "help": "Users can record up to 90 seconds in the chat box instead of typing.",
+            "help": (
+                "Users dictate into the chat box and text fields; words appear as they "
+                "speak and stay editable."
+            ),
             "default": False,
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },
@@ -3257,6 +3260,17 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Voice responses (text-to-speech)",
             "help": "Each message gains a speaker button that reads the response aloud.",
             "default": False,
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
+            "type": "component",
+            "component": "live-dictation-connection-test",
+            "label": "Live dictation connection",
+            "help": (
+                "Opens a WebSocket from this browser to SimpleChat, the way users' dictation "
+                "does, so a gateway in front of SimpleChat is part of the test. Uses saved "
+                "settings."
+            ),
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },
         {

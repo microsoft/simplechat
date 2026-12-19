@@ -156,6 +156,8 @@ export interface ComposerEditorProps {
     labelClassName?: string;
     /** Active voice dictation status, rendered inline below the textarea as Listening… / Finishing… */
     voiceStatus?: 'idle' | 'recording' | 'transcribing';
+    /** Dictated words still being recognized, drawn muted until final. */
+    provisionalRange?: { start: number; end: number } | null;
 }
 
 export interface ComposerEditorActions {
@@ -235,6 +237,7 @@ export function ComposerEditor({
     invalid = false,
     labelClassName = 'sr-only',
     voiceStatus = 'idle',
+    provisionalRange = null,
 }: ComposerEditorProps) {
     const localTextareaRef = useRef<HTMLTextAreaElement>(null);
     const localFileInputRef = useRef<HTMLInputElement>(null);
@@ -1212,7 +1215,8 @@ export function ComposerEditor({
             )}
             <label htmlFor={id} className={labelClassName}>{label}</label>
             <div className="relative">
-                <ComposerHighlight text={draft.text} tokens={contextTokens} backdropRef={backdropRef} />
+                <ComposerHighlight text={draft.text} tokens={contextTokens} backdropRef={backdropRef}
+                    provisional={provisionalRange} />
                 <textarea id={id} ref={textareaRef} rows={rows} value={draft.text} disabled={disabled}
                     placeholder={placeholder} aria-describedby={describedBy} aria-invalid={invalid || undefined}
                     onChange={(event) => {

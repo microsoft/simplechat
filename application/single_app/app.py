@@ -290,6 +290,7 @@ from functions_settings import get_settings
 from functions_ai_connection_migration import initialize_ai_connections
 from functions_authentication import get_current_user_id
 from functions_global_agents import ensure_default_global_agent_exists
+from functions_live_dictation import classic_bundle_url
 from background_tasks import start_background_task_threads
 
 from route_external_health import *
@@ -674,7 +675,8 @@ def inject_settings():
         model_endpoint_routing_api_types=get_model_endpoint_provider_ui_options(routing_schema_version=2),
         model_endpoint_library=get_model_endpoint_library_options(),
         model_endpoint_profiles=get_custom_endpoint_profile_options(),
-        mcp_ui_enabled=is_mcp_ui_enabled()
+        mcp_ui_enabled=is_mcp_ui_enabled(),
+        live_dictation_bundle_url=classic_bundle_url(app.static_folder, url_for, VERSION),
     )
 
 @app.template_filter('to_datetime')
@@ -703,6 +705,9 @@ def reload_kernel_if_needed():
 UNSAFE_STATE_CHANGING_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
 GET_STATE_CHANGING_PATH_PREFIXES = (
     '/api/chat/stream/reattach/',
+    # Live dictation WebSocket handshakes are GETs; only this site may open one.
+    '/api/speech/live',
+    '/api/admin/speech/live-probe',
 )
 SAME_ORIGIN_FETCH_SITE_VALUES = {'same-origin', 'same-site', 'none'}
 

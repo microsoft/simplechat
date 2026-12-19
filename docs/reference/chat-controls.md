@@ -892,6 +892,8 @@ permissions and lifecycle; saving a result in chat is not publication.
 | `send-recording-btn` | Submits the captured recording for transcription and chat input. | Use it after recording a prompt you want SimpleChat to process. | Always available |
 | `cancel-recording-btn` | Stops and discards the current voice recording. | Use it when you misspoke, captured background noise, or no longer want to send the dictated prompt. | Always available |
 
+When live dictation is available, the message box stays in view and your words appear in it as you speak; you can click into the box and edit while you talk. The microphone button turns into a stop button: click it to finish, which sends the turn after a short countdown, as a recording does. Press **Esc** in the box to stop without sending, or click the small **x** beside the button to remove the dictated words and keep anything you typed. Without live dictation, the recording controls above are used. In the V2 interface the same controls sit in the composer's recording pill, and words still being recognized show in a lighter color until they are final.
+
 ## Context references (V2 interface)
 
 These controls exist only in the V2 interface, so they are not part of the generated inventory above, which is taken from the classic chat page. They replace the classic scope, tags, and documents dropdowns with one list of what the next message is pointed at. See the [document-source picker](#react-v2-document-source-picker) for current selection behavior.
