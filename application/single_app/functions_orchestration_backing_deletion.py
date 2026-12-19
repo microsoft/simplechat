@@ -1,8 +1,8 @@
 # functions_orchestration_backing_deletion.py
 """Delete a shared conversation's Orchestrate backing when the shared conversation is deleted.
 
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.303
+Implemented in: 1.0.303
 
 Moved unchanged from ``functions_orchestration_collaboration``. Deleting a backing fences its runs
 and enrolls their generated files for cleanup, which reaches recovery and the orchestration

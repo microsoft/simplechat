@@ -2,8 +2,8 @@
 # test_orchestration_collaboration_layering.py
 """
 Functional test for the orchestration collaboration import layering (part B, first group).
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.303
+Implemented in: 1.0.303
 
 This test ensures that collaboration storage, orchestrating in a shared conversation, plan revision
 and recovery no longer import the modules above them: the lease helpers, the chat Analyze cleanup and
