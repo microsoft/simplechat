@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat upload group workspace handoff.
-Version: 0.261.036
+Version: 1.0.413
 Implemented in: 0.261.029
 
 This test ensures group-scoped chat uploads are queued into group workspaces,
@@ -39,18 +39,20 @@ def assert_not_contains(content, unexpected, description):
 def test_group_workspace_queue_helper_contract():
     """Validate the document helper queues group workspace chat uploads safely."""
     functions_documents = read_repo_file("application/single_app/functions_documents.py")
+    # The workspace queue helpers live in functions_document_intake (import layering part C).
+    document_intake = read_repo_file("application/single_app/functions_document_intake.py")
 
     assert_contains(functions_documents, "def resolve_unique_group_workspace_file_name", "unique group filename resolver")
     assert_contains(functions_documents, "def _group_workspace_file_name_exists", "group filename collision query helper")
     assert_contains(functions_documents, "cosmos_group_documents_container", "group documents container usage")
-    assert_contains(functions_documents, "def queue_group_workspace_upload_from_temp_file(", "group workspace queue helper")
-    assert_contains(functions_documents, "group_id=group_id", "group id is passed through metadata and processing calls")
-    assert_contains(functions_documents, "workspace_type='group'", "group tag definition creation")
-    assert_contains(functions_documents, "resolve_unique_group_workspace_file_name(", "group queue helper requests unique filenames")
-    assert_contains(functions_documents, "process_document_upload_background", "group helper queues standard document processing")
-    assert_contains(functions_documents, "container_type='group'", "group upload activity logging")
-    assert_contains(functions_documents, "source_original_file_name", "original filename metadata preservation")
-    assert_contains(functions_documents, "chat_upload_workspace_filename", "resolved workspace filename metadata preservation")
+    assert_contains(document_intake, "def queue_group_workspace_upload_from_temp_file(", "group workspace queue helper")
+    assert_contains(document_intake, "group_id=group_id", "group id is passed through metadata and processing calls")
+    assert_contains(document_intake, "workspace_type='group'", "group tag definition creation")
+    assert_contains(document_intake, "resolve_unique_group_workspace_file_name(", "group queue helper requests unique filenames")
+    assert_contains(document_intake, "process_document_upload_background", "group helper queues standard document processing")
+    assert_contains(document_intake, "container_type='group'", "group upload activity logging")
+    assert_contains(document_intake, "source_original_file_name", "original filename metadata preservation")
+    assert_contains(document_intake, "chat_upload_workspace_filename", "resolved workspace filename metadata preservation")
 
 
 def test_upload_route_group_scope_contract():

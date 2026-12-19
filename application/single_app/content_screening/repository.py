@@ -352,15 +352,15 @@ class ScreeningRepository:
         if isinstance(marker, dict) and marker.get("state") in AVAILABLE_STATES:
             # Fence the actual release write, including processors that forgot
             # to check their job lease before returning a successful result.
-            jobs = importlib.import_module("content_screening.jobs")
-            context = jobs.PROCESSOR_CONTEXT.get()
+            fence = importlib.import_module("content_screening.job_fence")
+            context = fence.PROCESSOR_CONTEXT.get()
             if context is not None:
                 # Checkpoint the exact projection before its release CAS. A
                 # restarted worker cannot waive an unrelated source change.
-                jobs.checkpoint_scan_job_item(context["job_id"], subject, {
-                    "publication_source_fingerprint": jobs._source_fingerprint(body),
+                fence.checkpoint_scan_job_item(context["job_id"], subject, {
+                    "publication_source_fingerprint": fence._source_fingerprint(body),
                 }, repository=self)
-                jobs.assert_scan_job_active(context["job_id"], subject, repository=self)
+                fence.assert_scan_job_active(context["job_id"], subject, repository=self)
         try:
             return self.document_container(subject.scope_type).replace_item(
                 item=subject.document_id, body=body, etag=etag,

@@ -2,7 +2,7 @@
 # test_document_auto_metadata_extraction_consistency.py
 """
 Functional test for document auto metadata extraction consistency.
-Version: 0.261.347
+Version: 1.0.413
 Implemented in: 0.241.110
 Updated in: 0.250.172
 Updated in: 0.261.268
@@ -20,6 +20,8 @@ from test_support.versioning import assert_app_version_at_least
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINGLE_APP_ROOT = os.path.join(ROOT_DIR, 'application', 'single_app')
 FUNCTIONS_DOCUMENTS_FILE = os.path.join(SINGLE_APP_ROOT, 'functions_documents.py')
+# The screened upload entry points live in functions_document_intake (import layering part C).
+DOCUMENT_INTAKE_FILE = os.path.join(SINGLE_APP_ROOT, 'functions_document_intake.py')
 
 def read_file(path):
     with open(path, 'r', encoding='utf-8') as file_handle:
@@ -65,7 +67,7 @@ def test_dispatcher_owns_final_metadata_extraction():
     print('Testing centralized upload metadata extraction...')
 
     module_ast, source = parse_functions_documents()
-    entry = get_function(module_ast, 'process_document_upload_background')
+    entry = get_function(ast.parse(read_file(DOCUMENT_INTAKE_FILE), filename=DOCUMENT_INTAKE_FILE), 'process_document_upload_background')
     entry_calls = {call_name(node) for node in ast.walk(entry) if isinstance(node, ast.Call)}
     assert 'process_screened_upload' in entry_calls
     assert '_process_document_upload_background_impl' in entry_calls

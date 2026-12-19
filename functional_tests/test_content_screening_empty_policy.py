@@ -1,7 +1,7 @@
 # test_content_screening_empty_policy.py
 """
 Functional tests for enabled-empty Content Screening configuration.
-Version: 1.0.164
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.114
 
@@ -192,7 +192,8 @@ def test_reprocessing_dispatch_keeps_old_enrollment_but_skips_empty_policy_for_u
     document = {"id": "document", "user_id": "owner", "version": 1}
     if enrolled:
         document[SCREENING_FIELD] = {"state": "pending_review"}
-    source = settings_tests.APP_DIR / "functions_documents.py"
+    # The extraction change entry point lives in functions_document_intake (import layering part C).
+    source = settings_tests.APP_DIR / "functions_document_intake.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                     and node.name == "process_document_reprocess_extraction_background")

@@ -1,7 +1,7 @@
 # test_document_provenance_versions_and_guards.py
 """
 Functional tests for document provenance across versions, client guards, and list scopes.
-Version: 1.0.304
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.194
 
@@ -776,7 +776,8 @@ def test_chat_uploads_stamp_the_origin_only_from_server_held_values():
 
 
 def test_workspace_upload_helpers_pass_the_origin_to_document_creation():
-    tree = app_tree("functions_documents.py")
+    # The workspace queue helpers live in functions_document_intake (import layering part C).
+    tree = app_tree("functions_document_intake.py")
     for helper in ("queue_personal_workspace_upload_from_temp_file", "queue_group_workspace_upload_from_temp_file"):
         node = function_node(tree, helper)
         assert "origin" in [argument.arg for argument in node.args.args + node.args.kwonlyargs]
@@ -889,7 +890,7 @@ def chat_upload(tmp_path):
     def allowed_file(file_name):
         return str(file_name).lower().endswith(".txt")
 
-    queue_personal = load_functions("functions_documents.py", {"queue_personal_workspace_upload_from_temp_file"}, {
+    queue_personal = load_functions("functions_document_intake.py", {"queue_personal_workspace_upload_from_temp_file"}, {
         "os": os, "uuid": uuid, "allowed_file": allowed_file, "create_document": create_document,
         "resolve_unique_personal_workspace_file_name": lambda user_id, file_name, identity_suffix: file_name,
         "_copy_workspace_upload_source": lambda temp_file_path, file_name: temp_file_path,

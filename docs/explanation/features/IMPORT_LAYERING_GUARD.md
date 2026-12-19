@@ -145,6 +145,10 @@ them, and passed that deletion and recovery's output cleanup in as required argu
 from 52 to 42 links.
 1.0.304 moved the document revision and tag filter helpers below `functions_documents`, and passed
 provenance's summary reader to `get_document` instead of importing it: the list went from 42 to 34 links.
+1.0.413 moved the scan job lease fence below the screening repository, and the scan pipeline, the job
+runner and the review decisions above the screening service into `content_screening.document_scans`, with
+the document intake entry points above both in `functions_document_intake`: the list went from 34 to 30
+links.
 
 ## Usage Instructions
 

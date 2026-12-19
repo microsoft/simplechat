@@ -5,8 +5,13 @@ from datetime import datetime, timezone
 
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
+from content_screening.document_scans import prepare_document_upload
 import tempfile
 import os
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
 from functions_document_revisions import select_current_documents
 from config import *
 import uuid
@@ -17,7 +22,6 @@ from functions_authentication import *
 from functions_settings import *
 from functions_public_workspaces import *
 from functions_documents import *
-from content_screening.service import prepare_document_upload
 from functions_appinsights import log_event
 from functions_artifact_publication import decide_artifact_publication
 from functions_document_access_index import (

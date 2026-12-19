@@ -1,7 +1,7 @@
 # test_content_screening_reviews.py
 """
 Functional tests for scoped content review, canonical edits and decision binding.
-Version: 1.0.164
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 
@@ -9,6 +9,7 @@ Uses unittest and conditional in-memory stores; no Azure services are contacted.
 """
 
 from test_support.screening_gate import activate_screening_for_module
+from test_support.screening_bindings import patch_bound_object
 
 # Content Screening is withheld from 1.0; these tests describe the capability with it on.
 setUpModule, tearDownModule = activate_screening_for_module()
@@ -31,6 +32,8 @@ APP_DIR = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(APP_DIR))
 
 from content_screening import access, jobs, permissions, reviews, service
+from content_screening import approval_review
+from content_screening import document_scans
 from content_screening.contracts import (
     ContentUnit,
     DocumentHeldError,
@@ -163,8 +166,8 @@ class ReviewTests(unittest.TestCase):
             "functions_group": group, "functions_public_workspaces": public,
             "functions_approvals": self.approvals,
         }))
-        self.stack.enter_context(patch.object(service, "get_effective_policy", return_value=POLICY))
-        self.publisher = self.stack.enter_context(patch.object(service, "publish_scan", side_effect=self.publish))
+        self.stack.enter_context(patch_bound_object(service, "get_effective_policy", return_value=POLICY))
+        self.publisher = self.stack.enter_context(patch.object(document_scans, "publish_scan", side_effect=self.publish))
         self.units = [ContentUnit("unit", f"😀 {PRIVATE_TEXT} tail", {"kind": "page", "page_number": 1})]
         self.subject = Subject("personal", "owner", "document", "1")
         self.scan = self.seed("scan", self.subject, self.units)
@@ -231,7 +234,7 @@ class ReviewTests(unittest.TestCase):
         return self.repository.replace({**scan, "state": state}, scan["_etag"])
 
     def decide(self, action="approve_with_flags", **kwargs):
-        return reviews.decide_review(
+        return document_scans.decide_review(
             self.scan["id"], "owner", self.scan["_etag"], action, "Reviewed the exact content.",
             acknowledge_flags=kwargs.pop("acknowledge_flags", True),
             repository=self.repository, storage=self.storage, **kwargs,
@@ -463,8 +466,8 @@ class ReviewTests(unittest.TestCase):
             "id": "approval", "group_id": self.subject.scope_key, "status": "pending",
             "metadata": {"scan_id": "scan", "subject": self.subject.to_dict()},
         }
-        self.assertTrue(permissions.can_review_approval(approval, "owner", repository=self.repository))
-        self.assertFalse(permissions.can_review_approval(approval, "other", repository=self.repository))
+        self.assertTrue(approval_review.can_review_approval(approval, "owner", repository=self.repository))
+        self.assertFalse(approval_review.can_review_approval(approval, "other", repository=self.repository))
         for actor, kind in (("owner", "original"), ("owner", "clean"), ("other", "original")):
             with self.subTest(actor=actor, kind=kind), self.assertRaises(
                 (permissions.ScreeningPermissionError, ScreeningConflictError)
@@ -473,14 +476,14 @@ class ReviewTests(unittest.TestCase):
                                                repository=self.repository, storage=self.storage)
         with self.assertRaises(permissions.ScreeningPermissionError):
             reviews.get_review("scan", "other", repository=self.repository)
-        with patch.object(service, "delete_screened_document", return_value={
+        with patch.object(document_scans, "delete_screened_document", return_value={
             **self.repository.get_scan("scan"), "state": "deleted",
         }) as delete:
             self.assertEqual(self.decide("delete")["state"], "deleted")
             delete.assert_called_once()
         self.assertEqual(self.storage.reads, 0)
         self.repository.records["scan"]["state"] = "pending_review"
-        self.assertFalse(permissions.can_review_approval(approval, "owner", repository=self.repository))
+        self.assertFalse(approval_review.can_review_approval(approval, "owner", repository=self.repository))
         with self.assertRaises(ScreeningConflictError):
             reviews.get_review("scan", "owner", repository=self.repository)
 
@@ -497,7 +500,7 @@ class ReviewTests(unittest.TestCase):
                     self.repository.records["scan"].update({**recorded, **invalid, "state": state})
                     with self.assertRaises(ScreeningConflictError):
                         reviews.get_review("scan", "owner", repository=self.repository)
-                    with patch.object(service, "delete_screened_document") as delete:
+                    with patch.object(document_scans, "delete_screened_document") as delete:
                         with self.assertRaises(ScreeningConflictError):
                             self.decide("delete")
                         delete.assert_not_called()
@@ -519,7 +522,7 @@ class ReviewTests(unittest.TestCase):
                 with self.assertRaises(ScreeningConflictError):
                     reviews.get_review("scan", "owner", repository=self.repository)
                 for action in ("reject", "delete"):
-                    with patch.object(service, "delete_screened_document") as delete:
+                    with patch.object(document_scans, "delete_screened_document") as delete:
                         with self.assertRaises(ScreeningConflictError):
                             self.decide(action)
                         delete.assert_not_called()
@@ -573,10 +576,10 @@ class ReviewTests(unittest.TestCase):
             "status": "pending",
             "metadata": {"scan_id": "scan", "subject": self.subject.to_dict()},
         }
-        self.assertTrue(permissions.can_review_approval(approval, "owner", repository=self.repository))
-        self.assertFalse(permissions.can_review_approval(approval, "admin", repository=self.repository))
+        self.assertTrue(approval_review.can_review_approval(approval, "owner", repository=self.repository))
+        self.assertFalse(approval_review.can_review_approval(approval, "admin", repository=self.repository))
         approval["metadata"]["subject"]["document_id"] = "another-document"
-        self.assertFalse(permissions.can_review_approval(approval, "owner", repository=self.repository))
+        self.assertFalse(approval_review.can_review_approval(approval, "owner", repository=self.repository))
 
     def test_scan_summaries_and_queues_omit_evidence_paths_policies_and_reasons(self):
         summary = reviews.get_review("scan", "owner", repository=self.repository)
@@ -700,7 +703,7 @@ class ReviewTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(DocumentHeldError):
                 self.decide()
             self.repository.records["scan"] = original
-        with patch.object(service, "get_effective_policy", return_value={"changed": True}):
+        with patch_bound_object(service, "get_effective_policy", return_value={"changed": True}):
             with self.assertRaises(ScreeningConflictError):
                 self.decide()
         self.publisher.assert_not_called()
@@ -724,7 +727,7 @@ class ReviewTests(unittest.TestCase):
 
         with patch.object(self.repository, "append_event", side_effect=revoke):
             with self.assertRaises(permissions.ScreeningPermissionError):
-                reviews.decide_review(
+                document_scans.decide_review(
                     "team-scan", "manager", scan["_etag"], "approve_with_flags", "Reviewed.",
                     acknowledge_flags=True, repository=self.repository, storage=self.storage,
                 )
@@ -827,9 +830,9 @@ class ReviewTests(unittest.TestCase):
             self.decide("retry_publication")
 
     def test_failed_remediation_returns_to_a_recoverable_hold(self):
-        with patch.object(service, "create_candidate_scan", side_effect=ScreeningConfigurationError()):
+        with patch.object(document_scans, "create_candidate_scan", side_effect=ScreeningConfigurationError()):
             with self.assertRaises(ScreeningConfigurationError):
-                reviews.remediate_review("scan", "owner", self.scan["_etag"], [{
+                document_scans.remediate_review("scan", "owner", self.scan["_etag"], [{
                     "action": "remove_span", "unit_id": "unit", "content_hash": self.units[0].content_hash,
                     "start": 2, "end": 2 + len(PRIVATE_TEXT),
                 }], repository=self.repository, storage=self.storage)
@@ -849,8 +852,8 @@ class ReviewTests(unittest.TestCase):
             seen.extend(units)
             return self.seed("candidate", self.subject, units, findings=False, candidate_of=scan_id)
 
-        with patch.object(service, "create_candidate_scan", side_effect=candidate):
-            result = reviews.remediate_review("scan", "owner", self.scan["_etag"], [{
+        with patch.object(document_scans, "create_candidate_scan", side_effect=candidate):
+            result = document_scans.remediate_review("scan", "owner", self.scan["_etag"], [{
                 "action": "remove_span", "unit_id": "unit", "content_hash": self.units[0].content_hash,
                 "start": 2, "end": 2 + len(PRIVATE_TEXT),
             }], repository=self.repository, storage=self.storage)
@@ -877,14 +880,14 @@ class ReviewTests(unittest.TestCase):
         })
         self.storage.items[(self.subject.key, "scan-result")]["policy_fingerprint"] = hash_payload(effective)
         enqueue = Mock()
-        inline_candidate = partial(service.create_candidate_scan, run_inline=True)
-        with patch.object(service, "create_candidate_scan", inline_candidate), \
-                patch.object(jobs, "enqueue_document_scan", enqueue), patch.object(service, "_settings", return_value={
+        inline_candidate = partial(document_scans.create_candidate_scan, run_inline=True)
+        with patch.object(document_scans, "create_candidate_scan", inline_candidate), \
+                patch.object(jobs, "enqueue_document_scan", enqueue), patch_bound_object(service, "_settings", return_value={
             "enable_content_screening": True, "enable_enhanced_citations": True,
         }), patch.object(service, "validate_screening_configuration"), \
-                patch.object(service, "get_effective_policy", return_value=effective), \
-                patch.object(service, "_log"):
-            result = reviews.remediate_review("scan", "owner", self.scan["_etag"], [{
+                patch_bound_object(service, "get_effective_policy", return_value=effective), \
+                patch_bound_object(service, "_log"):
+            result = document_scans.remediate_review("scan", "owner", self.scan["_etag"], [{
                 "action": "remove_span", "unit_id": "unit", "content_hash": units[0].content_hash,
                 "start": 2, "end": 2 + len(PRIVATE_TEXT),
             }], repository=self.repository, storage=self.storage)
@@ -908,13 +911,13 @@ class ReviewTests(unittest.TestCase):
             current = self.repository.get_scan(scan_id)
             return self.repository.replace({**current, "state": "deleted", "source_ref": None}, current["_etag"])
 
-        with patch.object(service, "delete_screened_document", side_effect=delete):
+        with patch.object(document_scans, "delete_screened_document", side_effect=delete):
             deleted = self.decide("delete")
         self.assertEqual(deleted["state"], "deleted")
         self.publisher.assert_not_called()
 
     def test_failed_delete_can_be_retried_without_releasing_content(self):
-        with patch.object(service, "delete_screened_document", side_effect=RuntimeError("unavailable")):
+        with patch.object(document_scans, "delete_screened_document", side_effect=RuntimeError("unavailable")):
             with self.assertRaises(RuntimeError):
                 self.decide("delete")
         self.assertEqual(self.repository.documents["document"]["content_screening"]["state"], "deleting")
@@ -924,7 +927,7 @@ class ReviewTests(unittest.TestCase):
             scan = self.repository.get_scan(scan_id)
             return self.repository.replace({**scan, "state": "deleted"}, scan["_etag"])
 
-        with patch.object(service, "delete_screened_document", side_effect=finish_delete):
+        with patch.object(document_scans, "delete_screened_document", side_effect=finish_delete):
             self.assertEqual(self.decide("delete")["state"], "deleted")
         self.publisher.assert_not_called()
 

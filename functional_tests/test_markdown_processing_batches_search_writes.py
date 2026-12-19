@@ -2,7 +2,7 @@
 # test_markdown_processing_batches_search_writes.py
 """
 Functional test for Markdown document processing batch Search writes.
-Version: 0.261.543
+Version: 1.0.413
 Implemented in: 0.261.004
 Updated in: 0.261.006 for transient OrderedDict retry coverage.
 
@@ -17,6 +17,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FUNCTIONS_DOCUMENTS_PATH = REPO_ROOT / "application" / "single_app" / "functions_documents.py"
+# The public upload dispatcher lives in functions_document_intake (import layering part C).
+DOCUMENT_INTAKE_PATH = REPO_ROOT / "application" / "single_app" / "functions_document_intake.py"
 
 
 def _find_function(module_tree, function_name):
@@ -52,7 +54,7 @@ def test_markdown_dispatch_uses_ordered_dict_retry_helper():
     """The background dispatcher should retry the known transient Markdown parser error."""
     module_tree = ast.parse(FUNCTIONS_DOCUMENTS_PATH.read_text(encoding="utf-8"))
     # The public dispatcher now runs its work in _process_document_upload_background_impl.
-    public_dispatcher = _find_function(module_tree, "process_document_upload_background")
+    public_dispatcher = _find_function(ast.parse(DOCUMENT_INTAKE_PATH.read_text(encoding="utf-8")), "process_document_upload_background")
     assert "_process_document_upload_background_impl" in _called_function_names(public_dispatcher)
     dispatcher = _find_function(module_tree, "_process_document_upload_background_impl")
     retry_helper = _find_function(module_tree, "_process_markdown_with_ordered_dict_retry")

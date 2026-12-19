@@ -13,6 +13,10 @@ import base64
 import json
 import os
 import time
+from functions_document_intake import (
+    queue_group_workspace_upload_from_temp_file,
+    queue_personal_workspace_upload_from_temp_file,
+)
 from functions_office_media import extract_docx_comments, format_word_comments_section
 from config import *
 import fitz

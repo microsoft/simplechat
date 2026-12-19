@@ -1,7 +1,7 @@
 # test_chat_upload_personal_workspace_handoff.py
 """
 Functional test for chat upload personal workspace handoff.
-Version: 0.261.550
+Version: 1.0.413
 Implemented in: 0.241.203; expanded in: 0.241.207, 0.241.208, and 0.241.209
 
 This test ensures chat uploads are wired to queue personal workspace documents,
@@ -69,25 +69,27 @@ def assert_order(content, earlier, later, description):
 def test_backend_handoff_contract():
     """Validate chat upload queues personal workspace processing with conversation tags."""
     functions_documents = read_repo_file("application/single_app/functions_documents.py")
+    # The workspace queue helpers live in functions_document_intake (import layering part C).
+    document_intake = read_repo_file("application/single_app/functions_document_intake.py")
     route_frontend_chats = read_repo_file("application/single_app/route_frontend_chats.py")
 
     assert_contains(functions_documents, 'CHAT_UPLOAD_WORKSPACE_TAG = "conversations"', "plural conversations tag constant")
     assert_contains(functions_documents, "return [CHAT_UPLOAD_WORKSPACE_TAG]", "chat upload only applies conversations tag")
     assert_not_contains(functions_documents, "tags.append(normalized_conversation_id)", "conversation ID workspace tag append")
-    assert_contains(functions_documents, "def queue_personal_workspace_upload_from_temp_file(", "workspace upload queue helper")
-    assert_contains(functions_documents, "process_document_upload_background", "workspace background processor queue")
-    assert_contains(functions_documents, "get_or_create_tag_definition(user_id, tag, workspace_type='personal')", "tag definition creation")
-    assert_contains(functions_documents, "current_app.extensions.get('executor')", "workspace helper uses configured Flask executor extension")
-    assert_contains(functions_documents, "cosmos_user_documents_container.delete_item", "orphan queued metadata cleanup")
+    assert_contains(document_intake, "def queue_personal_workspace_upload_from_temp_file(", "workspace upload queue helper")
+    assert_contains(document_intake, "process_document_upload_background", "workspace background processor queue")
+    assert_contains(document_intake, "get_or_create_tag_definition(user_id, tag, workspace_type='personal')", "tag definition creation")
+    assert_contains(document_intake, "current_app.extensions.get('executor')", "workspace helper uses configured Flask executor extension")
+    assert_contains(document_intake, "cosmos_user_documents_container.delete_item", "orphan queued metadata cleanup")
     assert_contains(functions_documents, "def resolve_unique_personal_workspace_file_name", "unique personal workspace filename resolver")
     assert_contains(functions_documents, "SELECT TOP 1 VALUE c.id", "unique filename collision query")
-    assert_contains(functions_documents, "chat_upload_workspace_filename", "workspace filename metadata preservation")
-    assert_contains(functions_documents, "source_original_file_name", "original filename metadata preservation")
+    assert_contains(document_intake, "chat_upload_workspace_filename", "workspace filename metadata preservation")
+    assert_contains(document_intake, "source_original_file_name", "original filename metadata preservation")
     assert_contains(functions_documents, "def sync_chat_upload_workspace_attachment_status", "chat message workspace attachment status sync helper")
     assert_contains(functions_documents, "cosmos_messages_container.read_item", "chat message status sync reads linked message")
     assert_contains(functions_documents, "workspace_attachment.update", "chat message workspace attachment status update")
-    assert_contains(functions_documents, "container_type='personal'", "chat workspace upload activity logging signature")
-    assert_not_contains(functions_documents, "workspace_type='personal',\n                file_name=workspace_file_name", "invalid chat workspace upload activity logging arguments")
+    assert_contains(document_intake, "container_type='personal'", "chat workspace upload activity logging signature")
+    assert_not_contains(document_intake, "workspace_type='personal',\n                file_name=workspace_file_name", "invalid chat workspace upload activity logging arguments")
 
     assert_contains(route_frontend_chats, "queue_personal_workspace_upload_from_temp_file(", "chat route workspace handoff call")
     assert_contains(route_frontend_chats, "tags=build_chat_upload_workspace_tags(conversation_id)", "conversation tags passed to helper")

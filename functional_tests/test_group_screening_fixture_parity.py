@@ -1,7 +1,7 @@
 # test_group_screening_fixture_parity.py
 """
 Parity between the group content screening routes the V2 browser fixture models and the real routes.
-Version: 1.0.164
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.174
 
@@ -117,6 +117,8 @@ class RealScreening:
         service = importlib.import_module("content_screening.service")
         storage = importlib.import_module("content_screening.storage")
         jobs = importlib.import_module("content_screening.jobs")
+        job_fence = importlib.import_module("content_screening.job_fence")
+        document_scans = importlib.import_module("content_screening.document_scans")
         self.repository = repository_module.ScreeningRepository(
             FakeCosmos(), {scope: FakeCosmos(partition_field="id") for scope in ("personal", "group", "public")},
         )
@@ -124,7 +126,10 @@ class RealScreening:
         monkeypatch.setattr(service, "_settings", lambda value=None: copy.deepcopy(
             value if isinstance(value, dict) else self.settings))
         monkeypatch.setattr(storage.ScreeningStorage, "validate_connection", lambda _self: None)
-        monkeypatch.setattr(jobs, "_assert_migration_open", lambda: None)
+        # The scan job runner reads the migration gate from the fence and from the composer
+        # that imports it by name (import layering part C).
+        for module in (job_fence, document_scans):
+            monkeypatch.setattr(module, "_assert_migration_open", lambda: None)
         self.repository.save_policy(
             "global", "global", baseline if baseline is not None else group_screening.baseline_policy(
                 group_screening.BASELINE_RULE), "administrator",

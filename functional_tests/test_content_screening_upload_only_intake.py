@@ -1,7 +1,7 @@
 # test_content_screening_upload_only_intake.py
 """
 Functional tests for upload-only content screening intake.
-Version: 1.0.304
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.230
 Model-generated metadata reaches the search chunks through the background search sync: 0.261.268
@@ -43,6 +43,8 @@ if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
 from content_screening import access, contracts, jobs, service  # noqa: E402
+# Loaded by name: this file's imports are recorded for its Cosmos doubles (import layering part C).
+document_scans = __import__("content_screening.document_scans", fromlist=["document_scans"])
 from content_screening.contracts import (  # noqa: E402
     SCREENING_FIELD,
     DocumentHeldError,
@@ -79,6 +81,8 @@ from test_group_document_publication import (  # noqa: E402,F401
 from test_group_document_read_apis import environment  # noqa: E402,F401
 from test_support.agent_delegation import execute_functions  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+# Loaded by name: this file's imports are recorded for its Cosmos doubles.
+_screening_bindings = __import__("test_support.screening_bindings", fromlist=["patch_bound"])
 
 # Loaded by functions_document_provenance; read from sys.modules so this file's imports (and its
 # reviewed inline Cosmos double) stay as they were. apply_document_provenance and ORIGIN_FIELD_NAMES
@@ -213,9 +217,9 @@ def screening_on(monkeypatch):
         "enable_content_screening": True, "enable_enhanced_citations": True,
         "enable_content_screening_workspace_uploads": True,
     }
-    monkeypatch.setattr(service, "_repository", lambda value=None: value if value is not None else repository)
-    monkeypatch.setattr(service, "_settings", lambda value=None: value if value is not None else settings)
-    monkeypatch.setattr(service, "_log", lambda *args, **kwargs: None)
+    _screening_bindings.patch_bound(monkeypatch, service, "_repository", lambda value=None: value if value is not None else repository)
+    _screening_bindings.patch_bound(monkeypatch, service, "_settings", lambda value=None: value if value is not None else settings)
+    _screening_bindings.patch_bound(monkeypatch, service, "_log", lambda *args, **kwargs: None)
     return SimpleNamespace(repository=repository, settings=settings)
 
 
@@ -312,11 +316,11 @@ def test_an_existing_marker_still_wins_over_the_exemption(screening_on):
 
 def test_prepare_document_upload_skips_a_generated_document(intake, monkeypatch, tmp_path):
     generated = intake.create("personal", "generated", screening_exemption=generated_exemption())
-    monkeypatch.setattr(service, "_document_for_upload", lambda *args, **kwargs: deepcopy(generated))
-    monkeypatch.setattr(service, "begin_scan", lambda *args, **kwargs: pytest.fail("Generated content is never scanned."))
+    monkeypatch.setattr(document_scans, "_document_for_upload", lambda *args, **kwargs: deepcopy(generated))
+    _screening_bindings.patch_bound(monkeypatch, service, "begin_scan", lambda *args, **kwargs: pytest.fail("Generated content is never scanned."))
     source = tmp_path / "report.md"
     source.write_text("Generated report with PRIVATE_CANARY", encoding="utf-8")
-    assert service.prepare_document_upload("generated", "user-1", str(source), "report.md") is None
+    assert document_scans.prepare_document_upload("generated", "user-1", str(source), "report.md") is None
     assert intake.screening.repository.query("scan")["items"] == []
 
 
@@ -367,7 +371,8 @@ def test_upload_dispatch_processes_a_generated_document_without_screening(intake
         "begin_publication_processing": lambda *args, **kwargs: pytest.fail("No publication binding."),
         "log_event": lambda *args, **kwargs: None,
     }
-    execute_functions("functions_documents.py", {"process_document_upload_background"}, namespace)
+    # The public upload dispatcher moved to functions_document_intake (import layering part C).
+    execute_functions("functions_document_intake.py", {"process_document_upload_background"}, namespace)
     namespace["process_document_upload_background"](
         "generated", "user-1", "unused-temp-path", "report.md", group_id="group-1",
     )
@@ -418,8 +423,8 @@ def test_only_generated_creation_sites_mark_their_documents():
         ("route_external_public_documents.py", "external_upload_public_document"),
         ("functions_group_document_management.py", "upload_group_documents"),
         ("functions_public_document_management.py", "upload_public_documents"),
-        ("functions_documents.py", "queue_personal_workspace_upload_from_temp_file"),
-        ("functions_documents.py", "queue_group_workspace_upload_from_temp_file"),
+        ("functions_document_intake.py", "queue_personal_workspace_upload_from_temp_file"),
+        ("functions_document_intake.py", "queue_group_workspace_upload_from_temp_file"),
         ("functions_file_sync.py", "_create_document_from_remote_file"),
     }
     assert not exempt & screened
@@ -434,7 +439,7 @@ def test_scan_jobs_skip_generated_documents_and_still_scan_uploads(service_runti
     add_document(repository, "uploaded", file_name="uploaded.txt")
     job = create_job(repository)
     for _attempt in range(10):
-        job = jobs.run_scan_job(job["id"], repository=repository)
+        job = document_scans.run_scan_job(job["id"], repository=repository)
         if job["status"] in jobs.FINISHED_JOB_STATUSES:
             break
     items = {
@@ -597,6 +602,14 @@ def screened_group_publication(publication, tmp_path):
     spec.loader.exec_module(screening)
     storage = ScreeningStorage(FakeBlobService())
     patch.setattr(screening, "_storage", lambda value=None: value if value is not None else storage)
+    # The screened upload gate moved to the screening composer (import layering part C). It is loaded
+    # after the service above, so it binds that service's helpers, the storage stand-in included.
+    scans_spec = importlib.util.spec_from_file_location(
+        "content_screening.document_scans", APP_ROOT / "content_screening" / "document_scans.py",
+    )
+    scans = importlib.util.module_from_spec(scans_spec)
+    patch.setitem(sys.modules, "content_screening.document_scans", scans)
+    scans_spec.loader.exec_module(scans)
     patch.setitem(env.document_helpers, "initial_document_marker", screening.initial_document_marker)
     patch.setattr(
         sys.modules["functions_documents"], "get_document_metadata",
@@ -613,7 +626,7 @@ def screened_group_publication(publication, tmp_path):
     prepared = []
 
     def prepare():
-        prepared.append(screening.prepare_document_upload(
+        prepared.append(scans.prepare_document_upload(
             env.target, REQUESTER, str(source_path), env.source.records[env.target]["file_name"],
             group_id="group-a",
         ))

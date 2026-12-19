@@ -1,7 +1,7 @@
 # test_public_document_call_boundary.py
 """
 Functional test for the public document management call boundary.
-Version: 0.261.133
+Version: 1.0.413
 Implemented in: 0.261.133
 
 The M3B backend suite stubs the shared write primitives in
@@ -42,7 +42,9 @@ def _parse(name):
 def real_signatures():
     """Accepted keyword names per shared primitive, or None when it takes **kwargs."""
     signatures = {}
-    for node in ast.walk(_parse("functions_documents.py")):
+    # The upload worker moved to functions_document_intake (import layering part C).
+    trees = (_parse("functions_documents.py"), _parse("functions_document_intake.py"))
+    for node in (node for tree in trees for node in ast.walk(tree)):
         if isinstance(node, ast.FunctionDef) and node.name in SHARED_PRIMITIVES:
             if node.args.kwarg is not None:
                 signatures[node.name] = None

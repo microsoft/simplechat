@@ -1,7 +1,7 @@
 # test_document_intelligence_auto_reprocess_contract.py
 """
 Functional test for Document Intelligence Auto mode and PDF extraction changes.
-Version: 0.241.167
+Version: 1.0.413
 Implemented in: 0.241.163
 Extraction action terminology updated in: 0.241.167
 
@@ -39,6 +39,8 @@ def test_document_intelligence_auto_reprocess_contract():
     settings = read_repo_file("application/single_app/functions_settings.py")
     content = read_repo_file("application/single_app/functions_content.py")
     documents = read_repo_file("application/single_app/functions_documents.py")
+    # The extraction change entry point lives in functions_document_intake (import layering part C).
+    document_intake = read_repo_file("application/single_app/functions_document_intake.py")
     personal_route = read_repo_file("application/single_app/route_backend_documents.py")
     group_route = read_repo_file("application/single_app/route_backend_group_documents.py")
     public_route = read_repo_file("application/single_app/route_backend_public_documents.py")
@@ -64,7 +66,7 @@ def test_document_intelligence_auto_reprocess_contract():
     assert_contains(documents, "mark_enhanced_citations=False", "source-only blob upload")
     assert_contains(documents, "def validate_document_reprocess_source", "extraction change source validation")
     assert_contains(documents, "Only PDF and image documents can change extraction", "PDF/image validation message")
-    assert_contains(documents, "def process_document_reprocess_extraction_background", "extraction change worker")
+    assert_contains(document_intake, "def process_document_reprocess_extraction_background", "extraction change worker")
     assert_contains(documents, "delete_document_chunks(document_id", "chunk replacement before reindex")
     assert_contains(documents, "extraction_mode_override=target_mode", "forced extraction change mode")
     assert_contains(documents, "Manual extraction change requested", "manual extraction change metadata")
