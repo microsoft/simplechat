@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.391)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The import layering guard's allow-list goes from 52 to 43 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
+
 ### **(v1.0.300)**
 
 #### New Features

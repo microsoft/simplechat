@@ -139,6 +139,9 @@ list went to 90 links.
 plan replay and chat execution: the list went to 58 links.
 1.0.295 passed the four workflow step preparers to the plan validator as one required object, and moved
 the workflow availability checks below the capability registry: the list went to 52 links.
+1.0.391 moved six orchestration step contracts (the source manifest resolver, the document transformation
+preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup
+and the workflow run outcomes) below the modules that use them: the list went from 52 to 43 links.
 
 ## Usage Instructions
 

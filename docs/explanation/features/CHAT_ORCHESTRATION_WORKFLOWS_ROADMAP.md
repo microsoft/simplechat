@@ -1147,7 +1147,7 @@ Phase 3 ships as three PRs. 3a needs nothing else, 3b needs Phase 2 and A2, and 
   - V2's **Started workflows** links come from the requester-only
     `GET /api/v2/orchestration/runs/<run_id>/workflow-runs`, not from message metadata. They're built by
     `workflowRunHref` in Track P's `lib/workflowRunLink.ts`, which `scripts/check_xss_sinks.py` approves as a
-    same-origin builder. `workflow_run_catalog_entry` lives in `functions_orchestration_schema.py` for 6a and 6b.
+    same-origin builder. `workflow_run_catalog_entry` lives in `functions_orchestration_workflow_run_catalog.py` (from 1.0.391; before, `functions_orchestration_schema.py`) for 6a and 6b.
 - **Follow-ups** from #1594:
   - **Create & run now** on the proposal card; non-durable runs; group workflows (Phase 8).
   - The catalog scans 500 workflows and offers the top 20. Scanning further, and cleaning up orphaned runs in the

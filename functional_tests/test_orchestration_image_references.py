@@ -413,7 +413,7 @@ def test_candidate_metadata_failures_are_user_safe(monkeypatch):
 
 
 def test_candidates_are_withheld_when_the_image_model_cannot_use_references(monkeypatch):
-    import functions_orchestration_images as images
+    import functions_orchestration_image_readiness as image_readiness
     import functions_orchestration_source_access as source_access
     from functions_orchestration_context import CatalogResolutionError, resolve_image_reference_candidates
 
@@ -424,7 +424,7 @@ def test_candidates_are_withheld_when_the_image_model_cannot_use_references(monk
     )
     reference = {"type": "document", "document_id": "doc-image", "scope": "personal", "scope_id": None}
 
-    monkeypatch.setattr(images, "image_generation_readiness", lambda _settings: {"status": "available", "max_reference_images": 0})
+    monkeypatch.setattr(image_readiness, "image_generation_readiness", lambda _settings: {"status": "available", "max_reference_images": 0})
     with pytest.raises(CatalogResolutionError, match="cannot use reference images"):
         resolve_image_reference_candidates(
             {"document_ids": ["doc-image"], "image_references": [reference]}, "user-1", "conversation-1", settings={},
@@ -435,14 +435,14 @@ def test_candidates_are_withheld_when_the_image_model_cannot_use_references(monk
     assert withheld["image_reference_documents"] == [] and withheld["image_reference_messages"] == []
     assert withheld["document_ids"] == ["doc-image"]
 
-    monkeypatch.setattr(images, "image_generation_readiness", lambda _settings: {"status": "unavailable"})
+    monkeypatch.setattr(image_readiness, "image_generation_readiness", lambda _settings: {"status": "unavailable"})
     unavailable = resolve_image_reference_candidates(
         {"document_ids": ["doc-image"], "image_references": [reference]}, "user-1", "conversation-1", settings={},
     )
     assert unavailable["image_reference_documents"] == [] and unavailable["image_reference_messages"] == []
     assert requests == []
 
-    monkeypatch.setattr(images, "image_generation_readiness", lambda _settings: {"status": "available", "max_reference_images": 2})
+    monkeypatch.setattr(image_readiness, "image_generation_readiness", lambda _settings: {"status": "available", "max_reference_images": 2})
     offered = resolve_image_reference_candidates(
         {"document_ids": ["doc-image"], "image_references": [reference]}, "user-1", "conversation-1", settings={},
     )
@@ -452,7 +452,7 @@ def test_candidates_are_withheld_when_the_image_model_cannot_use_references(monk
 def test_readiness_keeps_prompt_only_images_when_reference_metadata_fails(monkeypatch):
     import functions_image_api_route
     import functions_image_edit
-    from functions_orchestration_images import image_generation_readiness
+    from functions_orchestration_image_readiness import image_generation_readiness
 
     settings = {"enable_image_generation": True}
     monkeypatch.setattr(

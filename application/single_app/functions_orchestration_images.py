@@ -25,11 +25,12 @@ import logging
 from content_screening.contracts import ScreeningError
 from functions_analysis_access import AnalysisResultUnavailable, analysis_source_snapshot
 from functions_appinsights import log_event
-from functions_image_proposals import IMAGE_PROPOSAL_PROMPT_MAX_LENGTH, image_generation_is_enabled
+from functions_image_proposals import IMAGE_PROPOSAL_PROMPT_MAX_LENGTH
 from functions_mixed_source_orchestration import AUTHORIZATION_STATUS_AUTHORIZED, MixedSourceCancellationError
 from functions_orchestration_checkpoints import orchestration_answer_message_id
 from functions_orchestration_deliverables import AI_ILLUSTRATION_LABEL, image_alt_text
 from functions_orchestration_execution_policy import OrchestrationFilePolicyError
+from functions_orchestration_image_readiness import _OPTION_NAMES, image_generation_readiness
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, IMAGE_ASSET_VERSION, Completeness, Coverage, ResultContractError,
     validate_image_asset_value,
@@ -45,58 +46,12 @@ from functions_orchestration_schema import (
 
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
-_OPTION_NAMES = (('size', 'sizes'), ('quality', 'qualities'), ('background', 'backgrounds'))
 _UNAVAILABLE_CODES = frozenset({
     'image_service_unavailable', 'capability_disabled', 'model_configuration_unavailable',
     'model_capability_unavailable', 'unsupported_image_operation', 'unsupported_capability',
     'invalid_model_selection',
 })
 _PROVIDER_OUTPUT_CODES = frozenset({'image_output_missing', 'image_output_invalid', 'image_download_failed'})
-
-
-def image_generation_readiness(settings):
-    """Whether planned images can be generated now, and the model's exact option values.
-
-    Reads the selected image operation's projection only. No client is built and no
-    credential is resolved, so describing a plan never contacts the image service.
-    """
-    if not image_generation_is_enabled(settings):
-        return {'status': 'unavailable', 'reason': 'image_generation_disabled'}
-    try:
-        # The image route pulls in connection metadata that only image work needs.
-        from functions_image_api_route import resolve_selected_image_capability
-
-        capability = resolve_selected_image_capability(settings)
-    except Exception as exc:
-        log_event(
-            '[IMAGE_GENERATION] The configured image model cannot generate planned images.',
-            level=logging.WARNING, debug_only=True, extra={'error_type': type(exc).__name__},
-        )
-        return {'status': 'unavailable', 'reason': 'image_generation_unavailable'}
-    # Reference images need the edit operation; without it, images are still generated from prompts.
-    try:
-        from functions_image_edit import resolve_image_edit_capability
-        from functions_image_references import effective_max_reference_images
-
-        edit_capability = resolve_image_edit_capability(settings)
-        if not isinstance(edit_capability, dict) or edit_capability.get('enabled') is False:
-            edit_capability = {}
-        max_reference_images = effective_max_reference_images(edit_capability)
-    except Exception as exc:
-        log_event(
-            '[IMAGE_GENERATION] Reference images are unavailable for planned images.',
-            level=logging.WARNING, debug_only=True, extra={'error_type': type(exc).__name__},
-        )
-        edit_capability, max_reference_images = {}, 0
-    return {
-        'status': 'available',
-        **{plural: [value for value in capability.get(plural) or () if isinstance(value, str)]
-           for _name, plural in _OPTION_NAMES},
-        'editing': bool(edit_capability.get('editing')) and max_reference_images > 0,
-        'max_reference_images': max_reference_images,
-        'input_fidelity': edit_capability.get('input_fidelity') is True,
-        'input_formats': [value for value in edit_capability.get('input_formats') or () if isinstance(value, str)],
-    }
 
 
 def build_image_prompt(prompt, details=()):

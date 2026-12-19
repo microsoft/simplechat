@@ -2122,7 +2122,7 @@ def _resolve_descriptor(descriptor):
     capability['plan_contract_version'] = DEPENDENCY_PLAN_CONTRACT_VERSION
     if capability['id'] == CAPABILITY_TABULAR_ANALYZE:
         # The native computation contract is read only when a tabular step is considered.
-        from functions_orchestration_native_results import (
+        from functions_orchestration_native_results_contracts import (
             native_orchestration_arguments_schema, native_orchestration_output_specs,
         )
 
@@ -2220,7 +2220,7 @@ def capabilities_for_contract(contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
 def get_capability_result_outputs(capability, arguments):
     """Resolve server-owned output requirements for an approved operation."""
     if capability['id'] == CAPABILITY_TABULAR_ANALYZE:
-        from functions_orchestration_native_results import native_orchestration_output_specs
+        from functions_orchestration_native_results_contracts import native_orchestration_output_specs
 
         outputs = native_orchestration_output_specs(
             arguments.get('native_operation'), task_type=arguments.get('task_type'),
@@ -2463,7 +2463,7 @@ def resolve_available_capabilities(
             continue
         if capability.get('runtime_readiness') == 'image_generation':
             # Image service metadata is read only when image steps are actually considered.
-            from functions_orchestration_images import image_generation_readiness
+            from functions_orchestration_image_readiness import image_generation_readiness
 
             readiness = image_generation_readiness(settings)
             if readiness['status'] != 'available':
