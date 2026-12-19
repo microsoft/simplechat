@@ -35,7 +35,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from azure.core import MatchConditions
 from azure.core.exceptions import HttpResponseError, ResourceNotFoundError, ServiceRequestError, ServiceResponseError
@@ -84,12 +84,12 @@ from functions_orchestration_result_runtime import (
     encode_step_result, raise_source_service_failure, require_result_service, reuse_alias, validate_task_diagnostics,
 )
 from functions_orchestration_results import OrchestrationResults, ResultUnavailableError
+from functions_orchestration_leases import LEASE_SECONDS, _now, lease_fields
 from functions_workflow_result_store import (
     AnalysisWorkUnitConflictError, WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError,
 )
 
 
-LEASE_SECONDS = 45
 HEARTBEAT_SECONDS = 10
 # Capabilities whose steps may act outside the plan, so a retry after one is uncertain asks the
 # user to confirm. The registry owns the list.
@@ -318,21 +318,10 @@ class RecoveryError(RuntimeError):
         super().__init__(self.message)
 
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
 def _valid_id(value):
     return isinstance(value, str) and 0 < len(value) <= 200 and value == value.strip() and not any(
         ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF or char in '/\\?#' for char in value
     )
-
-
-def lease_fields():
-    return {
-        'token': uuid.uuid4().hex, 'expires_at': (_now() + timedelta(seconds=LEASE_SECONDS)).isoformat(),
-        'heartbeat_at': _now().isoformat(),
-    }
 
 
 def _live(record):
@@ -2805,9 +2794,13 @@ def _conversation_cleanup_stage(conversation_id, *, stage, run_id=None):
 
 def cleanup_conversation_checkpoints(
     conversation_id, user_id, authorize, *, message_container=None, conversation_container=None,
-    analysis_cleanup=None, analysis_fence=None, output_cleanup=None, retain_committed=False,
+    analysis_cleanup=None, analysis_fence=None, output_cleanup, retain_committed=False,
 ):
-    """Fence and enroll owned output cleanup before removing retained payloads."""
+    """Fence and enroll owned output cleanup before removing retained payloads.
+
+    ``output_cleanup`` enrolls one run's generated files for deletion. The caller supplies it
+    (the orchestration bootstrap builds it), so this module does not import the bootstrap.
+    """
     if not callable(authorize) or authorize() is False:
         raise RecoveryError(code='not_found', status_code=404)
     if conversation_container is not None:
@@ -2854,7 +2847,7 @@ def cleanup_conversation_checkpoints(
                 intent = None
                 if not is_legacy_plan(current.get('plan')):
                     intent = build_output_cleanup_intent(current, retain_committed=retain_committed)
-                    if intent['output_ids'] and output_cleanup is not None and not callable(output_cleanup):
+                    if intent['output_ids'] and not callable(output_cleanup):
                         raise RecoveryError(
                             'Generated-file cleanup is unavailable. The conversation was not deleted.',
                             code='output_cleanup_required', status_code=503,
@@ -2888,11 +2881,8 @@ def cleanup_conversation_checkpoints(
         if intent is None or not intent['output_ids']:
             continue
         with _conversation_cleanup_stage(conversation_id, stage='output_enrollment', run_id=current['id']):
-            if output_cleanup is None:
-                # Initialize output services only after every deletion fence and intent is durable.
-                from functions_orchestration_bootstrap import build_orchestration_cleanup_service
-
-                output_cleanup = build_orchestration_cleanup_service(user_id, conversation_id).enroll_run_cleanup
+            # Output services initialize in the caller's function, after every deletion fence and
+            # intent is durable.
             enrolled = output_cleanup(current['id'])
             expected = {
                 'run_id': current['id'], 'enrollment_status': 'completed',

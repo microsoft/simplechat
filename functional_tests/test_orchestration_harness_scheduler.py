@@ -715,6 +715,7 @@ def test_deadline_terminalizes_unfinished_work_without_another_model_call(harnes
             return late.astimezone(tz) if tz is not None else late.replace(tzinfo=None)
 
     monkeypatch.setattr(harness.recovery, "_now", lambda: late)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: late)
     monkeypatch.setattr(harness.continuation, "_now", lambda: late)
     monkeypatch.setattr(harness.execution, "datetime", Clock)
     before_calls = len(harness.model_calls)
@@ -751,6 +752,7 @@ def test_stale_completed_step_manifest_is_not_timed_out_or_recomputed(harness, m
     )
     late = datetime.fromisoformat(original["execution_deadline_at"]) + timedelta(seconds=1)
     monkeypatch.setattr(harness.recovery, "_now", lambda: late)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: late)
     monkeypatch.setattr(harness.continuation, "_now", lambda: late)
     result, _, _ = tick(harness, clock=lambda: late)
     current = harness.read()
@@ -976,6 +978,7 @@ def test_scheduler_leaves_a_paused_run_that_needs_a_session_to_its_request(harne
                 return late.astimezone(tz) if tz is not None else late.replace(tzinfo=None)
 
         monkeypatch.setattr(harness.recovery, "_now", lambda: late)
+        monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: late)
         monkeypatch.setattr(harness.continuation, "_now", lambda: late)
         monkeypatch.setattr(harness.execution, "datetime", Clock)
         closed, _, _ = tick(harness, max_outputs=0, clock=lambda: late)
@@ -1209,6 +1212,7 @@ def test_native_claim_stopping_during_admission_is_finalized_without_execution(h
         else:
             monkeypatch.setattr(harness.steps, "before_replace", cancel_after_claim)
         monkeypatch.setattr(harness.recovery, "_now", lambda: clock["now"])
+        monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: clock["now"])
         monkeypatch.setattr(harness.continuation, "_now", lambda: clock["now"])
         monkeypatch.setattr(harness.execution, "datetime", Clock)
         boundary, _, _ = resources(harness, clock=lambda: clock["now"])
@@ -1273,6 +1277,7 @@ def file_lifecycle(harness, monkeypatch):
     monkeypatch.setattr(harness.run_store, "cosmos_orchestration_runs_container", lifecycle.runs)
     monkeypatch.setattr(harness.config, "cosmos_orchestration_runs_container", lifecycle.runs)
     monkeypatch.setattr(harness.recovery, "_now", lambda: lifecycle.now)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: lifecycle.now)
     monkeypatch.setattr(harness.continuation, "_now", lambda: lifecycle.now)
     monkeypatch.setattr(harness.config, "storage_account_personal_chat_container_name", "chat")
     actual_output_store = harness.bootstrap.OrchestrationOutputStore

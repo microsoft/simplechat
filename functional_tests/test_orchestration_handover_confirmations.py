@@ -133,6 +133,7 @@ def test_the_lease_expiry_is_checked_against_the_clock_each_time(leased, monkeyp
     confirmed = lease.confirmed()
     expires_at = recovery.datetime.fromisoformat(confirmed["execution_lease"]["expires_at"])
     monkeypatch.setattr(recovery, "_now", lambda: expires_at + timedelta(seconds=1))
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: expires_at + timedelta(seconds=1))
     with pytest.raises(recovery.CheckpointError):
         lease.confirmed()
     assert leased.reads == {"conversations": 1, "runs": 1}
