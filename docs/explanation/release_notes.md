@@ -8,8 +8,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Orchestration Error Contracts Moved Below the Modules That Use Them**
     *   The planner client and its base error, the checkpoint error, and the external directory and configuration errors now live in their own modules, below the model resolver, the output checks and the source review that use them.
-    *   Plans are made, checked and run as before. The import layering guard's allow-list goes from 52 to 47 links.
+    *   Plans are made, checked and run as before. The import layering guard's allow-list goes from 42 to 37 links.
     *   (Ref: `functions_orchestration_planner_client.py`, `functions_orchestration_checkpoint_errors.py`, `functions_orchestration_external_identity_errors.py`, `functions_orchestration_external_configuration_contracts.py`, `import_layers.json`, `test_orchestration_error_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_ERRORS_FIX.md`)
+
+### **(v1.0.303)**
+
+#### Bug Fixes
+
+*   **Collaboration Storage and Orchestration Recovery No Longer Import the Modules Above Them**
+    *   Collaboration storage imported orchestration (to delete a shared conversation's Orchestrate backing), saved Analyze, chat operations and chat content review. Orchestrating in a shared conversation imported recovery, the orchestration bootstrap, saved Analyze and chat operations. Plan revision imported recovery, and recovery imported the bootstrap.
+    *   The lease helpers, the chat Analyze cleanup and the chat file cleanup moved to three small modules below their users. Deleting a shared conversation's Orchestrate backing moved to its own module above them. Collaboration deletion now takes that deletion as a required argument from the retention policy and the collaboration route, and recovery's checkpoint cleanup takes its output cleanup as a required argument, which every caller already passed.
+    *   Conversations, shared conversations and their backings are deleted, retained and cleaned up as before. The import layering guard's allow-list goes from 52 to 42 links.
+    *   (Ref: `functions_orchestration_leases.py`, `functions_chat_analysis_cleanup.py`, `functions_chat_message_blob_files.py`, `functions_orchestration_backing_deletion.py`, `functions_collaboration.py`, `functions_orchestration_recovery.py`, `import_layers.json`, `test_orchestration_collaboration_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_COLLABORATION_FIX.md`)
 
 ### **(v1.0.302)**
 

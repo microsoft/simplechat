@@ -37,6 +37,7 @@ def render_runtime(lifecycle, monkeypatch, request):
     recovery = importlib.import_module('functions_orchestration_recovery')
     run_store = importlib.import_module('functions_orchestration_runs')
     monkeypatch.setattr(recovery, '_now', lambda: lifecycle.now)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), '_now', lambda: lifecycle.now)
     monkeypatch.setattr(run_store, 'cosmos_orchestration_runs_container', lifecycle.runs)
     monkeypatch.setattr(run_store, 'cosmos_orchestration_run_steps_container', lifecycle.results.container)
     # These runs exercise rendering, not the default-on completeness check, which would
@@ -84,7 +85,7 @@ def render_runtime(lifecycle, monkeypatch, request):
     initial.update(
         plan=plan, run_id='run-1', turn_id=plan['turn_id'], user_message='Prepare the report.',
         original_user_message='Prepare the report.', recovery_version='initial-render-version',
-        execution_lease=recovery.lease_fields(),
+        execution_lease=importlib.import_module("functions_orchestration_leases").lease_fields(),
     )
     initial = lifecycle.runs.upsert_item(initial)
     leases = []
@@ -144,7 +145,7 @@ def _restart_completed(case):
     return case.recovery._replace(record, {
         'status': 'running',
         'execution_lease': {
-            **case.recovery.lease_fields(),
+            **importlib.import_module("functions_orchestration_leases").lease_fields(),
             'token': case.initial['execution_lease']['token'],
         },
     })

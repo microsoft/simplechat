@@ -22,7 +22,7 @@ from flask import current_app, has_app_context, session
 
 from blob_container_readiness import write_blob_with_container_recovery
 from collaboration_models import is_shared_conversation_backing, normalize_collaboration_user
-from conversation_memory_lifecycle import clone_owned_memory, delete_referenced_conversation_memory, remap_memory_references
+from conversation_memory_lifecycle import clone_owned_memory, remap_memory_references
 from functions_conversation_memory import ConversationMemoryStore, MemoryContext, is_conversation_memory_blob_path
 from config import (
     CLIENTS,
@@ -44,6 +44,7 @@ from functions_activity_logging import (
     log_workflow_creation,
 )
 from functions_appinsights import log_event
+from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 from content_screening.contracts import generated_screening_exemption
 from content_screening.service import prepare_document_upload
 from functions_citation_tracking import rebuild_conversation_used_documents
@@ -1760,91 +1761,6 @@ def upload_generated_file_artifact_stream_for_user(
         artifact_idempotency_key=artifact_idempotency_key,
         execution_check=execution_check,
     )
-
-
-def delete_blob_backed_chat_message_files(
-    messages: Iterable[Dict[str, Any]],
-    raise_on_error: bool = False,
-    conversation: Optional[Dict[str, Any]] = None,
-) -> int:
-    """Delete blob-backed chat files referenced by the provided message documents."""
-    messages = list(messages or [])
-    memory_context = None
-    if conversation and conversation.get("m365_working_memory"):
-        memory_context = MemoryContext(
-            TENANT_ID, conversation["user_id"], conversation["id"], conversation["user_id"],
-        )
-    blob_service_client = CLIENTS.get("storage_account_office_docs_client")
-    has_memory = memory_context is not None or any(
-        isinstance(message, dict) and message.get("artifact_kind") == "conversation_memory"
-        for message in messages
-    )
-    if blob_service_client is None and has_memory:
-        # Cleanup uses the same configured account even when citation display is disabled.
-        from functions_settings import get_settings
-        blob_service_client = build_enhanced_citations_blob_service_client(get_settings())
-    if not blob_service_client:
-        if raise_on_error or memory_context is not None or any(
-            message.get("artifact_kind") == "conversation_memory"
-            for message in messages if isinstance(message, dict)
-        ):
-            raise RuntimeError("Blob storage client is unavailable for chat file cleanup")
-        return 0
-
-    deleted_count = delete_referenced_conversation_memory(
-        messages,
-        blob_service_client,
-        tenant_id=TENANT_ID,
-        read_conversation=lambda conversation_id: cosmos_conversations_container.read_item(
-            item=conversation_id, partition_key=conversation_id,
-        ),
-        log_event=log_event,
-        conversation_context=memory_context,
-    )
-    deleted_targets = set()
-
-    for message in messages or []:
-        if not isinstance(message, dict):
-            continue
-
-        if str(message.get("file_content_source") or "").strip().lower() != "blob":
-            continue
-
-        blob_container = str(message.get("blob_container") or "").strip()
-        blob_path = str(message.get("blob_path") or "").strip()
-        if not blob_container or not blob_path:
-            continue
-
-        target = (blob_container, blob_path)
-        if target in deleted_targets:
-            continue
-
-        try:
-            blob_client = blob_service_client.get_blob_client(
-                container=blob_container,
-                blob=blob_path,
-            )
-            if not blob_client.exists():
-                deleted_targets.add(target)
-                continue
-
-            blob_client.delete_blob()
-            deleted_targets.add(target)
-            deleted_count += 1
-        except Exception as exc:
-            if raise_on_error:
-                raise
-            log_event(
-                "[SIMPLE_CHAT] Failed to delete blob-backed chat file",
-                {
-                    "blob_container": blob_container,
-                    "blob_path": blob_path,
-                    "error": str(exc),
-                },
-                debug_only=True,
-            )
-
-    return deleted_count
 
 
 def download_blob_content(blob_container: str, blob_path: str) -> bytes:

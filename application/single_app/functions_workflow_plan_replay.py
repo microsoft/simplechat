@@ -967,7 +967,8 @@ def _reconcile_prior_attempts(
     """
     from functions_orchestration_checkpoint_errors import CheckpointError
     from functions_orchestration_plan_revisions import PlanRevisionError
-    from functions_orchestration_recovery import HEARTBEAT_SECONDS, LEASE_SECONDS, RecoveryError, _TERMINAL, _live
+    from functions_orchestration_leases import LEASE_SECONDS
+    from functions_orchestration_recovery import HEARTBEAT_SECONDS, RecoveryError, _TERMINAL, _live
     from functions_workflow_execution import assert_workflow_execution_owned
 
     bound = LEASE_SECONDS + HEARTBEAT_SECONDS if reconcile_seconds is None else reconcile_seconds

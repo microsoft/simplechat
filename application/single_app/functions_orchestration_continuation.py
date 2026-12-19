@@ -49,9 +49,9 @@ from functions_orchestration_recovery import (
     _validate_payload_sources,
     claim_waiting_continuation,
     checkpoint_store,
-    lease_fields,
     reconcile_checkpoints,
 )
+from functions_orchestration_leases import lease_fields
 from functions_orchestration_rendering import raise_output_read_infrastructure_failure, render_failure_code
 from functions_orchestration_result_contracts import TaskResult
 from functions_orchestration_result_runtime import decode_step_result, validate_task_outputs

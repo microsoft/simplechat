@@ -43,6 +43,7 @@ from functions_orchestration_approval import (
     approval_meets_floor, automatic_continuation_recorded, person_approval,
 )
 from functions_orchestration_events import merge_reasoning_adjustments
+from functions_orchestration_leases import lease_fields
 from functions_orchestration_registry import (
     required_capability_ids, resolve_admitted_export_catalog,
 )
@@ -1111,10 +1112,7 @@ def claim_plan_run(
         'status': 'running', 'started_at': now, 'edit_claim': None,
         'capabilities_used': list(summary['capabilities_used']),
     }
-    # Imported here to keep revision and execution state machines independent at
-    # module initialization; the lease is created in this same conditional claim.
-    from functions_orchestration_recovery import lease_fields
-
+    # The lease is created in this same conditional claim.
     updates.update({
         'execution_lease': lease_fields(), 'recovery_version': uuid.uuid4().hex,
         'attempt_index': record.get('attempt_index') or 1,

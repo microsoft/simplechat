@@ -113,7 +113,6 @@ import functions_msgraph_pending_actions
 from functions_simplechat_operations import (
     ConversationForkConflictError,
     create_personal_conversation_for_current_user,
-    delete_blob_backed_chat_message_files,
     derive_conversation_title_from_message,
     fork_personal_conversation_for_user,
 )
@@ -129,9 +128,9 @@ from functions_orchestration_external_configuration_contracts import ExternalCon
 from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
 from functions_orchestration_output_store import OutputError, OutputStorageError
 from functions_orchestration_result_contracts import ResultContractError
+from functions_chat_analysis_cleanup import cleanup_chat_analysis_conversation, cleanup_chat_analysis_messages
+from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 from functions_saved_analysis import (
-    cleanup_chat_analysis_conversation,
-    cleanup_chat_analysis_messages,
     is_saved_analysis_unavailable,
     sanitize_saved_analysis_messages,
 )

@@ -99,7 +99,7 @@ and that the planner's errors share the one base class.
 
 ## Validation
 
-- `test_import_layering.py`: 47 allow-listed links (52 before), none added.
+- `test_import_layering.py`: 37 allow-listed links (42 before), none added.
 - `test_orchestration_error_contracts_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - `scripts/check_names_before_assignment.py`: no unbound name.

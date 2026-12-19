@@ -13,8 +13,9 @@ explicit observation/failure boundary; no producer or model runs during cleanup.
 import importlib
 from copy import deepcopy
 from dataclasses import replace
+from functools import partial
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -47,6 +48,10 @@ def deletion_api(deletion_runtime):
             "conversation_container": runtime.world.conversations,
             "analysis_cleanup": source_cleanup,
             "analysis_fence": source_fence,
+            # The conversation route's enrollment, which builds the cleanup service on use.
+            "output_cleanup": partial(
+                runtime.routes._enroll_retained_orchestration_outputs, "owner", "conversation-1",
+            ),
         }
         options.update(overrides)
         return recovery.cleanup_conversation_checkpoints(
@@ -129,33 +134,34 @@ def test_cleanup_fences_and_enrolls_before_any_payload_sweep(
         assert after["state"] == "cancelled" and after["deleted_at"] and after["cleanup_pending"]
 
 
-@pytest.mark.parametrize("explicit_none", [False, True])
-def test_default_cleanup_uses_one_initialized_service_after_all_run_fences(
-    deletion_api, monkeypatch, explicit_none,
-):
+def test_route_cleanup_initializes_services_only_after_all_run_fences(deletion_api, monkeypatch):
     api, world = deletion_api, deletion_api.world
     outputs = [world.run(world.prepare()), second_run_output(world)]
     before = [world.raw(output) for output in outputs]
     real_factory = api.runtime.root.build_orchestration_cleanup_service
+    states_seen = []
 
     def initialize(user_id, conversation_id):
+        states = []
         for run_id in ("run-1", "run-2"):
             parent = world.runs.read_item(run_id, "conversation-1")
             guard = world.cleanup_guards.read_item("checkpoint:lifecycle", run_id)
             assert parent["checkpoints_deleted"] is True
-            assert parent["output_cleanup"]["state"] == "pending"
             assert guard["deleted"] is True and guard["token"] is None
+            states.append(parent["output_cleanup"]["state"])
+        states_seen.append(sorted(states))
         return real_factory(user_id, conversation_id)
 
     factory = Mock(side_effect=initialize)
     no_blob_io = Mock(side_effect=AssertionError("Deletion enrollment must not access Blob storage."))
     monkeypatch.setattr(api.runtime.root, "build_orchestration_cleanup_service", factory)
     monkeypatch.setattr(world.blobs, "get_blob_client", no_blob_io)
-    options = {"output_cleanup": None} if explicit_none else {}
-    result = api.cleanup(**options)
+    result = api.cleanup()
     parents = [world.runs.read_item(run_id, "conversation-1") for run_id in ("run-1", "run-2")]
     saved = [world.runs.read_item(output["output_id"], "conversation-1") for output in outputs]
-    factory.assert_called_once_with("owner", "conversation-1")
+    assert factory.call_args_list == [call("owner", "conversation-1")] * 2
+    # The route enrolls one run per call: services start for each run only after every fence.
+    assert states_seen == [["pending", "pending"], ["completed", "pending"]]
     assert result is None and no_blob_io.call_count == 0
     assert api.source_cleanup.call_count == 2
     assert all(parent["output_cleanup"]["state"] == "completed" for parent in parents)
@@ -212,7 +218,7 @@ def test_empty_admissions_do_not_initialize_output_cleanup(deletion_api, monkeyp
         assert "output_cleanup" not in saved
 
 
-@pytest.mark.parametrize("dependency", [False, True, {}, "uninitialized-cleanup"])
+@pytest.mark.parametrize("dependency", [None, False, True, {}, "uninitialized-cleanup"])
 def test_noncallable_cleanup_override_is_rejected(deletion_api, dependency):
     api, world = deletion_api, deletion_api.world
     output = world.run(world.prepare())

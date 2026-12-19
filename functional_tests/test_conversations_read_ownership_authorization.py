@@ -322,17 +322,23 @@ def _route_import_stubs():
     simplechat_operations_module = types.ModuleType('functions_simplechat_operations')
     simplechat_operations_module.ConversationForkConflictError = RuntimeError
     simplechat_operations_module.create_personal_conversation_for_current_user = lambda *args, **kwargs: {}
-    simplechat_operations_module.delete_blob_backed_chat_message_files = lambda *args, **kwargs: None
     simplechat_operations_module.derive_conversation_title_from_message = lambda *args, **kwargs: ''
     simplechat_operations_module.fork_personal_conversation_for_user = lambda *args, **kwargs: {}
     stub_modules['functions_simplechat_operations'] = simplechat_operations_module
 
     saved_analysis_module = types.ModuleType('functions_saved_analysis')
-    saved_analysis_module.cleanup_chat_analysis_conversation = lambda *args, **kwargs: None
-    saved_analysis_module.cleanup_chat_analysis_messages = lambda *args, **kwargs: None
     saved_analysis_module.is_saved_analysis_unavailable = lambda *args, **kwargs: False
     saved_analysis_module.sanitize_saved_analysis_messages = lambda messages, *args, **kwargs: messages
     stub_modules['functions_saved_analysis'] = saved_analysis_module
+
+    analysis_cleanup_module = types.ModuleType('functions_chat_analysis_cleanup')
+    analysis_cleanup_module.cleanup_chat_analysis_conversation = lambda *args, **kwargs: None
+    analysis_cleanup_module.cleanup_chat_analysis_messages = lambda *args, **kwargs: None
+    stub_modules['functions_chat_analysis_cleanup'] = analysis_cleanup_module
+
+    blob_files_module = types.ModuleType('functions_chat_message_blob_files')
+    blob_files_module.delete_blob_backed_chat_message_files = lambda *args, **kwargs: None
+    stub_modules['functions_chat_message_blob_files'] = blob_files_module
 
     swagger_module = types.ModuleType('swagger_wrapper')
     swagger_module.swagger_route = lambda **kwargs: (lambda func: func)
