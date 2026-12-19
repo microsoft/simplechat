@@ -375,8 +375,35 @@ class HubClient:
 
     def _flush(self):
         for data in self.protocol.data_to_send():
-            if data:
+            if not data:
+                continue
+            try:
                 self.sock.sendall(data)
+            except OSError:
+                # The server already closed (BrokenPipeError on Linux, a reset elsewhere):
+                # a close or pong reply has no one to go to, but what it sent is still
+                # buffered here to read.
+                self.closed = True
+                return
+
+    def _parse_events(self):
+        for event in self.protocol.events_received():
+            if getattr(event, "opcode", None) == Opcode.TEXT:
+                self.events.append(json.loads(event.data))
+
+    def _read_buffered(self):
+        """After the server has closed: parse every byte still waiting in the socket."""
+        self._parse_events()
+        self.sock.settimeout(0.2)
+        while True:
+            try:
+                data = self.sock.recv(65536)
+            except OSError:
+                break
+            if not data:
+                break
+            self.protocol.receive_data(data)
+            self._parse_events()
 
     def read_until(self, kind, timeout=5):
         """Read events until one of type ``kind`` arrives or the server closes."""
@@ -390,7 +417,10 @@ class HubClient:
                 elif getattr(event, "opcode", None) == Opcode.CLOSE:
                     self.closed = True
                     self._flush()
-            if any(e.get("type") == kind for e in self.events) or self.closed:
+            if any(e.get("type") == kind for e in self.events):
+                return self.events
+            if self.closed:
+                self._read_buffered()
                 return self.events
             try:
                 data = self.sock.recv(65536)
@@ -545,12 +575,34 @@ def test_hub_drain_finishes_open_sessions():
     assert hub.drain(timeout=60) == 0
     assert sorted(outcome for _u, outcome in ended) == ["shutdown"] * 3
     assert all(session.closed for _client, session in clients)
+    # By now the server has closed every socket, so reading also answers its close frame into
+    # a closed connection: the client must still get the buffered last words and done.
     for client, _session in clients:
         events = client.read_until("done")
         assert {"type": "final", "text": "the whole phrase"} in events
         assert events[-1] == {"type": "done"}
     for client, _session in clients:
         client.sock.close()
+
+
+def test_server_send_to_a_gone_browser_ends_the_session_quietly():
+    """A send to a browser that has gone raises WebSocketClosed, never a raw socket error."""
+    server_sock, client_sock = socket.socketpair()
+    protocol, environ = _client_handshake(client_sock)
+    environ["gunicorn.socket"] = server_sock
+    server_sock.recv(65536)
+    ws = WsgiWebSocket.accept(environ, max_message_bytes=live.MAX_MESSAGE_BYTES)
+    client_sock.close()
+    raised = None
+    try:
+        # The first sends may still fit the socket buffer; one soon fails.
+        for _ in range(1000):
+            ws.send_text("x" * 1024)
+    except WebSocketClosed as closed:
+        raised = closed
+    assert raised is not None
+    ws.close()  # must not raise either
+    server_sock.close()
 
 
 def test_route_hands_sessions_to_the_hub():
