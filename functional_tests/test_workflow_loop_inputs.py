@@ -1,7 +1,7 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 1.0.282
+Version: 1.0.393
 VectorizedQuery stubbed on its SDK module, not on config, from: 1.0.186
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.117
@@ -252,8 +252,9 @@ class LoopInputTests(unittest.TestCase):
                 "functions_document_locations",
                 get_document_blob_storage_info=lambda *_args, **_kwargs: (None, None),
             ),
-            "functions_documents": module(
-                "functions_documents",
+            # Search repairs revision families through the module that owns them (import layering part C).
+            "functions_document_revisions": module(
+                "functions_document_revisions",
                 normalize_document_revision_families=unexpected,
             ),
             "functions_debug": module("functions_debug", debug_print=lambda *_args, **_kwargs: None),

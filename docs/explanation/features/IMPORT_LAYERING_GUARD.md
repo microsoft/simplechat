@@ -139,6 +139,8 @@ list went to 90 links.
 plan replay and chat execution: the list went to 58 links.
 1.0.295 passed the four workflow step preparers to the plan validator as one required object, and moved
 the workflow availability checks below the capability registry: the list went to 52 links.
+1.0.393 moved the document revision and tag filter helpers below `functions_documents`, and passed
+provenance's summary reader to `get_document` instead of importing it: the list went to 44 links.
 
 ## Usage Instructions
 

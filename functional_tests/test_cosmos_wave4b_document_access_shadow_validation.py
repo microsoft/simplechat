@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos Wave 4B document access shadow validation.
-Version: 0.261.526
+Version: 1.0.393
 Implemented in: 0.250.012
 Metrics added in: 0.250.013
 Candidate read metrics added in: 0.250.014
@@ -688,6 +688,9 @@ def test_wave4b_admin_routes_and_version_are_wired():
         public_route = source_file.read()
     with open(os.path.join(SINGLE_APP_DIR, "functions_documents.py"), "r", encoding="utf-8") as source_file:
         functions_documents = source_file.read()
+    # The revision-family writes moved below functions_documents (import layering part C).
+    with open(os.path.join(SINGLE_APP_DIR, "functions_document_revisions.py"), "r", encoding="utf-8") as source_file:
+        document_revisions = source_file.read()
 
     assert_app_version_at_least("0.250.047")
     assert "'enable_dai_debug': dai_debug_enabled" in route_settings_source
@@ -704,15 +707,13 @@ def test_wave4b_admin_routes_and_version_are_wired():
     assert "validate_document_access_index_shadow(" in public_route
     assert "if collect_shadow_metrics:" in functions_documents
     assert "source_query_metrics = None" in functions_documents
-    assert "def _upsert_document_and_sync_access_index" in functions_documents
-    assert "persisted_document if isinstance(persisted_document, dict) else document_item" in functions_documents
-    normalize_source = functions_documents[
-        functions_documents.index("def normalize_document_revision_families"):
-        functions_documents.index("def _get_document_family_items_from_document")
-    ]
+    assert "def _upsert_document_and_sync_access_index" in document_revisions
+    assert "persisted_document if isinstance(persisted_document, dict) else document_item" in document_revisions
+    normalize_source = document_revisions[document_revisions.index("def normalize_document_revision_families"):]
     assert "operation='document_revision_normalized'" in normalize_source
     assert "cosmos_container.upsert_item(document_item)" not in normalize_source
-    assert "cosmos_container.upsert_item(document_metadata)\n        sync_document_access_index_for_document_fail_open" not in functions_documents
+    for source in (functions_documents, document_revisions):
+        assert "cosmos_container.upsert_item(document_metadata)\n        sync_document_access_index_for_document_fail_open" not in source
     assert "document_for_sync = persisted_document if isinstance(persisted_document, dict) else document_item" in personal_route
     with open(os.path.join(SINGLE_APP_DIR, "functions_document_access_index.py"), "r", encoding="utf-8") as source_file:
         index_source = source_file.read()

@@ -1,7 +1,7 @@
 # test_content_screening_access.py
 """
 Behavioral regression tests for authoritative document quarantine access.
-Version: 1.0.236
+Version: 1.0.393
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Same-name revision location ownership added in: 0.261.189 (the React V2 branch's 0.261.141)
@@ -161,8 +161,9 @@ class ScreeningAccessFixture(unittest.TestCase):
                 "functions_document_locations",
                 get_document_blob_storage_info=lambda document, **_kwargs: (document["blob_container"], document["blob_path"]),
             ),
-            "functions_documents": fake_module(
-                "functions_documents",
+            # Search repairs revision families through the module that owns them (import layering part C).
+            "functions_document_revisions": fake_module(
+                "functions_document_revisions",
                 normalize_document_revision_families=lambda **_kwargs: False,
             ),
             "functions_settings": fake_module("functions_settings", get_settings=lambda: {"enable_content_screening": False}),

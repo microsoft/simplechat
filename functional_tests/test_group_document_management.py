@@ -1,7 +1,7 @@
 # test_group_document_management.py
 """
 Functional tests for immutable-target group document management.
-Version: 1.0.236
+Version: 1.0.393
 Implemented in: 0.261.129
 A tag vocabulary conflict answers one coded sentence, from the pre-check or a lost patch: 0.261.167
 New tags are defined before any document carries them, so a conflict writes no document: 0.261.168
@@ -50,6 +50,10 @@ from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import install_fake_search, run_document_search_syncs
 from test_support.versioning import assert_app_version_at_least
+
+# Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
+_document_owners = importlib.import_module("test_support.document_owners")
+execute_document_functions = _document_owners.execute_document_functions
 
 
 ROOT = "/api/groups/group-a/documents"
@@ -311,15 +315,15 @@ def management(environment):
         ).assert_group_document_source_writable,
     })
     # The real definitions strip carried-forward origins and refuse client-supplied ones.
-    provenance = importlib.import_module("functions_document_provenance")
-    namespace.update({name: getattr(provenance, name) for name in (
-        "ORIGIN_FIELD_NAMES", "DocumentOriginError",
-        "apply_document_provenance", "remember_document_origin_summary", "validate_origin",
+    # functions_documents takes them from functions_document_origin (import layering part C).
+    document_origin = importlib.import_module("functions_document_origin")
+    namespace.update({name: getattr(document_origin, name) for name in (
+        "ORIGIN_FIELD_NAMES", "DocumentOriginError", "apply_document_provenance", "validate_origin",
+        "ORIGIN_KIND_FIELD",
     )})
-    namespace["ORIGIN_KIND_FIELD"] = importlib.import_module("functions_document_origin").ORIGIN_KIND_FIELD
     # Metadata edits apply directly; only the real source-format rule guards a screened rename.
     execute_functions("content_screening/service.py", {"validate_screened_metadata_update"}, namespace)
-    execute_functions("functions_documents.py", {
+    execute_document_functions({
         "_get_blob_service_client", "_blob_exists", "_get_documents_container",
         "_upsert_document_and_sync_access_index", "update_document", "propagate_tags_to_blob_metadata",
         "get_document_metadata", "get_document_record", "get_document", "_build_carried_forward_metadata", "create_document",

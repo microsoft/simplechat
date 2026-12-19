@@ -2,7 +2,7 @@
 # test_document_search_metadata_sync.py
 """
 Functional test for durable, batched document search metadata sync.
-Version: 1.0.164
+Version: 1.0.393
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.268
 
@@ -40,6 +40,8 @@ from azure.cosmos._cosmos_responses import CosmosDict
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 DOCUMENTS_PATH = APP_ROOT / "functions_documents.py"
+# The revision-family search writes moved below functions_documents (import layering part C).
+REVISIONS_PATH = APP_ROOT / "functions_document_revisions.py"
 sys.path.append(str(REPO_ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_ROOT))
 
@@ -155,7 +157,12 @@ class Harness:
             node for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name in LOADED_FUNCTIONS
         ]
-        missing = LOADED_FUNCTIONS - {node.name for node in nodes}
+        revisions_tree = ast.parse(REVISIONS_PATH.read_text(encoding="utf-8"), filename=str(REVISIONS_PATH))
+        revision_nodes = [
+            node for node in revisions_tree.body
+            if isinstance(node, ast.FunctionDef) and node.name in LOADED_FUNCTIONS
+        ]
+        missing = LOADED_FUNCTIONS - {node.name for node in nodes + revision_nodes}
         assert not missing, f"Expected production definitions are missing: {sorted(missing)}"
 
         harness = self
@@ -226,6 +233,9 @@ class Harness:
             node for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "calculate_processing_percentage"
         )
+        revisions_module = ast.Module(body=revision_nodes, type_ignores=[])
+        ast.fix_missing_locations(revisions_module)
+        exec(compile(revisions_module, str(REVISIONS_PATH), "exec"), namespace)
         module = ast.Module(body=nodes, type_ignores=[])
         ast.fix_missing_locations(module)
         exec(compile(module, str(DOCUMENTS_PATH), "exec"), namespace)

@@ -1,7 +1,7 @@
 # test_group_document_read_apis.py
 """
 Functional tests for explicitly scoped group document browsing.
-Version: 1.0.236
+Version: 1.0.393
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.128
 
@@ -43,6 +43,11 @@ from test_support.agent_delegation import APP_ROOT, execute_functions, module_st
 from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import load_document_search_sync_definitions
 from test_support.versioning import assert_app_version_at_least
+
+# Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
+_document_owners = importlib.import_module("test_support.document_owners")
+execute_document_functions = _document_owners.execute_document_functions
+lower_document_module_stubs = _document_owners.lower_document_module_stubs
 
 
 READ_PATHS = (
@@ -254,12 +259,14 @@ def environment(monkeypatch):
                 and any(isinstance(target, ast.Name) and target.id in constant_names for target in node.targets)
             ]
             exec(compile(ast.Module(body=constants, type_ignores=[]), "functions_documents.py", "exec"), document_namespace)
+            # DocumentMutationPropagationError moved below functions_documents (import layering part C).
+            tree.body += ast.parse((APP_ROOT / "functions_document_revisions.py").read_text(encoding="utf-8")).body
             error_classes = [
                 node for node in tree.body if isinstance(node, ast.ClassDef)
                 and node.name in {"DocumentMutationPropagationError", "DocumentRevisionDeleteError"}
             ]
             exec(compile(ast.Module(body=error_classes, type_ignores=[]), "functions_documents.py", "exec"), document_namespace)
-            execute_functions("functions_documents.py", {
+            execute_document_functions({
                 "_safe_int", "_safe_float", "_get_document_family_key", "_document_revision_sort_key",
                 "_choose_current_document", "select_current_documents", "sort_documents",
                 "_has_persisted_blob_reference", "_normalize_document_enhanced_citations",
@@ -292,6 +299,8 @@ def environment(monkeypatch):
             # an in-memory settings container, queued work is only recorded, and Search still refuses.
             load_document_search_sync_definitions(document_namespace)
             scoped.setitem(sys.modules, "functions_documents", module_stub("functions_documents", **document_namespace))
+            for module_name, stub in lower_document_module_stubs(document_namespace).items():
+                scoped.setitem(sys.modules, module_name, stub)
             scoped.setitem(sys.modules, "functions_document_locations", module_stub(
                 "functions_document_locations", **{name: document_namespace[name] for name in (
                     "get_document_blob_storage_info", "_get_search_client",

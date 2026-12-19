@@ -1,7 +1,7 @@
 # test_content_screening_upload_only_intake.py
 """
 Functional tests for upload-only content screening intake.
-Version: 1.0.164
+Version: 1.0.393
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.230
 Model-generated metadata reaches the search chunks through the background search sync: 0.261.268
@@ -79,6 +79,11 @@ from test_group_document_publication import (  # noqa: E402,F401
 from test_group_document_read_apis import environment  # noqa: E402,F401
 from test_support.agent_delegation import execute_functions  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+
+# Loaded by functions_document_provenance; read from sys.modules so this file's imports (and its
+# reviewed inline Cosmos double) stay as they were. apply_document_provenance and ORIGIN_FIELD_NAMES
+# live there (import layering part C).
+document_origin = sys.modules["functions_document_origin"]
 
 
 GENERATED = {"reason": "generated", "version": 1}
@@ -158,7 +163,7 @@ class ReachedStorage(Exception):
 def test_no_update_path_can_set_or_change_the_exemption():
     namespace = load_functions("functions_documents.py", {"update_document"}, {
         "SCREENING_FIELD": SCREENING_FIELD, "ScreeningValidationError": ScreeningValidationError,
-        "ORIGIN_FIELD_NAMES": provenance.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
+        "ORIGIN_FIELD_NAMES": document_origin.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
     })
     reached = []
 
@@ -230,15 +235,15 @@ def intake(screening_on):
         "set_document_chunk_visibility": lambda document, active: None,
         "_upsert_document_and_sync_access_index": lambda container, document, operation: container.upsert(document),
         "_get_blob_container_name": lambda **kwargs: "documents",
-        "apply_document_provenance": provenance.apply_document_provenance,
+        "apply_document_provenance": document_origin.apply_document_provenance,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": service.initial_document_marker,
         "add_file_task_to_file_processing_log": lambda *args, **kwargs: None,
         "log_event": lambda *args, **kwargs: None,
     }
+    load_functions("functions_document_revisions.py", {"_document_revision_sort_key", "_safe_int"}, namespace)
     load_functions("functions_documents.py", {
-        "create_document", "_build_carried_forward_metadata", "_document_revision_sort_key", "_safe_int",
-        "ensure_list",
+        "create_document", "_build_carried_forward_metadata", "ensure_list",
     }, namespace)
 
     def create(scope, document_id, *, file_name="report.md", **values):

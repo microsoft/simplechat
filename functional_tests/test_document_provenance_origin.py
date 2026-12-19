@@ -1,7 +1,7 @@
 # test_document_provenance_origin.py
 """
 Functional tests for server-owned document provenance (origin).
-Version: 1.0.236
+Version: 1.0.393
 Implemented in: 0.261.194
 Run links stopped re-checking the run's saved results in: 0.261.231
 
@@ -406,24 +406,24 @@ def test_each_version_keeps_only_the_origin_its_creator_supplied():
         "id": "document-2", "tags": ["workflow"], "origin": deepcopy(VALID_WORKFLOW_ORIGIN),
         "origin_kind": "workflow", "origin_summary": {"kind": "workflow", "label": "stale"},
     }
-    manual = provenance.apply_document_provenance(deepcopy(carried))
-    assert not any(field in manual for field in provenance.ORIGIN_FIELD_NAMES)
+    manual = document_origin.apply_document_provenance(deepcopy(carried))
+    assert not any(field in manual for field in document_origin.ORIGIN_FIELD_NAMES)
     assert manual["tags"] == ["workflow"]
 
     supplied = provenance.build_chat_origin(conversation_id="conversation-1")
-    chat = provenance.apply_document_provenance(deepcopy(carried), origin=supplied)
+    chat = document_origin.apply_document_provenance(deepcopy(carried), origin=supplied)
     assert chat["origin"] == supplied and chat["origin"] is not supplied
     assert "origin_kind" not in chat and "origin_summary" not in chat
 
 
 def test_server_tags_merge_once_and_ignore_invalid_names():
     metadata = {"tags": ["finance", "workflow"]}
-    provenance.apply_document_provenance(metadata, origin=VALID_WORKFLOW_ORIGIN, server_tags=["workflow"])
-    provenance.apply_document_provenance(metadata, origin=VALID_WORKFLOW_ORIGIN, server_tags=["workflow"])
+    document_origin.apply_document_provenance(metadata, origin=VALID_WORKFLOW_ORIGIN, server_tags=["workflow"])
+    document_origin.apply_document_provenance(metadata, origin=VALID_WORKFLOW_ORIGIN, server_tags=["workflow"])
     assert metadata["tags"] == ["finance", "workflow"]
-    untagged = provenance.apply_document_provenance({}, origin=VALID_WORKFLOW_ORIGIN, server_tags=["workflow"])
+    untagged = document_origin.apply_document_provenance({}, origin=VALID_WORKFLOW_ORIGIN, server_tags=["workflow"])
     assert untagged["tags"] == ["workflow"]
-    ignored = provenance.apply_document_provenance(
+    ignored = document_origin.apply_document_provenance(
         {"tags": []}, origin=VALID_WORKFLOW_ORIGIN, server_tags=["Bad Tag", "<b>", 7, None],
     )
     assert ignored["tags"] == []
@@ -431,7 +431,7 @@ def test_server_tags_merge_once_and_ignore_invalid_names():
 
 def test_a_malformed_server_origin_fails_before_any_write():
     with pytest.raises(provenance.DocumentOriginError):
-        provenance.apply_document_provenance({}, origin={**VALID_WORKFLOW_ORIGIN, "kind": "upload"})
+        document_origin.apply_document_provenance({}, origin={**VALID_WORKFLOW_ORIGIN, "kind": "upload"})
 
 
 # --- Client input can never name an origin --------------------------------------------

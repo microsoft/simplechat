@@ -1,7 +1,7 @@
 # public_file_source_harness.py
 """Shared, isolated harness for the native public file source endpoint tests (M10B).
 
-Version: 0.261.182
+Version: 1.0.393
 Implemented in: 0.261.182
 
 Mirrors ``group_file_source_harness.py`` for public scope: the real public file
@@ -368,7 +368,9 @@ def environment(monkeypatch):
         # --- functions_file_sync leaf-dependency seams -------------------
         # The real tag validator, so fixed tags are deduplicated and checked as the server does them.
         documents_namespace = {"re": __import__("re")}
-        execute_functions("functions_documents.py", {"normalize_tag", "validate_tags"}, documents_namespace)
+        # normalize_tag lives below functions_documents (import layering part C).
+        execute_functions("functions_document_tag_filters.py", {"normalize_tag"}, documents_namespace)
+        execute_functions("functions_documents.py", {"validate_tags"}, documents_namespace)
         scoped.setitem(sys.modules, "functions_documents", module_stub(
             "functions_documents",
             allowed_file=Mock(return_value=True),
