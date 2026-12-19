@@ -280,7 +280,9 @@ class CapabilityDefaultApiTests(unittest.TestCase):
         self.assertEqual(before, self.settings)
 
     def test_future_capabilities_are_not_exposed_before_implementation(self):
-        for capability in ("transcription", "speech", "computer_use"):
+        # transcription and text_to_speech became real capabilities in 1.0.300
+        # (test_speech_provider_choice.py); unknown keys are still refused.
+        for capability in ("speech", "speech_to_text", "computer_use"):
             for response in (self.client.get(f"{BASE}/{capability}"), self.put(capability)):
                 self.assertEqual(404, response.status_code)
                 self.assertEqual("unsupported_capability", response.get_json()["code"])

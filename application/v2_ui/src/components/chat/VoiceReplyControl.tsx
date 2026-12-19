@@ -20,6 +20,7 @@ import {
     stopSpeech,
     type SpeechQuality,
 } from '../../lib/speechPlayback';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
 import { Toggle } from '../ui/primitives';
 import { QualityPill } from './SpeechCapsule';
@@ -51,6 +52,7 @@ export function VoiceReplyControl({ compact = false, disabled = false }: { compa
     const quality = normalizeTtsQuality(settings.ttsQuality);
     const speed = normalizeTtsSpeed(settings.ttsSpeed);
     const voice = String(settings.ttsVoice ?? '');
+    const qualityAvailable = useBootstrapStore((state) => state.data?.capabilities?.spoken_replies?.supports_quality !== false);
 
     useEffect(() => {
         if (!open) return undefined;
@@ -114,7 +116,7 @@ export function VoiceReplyControl({ compact = false, disabled = false }: { compa
                         }}
                         label="Read replies aloud"
                     />
-                    <div className="mt-2">
+                    {qualityAvailable ? <div className="mt-2">
                         <span className="text-xs text-text-3">Quality</span>
                         <div role="radiogroup" aria-label="Voice quality" className="mt-1 grid grid-cols-2 gap-1 rounded-lg bg-surface-sunken p-1">
                             {QUALITY_CHOICES.map((choice) => (
@@ -134,7 +136,7 @@ export function VoiceReplyControl({ compact = false, disabled = false }: { compa
                                 </button>
                             ))}
                         </div>
-                    </div>
+                    </div> : null}
                     <label className="mt-3 block">
                         <span className="flex justify-between text-xs text-text-3">
                             <span>Speed</span>

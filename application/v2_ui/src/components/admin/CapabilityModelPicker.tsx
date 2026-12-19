@@ -37,6 +37,8 @@ export function CapabilityModelPicker({
 }) {
     const image = capability === 'image_generation';
     const embedding = capability === 'embeddings';
+    // Spoken replies and dictation: no model means the Azure Speech settings in Voice settings.
+    const speech = capability === 'text_to_speech' || capability === 'transcription';
     const { label, id, modelKind, independence } = CAPABILITY_DETAILS[capability];
     const revision = useModelConnectionsStore((state) => state.revision);
     const [data, setData] = useState<CapabilityModelsResponse | null>(null);
@@ -120,14 +122,14 @@ export function CapabilityModelPicker({
     };
 
     const runOperationTest = async () => {
-        if (!data || !selectedChoice || busy || !enabled || capability === 'chat' || selectedImageUnavailable) {
+        if (!data || !selectedChoice || busy || !enabled || capability === 'chat' || speech || selectedImageUnavailable) {
             return;
         }
         setTesting(true);
         setError(null);
         setTestResult(null);
         try {
-            const response = await testCapabilityModel(capability, data.selection);
+            const response = await testCapabilityModel(embedding ? 'embeddings' : 'image_generation', data.selection);
             if (response.success !== true) {
                 throw new Error(response.error || `The saved ${modelKind} model did not return a valid result.`);
             }
@@ -157,7 +159,7 @@ export function CapabilityModelPicker({
                 disabled={busy || !data || (capability === 'chat' && !enabled)}
                 onChange={(event) => void onChange(event.target.value)}
             >
-                <option value="">{loading ? 'Loading models…' : `No default ${modelKind} model`}</option>
+                <option value="">{loading ? 'Loading models…' : speech ? 'Azure Speech settings above' : `No default ${modelKind} model`}</option>
                 {dangling ? <option value="unavailable" disabled>Saved model — no longer available</option> : null}
                 {groups.map((group) => (
                     <optgroup key={group.endpointId} label={group.connectionName}>
@@ -179,14 +181,14 @@ export function CapabilityModelPicker({
                 {help || 'Choose a model from a saved AI Connection. This default saves immediately.'}
             </p>
             <p className="mt-1.5 text-xs text-text-3">{independence}</p>
-            {!enabled && !embedding ? (
+            {!enabled && !embedding && !speech ? (
                 <p className="mt-1.5 text-xs text-text-3">
                     {image
                         ? 'Image generation is off. You can configure its default without enabling it; save the feature switch before testing.'
                         : 'Chat is using the classic single endpoint. Enable AI Connections for chat to use this default.'}
                 </p>
             ) : null}
-            {!loading && data && !data.choices.length ? (
+            {!loading && data && !data.choices.length && !speech ? (
                 <p role="status" className="mt-1.5 text-xs text-warn">
                     No saved connection publishes a compatible {modelKind} model.
                     Add or edit a model in AI Connections and save the connection first.
@@ -279,7 +281,7 @@ export function CapabilityModelPicker({
                 <GlassButton type="button" variant="subtle" size="sm" disabled={busy} onClick={() => setReload((value) => value + 1)}>
                     <RefreshCw size={13} /> Refresh choices
                 </GlassButton>
-                {capability !== 'chat' ? (
+                {capability !== 'chat' && !speech ? (
                     <GlassButton type="button" variant="subtle" size="sm" disabled={busy || !selectedChoice || !enabled || selectedImageUnavailable} onClick={() => void runOperationTest()}>
                         {testing ? <Loader2 size={13} className="animate-spin" /> : null}
                         {embedding ? 'Test embeddings' : 'Test image generation'}

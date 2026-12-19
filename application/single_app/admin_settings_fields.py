@@ -3263,6 +3263,33 @@ ADMIN_SETTINGS_FIELDS = {
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },
         {
+            "key": "text_to_speech_model_selection",
+            "type": "component",
+            "component": "text-to-speech-model-selection",
+            "label": "Spoken replies model",
+            "help": (
+                "Optional. Reads replies aloud with a model from AI Connections instead of the "
+                "Speech settings above: a MAI voice on an Azure Speech connection, or a "
+                "text-to-speech deployment such as gpt-4o-mini-tts. Leave it on Azure Speech "
+                "settings to keep the voices above. This selection saves immediately."
+            ),
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
+            "key": "transcription_model_selection",
+            "type": "component",
+            "component": "transcription-model-selection",
+            "label": "Dictation transcription model",
+            "help": (
+                "Optional. Transcribes recorded dictation with a model from AI Connections "
+                "instead of the Speech settings above: MAI-Transcribe on an Azure Speech "
+                "connection, or a transcription deployment such as gpt-4o-transcribe. Live "
+                "dictation runs only on the Speech settings, so with a model chosen here voice "
+                "input records and uploads. This selection saves immediately."
+            ),
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
             "type": "component",
             "component": "live-dictation-connection-test",
             "label": "Live dictation connection",
@@ -9638,6 +9665,14 @@ V2_ONLY_FIELDS = {
     "embedding_model_selection": (
         "Both interfaces save the global embedding reference through the capability-models API. "
         "Classic has no named form field that could overwrite the shared binding or bypass compatibility checks."
+    ),
+    "text_to_speech_model_selection": (
+        "Saved through the capability-models API like the image default. Classic has no named "
+        "form field that could overwrite the shared binding."
+    ),
+    "transcription_model_selection": (
+        "Saved through the capability-models API like the image default. Classic has no named "
+        "form field that could overwrite the shared binding."
     ),
     "image_generation_model_selection": (
         "Both interfaces save this shared reference through the capability-models API. "

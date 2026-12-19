@@ -4010,6 +4010,8 @@ def is_frontend_visible_model_endpoint_provider(provider):
         "new_foundry",
         "openai_compatible",
         MODEL_ENDPOINT_PROVIDER_CUSTOM,
+        # Azure Speech connections hold speech-only models (MAI voices and MAI-Transcribe).
+        "azure_speech",
     }
 
 

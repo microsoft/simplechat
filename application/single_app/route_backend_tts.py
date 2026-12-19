@@ -10,6 +10,13 @@ from functions_documents import get_speech_synthesis_config
 from functions_settings import *
 from functions_debug import debug_print
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_ai_connections import AIConnectionError
+from functions_speech_capabilities import TEXT_TO_SPEECH_CAPABILITY
+from functions_speech_connections import (
+    list_voices_for_speech_model,
+    resolve_speech_binding,
+    synthesize_with_speech_model,
+)
 import azure.cognitiveservices.speech as speechsdk
 import html
 import io
@@ -331,6 +338,36 @@ def _build_tts_synthesizer(settings, speech_endpoint, speech_region, voice):
     return speechsdk.SpeechSynthesizer(speech_config=speech_config, audio_config=None)
 
 
+def _synthesize_with_selected_model(binding, settings, data):
+    """Read one piece of text with the spoken-replies model chosen in AI Connections."""
+    if not data or not str(data.get('text') or '').strip():
+        return jsonify({"error": "Text cannot be empty"}), 400
+    try:
+        speed = _normalize_tts_speed(data.get('speed', 1.0))
+        quality = _normalize_tts_quality(data.get('quality')) or 'hd'
+        clip = synthesize_with_speech_model(
+            binding, settings, str(data.get('text')).strip(), str(data.get('voice') or '').strip(), speed, quality,
+        )
+    except AIConnectionError as ex:
+        # Checked first: AIConnectionError is a ValueError, and it carries a user-safe message.
+        return jsonify({"error": ex.public_message}), 502
+    except ValueError:
+        return jsonify({"error": "Invalid text-to-speech request parameter."}), 400
+    except Exception as ex:
+        log_event(
+            "[TTS] Spoken-replies model synthesis failed.",
+            extra={"error": str(ex), "provider": str(binding.endpoint.get('provider') or '')},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+        return jsonify({"error": TTS_SYNTHESIS_ERROR_MESSAGE}), 500
+    response = send_file(io.BytesIO(clip.audio), mimetype=clip.mimetype, as_attachment=False, download_name='speech.mp3')
+    response.headers['X-TTS-Voice'] = clip.voice
+    # 'none' tells the player this model has a single quality, so it shows no HD/SD label.
+    response.headers['X-TTS-Quality'] = clip.quality or 'none'
+    return response
+
+
 def register_route_backend_tts(bp):
     """
     Text-to-speech API routes using Azure Speech Services
@@ -362,7 +399,20 @@ def register_route_backend_tts(bp):
             if not settings.get('enable_text_to_speech', False):
                 debug_print("[TTS] Text-to-speech is not enabled in settings")
                 return jsonify({"error": "Text-to-speech is not enabled"}), 403
-            
+
+            # A spoken-replies model chosen in AI Connections replaces the Speech settings.
+            try:
+                speech_binding = resolve_speech_binding(settings, TEXT_TO_SPEECH_CAPABILITY)
+            except AIConnectionError as binding_error:
+                log_event(
+                    "[TTS] The selected spoken-replies model is unavailable.",
+                    extra={"code": binding_error.code},
+                    level=logging.WARNING,
+                )
+                return jsonify({"error": binding_error.public_message}), 503
+            if speech_binding is not None:
+                return _synthesize_with_selected_model(speech_binding, settings, request.get_json(silent=True))
+
             # Validate speech service configuration
             speech_endpoint, speech_region, speech_auth_type, config_error = _get_speech_service_settings(settings)
             if config_error:
@@ -600,6 +650,31 @@ def register_route_backend_tts(bp):
         """
         debug_print("[TTS] Get available voices request received")
         settings = get_settings()
+        try:
+            speech_binding = resolve_speech_binding(settings, TEXT_TO_SPEECH_CAPABILITY)
+        except AIConnectionError as binding_error:
+            return jsonify({
+                "voices": [], "default_voice": None, "source": "model",
+                "warning": binding_error.public_message, "supports_quality": False,
+            }), 200
+        if speech_binding is not None:
+            try:
+                model_voices, supports_quality = list_voices_for_speech_model(speech_binding)
+                warning = None if model_voices else "The selected spoken-replies model offers no voices in this region."
+            except Exception as ex:
+                log_event(
+                    "[TTS] Voice list for the selected spoken-replies model failed.",
+                    extra={"error": str(ex)},
+                    level=logging.WARNING,
+                )
+                model_voices, supports_quality, warning = [], True, "The voice list could not be loaded."
+            return jsonify({
+                "voices": model_voices,
+                "default_voice": model_voices[0]["name"] if model_voices else None,
+                "source": "model",
+                "warning": warning,
+                "supports_quality": supports_quality,
+            }), 200
         speech_endpoint, speech_region, speech_auth_type, config_error = _get_speech_service_settings(settings)
         refresh = str(request.args.get('refresh', '')).lower() in {'1', 'true', 'yes'}
         source = "azure"
@@ -634,4 +709,5 @@ def register_route_backend_tts(bp):
             "default_voice": default_voice,
             "source": source,
             "warning": warning,
+            "supports_quality": True,
         }), 200

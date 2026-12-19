@@ -55,8 +55,11 @@ export interface SpeechProgress {
     /** The sentence being read (or about to be). */
     index: number;
     sentences: readonly string[];
-    /** The quality the server used for the sentence being read, or the one asked for. */
-    quality: SpeechQuality;
+    /**
+     * The quality the server used for the sentence being read, or the one asked for; null when
+     * the spoken-replies model has a single quality, so no HD/SD label is shown.
+     */
+    quality: SpeechQuality | null;
 }
 
 const IDLE_PROGRESS: SpeechProgress = Object.freeze({
@@ -65,7 +68,13 @@ const IDLE_PROGRESS: SpeechProgress = Object.freeze({
 
 interface Clip {
     buffer: AudioBuffer;
-    quality: SpeechQuality | null;
+    quality: SpeechQuality | 'none' | null;
+}
+
+/** The quality to show for a clip: what the server reported, or what was asked for. */
+function shownQuality(clip: Clip, asked: SpeechQuality): SpeechQuality | null {
+    if (clip.quality === 'none') return null;
+    return clip.quality ?? asked;
 }
 
 interface Scheduled {
@@ -157,6 +166,14 @@ export function stopSpeechWhere(matches: (key: string) => boolean): void {
  * Whether a reply should be read aloud as soon as it arrives: the admin turned spoken replies
  * on and the reader turned on auto-play in their preferences.
  */
+/**
+ * Whether spoken replies offer HD and SD: true on Azure Speech, false when the administrator
+ * chose a single-quality model (an OpenAI voice) in AI Connections.
+ */
+export function speechQualityAvailable(): boolean {
+    return useBootstrapStore.getState().data?.capabilities?.spoken_replies?.supports_quality !== false;
+}
+
 export function speechAutoplayAllowed(): boolean {
     const adminEnabled = useBootstrapStore.getState().data?.features?.enable_text_to_speech === true;
     const { settings, loading, error } = useUserSettingsStore.getState();
@@ -215,9 +232,9 @@ function schedule(current: Session, ticket: number, index: number, clip: Clip, a
     current.timers.push(window.setTimeout(() => {
         if (ticket !== generation) return;
         if (progress.index === index && progress.state !== 'paused') {
-            setProgress({ state: 'playing', quality: clip.quality ?? current.quality });
+            setProgress({ state: 'playing', quality: shownQuality(clip, current.quality) });
         } else if (progress.index === index) {
-            setProgress({ quality: clip.quality ?? current.quality });
+            setProgress({ quality: shownQuality(clip, current.quality) });
         }
         const next = index + 1;
         if (next >= current.sentences.length) return;
@@ -284,7 +301,7 @@ export async function speak(key: string, text: string, options: SpeakOptions = {
         scheduled: [],
         timers: [],
     };
-    progress = { key, state: 'loading', index: 0, sentences, quality: session.quality };
+    progress = { key, state: 'loading', index: 0, sentences, quality: speechQualityAvailable() ? session.quality : null };
     emit();
     const start = Math.min(Math.max(0, options.startAt ?? 0), sentences.length - 1);
     await playFrom(start);

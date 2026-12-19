@@ -38,6 +38,7 @@ export const PROBE_BLOCKED_STEPS: string[] = [
 const NOT_CONFIGURED_MESSAGES: Record<string, string> = {
     speech_input_off: 'Not configured: voice input (speech-to-text) is off. Turn it on and save.',
     endpoint_missing: 'Not configured: there is no Speech endpoint. Set it and save.',
+    transcription_model_selected: 'Not used: dictation is transcribed by the model chosen under Dictation transcription model, so voice input records and uploads. Clear that choice to use live dictation.',
 };
 
 export interface ProbeOptions {

@@ -474,7 +474,11 @@ class SharedImageRuntimeTests(ImageRuntimeTestCase):
         variants.append(settings)
         bootstrap = load_route_functions(
             "route_backend_v2.py", ("_build_capabilities",),
-            {"resolve_image_edit_capability": image_edit.resolve_image_edit_capability},
+            {
+                "resolve_image_edit_capability": image_edit.resolve_image_edit_capability,
+                # Since 1.0.300 the bootstrap also says whether spoken replies offer HD and SD.
+                "TEXT_TO_SPEECH_SELECTION_KEY": "text_to_speech_model_selection", "AZURE_SPEECH_PROVIDER": "azure_speech",
+            },
         )
         for settings in variants:
             with self.subTest(selection=settings.get(connections.IMAGE_SELECTION_KEY)):

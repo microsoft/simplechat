@@ -606,6 +606,8 @@
     "functions_simplechat_operations": "services",
     "functions_snowflake_operations": "base",
     "functions_source_review": "services",
+    "functions_speech_capabilities": "base",
+    "functions_speech_connections": "services",
     "functions_stats_windows": "base",
     "functions_stream_replay_writer": "base",
     "functions_stream_timing": "base",

@@ -27,6 +27,7 @@ import {
     useSpeechState,
 } from '../../lib/speechPlayback';
 import type { UserSettings } from '../../lib/userSettings';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { toast } from '../../stores/toastStore';
 import { Toggle } from '../ui/primitives';
 import { SettingsCard } from './SettingsCard';
@@ -162,6 +163,7 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
     const voice = String(settings.ttsVoice ?? '');
     const speed = normalizeTtsSpeed(settings.ttsSpeed);
     const quality = normalizeTtsQuality(settings.ttsQuality);
+    const qualityAvailable = useBootstrapStore((state) => state.data?.capabilities?.spoken_replies?.supports_quality !== false);
     const autoplay = settings.ttsAutoplay === true;
 
     useEffect(() => {
@@ -236,7 +238,7 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
                     {voicesWarning && <span className="mt-1 block text-xs text-text-3">{voicesWarning}</span>}
                 </label>
 
-                <label className="block">
+                {qualityAvailable ? <label className="block">
                     <span className="block text-sm font-medium text-text-1">Quality</span>
                     <select
                         value={quality}
@@ -249,7 +251,7 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
                     <span className="mt-1 block text-xs text-text-3">
                         Reads the chosen voice at this quality when the speech service offers it.
                     </span>
-                </label>
+                </label> : null}
 
                 <label className="block">
                     <span className="block text-sm font-medium text-text-1">
