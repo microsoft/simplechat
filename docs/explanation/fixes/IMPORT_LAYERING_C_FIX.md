@@ -86,8 +86,9 @@ the moved tag filter sanitizes as before.
   `functions_search.py`, `functions_document_source_discovery.py`, `route_backend_documents.py`,
   `config.py`, and the 18 modules whose imports were repointed.
 - `functional_tests/import_layers.json`: two new modules, eight links removed.
-- 35 test files and test helpers read the moved definitions from their new modules, and the patches
-  and stubs of moved names (14) now replace them on the module that defines them, so a patch reaches
+- 38 test files and test helpers (two of them new) read the moved definitions from their new modules,
+  and the patches and stubs of moved names (14), and six patches of the personal documents container,
+  now also replace them on the module that defines or reads them, so a patch reaches
   every caller.
 - `functional_tests/cosmos_response_boundaries.json`: the access-index upsert keeps its entry under
   its new path; owners whose modules changed only in imports were re-reviewed.

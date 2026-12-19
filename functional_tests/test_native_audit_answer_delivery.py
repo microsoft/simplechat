@@ -1,7 +1,7 @@
 # test_native_audit_answer_delivery.py
 """Selected-file native audits through Auto routing, checked correction and delivery.
 
-Version: 1.0.236
+Version: 1.0.393
 Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Multi-source citation authority added in: 0.261.428
@@ -505,6 +505,11 @@ def configure_supporting_chunks(delivery, monkeypatch, supporting_document_id=RI
     document_owner = importlib.import_module("functions_documents")
     monkeypatch.setattr(
         document_owner, "cosmos_user_documents_container",
+        delivery.harness.config.cosmos_user_documents_container,
+    )
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(
+        importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container",
         delivery.harness.config.cosmos_user_documents_container,
     )
     supporting_name = delivery.name

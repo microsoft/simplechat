@@ -161,6 +161,10 @@ class ScreeningAccessFixture(unittest.TestCase):
                 "functions_document_locations",
                 get_document_blob_storage_info=lambda document, **_kwargs: (document["blob_container"], document["blob_path"]),
             ),
+            "functions_documents": fake_module(
+                "functions_documents",
+                normalize_document_revision_families=lambda **_kwargs: False,
+            ),
             # Search repairs revision families through the module that owns them (import layering part C).
             "functions_document_revisions": fake_module(
                 "functions_document_revisions",

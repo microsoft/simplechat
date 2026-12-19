@@ -252,6 +252,10 @@ class LoopInputTests(unittest.TestCase):
                 "functions_document_locations",
                 get_document_blob_storage_info=lambda *_args, **_kwargs: (None, None),
             ),
+            "functions_documents": module(
+                "functions_documents",
+                normalize_document_revision_families=unexpected,
+            ),
             # Search repairs revision families through the module that owns them (import layering part C).
             "functions_document_revisions": module(
                 "functions_document_revisions",
