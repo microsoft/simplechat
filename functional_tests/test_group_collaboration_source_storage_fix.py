@@ -45,6 +45,7 @@ if str(APP_ROOT) not in sys.path:
 
 # Test-only path setup precedes these real modules; none of them load config or Azure clients.
 import functions_m365_history  # noqa: E402
+from functions_orchestration_backing_deletion import delete_orchestration_backing  # noqa: E402
 from functions_m365_action_cards import strip_pending_action_references  # noqa: E402
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError, material_fingerprint  # noqa: E402
 from functions_workflow_result_masking import (  # noqa: E402
@@ -860,10 +861,12 @@ class GroupCollaborationSourceStorageTests(unittest.TestCase):
                     if mode == 'manual':
                         harness.namespace['delete_personal_collaboration_conversation'](
                             conversation['id'], OWNER['user_id'],
+                            delete_orchestration_backing=delete_orchestration_backing,
                         )
                     else:
                         result = harness.namespace['delete_collaboration_conversation_for_retention'](
                             conversation, workspace_type='group', archiving_enabled=mode == 'archive',
+                            delete_orchestration_backing=delete_orchestration_backing,
                         )
                         self.assertEqual(result['id'], conversation['id'])
                     self.assertNotIn(SOURCE_ID, harness.source.items)

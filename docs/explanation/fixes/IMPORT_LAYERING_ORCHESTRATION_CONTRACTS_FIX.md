@@ -111,7 +111,7 @@ and that the bridge error's subclasses share the one base class.
 
 ## Validation
 
-- `test_import_layering.py`: 43 allow-listed links (52 before), none added.
+- `test_import_layering.py`: 33 allow-listed links (42 before), none added.
 - `test_orchestration_contracts_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - `scripts/check_names_before_assignment.py`: no unbound name.

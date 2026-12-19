@@ -478,6 +478,9 @@ def build_collaboration_cleanup_namespace(
         namespace=namespace,
     )
     loaded['effects'] = effects
+    # The real backing deletion, as the retention policy passes it; it finds no backing here.
+    from functions_orchestration_backing_deletion import delete_orchestration_backing
+    loaded['delete_orchestration_backing'] = delete_orchestration_backing
     loaded['containers'] = {
         'collaboration': collaboration_container,
         'collaboration_messages': collaboration_message_container,
@@ -553,6 +556,7 @@ def test_destructive_collaboration_cleanup_and_race_handling():
         collaboration_item,
         workspace_type='personal',
         archiving_enabled=False,
+        delete_orchestration_backing=namespace['delete_orchestration_backing'],
     )
     containers = namespace['containers']
     effects = namespace['effects']
@@ -582,6 +586,7 @@ def test_destructive_collaboration_cleanup_and_race_handling():
         collaboration_item,
         workspace_type='personal',
         archiving_enabled=False,
+        delete_orchestration_backing=namespace['delete_orchestration_backing'],
     )
     assert race_detail['already_deleted'] is True
     return True
@@ -633,6 +638,7 @@ def test_collaboration_archival_covers_group_source_records():
         collaboration_item,
         workspace_type='group',
         archiving_enabled=True,
+        delete_orchestration_backing=namespace['delete_orchestration_backing'],
     )
     containers = namespace['containers']
     effects = namespace['effects']
@@ -701,6 +707,7 @@ def test_collaboration_revalidation_and_cleanup_failure_safety():
         collaboration_item,
         workspace_type='personal',
         archiving_enabled=False,
+        delete_orchestration_backing=namespace['delete_orchestration_backing'],
     )
     assert skipped_detail is None
     assert conversation_id in containers['collaboration'].items
@@ -715,6 +722,7 @@ def test_collaboration_revalidation_and_cleanup_failure_safety():
             collaboration_item,
             workspace_type='personal',
             archiving_enabled=False,
+            delete_orchestration_backing=namespace['delete_orchestration_backing'],
         )
         raise AssertionError('Expected blob cleanup failure')
     except RuntimeError as error:

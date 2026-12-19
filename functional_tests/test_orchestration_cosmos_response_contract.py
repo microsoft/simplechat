@@ -258,7 +258,8 @@ def test_expired_initial_claim_reaches_terminal_state_without_generation(
         def now(cls, tz=None):
             return now[0].astimezone(tz) if tz is not None else now[0].replace(tzinfo=None)
 
-    for module in (harness.revisions, harness.recovery, continuation):
+    for module in (harness.revisions, harness.recovery, continuation,
+                   importlib.import_module("functions_orchestration_leases")):
         monkeypatch.setattr(module, "_now", lambda: now[0])
     monkeypatch.setattr(harness.execution, "datetime", Clock)
     harness.settings["chat_orchestration_total_timeout_seconds"] = 173

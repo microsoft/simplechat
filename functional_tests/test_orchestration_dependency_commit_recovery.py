@@ -8,6 +8,7 @@ Container-only receipt recovery covered in: 0.261.232
 Uses real facade, storage, checkpoint and recovery APIs with isolated external I/O.
 """
 
+import importlib
 import json
 import sys
 from copy import deepcopy
@@ -78,7 +79,7 @@ def test_receipt_recovery_reuses_the_original_producer_without_another_model_cal
     case = committed
     durable = case.durable
     current = case.record if same_attempt else durable.prepare()
-    lease = durable.recovery.lease_fields()
+    lease = importlib.import_module("functions_orchestration_leases").lease_fields()
     if same_attempt:
         lease['token'] = durable.record['execution_lease']['token']
     current = durable.recovery._replace(current, {'status': 'running', 'execution_lease': lease})
@@ -95,13 +96,13 @@ def test_receipt_recovery_reuses_the_original_producer_without_another_model_cal
 def test_recovered_receipt_survives_chained_retry_before_the_first_checkpoint(committed):
     durable = committed.durable
     child = durable.prepare()
-    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()})
+    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()})
     durable.case.model.replies.extend(['Recovered prerequisite.', RuntimeError('Provider unavailable.')])
     failed = durable.run(child, durable.fresh_context(child))
     assert failed['status'] == 'failed'
     grandchild = durable.prepare(child['id'])
     grandchild = durable.recovery._replace(
-        grandchild, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()},
+        grandchild, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()},
     )
     durable.case.model.replies.append('Completed using the original retained output.')
     result = durable.run(grandchild, durable.fresh_context(grandchild))
@@ -230,7 +231,7 @@ def test_commit_then_lost_adapter_return_is_recovered_before_retry(durable, monk
     assert 'Private commit acknowledgment' not in result['message']
     child = durable.prepare()
     assert child['retry_reused_step_ids'] == ['failed']
-    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()})
+    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()})
     durable.case.model.replies.extend(['Second independent draft.', 'Final requested content.'])
     completed = durable.run(child, durable.fresh_context(child))
     assert completed['status'] == 'completed' and len(durable.case.model.calls) == 4

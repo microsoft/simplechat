@@ -9,6 +9,7 @@ Real compiler, adapters, result storage, lineage checks, executor and recovery a
 used. Only search/model/network/storage transport is isolated.
 """
 
+import importlib
 from copy import deepcopy
 import sys
 from types import ModuleType, SimpleNamespace
@@ -238,7 +239,7 @@ def test_checkpoint_child_keeps_original_grounded_citations_without_replaying_so
     assert original['status'] == 'failed'
     child = durable.prepare()
     child = durable.recovery._replace(child, {
-        'status': 'running', 'execution_lease': durable.recovery.lease_fields(),
+        'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields(),
     })
     durable.case.model.replies = ['Repaired independent work.', 'Answer using the original grounded content.']
     result = durable.run(child, durable.fresh_context(child))
