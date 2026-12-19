@@ -8,8 +8,48 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Seven Small Import Cycles Removed**
     *   Eight small pieces moved to new modules: the native compute callback, the group and public document publication views, the runtime usage recorder, the SimpleChat action endpoint, the chat memory blob client, the Microsoft 365 workflow access checks and the generated chat artifact address. Each closed a cycle between two modules that import each other.
-    *   Tabular analysis, document publication, action usage, plugin checks and Microsoft 365 workflows work as before. The import layering guard's allow-list goes from 52 to 45 links.
+    *   Tabular analysis, document publication, action usage, plugin checks and Microsoft 365 workflows work as before. The import layering guard's allow-list goes from 34 to 27 links.
     *   (Ref: `functions_native_tabular_compute_callback.py`, `functions_group_document_publication_view.py`, `functions_public_document_publication_view.py`, `runtime_usage_recording.py`, `functions_m365_workflow_access.py`, `import_layers.json`, `test_import_layering_small_links.py`, `IMPORT_LAYERING_SMALL_LINKS_FIX.md`)
+
+### **(v1.0.304)**
+
+#### Bug Fixes
+
+*   **Search, Source Discovery and Provenance No Longer Import the Document Module**
+    *   Search and document source discovery read the revision-family and tag filter helpers from two new modules below `functions_documents`, instead of importing `functions_documents`, which imports them.
+    *   `functions_documents` no longer imports document provenance. It stamps origins with `apply_document_provenance`, now in `functions_document_origin`, and the personal document route passes provenance's summary reader to `get_document` when a read asks for a summary.
+    *   Documents are read, searched, stamped and summarized as before. The import layering guard's allow-list goes from 42 to 34 links.
+    *   (Ref: `functions_document_revisions.py`, `functions_document_tag_filters.py`, `functions_document_origin.py`, `functions_documents.py`, `functions_search.py`, `functions_document_source_discovery.py`, `route_backend_documents.py`, `import_layers.json`, `test_document_layering.py`, `IMPORT_LAYERING_C_FIX.md`)
+
+### **(v1.0.303)**
+
+#### Bug Fixes
+
+*   **Collaboration Storage and Orchestration Recovery No Longer Import the Modules Above Them**
+    *   Collaboration storage imported orchestration (to delete a shared conversation's Orchestrate backing), saved Analyze, chat operations and chat content review. Orchestrating in a shared conversation imported recovery, the orchestration bootstrap, saved Analyze and chat operations. Plan revision imported recovery, and recovery imported the bootstrap.
+    *   The lease helpers, the chat Analyze cleanup and the chat file cleanup moved to three small modules below their users. Deleting a shared conversation's Orchestrate backing moved to its own module above them. Collaboration deletion now takes that deletion as a required argument from the retention policy and the collaboration route, and recovery's checkpoint cleanup takes its output cleanup as a required argument, which every caller already passed.
+    *   Conversations, shared conversations and their backings are deleted, retained and cleaned up as before. The import layering guard's allow-list goes from 52 to 42 links.
+    *   (Ref: `functions_orchestration_leases.py`, `functions_chat_analysis_cleanup.py`, `functions_chat_message_blob_files.py`, `functions_orchestration_backing_deletion.py`, `functions_collaboration.py`, `functions_orchestration_recovery.py`, `import_layers.json`, `test_orchestration_collaboration_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_COLLABORATION_FIX.md`)
+
+### **(v1.0.302)**
+
+#### Bug Fixes
+
+*   **Live Dictation Connects Behind App Service**
+    *   Live dictation and **Test live dictation** were refused by SimpleChat's own same-origin check behind App Service. Browsers send no fetch metadata on WebSocket handshakes, and the app saw itself on http while the page was on https at the same host. A WebSocket handshake is now compared with the scheme the site is really served at: the front end's forwarded scheme, or https on App Service. An http page on the site's own host is still refused when the site is served over https.
+    *   The blocked-request log record now shows what was compared, so a proxy that changes the scheme or host shows itself.
+    *   The spoken-replies and dictation model pickers no longer show the image generation migration note.
+    *   (Ref: `app.py`, `route_backend_v2.py`, `test_live_dictation_websocket_origin.py`, `LIVE_DICTATION_WEBSOCKET_ORIGIN_FIX.md`)
+
+### **(v1.0.301)**
+
+#### Bug Fixes
+
+*   **Live Dictation Needs No App Service Setting**
+    *   App Service on Linux always accepts WebSockets, so there is nothing to turn on for live dictation. The docs and the **Test live dictation** check no longer ask for the App Service **Web sockets** setting, which applies to Windows apps only.
+    *   When the test reports Blocked, it now points at what can refuse WebSockets: Application Gateway, Front Door, API Management, or a proxy or firewall in front of SimpleChat.
+    *   The deployers no longer set the Windows-only setting. Existing deployments need no change.
+    *   (Ref: `liveDictationProbe.ts`, `deployers/bicep`, `deployers/terraform`, `deployers/azurecli`, `test_live_dictation_streaming.py`, `LIVE_DICTATION_LINUX_WEBSOCKETS_GUIDANCE_FIX.md`)
 
 ### **(v1.0.300)**
 

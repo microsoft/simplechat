@@ -166,6 +166,7 @@ from functions_simplechat_operations import (
     list_pending_generated_file_approvals_for_user,
     resolve_generated_file_approval_for_user,
 )
+from functions_orchestration_backing_deletion import delete_orchestration_backing
 from functions_settings import get_settings
 from functions_prompt_metadata import build_prompt_selection_metadata
 from swagger_wrapper import swagger_route, get_auth_security
@@ -1897,7 +1898,10 @@ def register_route_backend_collaboration(bp):
                         },
                     ),
                 )
-                delete_personal_collaboration_conversation(conversation_id, current_user['user_id'])
+                delete_personal_collaboration_conversation(
+                    conversation_id, current_user['user_id'],
+                    delete_orchestration_backing=delete_orchestration_backing,
+                )
                 return jsonify({'success': True, 'action': 'delete', 'conversation_id': conversation_id}), 200
 
             if action == 'leave':

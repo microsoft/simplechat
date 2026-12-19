@@ -37,7 +37,7 @@ def test_native_waiting_continuation_retains_original_guard_and_never_submits_ag
         record.update(
             record_type='run', run_id=record['id'], turn_id=runtime.plan['turn_id'],
             approval={'state': 'approved'}, recovery_version='native-initial-version',
-            user_message='', original_user_message='', execution_lease=recovery.lease_fields(),
+            user_message='', original_user_message='', execution_lease=importlib.import_module("functions_orchestration_leases").lease_fields(),
         )
         record = runtime.native.parents.replace_item(record['id'], record)
         token = record['execution_lease']['token']

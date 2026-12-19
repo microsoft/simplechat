@@ -368,12 +368,12 @@ def test_nothing_is_posted_once_the_starter_leaves_the_conversation(shared):
 
 
 def test_deleting_the_shared_conversation_deletes_its_backing(shared):
-    mirror = importlib.import_module("functions_orchestration_collaboration")
+    backing_deletion = importlib.import_module("functions_orchestration_backing_deletion")
     _backing, planned, _answer = run_shared_plan(shared)
     collaboration = shared.shared.read_item(SHARED_ID, SHARED_ID)
 
     def delete(**options):
-        return mirror.delete_orchestration_backing(
+        return backing_deletion.delete_orchestration_backing(
             collaboration, archiving_enabled=False,
             conversation_container=shared.harness.conversations, message_container=shared.harness.messages,
             **options,

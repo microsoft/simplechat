@@ -12,7 +12,8 @@ import functions_artifact_publication as publication
 from functions_artifact_publication_readiness import (
     PUBLICATION_SCREENING_HOLD_MESSAGE, publication_handoff_observed,
 )
-from functions_documents import delete_document_revision, select_current_documents
+from functions_documents import delete_document_revision
+from functions_document_revisions import select_current_documents
 from functions_group_document_access import (
     GroupDocumentReadError,
     group_document_family_records,

@@ -8,6 +8,7 @@ SDK transport-to-domain fixture boundaries aligned in: 0.261.399
 Only Cosmos/Blob transport, model responses and current source access are isolated.
 """
 
+import importlib
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -45,7 +46,7 @@ def durable(runtime):
                 'conversation_id': 'conversation-1', 'user_id': 'owner', 'turn_id': 'turn-1',
                 'plan': deepcopy(case.plan), 'status': 'running', 'attempt_index': 1,
                 'user_message': case.context.user_message, 'original_user_message': case.context.user_message,
-                'recovery_version': 'initial-recovery-version', 'execution_lease': recovery.lease_fields(),
+                'recovery_version': 'initial-recovery-version', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields(),
             }))
 
             def read_run(run_id):
@@ -150,7 +151,7 @@ def test_nonprefix_success_survives_restart_and_child_consumes_exact_retained_al
     child = durable.prepare()
     assert 'execution_deadline_at' not in child and 'task_results' not in child and 'message' not in child
     assert 'result_outputs' not in child and 'outputs' not in child
-    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()})
+    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()})
     durable.case.model.replies.extend(['Repaired independent work.', 'Answer from the original retained draft.'])
     context = durable.fresh_context(child)
     result = durable.run(child, context)
@@ -167,7 +168,7 @@ def test_same_attempt_restarts_without_repeating_completed_independent_producer(
     original = fail_first(durable)
     current = durable.read_run('run-1')
     lease = {
-        **durable.recovery.lease_fields(), 'token': durable.record['execution_lease']['token'],
+        **importlib.import_module("functions_orchestration_leases").lease_fields(), 'token': durable.record['execution_lease']['token'],
     }
     current = durable.recovery._replace(current, {'status': 'running', 'execution_lease': lease})
     durable.case.model.replies.extend(['Recovered failed work.', 'Answer from the retained work.'])
@@ -182,13 +183,13 @@ def test_same_attempt_restarts_without_repeating_completed_independent_producer(
 def test_chained_retries_verify_original_receipt_without_replaying_copied_results(durable):
     original = fail_first(durable)
     child = durable.prepare()
-    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()})
+    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()})
     durable.case.model.replies.extend(['Recovered prerequisite.', RuntimeError('Isolated model failure')])
     failed = durable.run(child, durable.fresh_context(child))
     assert failed['status'] == 'failed'
     grandchild = durable.prepare(child['id'])
     grandchild = durable.recovery._replace(
-        grandchild, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()},
+        grandchild, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()},
     )
     durable.case.model.replies.append('Final answer using exactly the original retained draft.')
     result = durable.run(grandchild, durable.fresh_context(grandchild))

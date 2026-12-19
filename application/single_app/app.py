@@ -818,6 +818,52 @@ def _build_allowed_request_origins():
     return allowed_origins
 
 
+def _is_websocket_handshake():
+    return request.headers.get('Upgrade', '').strip().lower() == 'websocket'
+
+
+def _websocket_site_scheme():
+    """
+    The scheme this site is really served at, for a WebSocket handshake.
+
+    App Service ends HTTPS before the request reaches the app, so the app sees itself on http.
+    The front end's X-Forwarded-Proto says what the browser used; when it is missing, a site
+    running on App Service (WEBSITE_HOSTNAME is set) is taken to be https. Elsewhere, such as
+    local development, the request's own scheme is used.
+    """
+    forwarded = _first_forwarded_header_value('X-Forwarded-Proto').lower()
+    forwarded = {'wss': 'https', 'ws': 'http'}.get(forwarded, forwarded)
+    if forwarded in ('http', 'https'):
+        return forwarded
+    if os.getenv('WEBSITE_HOSTNAME'):
+        return 'https'
+    return request.scheme
+
+
+def _websocket_allowed_origins():
+    """
+    The origins a WebSocket handshake may come from: this site's own hosts at the scheme it is
+    really served at, plus the configured trusted origins. When the site is served over https,
+    an http origin on its own host is not accepted, so a downgraded page cannot open a socket.
+    """
+    site_scheme = _websocket_site_scheme()
+    own_hosts = {request.host}
+    forwarded_host = (
+        _first_forwarded_header_value('X-Forwarded-Host')
+        or _first_forwarded_header_value('X-Original-Host')
+    )
+    if forwarded_host:
+        own_hosts.add(forwarded_host)
+    allowed_origins = set(_build_allowed_request_origins())
+    for host in own_hosts:
+        for scheme in ('http', 'https'):
+            own_origin = _normalize_origin_from_url(f'{scheme}://{host}')
+            if scheme != site_scheme:
+                allowed_origins.discard(own_origin)
+        _add_allowed_origin(allowed_origins, f'{site_scheme}://{host}')
+    return allowed_origins
+
+
 def _state_changing_request_has_same_origin_boundary():
     fetch_site = request.headers.get('Sec-Fetch-Site', '').strip().lower()
     origin_header = request.headers.get('Origin', '').strip()
@@ -846,6 +892,12 @@ def _state_changing_request_has_same_origin_boundary():
     allowed_origins = _build_allowed_request_origins()
     if origin_header:
         request_origin = _normalize_origin_from_url(origin_header)
+        if _is_websocket_handshake():
+            # Browsers send no fetch metadata on WebSocket handshakes, so this comparison is
+            # the one that decides them; it uses the scheme the site is really served at.
+            if request_origin and _origin_matches_any_allowed_origin(request_origin, _websocket_allowed_origins()):
+                return True, 'websocket origin matched'
+            return False, 'origin mismatch'
         if request_origin and _origin_matches_any_allowed_origin(request_origin, allowed_origins):
             return True, 'origin matched'
         return False, 'origin mismatch'
@@ -925,6 +977,13 @@ def enforce_same_origin_for_state_changing_requests():
             'origin_present': bool(request.headers.get('Origin')),
             'referer_present': bool(request.headers.get('Referer')),
             'sec_fetch_site': request.headers.get('Sec-Fetch-Site', ''),
+            # What the comparison saw, so a proxy that changes the scheme or host shows itself.
+            'websocket_handshake': _is_websocket_handshake(),
+            'origin': _normalize_origin_from_url(request.headers.get('Origin', '')),
+            'allowed_origins': sorted(
+                _websocket_allowed_origins() if _is_websocket_handshake() else _build_allowed_request_origins()
+            ),
+            'forwarded_proto': _first_forwarded_header_value('X-Forwarded-Proto'),
         },
         level=logging.WARNING,
     )

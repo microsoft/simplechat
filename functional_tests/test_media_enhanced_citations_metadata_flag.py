@@ -2,7 +2,7 @@
 # test_media_enhanced_citations_metadata_flag.py
 """
 Functional test for media enhanced citation metadata normalization.
-Version: 0.261.526
+Version: 1.0.304
 Implemented in: 0.241.007
 
 This test ensures blob-backed audio and video documents are marked as
@@ -19,6 +19,8 @@ from test_support.versioning import app_version_is_at_least  # noqa: E402
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINGLE_APP_ROOT = os.path.join(ROOT_DIR, 'application', 'single_app')
 FUNCTIONS_DOCUMENTS_FILE = os.path.join(SINGLE_APP_ROOT, 'functions_documents.py')
+# The enhanced-citation normalization moved below functions_documents (import layering part C).
+DOCUMENT_REVISIONS_FILE = os.path.join(SINGLE_APP_ROOT, 'functions_document_revisions.py')
 ROUTE_FILE = os.path.join(SINGLE_APP_ROOT, 'route_enhanced_citations.py')
 CONFIG_FILE = os.path.join(SINGLE_APP_ROOT, 'config.py')
 
@@ -30,8 +32,8 @@ def read_file(path):
 
 def load_normalization_helpers():
     """Compile the normalization helpers directly from source for focused validation."""
-    source = read_file(FUNCTIONS_DOCUMENTS_FILE)
-    module_ast = ast.parse(source, filename=FUNCTIONS_DOCUMENTS_FILE)
+    source = read_file(DOCUMENT_REVISIONS_FILE)
+    module_ast = ast.parse(source, filename=DOCUMENT_REVISIONS_FILE)
 
     helper_names = {
         '_has_persisted_blob_reference',
@@ -47,7 +49,7 @@ def load_normalization_helpers():
 
     isolated_module = ast.Module(body=helper_nodes, type_ignores=[])
     namespace = {'ARCHIVED_REVISION_BLOB_PATH_MODE': 'archived_revision'}
-    exec(compile(isolated_module, FUNCTIONS_DOCUMENTS_FILE, 'exec'), namespace)
+    exec(compile(isolated_module, DOCUMENT_REVISIONS_FILE, 'exec'), namespace)
     return namespace['_normalize_document_enhanced_citations']
 
 
@@ -101,7 +103,7 @@ def test_document_reads_use_normalized_enhanced_flag():
     """Verify document list/detail reads expose normalized enhanced citation state."""
     print('🔍 Testing document read normalization and enhanced citation metadata route...')
 
-    documents_source = read_file(FUNCTIONS_DOCUMENTS_FILE)
+    documents_source = read_file(FUNCTIONS_DOCUMENTS_FILE) + read_file(DOCUMENT_REVISIONS_FILE)
     route_source = read_file(ROUTE_FILE)
 
     required_document_snippets = [

@@ -140,7 +140,6 @@ __all__ = [
     "cosmos_collaboration_user_state_container",
     "cosmos_conversation_handoffs_container",
     "cosmos_conversations_container",
-    "cosmos_data_management_jobs_container",
     "cosmos_feedback_container",
     "cosmos_global_actions_container",
     "cosmos_governance_policies_container",

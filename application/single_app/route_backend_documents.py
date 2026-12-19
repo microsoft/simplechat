@@ -16,6 +16,7 @@ import json
 from content_screening.contracts import document_is_available
 from functions_document_access_index import sync_document_access_index_for_document_fail_open, validate_document_access_index_shadow
 from functions_logging import add_file_task_to_file_processing_log
+from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from config import *
 import traceback
 import uuid
@@ -54,7 +55,12 @@ from functions_document_queries import (
     build_document_facets,
     filter_documents_by_place as filter_workspace_documents_by_place,
 )
-from functions_document_provenance import DocumentOriginFilterError, origin_list_filter, summary_requested
+from functions_document_provenance import (
+    DocumentOriginFilterError,
+    origin_list_filter,
+    remember_document_origin_summary,
+    summary_requested,
+)
 from utils_cache import invalidate_personal_search_cache
 from functions_debug import *
 from functions_activity_logging import log_document_upload, log_document_metadata_update_transaction
@@ -1013,7 +1019,7 @@ def register_route_backend_documents(bp):
         
         # Tags Filter (comma-separated, AND logic - document must have all specified tags)
         if tags_filter:
-            from functions_documents import sanitize_tags_for_filter
+            from functions_document_tag_filters import sanitize_tags_for_filter
             tags_list = sanitize_tags_for_filter(tags_filter)
 
             if tags_list:
@@ -1204,7 +1210,9 @@ def register_route_backend_documents(bp):
         return get_document(
             user_id,
             document_id,
-            include_origin_summary=summary_requested(request.args),
+            origin_summary_reader=(
+                remember_document_origin_summary if summary_requested(request.args) else None
+            ),
         )
 
     @bp.route('/api/documents/<document_id>/versions', methods=['GET'])
@@ -1959,7 +1967,8 @@ def register_route_backend_documents(bp):
         if not tag_name:
             return jsonify({'error': 'tag_name is required'}), 400
         
-        from functions_documents import normalize_tag, validate_tag_color, validate_tags
+        from functions_documents import validate_tag_color, validate_tags
+        from functions_document_tag_filters import normalize_tag
         from functions_settings import get_user_settings, update_user_settings
         from datetime import datetime, timezone
         
@@ -2199,9 +2208,13 @@ def register_route_backend_documents(bp):
         debug_print(f"[UPDATE_TAG] Request data - new_name: {new_name}, new_color: {new_color}")
         
         from functions_documents import (
-            normalize_tag, validate_tag_color, validate_tags, get_documents,
-            update_document, summarize_document_search_sync
+            validate_tag_color,
+            validate_tags,
+            get_documents,
+            update_document,
+            summarize_document_search_sync,
         )
+        from functions_document_tag_filters import normalize_tag
         from functions_settings import get_user_settings, update_user_settings
         from utils_cache import invalidate_personal_search_cache
         
@@ -2366,9 +2379,8 @@ def register_route_backend_documents(bp):
         if not user_id:
             return jsonify({'error': 'User not authenticated'}), 401
         
-        from functions_documents import (
-            normalize_tag, update_document, summarize_document_search_sync
-        )
+        from functions_documents import update_document, summarize_document_search_sync
+        from functions_document_tag_filters import normalize_tag
         from functions_settings import get_user_settings, update_user_settings
         
         try:
