@@ -139,14 +139,17 @@ def test_route_cleanup_initializes_services_only_after_all_run_fences(deletion_a
     outputs = [world.run(world.prepare()), second_run_output(world)]
     before = [world.raw(output) for output in outputs]
     real_factory = api.runtime.root.build_orchestration_cleanup_service
+    states_seen = []
 
     def initialize(user_id, conversation_id):
+        states = []
         for run_id in ("run-1", "run-2"):
             parent = world.runs.read_item(run_id, "conversation-1")
             guard = world.cleanup_guards.read_item("checkpoint:lifecycle", run_id)
             assert parent["checkpoints_deleted"] is True
-            assert parent["output_cleanup"]["state"] == "pending"
             assert guard["deleted"] is True and guard["token"] is None
+            states.append(parent["output_cleanup"]["state"])
+        states_seen.append(sorted(states))
         return real_factory(user_id, conversation_id)
 
     factory = Mock(side_effect=initialize)
@@ -157,6 +160,8 @@ def test_route_cleanup_initializes_services_only_after_all_run_fences(deletion_a
     parents = [world.runs.read_item(run_id, "conversation-1") for run_id in ("run-1", "run-2")]
     saved = [world.runs.read_item(output["output_id"], "conversation-1") for output in outputs]
     assert factory.call_args_list == [call("owner", "conversation-1")] * 2
+    # The route enrolls one run per call: services start for each run only after every fence.
+    assert states_seen == [["pending", "pending"], ["completed", "pending"]]
     assert result is None and no_blob_io.call_count == 0
     assert api.source_cleanup.call_count == 2
     assert all(parent["output_cleanup"]["state"] == "completed" for parent in parents)

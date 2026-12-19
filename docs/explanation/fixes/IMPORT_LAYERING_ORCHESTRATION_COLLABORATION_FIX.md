@@ -74,6 +74,10 @@ names they use themselves. No alias is kept for any other caller: every importer
   `functions_orchestration_leases`.
 - `functions_retention_policy` and `route_backend_conversations` import the moved cleanup helpers from
   their new modules.
+- `functions_chat_message_blob_files` reads the conversations container, the clients, the tenant id
+  and the blob client builder through `config.<name>` instead of importing the names, so the new
+  module does not repeat the mutable-attribute import that code scanning flags in the operations
+  module. They are the same objects at every call.
 
 ### Behaviour
 

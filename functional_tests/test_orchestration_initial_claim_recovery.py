@@ -56,7 +56,8 @@ def execution_clock(harness, monkeypatch):
         def now(cls, tz=None):
             return current[0].astimezone(tz) if tz is not None else current[0].replace(tzinfo=None)
 
-    for module in (harness.revisions, harness.recovery, harness.continuation):
+    for module in (harness.revisions, harness.recovery, harness.continuation,
+                   importlib.import_module("functions_orchestration_leases")):
         monkeypatch.setattr(module, "_now", lambda: current[0])
     for module in (
         harness.execution, importlib.import_module("functions_orchestration_executor"),

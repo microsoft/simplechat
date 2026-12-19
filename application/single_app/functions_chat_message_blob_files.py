@@ -4,18 +4,14 @@
 Version: 1.0.392
 Implemented in: 1.0.392
 
-Moved unchanged from ``functions_simplechat_operations`` so conversation deletion, retention and
-collaboration cleanup can remove chat files without importing the chat operations module.
+Moved from ``functions_simplechat_operations`` so conversation deletion, retention and
+collaboration cleanup can remove chat files without importing the chat operations module. It reads
+the config values through the ``config`` module, which are the same objects the old import bound.
 """
 
 from typing import Any, Dict, Iterable, Optional
 
-from config import (
-    CLIENTS,
-    TENANT_ID,
-    build_enhanced_citations_blob_service_client,
-    cosmos_conversations_container,
-)
+import config
 from conversation_memory_lifecycle import delete_referenced_conversation_memory
 from functions_appinsights import log_event
 from functions_conversation_memory import MemoryContext
@@ -34,9 +30,9 @@ def delete_blob_backed_chat_message_files(
     memory_context = None
     if conversation and conversation.get("m365_working_memory"):
         memory_context = MemoryContext(
-            TENANT_ID, conversation["user_id"], conversation["id"], conversation["user_id"],
+            config.TENANT_ID, conversation["user_id"], conversation["id"], conversation["user_id"],
         )
-    blob_service_client = CLIENTS.get("storage_account_office_docs_client")
+    blob_service_client = config.CLIENTS.get("storage_account_office_docs_client")
     has_memory = memory_context is not None or any(
         isinstance(message, dict) and message.get("artifact_kind") == "conversation_memory"
         for message in messages
@@ -44,7 +40,7 @@ def delete_blob_backed_chat_message_files(
     if blob_service_client is None and has_memory:
         # Cleanup uses the same configured account even when citation display is disabled.
         from functions_settings import get_settings
-        blob_service_client = build_enhanced_citations_blob_service_client(get_settings())
+        blob_service_client = config.build_enhanced_citations_blob_service_client(get_settings())
     if not blob_service_client:
         if raise_on_error or memory_context is not None or any(
             message.get("artifact_kind") == "conversation_memory"
@@ -56,8 +52,8 @@ def delete_blob_backed_chat_message_files(
     deleted_count = delete_referenced_conversation_memory(
         messages,
         blob_service_client,
-        tenant_id=TENANT_ID,
-        read_conversation=lambda conversation_id: cosmos_conversations_container.read_item(
+        tenant_id=config.TENANT_ID,
+        read_conversation=lambda conversation_id: config.cosmos_conversations_container.read_item(
             item=conversation_id, partition_key=conversation_id,
         ),
         log_event=log_event,

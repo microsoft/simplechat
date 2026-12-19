@@ -10971,20 +10971,20 @@
     },
     "application/single_app/functions_chat_message_blob_files.py::delete_blob_backed_chat_message_files": {
       "boundary": {
-        "sha256": "68675d5404a8406b9907975fcbd20efb1e55680cb6b6ba20276170e76b357e8b",
+        "sha256": "0a34b05408489815f70bf591a07574af4c62ab790007f28e117312a135df7e49",
         "points": [
           {
             "method": "read_item",
-            "receiver": "cosmos_conversations_container",
+            "receiver": "config.cosmos_conversations_container",
             "response": "consumed"
           }
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f47d2e18a6df4e8c99ea09b828fd25c1b71cb02bd8db9e6e365ca5204e53f3f2"
+        "module_sha256": "fa96c684fba06aec8ff4ee11167ecc3e69d6131250f55cde31accf011e88225d"
       },
       "classification": "sdk-compatible",
-      "contract": "delete_blob_backed_chat_message_files: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Moved unchanged from functions_simplechat_operations.py at 1.0.392.",
+      "contract": "delete_blob_backed_chat_message_files: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Moved unchanged from functions_simplechat_operations.py at 1.0.392. Re-review at 1.0.392: it now reads the conversations container, clients, tenant id and blob client builder through the config module instead of names imported from it, which are the same objects; the Cosmos read, its partition key and its response handling are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
