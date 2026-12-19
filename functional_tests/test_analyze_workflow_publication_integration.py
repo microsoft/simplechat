@@ -128,9 +128,6 @@ def sequence(native_run, publication, monkeypatch):
     }
     monkeypatch.setitem(sys.modules, "functions_artifact_publication", publishing.module)
     monkeypatch.setitem(sys.modules, "functions_saved_analysis", saved)
-    monkeypatch.setitem(sys.modules, "functions_workflow_runner", SimpleNamespace(
-        _workflow_task_run_item_id=runner["_workflow_task_run_item_id"],
-    ))
     personal = sys.modules["functions_personal_workflows"]
     monkeypatch.setattr(personal, "get_personal_workflow", lambda user, key: deepcopy(workflow), raising=False)
     monkeypatch.setattr(personal, "get_personal_workflow_run", lambda user, key: {
@@ -259,9 +256,12 @@ def test_format_then_publish_a_selected_existing_format_uses_zero_model_calls(se
 
     fixture.runner.update({
         "saved_analysis_format_request": saved.saved_analysis_format_request,
-        "format_saved_analysis": lambda inputs, output_format, **kwargs: saved.format_saved_analysis(
-            inputs, output_format, **{**kwargs, "upload_artifact": upload},
+        # The runner passes the operations uploader and deletion to the formatter (1.0.402).
+        "upload_generated_analysis_artifact_for_current_user": upload,
+        "delete_generated_chat_artifact_for_current_user": lambda *args: pytest.fail(
+            "A bound export must not be deleted.",
         ),
+        "format_saved_analysis": saved.format_saved_analysis,
         "_execute_workflow_dispatch": lambda workflow, *args, **kwargs: (
             production_dispatch(workflow, *args, **kwargs) if workflow["active_task"]["id"] == "format"
             else original_dispatch(workflow, *args, **kwargs)

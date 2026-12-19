@@ -47,7 +47,10 @@ def workflow_environment():
                 "capture_execution_identity": contexts.capture_execution_identity,
                 "_workflow_delegation_budget": ContextVar("actor_test_budget", default=None),
                 "_workflow_execution_identity": ContextVar("actor_test_identity", default=None),
-                "_workflow_alert_signal_context": ContextVar("actor_test_alerts", default=None),
+                # The runner imports the signal scope from its own module (1.0.402).
+                "workflow_alert_signal_scope": importlib.import_module(
+                    "functions_workflow_alert_signals"
+                ).workflow_alert_signal_scope,
                 "_get_workflow_runner_app": lambda: app,
                 # The assembled request has no signed-in caller for the M365User check (1.0.294).
                 "mark_m365_request_without_caller": lambda: None,
@@ -90,7 +93,7 @@ def workflow_environment():
             }
             execute_functions("functions_workflow_runner.py", {
                 "_workflow_delegation_scope", "_workflow_agent_execution_context",
-                "_ensure_execution_context", "workflow_alert_signal_scope",
+                "_ensure_execution_context",
                 "run_personal_workflow", "run_group_workflow",
                 "_execute_agent_workflow", "_execute_document_analysis_workflow",
                 "_execute_document_comparison_workflow", "_prepare_workflow_xsd_generation",
