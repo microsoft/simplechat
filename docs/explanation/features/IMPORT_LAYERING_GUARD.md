@@ -143,6 +143,9 @@ the workflow availability checks below the capability registry: the list went to
 storage, plan revision and recovery, moved deleting a shared conversation's Orchestrate backing above
 them, and passed that deletion and recovery's output cleanup in as required arguments: the list went
 from 52 to 42 links.
+1.0.402 moved the workflow run item ids, the saved report checks, the alert signals, the chat image
+upload and the image edit capability below their users, and passed the saved Analyze uploaders and the
+workflow file uploader in as required arguments: the list went from 42 to 34 links.
 
 ## Usage Instructions
 

@@ -75,7 +75,7 @@ def image_generation_readiness(settings):
         return {'status': 'unavailable', 'reason': 'image_generation_unavailable'}
     # Reference images need the edit operation; without it, images are still generated from prompts.
     try:
-        from functions_image_edit import resolve_image_edit_capability
+        from functions_image_edit_capability import resolve_image_edit_capability
         from functions_image_references import effective_max_reference_images
 
         edit_capability = resolve_image_edit_capability(settings)
@@ -266,7 +266,7 @@ def adapter_generate_image(step, context, *, settings, user_id, emit=None, cance
         reference_sources = None
         reference_metadata = None
         if reference_request:
-            from functions_image_edit import resolve_image_edit_capability
+            from functions_image_edit_capability import resolve_image_edit_capability
             from functions_image_references import resolve_image_references, reference_prompt
 
             resolved = resolve_image_references(

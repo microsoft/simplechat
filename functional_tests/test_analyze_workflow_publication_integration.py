@@ -260,7 +260,7 @@ def test_format_then_publish_a_selected_existing_format_uses_zero_model_calls(se
     fixture.runner.update({
         "saved_analysis_format_request": saved.saved_analysis_format_request,
         "format_saved_analysis": lambda inputs, output_format, **kwargs: saved.format_saved_analysis(
-            inputs, output_format, upload_artifact=upload, **kwargs,
+            inputs, output_format, **{**kwargs, "upload_artifact": upload},
         ),
         "_execute_workflow_dispatch": lambda workflow, *args, **kwargs: (
             production_dispatch(workflow, *args, **kwargs) if workflow["active_task"]["id"] == "format"

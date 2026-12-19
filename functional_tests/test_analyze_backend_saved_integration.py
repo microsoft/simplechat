@@ -908,7 +908,7 @@ def test_direct_saved_format_request_never_invokes_the_selected_model(chat):
         return {"message": {"id": "formatted-file", "file_name": kwargs["file_name"]}}
 
     chat.namespace["format_saved_analysis"] = lambda inputs, output_format, **kwargs: saved.format_saved_analysis(
-        inputs, output_format, upload_artifact=upload, bind_contexts=lambda *args: None, **kwargs,
+        inputs, output_format, **{**kwargs, "upload_artifact": upload, "bind_contexts": lambda *args: None},
     )
     body = followup_body(chat)
     body["message"] = "Export this saved result as JSON."
