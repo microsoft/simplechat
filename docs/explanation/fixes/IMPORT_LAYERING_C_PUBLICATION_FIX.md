@@ -1,8 +1,8 @@
 # Import Layering: Screening Publication Fix
 
-**Version: 1.0.403**
+**Version: 1.0.305**
 
-Fixed in version: **1.0.403**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.305**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
