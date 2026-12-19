@@ -1,7 +1,7 @@
 # test_document_revision_current_version_fix.py
 """
 Functional test for document revision current-version behavior.
-Version: 1.0.236
+Version: 1.0.304
 Implemented in: 0.240.022
 
 This test ensures duplicate-name uploads preserve revision metadata, only the
@@ -16,6 +16,7 @@ from test_support.versioning import assert_app_version_at_least
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CONFIG_FILE = os.path.join(REPO_ROOT, 'application', 'single_app', 'config.py')
 FUNCTIONS_DOCUMENTS = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_documents.py')
+DOCUMENT_REVISIONS = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_document_revisions.py')
 DOCUMENT_LOCATIONS = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_document_locations.py')
 FUNCTIONS_SEARCH = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_search.py')
 PERSONAL_ROUTE = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_backend_documents.py')
@@ -40,7 +41,8 @@ def test_revision_metadata_helpers_exist():
     """Ensure document metadata now models revision families and current visibility."""
     print('🔍 Validating revision metadata helpers...')
 
-    documents_content = read_file_text(FUNCTIONS_DOCUMENTS)
+    # The current-version helpers live below functions_documents (import layering part C).
+    documents_content = read_file_text(FUNCTIONS_DOCUMENTS) + read_file_text(DOCUMENT_REVISIONS)
     search_content = read_file_text(FUNCTIONS_SEARCH)
     enhanced_citations_content = read_file_text(ENHANCED_CITATIONS_ROUTE)
 

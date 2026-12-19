@@ -253,7 +253,7 @@ def build_tags_filter(tags_filter):
     if not tags_filter or not isinstance(tags_filter, list) or len(tags_filter) == 0:
         return ""
 
-    from functions_documents import sanitize_tags_for_filter
+    from functions_document_tag_filters import sanitize_tags_for_filter
     safe_tags = sanitize_tags_for_filter(tags_filter)
 
     if not safe_tags:
@@ -540,7 +540,7 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         if len(available_cached_results) == len(cached_results):
             return available_cached_results
 
-    from functions_documents import normalize_document_revision_families
+    from functions_document_revisions import normalize_document_revision_families
 
     for source_scope, _scope_id, scope_arguments, normalization_arguments in scope_requests:
         try:
