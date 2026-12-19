@@ -1,8 +1,8 @@
 # Import Layering: Orchestration Collaboration Fix
 
-**Version: 1.0.392**
+**Version: 1.0.303**
 
-Fixed in version: **1.0.392**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.303**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

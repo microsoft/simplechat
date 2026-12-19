@@ -21,7 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.402 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.392 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.303 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.302 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.301 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.300 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -623,7 +623,7 @@ This page includes the latest release notes inline. Older release sections are s
     *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 42 to 34 links.
     *   (Ref: `functions_workflow_task_run_items.py`, `functions_saved_report_checks.py`, `functions_workflow_alert_signals.py`, `functions_chat_image_uploads.py`, `functions_image_edit_capability.py`, `functions_saved_analysis.py`, `functions_workflow_artifacts.py`, `import_layers.json`, `test_saved_analysis_image_layering.py`, `IMPORT_LAYERING_SAVED_ANALYSIS_IMAGES_FIX.md`)
 
-### **(v1.0.392)**
+### **(v1.0.303)**
 
 #### Bug Fixes
 

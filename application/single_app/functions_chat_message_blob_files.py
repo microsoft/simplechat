@@ -1,8 +1,8 @@
 # functions_chat_message_blob_files.py
 """Delete the blob-backed files and working memory that chat messages reference.
 
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.303
+Implemented in: 1.0.303
 
 Moved from ``functions_simplechat_operations`` so conversation deletion, retention and
 collaboration cleanup can remove chat files without importing the chat operations module. It reads

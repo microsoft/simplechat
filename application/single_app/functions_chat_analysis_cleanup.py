@@ -1,8 +1,8 @@
 # functions_chat_analysis_cleanup.py
 """Remove the saved Analyze results a chat owns when its messages or conversation are deleted.
 
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.303
+Implemented in: 1.0.303
 
 Moved unchanged from ``functions_saved_analysis`` so the conversation deletion paths can clean up
 Analyze writes without importing saved-analysis formatting, which reaches orchestration and the

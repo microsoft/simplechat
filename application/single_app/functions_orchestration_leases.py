@@ -1,8 +1,8 @@
 # functions_orchestration_leases.py
 """The execution lease an orchestration run holds while one worker executes it.
 
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.303
+Implemented in: 1.0.303
 
 A lease is a token with an expiry and a heartbeat. The plan revision state machine creates one
 when it claims a run, and recovery and continuation create one when they resume a run, so the lease
