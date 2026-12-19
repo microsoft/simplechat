@@ -1,7 +1,7 @@
 # test_public_workspace_tag_writer_safety.py
 """
 Functional test for the public-workspace tag definition writers on the etag guard.
-Version: 0.261.268
+Version: 1.0.304
 Implemented in: 0.261.173
 Updated in: 0.261.268 (renames update each document once; search chunks sync in the background)
 
@@ -78,7 +78,7 @@ WORKSPACES_DEFINITIONS = {
     "get_user_role_in_public_workspace",
 }
 DOCUMENT_DEFINITIONS = {
-    "TAG_COLOR_PATTERN", "normalize_tag", "validate_tags", "normalize_tag_color", "get_safe_tag_color",
+    "TAG_COLOR_PATTERN", "validate_tags", "normalize_tag_color", "get_safe_tag_color",
     "validate_tag_color", "get_default_tag_color", "_PublicTagDefinitionPresent", "get_or_create_tag_definition",
 }
 
@@ -223,10 +223,12 @@ def _build_env():
         "re": __import__("re"), "datetime": datetime, "logging": logging,
         "log_event": lambda message, **kw: logs.append((message, kw.get("level"))),
     }
+    # normalize_tag lives below functions_documents (import layering part C).
+    exec(compile(source_definitions("functions_document_tag_filters.py", {"normalize_tag"}),
+                 "functions_document_tag_filters.py", "exec"), document_ns)
     exec(compile(source_definitions(DOCUMENTS_FILE, DOCUMENT_DEFINITIONS), DOCUMENTS_FILE, "exec"), document_ns)
     documents_module = refusing_module_stub(
         DOCUMENTS_FILE, "functions_documents",
-        normalize_tag=document_ns["normalize_tag"],
         validate_tags=document_ns["validate_tags"],
         validate_tag_color=document_ns["validate_tag_color"],
         update_document=documents.update_document,

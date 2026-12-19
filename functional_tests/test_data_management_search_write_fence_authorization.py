@@ -1,7 +1,7 @@
 # test_data_management_search_write_fence_authorization.py
 """
 Functional test for Data Management Search fence authorization safety.
-Version: 0.261.268
+Version: 1.0.304
 Implemented in: 0.250.071
 Updated in: 0.261.268
 
@@ -22,6 +22,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTS_PATH = REPO_ROOT / "application" / "single_app" / "functions_documents.py"
+REVISIONS_PATH = REPO_ROOT / "application" / "single_app" / "functions_document_revisions.py"
 DOCUMENTS_ROUTE_PATH = REPO_ROOT / "application" / "single_app" / "route_backend_documents.py"
 ACL_MESSAGE_CONSTANTS = {
     "DOCUMENT_SEARCH_ACL_DEFERRED_MESSAGE",
@@ -79,8 +80,8 @@ def load_unshare_function():
 
 def load_search_write_helpers():
     """Load only the indexing result checker and gated write helper with fake dependencies."""
-    source = DOCUMENTS_PATH.read_text(encoding="utf-8")
-    tree = ast.parse(source, filename=str(DOCUMENTS_PATH))
+    source = REVISIONS_PATH.read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=str(REVISIONS_PATH))
     helper_names = {
         "_search_indexing_results_succeeded",
         "_execute_document_search_write",
@@ -105,7 +106,7 @@ def load_search_write_helpers():
         # A non-group write holds no projection fence: `nullcontext(None)` stands in for it.
         "nullcontext": nullcontext,
     }
-    exec(compile(isolated_module, str(DOCUMENTS_PATH), "exec"), namespace)
+    exec(compile(isolated_module, str(REVISIONS_PATH), "exec"), namespace)
     return namespace["_execute_document_search_write"]
 
 

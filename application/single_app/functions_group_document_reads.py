@@ -20,12 +20,11 @@ from functions_document_queries import (
 from functions_documents import (
     ALLOWED_DOCUMENT_SORT_FIELDS,
     _document_with_current_bookkeeping,
-    _document_revision_sort_key,
     build_workspace_tags_from_counts,
-    sanitize_tags_for_filter,
-    select_current_documents,
     sort_documents,
 )
+from functions_document_revisions import _document_revision_sort_key, select_current_documents
+from functions_document_tag_filters import sanitize_tags_for_filter
 from functions_document_status import is_document_processing_complete
 from functions_group import (
     find_group_by_id,

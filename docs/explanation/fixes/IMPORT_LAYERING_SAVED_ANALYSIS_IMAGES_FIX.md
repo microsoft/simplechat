@@ -100,7 +100,7 @@ workflow files are produced by the same code, in the same order and with the sam
   `functions_chat_image_references.py`, `functions_orchestration_images.py`,
   `functions_orchestration_schema.py`, `functions_workflow_artifacts.py`, `route_backend_chats.py`,
   `route_frontend_chats.py`, `route_backend_v2.py` and `route_backend_workflows.py`.
-- `functional_tests/import_layers.json`: five new modules, eight links removed (42 to 34).
+- `functional_tests/import_layers.json`: five new modules, eight links removed (34 to 26).
 - `functional_tests/cosmos_response_boundaries.json`: two owners re-reviewed for the changes above,
   and module digests refreshed.
 - Existing tests:

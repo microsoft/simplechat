@@ -1,7 +1,7 @@
 # test_content_screening_jobs.py
 """
 Behavioral tests for durable content screening jobs and crash recovery.
-Version: 1.0.164
+Version: 1.0.304
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Generated metadata applies without a child scan implemented in: 0.261.230
@@ -918,6 +918,10 @@ def service_runtime(runtime, monkeypatch):
     )
     monkeypatch.setattr(engine, "inspect_content", track_inspection)
     monkeypatch.setitem(sys.modules, "functions_documents", helpers)
+    # Screening hides chunks through the module that owns revision visibility (import layering part C).
+    monkeypatch.setitem(sys.modules, "functions_document_revisions", types.SimpleNamespace(
+        set_document_chunk_visibility=helpers.set_document_chunk_visibility,
+    ))
     monkeypatch.setitem(sys.modules, "functions_notifications", types.SimpleNamespace(create_notification=notify))
     monkeypatch.setitem(sys.modules, "functions_approvals", types.SimpleNamespace(create_content_screening_approval=approve))
     monkeypatch.setitem(sys.modules, "functions_activity_logging", types.SimpleNamespace(
