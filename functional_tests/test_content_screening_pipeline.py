@@ -338,6 +338,8 @@ def pipeline(monkeypatch):
         "_update_failed_document_chunk_count",
     }
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
+    # The Search write helpers moved below functions_documents (import layering part C).
+    tree.body += ast.parse((APP_ROOT / "functions_document_revisions.py").read_text(encoding="utf-8")).body
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in functions]
     assert len(nodes) == len(functions)
     nodes.extend(
@@ -349,6 +351,10 @@ def pipeline(monkeypatch):
     helpers.process_document_upload_background = namespace["process_document_upload_background"]
     helpers._execute_document_search_write = namespace["_execute_document_search_write"]
     monkeypatch.setitem(sys.modules, "functions_documents", helpers)
+    # Screening hides chunks through the module that owns revision visibility (import layering part C).
+    revisions = types.ModuleType("functions_document_revisions")
+    revisions.set_document_chunk_visibility = helpers.set_document_chunk_visibility
+    monkeypatch.setitem(sys.modules, "functions_document_revisions", revisions)
     locations = types.ModuleType("functions_document_locations")
     locations.get_document_blob_storage_info = helpers.get_document_blob_storage_info
     monkeypatch.setitem(sys.modules, "functions_document_locations", locations)

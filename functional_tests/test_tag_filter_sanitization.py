@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for tag filter sanitization.
-Version: 0.238.025
+Version: 1.0.304
 Implemented in: 0.238.025
 
 This test ensures that sanitize_tags_for_filter() properly validates and
@@ -19,7 +19,7 @@ def test_sanitize_tags_for_filter():
     """Test the sanitize_tags_for_filter function."""
     print("Testing sanitize_tags_for_filter()...")
 
-    from functions_documents import sanitize_tags_for_filter
+    from functions_document_tag_filters import sanitize_tags_for_filter
 
     try:
         # --- Valid inputs ---

@@ -161,7 +161,7 @@ def _matches_source_query(document, query):
 def _load_source_documents(container, kind, scopes, user_id, settings):
     # These owners initialize application clients; discovery imports them only after bootstrap.
     from functions_document_access_index import query_document_access_index_documents
-    from functions_documents import select_current_documents
+    from functions_document_revisions import select_current_documents
 
     owners = [user_id] if kind == "personal" else [scope["id"] for scope in scopes]
     arguments = {"source_scope": kind, "settings": settings}

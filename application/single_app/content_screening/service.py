@@ -325,7 +325,7 @@ def begin_scan(subject, actor_id, *, repository=None, storage=None, job_id=None,
         etag=document["_etag"],
     )
     if document.get("num_chunks") or document.get("number_of_pages"):
-        from functions_documents import set_document_chunk_visibility
+        from functions_document_revisions import set_document_chunk_visibility
 
         set_document_chunk_visibility(document, active=False)
     _log("scan_held", document_id=subject.document_id, scan_id=scan_id)

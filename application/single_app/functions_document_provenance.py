@@ -9,12 +9,12 @@ set or edit it. Browsers receive at most the coarse ``origin_kind`` on document
 responses, plus an access-checked ``origin_summary`` on single-document detail
 reads that ask for one.
 
-Other application modules are imported lazily because ``functions_documents``
-imports this module at load time.
+``functions_documents`` does not import this module: it stamps origins with
+``functions_document_origin.apply_document_provenance``, and the personal document route passes
+``remember_document_origin_summary`` to ``get_document`` when a read asks for a summary.
 """
 
 import logging
-import re
 import uuid
 from collections.abc import Mapping
 from importlib import import_module
@@ -23,8 +23,6 @@ from urllib.parse import quote
 from flask import g, has_request_context, session
 
 from functions_document_origin import (
-    ORIGIN_FIELD,
-    ORIGIN_FIELD_NAMES,
     ORIGIN_KIND_CHAT,
     ORIGIN_KIND_WORKFLOW,
     ORIGIN_SCHEMA_VERSION,
@@ -58,7 +56,6 @@ ORIGIN_NOT_FOUND_MESSAGE = "Origin not found."
 
 _MAX_LABEL_TEXT_LENGTH = 200
 _MAX_TIMESTAMP_LENGTH = 64
-_SERVER_TAG = re.compile(r"[a-z0-9_-]{1,50}\Z")
 _TRUE_VALUES = frozenset({"1", "true"})
 _EXPECTED_ACCESS_ERRORS = (PermissionError, LookupError, ValueError)
 
@@ -155,27 +152,6 @@ def chat_upload_origin(*, conversation_id, message_id=None, collaboration_conver
             level=logging.WARNING,
         )
         return None
-
-
-def apply_document_provenance(metadata, *, origin=None, server_tags=None):
-    """Stamp new document-version metadata with its server-derived origin and server tags.
-
-    Any origin fields already present (for example carried from a copied record) are removed
-    first, so each version holds only the origin its own creator supplied.
-    """
-    for field_name in ORIGIN_FIELD_NAMES:
-        metadata.pop(field_name, None)
-    if origin is not None:
-        metadata[ORIGIN_FIELD] = validate_origin(origin)
-    tags = [tag for tag in (server_tags or ()) if isinstance(tag, str) and _SERVER_TAG.match(tag)]
-    if tags:
-        current = metadata.get("tags")
-        merged = [tag for tag in current if isinstance(tag, str)] if isinstance(current, list) else []
-        for tag in tags:
-            if tag not in merged:
-                merged.append(tag)
-        metadata["tags"] = merged
-    return metadata
 
 
 def _read_conversation(conversation_id):
