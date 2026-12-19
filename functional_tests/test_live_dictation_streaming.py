@@ -637,14 +637,24 @@ def test_route_is_gated_documented_and_same_origin():
     assert "'/api/speech/live'" in prefixes
 
 
-def test_deployers_turn_on_web_sockets():
-    """App Service refuses WebSocket handshakes unless web sockets are on."""
+def test_deployers_need_no_web_sockets_setting():
+    """
+    App Service on Linux always accepts WebSockets; its Web sockets setting applies to Windows
+    apps only. Every deployer creates a Linux app, so none sets it (since 1.0.301), and the admin
+    test's Blocked steps point at a gateway in front of SimpleChat, not at App Service.
+    """
     deployers = ROOT / "deployers"
     for module in ("appService.bicep", "appServiceNativePython.bicep"):
-        assert "webSocketsEnabled: true" in _read(deployers / "bicep" / "modules" / module), module
-    assert _read(deployers / "bicep" / "main.json").count('"webSocketsEnabled": true') == 2
-    assert "websockets_enabled                      = true" in _read(deployers / "terraform" / "main.tf")
-    assert "--web-sockets-enabled true" in _read(deployers / "azurecli" / "deploy-simplechat.ps1")
+        source = _read(deployers / "bicep" / "modules" / module)
+        assert "linux" in source and "webSocketsEnabled" not in source, module
+    assert "webSocketsEnabled" not in _read(deployers / "bicep" / "main.json")
+    terraform = _read(deployers / "terraform" / "main.tf")
+    assert "azurerm_linux_web_app" in terraform and "websockets_enabled" not in terraform
+    assert "--web-sockets-enabled" not in _read(deployers / "azurecli" / "deploy-simplechat.ps1")
+
+    probe = _read(ROOT / "application" / "v2_ui" / "src" / "lib" / "liveDictationProbe.ts")
+    assert "set Web sockets to On" not in probe
+    assert "App Service on Linux always accepts WebSockets" in probe
 
 
 # --- the admin connection test --------------------------------------------------------------------
