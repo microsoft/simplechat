@@ -467,7 +467,8 @@ def test_hub_runs_fifty_sessions_on_one_thread():
             if index % 2 == 0:
                 assert {"type": "final", "text": "the whole phrase"} in events
                 assert events[-1] == {"type": "done"}
-        assert _wait(lambda: len(ended) == 50), len(ended)
+        assert hub.wait_until_idle(timeout=60) == 0, hub.active()
+        assert len(ended) == 50, len(ended)
         outcomes = sorted(outcome for _user, outcome in ended)
         assert outcomes.count("stopped") == 25 and outcomes.count("cancelled") == 25
         assert all(session.closed for _client, session in clients)
@@ -505,7 +506,8 @@ def test_hub_survives_sessions_that_error():
 
     broken_write.send_binary(b"\x00\x01" * 100)
     broken_tick.send_binary(b"\x00\x01" * 100)
-    assert _wait(lambda: sorted(user for user, _o in ended) == ["tick", "write"])
+    assert _wait(lambda: len(ended) == 2, timeout=60), ended
+    assert sorted(user for user, _o in ended) == ["tick", "write"]
     assert sorted(outcome for _u, outcome in ended) == ["failed", "failed"]
     assert broken_write_session.closed and broken_tick_session.closed
     assert hub._thread.is_alive()
@@ -515,7 +517,8 @@ def test_hub_survives_sessions_that_error():
     healthy.send_json({"type": "stop"})
     events = healthy.read_until("done")
     assert {"type": "final", "text": "the whole phrase"} in events and events[-1] == {"type": "done"}
-    assert _wait(lambda: ("healthy", "stopped") in ended)
+    assert hub.wait_until_idle(timeout=60) == 0
+    assert ("healthy", "stopped") in ended
     for client in (healthy, broken_write, broken_tick):
         client.sock.close()
 
@@ -526,7 +529,8 @@ def test_hub_drops_a_browser_that_disconnects():
     client, session = _hub_session(hub, ended, "gone")
     client.read_until("ready")
     client.sock.close()
-    assert _wait(lambda: ended == [("gone", "disconnected")])
+    assert hub.wait_until_idle(timeout=60) == 0
+    assert ended == [("gone", "disconnected")]
     assert session.closed
 
 
@@ -537,12 +541,14 @@ def test_hub_drain_finishes_open_sessions():
     clients = [_hub_session(hub, ended, user) for user in range(3)]
     for client, _session in clients:
         client.read_until("ready")
-    assert hub.drain(timeout=5) == 0
+    # drain returns once every session has closed and run on_end, so nothing below waits.
+    assert hub.drain(timeout=60) == 0
+    assert sorted(outcome for _u, outcome in ended) == ["shutdown"] * 3
+    assert all(session.closed for _client, session in clients)
     for client, _session in clients:
         events = client.read_until("done")
         assert {"type": "final", "text": "the whole phrase"} in events
         assert events[-1] == {"type": "done"}
-    assert _wait(lambda: sorted(outcome for _u, outcome in ended) == ["shutdown"] * 3)
     for client, _session in clients:
         client.sock.close()
 

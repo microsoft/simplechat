@@ -494,7 +494,11 @@ class LiveDictationHub:
         self._selector.register(self._wake_read, selectors.EVENT_READ, None)
         self._incoming = queue.Queue()
         self._runs = {}
+        # Sessions the hub has let go of whose recognizer, socket and on_end have not finished
+        # on the closer pool yet. A session counts as active until then.
+        self._closing = 0
         self._lock = threading.Lock()
+        self._settled = threading.Condition(self._lock)
         self._draining = False
         self._closer = ThreadPoolExecutor(
             max_workers=HUB_CLOSER_THREADS, thread_name_prefix="live-dictation-close",
@@ -510,8 +514,9 @@ class LiveDictationHub:
         self._wake()
 
     def active(self):
+        """Sessions not yet fully over: still running, or still closing."""
         with self._lock:
-            return len(self._runs)
+            return len(self._runs) + self._closing
 
     def _wake(self):
         try:
@@ -525,10 +530,21 @@ class LiveDictationHub:
         """Finish every session (deliver what was said, then done) and wait for them to end."""
         self._draining = True
         self._wake()
+        return self.wait_until_idle(timeout)
+
+    def wait_until_idle(self, timeout):
+        """
+        Wait until every session is fully over: recognizer and socket closed and on_end run, not
+        only released by the hub. Returns how many are still active (0 when idle).
+        """
         deadline = time.monotonic() + timeout
-        while self.active() and time.monotonic() < deadline:
-            time.sleep(RECEIVE_POLL_SECONDS)
-        return self.active()
+        with self._settled:
+            while self._runs or self._closing:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self._settled.wait(remaining)
+            return len(self._runs) + self._closing
 
     def _register_incoming(self):
         while True:
@@ -610,10 +626,19 @@ class LiveDictationHub:
             pass
         with self._lock:
             self._runs.pop(id(run), None)
+            self._closing += 1
         self._closer.submit(self._close, run, ws, on_end)
 
+    def _close(self, run, ws, on_end):
+        try:
+            self._release(run, ws, on_end)
+        finally:
+            with self._settled:
+                self._closing -= 1
+                self._settled.notify_all()
+
     @staticmethod
-    def _close(run, ws, on_end):
+    def _release(run, ws, on_end):
         try:
             run.close()
         except Exception as close_error:
