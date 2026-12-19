@@ -249,6 +249,9 @@ def test_routes_and_admin_are_wired():
     capsule = _read("application/v2_ui/src/components/chat/SpeechCapsule.tsx")
     assert "{progress.quality ? (" in capsule, "A single-quality voice shows no HD/SD label"
     v2 = _read("application/single_app/route_backend_v2.py")
+    # The image migration notice ("Image generation is managed through AI Connections.") belongs
+    # to the image picker only, not under the speech pickers (fixed in 1.0.302).
+    assert 'else settings.get(MIGRATION_NOTICE_KEY) if capability == "image_generation"' in v2
     assert '"spoken_replies": {' in v2 and "reresolve_speech_selections(settings, saved_endpoints)" in v2
     classic = _read("application/single_app/route_frontend_admin_settings.py")
     assert "reresolve_speech_selections(settings, parsed_model_endpoints)" in classic
