@@ -104,7 +104,8 @@ workflow files are produced by the same code, in the same order and with the sam
 - `functional_tests/cosmos_response_boundaries.json`: two owners re-reviewed for the changes above,
   and module digests refreshed.
 - Existing tests:
-  - Tests that read or stub a moved definition use its new module.
+  - Tests that patch, stub, import or extract a moved definition use its new module. Harnesses that
+    build the runner or a route from its source receive the names those modules now import.
   - Tests that call `format_saved_analysis` or a workflow artifact export pass the new arguments. The
     export tests pass the operations uploader looked up at call time, as the removed default did, so
     fixtures that replace it still reach it.
