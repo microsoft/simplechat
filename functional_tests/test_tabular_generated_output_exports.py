@@ -22,6 +22,7 @@ CONFIG_FILE = ROOT / "application" / "single_app" / "config.py"
 CHAT_ROUTE_FILE = CHAT_SOURCES
 ENHANCED_CITATIONS_ROUTE_FILE = ROOT / "application" / "single_app" / "route_enhanced_citations.py"
 SIMPLECHAT_OPERATIONS_FILE = ROOT / "application" / "single_app" / "functions_simplechat_operations.py"
+CHAT_MESSAGE_BLOB_FILES_FILE = ROOT / "application" / "single_app" / "functions_chat_message_blob_files.py"
 FUNCTIONS_SETTINGS_FILE = ROOT / "application" / "single_app" / "functions_settings.py"
 SEARCH_SERVICE_FILE = ROOT / "application" / "single_app" / "functions_search_service.py"
 CHAT_MESSAGES_FILE = ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-messages.js"
@@ -60,8 +61,8 @@ def test_generated_tabular_output_backend_plumbing() -> None:
     assert "max_generated_chat_artifact_size_mb" in functions_settings_content, (
         "Expected functions_settings.py to define the generated analysis artifact size cap setting."
     )
-    assert 'def delete_blob_backed_chat_message_files(' in simplechat_operations_content, (
-        "Expected functions_simplechat_operations.py to expose chat blob cleanup for conversation deletion paths."
+    assert 'def delete_blob_backed_chat_message_files(' in read_text(CHAT_MESSAGE_BLOB_FILES_FILE), (
+        "Expected functions_chat_message_blob_files.py to expose chat blob cleanup for conversation deletion paths."
     )
     assert 'maybe_create_tabular_generated_output(' in chat_route_content, (
         "Expected route_backend_chats.py to create generated tabular outputs from tabular invocations."

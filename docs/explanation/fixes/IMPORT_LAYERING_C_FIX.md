@@ -95,7 +95,7 @@ the moved tag filter sanitizes as before.
 
 ## Validation
 
-- `test_import_layering.py`: 44 allow-listed links, none added (52 before).
+- `test_import_layering.py`: 34 allow-listed links, none added (42 before).
 - `test_document_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - The golden fixtures are unchanged.
