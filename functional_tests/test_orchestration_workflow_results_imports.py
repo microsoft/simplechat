@@ -260,10 +260,13 @@ def test_the_schema_reaches_the_results_module_only_to_prepare_results_arguments
     # inside a function, when a plan has the step.
     assert reached(schema) == []
     assert reached(builder) == [("prepare_workflow_results_arguments", False)]
-    assert "workflow_run_catalog_entry" in _functions(schema)
+    # The catalog lookup has its own module below the schema (from 1.0.391).
+    catalog = _module("functions_orchestration_workflow_run_catalog")
+    assert "workflow_run_catalog_entry" in _functions(catalog)
+    assert "workflow_run_catalog_entry" not in _functions(schema)
     assert "workflow_run_catalog_entry" not in _functions(results)
     assert any(
-        isinstance(node, ast.ImportFrom) and node.module == "functions_orchestration_schema"
+        isinstance(node, ast.ImportFrom) and node.module == "functions_orchestration_workflow_run_catalog"
         and "workflow_run_catalog_entry" in {alias.name for alias in node.names}
         for node in results.body
     )

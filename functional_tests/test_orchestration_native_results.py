@@ -357,9 +357,11 @@ def test_production_argument_validation_is_idempotent_and_wire_safe(monkeypatch,
         elif operation == "transform":
             arguments.update(columns=["Item_ID", "doubled"], transformation_spec=transformation_spec())
         original = deepcopy(arguments)
-        first = runtime.module.validate_native_orchestration_arguments(arguments)
-        second = runtime.module.validate_native_orchestration_arguments(json.loads(json.dumps(first)))
-        errors = list(runtime.module.Draft202012Validator(runtime.module.native_orchestration_arguments_schema()).iter_errors(first))
+        # The argument contract lives below the bridge (from 1.0.391).
+        contracts = importlib.import_module("functions_orchestration_native_results_contracts")
+        first = contracts.validate_native_orchestration_arguments(arguments)
+        second = contracts.validate_native_orchestration_arguments(json.loads(json.dumps(first)))
+        errors = list(contracts.Draft202012Validator(contracts.native_orchestration_arguments_schema()).iter_errors(first))
         assert first == second and arguments == original and errors == []
 
 
@@ -877,7 +879,8 @@ importlib.import_module(sys.argv[2])
 bridge = importlib.import_module('functions_orchestration_native_results')
 importlib.import_module('functions_orchestration_executor')
 from jsonschema import Draft202012Validator
-Draft202012Validator.check_schema(bridge.native_orchestration_arguments_schema())
+contracts = importlib.import_module('functions_orchestration_native_results_contracts')
+Draft202012Validator.check_schema(contracts.native_orchestration_arguments_schema())
 specs = bridge.native_orchestration_output_specs('analysis')
 if [spec.name for spec in specs] != ['analysis', 'coverage']:
     raise RuntimeError('Invalid native output declaration.')
