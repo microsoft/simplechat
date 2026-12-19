@@ -965,7 +965,7 @@ def _reconcile_prior_attempts(
     A run whose lease is still live is asked to stop but never taken over: if it does not stop
     within one lease period, this attempt fails cleanly. Returns ``(run_id, record)`` to adopt.
     """
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
     from functions_orchestration_plan_revisions import PlanRevisionError
     from functions_orchestration_recovery import HEARTBEAT_SECONDS, LEASE_SECONDS, RecoveryError, _TERMINAL, _live
     from functions_workflow_execution import assert_workflow_execution_owned
