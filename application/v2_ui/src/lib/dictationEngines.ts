@@ -331,7 +331,7 @@ export async function startLiveEngine(
                 resolve();
             }
         };
-        // Refused (not enabled, too many sessions, web sockets off) or unreachable.
+        // Refused (not enabled, too many sessions) or unreachable (a gateway blocking WebSockets).
         socket.onerror = () => settleStart?.(new Error('Live dictation could not connect.'));
         socket.onclose = () => (settleStart ? settleStart(new Error('Live dictation could not connect.')) : fail());
     });
