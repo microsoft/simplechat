@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for tag filter sanitization.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.238.025
 
 This test ensures that sanitize_tags_for_filter() properly validates and

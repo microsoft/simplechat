@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos Wave 4B document access shadow validation.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.250.012
 Metrics added in: 0.250.013
 Candidate read metrics added in: 0.250.014

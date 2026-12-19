@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test: the public chat document list and its tag counts leave out pending artifacts.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.183
 
 GET /api/public_workspace_documents and GET /api/public_workspace_documents/tags serve the V2 and

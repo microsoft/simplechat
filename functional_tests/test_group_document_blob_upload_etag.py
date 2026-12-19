@@ -1,7 +1,7 @@
 # test_group_document_blob_upload_etag.py
 """
 Functional test for group document blob uploads with Enhanced Citations.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.217
 
 Runs the real upload_to_blob and _upsert_document_and_sync_access_index definitions against

@@ -1,7 +1,7 @@
 # test_v2_document_index_coverage.py
 """
 Runtime regressions for shared V2 document access index coverage.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.407
 
 Real application owners execute with network blocked. Storage point responses

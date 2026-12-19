@@ -1,7 +1,7 @@
 # test_public_workspace_tag_writer_safety.py
 """
 Functional test for the public-workspace tag definition writers on the etag guard.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.173
 Updated in: 0.261.268 (renames update each document once; search chunks sync in the background)
 

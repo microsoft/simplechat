@@ -1,7 +1,7 @@
 # test_data_management_search_write_fence_authorization.py
 """
 Functional test for Data Management Search fence authorization safety.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.250.071
 Updated in: 0.261.268
 

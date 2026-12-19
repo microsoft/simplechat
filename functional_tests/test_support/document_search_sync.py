@@ -1,7 +1,7 @@
 # document_search_sync.py
 """
 Test support for the durable document search metadata sync.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.268
 
 Several suites execute the real update_document() from functions_documents.py in an isolated

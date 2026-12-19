@@ -1,7 +1,7 @@
 # test_content_screening_access.py
 """
 Behavioral regression tests for authoritative document quarantine access.
-Version: 1.0.393
+Version: 1.0.304
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Same-name revision location ownership added in: 0.261.189 (the React V2 branch's 0.261.141)

@@ -1,7 +1,7 @@
 # public_file_source_harness.py
 """Shared, isolated harness for the native public file source endpoint tests (M10B).
 
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.182
 
 Mirrors ``group_file_source_harness.py`` for public scope: the real public file

@@ -1,7 +1,7 @@
 # test_group_agent_fixture_parity.py
 """
 Per-route shape parity between the M4C group agent UI fixture and the real routes.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.161
 Group agents keep group knowledge only (agentWorkbench.ts knowledgeScopes): 0.261.164
 

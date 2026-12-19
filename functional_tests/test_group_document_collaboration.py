@@ -1,7 +1,7 @@
 # test_group_document_collaboration.py
 """
 Functional tests for immutable group document sharing and repair.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.131
 Workflow alert safety fixture updated in: 0.261.259
 Cache helper namespace given log_event in: 1.0.205

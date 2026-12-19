@@ -1,8 +1,8 @@
 # Import Layering: Document Search, Source Discovery and Provenance Fix
 
-**Version: 1.0.393**
+**Version: 1.0.304**
 
-Fixed in version: **1.0.393**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.304**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

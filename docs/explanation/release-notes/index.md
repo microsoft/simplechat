@@ -20,7 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.393 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.304 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.303 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.302 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.301 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -613,7 +613,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.393)**
+### **(v1.0.304)**
 
 #### Bug Fixes
 

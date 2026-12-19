@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_consumers.py
 """
 Functional coverage for embedding consumer wiring and persistence boundaries.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.106
 
 Load the actual consumer functions/classes against isolated collaborators to

@@ -1,7 +1,7 @@
 # test_document_revision_current_version_fix.py
 """
 Functional test for document revision current-version behavior.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.240.022
 
 This test ensures duplicate-name uploads preserve revision metadata, only the

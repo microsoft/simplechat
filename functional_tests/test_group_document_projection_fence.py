@@ -1,7 +1,7 @@
 # test_group_document_projection_fence.py
 """
 Functional test for scope-aware projection/collaboration exclusion.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.130
 
 Conditional in-memory storage exercises the real pure fence helper without

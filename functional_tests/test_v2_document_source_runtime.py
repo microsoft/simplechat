@@ -1,7 +1,7 @@
 # test_v2_document_source_runtime.py
 """
 Real-owner retrieval, direct-read and replay regressions for workspace sources.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.395
 
 Only storage, identity and embedding/search transport boundaries are replaced.

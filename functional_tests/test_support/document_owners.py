@@ -1,8 +1,8 @@
 # document_owners.py
 """Run functions_documents definitions, and those that moved below it, from their own source.
 
-Version: 1.0.393
-Implemented in: 1.0.393
+Version: 1.0.304
+Implemented in: 1.0.304
 
 Import layering part C moved the revision-family helpers to ``functions_document_revisions`` and the
 tag filters to ``functions_document_tag_filters``. Harnesses that compile document definitions from

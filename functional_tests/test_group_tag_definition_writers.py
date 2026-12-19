@@ -1,7 +1,7 @@
 # test_group_tag_definition_writers.py
 """
 Functional test for the group tag definition writers on the etag guard.
-Version: 1.0.393
+Version: 1.0.304
 Implemented in: 0.261.160
 Updated in: 0.261.268 (renames update each document once; search chunks sync in the background)
 

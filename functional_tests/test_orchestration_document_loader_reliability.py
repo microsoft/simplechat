@@ -1,7 +1,7 @@
 # test_orchestration_document_loader_reliability.py
 """
 Functional tests for shared document-action loading and safe failure outcomes.
-Version: 1.0.393
+Version: 1.0.304
 Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.421

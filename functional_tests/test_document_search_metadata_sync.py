@@ -2,7 +2,7 @@
 # test_document_search_metadata_sync.py
 """
 Functional test for durable, batched document search metadata sync.
-Version: 1.0.393
+Version: 1.0.304
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.268
 
