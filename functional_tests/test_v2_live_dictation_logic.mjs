@@ -447,9 +447,12 @@ async function testAdminConnectionProbe() {
     result = await probeLiveDictation({ fetcher: checkSays({ configured: true }), createSocket: refused, pageUrl: 'https://chat.example/' });
     assert.equal(result.outcome, 'blocked');
     assert.match(result.message, /record and upload/);
-    assert.equal(PROBE_BLOCKED_STEPS.length, 2);
-    assert.match(PROBE_BLOCKED_STEPS[0], /Web sockets to On/);
+    // App Service on Linux always accepts WebSockets (1.0.301): the steps point at what can block them.
+    assert.equal(PROBE_BLOCKED_STEPS.length, 3);
+    assert.match(PROBE_BLOCKED_STEPS[0], /App Service on Linux always accepts WebSockets/);
     assert.match(PROBE_BLOCKED_STEPS[1], /Application Gateway, Front Door or API Management/);
+    assert.match(PROBE_BLOCKED_STEPS[2], /proxy or firewall/);
+    assert.ok(PROBE_BLOCKED_STEPS.every((step) => !/Web sockets to On/.test(step)), 'No App Service setting is asked for');
 
     // A proxy that accepts the upgrade but never passes messages: times out as blocked.
     result = await probeLiveDictation({

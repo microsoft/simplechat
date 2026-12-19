@@ -398,12 +398,11 @@ SimpleChat recognizes it with the Speech resource configured here, using the sam
 managed identity as everything else. The browser never connects to the Speech resource, so
 live dictation works when Speech is reachable only on a private network.
 
-Live dictation needs **Web sockets** turned on for the App Service (**Configuration** >
-**General settings** > **Web sockets**: On). New deployments turn it on; turn it on yourself in
-an existing deployment. If SimpleChat is behind Application Gateway, Front Door or API
-Management, allow WebSockets there too: API Management needs a WebSocket API, and Application
-Gateway supports WebSockets by default. Where they can't connect, voice input records and
-uploads each clip instead, and words appear after each pause.
+Live dictation needs no App Service setting: App Service on Linux always accepts WebSockets. If
+SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there:
+API Management needs a WebSocket API, and Application Gateway supports WebSockets by default.
+Where they can't connect, voice input records and uploads each clip instead, and words appear
+after each pause.
 
 To check, select **Test live dictation** in the Voice section. It opens a WebSocket from your
 browser to SimpleChat the way users' dictation does, so a gateway in front of SimpleChat is part
@@ -464,7 +463,7 @@ resource, so it lives with the other notification settings under
 | ARM API Version | Default for : | Not specified in defaults | `video_indexer_arm_api_version` |
 | Timeout (seconds) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 600 | `video_index_timeout` |
 | Enable Audio File Upload & Processing | Allows users to upload audio files for transcription through the configured Speech service. | Off | `enable_audio_file_support`; capability toggle |
-| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live when App Service web sockets are on and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
+| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live when a WebSocket can reach SimpleChat and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
 | Enable Voice Responses (Text-to-Speech) | Allows voice responses from chat output through the configured Speech service. | Off | `enable_text_to_speech`; capability toggle |
 | Endpoint | Use the resource-specific custom-domain endpoint when selecting Managed Identity. | Empty | `speech_service_endpoint` |
 | Location | Required for speech recognition locale defaults and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
