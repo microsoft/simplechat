@@ -3413,9 +3413,12 @@ def register_route_backend_v2_admin(bp):
             "choices": choices,
             "reason": reason or notices.get(capability),
             "enabled": enabled,
-            "migration": settings.get(
-                EMBEDDING_MIGRATION_NOTICE_KEY
-                if capability == EMBEDDINGS_CAPABILITY else MIGRATION_NOTICE_KEY
+            # Only image generation and embeddings were migrated into AI Connections; other
+            # capabilities (chat, spoken replies, transcription) carry no migration notice.
+            "migration": (
+                settings.get(EMBEDDING_MIGRATION_NOTICE_KEY) if capability == EMBEDDINGS_CAPABILITY
+                else settings.get(MIGRATION_NOTICE_KEY) if capability == "image_generation"
+                else None
             ),
         }
         if capability == EMBEDDINGS_CAPABILITY:

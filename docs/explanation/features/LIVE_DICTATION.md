@@ -18,7 +18,7 @@ private network.
 
 **Dependencies:** Azure Speech (the existing Speech resource), the Azure Speech SDK for Python
 (already a dependency), `websockets` 15.0.1 (already pinned; its sans-I/O protocol does the
-WebSocket framing), App Service **Web sockets** on, and the existing
+WebSocket framing), App Service on Linux (which always accepts WebSockets), and the existing
 `/api/speech/transcribe-chat` route as the fallback. No new package, Python or npm.
 
 ## Technical Specifications
@@ -121,8 +121,8 @@ browser records and uploads instead.
     `cancel` and closes.
   - *Upload*: the previous behavior, unchanged: 16 kHz WAV segments cut at natural pauses,
     transcribed in order, with Retry for a failed clip.
-- **Fallback**. A refused or failed connection (voice input off, over a limit, web sockets off,
-  a gateway that blocks them, recognition that cannot start, or no `ready` within 5 s) starts the
+- **Fallback**. A refused or failed connection (voice input off, over a limit,
+  a gateway that blocks WebSockets, recognition that cannot start, or no `ready` within 5 s) starts the
   upload engine on the same microphone stream, and later attempts go straight to upload for five
   minutes. A drop after recognition started but before any words also hands over to upload; a
   drop after words arrived keeps them and ends with a short message.
@@ -192,7 +192,7 @@ WebSockets.
 | `enable_speech_to_text_input` | Gates the controls, the live route and the upload route. |
 | `speech_service_endpoint`, `speech_service_authentication_type`, `speech_service_key`, `speech_service_resource_id` | The same Speech configuration the upload path uses (`_get_speech_config`). Key and managed identity both work. |
 | `speech_service_locale` | Recognition language. |
-| App Service **Web sockets** | Must be on. New deployments turn it on (`webSocketsEnabled` in Bicep, `websockets_enabled` in Terraform, `--web-sockets-enabled` in the Azure CLI deployer). A gateway in front of SimpleChat must pass WebSockets too (API Management needs a WebSocket API; Application Gateway passes them by default). |
+| WebSockets | Nothing to set on App Service: on Linux it always accepts WebSockets, and the **Web sockets** setting (`webSocketsEnabled`) applies to Windows apps only, so the deployers do not set it. A gateway in front of SimpleChat must pass WebSockets (API Management needs a WebSocket API; Application Gateway passes them by default). |
 | `SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` | Optional environment variable: live sessions per worker process. |
 
 ### File structure
@@ -216,16 +216,15 @@ WebSockets.
 | `application/v2_ui/vite.config.ts` | Second entry at a fixed path; the dev proxy passes WebSockets. |
 | `application/single_app/static/js/chat/chat-speech-input.js`, `static/css/chat-speech-input.css` | Live mode in classic chat. |
 | `application/single_app/static/js/form-voice-input.js`, `templates/base.html` | Live mode in classic form fields. |
-| `deployers/bicep`, `deployers/terraform`, `deployers/azurecli` | Web sockets on. |
 
 ## Usage
 
 ### Enable
 
 Turn on **Voice input (speech-to-text)** with the Speech resource configured (key or managed
-identity). In an existing deployment, turn on **Web sockets** for the App Service
-(**Configuration** > **General settings**), and make sure any gateway in front of SimpleChat
-passes WebSocket connections. Without them, voice input records and uploads as before. Then
+identity). App Service on Linux always accepts WebSockets, so existing deployments need no
+change; make sure any gateway in front of SimpleChat passes WebSocket connections, or voice
+input records and uploads as before. Then
 select **Test live dictation** in the Voice section of Admin Settings to confirm.
 
 ### React chat composer and Ask AI
@@ -256,7 +255,7 @@ custom editor, and every field when live recognition is unavailable record and u
   timeout, session length, dropped connection, slow finish, start failure, recognition that
   ends on its own, oversized messages, recognizer always closed); the provider using the
   server's Speech config; per-user and per-process limits; the route's decorators, gating and
-  same-origin boundary; the removed token route and setting; deployers turning on web sockets.
+  same-origin boundary; the removed token route and setting; deployers leaving the Windows-only Web sockets setting alone.
 - `functional_tests/test_v2_live_dictation_logic.mjs` runs the real `liveDictation.ts` and
   `dictationEngines.ts` in Node: the text session (insertion at the caret, in-place interim
   replacement, edits elsewhere, typing at the anchor, editing the provisional run, Stop, Cancel,
@@ -329,5 +328,5 @@ Other checks:
   with the browser keeping the words it has.
 - A plain classic textarea cannot draw part of its text muted, so classic pages show interim words
   in the normal color.
-- Existing deployments need App Service web sockets turned on before dictation is live; until
-  then voice input records and uploads.
+- A gateway in front of SimpleChat that does not pass WebSockets keeps dictation on record and
+  upload; **Test live dictation** reports it as Blocked.

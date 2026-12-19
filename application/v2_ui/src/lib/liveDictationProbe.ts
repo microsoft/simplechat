@@ -1,11 +1,10 @@
 // liveDictationProbe.ts
 // The admin "Test live dictation" check, shared by the V2 admin pane and the classic admin page.
 //
-// Live dictation streams over a WebSocket to SimpleChat, so it works only where App Service has
-// web sockets on and any gateway in front of SimpleChat passes them. This opens a WebSocket from
-// the admin's own browser along that same path, to a probe route that answers one ping and
-// closes, with no Speech session and no audio. App Service settings are not read through Azure
-// Resource Manager: that needs management permissions, and it would miss a gateway.
+// Live dictation streams over a WebSocket to SimpleChat. App Service on Linux always accepts
+// WebSockets, so what can stop one is something in front of SimpleChat: a gateway, proxy or
+// firewall. This opens a WebSocket from the admin's own browser along that same path, to a probe
+// route that answers one ping and closes, with no Speech session and no audio.
 
 import { CREDENTIALS_MODE, apiUrl } from './apiClient';
 import { liveDictationSocketUrl } from './dictationEngines';
@@ -31,8 +30,9 @@ export const PROBE_MESSAGES: Record<LiveDictationProbeOutcome, string> = {
 
 /** Steps shown when the probe is blocked. */
 export const PROBE_BLOCKED_STEPS: string[] = [
-    'In the Azure portal, open the App Service, go to Configuration > General settings, set Web sockets to On, and save. App Service restarts the app.',
-    'If SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there too. API Management needs a WebSocket API; Application Gateway supports WebSockets by default.',
+    'App Service on Linux always accepts WebSockets, so something in front of SimpleChat is refusing them.',
+    'If SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there. API Management needs a WebSocket API; Application Gateway supports WebSockets by default.',
+    'If a proxy or firewall on your network sits in front of SimpleChat, allow WebSocket connections to it.',
 ];
 
 const NOT_CONFIGURED_MESSAGES: Record<string, string> = {
