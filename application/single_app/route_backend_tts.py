@@ -348,10 +348,11 @@ def _synthesize_with_selected_model(binding, settings, data):
         clip = synthesize_with_speech_model(
             binding, settings, str(data.get('text')).strip(), str(data.get('voice') or '').strip(), speed, quality,
         )
+    except AIConnectionError as ex:
+        # Checked first: AIConnectionError is a ValueError, and it carries a user-safe message.
+        return jsonify({"error": ex.public_message}), 502
     except ValueError:
         return jsonify({"error": "Invalid text-to-speech request parameter."}), 400
-    except AIConnectionError as ex:
-        return jsonify({"error": ex.public_message}), 502
     except Exception as ex:
         log_event(
             "[TTS] Spoken-replies model synthesis failed.",

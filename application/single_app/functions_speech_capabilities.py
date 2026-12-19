@@ -67,10 +67,29 @@ OPENAI_TTS_VOICES = (
 )
 DEFAULT_OPENAI_TTS_VOICE = "alloy"
 
-_OPENAI_TTS_NAME = re.compile(r"(?:^|[-_/])(?:gpt-[\w.-]*-tts|tts-1(?:-hd)?)(?:$|[-_])", re.IGNORECASE)
-_OPENAI_TRANSCRIBE_NAME = re.compile(r"(?:^|[-_/])(?:gpt-[\w.-]*-transcribe(?:-[\w.-]+)?|whisper(?:-1)?)(?:$|[-_])", re.IGNORECASE)
-_MAI_VOICE_NAME = re.compile(r"^mai-voice-", re.IGNORECASE)
-_MAI_TRANSCRIBE_NAME = re.compile(r"^mai-transcribe-", re.IGNORECASE)
+_NAME_SEPARATORS = re.compile(r"[-_/.:]")
+
+
+def _name_tokens(name):
+    """A model name split at its separators: "gpt-4o-mini-tts" reads as gpt, 4o, mini, tts."""
+    return [token for token in _NAME_SEPARATORS.split(name) if token]
+
+
+def _is_openai_tts_name(name):
+    # gpt-4o-mini-tts and similar, or the earlier tts-1 and tts-1-hd.
+    tokens = _name_tokens(name)
+    if "tts" not in tokens:
+        return False
+    after = tokens[tokens.index("tts") + 1:]
+    return any(token.startswith("gpt") for token in tokens) or (after[:1] == ["1"])
+
+
+def _is_openai_transcribe_name(name):
+    # gpt-4o-transcribe, gpt-4o-mini-transcribe and similar, or whisper.
+    tokens = _name_tokens(name)
+    if "whisper" in tokens:
+        return True
+    return "transcribe" in tokens and any(token.startswith("gpt") for token in tokens)
 
 
 def _model_names(model):
@@ -95,15 +114,15 @@ def speech_model_kind(model, provider):
     provider = str(provider or "").strip().lower()
     names = _model_names(model)
     if provider == AZURE_SPEECH_PROVIDER:
-        if any(_MAI_VOICE_NAME.match(name) for name in names):
+        if any(name.startswith("mai-voice-") for name in names):
             return TEXT_TO_SPEECH_CAPABILITY
-        if any(_MAI_TRANSCRIBE_NAME.match(name) for name in names):
+        if any(name.startswith("mai-transcribe-") for name in names):
             return TRANSCRIPTION_CAPABILITY
         return None
     if provider in OPENAI_AUDIO_PROVIDERS:
-        if any(_OPENAI_TTS_NAME.search(name) for name in names):
+        if any(_is_openai_tts_name(name) for name in names):
             return TEXT_TO_SPEECH_CAPABILITY
-        if any(_OPENAI_TRANSCRIBE_NAME.search(name) for name in names):
+        if any(_is_openai_transcribe_name(name) for name in names):
             return TRANSCRIPTION_CAPABILITY
     return None
 
@@ -155,7 +174,7 @@ def mai_voice_name(persona, quality):
 
 
 def is_mai_voice_name(voice):
-    return bool(re.search(r":MAI-Voice-", str(voice or ""), re.IGNORECASE))
+    return ":mai-voice-" in str(voice or "").lower()
 
 
 def mai_voice_quality(voice):

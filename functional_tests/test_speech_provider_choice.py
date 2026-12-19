@@ -75,6 +75,19 @@ def test_speech_models_serve_only_their_own_job():
     assert speech_model_kind(TTS, "aoai") == "text_to_speech"
     assert speech_model_kind(TRANSCRIBE, "aoai") == "transcription"
     assert speech_model_kind(CHAT, "aoai") is None
+    # Names are read by their parts, not by pattern: deployment names, older models and look-alikes.
+    for name, kind in (
+        ("tts-1", "text_to_speech"), ("tts-1-hd", "text_to_speech"), ("gpt-4o-mini-tts", "text_to_speech"),
+        ("my-gpt-4o-mini-tts-prod", "text_to_speech"), ("whisper", "transcription"),
+        ("gpt-4o-mini-transcribe", "transcription"), ("gpt-4o-transcribe-diarize", "transcription"),
+        ("gpt-4o", None), ("tts-service", None), ("transcribe-helper", None), ("mai-transcribe-2", None),
+    ):
+        assert speech_model_kind({"modelName": name}, "aoai") == kind, name
+    # A long adversarial name is classified quickly (no backtracking).
+    import time
+    started = time.perf_counter()
+    assert speech_model_kind({"modelName": "gpt-" + "-a" * 50000 + "!"}, "aoai") is None
+    assert time.perf_counter() - started < 1.0
 
     assert supports_model_capability(MAI_VOICE, "text_to_speech", "azure_speech")
     assert not supports_model_capability(MAI_VOICE, "transcription", "azure_speech")
