@@ -15,12 +15,8 @@ from config import cosmos_content_screening_container, cosmos_public_documents_c
 from content_screening.access import _active_blob_reference, _read_authorized_document, public_document_payload
 from content_screening.contracts import SCREENING_FIELD, ScreeningError, screening_active, subject_from_document
 from functions_appinsights import log_event
-from functions_documents import (
-    _blob_exists,
-    _get_document_family_key,
-    is_pdf_or_image_file_name,
-    select_current_documents,
-)
+from functions_documents import _blob_exists, is_pdf_or_image_file_name
+from functions_document_revisions import _get_document_family_key, select_current_documents
 from functions_public_document_policy import (
     PUBLIC_DOCUMENT_MANAGER_ROLES,
     PUBLIC_DOCUMENT_MUTABLE_SCREENING_STATES,
