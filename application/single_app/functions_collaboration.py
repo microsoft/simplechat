@@ -351,7 +351,7 @@ def _publicize_image_revisions(metadata):
 def serialize_collaboration_message(message_doc):
     # The caller has authorized this shared conversation; refresh a marked
     # source so cached mirrors cannot expose a later-withdrawn reply.
-    from functions_chat_content_review import refresh_checked_message
+    from functions_chat_checked_history import refresh_checked_message
 
     message_doc = refresh_checked_message(message_doc, source="shared")
     metadata = message_doc.get('metadata', {}) if isinstance(message_doc, dict) else {}
@@ -2153,7 +2153,7 @@ def delete_collaboration_message(conversation_id, message_id, current_user_id):
         raise PermissionError('You can only delete your own shared messages')
 
     # Load Analyze cleanup only on deletion; a mirrored message never deletes its origin.
-    from functions_saved_analysis import cleanup_chat_analysis_messages
+    from functions_chat_analysis_cleanup import cleanup_chat_analysis_messages
     cleanup_chat_analysis_messages(
         [message_doc], conversation_id=conversation_id, owner_user_id=sender_user_id or current_user_id,
     )
@@ -2406,8 +2406,7 @@ def _archive_collaboration_item(item, archive_container, record_type, retention_
 
 
 def _delete_blob_backed_collaboration_files(messages, conversation=None):
-    # Local import avoids the functions_simplechat_operations collaboration dependency cycle.
-    from functions_simplechat_operations import delete_blob_backed_chat_message_files
+    from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 
     return delete_blob_backed_chat_message_files(messages, raise_on_error=True, conversation=conversation)
 
@@ -2553,7 +2552,7 @@ def _cleanup_linked_collaboration_source(
         partition_key=source_conversation_id,
     ))
     # Load Analyze cleanup only on deletion, after proving the linked-source relationship.
-    from functions_saved_analysis import cleanup_chat_analysis_conversation
+    from functions_chat_analysis_cleanup import cleanup_chat_analysis_conversation
     cleanup_chat_analysis_conversation(
         source_conversation_id, source_conversation.get('user_id'), source_messages,
     )
@@ -2640,7 +2639,15 @@ def _delete_collaboration_conversation_records(
     archiving_enabled,
     retention_deletion,
     expected_source_user_id=None,
+    *,
+    delete_orchestration_backing,
 ):
+    """Delete a shared conversation and everything linked to it.
+
+    ``delete_orchestration_backing`` is
+    ``functions_orchestration_backing_deletion.delete_orchestration_backing``, passed in by the
+    caller: it reaches orchestration recovery, which sits above collaboration storage.
+    """
     conversation_id = str((conversation_doc or {}).get('id') or '').strip()
     if not conversation_id:
         raise ValueError('conversation_id is required')
@@ -2667,7 +2674,6 @@ def _delete_collaboration_conversation_records(
 
     # Orchestrate's backing record, stored under this shared conversation's id, goes with it.
     # Removed first, so a failure leaves the shared conversation intact for a retry.
-    from functions_orchestration_collaboration import delete_orchestration_backing
     delete_orchestration_backing(
         conversation_doc,
         archiving_enabled=archiving_enabled,
@@ -2721,7 +2727,7 @@ def _delete_collaboration_conversation_records(
         partition_key=conversation_id,
     ))
     # Keep the Analyze cleanup dependency local to this deletion path.
-    from functions_saved_analysis import cleanup_chat_analysis_conversation
+    from functions_chat_analysis_cleanup import cleanup_chat_analysis_conversation
     cleanup_chat_analysis_conversation(
         conversation_id, conversation_doc.get('created_by_user_id'), messages,
     )
@@ -2826,6 +2832,8 @@ def delete_collaboration_conversation_for_retention(
     conversation_doc,
     workspace_type,
     archiving_enabled,
+    *,
+    delete_orchestration_backing,
 ):
     """Delete a policy-selected collaboration conversation and all linked records."""
     return _delete_collaboration_conversation_records(
@@ -2833,10 +2841,11 @@ def delete_collaboration_conversation_for_retention(
         workspace_type,
         archiving_enabled,
         retention_deletion=True,
+        delete_orchestration_backing=delete_orchestration_backing,
     )
 
 
-def delete_personal_collaboration_conversation(conversation_id, current_user_id):
+def delete_personal_collaboration_conversation(conversation_id, current_user_id, *, delete_orchestration_backing):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
         raise PermissionError('Delete is only supported for invite-managed collaborative conversations')
@@ -2859,6 +2868,7 @@ def delete_personal_collaboration_conversation(conversation_id, current_user_id)
         archiving_enabled=False,
         retention_deletion=False,
         expected_source_user_id=current_user_id,
+        delete_orchestration_backing=delete_orchestration_backing,
     )
     return conversation_doc
 

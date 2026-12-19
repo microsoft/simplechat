@@ -7,6 +7,7 @@ Waiting-claim guard diagnostics added in: 0.261.444
 Only storage transport and producer/model I/O are isolated.
 """
 
+import importlib
 from datetime import timedelta
 
 import pytest
@@ -323,7 +324,7 @@ def test_a_retry_child_continues_its_own_wait_not_its_parent_attempt(durable):
     child = durable.prepare()
     child = durable.recovery._replace(child, {
         'status': 'running', 'approval': {'state': 'approved'},
-        'execution_lease': durable.recovery.lease_fields(),
+        'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields(),
     })
 
     def wait_once(step, context, **kwargs):
