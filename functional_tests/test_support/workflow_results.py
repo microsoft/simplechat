@@ -161,10 +161,11 @@ def workflow_result_helpers():
         "resolve_workflow_task_inputs": resolve_workflow_task_inputs,
         "validate_workflow_task_output": validate_workflow_task_output,
         "workflow_check_contract": workflow_check_contract,
-        # The answer check's delivery rule, note, clock and record (from 1.0.273).
+        # The answer check's delivery rule, note, clock and record (from 1.0.273), and the run's
+        # count of answers delivered with points to confirm (from 1.0.307).
         **{name: getattr(functions_workflow_answer_check, name) for name in (
             "RUN_CLOCK_FIELD", "RUN_CLOCK_POLICY_KEY", "check_withholds", "mark_delivered",
-            "run_clock_piece", "task_answer_note", "task_run_record",
+            "run_clock_piece", "run_points_to_confirm", "task_answer_note", "task_run_record",
         )},
         "TURN_PIECE": TURN_PIECE,
         "workflow_output_contract_instruction": workflow_output_contract_instruction,

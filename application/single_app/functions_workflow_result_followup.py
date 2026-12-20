@@ -277,7 +277,7 @@ def _neutral(value):
     )
 
 
-# Below an output whose final check did not confirm all of it (from 1.0.306). The output is the
+# Below an output whose final check did not confirm all of it (from 1.0.307). The output is the
 # answer alone; before, a chat answer read it as a confirmed result (run 26, WF-09).
 POINTS_TO_CONFIRM_NOTE = (
     "[This output was delivered with points to confirm: the run's final check could not confirm all of it "

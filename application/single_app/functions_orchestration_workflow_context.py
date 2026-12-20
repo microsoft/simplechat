@@ -600,7 +600,7 @@ def _model_capabilities(user_id, readers, settings=None, user_roles=None):
 
     Each source an administrator turned on in Enterprise Connections serves a model task
     through the global action behind its switch, when this user may use that action. From
-    1.0.306 the web kinds this user's workflow task may use come after them
+    1.0.307 the web kinds this user's workflow task may use come after them
     (``workflow_task_web_kinds``); a task that names one runs through the chat runtime with that
     capability required. Returns None when there is none, so the planning context is then
     exactly what it was before.
@@ -1035,7 +1035,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
         now=now, documents=documents, readers=readers, request_text=request_text,
     )
     if workflow_planning_ready(context) and user_urls:
-        # Server-only (from 1.0.306): the links the user gave this turn. A proposed task that
+        # Server-only (from 1.0.307): the links the user gave this turn. A proposed task that
         # reads linked pages may name only these; the planner never sees this list.
         context['user_urls'] = [url for url in user_urls if isinstance(url, str) and url][:WORKFLOW_USER_URLS_MAX]
     context = _with_run_wait(context, settings=settings, user_id=user_id, readers=readers)
@@ -1446,7 +1446,7 @@ def workflow_planner_projection(context):
     model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
     if model_kinds:
         # The Microsoft 365 a task on the default model can read, from Enterprise Connections, and
-        # the web kinds it may use (from 1.0.306).
+        # the web kinds it may use (from 1.0.307).
         projection['default_model'] = {'action_kinds': list(model_kinds)}
     # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
     # none, so a conversation without proposals plans exactly as before.
@@ -1524,8 +1524,7 @@ def existing_workflow_reports(workflow_planning, handles, *, user_id, readers=No
     Before 1.0.97 an answer that relied on a saved workflow was given nothing of it, so it could
     neither state nor cite the workflow (run 19, FAA-10).
     """
-    # The catalog lookup lives with the plan checks, which name the same workflows.
-    from functions_orchestration_schema import workflow_run_catalog_entry
+    from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 
     named = []
     for handle in handles or ():

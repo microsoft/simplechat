@@ -151,7 +151,7 @@ RULE_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
 RULE_TASK_ACTIONS = 'task_actions_invalid'
 RULE_CAPABILITY_MISMATCH = 'agent_capability_mismatch'
 RULE_RUN_AS_REQUIRED = 'run_as_required'
-# From 1.0.306: a task that reads linked pages names them in its instructions, and only links the
+# From 1.0.307: a task that reads linked pages names them in its instructions, and only links the
 # user gave this turn.
 RULE_LINKED_PAGES = 'workflow_linked_pages_invalid'
 # From 1.0.179: a proposal that follows one of this conversation's open or accepted proposals says
@@ -337,7 +337,7 @@ def _runner_kinds(planning, task):
 
 
 def _model_task_web_kinds(task, kinds):
-    """The web kinds a task on the default model requires, from its task_actions (from 1.0.306)."""
+    """The web kinds a task on the default model requires, from its task_actions (from 1.0.307)."""
     if not isinstance(task, dict) or _runner_agent(task) or task.get('merge'):
         return []
     return [kind for kind in WORKFLOW_WEB_TASK_KINDS if kind in kinds]

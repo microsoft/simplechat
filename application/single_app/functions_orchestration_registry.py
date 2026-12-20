@@ -169,7 +169,7 @@ WORKFLOW_TASK_ACTION_KINDS = (
     'web_search', 'url_fetch',
 )
 # The kinds that name the public web, which a task on the default model reads through the chat
-# runtime's own capability of the same id (from 1.0.306). Before, a proposed task had no way to
+# runtime's own capability of the same id (from 1.0.307). Before, a proposed task had no way to
 # say it reads the web, so a monitoring workflow ran as one model call with no tool (run 26, WF-09).
 WORKFLOW_WEB_TASK_KINDS = ('web_search', 'url_fetch')
 # How many distinct saved workflows one plan may start, and the shape of the catalog handle that
@@ -2129,7 +2129,7 @@ def _resolve_descriptor(descriptor):
     capability['plan_contract_version'] = DEPENDENCY_PLAN_CONTRACT_VERSION
     if capability['id'] == CAPABILITY_TABULAR_ANALYZE:
         # The native computation contract is read only when a tabular step is considered.
-        from functions_orchestration_native_results import (
+        from functions_orchestration_native_results_contracts import (
             native_orchestration_arguments_schema, native_orchestration_output_specs,
         )
 
@@ -2227,7 +2227,7 @@ def capabilities_for_contract(contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
 def get_capability_result_outputs(capability, arguments):
     """Resolve server-owned output requirements for an approved operation."""
     if capability['id'] == CAPABILITY_TABULAR_ANALYZE:
-        from functions_orchestration_native_results import native_orchestration_output_specs
+        from functions_orchestration_native_results_contracts import native_orchestration_output_specs
 
         outputs = native_orchestration_output_specs(
             arguments.get('native_operation'), task_type=arguments.get('task_type'),
@@ -2470,7 +2470,7 @@ def resolve_available_capabilities(
             continue
         if capability.get('runtime_readiness') == 'image_generation':
             # Image service metadata is read only when image steps are actually considered.
-            from functions_orchestration_images import image_generation_readiness
+            from functions_orchestration_image_readiness import image_generation_readiness
 
             readiness = image_generation_readiness(settings)
             if readiness['status'] != 'available':

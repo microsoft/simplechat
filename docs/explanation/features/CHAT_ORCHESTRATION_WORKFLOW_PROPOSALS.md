@@ -13,7 +13,7 @@ Existing workflows' documents read by the catalog query from version: **1.0.156*
 Typed schedule question, a required answer and replacing an open proposal from version:
 **1.0.179**.
 
-Tasks that read the web (`web_search`, `url_fetch`) from version: **1.0.306**. See
+Tasks that read the web (`web_search`, `url_fetch`) from version: **1.0.307**. See
 [Workflow proposal web access fix](../fixes/WORKFLOW_PROPOSAL_WEB_ACCESS_FIX.md). See [Workflow proposal schedule questions and follow-ups](WORKFLOW_PROPOSAL_FOLLOW_UPS.md).
 
 Related issue: #1547, part of #1543. Builds on the
@@ -389,7 +389,7 @@ as them without one, as any workflow does. See
 
 ### Tasks that read the web
 
-From 1.0.306 a task can say it reads the public web. A run sees only its task's
+From 1.0.307 a task can say it reads the public web. A run sees only its task's
 instructions and inputs, so a task on the default model with no tools can only
 answer from what the model already knows. The planner says what the task needs
 as a typed kind in `task_actions`:
@@ -427,7 +427,7 @@ A workflow created from chat can't turn on URL Access through its fields. The
 blueprint has no field for it, and an edited draft that turns it on is refused
 with `unsupported_field`; the authorization fields of a payload are dropped.
 
-From 1.0.306, accepting a proposal whose task reads linked pages writes the URL
+From 1.0.307, accepting a proposal whose task reads linked pages writes the URL
 Access grant (`url_access_authorized`, `_by`, `_at`) from the accepting user's
 roles, as the workflow editor's save does. A user with the URL Access role gets
 the grant, so a run restores that role. Where the role isn't required, no grant
@@ -504,7 +504,7 @@ and the card's controls are listed in
 | `functional_tests/test_orchestration_workflow_propose_capability.py` | Plan checks, one repair then degrade, a proposal step the drop left behind still refused, the adapter's owner, plan-contract and cancellation checks, the sidecar kept out of the final frames, the streamed step progress and the step list, and the retained card. |
 | `functional_tests/test_orchestration_workflow_proposal_routes.py` | Every route, state, error and compare-and-swap case, including a create that fails unexpectedly and releases its claim so a retry isn't busy. |
 | `functional_tests/test_orchestration_workflow_proposal_editor_round_trip.py` | The V2 editor's own draft handling between the draft and accept routes: a proposal saved untouched isn't marked edited and creates what Create would, a real change is recorded as edited, and the payload never carries an id or turns URL Access on. |
-| `functional_tests/test_workflow_web_access_proposals.py` | Tasks that read the web: the kinds offered to the planner, the server-written `web_access`, the linked-page rule, `web_access_unavailable`, the URL Access grant at accept, a run's count of answers with points to confirm, and a content-filtered search typed as refused (1.0.306). |
+| `functional_tests/test_workflow_web_access_proposals.py` | Tasks that read the web: the kinds offered to the planner, the server-written `web_access`, the linked-page rule, `web_access_unavailable`, the URL Access grant at accept, a run's count of answers with points to confirm, and a content-filtered search typed as refused (1.0.307). |
 | `functional_tests/test_orchestration_workflow_week_preview.py` | The preview-plus-proposal planning pattern, offered only when proposals are, and the answer's local-time line. |
 | `functional_tests/test_orchestration_workflow_proposal_done_when.py` | The Monday email example end to end: plan, preview, status, Create & start, the stored workflow, its next run, a second accept and a refused Deny. |
 | `functional_tests/test_orchestration_workflow_proposals_admin.py`, `ui_tests/test_admin_orchestration_workflow_proposals.py` | The setting's default, guard and classic and V2 admin switches. |

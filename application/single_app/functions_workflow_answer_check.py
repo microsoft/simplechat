@@ -15,9 +15,9 @@ incomplete with its answer withheld:
   run's record and the turn's context. A workflow gave neither, so none could ever hold. Here
   the run's clock (``run_clock_piece``) and record (``task_run_record``) are built.
 
-Version: 1.0.306
+Version: 1.0.307
 Implemented in: 1.0.273
-Run-level count of answers delivered with points to confirm: 1.0.306
+Run-level count of answers delivered with points to confirm: 1.0.307
 """
 
 from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
@@ -114,7 +114,7 @@ def delivered_with_points_to_confirm(summary):
 
 
 def run_points_to_confirm(task_results):
-    """How many of a run's task answers were delivered with points to confirm (from 1.0.306).
+    """How many of a run's task answers were delivered with points to confirm (from 1.0.307).
 
     The run's status stays what its tasks make it: such an answer is a result, as in chat. Before,
     the run carried nothing that said so, and a run whose only claim no evidence supported read as

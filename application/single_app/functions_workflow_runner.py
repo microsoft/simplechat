@@ -6005,7 +6005,7 @@ def _build_workflow_alert_trigger_section(decision):
 
 
 def _points_to_confirm_line(run_record):
-    """The alert line for a run whose answers were delivered with points to confirm, or '' (from 1.0.306)."""
+    """The alert line for a run whose answers were delivered with points to confirm, or '' (from 1.0.307)."""
     try:
         count = int((run_record or {}).get('points_to_confirm') or 0)
     except (TypeError, ValueError):
@@ -12375,7 +12375,10 @@ def _merge_workflow_task_execution_results(task_results):
         for item in task_results
     ]
     merged_result['task_error_count'] = sum(1 for item in task_results if item.get('status') in {'failed', 'invalid', 'incomplete'})
-    merged_result['points_to_confirm'] = run_points_to_confirm(task_results)
+    # Set only when an answer has points to confirm, so other runs keep their earlier shape.
+    points = run_points_to_confirm(task_results)
+    if points:
+        merged_result['points_to_confirm'] = points
     merged_result['workflow_outcome'] = workflow_run_outcome(task_results)
     merged_result['analysis_origin_results'] = [
         dict((item.get('result') or {})['workflow_result'])
@@ -14273,8 +14276,9 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 **({'partial_causes': list(execution_result['partial_causes'])}
                    if outcome['status'] == 'completed_partial' and execution_result.get('partial_causes') else {}),
                 'task_error_count': int(execution_result.get('task_error_count') or 0),
-                # Answers delivered with points to confirm (from 1.0.306); the status is unchanged.
-                'points_to_confirm': int(execution_result.get('points_to_confirm') or 0),
+                # Answers delivered with points to confirm (from 1.0.307); the status is unchanged.
+                **({'points_to_confirm': execution_result['points_to_confirm']}
+                   if execution_result.get('points_to_confirm') else {}),
                 'url_access': execution_result.get('url_access') or {},
                 'source_review': execution_result.get('source_review') or {},
                 'file_sync': file_sync_result or {},

@@ -33,7 +33,7 @@ private conversation in their scope. Existing saved definitions retain their
 legacy behavior until changed. Specialized frozen-plan and chat-origin
 producers keep their existing contracts.
 
-From 1.0.306 a chat-origin task that reads the web is the exception: a proposal
+From 1.0.307 a chat-origin task that reads the web is the exception: a proposal
 whose task lists `web_search` or `url_fetch` saves that task with its own
 `chat_execution` in `selected` mode, those capabilities required. Other
 chat-origin tasks keep their earlier shape. See

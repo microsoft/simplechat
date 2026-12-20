@@ -1317,7 +1317,7 @@ def test_workflows_without_an_orchestration_origin_are_unaffected(harness):
 
 
 def test_a_model_task_that_reads_the_web_saves_with_that_capability_required(harness):
-    """Run 26, WF-09: a chat-made task that reads the web is saved to run through the chat runtime (1.0.306)."""
+    """Run 26, WF-09: a chat-made task that reads the web is saved to run through the chat runtime (1.0.307)."""
     blueprint = copy.deepcopy(EMAIL_DIGEST)
     blueprint["run_as"] = "none"
     blueprint["tasks"] = [{

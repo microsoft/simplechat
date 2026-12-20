@@ -906,7 +906,7 @@ that opens into the full alert.
     it unchanged (`V2_WORKFLOW_UNSUPPORTED_SCHEDULE_FIX.md`), and the scheduled trigger option is **Schedule**.
 - **Follow-ups** from #1566:
   - For Phase 4: capability-aware agent matching (does the agent have the email, OpenAPI or MCP action a task
-    needs?), URL Access for workflows created from chat (1.0.306: tasks that read the web), a file-name-to-handle
+    needs?), URL Access for workflows created from chat (1.0.307: tasks that read the web), a file-name-to-handle
     alias generator, and a structured-output
     variant of the schema for the planner.
   - For #1547: whether an accepted proposal stays spent after its workflow is deleted.
@@ -1104,7 +1104,7 @@ Phase 3 ships as three PRs. 3a needs nothing else, 3b needs Phase 2 and A2, and 
   - **Edit** opens the V2 editor seeded with the proposal, and Save there accepts it. The editor authors personal
     File Sync now, including on structured (v3) drafts (gotcha 58).
 - **Follow-ups** from #1580:
-  - URL Access for workflows created from chat (v1 refuses it and explains; done in 1.0.306 for a task that reads
+  - URL Access for workflows created from chat (v1 refuses it and explains; done in 1.0.307 for a task that reads
     linked pages the user gave: accept writes the grant from the user's roles, see
     `WORKFLOW_PROPOSAL_WEB_ACCESS_FIX.md`), and a pre-run Run as approval route, so
     the card can approve before the first run. Since 0.261.229 a workflow the requester creates runs as them without
@@ -1150,7 +1150,7 @@ Phase 3 ships as three PRs. 3a needs nothing else, 3b needs Phase 2 and A2, and 
   - V2's **Started workflows** links come from the requester-only
     `GET /api/v2/orchestration/runs/<run_id>/workflow-runs`, not from message metadata. They're built by
     `workflowRunHref` in Track P's `lib/workflowRunLink.ts`, which `scripts/check_xss_sinks.py` approves as a
-    same-origin builder. `workflow_run_catalog_entry` lives in `functions_orchestration_schema.py` for 6a and 6b.
+    same-origin builder. `workflow_run_catalog_entry` lives in `functions_orchestration_workflow_run_catalog.py` (from 1.0.306; before, `functions_orchestration_schema.py`) for 6a and 6b.
 - **Follow-ups** from #1594:
   - **Create & run now** on the proposal card; non-durable runs; group workflows (Phase 8).
   - The catalog scans 500 workflows and offers the top 20. Scanning further, and cleaning up orphaned runs in the

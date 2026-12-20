@@ -161,7 +161,7 @@ line against the fixture, and every difference is one of these deliberate change
 - planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
   and states that a step using an earlier output's maker reads it or what it was made from.
 
-Recaptured in 1.0.306 (workflow tasks that read the web). The capture was diffed line by line
+Recaptured in 1.0.307 (workflow tasks that read the web). The capture was diffed line by line
 against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
   the user gave, in task_actions and runs on the default model.

@@ -965,7 +965,7 @@ def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_
             "text": text,
             "truncated": cut,
             "note": note,
-            # The task's answer was delivered with points its check could not confirm (from 1.0.306).
+            # The task's answer was delivered with points its check could not confirm (from 1.0.307).
             **({"points_to_confirm": True} if delivered_with_points_to_confirm(row.get("workflow_result")) else {}),
         })
         result["truncated"] = result["truncated"] or cut

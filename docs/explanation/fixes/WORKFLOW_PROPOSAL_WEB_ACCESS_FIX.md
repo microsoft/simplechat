@@ -1,6 +1,6 @@
 # Workflow proposal web access fix
 
-Fixed in version: **1.0.306**.
+Fixed in version: **1.0.307**.
 
 Application version tracking: `application/single_app/config.py`.
 

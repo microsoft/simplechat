@@ -224,6 +224,8 @@ def _definitions(filename, seed=None, names=None):
         seed = {
             **contracts, **storage, **web_iq, **analysis, **failures,
             "orchestration_failures": failures_module,
+            # The saved workflow catalog lookup is its own module (from 1.0.306).
+            **_definitions("functions_orchestration_workflow_run_catalog.py"),
             # The plan's check states which selected sources a plan does not read. Pure
             # functions of the standard library, so the real ones are loaded.
             **{
