@@ -13,6 +13,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every run the scheduler selects and cannot continue now sends `[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.`, always on.
     *   (Ref: `action_credential_deadline.py`, `functions_orchestration_field_requests.py`, `functions_orchestration_execution.py`, `functions_orchestration_scheduler.py`, `functions_appinsights.py`, `test_orchestration_scheduler_person_waits.py`, `ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md`)
 
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The image edit capability and the shared image size limits also have their own module, so the readiness check no longer imports the image editor. The import layering guard's allow-list goes from 33 to 23 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `functions_image_edit_capability.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
+
 ### **(v1.0.305)**
 
 #### Bug Fixes
