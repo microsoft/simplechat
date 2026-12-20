@@ -651,7 +651,7 @@ def test_plugin_settings_update_still_saves_a_valid_payload():
 
 
 # route_backend_workflows no longer imports sanitize_log_message, which it never called (CodeQL
-# py/unused-import, 1.0.XXX); its cold-load orders below still run.
+# py/unused-import, 1.0.311); its cold-load orders below still run.
 PROBE = r'''
 import importlib
 import sys

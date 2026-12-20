@@ -22,7 +22,7 @@
   - Each interpreter imports about 4,500 modules.
   - The file took 571 to 737 seconds on recent pull requests. Under the load of the full run, it went past 900 seconds.
 
-**Fixed in version: 1.0.XXX**
+**Fixed in version: 1.0.311**
 
 ## Technical details
 
@@ -87,4 +87,4 @@
 - `test_module_all_exports.py`, `test_import_layering.py` and `test_import_layering_small_links.py` pass. `scripts/check_cosmos_response_boundaries.py` reports 0 review gaps.
 - The functional tests that cover the changed modules, and every test that loads their source, were run one process per file: about 600 files.
   - Ten files fail locally with the same counts on an unchanged Development checkout: the V2 Node tests that need `npm ci`, a model SDK field, and the provider-condition and orchestration capture files. None of them is affected by this change.
-  - The version placeholder `1.0.XXX` does not parse as a version, so the run used 1.0.310 in `config.py`.
+  - The run used 1.0.310 in `config.py`; the version is 1.0.311 from the final commit.

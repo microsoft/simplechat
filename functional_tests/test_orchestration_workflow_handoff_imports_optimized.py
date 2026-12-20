@@ -2,15 +2,15 @@
 # test_orchestration_workflow_handoff_imports_optimized.py
 """
 Functional test for cold imports of the chat workflow hand-off modules under ``python -O``.
-Version: 1.0.XXX
-Implemented in: 0.261.250; split into this file in 1.0.XXX
+Version: 1.0.311
+Implemented in: 0.261.250; split into this file in 1.0.311
 
 This test ensures that the workflow hand-off step module, the one-time workflow builder and the
 hand-off decisions module load in a fresh optimized interpreter in every order the application
 uses, and that each order resolves every import made inside a function of a hand-off module, with
 only Cosmos DB doubled and every network socket blocked. The orders and the probe are shared with
 test_orchestration_workflow_handoff_imports.py, which runs them in a normal interpreter. They were
-one file until 1.0.XXX; thirty cold interpreters in one file came close to the suite's per-file
+one file until 1.0.311; thirty cold interpreters in one file came close to the suite's per-file
 limit and passed it in a full run.
 
 Checks use explicit raises, so they hold under ``python -O``.

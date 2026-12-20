@@ -2,8 +2,8 @@
 # test_orchestration_workflow_handoff_imports.py
 """
 Functional test for cold imports of the chat workflow hand-off modules.
-Version: 1.0.XXX
-Implemented in: 0.261.250; split in 1.0.XXX
+Version: 1.0.311
+Implemented in: 0.261.250; split in 1.0.311
 
 This test ensures that the workflow hand-off step module and the one-time workflow builder load in
 a fresh normal interpreter (test_orchestration_workflow_handoff_imports_optimized.py runs the same

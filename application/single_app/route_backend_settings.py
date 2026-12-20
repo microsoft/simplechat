@@ -1933,7 +1933,7 @@ def _test_gpt_connection(payload):
             return jsonify({'message': 'GPT connection successful'}), 200
     except Exception as e:
         # The service's error text can carry endpoint and request details; it goes to the log,
-        # and the browser gets a fixed message (from 1.0.XXX).
+        # and the browser gets a fixed message (from 1.0.311).
         log_event(
             "[ADMIN_SETTINGS] GPT connection test failed.",
             extra={"error_type": type(e).__name__, "error": str(e)},
@@ -2155,7 +2155,7 @@ def _test_safety_connection(payload):
             return jsonify({'message': 'Safety connection successful'}), 200
     except Exception as e:
         # The service's error text can carry endpoint and request details; it goes to the log,
-        # and the browser gets a fixed message (from 1.0.XXX).
+        # and the browser gets a fixed message (from 1.0.311).
         log_event(
             "[ADMIN_SETTINGS] Content Safety connection test failed.",
             extra={"error_type": type(e).__name__, "error": str(e)},

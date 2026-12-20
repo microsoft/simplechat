@@ -8843,7 +8843,7 @@
         "module_sha256": "49017e436798e335585b5c5248f2010fae564844e1d31fec8ace40663203afee"
       },
       "classification": "response-unused",
-      "contract": "register_memory_artifact: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.XXX: the container is now read through the config module when the function runs (config.cosmos_conversations_container / config.cosmos_messages_container) instead of a value bound at import; the calls, their arguments and the use of each response are unchanged.",
+      "contract": "register_memory_artifact: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.311: the container is now read through the config module when the function runs (config.cosmos_conversations_container / config.cosmos_messages_container) instead of a value bound at import; the calls, their arguments and the use of each response are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -8867,7 +8867,7 @@
         "module_sha256": "49017e436798e335585b5c5248f2010fae564844e1d31fec8ace40663203afee"
       },
       "classification": "sdk-compatible",
-      "contract": "resolve_m365_memory: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.310: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.XXX: the container is now read through the config module when the function runs (config.cosmos_conversations_container / config.cosmos_messages_container) instead of a value bound at import; the calls, their arguments and the use of each response are unchanged.",
+      "contract": "resolve_m365_memory: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.310: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.311: the container is now read through the config module when the function runs (config.cosmos_conversations_container / config.cosmos_messages_container) instead of a value bound at import; the calls, their arguments and the use of each response are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -8888,7 +8888,7 @@
         "module_sha256": "49017e436798e335585b5c5248f2010fae564844e1d31fec8ace40663203afee"
       },
       "classification": "sdk-compatible",
-      "contract": "resolve_memory_context: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.310: the two workflow access checks it imports inside the function now come from functions_m365_workflow_access, where they moved unchanged; its reads are the same. Re-review at 1.0.310: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.XXX: the container is now read through the config module when the function runs (config.cosmos_conversations_container / config.cosmos_messages_container) instead of a value bound at import; the calls, their arguments and the use of each response are unchanged.",
+      "contract": "resolve_memory_context: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.310: the two workflow access checks it imports inside the function now come from functions_m365_workflow_access, where they moved unchanged; its reads are the same. Re-review at 1.0.310: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.311: the container is now read through the config module when the function runs (config.cosmos_conversations_container / config.cosmos_messages_container) instead of a value bound at import; the calls, their arguments and the use of each response are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"

@@ -2,8 +2,8 @@
 # test_development_to_staging_1_0_310_codeql_fixes.py
 """
 Functional test for the CodeQL fixes made for the Development 1.0.310 to Staging pull request.
-Version: 1.0.XXX
-Implemented in: 1.0.XXX
+Version: 1.0.311
+Implemented in: 1.0.311
 
 This test ensures that:
 - the agent plugin loader writes no plugin manifest values or plugin errors to standard output;
