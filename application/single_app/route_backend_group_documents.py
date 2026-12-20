@@ -14,7 +14,12 @@ from content_screening.contracts import ScreeningError
 import tempfile
 import os
 from content_screening.contracts import ScreeningConflictError
+from content_screening.document_scans import prepare_document_upload
 from functions_document_access_index import validate_document_access_index_shadow
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
 from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from config import *
 import uuid
@@ -62,7 +67,6 @@ from functions_group_document_collaboration import (
 from functions_group_document_access import require_group_document_management_context
 from functions_group_document_publication import decide_group_document_publication
 from functions_legacy_document_upgrade import upgrade_legacy_scope_documents
-from content_screening.service import prepare_document_upload
 from functions_appinsights import log_event
 from functions_artifact_publication import decide_artifact_publication
 from functions_file_sync import (

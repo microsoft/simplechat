@@ -46,7 +46,7 @@ from functions_appinsights import log_event
 from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 from functions_workflow_alert_signals import is_workflow_alert_signal_scope_active, record_workflow_alert_signal
 from content_screening.contracts import generated_screening_exemption
-from content_screening.service import prepare_document_upload
+from content_screening.document_scans import prepare_document_upload
 from functions_citation_tracking import rebuild_conversation_used_documents
 from functions_authentication import (
     get_current_user_info,
@@ -64,11 +64,11 @@ from functions_collaboration import (
     is_group_collaboration_conversation,
     persist_collaboration_message,
 )
+from functions_document_intake import process_document_upload_background
 from functions_documents import (
     allowed_file,
     create_document,
     persist_xsd_source_for_existing_document,
-    process_document_upload_background,
     update_document,
 )
 from functions_docx_markdown import _append_markdown_like_content_to_docx, _clean_markdown_like_text

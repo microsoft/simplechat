@@ -155,6 +155,10 @@ configuration errors below the modules that use them: the list went from 23 to 1
 1.0.308 moved the workflow run item ids, the saved report checks, the alert signals and the chat image
 upload below their users, and passed the saved Analyze uploaders and the workflow file uploader in as
 required arguments: the list went from 18 to 12 links.
+1.0.309 moved the scan job lease fence below the screening repository, and the scan pipeline, the job
+runner and the review decisions above the screening service into `content_screening.document_scans`, with
+the document intake entry points above both in `functions_document_intake`: the list went from 12 to 8
+links.
 
 ## Usage Instructions
 
