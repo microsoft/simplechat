@@ -124,6 +124,11 @@ While an orchestration run waits on the person, V2 releases the turn's busy stat
 the form can be answered. From 1.0.242 this holds whether the page streams the run or
 reads its saved record ([fix](../fixes/POLLED_RUN_PERSON_WAIT_FORM_FIX.md)).
 
+Once an answered form's run is being worked on again, the form's card is not shown: the
+run's own card shows the work, with Stop. The card stays, with **Refresh saved status**,
+only when the page cannot tell from the run that the work goes on. From 1.0.306
+([fix](../fixes/ANSWERED_FORM_RUN_STATE_FIX.md)).
+
 The composer's Stop action targets the saved standalone input request during
 continuation. A reopened continuing request also offers **Stop saved work**.
 Cancellation is checked while waiting for a provider, not only after its next
