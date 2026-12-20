@@ -1,7 +1,7 @@
 # test_workflow_ai_alert_capability_parity.py
 """
 Functional tests for native alert authoring through chat and AI Assist.
-Version: 1.0.306
+Version: 1.0.307
 Implemented in: 0.261.315
 
 Real draft/save and assistant operation paths run offline with scoped service doubles.

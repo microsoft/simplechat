@@ -2,8 +2,8 @@
 # test_workflow_alert_evaluation_input.py
 """
 Functional test for whole-output workflow alert evaluation.
-Version: 1.0.306
-Implemented in: 1.0.306
+Version: 1.0.307
+Implemented in: 1.0.307
 
 This test ensures that workflow alert rules read each task's whole output and the run's whole
 final reply: a model judged rule is judged on its own scope's output, sent whole, or it is not

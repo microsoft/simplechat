@@ -5539,7 +5539,7 @@ def _build_workflow_alert_model_evaluator(workflow, settings=None):
     rules are reported as unevaluated instead of silently matching.
 
     The caller builds and calls the evaluator inside ``workflow_context_budget_scope`` so the
-    client is budget-guarded (from 1.0.306): the whole judging request is checked against the
+    client is budget-guarded (from 1.0.307): the whole judging request is checked against the
     model's own input budget, the response length is reserved from it, and a request that does
     not fit raises ``WorkflowAlertInputExceedsModel`` instead of being sent in part.
     """
@@ -6194,7 +6194,7 @@ def _record_workflow_alert_decision(workflow, run_record, decision):
             for match in decision.get('matched_rules') or []
         ],
         # Rules that were not checked on their whole input, each with a reviewed reason code, and
-        # whether the model judged rules were judged (from 1.0.306). Counts and codes only.
+        # whether the model judged rules were judged (from 1.0.307). Counts and codes only.
         'unevaluated_rules': list(decision.get('unevaluated_rules') or []),
         'model_evaluation': _saved_model_evaluation_state(decision.get('model_evaluation')),
     }
@@ -12401,7 +12401,7 @@ def _merge_workflow_task_execution_results(task_results):
         }
         for item in task_results
     ]
-    # Each task's whole output for this run's alert rules only (from 1.0.306). It is not
+    # Each task's whole output for this run's alert rules only (from 1.0.307). It is not
     # saved on the run record, whose task results keep a short preview.
     merged_result['alert_task_outputs'] = [
         {

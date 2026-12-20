@@ -61,7 +61,7 @@ export interface WorkflowActivityUncheckedRule {
     reason: string;
 }
 
-/** What the run's alert rules decided, as `alert_decision` was saved on the run (from 1.0.306). */
+/** What the run's alert rules decided, as `alert_decision` was saved on the run (from 1.0.307). */
 export interface WorkflowActivityAlert {
     summary: string;
     unchecked: readonly WorkflowActivityUncheckedRule[];

@@ -1,4 +1,4 @@
-# Workflow Alert Partial Output Fix (v1.0.306)
+# Workflow Alert Partial Output Fix (v1.0.307)
 
 ## Issue
 
@@ -24,7 +24,7 @@ so.
   not say whether a model judged rule was judged, skipped, cut or failed. With
   `alert_evaluation.on_error: skip`, the default, a failure left only a log line.
 
-Fixed in version: **1.0.306**, tracked in `application/single_app/config.py`. Found in run 26 of the
+Fixed in version: **1.0.307**, tracked in `application/single_app/config.py`. Found in run 26 of the
 orchestration review (workflow alert follow-up).
 
 ## Root cause

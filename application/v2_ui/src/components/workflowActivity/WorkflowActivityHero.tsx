@@ -8,7 +8,7 @@
 // opened this page. The response preview starts closed so the timeline keeps the height; what it
 // holds -- the run's error, or else a preview of its response, and any answer checks the tasks saved
 // -- is a workflow's own output and is drawn as text. Below the figures, what the run's alert rules
-// decided, and any rule that was not checked on its whole output, with the reason (from 1.0.306).
+// decided, and any rule that was not checked on its whole output, with the reason (from 1.0.307).
 
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { clsx } from 'clsx';

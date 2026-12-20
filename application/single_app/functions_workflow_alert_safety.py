@@ -10,7 +10,7 @@ WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE = (
 )
 WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE = "No model evaluator was available for this run."
 WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE = "workflow_alert_evaluator_unavailable"
-# A model judged condition is judged on the whole of its scoped output or not at all (from 1.0.306).
+# A model judged condition is judged on the whole of its scoped output or not at all (from 1.0.307).
 WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE = "workflow_alert_input_exceeds_model"
 WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE = (
     "The run's output is longer than the alert model can read in one request, so this condition was not judged."

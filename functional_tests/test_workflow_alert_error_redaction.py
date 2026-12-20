@@ -1,7 +1,7 @@
 # test_workflow_alert_error_redaction.py
 """
 Workflow alert exception-disclosure regressions.
-Version: 1.0.306
+Version: 1.0.307
 Implemented in: 0.261.030
 
 Exercises real alert evaluation and public projections with isolated logging
