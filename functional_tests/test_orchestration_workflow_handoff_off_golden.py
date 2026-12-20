@@ -254,6 +254,14 @@ line against the fixture, and every difference is one of these deliberate change
   and states that a step using an earlier output's maker reads it or what it was made from;
 - error_site in planner logs: line numbers in the orchestration modules this change edits.
 
+Recaptured in 1.0.306 (workflow tasks that read the web). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
+  the user gave, in task_actions and runs on the default model.
+- workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
+- workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
+  web_search where the deployment offers it to orchestration.
+
 Never regenerate the fixture to make this test pass. After merging an upstream planner or route
 change, regenerate it from the upstream commit itself (without this feature):
 

@@ -288,6 +288,10 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # Added in 1.0.205: the application's own activity codes, which replace the values a
     # message used to name in its text (activity logging and chat activity records).
     "activitytype", "messagetype",
+    # Added in 1.0.306: how a web search provider's own run ended and why it was incomplete, and
+    # whether that run was read. Before, only their lengths left (run 26, WF-09), so a search the
+    # provider stopped could not be told from one that failed without a reason.
+    "providerrunstatus", "providerincompletereason", "providerrunread",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

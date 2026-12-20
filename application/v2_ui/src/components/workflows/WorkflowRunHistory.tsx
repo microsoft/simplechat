@@ -34,6 +34,16 @@ import {
 } from '../../lib/workflowEditor';
 import { readPlanReplayResult, type PlanReplayResult } from '../../lib/workflowPlanReplay';
 
+/** How many of a run's task answers were delivered with points to confirm; 0 when none or unknown. */
+export function workflowRunPointsToConfirm(run: { points_to_confirm?: unknown }): number {
+    const count = run.points_to_confirm;
+    return typeof count === 'number' && Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+export function workflowRunPointsToConfirmLabel(count: number): string {
+    return count === 1 ? 'Points to confirm' : `${count.toLocaleString()} answers with points to confirm`;
+}
+
 function statusTone(status: unknown): 'ok' | 'warn' | 'danger' | 'neutral' {
     const value = String(status ?? '').toLowerCase();
     if (['completed', 'succeeded', 'success', 'finished'].includes(value)) {
@@ -607,6 +617,8 @@ export function WorkflowRunHistory({
                             }}
                                 className="flex min-w-[9rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg text-left hover:text-text-1">
                                 <Pill tone={statusTone(status)}>{workflowStatusLabel(status)}</Pill>
+                                {/* A finished run whose answer was delivered with points still to confirm (from 1.0.306). */}
+                                {workflowRunPointsToConfirm(run) ? <Pill tone="warn">{workflowRunPointsToConfirmLabel(workflowRunPointsToConfirm(run))}</Pill> : null}
                                 {/* The links wrap under the time when the row is narrow, so the run stays identifiable. */}
                                 <span data-run-time className="min-w-[9rem] flex-1 max-sm:whitespace-normal sm:truncate">
                                     <span className="sr-only">Show run from </span>

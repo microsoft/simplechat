@@ -50,7 +50,9 @@ from functions_orchestration_memory import conversation_is_private
 from functions_orchestration_registry import (
     WORKFLOW_PROPOSAL_MAX_TASKS as WORKFLOW_BLUEPRINT_MAX_TASKS,
     WORKFLOW_TASK_ACTION_KINDS as WORKFLOW_ACTION_KINDS,
+    WORKFLOW_WEB_TASK_KINDS,
     WORKSPACE_SCOPE_SETTINGS,
+    workflow_task_web_kinds,
 )
 from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
@@ -449,6 +451,19 @@ _DEFAULT_READERS = {
 }
 
 
+# The most user links kept for a proposal's linked-page check, the most a chat turn reads.
+WORKFLOW_USER_URLS_MAX = 10
+# How a link is found in text: the pattern a chat message's links are found with
+# (functions_orchestration_context._extract_urls), so a task's links compare with the user's.
+_LINK_PATTERN = re.compile(r'https?://[^\s<>\'"]+')
+
+
+def request_urls(text):
+    """The links in ``text``, in order and once each, found as a chat message's are."""
+    found = _LINK_PATTERN.findall(text) if isinstance(text, str) else []
+    return list(dict.fromkeys(found))
+
+
 def _readers(overrides):
     readers = dict(_DEFAULT_READERS)
     if isinstance(overrides, dict):
@@ -580,13 +595,26 @@ def _agent_profile(agent, runtime_pool, governed_keys):
     }
 
 
-def _model_capabilities(user_id, readers):
-    """What a task that runs on the default model can use: the organization's Microsoft 365.
+def _model_capabilities(user_id, readers, settings=None, user_roles=None):
+    """What a task that runs on the default model can use: the organization's Microsoft 365 and the web.
 
     Each source an administrator turned on in Enterprise Connections serves a model task
-    through the global action behind its switch, when this user may use that action. Returns
-    None when there is none, so the planning context is then exactly what it was before.
+    through the global action behind its switch, when this user may use that action. From
+    1.0.306 the web kinds this user's workflow task may use come after them
+    (``workflow_task_web_kinds``); a task that names one runs through the chat runtime with that
+    capability required. Returns None when there is none, so the planning context is then
+    exactly what it was before.
     """
+    web_kinds = workflow_task_web_kinds(settings, user_roles)
+    m365 = _m365_model_capabilities(user_id, readers)
+    if not web_kinds:
+        return m365
+    m365 = m365 or {'action_kinds': [], 'm365_sources': [], 'can_send': False, 'needs_run_as': False}
+    return {**m365, 'action_kinds': _ordered_kinds({*m365['action_kinds'], *web_kinds})}
+
+
+def _m365_model_capabilities(user_id, readers):
+    """The organization's Microsoft 365 a task on the default model reads, or None."""
     policy = get_m365_source_policy()
     kinds, can_send = set(), False
     for action in readers['organization_m365'](user_id, policy) or ():
@@ -942,7 +970,8 @@ def _log_context(message, level, **fields):
 
 
 def build_workflow_planning_context(settings, *, user_id, user_info, conversation, time_zone=None, now=None,
-                                    documents=(), readers=None, request_text=None, scope_seeds=None):
+                                    documents=(), readers=None, request_text=None, scope_seeds=None,
+                                    user_urls=None):
     """Build the server-only context the planner needs to propose or start a workflow this turn.
 
     Returns ``{'conversation_private', 'quota_reached'}`` and nothing else when neither workflow
@@ -985,6 +1014,10 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     may run as, plus its limits. It does not depend on the proposal cap or catalogs, and a failed
     read leaves it off. With hand-offs off, the context is exactly what it was before them.
 
+    ``user_urls`` are the links the user gave this turn (``conversation_user_urls``). When proposals
+    are ready they are kept server-only as ``user_urls``: a proposed task that reads linked pages
+    may name only these.
+
     ``readers`` replaces the storage reads, for tests.
     """
     settings = settings if isinstance(settings, dict) else {}
@@ -1001,6 +1034,10 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
         settings, user_id=user_id, user_info=user_info, conversation=conversation, time_zone=time_zone,
         now=now, documents=documents, readers=readers, request_text=request_text,
     )
+    if workflow_planning_ready(context) and user_urls:
+        # Server-only (from 1.0.306): the links the user gave this turn. A proposed task that
+        # reads linked pages may name only these; the planner never sees this list.
+        context['user_urls'] = [url for url in user_urls if isinstance(url, str) and url][:WORKFLOW_USER_URLS_MAX]
     context = _with_run_wait(context, settings=settings, user_id=user_id, readers=readers)
     if not handoff or context.get('conversation_private') is not True:
         return context
@@ -1170,7 +1207,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'quota_limit': quota_limit,
         }
         default_model_valid = bool(readers['default_model'](settings))
-        model_capabilities = _model_capabilities(user_id, readers)
+        model_capabilities = _model_capabilities(user_id, readers, settings, user_info.get('roles'))
         groups = {
             'agents': _agent_entries(user_id, settings, readers, taken, request_text=request_text),
             'sources': _source_entries(
@@ -1408,7 +1445,8 @@ def workflow_planner_projection(context):
     }
     model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
     if model_kinds:
-        # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
+        # The Microsoft 365 a task on the default model can read, from Enterprise Connections, and
+        # the web kinds it may use (from 1.0.306).
         projection['default_model'] = {'action_kinds': list(model_kinds)}
     # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
     # none, so a conversation without proposals plans exactly as before.

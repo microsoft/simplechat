@@ -37,6 +37,9 @@ completes, and a note below the answer lists the points to confirm. Its details 
 **Delivered with points to confirm**. If the check could not finish, the answer is delivered and
 its note says that. Chat answers follow the same rules. A run still ends **Incomplete** when the
 answer is in the wrong format. If an earlier run ended **Incomplete** only because of the check, choose **Resume run** to get the answer it had already written.
+From **1.0.306**, such a run also shows **Points to confirm** next to its status in the run
+list, its alert says "Delivered with points to confirm", and when you ask about the run in chat,
+the answer knows those points weren't confirmed.
 See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 
 ## Before you start
@@ -207,6 +210,14 @@ adds a document it found by searching, even one that helped answer your question
 To have the workflow read other documents, choose **Edit** and add them to the
 task.
 
+From **1.0.306**, a proposed task can read the public web on each run. When the
+task needs to look something up online, it uses **Web search**; when you gave
+links in your request, it can read those pages (**Reading linked pages**). The
+card lists what the task uses, for example "The default model can use: Web
+search". A task that reads linked pages reads only the links you gave in that
+request. If web search isn't available to workflows, the card says the
+proposal can't be created.
+
 Then choose one of these:
 
 - **Create & start** creates the workflow and turns it on.
@@ -250,8 +261,11 @@ Once it's created, **Open workflow** opens it in Workflows. If you delete it
 later, **Create again** creates it again, paused. A proposal expires 14 days
 after chat made it; after that, ask in chat again.
 
-A workflow created from chat can't turn on URL Access. Create it first, then
-turn on URL Access in the workflow editor. A task that uses Microsoft 365 needs
+A workflow created from chat can't turn on URL Access through the editor's
+switch. From **1.0.306**, when a proposed task reads linked pages, creating it
+gives the workflow URL Access from your own roles, as saving it in the
+workflow editor would. Otherwise create it first, then turn on URL Access in the
+workflow editor. A task that uses Microsoft 365 needs
 a connected Run as account. Saving a revision as that account's owner counts
 as reviewing it; a revision someone else saved needs that person's approval,
 as described under [Microsoft 365 Run as](#microsoft-365-run-as).

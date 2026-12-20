@@ -389,8 +389,8 @@ from functions_task_completeness import (
 )
 from functions_claim_check import TURN_PIECE
 from functions_workflow_answer_check import (
-    RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, task_answer_note,
-    task_run_record,
+    RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, run_points_to_confirm,
+    task_answer_note, task_run_record,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -6004,6 +6004,18 @@ def _build_workflow_alert_trigger_section(decision):
     return 'Triggered by\n' + '\n'.join(trigger_lines)
 
 
+def _points_to_confirm_line(run_record):
+    """The alert line for a run whose answers were delivered with points to confirm, or '' (from 1.0.306)."""
+    try:
+        count = int((run_record or {}).get('points_to_confirm') or 0)
+    except (TypeError, ValueError):
+        count = 0
+    if count <= 0:
+        return ''
+    answers = 'the answer' if count == 1 else f'{count} answers'
+    return f'Delivered with points to confirm: the final check could not confirm everything in {answers}.'
+
+
 def _build_workflow_alert_content(workflow, run_record, execution_result, priority, decision=None):
     execution_result = execution_result if isinstance(execution_result, dict) else {}
     decision = decision if isinstance(decision, dict) else {}
@@ -6044,6 +6056,11 @@ def _build_workflow_alert_content(workflow, run_record, execution_result, priori
             trigger_source,
         )
         notification_title = f'{severity_label.capitalize()} priority workflow alert: {alert_title}'
+        confirm_line = _points_to_confirm_line(run_record)
+        if confirm_line:
+            # The run completed, and its answer is delivered with what its check could not confirm.
+            notification_title = f'{notification_title} (points to confirm)'
+            alert_detail = f'{confirm_line}\n\n{alert_detail}' if alert_detail else confirm_line
     else:
         failure_text = error_text or response_preview or reply_text or (
             f'{workflow_name} failed from the {trigger_source} trigger.'
@@ -12358,6 +12375,7 @@ def _merge_workflow_task_execution_results(task_results):
         for item in task_results
     ]
     merged_result['task_error_count'] = sum(1 for item in task_results if item.get('status') in {'failed', 'invalid', 'incomplete'})
+    merged_result['points_to_confirm'] = run_points_to_confirm(task_results)
     merged_result['workflow_outcome'] = workflow_run_outcome(task_results)
     merged_result['analysis_origin_results'] = [
         dict((item.get('result') or {})['workflow_result'])
@@ -14255,6 +14273,8 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 **({'partial_causes': list(execution_result['partial_causes'])}
                    if outcome['status'] == 'completed_partial' and execution_result.get('partial_causes') else {}),
                 'task_error_count': int(execution_result.get('task_error_count') or 0),
+                # Answers delivered with points to confirm (from 1.0.306); the status is unchanged.
+                'points_to_confirm': int(execution_result.get('points_to_confirm') or 0),
                 'url_access': execution_result.get('url_access') or {},
                 'source_review': execution_result.get('source_review') or {},
                 'file_sync': file_sync_result or {},

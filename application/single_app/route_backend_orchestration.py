@@ -5620,6 +5620,8 @@ def register_route_backend_orchestration(bp):
                         ),
                         # Ranks a workflow the request names first when a plan may start one.
                         request_text=f'{message}\n{effective_request}',
+                        # The links a proposed task that reads linked pages may name (from 1.0.306).
+                        user_urls=allowed_user_urls,
                         # The workspaces a hand-off's workspace query may search, each rechecked
                         # on the server; only read when hand-offs are open to the user.
                         scope_seeds={

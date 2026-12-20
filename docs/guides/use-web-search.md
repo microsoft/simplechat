@@ -103,6 +103,7 @@ If the search could not run, the assistant says so explicitly. It is instructed 
 | **Web** is missing from the composer | Web search is disabled, or consent was never accepted | Ask an admin to review `enable_web_search` and the consent step. |
 | The assistant says web search is unavailable | The selected provider is incomplete, unconsented, or unavailable in this interface/cloud | Ask an admin to finish its connection and use the provider-aware test button. |
 | The assistant says the search failed | The selected provider rejected or could not complete the request | Retry. If it persists, ask an admin to check its connection, credentials, and service access. |
+| The assistant says the service would not run the request | The provider stopped this search, for example with its content filter. From **1.0.306** the same search isn't sent again | Reword the request, or search for something narrower. |
 | The answer ignores current information | **Web** was off when the message was sent | Turn **Web** on and resend. It applies per message. |
 | **Web** turns off in **Image** mode | Image generation disables source controls | Turn off **Image** first. |
 | The notice stopped appearing | You dismissed it earlier in this browser session | It returns in a new session. Web search is unaffected either way. |

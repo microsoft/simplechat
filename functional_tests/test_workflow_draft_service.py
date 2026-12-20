@@ -1314,3 +1314,22 @@ def test_workflows_without_an_orchestration_origin_are_unaffected(harness):
     assert saved["schedule"] == {"unit": "minutes", "value": 10} and "origin" not in saved
     dry = harness.call("dry_run_personal_workflow", OWNER_ID, every_ten_minutes, settings=harness.settings)
     assert dry["ok"] is True, dry["errors"]
+
+
+def test_a_model_task_that_reads_the_web_saves_with_that_capability_required(harness):
+    """Run 26, WF-09: a chat-made task that reads the web is saved to run through the chat runtime (1.0.306)."""
+    blueprint = copy.deepcopy(EMAIL_DIGEST)
+    blueprint["run_as"] = "none"
+    blueprint["tasks"] = [{
+        "title": "Check drone restriction updates", "runner": {"type": "model"}, "web_access": ["web_search"],
+        "instructions": "Find this weekday's updates to drone flight restrictions and list what changed.",
+    }]
+    result = harness.create(blueprint, {})
+    assert result["ok"] is True, result["errors"]
+    [task] = result["workflow"]["tasks"]
+    assert task["chat_execution"]["mode"] == "selected"
+    assert task["chat_execution"]["required_capabilities"] == ["web_search"]
+    assert result["workflow"].get("url_access_authorized") is not True, "Searching needs no URL Access grant."
+    blueprint["tasks"][0]["runner"] = {"type": "agent", "agent_ref": "mail_agent"}
+    refused = harness.dry_run(blueprint, EMAIL_HANDLES)
+    assert [error["code"] for error in refused["errors"]] == ["web_access_runner_invalid"]
