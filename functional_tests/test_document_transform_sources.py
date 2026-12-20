@@ -1,7 +1,7 @@
 # test_document_transform_sources.py
 """
 Functional tests for native Office reference intake and current-authority consumption.
-Version: 1.0.164
+Version: 1.0.305
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.321
 
@@ -394,17 +394,16 @@ def test_blank_screened_template_can_release_native_bytes_with_zero_search_chunk
         generate_embedding=lambda *args: pytest.fail("Empty template cannot be indexed."),
         _build_archived_scope_value=lambda scope: scope,
     )
-    monkeypatch.setattr(publication, "_document_helpers", lambda: helpers)
-    monkeypatch.setattr(publication, "_project_blob", lambda *args: {"file_name": document["file_name"]})
-    monkeypatch.setattr(publication, "_remove_previous_raw_projection", lambda *args: calls.append("release"))
+    monkeypatch.setattr(publication, "_project_blob", lambda *args, **kwargs: {"file_name": document["file_name"]})
+    monkeypatch.setattr(publication, "_remove_previous_raw_projection", lambda *args, **kwargs: calls.append("release"))
     storage = SimpleNamespace(read_bytes=lambda *args: content)
     with publication_context(publication.subject_from_document(document), "scan-1"):
         if failure:
             with pytest.raises(publication.ScreeningValidationError):
-                publication.publish_document(document, units, scan, "user-1", storage=storage)
+                publication.publish_document(document, units, scan, "user-1", storage=storage, document_helpers=helpers)
             assert not calls
             return
-        result = publication.publish_document(document, units, scan, "user-1", storage=storage)
+        result = publication.publish_document(document, units, scan, "user-1", storage=storage, document_helpers=helpers)
     assert result["num_chunks"] == 0 and calls == ["clear", "release"]
 
 

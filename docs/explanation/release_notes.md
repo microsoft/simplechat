@@ -8,8 +8,26 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Seven Small Import Cycles Removed**
     *   Eight small pieces moved to new modules: the native compute callback, the group and public document publication views, the runtime usage recorder, the SimpleChat action endpoint, the chat memory blob client, the Microsoft 365 workflow access checks and the generated chat artifact address. Each closed a cycle between two modules that import each other.
-    *   Tabular analysis, document publication, action usage, plugin checks and Microsoft 365 workflows work as before. The import layering guard's allow-list goes from 34 to 27 links.
+    *   Tabular analysis, document publication, action usage, plugin checks and Microsoft 365 workflows work as before. The import layering guard's allow-list goes from 23 to 16 links.
     *   (Ref: `functions_native_tabular_compute_callback.py`, `functions_group_document_publication_view.py`, `functions_public_document_publication_view.py`, `runtime_usage_recording.py`, `functions_m365_workflow_access.py`, `import_layers.json`, `test_import_layering_small_links.py`, `IMPORT_LAYERING_SMALL_LINKS_FIX.md`)
+
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The image edit capability and the shared image size limits also have their own module, so the readiness check no longer imports the image editor. The import layering guard's allow-list goes from 33 to 23 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `functions_image_edit_capability.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
+
+### **(v1.0.305)**
+
+#### Bug Fixes
+
+*   **Screening Publication No Longer Imports the Document Module**
+    *   Publishing screened content reads the document module's storage, search and embedding helpers from the module that calls it, instead of importing `functions_documents`, which imports it.
+    *   Screened documents are published, re-read and indexed as before. The import layering guard's allow-list loses one link.
+    *   (Ref: `content_screening/publication.py`, `functions_documents.py`, `import_layers.json`, `test_screening_publication_layering.py`, `IMPORT_LAYERING_C_PUBLICATION_FIX.md`)
 
 ### **(v1.0.304)**
 

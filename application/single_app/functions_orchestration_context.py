@@ -433,7 +433,7 @@ def resolve_image_reference_candidates(seeds, user_id, conversation_id, candidat
     """
     seeds = deepcopy(seeds or {})
     if settings is not None:
-        from functions_orchestration_images import image_generation_readiness
+        from functions_orchestration_image_readiness import image_generation_readiness
 
         readiness = image_generation_readiness(settings)
         if readiness.get('status') != 'available' or not readiness.get('max_reference_images'):

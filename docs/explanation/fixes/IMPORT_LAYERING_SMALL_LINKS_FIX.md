@@ -104,7 +104,7 @@ logger only when it records.
 
 ## Validation
 
-- `test_import_layering.py`: 27 allow-listed links, none added.
+- `test_import_layering.py`: 16 allow-listed links, none added (23 on Development before it).
 - `test_import_layering_small_links.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - The golden fixtures are unchanged.
