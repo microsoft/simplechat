@@ -256,7 +256,7 @@ def test_format_then_publish_a_selected_existing_format_uses_zero_model_calls(se
 
     fixture.runner.update({
         "saved_analysis_format_request": saved.saved_analysis_format_request,
-        # The runner passes the operations uploader and deletion to the formatter (1.0.402).
+        # The runner passes the operations uploader and deletion to the formatter (1.0.308).
         "upload_generated_analysis_artifact_for_current_user": upload,
         "delete_generated_chat_artifact_for_current_user": lambda *args: pytest.fail(
             "A bound export must not be deleted.",

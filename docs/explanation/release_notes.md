@@ -2,15 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.402)**
+### **(v1.0.308)**
 
 #### Bug Fixes
 
 *   **Saved Analyze and Image Editing No Longer Import the Modules Above Them**
     *   Saved Analyze imported the workflow runner, workflow reporting and the chat operations. The chat operations imported the workflow runner. Image generation and image editing imported the chat operations, and image editing imported image generation and image instruction options.
     *   The workflow run item ids, the saved report checks, the alert signals, and the chat image upload moved to four small modules below their users. Saved Analyze export now takes its uploader and its cleanup as required arguments, and the workflow file exports take their uploader. Every caller passes the functions the modules used to import.
-    *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 23 to 17 links.
+    *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 18 to 12 links.
     *   (Ref: `functions_workflow_task_run_items.py`, `functions_saved_report_checks.py`, `functions_workflow_alert_signals.py`, `functions_chat_image_uploads.py`, `functions_saved_analysis.py`, `functions_workflow_artifacts.py`, `import_layers.json`, `test_saved_analysis_image_layering.py`, `IMPORT_LAYERING_SAVED_ANALYSIS_IMAGES_FIX.md`)
+### **(v1.0.307)**
+
+#### Bug Fixes
+
+*   **Orchestration Error Contracts Moved Below the Modules That Use Them**
+    *   The planner client and its base error, the checkpoint error, and the external directory and configuration errors now live in their own modules, below the model resolver, the output checks and the source review that use them.
+    *   Plans are made, checked and run as before. The import layering guard's allow-list goes from 23 to 18 links.
+    *   (Ref: `functions_orchestration_planner_client.py`, `functions_orchestration_checkpoint_errors.py`, `functions_orchestration_external_identity_errors.py`, `functions_orchestration_external_configuration_contracts.py`, `import_layers.json`, `test_orchestration_error_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_ERRORS_FIX.md`)
+
 ### **(v1.0.306)**
 
 #### Bug Fixes

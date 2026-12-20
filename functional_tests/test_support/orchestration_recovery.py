@@ -179,8 +179,8 @@ class RecoveryFixture(unittest.TestCase):
             client.chat.completions.create = create
             return client
 
-        # Every model client the application builds comes from the planner's client class.
-        self.monkeypatch.setattr(self.harness.planner, 'AzureOpenAI', client_factory)
+        # Every model client the application builds comes from the planner client's class.
+        self.monkeypatch.setattr(self.harness.planner_client, 'AzureOpenAI', client_factory)
         self.harness.client = client_factory
         app = Flask(__name__)
         app.config.update(TESTING=True, SECRET_KEY='recovery-real-route-test')

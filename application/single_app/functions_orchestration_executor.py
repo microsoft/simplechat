@@ -145,8 +145,9 @@ from functions_orchestration_schema import (
     validate_plan,
 )
 from functions_orchestration_checkpoints import (
-    CheckpointError, restore_context, step_input_fingerprint,
+    restore_context, step_input_fingerprint,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_usage import (
     begin_step_observations, end_step_observations, step_context_fill,
 )

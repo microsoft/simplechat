@@ -1,8 +1,8 @@
 # functions_chat_image_uploads.py
 """Save chat image bytes to the conversation's blob folder.
 
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.308
+Implemented in: 1.0.308
 
 Moved from ``functions_simplechat_operations`` so image generation and image editing can store an
 image without importing the chat operations module. It reads the clients and the container name

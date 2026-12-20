@@ -134,7 +134,7 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
         "DOCUMENT_ACTION_TYPE_MERGE": "merge",
         "_get_workflow_file_sync_config": lambda workflow: (workflow or {}).get("file_sync") or {},
         "uuid": uuid,
-        # The runner imports the run item id from its own module (1.0.402).
+        # The runner imports the run item id from its own module (1.0.308).
         "_workflow_task_run_item_id": importlib.import_module(
             "functions_workflow_task_run_items"
         )._workflow_task_run_item_id,

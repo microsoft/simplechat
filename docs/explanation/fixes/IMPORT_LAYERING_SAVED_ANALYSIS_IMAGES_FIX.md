@@ -1,8 +1,8 @@
 # Import Layering: Saved Analyze and Images Fix
 
-**Version: 1.0.402**
+**Version: 1.0.308**
 
-Fixed in version: **1.0.402**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.308**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -104,7 +104,7 @@ workflow files are produced by the same code, in the same order and with the sam
   `functions_workflow_reporting.py`, `functions_simplechat_operations.py`, `functions_image_edit.py`,
   `functions_image_generation.py`, `functions_workflow_artifacts.py`, `route_backend_chats.py`,
   `route_frontend_chats.py` and `route_backend_workflows.py`.
-- `functional_tests/import_layers.json`: four new modules, six links removed (23 to 17).
+- `functional_tests/import_layers.json`: four new modules, six links removed (18 to 12).
 - `functional_tests/cosmos_response_boundaries.json`: two owners re-reviewed for the changes above,
   and module digests refreshed.
 - Existing tests:

@@ -2,8 +2,8 @@
 # test_saved_analysis_image_layering.py
 """
 Functional test for the saved Analyze and image import layering (part B, second group).
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.308
+Implemented in: 1.0.308
 
 This test ensures that saved Analyze, workflow reporting, the chat operations, the workflow artifact
 exports, image generation, image editing and image instruction options no longer import the modules

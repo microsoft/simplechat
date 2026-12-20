@@ -150,9 +150,11 @@ from 34 to 33 links.
 1.0.306 moved six orchestration step contracts (the source manifest resolver, the document transformation
 preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup
 and the workflow run outcomes) below the modules that use them, and the image edit capability below the image editor: the list went from 33 to 23 links.
-1.0.402 moved the workflow run item ids, the saved report checks, the alert signals and the chat image
+1.0.307 moved the planner client and its base error, the checkpoint error, and the external directory and
+configuration errors below the modules that use them: the list went from 23 to 18 links.
+1.0.308 moved the workflow run item ids, the saved report checks, the alert signals and the chat image
 upload below their users, and passed the saved Analyze uploaders and the workflow file uploader in as
-required arguments: the list went from 23 to 17 links.
+required arguments: the list went from 18 to 12 links.
 
 ## Usage Instructions
 

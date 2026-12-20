@@ -1,8 +1,8 @@
 # functions_workflow_alert_signals.py
 """Collect the alert signals an agent raises during a workflow run.
 
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.308
+Implemented in: 1.0.308
 
 Moved unchanged from ``functions_workflow_runner`` so the SimpleChat operations can record a signal
 without importing the workflow runner.

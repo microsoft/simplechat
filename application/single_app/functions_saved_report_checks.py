@@ -1,8 +1,8 @@
 # functions_saved_report_checks.py
 """Parse a saved-result report and check its record references and numbers.
 
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.308
+Implemented in: 1.0.308
 
 Moved unchanged from ``functions_saved_analysis`` so workflow reporting can check a report without
 importing saved Analyze.

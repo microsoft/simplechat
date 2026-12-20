@@ -47,7 +47,7 @@ def workflow_environment():
                 "capture_execution_identity": contexts.capture_execution_identity,
                 "_workflow_delegation_budget": ContextVar("actor_test_budget", default=None),
                 "_workflow_execution_identity": ContextVar("actor_test_identity", default=None),
-                # The runner imports the signal scope from its own module (1.0.402).
+                # The runner imports the signal scope from its own module (1.0.308).
                 "workflow_alert_signal_scope": importlib.import_module(
                     "functions_workflow_alert_signals"
                 ).workflow_alert_signal_scope,

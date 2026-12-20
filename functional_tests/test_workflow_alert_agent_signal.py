@@ -154,7 +154,7 @@ def test_plugin_function_is_registered_and_gated():
     assert 'if not is_workflow_alert_signal_scope_active():' in operations_content
     assert 'raise PermissionError(' in operations_content
     assert 'Workflow alerts can only be raised while a workflow run is executing.' in operations_content
-    # The signal scope is imported from below the runner, which imports this module (1.0.402).
+    # The signal scope is imported from below the runner, which imports this module (1.0.308).
     assert 'from functions_workflow_alert_signals import is_workflow_alert_signal_scope_active, record_workflow_alert_signal' in operations_content
     assert 'functions_workflow_runner' not in operations_content
 
@@ -172,7 +172,7 @@ def test_plugin_function_is_registered_and_gated():
         assert 'defaultEnabled: false' in stepper_content
         assert 'defaults[definition.key] = definition.defaultEnabled !== false;' in stepper_content
 
-    # The signal scope lives below the runner, which imports it (from 1.0.402).
+    # The signal scope lives below the runner, which imports it (from 1.0.308).
     signals_content = read_text("application/single_app/functions_workflow_alert_signals.py")
     assert "_workflow_alert_signal_context = ContextVar('workflow_alert_signals', default=None)" in signals_content
     assert 'def workflow_alert_signal_scope(workflow=None, run_id=None):' in signals_content
