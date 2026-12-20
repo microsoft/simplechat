@@ -5556,6 +5556,22 @@
         "functional_tests/test_orchestration_workflow_run_link_routes.py"
       ]
     },
+    "functional_tests/test_orchestration_workflow_run_reads_saved_analysis.py::_Points": {
+      "boundary": {
+        "sha256": "dd5fb96ecd65a78d778e726d8f4eaa716188bc6a674b418c9951f6b7ebf80a41",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "6f9e18cc155d7e242bb5d66a2f61452c5ba8b17b541b0f6536b75dc4f4233cd2"
+      },
+      "classification": "sdk-default",
+      "contract": "Test-local point-read double for the workflow and run documents of a scrubbed saved run: returns the pinned SDK's CosmosDict with response headers, as read_item does, and raises ResourceNotFoundError for any other id. Queries go through a plain list double.",
+      "tests": [
+        "functional_tests/test_orchestration_workflow_run_reads_saved_analysis.py"
+      ]
+    },
     "functional_tests/test_orchestration_workflow_run_wait_delivery.py::_Interleaved": {
       "boundary": {
         "sha256": "f6a8f88597c03c7ef95d385e7ca6507bdab90b4cf623fea1184011544af54178",
@@ -22992,10 +23008,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5a068a44e6825276c187e8a57fd41958c8d8b6a523b88f7d49892e5f2c5133c4"
+        "module_sha256": "a482bd069bae84b0f21e0055a55d87f66cc0fbfbf21d7d2d50edf0550c03252e"
       },
       "classification": "sdk-compatible",
-      "contract": "Enabled global-agent discovery materializes plain cross-partition query rows; nested catalog shape checks do not consume a point wrapper.",
+      "contract": "Enabled global-agent discovery materializes plain cross-partition query rows; nested catalog shape checks do not consume a point wrapper. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_workflow_context_owner_reads_plain_partitioned_query_rows"
@@ -23013,10 +23029,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5a068a44e6825276c187e8a57fd41958c8d8b6a523b88f7d49892e5f2c5133c4"
+        "module_sha256": "a482bd069bae84b0f21e0055a55d87f66cc0fbfbf21d7d2d50edf0550c03252e"
       },
       "classification": "sdk-compatible",
-      "contract": "Projected personal-agent query rows are plain dictionaries materialized into a list in the user partition; no point document reaches the planning catalog.",
+      "contract": "Projected personal-agent query rows are plain dictionaries materialized into a list in the user partition; no point document reaches the planning catalog. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_workflow_context_owner_reads_plain_partitioned_query_rows"
@@ -23034,10 +23050,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5a068a44e6825276c187e8a57fd41958c8d8b6a523b88f7d49892e5f2c5133c4"
+        "module_sha256": "a482bd069bae84b0f21e0055a55d87f66cc0fbfbf21d7d2d50edf0550c03252e"
       },
       "classification": "sdk-compatible",
-      "contract": "The explicit workflow-id selection returns a list of plain query rows from the user partition, or an empty list before storage for an empty selection. Review 1.0.97: only the docstring changed, which now names its second reader, existing_workflow_reports; the query, its partition and the rows it returns are unchanged, and that reader reads the same plain rows (it keeps those whose user_id matches and that are not being deleted).",
+      "contract": "The explicit workflow-id selection returns a list of plain query rows from the user partition, or an empty list before storage for an empty selection. Review 1.0.97: only the docstring changed, which now names its second reader, existing_workflow_reports; the query, its partition and the rows it returns are unchanged, and that reader reads the same plain rows (it keeps those whose user_id matches and that are not being deleted). Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_workflow_context_owner_reads_plain_partitioned_query_rows"
@@ -23055,10 +23071,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5a068a44e6825276c187e8a57fd41958c8d8b6a523b88f7d49892e5f2c5133c4"
+        "module_sha256": "a482bd069bae84b0f21e0055a55d87f66cc0fbfbf21d7d2d50edf0550c03252e"
       },
       "classification": "sdk-compatible",
-      "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary. Review 1.0.156: the query is now WORKFLOW_CATALOG_QUERY, written from WORKFLOW_CATALOG_COLUMNS, and adds two projected array columns (the reference inputs' document ids and the tasks' document actions, each an ARRAY subquery); it is still one TOP-bounded query in the user partition, its rows are still plain dictionaries materialized into a list, and the catalog keeps only the named columns of each row.",
+      "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary. Review 1.0.156: the query is now WORKFLOW_CATALOG_QUERY, written from WORKFLOW_CATALOG_COLUMNS, and adds two projected array columns (the reference inputs' document ids and the tasks' document actions, each an ARRAY subquery); it is still one TOP-bounded query in the user partition, its rows are still plain dictionaries materialized into a list, and the catalog keeps only the named columns of each row. Review 1.0.306: WORKFLOW_CATALOG_COLUMNS adds the projected scalar column origin.conversation_id, so the catalog can flag a workflow saved in this conversation; still one TOP-bounded query in the user partition with plain rows, and the function's own source is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_workflow_context_owner_reads_plain_partitioned_query_rows"
@@ -23141,10 +23157,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2f44c015e8e361542caf8245004901e6d41288883c65f409366def57214ea066"
+        "module_sha256": "e8edaea301ad5b5a587d9000e4f6a36f26cfe6592db046860c0d75572cdc8c1d"
       },
       "classification": "sdk-compatible",
-      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.209: the boundary's own AST is unchanged; the module dropped the per-plan count of saved workflow results (its import of WORKFLOW_RESULTS_MAX_PER_PLAN and the count check in prepare_workflow_results_arguments), which changed only the module fingerprint. Re-review at 1.0.295: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.209: the boundary's own AST is unchanged; the module dropped the per-plan count of saved workflow results (its import of WORKFLOW_RESULTS_MAX_PER_PLAN and the count check in prepare_workflow_results_arguments), which changed only the module fingerprint. Re-review at 1.0.295: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -23162,10 +23178,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2f44c015e8e361542caf8245004901e6d41288883c65f409366def57214ea066"
+        "module_sha256": "e8edaea301ad5b5a587d9000e4f6a36f26cfe6592db046860c0d75572cdc8c1d"
       },
       "classification": "sdk-compatible",
-      "contract": "_query_runs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.209: the boundary's own AST is unchanged; the module dropped the per-plan count of saved workflow results (its import of WORKFLOW_RESULTS_MAX_PER_PLAN and the count check in prepare_workflow_results_arguments), which changed only the module fingerprint. Re-review at 1.0.295: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_query_runs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.209: the boundary's own AST is unchanged; the module dropped the per-plan count of saved workflow results (its import of WORKFLOW_RESULTS_MAX_PER_PLAN and the count check in prepare_workflow_results_arguments), which changed only the module fingerprint. Re-review at 1.0.295: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -23204,10 +23220,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "49e0a297a27a249870b2dfd4087801505c003f21077e94b234f05998683e4e16"
+        "module_sha256": "51874ef847773aaf6e98db2fc40e3929a35ea113fe6b3ac2427a5974874d961a"
       },
       "classification": "sdk-compatible",
-      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -23232,10 +23248,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "49e0a297a27a249870b2dfd4087801505c003f21077e94b234f05998683e4e16"
+        "module_sha256": "51874ef847773aaf6e98db2fc40e3929a35ea113fe6b3ac2427a5974874d961a"
       },
       "classification": "sdk-compatible",
-      "contract": "_write_plan_wait: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_write_plan_wait: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -27455,10 +27471,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "57b4d7105f1acc6c730b875f19f223dceb8318a0428cae88bf0543e912769cfe"
+        "module_sha256": "74e061ecd40513eb9ecda5ada902b604eba5ad4486182ea95b095bdd61ef9fb7"
       },
       "classification": "response-unused",
-      "contract": "_discard_answer: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "_discard_answer: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27474,10 +27490,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "57b4d7105f1acc6c730b875f19f223dceb8318a0428cae88bf0543e912769cfe"
+        "module_sha256": "74e061ecd40513eb9ecda5ada902b604eba5ad4486182ea95b095bdd61ef9fb7"
       },
       "classification": "sdk-compatible",
-      "contract": "_latest_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_latest_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -27501,10 +27517,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "57b4d7105f1acc6c730b875f19f223dceb8318a0428cae88bf0543e912769cfe"
+        "module_sha256": "74e061ecd40513eb9ecda5ada902b604eba5ad4486182ea95b095bdd61ef9fb7"
       },
       "classification": "response-unused",
-      "contract": "run_workflow_result_follow_up: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Reviewed in 1.0.159: reply tracking now takes the user message body this owner just wrote whole or read instead of reading it again, and the history check and conversation summaries go through create_auxiliary_completion; no Cosmos read, query, batch or response handling changed.",
+      "contract": "run_workflow_result_follow_up: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Reviewed in 1.0.159: reply tracking now takes the user message body this owner just wrote whole or read instead of reading it again, and the history check and conversation summaries go through create_auxiliary_completion; no Cosmos read, query, batch or response handling changed. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27520,10 +27536,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7a6e48f0018ed4f2cc60380dfb7de1e75d688ebe0b2a80a05d39ab61bdb9df08"
+        "module_sha256": "471ca9627c88449a4ea1d6a77a0f3139e3d045be987c39e03a26c0959eaa6fec"
       },
       "classification": "sdk-compatible",
-      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -27541,10 +27557,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "7a6e48f0018ed4f2cc60380dfb7de1e75d688ebe0b2a80a05d39ab61bdb9df08"
+        "module_sha256": "471ca9627c88449a4ea1d6a77a0f3139e3d045be987c39e03a26c0959eaa6fec"
       },
       "classification": "sdk-compatible",
-      "contract": "_task_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_task_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Review 1.0.306: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -35987,8 +36003,8 @@
     "application/single_app/functions_m365_workflow_checkpoints.py::save_m365_task_checkpoint": "77a082ecb7a4a20c39698b3a440953e450ecfd402901f6ab6dc681055af05f0c",
     "application/single_app/functions_mcp_server_enterprise.py::check_inbound_mcp_tool_rate_limit": "8563316a6e6733e95dd8f4bf11585527afc2c3d3a79fd470869944223d4ef2c1",
     "application/single_app/functions_orchestration_workflow_proposal_decisions.py::read_proposal_workflow": "dc24eb2fb131298f13662dea1cca7f0d97a7aaaf312ff720b8e2b8e4c72358c0",
-    "application/single_app/functions_orchestration_workflow_results.py::_point_read": "13649f501251478aea066844ddd191b01902a1d51046f46e902824b1961ff8ac",
-    "application/single_app/functions_orchestration_workflow_results.py::_query_runs": "060c23e9b4e6e959cb090c476c519a0cd55afe37280ae203f31f5125f129f83f",
+    "application/single_app/functions_orchestration_workflow_results.py::_point_read": "3fd472b81bfa444be1249a3275de5212754a1df6a729d7bb2827d8c77ebcffc5",
+    "application/single_app/functions_orchestration_workflow_results.py::_query_runs": "0e28786c3e18005a890bf9ff7aedc928d49e6bf20db374ea5eea26e96958e803",
     "application/single_app/functions_orchestration_workflow_run_links.py::_point_read": "ab687174987fb3e0d6ea425a40e37b15716f060af84ed16fc410c7adf6d8e2f1",
     "application/single_app/functions_personal_actions.py::_ensure_personal_secret_name_available": "24bbe51623f00cfdde6fc1765215ea34cde242701e0b42140c96f1f361d9478f",
     "application/single_app/functions_personal_actions.py::_find_personal_action_record": "5bab4467bdd6fab9a4f56bfb4a77dd94147ad546357a47eed0d427865f7f8668",
@@ -36047,9 +36063,9 @@
     "application/single_app/functions_workflow_definition_store.py::create_workflow_definition_record_if_absent": "52d7e92b83453a9caf96bbb108673810fd48caa03ab729dd1ad1fff085cd1339",
     "application/single_app/functions_workflow_definition_store.py::save_workflow_definition_record": "78c26fbe4d26cdfa86bad30dcc59829d8d883a52749179906824d129451e9fa4",
     "application/single_app/functions_workflow_definition_store.py::update_workflow_runtime_record": "f41b5161ec9f6f56e4990f3cc55d457d966ee9f2d08a8deae6dd88013acc2e57",
-    "application/single_app/functions_workflow_result_followup.py::_latest_thread_id": "f8606e560543e1362ccd88e703a97f2afcfc7b0869072a0d8d61212ebd812431",
-    "application/single_app/functions_workflow_result_reader.py::_point_read": "1b4495f63a8369847115136196495519c2a7da1e726ea738feae9f94dfd3badb",
-    "application/single_app/functions_workflow_result_reader.py::_task_rows": "2da0006c71a06a190c8d834b210020db594b47db70c535bf711c0373909381ee",
+    "application/single_app/functions_workflow_result_followup.py::_latest_thread_id": "83b60d5364cc97d8af0f76687bac466f5581723bbf3661981dd4b01af55cda13",
+    "application/single_app/functions_workflow_result_reader.py::_point_read": "7e435b548e8c8bf5a29c5d7f014126560c1f438f5d90e3e4f2ad21259cc75412",
+    "application/single_app/functions_workflow_result_reader.py::_task_rows": "a6cef6b202835c8d42cced4d1230f8ab87b401a386ad9a3a44802ac4bd86c9a1",
     "application/single_app/route_backend_content_screening.py::register_route_backend_content_screening.content_screening_update_configuration": "81a8a5f600582595b31feadaac20cb52073b7a37b1aaa66af9d645c2c18809b1",
     "application/single_app/route_backend_feedback.py::_apply_feedback_review_update": "be27c3440ca0f7d4a4e538af699806f1a123f84dae9f0095b4d84847439fbf8e",
     "application/single_app/route_backend_feedback.py::_archive_feedback": "080e0bb3b9530bd38f3d3ff9a8c340a20b13a90500802110c0d6f2ae5e8adf6d",

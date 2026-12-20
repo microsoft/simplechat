@@ -438,6 +438,8 @@ def test_completed_run_reads_notes_context_and_uses_budget_without_evidence(resu
     assert calls["reader"] == [(USER_ID, WORKFLOW_ID, RUN_ID, {
         "include_excerpts": True,
         "excerpt_budget_bytes": results.WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES,
+        # A plan excerpts tasks that saved an analysis (1.0.306).
+        "analysis_as_excerpts": True,
     })]
     assert results.WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES == 24 * 1024
     assert persisted["sources"] == [] and persisted["origin"] == "generated"

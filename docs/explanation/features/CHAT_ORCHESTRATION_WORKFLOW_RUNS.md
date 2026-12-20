@@ -179,8 +179,19 @@ for runs first:
    boundaries, after NFKC normalization, casefolding and collapsing whitespace.
    Names shorter than three characters never match, so "Go" doesn't match every
    "go".
-2. Then workflows with durable execution on.
-3. Within each group, the newest first.
+2. Then workflows a proposal in this conversation saved (from 1.0.306).
+3. Then workflows with durable execution on.
+4. Within each group, the newest first.
+
+From 1.0.306 a catalog entry also has `"saved_in_this_conversation": true`
+when a proposal in this conversation saved the workflow. The catalog query
+reads `origin.conversation_id` for it; the planner sees only the flag, never
+the id, and an entry without it is unchanged. When any entry has the flag, the
+planner is told that "run it", "the workflow" or "that workflow" names the one
+entry saved here, and that what the user adds about the run is said in the
+answer rather than replacing the run with steps of its own. Before 1.0.306,
+"Run it now. I know there's no earlier week yet." right after saving was
+planned as an agent call, and the saved workflow never ran (run 26, WF-07).
 
 When the catalog block must be trimmed to its 12,000-character budget, workflows
 go first but at least five stay, and the lowest-ranked ones are dropped first.
@@ -368,6 +379,34 @@ covers starting a saved workflow. An attempt counts as signed in when it was
 prepared on the user's signed-in request, the same condition the external
 session reader uses for web and agent access. A continuation has no session
 roles, so the role check never runs against an empty role list.
+
+### What the answer is told
+
+From 1.0.306 the plan runs its `workflow_run` steps right after its workflow
+proposals and before every other step, and each `compose` step is given
+`started_workflows`, one entry per run step that ended
+(`workflow_run_answer_fact`):
+
+| Field | Value |
+| --- | --- |
+| `workflow` | The saved name. |
+| `saved`, `enabled`, `schedule` | From the turn's catalog: the workflow exists, whether it's on, and its schedule. |
+| `started` | Whether this request started the run, or found it already started. |
+| `result` | `in_this_answer`, `posted_to_this_chat`, `posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`, `run_failed`, `run_cancelled` or `none`. |
+| `not_started` | When it didn't start, the application-owned reason. |
+
+No id or handle is included. The answer states the workflow's status only from
+there and never says a listed workflow is only proposed or not yet created, or
+that a result posted to the chat is missing. The answer's claim check reads
+the same facts as a source. Before 1.0.306 an answer that couldn't read the
+run was told nothing of it, and wrote from the conversation that the workflow
+"remains proposed" or that its status was "not established" (run 26, WF-02 and
+WF-05).
+
+The planner is told the same rule from the other side: a plan that starts a
+saved workflow never also does that workflow's own work. When the run can't be
+read in this plan, the answer says it started and where its result appears,
+and the result reaches the chat when the run finishes.
 
 ### The answer's note
 

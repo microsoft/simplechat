@@ -1678,6 +1678,75 @@ def _wait_line(sidecar, *, composed):
     return _step_line(sidecar), 1, 1 if sidecar.get('chat_delivery') is True else 0
 
 
+# What an answer step is told about each saved workflow its plan started (run 26). The value of
+# ``result`` says where the run's result is, so the answer neither invents it nor says it is
+# missing. Application-owned codes only.
+WORKFLOW_RUN_RESULT_IN_THIS_ANSWER = 'in_this_answer'
+WORKFLOW_RUN_RESULT_POSTED = 'posted_to_this_chat'
+WORKFLOW_RUN_RESULT_POSTED_LATER = 'posted_to_this_chat_when_it_finishes'
+WORKFLOW_RUN_RESULT_RUN_PAGE = 'on_its_run_page_in_workflows'
+WORKFLOW_RUN_RESULT_RUN_FAILED = 'run_failed'
+WORKFLOW_RUN_RESULT_RUN_CANCELLED = 'run_cancelled'
+WORKFLOW_RUN_RESULT_NONE = 'none'
+
+
+def _fact_result(sidecar):
+    """Where a started run's result is, from the step's sidecar alone."""
+    wait = sidecar.get('wait') if isinstance(sidecar.get('wait'), dict) else None
+    outcome = wait.get('outcome') if wait else None
+    if outcome == WAIT_OUTCOME_CONSUMED:
+        if wait.get('run_status') in _CANCELLED_RUN_STATES:
+            return WORKFLOW_RUN_RESULT_RUN_CANCELLED
+        if wait.get('run_status') in FAILED_RUN_STATES:
+            return WORKFLOW_RUN_RESULT_RUN_FAILED
+        return WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+    if outcome == WAIT_OUTCOME_POSTED:
+        return WORKFLOW_RUN_RESULT_POSTED
+    if outcome in (WAIT_OUTCOME_TIMEOUT, WAIT_OUTCOME_ENDED):
+        return WORKFLOW_RUN_RESULT_POSTED_LATER if wait.get('posts_to_chat') is True else WORKFLOW_RUN_RESULT_RUN_PAGE
+    return WORKFLOW_RUN_RESULT_POSTED_LATER if sidecar.get('chat_delivery') is True else WORKFLOW_RUN_RESULT_RUN_PAGE
+
+
+def workflow_run_answer_fact(step, status, result, workflow_planning=None):
+    """What the plan's answer is told about one workflow_run step once it ended, or None (run 26).
+
+    ``{'workflow', 'saved', 'enabled', 'schedule', 'started', 'result'}`` plus ``not_started``
+    (application-owned text) when the workflow was not started. ``saved``, ``enabled`` and
+    ``schedule`` come from the turn's workflows catalog, the rest from the step's sidecar. No id
+    or handle. Before run 26 an answer that could not read the run was told nothing of it, and
+    stated from the conversation that the workflow had not been created or that its status was
+    not established.
+    """
+    if not isinstance(step, dict) or step.get('capability_id') != CAPABILITY_WORKFLOW_RUN:
+        return None
+    handle = (step.get('arguments') or {}).get('workflow')
+    entry = workflow_run_catalog_entry(workflow_planning, handle) if isinstance(handle, str) else None
+    sidecar = result.get('workflow_run') if isinstance(result, dict) else None
+    sidecar = sidecar if isinstance(sidecar, dict) else {}
+    name = clean_catalog_text(sidecar.get('name') or (entry or {}).get('name'), NAME_MAX_LENGTH)
+    fact = {'workflow': name or _DEFAULT_WORKFLOW_NAME}
+    if isinstance(entry, dict):
+        fact.update({
+            'saved': True,
+            'enabled': entry.get('enabled') is True,
+            'schedule': clean_catalog_text(entry.get('trigger_summary'), NAME_MAX_LENGTH) or None,
+        })
+    run_status = sidecar.get('status')
+    if status == STEP_STATUS_COMPLETED and run_status in WORKFLOW_RUN_STARTED_STATUSES:
+        fact.update({'started': True, 'result': _fact_result(sidecar)})
+    elif status == STEP_STATUS_COMPLETED and run_status in WORKFLOW_RUN_STATUSES:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': workflow_run_reason_text(sidecar.get('reason')),
+        })
+    else:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': 'The step that starts it did not finish.',
+        })
+    return fact
+
+
 def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
     """What the reply says about the saved workflows a plan started, or ''. Never raises.
 
@@ -1787,6 +1856,7 @@ __all__ = [
     'started_workflow_run_id',
     'workflow_run_failure_message',
     'workflow_run_link',
+    'workflow_run_answer_fact',
     'workflow_run_note',
     'workflow_run_reason_text',
     'workflow_run_repair_text',

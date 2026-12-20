@@ -1748,14 +1748,19 @@ def _reject_workflow_proposal_consumers(steps, final_response):
 
 
 def _workflow_proposals_first(steps):
-    """Run each workflow proposal before every other step, keeping the rest in their order.
+    """Run each workflow proposal, then each workflow start, before every other step, keeping the rest in order.
 
     The answer that reports a proposal is given what its card will show, so the proposal must
     end before that answer starts (from 1.0.10). A proposal reads nothing and nothing reads it
     (``_reject_workflow_proposal_consumers``), so moving it keeps every declared edge.
     """
     proposals = [step for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE]
-    return proposals + [step for step in steps if step['capability_id'] != CAPABILITY_WORKFLOW_PROPOSE]
+    # Starting a saved workflow comes next (run 26): every answer step is told what became of each
+    # run (``workflow_run_answer_fact``), so the run steps end before any answer starts. A
+    # workflow_run step depends on nothing, so moving it keeps every declared edge.
+    runs = [step for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_RUN]
+    first = {CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RUN}
+    return proposals + runs + [step for step in steps if step['capability_id'] not in first]
 
 
 def _reject_workflow_run_consumers(steps, final_response, waits=None):

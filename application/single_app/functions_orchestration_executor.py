@@ -761,6 +761,9 @@ class RunContext:
         # What became of each workflow proposal, by its step id, once that step ended
         # (``workflow_proposal_outcome``). The answer that reports a proposal is given it.
         self.workflow_proposal_outcomes = {}
+        # What became of each workflow_run step, by its step id (``workflow_run_answer_fact``).
+        # Every answer step of the plan is given them (run 26).
+        self.workflow_run_outcomes = {}
         self.step_token_usage = {}
 
         # Documents any step produced evidence for, in first-seen order.
@@ -2052,6 +2055,7 @@ def _execute_dependency_plan(
     # Steps that ran an action whose functions only read, added by the action adapter.
     context.read_only_action_steps = set()
     context.workflow_proposal_outcomes = {}
+    context.workflow_run_outcomes = {}
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -2412,6 +2416,15 @@ def _execute_dependency_plan(
 
             context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
+        if step['capability_id'] == CAPABILITY_WORKFLOW_RUN and status != STEP_STATUS_WAITING:
+            # Run steps run before every answer step, so each answer is told what became of them.
+            from functions_orchestration_workflow_runs import workflow_run_answer_fact
+
+            fact = workflow_run_answer_fact(
+                step, status, result, getattr(context, 'workflow_planning', None),
+            )
+            if fact is not None:
+                context.workflow_run_outcomes[step_id] = fact
         result = _restore_workflow_results(step, context, status, result, user_id=user_id)
         result = _restore_workflow_handoff(step, context, status, result, settings=settings, user_id=user_id)
         context.step_budget_paused = None
