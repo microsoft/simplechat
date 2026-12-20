@@ -218,7 +218,7 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
 # reply, or the action results the agent named by calling GeneratedFile.use_action_result (one
 # result before 1.0.261, one or more since).
 # The server no longer picks action rows itself or reads the request's wording to decide whether
-# action rows may stand in for the reply. From 1.0.306 the agent may name a result of an earlier
+# action rows may stand in for the reply. From 1.0.307 the agent may name a result of an earlier
 # turn of the conversation by how many turns back it is; the server never picks one.
 NAMED_ACTION_RESULT_PLUGIN_NAME = 'GeneratedFile'
 NAMED_ACTION_RESULT_FUNCTION_NAME = 'use_action_result'
@@ -239,7 +239,7 @@ NAMED_ACTION_RESULT_MAX_EARLIER_TURNS = 3
 NAMED_ACTION_RESULT_MAX_EARLIER_CALLS = 60
 NAMED_ACTION_RESULT_EARLIER_TURN_FIELD = 'earlier_turn'
 # Records a turn keeps that are context, not action results: the turn's memory and the
-# conversation context snapshot. They are never nameable (from 1.0.306).
+# conversation context snapshot. They are never nameable (from 1.0.307).
 NAMED_ACTION_RESULT_CONTEXT_PLUGINS = {'fact_memory'}
 NAMED_ACTION_RESULT_CONTEXT_FUNCTIONS = {'conversation_context'}
 
@@ -879,7 +879,7 @@ def resolve_named_action_results(
       rows, for calls whose rows do not say which call they came from;
     - ``rows_where`` (optional): ``{column, values}``; only the rows whose cell in that column
       equals one of the values are kept;
-    - ``turn`` (optional, from 1.0.306): 0 for this turn, or how many turns back an earlier
+    - ``turn`` (optional, from 1.0.307): 0 for this turn, or how many turns back an earlier
       turn's result is. Earlier turns' calls are in ``function_results`` with their turn on the
       record (``earlier_turn_action_results``).
 
@@ -948,7 +948,7 @@ def _is_context_record(citation):
 def _nameable_calls(function_results):
     """The calls whose rows a file may hold: successful action calls, not selections or context.
 
-    Before 1.0.306 a turn's memory and context records were nameable because they hold lists;
+    Before 1.0.307 a turn's memory and context records were nameable because they hold lists;
     naming one would have written memory records to a file.
     """
     return [

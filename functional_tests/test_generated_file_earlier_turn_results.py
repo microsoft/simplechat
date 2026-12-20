@@ -2,8 +2,8 @@
 # test_generated_file_earlier_turn_results.py
 """
 Functional test for naming an earlier turn's action results as a file's rows.
-Version: 1.0.306
-Implemented in: 1.0.306
+Version: 1.0.307
+Implemented in: 1.0.307
 
 In run 26 (NASA-02 turn 3) the request "put the exceptions in a CSV" followed a first turn whose
 agent had read the battery telemetry (three parameter histories, the alarms, the events) and a
@@ -103,7 +103,7 @@ def selection(resolved):
 
 
 def test_version():
-    assert_app_version_at_least('1.0.306')
+    assert_app_version_at_least('1.0.307')
 
 
 def test_earlier_results_are_marked_with_their_turn_and_context_is_left_out():
@@ -132,7 +132,7 @@ def test_what_can_be_named_lists_every_turn():
     assert [(item['turn'], item['function_name'], item['call_count'], item['row_count']) for item in nameable] == [
         (0, 'filter_rows', 1, 1),
         (1, 'query_tabular_data', 1, 3),
-        # An empty filter result is read as one row of its own fields, as before 1.0.306.
+        # An empty filter result is read as one row of its own fields, as before 1.0.307.
         (2, 'filter_rows', 1, 1),
         (2, 'list_parameter_history', 3, 36),
         (2, 'list_events', 1, 6),
@@ -235,7 +235,7 @@ def test_the_route_hands_the_earlier_results_to_the_agent_and_the_file_step():
 
 def test_the_turn_context_lists_what_can_be_named_when_a_file_is_owed():
     owed = {'format': 'csv', 'nameable_results': exports.describe_nameable_results([*THIS_TURN, *EARLIER])}
-    snapshot = build_conversation_context_snapshot({'chat_context': {}}, application_version='1.0.306', owed_file=owed)
+    snapshot = build_conversation_context_snapshot({'chat_context': {}}, application_version='1.0.307', owed_file=owed)
     listed = [(item['turn'], item['function_name']) for item in snapshot['owed_file']['nameable_results']]
     assert listed == [
         (0, 'filter_rows'), (1, 'query_tabular_data'), (2, 'filter_rows'), (2, 'list_parameter_history'),
@@ -247,7 +247,7 @@ def test_the_turn_context_lists_what_can_be_named_when_a_file_is_owed():
         for index in range(40)
     ]}
     metadata = {f'field_{index}': 'x' * 1900 for index in range(80)}
-    small = build_conversation_context_snapshot(metadata, application_version='1.0.306', owed_file=crowded)
+    small = build_conversation_context_snapshot(metadata, application_version='1.0.307', owed_file=crowded)
     assert small['owed_file']['format'] == 'csv' and small['owed_file']['nameable_result_count'] == 40
     assert len(small['owed_file']['nameable_results']) == 20
     assert len(serialize_conversation_context_snapshot(small)) <= CONVERSATION_CONTEXT_MAX_JSON_CHARS

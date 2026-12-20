@@ -1,6 +1,6 @@
 # Agent Mode Scheduling Facts and Follow-Up File Rows Fix
 
-**Version:** 1.0.306
+**Version:** 1.0.307
 
 ## Issue
 

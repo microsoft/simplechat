@@ -3855,7 +3855,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     reply after the answer said no CSV was made.
 
     ``earlier_turn_results`` are the earlier turns' action results the first part of the turn
-    kept with the question (from 1.0.306); a file may be built from one the agent named.
+    kept with the question (from 1.0.307); a file may be built from one the agent named.
 
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
     ``agent_reply_outcome``) and nothing else; the caller saves the message.
@@ -17283,7 +17283,7 @@ def register_route_backend_chats(bp):
                     model_endpoint_id=gpt_endpoint_id,
                     selected_agent=selected_agent,
                     history_debug_info=history_debug_info,
-                    # What the agent may name for the file this reply owes (from 1.0.306).
+                    # What the agent may name for the file this reply owes (from 1.0.307).
                     owed_file=(
                         {
                             'format': requested_streamed_file_format,
@@ -17563,7 +17563,7 @@ def register_route_backend_chats(bp):
                             ),
                             owed_file_format=requested_streamed_file_format or None,
                             # The earlier turns' action results the agent may name for that file
-                            # (from 1.0.306; run 26, NASA-02 turn 3).
+                            # (from 1.0.307; run 26, NASA-02 turn 3).
                             earlier_turn_results=earlier_turn_results,
                             knowledge_result_count=len(search_results or []),
                             # The turn's request, for the agent's own document search when the
@@ -21427,7 +21427,7 @@ def build_conversation_history_segments(
     all_messages = checked_history_messages(all_messages, for_model=True)
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
-    # Each earlier reply's action results in the history window, hydrated (from 1.0.306).
+    # Each earlier reply's action results in the history window, hydrated (from 1.0.307).
     earlier_action_results = []
     summary_of_older = ""
     summary_usage = None

@@ -131,7 +131,7 @@ flowchart TD
 
 ### When proposals are offered
 
-A turn that cannot propose still knows where scheduled work lives. From 1.0.306
+A turn that cannot propose still knows where scheduled work lives. From 1.0.307
 every chat turn's conversation context carries `scheduled_work`: that the reply
 runs once, whether this user can make saved workflows on **Workspace >
 Workflows**, and whether a proposal from chat is available, each with a closed

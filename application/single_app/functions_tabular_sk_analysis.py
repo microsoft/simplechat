@@ -50,7 +50,7 @@ def bounded_earlier_turns(earlier_turns):
     """The conversation's earlier user and assistant messages the table step reads, bounded.
 
     A follow-up such as "put the exceptions in a CSV" names nothing the table can be filtered by
-    on its own. Before 1.0.306 the table step was asked the bare current message with no
+    on its own. Before 1.0.307 the table step was asked the bare current message with no
     conversation (run 26, NASA-02 turn 3) and returned the one unusual row of the only table it
     held, which was not what "the exceptions" referred to.
     """

@@ -230,7 +230,7 @@ def _fit_context_payload(payload, original_metadata):
 
 
 # What the context says of each result that can be named for an owed file: few enough results
-# and columns that it fits whole beside the smallest context (from 1.0.306).
+# and columns that it fits whole beside the smallest context (from 1.0.307).
 OWED_FILE_MAX_RESULTS = 20
 OWED_FILE_MAX_COLUMNS = 12
 OWED_FILE_MAX_NAME_CHARS = 40

@@ -2,8 +2,8 @@
 # test_conversation_context_scheduled_work.py
 """
 Functional test for scheduled-work facts in a chat turn's context.
-Version: 1.0.306
-Implemented in: 1.0.306
+Version: 1.0.307
+Implemented in: 1.0.307
 
 This test ensures that every chat turn's conversation context states that the reply runs once,
 now, and whether and where this user can set up work that runs later, repeats or alerts (a saved
@@ -69,7 +69,7 @@ def _facts(settings, roles=()):
 
 
 def test_version():
-    assert_app_version_at_least('1.0.306')
+    assert_app_version_at_least('1.0.307')
 
 
 def test_this_reply_runs_once_now():
@@ -132,20 +132,20 @@ def _wf03_metadata():
 def test_snapshot_carries_the_facts_for_an_agent_turn():
     facts = _facts(ALL_ON)
     snapshot = build_conversation_context_snapshot(
-        _wf03_metadata(), application_version='1.0.306', agent_name='Exercise-Reviewer',
+        _wf03_metadata(), application_version='1.0.307', agent_name='Exercise-Reviewer',
         scheduled_work=facts,
     )
     assert snapshot['scheduled_work'] == facts
     serialized = json.loads(serialize_conversation_context_snapshot(snapshot))
     assert serialized['scheduled_work']['propose_from_chat']['needs'] == 'Orchestrate'
-    without = build_conversation_context_snapshot(_wf03_metadata(), application_version='1.0.306')
+    without = build_conversation_context_snapshot(_wf03_metadata(), application_version='1.0.307')
     assert 'scheduled_work' not in without
 
 
 def test_facts_survive_the_smallest_context():
     facts = _facts(ALL_ON)
     metadata = {f'field_{index}': 'x' * 1900 for index in range(80)}
-    snapshot = build_conversation_context_snapshot(metadata, application_version='1.0.306', scheduled_work=facts)
+    snapshot = build_conversation_context_snapshot(metadata, application_version='1.0.307', scheduled_work=facts)
     assert snapshot.get('truncated') is True
     assert snapshot['scheduled_work'] == facts
     assert len(serialize_conversation_context_snapshot(snapshot)) <= CONVERSATION_CONTEXT_MAX_JSON_CHARS

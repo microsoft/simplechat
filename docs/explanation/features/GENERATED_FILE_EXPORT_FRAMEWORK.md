@@ -102,7 +102,7 @@ The response request selects the format through natural language such as `create
 
 ### Function Result Source Contract
 
-The rows of a response file are the rows the reply names: the table in the reply, or action results that the agent named with `GeneratedFile.use_action_result`, from the current turn or, from 1.0.306, an earlier turn of the conversation. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
+The rows of a response file are the rows the reply names: the table in the reply, or action results that the agent named with `GeneratedFile.use_action_result`, from the current turn or, from 1.0.307, an earlier turn of the conversation. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
 
 The tool is given to the agent a chat turn was sent to when its reply owes a file. From 1.0.261 it takes a list of one to ten results:
 
@@ -139,7 +139,7 @@ The file then holds rows of both results:
 
 The tool states the rows kept, left out and dropped, and the arguments the calls differ by. A result it cannot resolve selects nothing and returns a closed code with the results that can be named, their row counts and columns.
 
-#### Earlier turns' results (1.0.306)
+#### Earlier turns' results (1.0.307)
 
 A result may also be one an earlier reply's actions returned. The entry gives `turn`: how many replies back it is (1 is the reply before this one). Without it, or with 0, the result is one of this turn's.
 

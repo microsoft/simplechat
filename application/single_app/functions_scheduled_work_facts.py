@@ -3,7 +3,7 @@
 
 A chat reply runs once, now. Work that runs later, repeats or sends an alert is a saved workflow,
 made on the Workflows page of the workspace or proposed from chat with Orchestrate on. Before
-1.0.306 a turn's context said none of this: in run 26 (WF-03) an agent asked to watch a battery
+1.0.307 a turn's context said none of this: in run 26 (WF-03) an agent asked to watch a battery
 every hour said, truthfully, that it could not schedule anything, and had no fact that would
 let it say where scheduling lives.
 
