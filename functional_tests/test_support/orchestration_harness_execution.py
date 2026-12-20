@@ -223,6 +223,7 @@ class HarnessEnvironment:
         self.config = importlib.import_module("config")
         self.artifacts = importlib.import_module("functions_orchestration_artifacts")
         self.planner = importlib.import_module("functions_orchestration_planner")
+        self.planner_client = importlib.import_module("functions_orchestration_planner_client")
         self.settings = documents_ready_settings({
             "enable_chat_orchestration": True,
             # Legacy scripted replies exercise composition without a verification model.
@@ -274,7 +275,7 @@ class HarnessEnvironment:
         monkeypatch.setitem(self.config.CLIENTS, "storage_account_office_docs_client", self.blobs)
         monkeypatch.setattr(self.bootstrap, "get_settings", lambda: deepcopy(self.settings))
         monkeypatch.setattr(self.bootstrap, "get_user_settings", lambda user_id: {"settings": {}})
-        monkeypatch.setattr(self.planner, "AzureOpenAI", self.client)
+        monkeypatch.setattr(self.planner_client, "AzureOpenAI", self.client)
         # V2 authorized model bindings use the endpoint owner rather than the legacy planner.
         monkeypatch.setattr(
             importlib.import_module("functions_model_endpoint_runtime"), "AzureOpenAI", self.client,
@@ -479,7 +480,7 @@ class HarnessEnvironment:
             guarded.setattr(continuation, "bind_orchestration_result_store", forbidden_execution)
             guarded.setattr(type(services.results.store), "bind_orchestration_execution", forbidden_execution)
             guarded.setattr(type(services), "export_catalog", forbidden_execution)
-            guarded.setattr(self.planner, "AzureOpenAI", forbidden_execution)
+            guarded.setattr(self.planner_client, "AzureOpenAI", forbidden_execution)
             guarded.setattr(callback, "build_native_tabular_compute_callback", forbidden_execution)
             guarded.setattr(native_results, "open_native_tabular_result", forbidden_execution)
             for name in ("render_attempt", "reconcile", "claim_due", "manual_retry"):

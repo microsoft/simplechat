@@ -154,7 +154,7 @@ generated artifact sources among the modules that call hooks and names each new 
 
 ## Validation
 
-- `test_import_layering.py`: 15 allow-listed links, none added (23 on Development before it).
+- `test_import_layering.py`: 10 allow-listed links, none added (18 on Development before it).
 - `test_import_layering_small_links.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - The golden fixtures are unchanged.

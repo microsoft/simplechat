@@ -1315,7 +1315,7 @@ def file_lifecycle(harness, monkeypatch):
 
     for name in ("prepare_harness_execution", "execute_plan", "resolve_orchestration_model", "load_orchestration_memory"):
         monkeypatch.setattr(harness.execution, name, forbidden)
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", forbidden)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", forbidden)
 
     def fresh_services(user_id, conversation_id, **kwargs):
         current = copy(services)

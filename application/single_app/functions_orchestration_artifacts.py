@@ -28,6 +28,13 @@ from functions_orchestration_artifact_binding import (
     is_orchestration_artifact_source,
     validate_orchestration_artifact_binding,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
+from functions_orchestration_external_configuration_contracts import (
+    ExternalConfigurationCancelledError, ExternalConfigurationServiceError,
+)
+from functions_orchestration_external_identity_errors import (
+    ExternalIdentityCancelledError, ExternalIdentityServiceError,
+)
 from functions_orchestration_output_store import (
     OrchestrationOutputStore,
     OutputConflictError,
@@ -76,31 +83,11 @@ def _external_authority_failure(error, *, include_configuration):
     current = error
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if any(
-            kind.__module__ == "functions_orchestration_external_identity"
-            for kind in type(current).__mro__
-        ):
-            # These types share a context-owning reader module. Resolve them only
-            # for an already-raised identity-family exception, never at bootstrap.
-            from functions_orchestration_external_identity import (
-                ExternalIdentityCancelledError,
-                ExternalIdentityServiceError,
-            )
-
-            if isinstance(current, ExternalIdentityCancelledError):
-                return current, "output_cancelled", False
-            if isinstance(current, ExternalIdentityServiceError):
-                return current, current.code, current.retryable is True
-        if include_configuration and any(
-            kind.__module__ == "functions_orchestration_external_configuration"
-            for kind in type(current).__mro__
-        ):
-            # Configuration metadata readers also depend on initialized owners.
-            from functions_orchestration_external_configuration import (
-                ExternalConfigurationCancelledError,
-                ExternalConfigurationServiceError,
-            )
-
+        if isinstance(current, ExternalIdentityCancelledError):
+            return current, "output_cancelled", False
+        if isinstance(current, ExternalIdentityServiceError):
+            return current, current.code, current.retryable is True
+        if include_configuration:
             if isinstance(current, ExternalConfigurationCancelledError):
                 return current, "output_cancelled", False
             if isinstance(current, ExternalConfigurationServiceError):
@@ -115,7 +102,7 @@ def external_identity_failure(error):
 
 
 def external_authority_failure(error):
-    """Preserve typed directory/configuration failures without eager owner imports."""
+    """Preserve typed directory and configuration failures, including wrapped causes."""
     return _external_authority_failure(error, include_configuration=True)
 
 
@@ -127,15 +114,9 @@ def output_storage_failure(error):
         seen.add(id(current))
         if isinstance(current, OutputStorageError):
             return current
-        checkpoint_error = False
-        if any(kind.__module__ == "functions_orchestration_checkpoints" for kind in type(current).__mro__):
-            # Checkpoint contracts load schema/registry owners; resolve the actual
-            # class only after a checkpoint-family error has already been raised.
-            from functions_orchestration_checkpoints import CheckpointError
-
-            checkpoint_error = isinstance(current, CheckpointError)
-            if checkpoint_error and current.code == "checkpoint_storage_unavailable":
-                return current
+        checkpoint_error = isinstance(current, CheckpointError)
+        if checkpoint_error and current.code == "checkpoint_storage_unavailable":
+            return current
         if not checkpoint_error and not isinstance(current, (PermissionError, OutputError, ResultContractError)):
             return None
         current = current.__cause__
