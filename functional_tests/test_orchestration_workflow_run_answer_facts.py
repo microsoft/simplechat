@@ -175,7 +175,8 @@ def test_only_compose_steps_are_given_the_facts(modules):
 
 def test_the_executor_records_a_fact_for_each_ended_run_step(modules):
     executor = importlib.import_module("functions_orchestration_executor")
-    source = open(executor.__file__, encoding="utf-8").read()
+    with open(executor.__file__, encoding="utf-8") as handle:
+        source = handle.read()
     _require("context.workflow_run_outcomes[step_id] = fact" in source,
              "The executor should record each run step's fact.")
     _require("context.workflow_run_outcomes = {}" in source, "Each execution should start with no facts.")
