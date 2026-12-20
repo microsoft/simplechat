@@ -430,7 +430,7 @@ def compute_workflow_run_waits(steps, final_response, workflow_planning):
     run, handle, capability_ids = found
     if not capability_ids <= {value for value in headless if isinstance(value, str)}:
         return {}
-    from functions_orchestration_schema import workflow_run_catalog_entry
+    from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 
     entry = workflow_run_catalog_entry(workflow_planning, handle)
     if not isinstance(entry, dict) or entry.get('waitable') is not True:

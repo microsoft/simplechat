@@ -134,11 +134,14 @@ def test_the_schema_reaches_the_run_module_only_to_check_a_run_step():
     # inside a function, when a plan has the step.
     assert reached(schema) == []
     assert reached(builder) == [("prepare_workflow_run_arguments", False)]
-    # One catalog lookup, in the schema, which the run module imports at load time.
-    assert "workflow_run_catalog_entry" in _functions(schema)
+    # One catalog lookup, in its own module below the schema (from 1.0.306), which the run
+    # module imports at load time.
+    catalog = _module("functions_orchestration_workflow_run_catalog")
+    assert "workflow_run_catalog_entry" in _functions(catalog)
+    assert "workflow_run_catalog_entry" not in _functions(schema)
     assert "workflow_run_catalog_entry" not in _functions(runs)
     assert any(
-        isinstance(node, ast.ImportFrom) and node.module == "functions_orchestration_schema"
+        isinstance(node, ast.ImportFrom) and node.module == "functions_orchestration_workflow_run_catalog"
         and "workflow_run_catalog_entry" in {alias.name for alias in node.names}
         for node in runs.body
     )
