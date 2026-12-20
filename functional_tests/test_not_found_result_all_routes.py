@@ -136,7 +136,7 @@ def _module(name, **values):
 
 # The citation serializer imports the whole application; what it does is not under test here.
 SERIALIZER = {"functions_message_artifacts": _module(
-    "functions_message_artifacts", make_json_serializable=lambda value: deepcopy(value),
+    "functions_message_artifacts", make_json_serializable=deepcopy,
     build_agent_citation_tool_label=lambda plugin, function, *args: f"{plugin}.{function}",
 )}
 
