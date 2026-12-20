@@ -9620,6 +9620,7 @@ def register_route_backend_chats(bp):
 
             history_grounded_search_used = False
             history_only_answerability = None
+            preflight_history_segments = None
             prior_grounded_document_refs = []
             prior_grounded_source_merge = None
             continuity_decision = None
@@ -11696,6 +11697,10 @@ def register_route_backend_chats(bp):
                     selection_mode=effective_mixed_source_selection_mode,
                     has_narrative_sources=bool(mixed_source_narrative_document_ids),
                     user_question=user_message,
+                    earlier_turns=_earlier_turns_for_table_step(
+                        preflight_history_segments, conversation_id=conversation_id,
+                        user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                    ),
                     user_id=user_id,
                     conversation_id=conversation_id,
                     gpt_model=gpt_model,
@@ -11844,6 +11849,10 @@ def register_route_backend_chats(bp):
                 if not tabular_generated_output:
                     tabular_analysis, streamed_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                         user_question=user_message,
+                        earlier_turns=_earlier_turns_for_table_step(
+                            preflight_history_segments, conversation_id=conversation_id,
+                            user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                        ),
                         tabular_filenames=workspace_tabular_files,
                         tabular_file_contexts=workspace_tabular_file_contexts,
                         user_id=user_id,
@@ -12245,6 +12254,7 @@ def register_route_backend_chats(bp):
                     if not chat_tabular_generated_output:
                         chat_tabular_analysis, streamed_chat_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                             user_question=user_message,
+                            earlier_turns=earlier_turns_from_history_segments(history_segments),
                             tabular_filenames=chat_tabular_files,
                             user_id=user_id,
                             conversation_id=conversation_id,
@@ -14560,6 +14570,7 @@ def register_route_backend_chats(bp):
                 original_hybrid_search_enabled = bool(hybrid_search_enabled)
                 history_grounded_search_used = False
                 history_only_answerability = None
+                preflight_history_segments = None
                 prior_grounded_document_refs = []
                 prior_grounded_source_merge = None
                 continuity_decision = None
@@ -16349,6 +16360,10 @@ def register_route_backend_chats(bp):
                         selection_mode=effective_mixed_source_selection_mode,
                         has_narrative_sources=bool(mixed_source_narrative_document_ids),
                         user_question=user_message,
+                        earlier_turns=_earlier_turns_for_table_step(
+                            preflight_history_segments, conversation_id=conversation_id,
+                            user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                        ),
                         user_id=user_id,
                         conversation_id=conversation_id,
                         gpt_model=gpt_model,
@@ -16513,6 +16528,10 @@ def register_route_backend_chats(bp):
                     if not tabular_generated_output:
                         tabular_analysis, streamed_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                             user_question=user_message,
+                            earlier_turns=_earlier_turns_for_table_step(
+                                preflight_history_segments, conversation_id=conversation_id,
+                                user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                            ),
                             tabular_filenames=workspace_tabular_files,
                             tabular_file_contexts=workspace_tabular_file_contexts,
                             user_id=user_id,
@@ -16934,6 +16953,7 @@ def register_route_backend_chats(bp):
                         if not chat_tabular_generated_output:
                             chat_tabular_analysis, streamed_chat_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                                 user_question=user_message,
+                                earlier_turns=earlier_turns_from_history_segments(history_segments),
                                 tabular_filenames=chat_tabular_files,
                                 user_id=user_id,
                                 conversation_id=conversation_id,
@@ -21302,6 +21322,59 @@ def log_history_summary_usage(
     except Exception as exc:
         debug_print(f"[HISTORY_SUMMARY] Failed to log summary usage: {exc}")
         return False
+
+
+def earlier_turns_from_history_segments(history_segments):
+    """The earlier user and assistant messages of built history segments, without the current one.
+
+    Segments always end with the current user message (``build_conversation_history_segments``);
+    the table step is given that message as its question, so it is left out here.
+    """
+    messages = list((history_segments or {}).get('history_messages') or []) if isinstance(history_segments, dict) else []
+    if messages and messages[-1].get('role') == 'user':
+        messages = messages[:-1]
+    return [message for message in messages if message.get('role') in ('user', 'assistant')]
+
+
+def _earlier_turns_for_table_step(
+    preflight_history_segments, *, conversation_id, user_message_id, conversation_history_limit,
+):
+    """Earlier turns of this conversation for the chat's table step, before it runs.
+
+    The table step runs before the answer's history is built. The history check's segments are
+    used when that check ran; otherwise the conversation's messages are read once, with no older-
+    history summary (no model call). A conversation with no earlier message gives none. In run 26
+    (NASA-02 turn 3) the step was asked "put the exceptions in a CSV" with no conversation and
+    returned a contact-register row instead of the battery exceptions the conversation was about.
+    """
+    if isinstance(preflight_history_segments, dict):
+        return earlier_turns_from_history_segments(preflight_history_segments)
+    if not conversation_id:
+        return []
+    try:
+        messages = list(cosmos_messages_container.query_items(
+            query="SELECT * FROM c WHERE c.conversation_id = @conv_id ORDER BY c.timestamp ASC",
+            parameters=[{"name": "@conv_id", "value": conversation_id}],
+            partition_key=conversation_id,
+            enable_cross_partition_query=True,
+        ))
+    except Exception as exc:
+        log_event(
+            f'[TABULAR] Earlier turns for the table step could not be read: {type(exc).__name__}',
+            extra={'conversation_id': conversation_id},
+            level=logging.WARNING,
+        )
+        return []
+    if not any(message.get('id') != user_message_id and message.get('role') in ('user', 'assistant')
+               for message in messages):
+        return []
+    segments = build_conversation_history_segments(
+        all_messages=messages,
+        conversation_history_limit=conversation_history_limit,
+        enable_summarize_older_messages=False,
+        user_message_id=user_message_id,
+    )
+    return earlier_turns_from_history_segments(segments)
 
 
 def build_conversation_history_segments(
