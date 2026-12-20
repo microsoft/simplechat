@@ -13,6 +13,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A remote agent's step that could change things says in the reply that what it sent or changed was not checked.
     *   (Ref: `functions_orchestration_person_fields.py`, `functions_orchestration_call_requests.py`, `functions_orchestration_adapters.py`, `functions_orchestration_m365.py`, `functions_orchestration_registry.py`, `msgraph_plugin.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`, `EMAIL_INVITE_SEND_CHECKS_FIX.md`)
 
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The image edit capability and the shared image size limits also have their own module, so the readiness check no longer imports the image editor. The import layering guard's allow-list goes from 33 to 23 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `functions_image_edit_capability.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
+
 ### **(v1.0.305)**
 
 #### Bug Fixes

@@ -86,12 +86,20 @@ from functions_orchestration_result_contracts import (
 from functions_orchestration_result_runtime import (
     retain_document_search_result, retain_step_statement, source_selection_provenance,
 )
+from functions_orchestration_source_manifest import (
+    _ctx,
+    _document_scope,
+    _public_workspace_ids,
+    _selection_mode,
+    _string_list,
+    _text,
+    resolve_context_source_manifest,
+)
 from functions_orchestration_timing import OrchestrationExecutionStopped
 from functions_orchestration_turn_ledger import ledger_of
 from functions_mixed_source_orchestration import (
     AUTHORIZATION_STATUS_AUTHORIZED,
     MixedSourceCancellationError,
-    SELECTION_MODE_SELECTED,
     build_narrative_evidence_envelopes,
     partition_source_manifest,
     raise_if_mixed_source_cancelled,
@@ -153,10 +161,6 @@ _LOG_PREFIX = '[ORCHESTRATION_ADAPTERS]'
 # executor's RunContext, which would be a circular import; anything the context does not
 # carry simply falls back to a default.
 # --------------------------------------------------------------------------------------
-
-def _ctx(context, name, default=None):
-    return getattr(context, name, default)
-
 
 def _external_invocation_capture(
     step, context, settings, *, user_id, capability_id, selector=None, invocation_check=None,
@@ -271,32 +275,6 @@ def _capture_external_execution_settings(
         raise ResultContractError('result_external_configuration_unavailable') from exc
 
 
-def _text(value, limit=None):
-    if value is None:
-        return ''
-    text = str(value).strip()
-    if limit is not None and len(text) > limit:
-        text = text[:limit].rstrip()
-    return text
-
-
-def _string_list(value):
-    if value is None:
-        return []
-    if isinstance(value, (str, bytes)):
-        value = [value]
-    if not isinstance(value, (list, tuple, set)):
-        return []
-    out = []
-    seen = set()
-    for item in value:
-        text = _text(item)
-        if text and text not in seen:
-            seen.add(text)
-            out.append(text)
-    return out
-
-
 def _coerce_int(value, default=0):
     try:
         return int(value)
@@ -336,19 +314,6 @@ def _current_message_search_text(context):
         _ctx(context, 'web_search_request', None) or _ctx(context, 'user_message', ''),
         _ctx(context, 'answered_questions', None),
     )
-
-
-def _public_workspace_ids(context):
-    return _ctx(context, 'active_public_workspace_ids', None) or _ctx(context, 'active_public_workspace_id', None)
-
-
-def _document_scope(context, arguments):
-    if (_ctx(context, 'seeds', {}) or {}).get('public_workspace_selection'):
-        return 'public'
-    standing_scope = _ctx(context, 'doc_scope', 'all')
-    if _ctx(context, 'elicitation_references', None) and standing_scope in ('personal', 'group', 'public'):
-        return standing_scope
-    return _text(arguments.get('doc_scope')) or standing_scope
 
 
 def _workspace_search_scopes(context, arguments, requested_ids, workspace_ids):
@@ -447,10 +412,6 @@ def _request_urls(context, extract_urls):
     return _string_list([
         url for text in source_texts for url in extract_urls(text)
     ])
-
-
-def _selection_mode(context):
-    return _text(_ctx(context, 'selection_mode', None)) or SELECTION_MODE_SELECTED
 
 
 def _is_cancelled(cancel_requested):
@@ -567,64 +528,6 @@ def _progress(step, capability_id, label, status='running'):
 # --------------------------------------------------------------------------------------
 # Source manifest resolution, shared with the executor's re-authorization.
 # --------------------------------------------------------------------------------------
-
-def resolve_context_source_manifest(
-    context,
-    document_ids,
-    *,
-    settings=None,
-    user_id=None,
-    cancel_requested=None,
-    selection_mode=None,
-):
-    """Resolve document ids into an authorized source manifest.
-
-    A resolver injected on the context wins, which is how the route hands in a pre-scoped
-    resolver and how the executor's tests simulate access being revoked mid-run without an
-    Azure round trip. Only when none is present does this fall back to the real resolver,
-    imported lazily so this module stays importable without config.
-    """
-    ids = _string_list(document_ids)
-    if not ids:
-        return []
-    seeds = _ctx(context, 'seeds', {}) or {}
-    resolved_ids = set(seeds.get('resolved_attachment_ids') or [])
-    for attachment in seeds.get('conversation_attachments') or []:
-        if attachment['document_id'] in resolved_ids.intersection(ids):
-            # Attachment masks/deletions can change independently of workspace revisions.
-            from functions_orchestration_context import validate_conversation_attachment
-
-            message = validate_conversation_attachment(
-                attachment['message_id'], user_id or _ctx(context, 'user_id'),
-                _ctx(context, 'conversation_id'),
-            )
-            linked = message.get('workspace_document_id') or (message.get('metadata') or {}).get('workspace_document_id')
-            if (linked or message['id']) != attachment['document_id']:
-                raise PermissionError('The selected attachment changed.')
-
-    # Source readers run both before execution and in independent worker threads.
-    from public_chat_scope import public_chat_execution_scope
-
-    with public_chat_execution_scope(context, user_id or _ctx(context, 'user_id', None), settings):
-        resolver = _ctx(context, 'resolve_source_manifest', None)
-        selection = selection_mode or _selection_mode(context)
-        if callable(resolver):
-            return list(resolver(ids) or [])
-
-        from functions_analysis_access import resolve_analysis_source_manifest
-
-        return list(resolve_analysis_source_manifest(
-            ids,
-            user_id or _ctx(context, 'user_id', None),
-            selection_mode=selection,
-            conversation_id=_ctx(context, 'conversation_id', None),
-            active_group_ids=_ctx(context, 'active_group_ids', None),
-            active_public_workspace_ids=_public_workspace_ids(context),
-            doc_scope=_document_scope(context, {}),
-            cancel_requested=cancel_requested,
-            request_correlation_id=_ctx(context, 'request_correlation_id', None),
-        ) or [])
-
 
 # --------------------------------------------------------------------------------------
 # document_search -> functions_search.hybrid_search
