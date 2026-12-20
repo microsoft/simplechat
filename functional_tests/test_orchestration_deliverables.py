@@ -842,10 +842,10 @@ def test_documents_embed_renditions_the_office_renderers_accept():
 
 def test_the_image_asset_contract_admits_only_what_generation_validates():
     contracts = importlib.import_module("functions_orchestration_result_contracts")
-    image_edit = importlib.import_module("functions_image_edit")
+    image_limits = importlib.import_module("functions_image_edit_capability")
     # Generation decodes each image within these bounds; files embed a rendition of it.
-    assert contracts.MAX_IMAGE_ASSET_BYTES == image_edit.MAX_SOURCE_IMAGE_BYTES
-    assert contracts.MAX_IMAGE_ASSET_PIXELS == image_edit.MAX_IMAGE_PIXELS
+    assert contracts.MAX_IMAGE_ASSET_BYTES == image_limits.MAX_SOURCE_IMAGE_BYTES
+    assert contracts.MAX_IMAGE_ASSET_PIXELS == image_limits.MAX_IMAGE_PIXELS
     assert contracts._IMAGE_ASSET_MIME_TYPES == {"image/png", "image/jpeg", "image/webp"}
 
 
