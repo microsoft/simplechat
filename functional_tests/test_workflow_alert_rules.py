@@ -2,7 +2,7 @@
 # test_workflow_alert_rules.py
 """
 Functional test for conditional workflow alert rules.
-Version: 0.250.213
+Version: 1.0.306
 Implemented in: 0.250.213
 
 This test ensures workflow alerts only fire when a declared condition is met,
@@ -155,9 +155,9 @@ def test_failure_category_is_separate_from_severity():
         {'status': 'completed', 'success': True},
         {
             'reply': 'partial',
-            'task_results': [
-                {'task': {'id': 't1', 'name': 'Collect'}, 'status': 'failed', 'error': 'timeout', 'result': {}},
-                {'task': {'id': 't2', 'name': 'Report'}, 'status': 'succeeded', 'result': {'reply': 'ok'}},
+            'alert_task_outputs': [
+                {'task_id': 't1', 'task_name': 'Collect', 'status': 'failed', 'error': 'timeout', 'output': ''},
+                {'task_id': 't2', 'task_name': 'Report', 'status': 'succeeded', 'output': 'ok'},
             ],
         },
     )
@@ -187,8 +187,8 @@ def test_completed_with_task_errors_is_its_own_status():
         {
             'reply': 'done',
             'task_error_count': 1,
-            'task_results': [
-                {'task': {'id': 't1', 'name': 'Collect'}, 'status': 'failed', 'error': 'nope', 'result': {}},
+            'alert_task_outputs': [
+                {'task_id': 't1', 'task_name': 'Collect', 'status': 'failed', 'error': 'nope', 'output': ''},
             ],
         },
     )
@@ -205,11 +205,11 @@ def test_text_match_modes_and_scoping():
     print("Testing text match modes and scoping...")
     execution_result = {
         'reply': 'Summary: all systems nominal',
-        'task_results': [
-            {'task': {'id': 't1', 'name': 'Scan'}, 'status': 'succeeded',
-             'result': {'reply': 'Detected 4 CRITICAL findings and 2 warnings'}},
-            {'task': {'id': 't2', 'name': 'Summarize'}, 'status': 'succeeded',
-             'result': {'reply': 'Summary: all systems nominal'}},
+        'alert_task_outputs': [
+            {'task_id': 't1', 'task_name': 'Scan', 'status': 'succeeded',
+             'output': 'Detected 4 CRITICAL findings and 2 warnings'},
+            {'task_id': 't2', 'task_name': 'Summarize', 'status': 'succeeded',
+             'output': 'Summary: all systems nominal'},
         ],
     }
     run_record = {'status': 'completed', 'success': True}

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Workflow Alert Rules Read the Whole Output**
+    *   A model judged alert rule was decided on the run's output cut to 12,000 characters, pooled across every model judged rule, so a long run's last task (often its summary) was never seen, and nothing said so. Each rule's scoped output is now sent whole, and each condition is judged only on its own scope. The request is checked against the workflow model's own input budget: if the whole output does not fit, the rule is not judged, the run records why, and **If a model evaluated condition cannot be judged** decides whether that alerts.
+    *   Rules scoped to one task or to any task read no task text at all: the alert facts expected a task result shape the runner never passed. They now read each task's whole output, so a task-scoped output text or model judged rule works, a task-scoped **no output** rule no longer always fires, and a **task status** rule on one task matches.
+    *   Output text rules search the whole text instead of the first 20,000 characters. A pattern (regex) searches up to 200,000 characters; a longer text is not searched and the rule is reported as not checked.
+    *   Each run saves which rules were not checked and why, and whether model judged rules were judged, with counts only. The Workflow activity page shows an **Alerts** line under the run's figures with the decision and each rule that was not checked.
+    *   (Ref: `functions_workflow_alerts.py`, `functions_workflow_alert_safety.py`, `functions_workflow_runner.py`, `workflowActivitySnapshot.ts`, `WorkflowActivityHero.tsx`, `test_workflow_alert_evaluation_input.py`, `WORKFLOW_ALERT_PARTIAL_OUTPUT_FIX.md`)
+
 ### **(v1.0.305)**
 
 #### Bug Fixes

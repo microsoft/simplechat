@@ -3,6 +3,7 @@
 Conditional, severity-graded notifications for personal and group workflows.
 
 - **Implemented in version:** `0.250.213`
+- **Updated in version:** `1.0.306` (rules read whole outputs; not-checked rules are recorded and shown)
 - **Applies to:** personal workflows and group workflows
 - **Dependencies:** existing workflow runner, notification center, Semantic Kernel SimpleChat plugin
 
@@ -24,16 +25,19 @@ notification at all.
 run finishes (completed / failed / cancelled)
         │
         ▼
-build_workflow_alert_facts()  ──►  run status, task results, final output, task outputs,
-                                   File Sync result, agent raised signals, error text
+build_workflow_alert_facts()  ──►  run status, the whole final output, each task's whole output
+                                   (alert_task_outputs, this run only), File Sync result,
+                                   agent raised signals, error text
         │
         ▼
 evaluate_workflow_alert_rules()
         │   deterministic rules evaluated first (free)
         │   model evaluated rules batched into one call, and skipped entirely when a
-        │   deterministic rule already matched at or above their severity
+        │   deterministic rule already matched at or above their severity; the call is
+        │   checked against the model's input budget and sent whole, or not at all
         ▼
-decision { should_alert, severity, category, delivery, matched_rules[], reasons[] }
+decision { should_alert, severity, category, delivery, matched_rules[], reasons[],
+           unevaluated_rules[], model_evaluation { state, input } }
         │
         ├── should_alert = False  ──►  no notification, decision recorded on the run
         └── should_alert = True   ──►  create_workflow_priority_notification()
@@ -121,6 +125,13 @@ condition honors the rule's scope.
 `contains_all` is evaluated per candidate, so `any_task` means "one task output contains all of the
 values" rather than "the values appear somewhere across the run."
 
+From 1.0.306 every scope reads whole text. The runner's merge keeps a run-time list,
+`alert_task_outputs` (task id, name, status, error and the task's whole reply), on the execution
+result and hands it to `build_workflow_alert_facts`. It is not saved: the run record's
+`task_results` keep a 220-character `response_preview`, which is never read by a rule. Before
+1.0.306 the facts read a nested `task` / `result` shape the runner never passed, so `task` and
+`any_task` rules read no task text (see the fix document below).
+
 ### Severity, category and delivery
 
 | Severity | Icon | Color | Default delivery |
@@ -179,11 +190,24 @@ tightly bounded:
   option the matches don't already give (acknowledgment, a louder sound, a larger size or the whole
   group; see [Pop-up options and audience](#pop-up-options-and-audience)). When no model rule
   remains, no model client is even resolved.
-- **Bounded input.** The scoped output is truncated before it enters the prompt.
+- **Whole input, or not judged.** Each rule's scoped output is sent whole, as numbered sections
+  (`S1`, `S2`, ...); a text two rules share is sent once, and each condition lists only its own
+  scope's sections and is judged on them alone. Nothing is cut. The runner builds and calls the
+  evaluator inside `workflow_context_budget_scope`, so the request is checked by
+  `calculate_workflow_context_budget` against the model's own input budget and the response length
+  is reserved from it. A request that does not fit raises `WorkflowAlertInputExceedsModel`; the
+  rules are recorded as not judged with `workflow_alert_input_exceeds_model`, and `on_error`
+  decides whether that alerts. Before 1.0.306 the pooled text was cut at 12,000 characters
+  without any record of the cut.
+- **Typed state.** `decision.model_evaluation.state` is `judged`, `not_judged` or `not_needed`,
+  with `error_code` (`workflow_alert_evaluation_failed`, `workflow_alert_evaluator_unavailable`,
+  `workflow_alert_input_exceeds_model`) and `input` counts (`sections`, `characters`, and when the
+  model was asked, `input_tokens`, `input_budget_tokens`, `limit_status`). Never content.
 - **Strict output.** The response is parsed as JSON, tolerating markdown fences and surrounding
   chatter. `alert_evaluation.on_error` decides what happens when it cannot be parsed or the call
-  fails: `skip` stays silent, `alert` raises the rule as a `failure` so the condition is not
-  silently dropped.
+  fails, or when the output does not fit the model: `skip` raises nothing, `alert` raises the rule
+  as a `failure` so the condition is not dropped. Either way the rule is listed in
+  `unevaluated_rules` and shown on the run's activity page.
 
 The evaluator uses the workflow's own runner model and falls back to the app default.
 
@@ -258,17 +282,27 @@ winning severity and category, and every matched rule with its reason. This is s
 `functions_workflow_activity.py` alongside the workflow's configured rules, so an owner can see why
 a run did or did not alert. The decision is also written to App Insights through `log_event`.
 
+From 1.0.306 the record also keeps `unevaluated_rules` (rule id, name, condition type and a reviewed
+`reason_code`) and `model_evaluation` (`state`, rule ids, `error_code`, `input` counts). The public
+projection (`sanitize_workflow_alert_record`) keeps only reviewed reason codes and adds the reviewed
+sentence for each. The V2 Workflow activity page shows an **Alerts** line under the run's figures:
+the decision's summary, for example "No alert rule matched this run; 1 rule was not checked.", and
+each rule that was not checked with its reason.
+
 ## Limitations and safeguards
 
 - **Regex safety.** Patterns are capped at 200 characters, compiled at save time, and rejected when
   they contain a quantified group that itself contains a quantifier, which is the classic
-  catastrophic backtracking shape. Searched text is truncated before matching.
+  catastrophic backtracking shape. A pattern searches each scoped text whole, up to
+  `WORKFLOW_ALERT_REGEX_TEXT_LIMIT` (200,000 characters); a longer text is not searched at all and
+  the rule is recorded as not checked (`workflow_alert_text_exceeds_regex_limit`). Contains and
+  not-contains modes search the whole text (they were cut at 20,000 characters before 1.0.306).
 - **Rule count.** A workflow supports up to 20 alert rules.
 - **One notification per run.** Multiple matches raise the severity and add reasons, they do not
   multiply notifications.
 - **No cooldown yet.** A condition that persists across a short schedule will alert on every cycle.
   Per-rule cooldown and digest rollups are planned follow-ups.
-- **Model cost.** Model evaluated conditions add at most one small model call per run. Workflows
+- **Model cost.** Model evaluated conditions add at most one model call per run, sized by the output the rules read (a rule scoped to one task reads only that task). Workflows
   using only deterministic conditions add no model calls.
 
 ## Related tests
@@ -276,7 +310,9 @@ a run did or did not alert. The decision is also written to App Insights through
 | Test | Covers |
 |---|---|
 | `functional_tests/test_workflow_alert_rules.py` | Every condition type, scoping, severity resolution, failure category, validation, legacy migration |
-| `functional_tests/test_workflow_alert_model_evaluation.py` | Batching, the skip optimization, response parsing, `on_error` handling, prompt bounds |
+| `functional_tests/test_workflow_alert_model_evaluation.py` | Batching, the skip optimization, response parsing, `on_error` handling, whole-output prompts |
+| `functional_tests/test_workflow_alert_evaluation_input.py` | Whole task outputs from the runner's merge, task scopes, per-rule sections, output over the model budget, regex bound, the saved typed state |
+| `functional_tests/test_v2_workflow_activity.py` | The activity page's **Alerts** line, read from a snapshot the server builds |
 | `functional_tests/test_workflow_alert_agent_signal.py` | Signal normalization, severity floor, named routing, plugin gating and opt-in default |
 | `functional_tests/test_workflow_priority_alerts.py` | Existing alert content and deep-link behavior |
 | `ui_tests/test_workspace_workflow_alert_rules.py` | The rules editor and legacy rule loading |
@@ -285,4 +321,5 @@ a run did or did not alert. The decision is also written to App Insights through
 ## Related documentation
 
 - `docs/explanation/features/WORKFLOW_PRIORITY_ALERTS.md` — the original alert modal and deep links
+- `docs/explanation/fixes/WORKFLOW_ALERT_PARTIAL_OUTPUT_FIX.md` — whole-output rules, task scopes and the not-checked state (1.0.306)
 - `docs/explanation/release_notes.md` — release entry for `0.250.213`

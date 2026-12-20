@@ -554,8 +554,17 @@ V2 editor, under **Alerts** after the tasks. The alert settings are:
   choose the delivery yourself. A new rule is named after its condition until you
   give it a name.
 - **If a model evaluated condition cannot be judged** appears when a rule asks a
-  model to judge. It either skips the rule silently, or alerts anyway so a
-  failure isn't missed.
+  model to judge. It either skips the rule, or alerts anyway so a failure isn't
+  missed. Either way the run's activity page names the rule and says why.
+
+A rule reads the whole of the output it looks at: the whole final output, or the
+whole output of each task in its scope. A model judges a condition on that whole
+output or not at all. If the output is longer than the workflow's model can read
+in one request, the rule is not judged, and the setting above decides whether you
+are alerted. To keep a long run's rule small, point it at the one task whose
+output it needs. An output text pattern (regex) searches up to 200,000 characters
+of each output; a longer output is not searched, and the rule is reported as not
+checked.
 
 When several rules match one run, the highest severity wins and every matched
 rule is listed. Rules you keep while alerts are off, or on every run, are still
