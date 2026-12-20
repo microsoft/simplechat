@@ -2,8 +2,8 @@
 # test_orchestration_error_contracts_layering.py
 """
 Functional test for the orchestration error contracts that moved below the modules that use them.
-Version: 1.0.401
-Implemented in: 1.0.401
+Version: 1.0.307
+Implemented in: 1.0.307
 
 This test ensures that the planner client and its base error, the checkpoint error, and the
 external directory and configuration errors each live in one module below the modules that use

@@ -1,8 +1,8 @@
 # Import Layering: Orchestration Error Contracts Fix
 
-**Version: 1.0.401**
+**Version: 1.0.307**
 
-Fixed in version: **1.0.401**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.307**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -99,7 +99,7 @@ and that the planner's errors share the one base class.
 
 ## Validation
 
-- `test_import_layering.py`: 29 allow-listed links (34 before), none added.
+- `test_import_layering.py`: 18 allow-listed links (23 before), none added.
 - `test_orchestration_error_contracts_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - `scripts/check_names_before_assignment.py`: no unbound name.

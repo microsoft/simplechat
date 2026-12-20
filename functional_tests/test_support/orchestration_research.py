@@ -15,7 +15,7 @@ Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 Native evidence output constants seeded in: 1.0.180
 Failure vocabulary module seeded for the schema in: 1.0.181
 Earlier-output notes seeded for the planner in: 1.0.262
-Planner base error seeded from the planner client module in: 1.0.401
+Planner base error seeded from the planner client module in: 1.0.307
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -225,6 +225,8 @@ def _definitions(filename, seed=None, names=None):
         seed = {
             **contracts, **storage, **web_iq, **analysis, **failures,
             "orchestration_failures": failures_module,
+            # The saved workflow catalog lookup is its own module (from 1.0.306).
+            **_definitions("functions_orchestration_workflow_run_catalog.py"),
             # The plan's check states which selected sources a plan does not read. Pure
             # functions of the standard library, so the real ones are loaded.
             **{
@@ -271,7 +273,7 @@ def _definitions(filename, seed=None, names=None):
         }
     elif filename == PLANNER_FILE:
         seed = {
-            # The planner's base error moved below the planner and its model resolver (from 1.0.401).
+            # The planner's base error moved below the planner and its model resolver (from 1.0.307).
             **_definitions("functions_orchestration_planner_client.py", names={"PlannerError"}),
             "build_deliverable_availability": _deliverable_availability,
             "TASKS": {},

@@ -111,7 +111,7 @@ from functions_answer_delivery import answer_check_notes
 from functions_appinsights import (
     exception_log_fields, log_chat_execution_outcome, log_event, workflow_log_context,
 )
-from functions_orchestration_adapters import resolve_context_source_manifest
+from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
     fingerprint, orchestration_answer_message_id, publication_documents_match,
 )
