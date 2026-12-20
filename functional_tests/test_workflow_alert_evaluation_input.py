@@ -16,13 +16,12 @@ and a three-task run whose outputs measured 8,489, 11,604 and 9,016 characters.
 """
 
 import ast
-import importlib.util
 import json
 import logging
 from pathlib import Path
 import sys
 import types
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pytest
 
