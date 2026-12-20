@@ -357,7 +357,7 @@ def test_production_argument_validation_is_idempotent_and_wire_safe(monkeypatch,
         elif operation == "transform":
             arguments.update(columns=["Item_ID", "doubled"], transformation_spec=transformation_spec())
         original = deepcopy(arguments)
-        # The argument contract lives below the bridge (from 1.0.391).
+        # The argument contract lives below the bridge (from 1.0.306).
         contracts = importlib.import_module("functions_orchestration_native_results_contracts")
         first = contracts.validate_native_orchestration_arguments(arguments)
         second = contracts.validate_native_orchestration_arguments(json.loads(json.dumps(first)))

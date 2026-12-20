@@ -1,8 +1,8 @@
 # Import Layering: Orchestration Step Contracts Fix
 
-**Version: 1.0.391**
+**Version: 1.0.306**
 
-Fixed in version: **1.0.391**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.306**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -111,7 +111,7 @@ and that the bridge error's subclasses share the one base class.
 
 ## Validation
 
-- `test_import_layering.py`: 25 allow-listed links (34 before), none added.
+- `test_import_layering.py`: 24 allow-listed links (33 before), none added.
 - `test_orchestration_contracts_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - `scripts/check_names_before_assignment.py`: no unbound name.
