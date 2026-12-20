@@ -14,6 +14,17 @@ permalink: /explanation/release_notes/
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.XXX)**
+
+#### Bug Fixes
+
+*   **One Check for Every Route That Sends Email or Invites**
+    *   A local agent's step now states the emails and invites it makes, as an action step does, and each call is held to one of them. An email or invite its plan did not state is asked for at its call. The planner sees which agents can send (`may_send`).
+    *   With automatic or delayed delivery, an email that was made no longer covers a second one to the same person with a new subject: it is asked for by itself, or after a change not made, and the reply says so.
+    *   An invite that goes to other people without a card has its start and end confirmed in the form, filled in with the time the plan read. An invite to a group's members lists the members to choose from and is made with the people chosen; a group whose members cannot be read, or that has more than 40, is not invited.
+    *   A remote agent's step that could change things says in the reply that what it sent or changed was not checked.
+    *   (Ref: `functions_orchestration_person_fields.py`, `functions_orchestration_call_requests.py`, `functions_orchestration_adapters.py`, `functions_orchestration_m365.py`, `functions_orchestration_registry.py`, `msgraph_plugin.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`, `EMAIL_INVITE_SEND_CHECKS_FIX.md`)
+
 This page includes the latest release notes inline. Older release sections are split into smaller pages by minor series.
 
 ## Version index

@@ -451,11 +451,11 @@ class OperationJournal:
 
         transport = plugin._transport_for_operation(name)
         calls = current_step_calls()
-        gate, refusal, left_out = getattr(calls, 'gate', None) or self.person_gate, None, ()
+        gate, refusal = getattr(calls, 'gate', None) or self.person_gate, None
         if getattr(calls, 'gate', None) is not None:
             # Also stops here for what only the person can give, so the call is not claimed yet.
             asked = parameters
-            parameters, refusal, left_out = calls.check_person_fields(plugin, name, parameters)
+            parameters, refusal = calls.check_person_fields(plugin, name, parameters)
             if parameters is not asked:
                 make = invoke
                 invoke = lambda: make(parameters)
@@ -464,7 +464,6 @@ class OperationJournal:
         if refusal is not None:
             # Checked before the call is claimed or anything leaves: nothing was done.
             return refusal
-        made = {'left_out': left_out} if left_out else {}
         if name in {'send_mail', 'create_calendar_invite'}:
             context = require_m365_execution_context()
             capture_workflow_delivery(
@@ -476,7 +475,7 @@ class OperationJournal:
         if cached is not _NO_RECEIPT:
             self._receive(key, f'{transport.action_id}:{name}', cached)
             if gate is not None and not (isinstance(cached, dict) and cached.get('error')):
-                gate.made(name, parameters, **made)
+                gate.made(name, parameters)
             return cached
         remote_started = False
         previous_callback = transport.before_request
@@ -508,7 +507,7 @@ class OperationJournal:
         else:
             self.finish(key, result)
             if gate is not None:
-                gate.made(name, parameters, **made)
+                gate.made(name, parameters)
         return result
 
     async def function_filter(self, invocation, next):

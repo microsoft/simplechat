@@ -60,6 +60,7 @@ from functions_orchestration_acts_on import (
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_person_fields import (
     PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    agent_send_entries,
     answer_texts, clarification_values, person_field_findings, settle_person_fields,
 )
 from functions_orchestration_context import (
@@ -858,7 +859,7 @@ Gather placement describes planning purpose, not a read-only promise; charting r
 rows remains part of that knowledge step.
 
 """),
-    (('action_invoke',), PERSON_FIELD_INSTRUCTIONS),
+    (('action_invoke', 'agent_invoke'), PERSON_FIELD_INSTRUCTIONS),
     (('action_invoke',), """An action whose catalog says document_binding_supported can read selected workspace
 documents directly, including their available native metadata. Bind its exact source IDs
 in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly
@@ -2414,7 +2415,9 @@ def plan_request(
     person_fields = {
         'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
         'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
-        'actions': context.get('actions') or (), 'kept': frozenset(getattr(successor, 'kept', None) or ()),
+        # An agent's steps are held to the same fields as an action's (from 1.0.XXX).
+        'actions': [*(context.get('actions') or ()), *agent_send_entries(context.get('agents'))],
+        'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }
     # The person's own words, which an address in an item nobody sees first is compared with. Never
     # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.

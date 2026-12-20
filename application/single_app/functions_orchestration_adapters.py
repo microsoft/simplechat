@@ -77,8 +77,8 @@ from functions_orchestration_invocation_capture import (
 )
 from functions_orchestration_operations import IntegrationInputError, integration_inputs
 from functions_orchestration_person_fields import (
-    PersonFieldGate, PersonWords, WrittenAddressGate, asked_points, gate_items, left_out_texts, not_held,
-    not_made_text, prepared_content, step_functions,
+    REMOTE_UNCHECKED, REMOTE_UNCHECKED_NOTE, PersonFieldGate, agent_send_entry, asked_points, gate_items,
+    left_out_texts, not_held, not_made_text, prepared_content, step_functions,
 )
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, digest as validate_result_digest,
@@ -2613,15 +2613,20 @@ def _credential_wait_result(error, emit):
     )
 
 
-def _person_field_gate(step, context, emit):
+def _person_field_gate(step, context, emit, catalog=None):
     """``(gate, result)``: what this step may send or create, or the result to end it with now.
 
-    For a step whose plan states its person fields (from 1.0.268). The result is the wait on the
-    form, or the step's finished result when none of its emails or invites is to be made.
+    For a step whose plan states its person fields (from 1.0.268), an action step's or, from
+    1.0.XXX, a local agent step's. ``catalog`` is the agent's own entry (``agent_send_entry``);
+    an agent step whose plan was made before agent steps stated them has a gate with no items, so
+    each email or invite it makes is asked for. The result is the wait on the form, or the step's
+    finished result when none of its emails or invites is to be made.
     """
-    if _ctx(context, 'person_fields_stated') is not True or not isinstance(step.get('person_fields'), list):
+    if _ctx(context, 'person_fields_stated') is not True:
         return None, None
-    modes = step_functions(step, _ctx(context, 'action_catalog', []) or [])
+    if not isinstance(step.get('person_fields'), list) and step.get('capability_id') != 'agent_invoke':
+        return None, None
+    modes = step_functions(step, catalog if catalog is not None else _ctx(context, 'action_catalog', []) or [])
     if not modes:
         return None, None
     requests = _ctx(context, 'field_requests')
@@ -2652,6 +2657,18 @@ def _person_field_gate(step, context, emit):
     return gate, None
 
 
+def _agent_send_catalog(agent, context, user_id):
+    """The entry ``step_functions`` reads for a local agent's operate step, as its actions now are.
+
+    An agent that loads no action sends nothing, and has none (from 1.0.XXX).
+    """
+    from functions_orchestration_m365 import agent_loads_actions, agent_operation_capabilities
+
+    if not agent_loads_actions(agent):
+        return []
+    return [agent_send_entry(_text(agent.get('name')), agent_operation_capabilities(agent, user_id))]
+
+
 def _step_calls(step, context, gate):
     """What this step may ask its person at a call (from 1.0.269), or None for a plan without these rules."""
     requests = _ctx(context, 'field_requests')
@@ -2663,17 +2680,14 @@ def _step_calls(step, context, gate):
 
 
 def _with_person_outcomes(result, calls, gate=None):
-    """The step's result with what it did not make, and whom an agent's email went without.
+    """The step's result with what it did not make. A failed step states none of it.
 
-    A failed step states only the second: its last call may have gone out after one it refused.
+    Its last call may have gone out after one it refused.
     """
     completed = result['status'] == STEP_STATUS_COMPLETED
     not_made = (calls or gate).not_made() if completed and (calls or gate) is not None else []
-    left_out = calls.left_out() if calls is not None else []
     if not_made:
         result['person_fields_not_made'] = not_made
-    if left_out:
-        result['person_fields_left_out'] = left_out
     return result
 
 
@@ -3054,11 +3068,22 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
     from functions_action_credentials import credential_continuation
     from functions_operation_journal_context import step_calls_scope
 
-    # A plan cannot state an agent's recipients, so what it sends is held to the person's words.
-    # A remote agent's calls are not made here: nothing of this can see or hold them.
-    calls = _step_calls(step, context, WrittenAddressGate(
-        _ctx(context, 'person_words') or PersonWords, self_address=_ctx(context, 'user_email'),
-    )) if agent_cfg.get('agent_type', 'local') == 'local' else None
+    # A local agent's emails and invites are held to what its plan step states, as an action
+    # step's are (from 1.0.XXX). A remote agent's calls are not made here: nothing of this can see
+    # or hold them, so its step says that what it did was not checked.
+    local = agent_cfg.get('agent_type', 'local') == 'local'
+    intent = arguments.get('execution_intent', 'gather')
+    calls, person_gate = None, None
+    if local:
+        if intent == 'operate':
+            person_gate, person_result = _person_field_gate(
+                step, context, emit, catalog=_agent_send_catalog(agent_cfg, context, user_id),
+            )
+            if person_result is not None:
+                return person_result
+            if person_gate is not None:
+                task = f'{task}\n\n{json.dumps({"person_fields": person_gate.task()}, ensure_ascii=False)}'
+        calls = _step_calls(step, context, person_gate)
     try:
         from functions_agent_delegation import agent_reference
         from functions_orchestration_operations import (
@@ -3066,7 +3091,6 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
         )
 
         named_inputs = integration_inputs(step, context)
-        intent = arguments.get('execution_intent', 'gather')
         if named_inputs or intent == 'operate':
             task = integration_task(task, named_inputs, intent)
 
@@ -3172,8 +3196,7 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
         plugin_logger, user_id, conversation_id, seen_before,
         root_id=budget.root_id, scoped_invocations=budget.invocations(),
     ))
-    left_out = left_out_texts({'person_fields': calls.left_out()}) if calls is not None else []
-    return _with_person_outcomes(build_step_result(
+    result_record = _with_person_outcomes(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=(
             operation_summary(operation_receipts, 'The agent returned operation results.')
@@ -3183,12 +3206,15 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
             f'Agent "{agent_cfg.get("display_name") or agent_name}" replied:\n{result["response"]}',
             *_m365_sources_notes(citations),
             *(_not_made_notes(calls, named_inputs) if calls is not None else ()),
-            *(['Recorded by the server: ' + ' '.join(left_out) + ' Do not say that they received it.']
-              if left_out else ()),
+            *([REMOTE_UNCHECKED_NOTE] if not local and intent == 'operate' else ()),
         ],
         citations=citations,
         operation_receipts=operation_receipts,
     ), calls)
+    if not local and intent == 'operate':
+        # What a remote agent sent or changed happened on its own service, unseen here (from 1.0.XXX).
+        result_record[REMOTE_UNCHECKED] = True
+    return result_record
 
 
 # --------------------------------------------------------------------------------------

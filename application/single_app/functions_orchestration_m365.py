@@ -14,11 +14,12 @@ SharePoint and OneDrive file functions also need the model's token budget, and d
 analysis needs a model. Chat supplies both through the selected agent. An action step has no
 agent, so ``file_step_filter`` binds the step's own model around each of its function calls.
 
-Version: 0.261.321
+Version: 1.0.XXX
 Implemented in: 0.261.238
 Agent steps get their own Microsoft 365 scope in: 0.261.270
 File action steps get their model's token budget and analysis model in: 0.261.300
 Explicit operation intent preserves configured write policies in: 0.261.321
+An agent step's send functions and delivery modes are read for its person fields in: 1.0.XXX
 """
 
 import hashlib
@@ -282,6 +283,37 @@ def agent_loads_actions(agent):
     return isinstance(actions, list) and any(isinstance(action, str) and action for action in actions)
 
 
+def _agent_selection(agent):
+    return {
+        key: agent.get(key) for key in ('id', 'name', 'is_global', 'is_group', 'group_id')
+        if isinstance(agent, dict) and key in agent
+    }
+
+
+def agent_operation_capabilities(agent, user_id):
+    """An agent's Microsoft 365 operations as its actions now offer them, with their delivery modes.
+
+    The same resolution an operate step of the agent runs under (``step_selected_m365_manifests``).
+    None where it cannot be read: the step then holds each email and invite it makes as one that
+    goes out without a card (from 1.0.XXX).
+    """
+    from functions_m365_operations import orchestration_m365_capabilities
+    from functions_m365_runtime import step_selected_m365_manifests
+
+    try:
+        manifests = step_selected_m365_manifests(
+            {'kind': 'agent', 'execution_intent': 'operate', 'agent': _agent_selection(agent)}, user_id,
+        )
+        return [capability for manifest in manifests for capability in orchestration_m365_capabilities(manifest)]
+    except Exception as exc:
+        # Storage or policy: nothing here can say which delivery mode holds, so none is assumed.
+        log_event(
+            '[ORCHESTRATION_M365] An agent step\'s Microsoft 365 operations could not be read.',
+            extra={'error_type': type(exc).__name__}, level=logging.WARNING,
+        )
+        return None
+
+
 def agent_step_scope(agent, *, user_id, conversation_id, request_key, origin=None, execution_intent='gather'):
     """Authorize one approved agent step's Microsoft 365 actions, selecting only that agent's.
 
@@ -291,10 +323,7 @@ def agent_step_scope(agent, *, user_id, conversation_id, request_key, origin=Non
     selection = {
         'kind': 'agent',
         'execution_intent': execution_intent,
-        'agent': {
-            key: agent.get(key) for key in ('id', 'name', 'is_global', 'is_group', 'group_id')
-            if isinstance(agent, dict) and key in agent
-        },
+        'agent': _agent_selection(agent),
     }
     return _step_scope(
         user_id=user_id, conversation_id=conversation_id, request_key=request_key,

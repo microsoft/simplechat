@@ -43,8 +43,8 @@ from functions_operation_journal_context import current_operation_journal
 from functions_orchestration_operations import call_can_write, called_plugin
 from functions_orchestration_person_fields import (
     AFTER_WRITE, ASKED_BEFORE, FIELD_FLAG, FIELD_INTEGER, FIELD_LIST, FIELD_NUMBER, FIELD_TEXT, LEFT_EMPTY,
-    LIMIT_REACHED, PERSON_FIELDS, POINT_REQUESTED, REFUSAL_CODE, WrittenAddressGate, answer_texts, call_content, call_digest,
-    exact_subject, field_definition, item_label, step_digest,
+    LIMIT_REACHED, PERSON_FIELDS, POINT_REQUESTED, REFUSAL_CODE, REVIEWED_MODE, answer_texts, call_content,
+    call_digest, exact_subject, field_definition, item_label, step_digest,
 )
 
 
@@ -113,8 +113,8 @@ def _form_field(name, schema):
 class StepCalls:
     """One running step: what it lacks at a call, what was answered, and what it did not make.
 
-    ``gate`` holds its emails and invites: the plan's own (``PersonFieldGate``) or, for a step whose
-    plan cannot state them, the person's words (``WrittenAddressGate``). ``requests`` is the run's
+    ``gate`` holds its emails and invites to what its plan states (``PersonFieldGate``), for an
+    action step and a local agent step alike (from 1.0.XXX). ``requests`` is the run's
     ``FieldRequests``, which writes the form and keeps its outcome.
     """
 
@@ -251,11 +251,12 @@ class StepCalls:
 
     def _keep_answers(self, texts):
         self.answers.extend(texts)
-        if isinstance(self.gate, WrittenAddressGate) and texts:
-            self.gate.words().texts.extend(texts)
 
     def note_answer(self, content):
-        """Keep what the person answered to an agent's own question: it is their words."""
+        """Keep what the person answered to an agent's own question, with the step's state.
+
+        It is no value for an email or invite: those are given for their own item (from 1.0.XXX).
+        """
         self._keep_answers(answer_texts([{'value': value} for value in (content or {}).values()]))
 
     def _log_facts(self, **facts):
@@ -349,27 +350,26 @@ class StepCalls:
             self._settle(point, resolved[point['key']])
 
     def check_person_fields(self, plugin, function, parameters):
-        """``(parameters, refusal, left_out)`` for one email or invite, before it is claimed or leaves."""
+        """``(parameters, refusal)`` for one email or invite, before it is claimed or leaves.
+
+        ``parameters`` are the call to make: the call as written, or, where the person chose who of
+        a group an invite goes to, with those people and without the group (from 1.0.XXX).
+        """
         facts = self.gate.call = self._call()
         self._came_again(function, facts)
-        if isinstance(self.gate, WrittenAddressGate):
-            mode = getattr(plugin, _SEND_MODES[function], None) if function in _SEND_MODES else None
-            points, kept, left_out = self.gate.review(function, parameters, mode)
-            if points:
-                if not facts['bound']:
-                    facts['item'] = self.gate.new_item(function)
-                    self._ask([{**point, 'item': facts['item']} for point in points], {function: mode}, facts)
-                    points, kept, left_out = self.gate.review(function, parameters, mode)
-                if points:
-                    return parameters, self.gate.refuse(function, parameters, points), []
-            return kept, None, left_out
+        mode = getattr(plugin, _SEND_MODES[function], None) if function in _SEND_MODES else None
+        if mode is not None and mode != REVIEWED_MODE and self.gate.modes.get(function) == REVIEWED_MODE:
+            # The action that is called sends by itself, whatever the step was told of its agent's actions.
+            self.gate.modes[function] = mode
+        self.gate.group_reader = getattr(plugin, 'group_member_choices', None)
         points, names = self.gate.open_points(function, parameters)
         if names:
-            return parameters, self.gate.search_refusal(function, names), []
+            return parameters, self.gate.search_refusal(function, names)
         if points:
             facts['item'] = points[0]['item']
             self._ask(points, self.gate.modes, facts)
-        return parameters, self.gate.check(function, parameters), []
+        parameters = self.gate.call_parameters(function, parameters)
+        return parameters, self.gate.check(function, parameters)
 
     def not_made(self):
         """Everything this step did not do for want of a value, with the closed reason."""
@@ -385,10 +385,6 @@ class StepCalls:
                 entry.get(key) and entry[key] == facts.get(key) for key in ('content', 'label')
             )
         ]
-
-    def left_out(self):
-        """Whom an agent's emails and invites went without."""
-        return deepcopy(getattr(self.gate, 'left_out', None) or [])
 
     # --- a call, before the kernel reads its arguments --------------------------------
 

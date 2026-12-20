@@ -21,6 +21,11 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
+Recaptured in 1.0.XXX (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
+
 Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
 contract's description of request_resolution.acts_on and acts_on_not_offered.
 

@@ -1,7 +1,7 @@
 # functions_orchestration_person_fields.py
 """The fields of an outward item that only a person gives: who it goes to, and when it is.
 
-Version: 1.0.269
+Version: 1.0.XXX
 Implemented in: 1.0.268
 
 An email needs a recipient and an invite needs a start and an end. Before 1.0.268 a plan that had
@@ -21,12 +21,19 @@ application, so the action catalog, the plan rules, the form and the write gate 
   plan. A form's answer is used for the item it was given for and for no other, whichever origin a
   plan states for it.
 - ``PersonFieldGate`` holds each call to what was stated for its own item, before anything is sent.
-- ``WrittenAddressGate`` does it for an agent step, whose plan cannot state these fields: what an
-  agent sends without a card goes only to an address the person gave (from 1.0.269).
+  It is the one gate for every step that sends: an action step and a local agent step alike
+  (from 1.0.XXX; before, an agent step had a gate of its own that knew no items, so a second
+  email with a new subject could go to an address given once).
+- Where an item goes out without a card, its start and end are confirmed by the person when it
+  invites anybody else, and a group's members are chosen from the group in a form: nothing the
+  plan read from the request, or the app looked up, is a time or an attendee by itself (1.0.XXX).
 
-Both gates also say what a call lacks that only the person can give (``open_points``, ``review``).
-The step then asks for it at that call (functions_orchestration_call_requests). Where the
-directory found more than one person for a name, the form lists them and the person picks.
+The gate also says what a call lacks that only the person can give (``open_points``). The step
+then asks for it at that call (functions_orchestration_call_requests). Where the directory found
+more than one person for a name, the form lists them and the person picks.
+
+What a remote agent sends happens on its own service, where nothing here sees it. Its step is
+marked as not checked, and the reply says so.
 
 Values are compared as typed values: a set of addresses, an exact time. Nothing here looks for
 something that may be a value. One stated value is compared with text: where an item goes out
@@ -36,6 +43,7 @@ something the person wrote (``PersonWords``), or in a form's answer for that ver
 
 import hashlib
 import json
+import re
 import unicodedata
 from copy import deepcopy
 from datetime import datetime
@@ -62,8 +70,10 @@ PERSON_FIELDS = {
     'send_mail': (
         {'field': 'to_recipients', 'type': FIELD_PEOPLE, 'needed': True,
          'title': 'Who should receive the email?'},
-        {'field': 'cc_recipients', 'type': FIELD_PEOPLE, 'needed': False},
-        {'field': 'bcc_recipients', 'type': FIELD_PEOPLE, 'needed': False},
+        {'field': 'cc_recipients', 'type': FIELD_PEOPLE, 'needed': False,
+         'title': 'Who should be copied on the email?'},
+        {'field': 'bcc_recipients', 'type': FIELD_PEOPLE, 'needed': False,
+         'title': 'Who should be blind-copied on the email?'},
     ),
     'create_calendar_invite': (
         {'field': 'start_datetime', 'type': FIELD_MOMENT, 'needed': True,
@@ -71,7 +81,8 @@ PERSON_FIELDS = {
         {'field': 'end_datetime', 'type': FIELD_MOMENT, 'needed': True,
          'title': 'When does the event end?'},
         {'field': 'timezone', 'type': FIELD_ZONE, 'needed': False},
-        {'field': 'attendee_emails', 'type': FIELD_PEOPLE, 'needed': False},
+        {'field': 'attendee_emails', 'type': FIELD_PEOPLE, 'needed': False,
+         'title': 'Who should the invite go to?'},
         {'field': 'include_group_members', 'type': FIELD_FLAG, 'needed': False},
         {'field': 'group_id', 'type': FIELD_TEXT, 'needed': False},
     ),
@@ -86,6 +97,13 @@ SOURCE_DIRECTORY = 'directory'
 DIRECTORY_SEARCH = 'search_users'
 # How many people a form offers, and how many a repeated search is told to return.
 _MAX_PEOPLE_OFFERED = 25
+# How many members of a group one form can list (the form's own limit of choices).
+_MAX_GROUP_CHOICES = 40
+# The one written form of a time a form's field may be filled in with.
+_FORM_MOMENT = re.compile(r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$')
+# The fields of an invite that say who it goes to.
+_INVITE_PEOPLE = ('attendee_emails', 'include_group_members')
+_MOMENT_FIELDS = ('start_datetime', 'end_datetime')
 
 ORIGIN_REQUEST = 'request'
 ORIGIN_ANSWER = 'answer'
@@ -133,6 +151,9 @@ NOT_TOLD_APART = 'item_not_told_apart'
 NOT_TIED = 'call_not_matched_to_item'
 ALREADY_MADE = 'item_already_made'
 NOT_HELD = 'item_not_held_for_approval'
+# A group invite that goes out without a card, whose members could not be listed (from 1.0.XXX).
+GROUP_UNREADABLE = 'group_members_unreadable'
+GROUP_TOO_LARGE = 'group_too_large'
 NOT_MADE_REASONS = {
     NOT_TOLD_APART: 'the plan has another one with the same subject, so an answer for {fields} could not be matched to it',
     NOT_TIED: 'its step did not say which of the planned ones it was',
@@ -152,6 +173,13 @@ NOT_MADE_REASONS = {
     VALUES_NOT_USED: 'it was not prepared with the values given for {fields}',
     FORM_UNAVAILABLE: 'it needs {fields}, and the form asking for them could not be shown',
     NOT_WRITTEN: 'it would go out without your review, and the address planned for {fields} is not one you gave for it',
+    GROUP_UNREADABLE: (
+        'it would go out without your review, and the members of its group could not be read for you to choose from'
+    ),
+    GROUP_TOO_LARGE: (
+        'it would go out without your review, and its group has more members than one form can list for you to '
+        'choose from'
+    ),
 }
 # What an item is without a person who was left out of it, in the server's own words.
 _LEFT_OUT_WORDS = {
@@ -165,6 +193,14 @@ _FIELD_WORDS = {
     'end_datetime': 'the end time', 'timezone': 'the time zone', 'attendee_emails': 'the attendees',
     'include_group_members': 'the group members', 'group_id': 'the group',
 }
+
+# On a remote agent's operate step: what it sent or changed happened on its own service, where
+# nothing here sees it, so none of it was checked against what the person gave (from 1.0.XXX).
+REMOTE_UNCHECKED = 'effects_not_checked'
+REMOTE_UNCHECKED_NOTE = (
+    'Recorded by the server: this agent runs on its own service, so what it sent or changed was not '
+    'checked against what the user gave. Do not say that it was checked.'
+)
 
 REFUSAL_CODE = 'person_field_changed'
 # Why a point was raised at a call (from 1.0.269). Closed, and set by the server.
@@ -201,8 +237,17 @@ Every object also has "subject": the exact subject that email or invite will hav
 object of one item. It tells the items apart. Give two items different subjects when one of them has
 an origin other than "request". An entry in person_field_answers is for the item with its subject
 and for no other: to use it, give that item the same subject, character for character.
+An agent whose catalog entry lists may_send can send email or create invites through its own
+actions. An agent_invoke step of such an agent with execution_intent operate states person_fields
+the same way, one item for each email or invite the agent is to make, or [] when it is to make
+none. Its delivery mode is known only when it runs, so state each such item as one that goes out
+without the user seeing it: "found" is not available for it. An item the step does not state is
+asked for when the agent makes it, or not made.
 
 """
+
+# What the planner is told an agent may send, where the agent loads actions (from 1.0.XXX).
+AGENT_SENDS = ('send_mail', 'create_calendar_invite')
 
 GATE_INSTRUCTIONS = (
     'person_fields lists each email or invite this step may make, with the exact values to use. '
@@ -265,6 +310,30 @@ def planner_fields(function):
         'needed': {item['field']: item['type'] for item in definitions if item['needed']},
         'only_if_requested': {item['field']: item['type'] for item in definitions if not item['needed']},
     }
+
+
+def agent_may_send():
+    """What the planner is told of an agent that loads actions: the items it may make, by function."""
+    return {function: planner_fields(function) for function in AGENT_SENDS}
+
+
+def agent_send_entries(agents):
+    """The entries ``step_functions`` reads for the agents a planner was shown that may send."""
+    return [
+        agent_send_entry(agent['name']) for agent in agents or ()
+        if isinstance(agent, dict) and isinstance(agent.get('name'), str) and agent.get('may_send')
+    ]
+
+
+def agent_send_entry(agent_name, capabilities=None):
+    """The catalog entry ``step_functions`` reads for one agent's step.
+
+    ``capabilities`` are the agent's own operation capabilities, read when its step runs. Without
+    them (when a plan is made) the agent may make every item, and each goes out without a card.
+    """
+    if capabilities is None:
+        capabilities = [{'function_name': function, 'delivery_mode': None} for function in AGENT_SENDS]
+    return {'agent_name': agent_name, 'operation_capabilities': list(capabilities)}
 
 
 # ----------------------------------------------------------------------------------------------
@@ -417,7 +486,7 @@ class PersonWords:
 
     ``texts`` are this turn's message, answers to the planner's own questions and changes to the plan,
     as they were typed. A form's answer is not one for a planned item: it was asked for one item
-    (``_unwritten``). An agent's step has no planned items, so its words hold those too.
+    (``_unwritten``).
     ``addresses`` are those an earlier plan of the turn was already held to. ``read_earlier`` returns
     the person's earlier messages. It is called once, and only for an address nothing else gives.
     Never an assistant's text, a document, a memory, a tool's result or a rewritten request.
@@ -532,6 +601,10 @@ def normalize_person_fields(value):
         if entry.get(REVIEWED_ONLY) is True:
             # Set again by every settlement, so a planner's own word for it never stands.
             clean[REVIEWED_ONLY] = True
+        if clean['origin'] == ORIGIN_ASK and definition['type'] == FIELD_MOMENT and form_moment(entry.get('proposed')):
+            # The time an invite's form is filled in with (from 1.0.XXX). Settlement writes every
+            # ask entry anew, so a planner's own proposal never stands either.
+            clean['proposed'] = form_moment(entry['proposed'])
         if clean['origin'] == ORIGIN_LEFT_OUT and (
             definition['type'] != FIELD_PEOPLE or typed_value(definition, clean.get('value')) is None
         ):
@@ -543,24 +616,31 @@ def normalize_person_fields(value):
 def step_functions(step, actions):
     """The functions with person fields an operate step may call, by name, with delivery mode.
 
-    Also whether the step's action offers a directory function, under ``SOURCE_DIRECTORY``.
+    Also whether the step's action offers a directory function, under ``SOURCE_DIRECTORY``. An
+    action step is found in ``actions`` by its action_ref, and a local agent's step by an entry
+    ``agent_send_entry`` made for its agent (from 1.0.XXX). Where an agent's actions offer one
+    function in several modes, the one that does not hold it on a card is the one it has.
     """
     arguments = step.get('arguments') or {}
-    if (
-        step.get('capability_id') != 'action_invoke' or step.get('enabled', True) is False
-        or arguments.get('execution_intent') != 'operate'
-    ):
+    if step.get('enabled', True) is False or arguments.get('execution_intent') != 'operate':
+        return {}
+    if step.get('capability_id') == 'action_invoke':
+        key, wanted = 'action_ref', arguments.get('action_ref')
+    elif step.get('capability_id') == 'agent_invoke':
+        key, wanted = 'agent_name', arguments.get('agent_name')
+    else:
         return {}
     action = next((
-        item for item in actions or () if isinstance(item, dict) and item.get('action_ref') == arguments.get('action_ref')
+        item for item in actions or () if isinstance(item, dict) and wanted and item.get(key) == wanted
     ), None)
     capabilities = [
         item for item in (action or {}).get('operation_capabilities') or () if isinstance(item, dict)
     ]
-    offered = {
-        item['function_name']: item.get('delivery_mode') for item in capabilities
-        if item.get('function_name') in PERSON_FIELDS
-    }
+    offered = {}
+    for item in capabilities:
+        function = item.get('function_name')
+        if function in PERSON_FIELDS and offered.get(function, REVIEWED_MODE) == REVIEWED_MODE:
+            offered[function] = item.get('delivery_mode')
     if offered:
         offered[SOURCE_DIRECTORY] = any(item.get('function_name') in DIRECTORY_FUNCTIONS for item in capabilities)
     return offered
@@ -597,7 +677,11 @@ def item_identities(plan, actions):
         offered = step_functions(step, actions)
         for (function, number), stated in stated_items(step.get('person_fields')).items():
             if function in offered:
-                items[(step['step_id'], function, number)] = (_subject_of(stated), _takes_a_value(stated))
+                # An invite whose times the person confirms takes a value from outside the plan too.
+                takes = _takes_a_value(stated) or any(
+                    entry.get('origin') == ORIGIN_ASK for entry in _confirmed_times(stated, offered[function], (), {})
+                )
+                items[(step['step_id'], function, number)] = (_subject_of(stated), takes)
     identities = {}
     for key, (subject, takes) in items.items():
         others = [other for name, other in items.items() if name != key and name[1] == key[1]]
@@ -797,6 +881,7 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset(), words=N
                 continue
             identity = identities[(step['step_id'], function, number)]
             own = {'subject': identity['subject']} if identity['subject'] else {}
+            begin = len(settled)
             for definition in field_definitions(function):
                 given, ask, left_out = [], False, []
                 for entry in (item for item in stated if item['field'] == definition['field']):
@@ -838,9 +923,65 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset(), words=N
                         'function': function, 'field': definition['field'], 'origin': ORIGIN_LEFT_OUT,
                         'item': number, 'value': list(dict.fromkeys(left_out)), **own,
                     })
+            settled[begin:] = _confirmed_times(settled[begin:], offered.get(function), answers, identity)
         step['person_fields'] = settled
     _keep_told_left_out(plan, kept, told)
     return plan
+
+
+def form_moment(value):
+    """A time as a form's field is filled in with (YYYY-MM-DDTHH:MM), or None where it cannot be.
+
+    A time with its own offset is not one: the form shows times in one zone, so filling it in
+    would change which time it is.
+    """
+    written = moment(value)
+    if written is None or written.tzinfo is not None or written.second or written.microsecond:
+        return None
+    text = written.strftime('%Y-%m-%dT%H:%M')
+    return text if _FORM_MOMENT.match(text) else None
+
+
+def _invites_others(entries):
+    """Whether an invite's settled entries send it to anybody but the person who makes it."""
+    for entry in entries:
+        if entry['origin'] in (ORIGIN_ASK, ORIGIN_LEFT_OUT) or entry['field'] not in _INVITE_PEOPLE:
+            continue
+        if entry['field'] == 'include_group_members':
+            if _flag(entry.get('value')) is True:
+                return True
+        elif entry['origin'] == ORIGIN_FOUND or any(person != SELF for person in people(entry.get('value'))):
+            return True
+    return False
+
+
+def _confirmed_times(entries, mode, answers, identity):
+    """An invite's entries, with its start and end confirmed by the person where that is needed.
+
+    Where an invite goes out without a card to anybody else, a start or end that the plan read
+    from the request is a reading, not a value the person gave (from 1.0.XXX). It is asked for,
+    filled in with what the plan read, unless the person already answered for this very item.
+    """
+    if mode == REVIEWED_MODE or not entries or entries[0]['function'] != 'create_calendar_invite':
+        return entries
+    if not _invites_others(entries):
+        return entries
+    confirmed = []
+    for entry in entries:
+        if entry['field'] not in _MOMENT_FIELDS or entry['origin'] != ORIGIN_REQUEST:
+            confirmed.append(entry)
+            continue
+        answered = recorded_answer(answers, entry, None, identity)
+        if answered is not None:
+            confirmed.append({**entry, 'origin': ORIGIN_ANSWER, 'value': answered})
+            continue
+        asked = {key: value for key, value in entry.items() if key != 'value'}
+        asked['origin'] = ORIGIN_ASK
+        proposed = form_moment(entry.get('value'))
+        if proposed:
+            asked['proposed'] = proposed
+        confirmed.append(asked)
+    return confirmed
 
 
 def _keep_told_left_out(plan, kept, told):
@@ -924,6 +1065,8 @@ def asked_points(step):
             'item': entry.get('item', 1), 'field': entry['field'],
             'type': field_definition(entry['function'], entry['field'])['type'],
             **({'subject': entry['subject']} if entry.get('subject') else {}),
+            # A time the plan read from the request, which the form fills in for the person to confirm.
+            **({'proposed': entry['proposed']} if form_moment(entry.get('proposed')) else {}),
         }
         for entry in step.get('person_fields') or ()
         if entry['origin'] == ORIGIN_ASK and (entry['function'], entry.get('item', 1)) not in untied
@@ -975,12 +1118,21 @@ _FORM_TYPES = {
 def _point_help(point, definition, time_zone):
     """What the form says beside one field."""
     if definition['type'] == FIELD_PEOPLE:
+        if point.get('group'):
+            return [
+                'These are the members of the group. Choose who the invite goes to; the others are not invited.',
+            ]
         if not point.get('choices'):
             return [_PEOPLE_HELP]
+        if point.get('written'):
+            return ['The step wrote these addresses. Choose the ones you mean, or enter another email address.']
         named = f' for "{point["named"]}"' if point.get('named') else ''
         return [f'The directory found these people{named}. Choose who you mean, or enter another email address.']
     if definition['type'] == FIELD_MOMENT:
-        return [f"Time zone: {time_zone or 'UTC'}."]
+        zone = f"Time zone: {time_zone or 'UTC'}."
+        if form_moment(point.get('proposed')):
+            return [zone, 'Filled in with the time the plan read from your request. Check it before you send.']
+        return [zone]
     return [point['description']] if point.get('description') else []
 
 
@@ -995,8 +1147,13 @@ def _point_item(point):
 
 def _point_property(point, definition, alone):
     if definition['type'] in (FIELD_PEOPLE, FIELD_LIST):
-        return {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1 if alone else 0}
-    return {**_FORM_TYPES[definition['type']], **({'enum': list(point['values'])} if point.get('values') else {})}
+        # Nobody is a valid answer for a field an email or invite can go without (from 1.0.XXX).
+        return {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1 if alone and definition['needed'] else 0}
+    proposed = form_moment(point.get('proposed')) if definition['type'] == FIELD_MOMENT else None
+    return {
+        **_FORM_TYPES[definition['type']], **({'enum': list(point['values'])} if point.get('values') else {}),
+        **({'default': proposed} if proposed else {}),
+    }
 
 
 def form_question(points, *, modes, step_titles=None, time_zone=None):
@@ -1055,13 +1212,19 @@ def form_values(points, content):
     """What the person gave for each point, as ``({key: typed value}, problem)``.
 
     ``problem`` is the server's own sentence for the person when a value is not one its field can
-    hold. A point left empty has no value.
+    hold. A point left empty has no value, except a list of people the item can go without: left
+    empty, it is nobody (from 1.0.XXX).
     """
-    values, items = {}, {}
+    values, items, nobody = {}, {}, {}
     for point in points:
         definition = point_definition(point)
         given = (content or {}).get(point['name'])
-        item = items.setdefault((point['step_id'], point['function'], point['item']), {})
+        whose = (point['step_id'], point['function'], point['item'])
+        item = items.setdefault(whose, {})
+        if given in (None, '', []) and definition['type'] == FIELD_PEOPLE and not definition['needed']:
+            # Nobody, for a field the item can go without, once anything else of it is given.
+            nobody.setdefault(whose, []).append(point['key'])
+            continue
         if given in (None, '', []):
             item[point['field']] = None
             continue
@@ -1073,6 +1236,10 @@ def form_values(points, content):
                 FIELD_NUMBER: 'Enter a number.',
             }.get(definition['type'], 'Enter a value.')
         values[point['key']] = item[point['field']] = value
+    for whose, keys in nobody.items():
+        if any(value is not None for value in items[whose].values()) or len(items) == 1:
+            values.update({key: [] for key in keys})
+            items[whose].update({key: [] for key in keys})
     for (_step_id, function, _item), given in items.items():
         if any(value is None for value in given.values()) and any(value is not None for value in given.values()):
             return {}, _MISSING_ITEM_FIELD.format(item=item_name(function))
@@ -1140,6 +1307,16 @@ def not_made_note(execution_steps):
     return 'Not sent or created:\n' + '\n'.join(dict.fromkeys(lines)) if lines else ''
 
 
+def unchecked_note(execution_steps):
+    """The reply's note of each remote agent step whose effects nothing here could check."""
+    if not any(isinstance(step, dict) and step.get(REMOTE_UNCHECKED) is True for step in execution_steps or ()):
+        return ''
+    return (
+        'Not checked: an agent in this reply runs on its own service. Anything it sent or created was '
+        'not checked against the people, dates and times you gave.'
+    )
+
+
 def left_out_note(plan, execution_steps):
     """The reply's note of everyone an email or invite went without, from the plan that ran.
 
@@ -1154,7 +1331,8 @@ def left_out_note(plan, execution_steps):
         f'- {text}' for step in (plan or {}).get('steps') or () if step.get('step_id') in ran
         for text in left_out_texts(step, ran[step['step_id']])
     ] + [
-        # Whom an agent's email went without, which only its step knows (from 1.0.269).
+        # Whom an agent's email went without, which only its step knew (1.0.269 to 1.0.XXX). Kept
+        # for the records of runs made before agent steps had planned items.
         f'- {text}' for step in execution_steps or () if isinstance(step, dict)
         for text in left_out_texts({'person_fields': step.get('person_fields_left_out')})
     ]
@@ -1384,6 +1562,11 @@ class PersonFieldGate(DirectoryRecord):
                 # Planned for a card, and the action no longer shows one: nobody would see the address.
                 item.update(reason=NOT_WRITTEN, missing=list(dict.fromkeys(unseen)))
         self.unstated = {}
+        # Reads a group's members for the person to choose from: ``reader(group_id)`` gives
+        # ``[{'address', 'name'}]``, or None where they cannot be read. Set by the step's call.
+        self.group_reader = None
+        # The invites whose group the person chose from, or could not: ``{(function, item)}``.
+        self.group_chosen = set()
 
     def fingerprint_value(self):
         return [
@@ -1404,6 +1587,10 @@ class PersonFieldGate(DirectoryRecord):
             else:
                 view['reason'] = outcome['reason']
                 view['missing'].append(field)
+        if (item['function'], item['item']) in self.group_chosen:
+            # The person chose who of the group is invited, so the group itself is not added.
+            view['fields']['include_group_members'] = False
+            view['fields'].pop('group_id', None)
         return view
 
     def settle_at_call(self, point, outcome):
@@ -1420,7 +1607,80 @@ class PersonFieldGate(DirectoryRecord):
         })
         outcome = self.answered_value(point, outcome)
         self.at_call.setdefault((function, number), {})[point['field']] = outcome
+        if point.get('group'):
+            self.group_chosen.add((function, number))
         return outcome
+
+    def _group_point(self, function, number, wanted, group_id, keep=(), written=()):
+        """The point that lists a group's members, where an invite would add all of them unseen.
+
+        None where none is needed (from 1.0.XXX). Where the members cannot be listed, the item
+        is given its closed reason instead, and is not made. ``written`` are other addresses the
+        call named, offered beside the members.
+        """
+        if (
+            function != 'create_calendar_invite' or self.modes.get(function) == REVIEWED_MODE
+            or _flag(wanted) is not True or (function, number) in self.group_chosen
+        ):
+            return None
+        definition = field_definition(function, 'attendee_emails')
+        keep = [person for person in people(list(keep or ())) if person not in self.self_addresses]
+        members = self.group_reader(str(group_id or '').strip()) if callable(self.group_reader) else None
+        choices = {}
+        for member in members or ():
+            address = str(member.get('address') or '').strip().lower()
+            if is_address(address) and address not in self.self_addresses and address not in keep:
+                name = str(member.get('name') or '').strip()[:_MAX_TEXT]
+                choices.setdefault(address, {
+                    'value': address, 'label': (f'{name} ({address})' if name else address)[:200], 'description': '',
+                })
+        for address in written:
+            if address not in keep:
+                choices.setdefault(address, {'value': address, 'label': address, 'description': ''})
+        point = _point(function, definition, number, keep=keep, group=True, choices=list(choices.values()))
+        reason = GROUP_UNREADABLE if members is None else (
+            GROUP_TOO_LARGE if len(choices) > _MAX_GROUP_CHOICES else None
+        )
+        if reason:
+            self.settle_at_call(point, {'reason': reason})
+            return None
+        if not choices:
+            # Nobody but the people it names is in the group, so there is nobody to choose.
+            self.settle_at_call(point, {'value': []})
+            return None
+        return point
+
+    def call_parameters(self, function, parameters):
+        """The call to make, where the person chose who of a group it invites; else the call as written.
+
+        The group's own flag is then off, so the action adds nobody else (from 1.0.XXX).
+        """
+        if function != 'create_calendar_invite' or not self.group_chosen or _flag(
+            parameters.get('include_group_members'),
+        ) is not True:
+            return parameters
+        chosen = [number for name, number in self.group_chosen if name == function]
+        number = self.call.get('item') if self.call.get('bound') else None
+        if number is None:
+            subject = exact_subject(parameters.get('subject'))
+            named = [
+                each for each in chosen if subject and subject in (
+                    self.subject_of(function, each), (self.asked_for.get((function, each)) or {}).get('subject'),
+                )
+            ]
+            number = named[0] if len(named) == 1 else (chosen[0] if len(chosen) == 1 else None)
+        view = next((
+            self._view(item) for item in [*self.items, *self.added] if (item['function'], item['item']) == (function, number)
+        ), None)
+        if view is None or view['reason']:
+            return parameters
+        attendees = []
+        for person in view['fields'].get('attendee_emails') or ():
+            attendees.extend(sorted(self.self_addresses) if person == SELF else [person])
+        return {
+            **parameters, 'attendee_emails': list(dict.fromkeys(attendees)), 'include_group_members': False,
+            'group_id': '',
+        }
 
     def new_item(self, function):
         """The number of an item the plan did not foresee. A number is given out once."""
@@ -1495,13 +1755,56 @@ class PersonFieldGate(DirectoryRecord):
         return points
 
     def _new_points(self, function, number, parameters):
-        """Everything an item the plan did not foresee needs. One form asks for all of it."""
-        return [
-            _point(function, definition, number, choices=self.offered([
-                found for person in people(parameters.get(definition['field'])) for found in self.found_with(person)
-            ]) if definition['type'] == FIELD_PEOPLE else None)
-            for definition in field_definitions(function) if definition['needed']
-        ]
+        """Everything an item the plan did not foresee needs. One form asks for all of it.
+
+        Every person it names is chosen by the person: from those the directory found and the
+        addresses the call wrote, and, for an invite of a group that goes out without a card, from
+        the group's members. A time the call wrote is filled in for the person to confirm. Nothing
+        the call wrote stands by itself (from 1.0.XXX; before, only the needed fields were asked
+        for, and the others had to be left out).
+        """
+        points = []
+        for definition in field_definitions(function):
+            field, value = definition['field'], parameters.get(definition['field'])
+            if definition['type'] == FIELD_PEOPLE:
+                written = [person for person in people(value) if is_address(person) and not (
+                    field == 'attendee_emails' and person in self.self_addresses
+                )]
+                if field == 'attendee_emails' and _flag(parameters.get('include_group_members')) is True and (
+                    self.modes.get(function) != REVIEWED_MODE
+                ):
+                    group = self._group_point(
+                        function, number, True, parameters.get('group_id'), written=written,
+                    )
+                    if group is None:
+                        # The members could not be listed, and the item is not made: nothing is asked.
+                        # Or nobody else is in the group, and there is nobody to choose.
+                        if self._view_reason(function, number):
+                            return []
+                        continue
+                    points.append(group)
+                    continue
+                if not definition['needed'] and not written:
+                    continue
+                choices = self.offered([found for person in written for found in self.found_with(person)])
+                known = {choice['value'] for choice in choices}
+                choices += [
+                    {'value': person, 'label': person, 'description': ''} for person in written if person not in known
+                ]
+                points.append(_point(
+                    function, definition, number, choices=choices[:_MAX_PEOPLE_OFFERED], written=bool(written),
+                ))
+            elif definition['needed']:
+                proposed = form_moment(value) if definition['type'] == FIELD_MOMENT else None
+                points.append(_point(function, definition, number, proposed=proposed))
+        return points
+
+    def _view_reason(self, function, number):
+        """The closed reason an item already has, or None."""
+        return next((
+            self._view(item)['reason'] for item in [*self.items, *self.added]
+            if (item['function'], item['item']) == (function, number)
+        ), None)
 
     def _differs(self, item, function, parameters):
         """The fields in which a call is not what this item states."""
@@ -1565,10 +1868,21 @@ class PersonFieldGate(DirectoryRecord):
                 return [], []
             points, names = self._unresolved(item, parameters)
             fits = set(self._differs(item, function, parameters)) <= {found['field'] for found in item['found']}
-            return (points, names) if fits else ([], [])
+            if not fits:
+                return [], []
+            if not names:
+                group = self._group_point(
+                    function, item['item'], item['fields'].get('include_group_members'),
+                    item['fields'].get('group_id') or parameters.get('group_id'), item['fields'].get('attendee_emails'),
+                )
+                if group is not None:
+                    points.append(group)
+            return points, names
         # The plan foresaw none. A call that does not carry what was given for another is a new one.
         same = None
-        for item in (self._view(item) for item in self.added if item['function'] == function):
+        # An unforeseen item that was made, where nobody sees a second one, covers no other call: a
+        # further email or invite is an item of its own, asked for by itself (from 1.0.XXX).
+        for item in (self._view(item) for item in self.added if item['function'] == function and not self._closed(item)):
             if item['reason']:
                 asked = self.asked_for.get((function, item['item'])) or {}
                 if self.call.get('content') and asked.get('content') == self.call['content']:
@@ -1770,6 +2084,11 @@ class PersonFieldGate(DirectoryRecord):
             items = [own]
         elif asked is not None and self.call.get('bound'):
             items = [asked]
+        else:
+            items = [item for item in items if not self._closed(item)]
+            if not items:
+                self._keep_extra(function, ALREADY_MADE, parameters)
+                return self._refusal(function, [], ALREADY_MADE)
         differing = None
         for base in items:
             item = self._view(base)
@@ -1919,111 +2238,3 @@ class PersonFieldGate(DirectoryRecord):
             **({'label': entry['label']} if entry['label'] else {}),
         } for entry in self.extra)]
 
-
-class WrittenAddressGate(DirectoryRecord):
-    """Holds what an agent step sends to the addresses the person gave (from 1.0.269).
-
-    An agent's plan step cannot state person fields. Where the agent's action sends without showing
-    a card, an address stands only when it is one the person wrote (``PersonWords``), answered, or
-    their own: the rule a plan's ``request`` addresses meet. A recipient that is not is asked for;
-    an optional person who is not is left off and named in the reply. With a card, nothing is held
-    but a needed field left empty.
-    """
-
-    def __init__(self, read_words, *, self_address=None):
-        super().__init__(self_address)
-        self._read_words, self._words = read_words, None
-        # ``{(function, item): {field: outcome}}``: an item is the one call a form was raised for.
-        self.answered = {}
-        self._numbers = {}
-        self.left_out = []
-        self.refused = []
-
-    def words(self):
-        """The person's words, read once and only when an address has to be compared with them."""
-        if self._words is None:
-            self._words = self._read_words()
-        return self._words
-
-    def _given(self, person):
-        return is_address(person) and (
-            person in self.self_addresses
-            or any(
-                person in people(outcome.get('value')) for (function, _item), outcomes in self.answered.items()
-                for field, outcome in outcomes.items() if field_definition(function, field)['type'] == FIELD_PEOPLE
-            )
-            or self.words().give(person)
-        )
-
-    def settle_at_call(self, point, outcome):
-        outcome = self.answered_value(point, outcome)
-        self.answered.setdefault((point['function'], point['item']), {})[point['field']] = outcome
-        return outcome
-
-    def new_item(self, function):
-        taken = [number for name, number in self.answered if name == function]
-        self._numbers[function] = max([0, *taken, self._numbers.get(function, 0)]) + 1
-        return self._numbers[function]
-
-    def review(self, function, parameters, mode):
-        """``(points, parameters, left_out)``: what is open, and the call without people nobody gave."""
-        points, kept, left_out, number = [], dict(parameters), [], self.call.get('item') or 1
-        for definition in field_definitions(function):
-            field, value = definition['field'], parameters.get(definition['field'])
-            if definition['type'] == FIELD_PEOPLE:
-                called = people(value)
-                unwritten = [person for person in called if mode != REVIEWED_MODE and not self._given(person)]
-                written = [person for person in called if person not in unwritten]
-                if definition['needed'] and (unwritten or not called):
-                    searches = [found for person in unwritten for found in self.found_with(person)]
-                    points.append(_point(
-                        function, definition, number, keep=written, choices=self.offered(searches),
-                    ))
-                elif unwritten:
-                    kept[field] = written or ''
-                    left_out.append({
-                        'function': function, 'field': field, 'item': 1, 'origin': ORIGIN_LEFT_OUT, 'value': unwritten,
-                    })
-            elif definition['needed'] and not str(value or '').strip():
-                points.append(_point(function, definition, number))
-        return points, kept, left_out
-
-    def refuse(self, function, parameters, points):
-        """The refusal of a call whose needed values the person did not give, or gave differently."""
-        fields = [point['field'] for point in points]
-        answered = self.answered.get((function, self.call.get('item'))) or {}
-        outcomes = {field: answered.get(field) or {} for field in fields}
-        reason = next((outcome['reason'] for outcome in outcomes.values() if 'reason' in outcome), None)
-        values = {field: deepcopy(outcome['value']) for field, outcome in outcomes.items() if 'value' in outcome}
-        if not reason and not values:
-            reason = LIMIT_REACHED
-        entry = {
-            'function': function, 'reason': reason or VALUES_NOT_USED, 'fields': fields,
-            'content': self.call.get('content'), 'reply': self.call.get('reply'), 'label': self.call.get('label'),
-        }
-        self.refused.append(entry)
-        return {
-            'error': REFUSAL_CODE, 'error_type': 'invalid_argument', 'operation': function, 'fields': fields,
-            'message': (
-                f'This {ITEM_NAMES[function]} is not to be made in this step: nobody gave these fields for it, and '
-                'an address given for another one does not stand for them. Nothing was sent.' if reason else
-                'The user gave the values in person_values for these fields. Make this call only with them, '
-                'or leave it out. Nothing was sent.'
-            ),
-            **({'reason': reason} if reason else {'person_values': values}),
-        }
-
-    def made(self, function, parameters, left_out=()):
-        """Record that a call was made, and whom it went without."""
-        self.refused = [
-            entry for entry in self.refused if entry['function'] != function or not self._corrects(entry)
-        ]
-        self.left_out.extend(entry for entry in deepcopy(list(left_out)) if entry not in self.left_out)
-
-    def not_made(self):
-        told = []
-        for entry in self.refused:
-            entry = {key: entry[key] for key in ('function', 'reason', 'fields', 'label') if entry.get(key)}
-            if entry not in told:
-                told.append(entry)
-        return [{**entry, 'item': number} for number, entry in enumerate(told, 1)]

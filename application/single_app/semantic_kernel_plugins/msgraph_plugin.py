@@ -948,6 +948,26 @@ class MSGraphPlugin(BasePlugin):
 
         return normalized_group_id, added_count
 
+    def group_member_choices(self, group_id: str = "") -> Optional[List[Dict[str, str]]]:
+        """The members a group invite would add, for the person to choose from; None if they cannot be read.
+
+        The same group and the same access check as ``include_group_members`` (from 1.0.XXX). Where
+        an invite would go out without a card, the step asks the person who of them it is for,
+        instead of adding all of them. Not a kernel function: the step's model never calls it.
+        """
+        attendees_by_email: Dict[str, Dict[str, Any]] = {}
+        try:
+            self._resolve_group_attendees(group_id, attendees_by_email)
+        except (ValueError, LookupError, PermissionError, AzureError):
+            return None
+        return [
+            {
+                "address": attendee["emailAddress"]["address"],
+                "name": attendee["emailAddress"].get("name") or "",
+            }
+            for attendee in attendees_by_email.values()
+        ]
+
     def _normalize_top(self, top: int) -> int:
         try:
             normalized_top = int(top)
