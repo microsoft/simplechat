@@ -578,6 +578,7 @@
     "functions_safety_remediation": "services",
     "functions_saved_analysis": "services",
     "functions_saved_analysis_input": "services",
+    "functions_scheduled_work_facts": "services",
     "functions_schema_diagnostics": "base",
     "functions_search": "services",
     "functions_search_service": "services",

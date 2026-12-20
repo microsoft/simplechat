@@ -497,6 +497,7 @@ from functions_chart_operations import (
 )
 from functions_conversation_cache import invalidate_conversation_cache_for_item
 from functions_agent_turn_scope import describe_agent_scope
+from functions_scheduled_work_facts import build_scheduled_work_facts
 from functions_conversation_context import (
     CONVERSATION_CONTEXT_FUNCTION_NAME,
     CONVERSATION_CONTEXT_METADATA_TYPE,
@@ -978,6 +979,14 @@ def _record_context_usage(history_debug_info, prepared_history, model_name, cont
         )
 
 
+def _current_scheduled_work_facts():
+    """Where this user can set up work that runs later (run 26, WF-03), or None outside a request."""
+    if not has_request_context():
+        return None
+    roles = (session.get('user') or {}).get('roles', [])
+    return build_scheduled_work_facts(get_settings(), roles)
+
+
 def _prepare_conversation_context_for_invocation(
     conversation_history,
     agent_citations,
@@ -1007,6 +1016,7 @@ def _prepare_conversation_context_for_invocation(
         model_name=model_name,
         model_provider=model_provider,
         model_endpoint_id=model_endpoint_id,
+        scheduled_work=_current_scheduled_work_facts(),
         **agent_fields,
     )
     context_json = serialize_conversation_context_snapshot(context_snapshot)
