@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.305)**
+
+#### Bug Fixes
+
+*   **Screening Publication No Longer Imports the Document Module**
+    *   Publishing screened content reads the document module's storage, search and embedding helpers from the module that calls it, instead of importing `functions_documents`, which imports it.
+    *   Screened documents are published, re-read and indexed as before. The import layering guard's allow-list loses one link.
+    *   (Ref: `content_screening/publication.py`, `functions_documents.py`, `import_layers.json`, `test_screening_publication_layering.py`, `IMPORT_LAYERING_C_PUBLICATION_FIX.md`)
+
 ### **(v1.0.304)**
 
 #### Bug Fixes

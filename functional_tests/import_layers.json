@@ -7,7 +7,6 @@
   "loaders": {"functions_document_transform": "the document format adapter registered for an output format (functions_document_transform_docx, functions_document_transform_pptx)", "semantic_kernel_plugins.logged_plugin_loader": "the plugin module a manifest names, from semantic_kernel_plugins", "semantic_kernel_plugins.plugin_loader": "every plugin module in semantic_kernel_plugins, found by file name"},
   "allowed_links": [
     ["content_screening.jobs", "content_screening.service"],
-    ["content_screening.publication", "functions_documents"],
     ["content_screening.repository", "content_screening.jobs"],
     ["content_screening.service", "content_screening.reviews"],
     ["content_screening.service", "functions_documents"],
