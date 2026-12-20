@@ -254,7 +254,7 @@ line against the fixture, and every difference is one of these deliberate change
   and states that a step using an earlier output's maker reads it or what it was made from;
 - error_site in planner logs: line numbers in the orchestration modules this change edits.
 
-Recaptured in 1.0.309 (run 26: changing from chat a workflow this conversation created). The capture
+Recaptured in 1.0.387 (run 26: changing from chat a workflow this conversation created). The capture
 was diffed line by line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: the workflow proposal instructions describe the "revises" relation, the
   "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change

@@ -92,6 +92,8 @@ def _build_stub_modules():
     activity_logging.log_web_search_consent_acceptance = lambda **payload: None
     # route_backend_orchestration imports it for accepted workflow proposals.
     activity_logging.log_workflow_creation = lambda **payload: None
+    # And this one for an applied revision of a workflow chat created (1.0.387).
+    activity_logging.log_workflow_update = lambda **payload: None
     activity_logging.log_agent_run = lambda **payload: None
 
     appinsights = types.ModuleType("functions_appinsights")

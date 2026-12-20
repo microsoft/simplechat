@@ -2,8 +2,8 @@
 # test_workflow_revise_from_chat.py
 """
 Functional test for changing, from chat, a workflow this conversation created.
-Version: 1.0.309
-Implemented in: 1.0.309
+Version: 1.0.387
+Implemented in: 1.0.387
 
 This test ensures that a follow-up turn can change the workflow a proposal of this conversation
 created, while nobody has edited it in the workflow editor since (run 26, WF-10 turn 2 was told
@@ -33,7 +33,7 @@ import pytest
 
 from test_orchestration_harness_routes import modules  # noqa: F401
 from test_orchestration_workflow_proposal_routes import (  # noqa: F401
-    BLUEPRINT, CONVERSATION, EMAIL, OWNER, READY_PLANNING, RUN, SECOND, STEP, ZONE, accept, code, decision, deny,
+    BLUEPRINT, CONVERSATION, EMAIL, OWNER, READY_PLANNING, SECOND, STEP, ZONE, accept, code, decision, deny,
     h, listed, login, seed_run, stored_workflow, writes,
 )
 from test_support.orchestration_revisions import AtomicMemoryContainer
@@ -48,7 +48,7 @@ FIRST_TASK = {"title": "Read the readings", "instructions": "Read the latest sen
 
 
 def test_version_includes_chat_revisions():
-    assert_app_version_at_least("1.0.309")
+    assert_app_version_at_least("1.0.387")
 
 
 def _facts(h, turn_id):

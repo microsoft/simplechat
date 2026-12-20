@@ -1,6 +1,6 @@
 # Changing a workflow from chat
 
-Implemented in version: **1.0.309**.
+Implemented in version: **1.0.387**.
 
 Application version tracking: `application\single_app\config.py`.
 

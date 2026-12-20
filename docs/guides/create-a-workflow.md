@@ -239,7 +239,7 @@ To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
 then reads **Replaced** and can't be created.
 
-From **1.0.309**, you can also ask in the same conversation to change a workflow
+From **1.0.387**, you can also ask in the same conversation to change a workflow
 that conversation created, for example "add a first step that reads the current
 readings". A **Proposed changes** card shows the workflow as it would be and marks
 each task that's new or changed. Nothing changes until you choose **Apply

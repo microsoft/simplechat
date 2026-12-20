@@ -1310,7 +1310,7 @@ the answer's files, and nothing is created until you choose. See
 From **1.0.179**, a proposal that a later proposal in the same conversation
 replaced reads **Replaced** and offers no actions.
 
-From **1.0.309**, when you ask to change a workflow the same conversation created,
+From **1.0.387**, when you ask to change a workflow the same conversation created,
 and nobody has edited it in the workflow editor since, a **Proposed changes** card
 follows the answer instead:
 
