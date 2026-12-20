@@ -4716,7 +4716,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "ae21c6fad569bf39b61ad394375fbf27b16eddfdcdbba999c665c09f54bec953"
+        "imports_sha256": "39ab86d1f93101488c38e190e0e27d11758c8a1be1d2651cf919d32e404db26c"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -4732,7 +4732,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "ae21c6fad569bf39b61ad394375fbf27b16eddfdcdbba999c665c09f54bec953"
+        "imports_sha256": "39ab86d1f93101488c38e190e0e27d11758c8a1be1d2651cf919d32e404db26c"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -7948,8 +7948,8 @@
     "functional_tests/test_orchestration_elicitation_context.py::MemoryContainer": "58b6664323cd3f3d7a7226ec7799a8790adb7ad263368b8d1606e3067781a877",
     "functional_tests/test_orchestration_external_bootstrap.py::BoundedMemoryContainer": "bd58572f9260ba7706b856aabc59262354fb55e3349c6d9b93acb8d4886732fe",
     "functional_tests/test_orchestration_external_metadata.py::RecordedContainer": "d549c7964480d85b7edd0b04753a5bf222896290f29f118a7541a33bf762d6f0",
-    "functional_tests/test_orchestration_image_references.py::test_candidate_computation_images_only_and_conversation_mismatch.Messages": "1aa2ded5125f67b6eee588e5b0254116e5d3217e4a87ae3fc4df0b805ca156a1",
-    "functional_tests/test_orchestration_image_references.py::test_candidates_use_enriched_metadata_scopes_and_fold_uploads.Messages": "224d844a9119a3f97e938c222d967753f237038abb917f7c7fcc35cce7835d64",
+    "functional_tests/test_orchestration_image_references.py::test_candidate_computation_images_only_and_conversation_mismatch.Messages": "570dee82ae340ba5b0d730c42220f9f843a9b738f56209d1f3068b7032fccd39",
+    "functional_tests/test_orchestration_image_references.py::test_candidates_use_enriched_metadata_scopes_and_fold_uploads.Messages": "3af5f3361164643697cd4772d56c6b5011724099c6a5f5fc86a074145ff11aa9",
     "functional_tests/test_orchestration_publication_policy.py::embedded-APPROVAL_PROBE::Messages": "2a3b0594aa169126b37006a4fd16a41679d68d8b6a0a733f48a60d1828c7b618",
     "functional_tests/test_orchestration_source_access.py::AuthorityContainer": "3a51c1de837a9e4a06faf8efdb6fa856cddf21db1b35c54def3404f673ee5e68",
     "functional_tests/test_orchestration_workflow_handoff_routes.py::Items": "6914cac3c722eef349cf1501a2be418bb3f6b4f43313a2417b7011488b0a70e2",
@@ -18720,10 +18720,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "00ee5f1677cc6711db1be0c2d4538743fc6e75a3f025446ec339776d70fdebb5"
+        "module_sha256": "7345209185843b5fee9f4148317860b7640e81f19be17e38c5e60e7964544cc4"
       },
       "classification": "response-unused",
-      "contract": "generate_chat_image_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "generate_chat_image_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.306: the boundary's own AST is unchanged; only image edit capability imports moved to functions_image_edit_capability, so the module or import fingerprint changed.",
       "evidence_scope": "source-review",
       "tests": []
     },
