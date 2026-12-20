@@ -237,8 +237,18 @@ workflow** proposes one as described above.
 
 To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
-then reads **Replaced** and can't be created. A workflow you already created is
-changed in the workflow editor, not by a new proposal.
+then reads **Replaced** and can't be created.
+
+From **1.0.309**, you can also ask in the same conversation to change a workflow
+that conversation created, for example "add a first step that reads the current
+readings". A **Proposed changes** card shows the workflow as it would be and marks
+each task that's new or changed. Nothing changes until you choose **Apply
+changes**; the workflow keeps whether it's on or paused, and its run history and
+alerts stay with the tasks you kept. **Edit in workflow editor** opens the saved
+workflow instead, and **Deny** leaves it as it is. Once you or anyone else edits
+that workflow in the workflow editor, chat no longer changes it: ask, and chat
+points you to the editor. Workflows created elsewhere, or in another
+conversation, are changed in the workflow editor.
 
 Use **Edit**, then **Ask AI**, to change the schedule. Review the AI changes and
 choose **Confirm and save**. If the interval is below policy, the error names the

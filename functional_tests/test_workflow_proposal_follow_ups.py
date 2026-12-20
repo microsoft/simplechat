@@ -89,7 +89,7 @@ def test_projection_carries_entries_only(modules):
 def test_registry_accepts_the_relation(modules):
     registry = importlib.import_module("functions_orchestration_registry")
     relation = registry.get_capability("workflow_propose")["inputs"]["properties"]["relation"]
-    assert relation["properties"]["kind"]["enum"] == ["replaces", "new"]
+    assert relation["properties"]["kind"]["enum"] == ["replaces", "revises", "new"]
     assert relation["additionalProperties"] is False
 
 

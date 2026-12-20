@@ -485,13 +485,20 @@
    "",
    "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
    "and their state: pending (its card is still open), created_enabled or created_paused (the user",
-   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
-   "is pending or accepted, the workflow_propose step states its \"relation\":",
-   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
-   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
-   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
-   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
-   "propose a separate workflow only if the user wants another one.",
+   "accepted it and the workflow exists), applied (the user applied a change to that workflow), or",
+   "denied, expired, replaced, deleted or unavailable. An entry whose \"kind\" is \"revision\" proposes a",
+   "change to a workflow this conversation created. When one is pending, accepted or applied, the",
+   "workflow_propose step states its \"relation\": {\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user",
+   "is changing an open proposal that is not a revision, {\"kind\":\"revises\",\"proposal\":\"<handle>\"} when",
+   "the user is changing the workflow of an entry whose \"revisable\" is true, or {\"kind\":\"new\"} for a",
+   "separate workflow. Replaces and revises both take the whole revised blueprint: start from the",
+   "blueprint the entry carries (the newest open or accepted entry and every revisable entry carry",
+   "one) and keep what the user did not ask to change. A revision's card applies the change to the",
+   "saved workflow when the user approves it, so the answer says the change is proposed and waits on",
+   "the card, never that the workflow was changed. A workflow whose entry has \"revisable\" false, or a",
+   "saved workflow with no entry here, was not made from this conversation's current proposal or was",
+   "edited in the workflow editor since: when the user asks to change one, say that the change is made",
+   "in the workflow editor, and propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
@@ -2557,13 +2564,20 @@
    "",
    "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
    "and their state: pending (its card is still open), created_enabled or created_paused (the user",
-   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
-   "is pending or accepted, the workflow_propose step states its \"relation\":",
-   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
-   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
-   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
-   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
-   "propose a separate workflow only if the user wants another one.",
+   "accepted it and the workflow exists), applied (the user applied a change to that workflow), or",
+   "denied, expired, replaced, deleted or unavailable. An entry whose \"kind\" is \"revision\" proposes a",
+   "change to a workflow this conversation created. When one is pending, accepted or applied, the",
+   "workflow_propose step states its \"relation\": {\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user",
+   "is changing an open proposal that is not a revision, {\"kind\":\"revises\",\"proposal\":\"<handle>\"} when",
+   "the user is changing the workflow of an entry whose \"revisable\" is true, or {\"kind\":\"new\"} for a",
+   "separate workflow. Replaces and revises both take the whole revised blueprint: start from the",
+   "blueprint the entry carries (the newest open or accepted entry and every revisable entry carry",
+   "one) and keep what the user did not ask to change. A revision's card applies the change to the",
+   "saved workflow when the user approves it, so the answer says the change is proposed and waits on",
+   "the card, never that the workflow was changed. A workflow whose entry has \"revisable\" false, or a",
+   "saved workflow with no entry here, was not made from this conversation's current proposal or was",
+   "edited in the workflow editor since: when the user asks to change one, say that the change is made",
+   "in the workflow editor, and propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
@@ -3187,13 +3201,20 @@
    "",
    "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
    "and their state: pending (its card is still open), created_enabled or created_paused (the user",
-   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
-   "is pending or accepted, the workflow_propose step states its \"relation\":",
-   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
-   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
-   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
-   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
-   "propose a separate workflow only if the user wants another one.",
+   "accepted it and the workflow exists), applied (the user applied a change to that workflow), or",
+   "denied, expired, replaced, deleted or unavailable. An entry whose \"kind\" is \"revision\" proposes a",
+   "change to a workflow this conversation created. When one is pending, accepted or applied, the",
+   "workflow_propose step states its \"relation\": {\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user",
+   "is changing an open proposal that is not a revision, {\"kind\":\"revises\",\"proposal\":\"<handle>\"} when",
+   "the user is changing the workflow of an entry whose \"revisable\" is true, or {\"kind\":\"new\"} for a",
+   "separate workflow. Replaces and revises both take the whole revised blueprint: start from the",
+   "blueprint the entry carries (the newest open or accepted entry and every revisable entry carry",
+   "one) and keep what the user did not ask to change. A revision's card applies the change to the",
+   "saved workflow when the user approves it, so the answer says the change is proposed and waits on",
+   "the card, never that the workflow was changed. A workflow whose entry has \"revisable\" false, or a",
+   "saved workflow with no entry here, was not made from this conversation's current proposal or was",
+   "edited in the workflow editor since: when the user asks to change one, say that the change is made",
+   "in the workflow editor, and propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
@@ -3685,13 +3706,20 @@
    "",
    "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
    "and their state: pending (its card is still open), created_enabled or created_paused (the user",
-   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
-   "is pending or accepted, the workflow_propose step states its \"relation\":",
-   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
-   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
-   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
-   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
-   "propose a separate workflow only if the user wants another one.",
+   "accepted it and the workflow exists), applied (the user applied a change to that workflow), or",
+   "denied, expired, replaced, deleted or unavailable. An entry whose \"kind\" is \"revision\" proposes a",
+   "change to a workflow this conversation created. When one is pending, accepted or applied, the",
+   "workflow_propose step states its \"relation\": {\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user",
+   "is changing an open proposal that is not a revision, {\"kind\":\"revises\",\"proposal\":\"<handle>\"} when",
+   "the user is changing the workflow of an entry whose \"revisable\" is true, or {\"kind\":\"new\"} for a",
+   "separate workflow. Replaces and revises both take the whole revised blueprint: start from the",
+   "blueprint the entry carries (the newest open or accepted entry and every revisable entry carry",
+   "one) and keep what the user did not ask to change. A revision's card applies the change to the",
+   "saved workflow when the user approves it, so the answer says the change is proposed and waits on",
+   "the card, never that the workflow was changed. A workflow whose entry has \"revisable\" false, or a",
+   "saved workflow with no entry here, was not made from this conversation's current proposal or was",
+   "edited in the workflow editor since: when the user asks to change one, say that the change is made",
+   "in the workflow editor, and propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
@@ -7326,6 +7354,7 @@
           "type": "string",
           "enum": [
            "replaces",
+           "revises",
            "new"
           ]
          },
@@ -26474,6 +26503,7 @@
           "type": "string",
           "enum": [
            "replaces",
+           "revises",
            "new"
           ]
          },
@@ -31487,6 +31517,7 @@
           "type": "string",
           "enum": [
            "replaces",
+           "revises",
            "new"
           ]
          },
@@ -42712,6 +42743,7 @@
           "type": "string",
           "enum": [
            "replaces",
+           "revises",
            "new"
           ]
          },
@@ -71176,7 +71208,7 @@
    "status": {
     "status": 200,
     "content_type": "application/json",
-    "sha256": "21217bffee8c3356aef5319f4de1b41b6529498108901dbad73fb832aca866e6",
+    "sha256": "397062c26ed633d10720fb725758e0a9b5184430bf281cf216fc5a1f219fcc0d",
     "body": {
      "proposals": [
       {
@@ -71189,6 +71221,7 @@
        },
        "created_at": "2031-03-04T14:00:00+00:00",
        "expires_at": "2031-03-18T14:00:00+00:00",
+       "kind": "create",
        "m365": {
         "approval_state": null,
         "can_send": false,
@@ -71634,7 +71667,7 @@
    "status_after_accept": {
     "status": 200,
     "content_type": "application/json",
-    "sha256": "fd99af3baa55308f039dbc46f6f7ab2d84efebf00e75d318de0d9ec6e14af0d5",
+    "sha256": "d8ba742583741c43b346792599771d237b073b5270dc585b98c6e2a4d0da4969",
     "body": {
      "proposals": [
       {
@@ -71647,6 +71680,7 @@
        },
        "created_at": "2031-03-04T14:00:00+00:00",
        "expires_at": "2031-03-18T14:00:00+00:00",
+       "kind": "create",
        "m365": {
         "approval_state": null,
         "can_send": false,
@@ -71780,7 +71814,7 @@
    "status_after_deny": {
     "status": 200,
     "content_type": "application/json",
-    "sha256": "82fbdc03d0f3cc3ac2df12ef8122f51af7ca8610fe32e4e7fe0bdc29ff5d3ff1",
+    "sha256": "e148e6a23dd640bf2ef433aa6702e37a701d6aea5eb9e8833afa93dd106f09f0",
     "body": {
      "proposals": [
       {
@@ -71793,6 +71827,7 @@
        },
        "created_at": "2031-03-04T14:00:00+00:00",
        "expires_at": "2031-03-18T14:00:00+00:00",
+       "kind": "create",
        "m365": {
         "approval_state": null,
         "can_send": false,

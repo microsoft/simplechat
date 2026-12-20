@@ -26,6 +26,8 @@ export const WORKFLOW_PROPOSAL_STATES = [
     'pending', 'creating', 'created_enabled', 'created_paused', 'denied', 'deleted', 'expired', 'unavailable',
     // A later proposal in this conversation took its place (from 1.0.179).
     'replaced',
+    // A change to a workflow this conversation created, applied or being applied (run 26).
+    'applied', 'applying',
 ] as const;
 export type WorkflowProposalState = typeof WORKFLOW_PROPOSAL_STATES[number];
 
@@ -52,6 +54,8 @@ export interface WorkflowProposalTask {
     instructions: string;
     /** Present when the task merges files with code instead of running a model or agent. */
     merge?: WorkflowProposalMerge;
+    /** On a revision: whether this task is new or changed against the saved workflow (run 26). */
+    changed?: boolean;
 }
 
 export const MERGE_FILES = ['inputs', 'changed', 'all', 'recent'] as const;
@@ -107,7 +111,17 @@ export interface WorkflowProposalSummary {
     file_sync_sources: string[];
     alerts: WorkflowProposalAlerts;
     durable: boolean;
+    /** On a revision: what else changes against the saved workflow (run 26). */
+    revision?: WorkflowProposalRevision;
 }
+
+export interface WorkflowProposalRevision {
+    trigger_changed: boolean;
+    removed_tasks: number;
+}
+
+/** A proposal creates a workflow, or (run 26) changes one this conversation created. */
+export type WorkflowProposalKind = 'create' | 'revision';
 
 export interface WorkflowProposalAlertRule {
     name: string;
@@ -163,6 +177,7 @@ export interface WorkflowProposalActions {
 export interface WorkflowProposal {
     proposal_id: string;
     step_id: string;
+    kind: WorkflowProposalKind;
     state: WorkflowProposalState;
     reason: string | null;
     created_at: string | null;
@@ -196,6 +211,14 @@ export interface WorkflowProposalAcceptResponse {
     created: boolean;
     state: 'created_enabled' | 'created_paused';
     workflow: WorkflowProposalWorkflow;
+}
+
+export interface WorkflowRevisionApplyResponse {
+    proposal_id: string;
+    /** False when the changes were already applied, by this card or another tab. */
+    applied: boolean;
+    state: 'applied';
+    workflow: WorkflowProposalWorkflow | null;
 }
 
 export interface WorkflowProposalDraft {
@@ -261,7 +284,14 @@ function taskOf(value: unknown): WorkflowProposalTask {
                 output_format: oneOf(MERGE_OUTPUT_FORMATS, merge.output_format),
             },
         } : {}),
+        ...(value.changed === undefined ? {} : { changed: flagOf(value.changed) }),
     };
+}
+
+function revisionOf(value: unknown): WorkflowProposalRevision {
+    if (!isRecord(value)) invalid();
+    const removed = countOf(value.removed_tasks);
+    return { trigger_changed: flagOf(value.trigger_changed), removed_tasks: removed === null ? invalid() : removed };
 }
 
 function alertsOf(value: unknown): WorkflowProposalAlerts {
@@ -315,6 +345,7 @@ function summaryOf(value: unknown): WorkflowProposalSummary | null {
         file_sync_sources: textsOf(value.file_sync_sources),
         alerts: alertsOf(value.alerts),
         durable: flagOf(value.durable),
+        ...(value.revision === undefined ? {} : { revision: revisionOf(value.revision) }),
     };
 }
 
@@ -360,13 +391,21 @@ function actionsOf(value: unknown): WorkflowProposalActions {
 function proposalOf(value: unknown): WorkflowProposal {
     if (!isRecord(value) || !Array.isArray(value.similar_workflows)) invalid();
     const state = oneOf(WORKFLOW_PROPOSAL_STATES, value.state);
+    // A server from before run 26 sends no kind: every proposal it shows creates a workflow.
+    const kind = value.kind === undefined ? 'create' : oneOf(['create', 'revision'] as const, value.kind);
     const created = state === 'created_enabled' || state === 'created_paused';
     const workflow = value.workflow === null ? null : workflowOf(value.workflow);
-    // A created proposal always names its workflow, and nothing else does.
-    if (created !== (workflow !== null)) invalid();
+    if (kind === 'create') {
+        // A created proposal always names its workflow, and nothing else does.
+        if (created !== (workflow !== null) || state === 'applied' || state === 'applying') invalid();
+    } else if (created || state === 'deleted' || state === 'creating') {
+        // A revision changes a workflow; it never creates one.
+        invalid();
+    }
     return {
         proposal_id: idOf(value.proposal_id),
         step_id: textOf(value.step_id),
+        kind,
         state,
         reason: optionalText(value.reason),
         created_at: optionalText(value.created_at),
@@ -415,6 +454,24 @@ export async function acceptWorkflowProposal(
         created: flagOf(response.created),
         state: oneOf(['created_enabled', 'created_paused'] as const, response.state),
         workflow: workflowOf(response.workflow),
+    };
+}
+
+/** Apply a revision to the workflow this conversation created. It takes no mode: the workflow keeps its state. */
+export async function applyWorkflowRevision(
+    runId: string,
+    proposalId: string,
+    conversationId: string,
+): Promise<WorkflowRevisionApplyResponse> {
+    const response = await api.post<unknown>(
+        proposalPath(runId, proposalId, 'accept'), { conversation_id: conversationId },
+    );
+    if (!isRecord(response) || response.proposal_id !== proposalId || response.state !== 'applied') invalid();
+    return {
+        proposal_id: proposalId,
+        applied: flagOf(response.applied),
+        state: 'applied',
+        workflow: response.workflow === null ? null : workflowOf(response.workflow),
     };
 }
 
