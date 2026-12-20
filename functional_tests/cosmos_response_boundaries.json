@@ -3924,7 +3924,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "1421386a0144cb4d828af7085068c63a78bea5d8abe3730634a177abe7b60ab3"
+        "imports_sha256": "07b4f1cd46a77e01ede12c641cc6b98933138fc06bfee2afc7157d2e5f9dcf7e"
       },
       "classification": "fault-injection",
       "contract": "Scoped point-read failure injection proves permission, throttling and storage-unavailable errors remain distinct from authoritative workflow deletion.",
@@ -3939,7 +3939,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "1421386a0144cb4d828af7085068c63a78bea5d8abe3730634a177abe7b60ab3"
+        "imports_sha256": "07b4f1cd46a77e01ede12c641cc6b98933138fc06bfee2afc7157d2e5f9dcf7e"
       },
       "classification": "fault-injection",
       "contract": "Invalid personal/group point response scope injection proves the loader fails closed instead of treating another scope as the requested workflow.",
@@ -3954,7 +3954,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "1421386a0144cb4d828af7085068c63a78bea5d8abe3730634a177abe7b60ab3"
+        "imports_sha256": "07b4f1cd46a77e01ede12c641cc6b98933138fc06bfee2afc7157d2e5f9dcf7e"
       },
       "classification": "fault-injection",
       "contract": "A non-document point response explicitly fails normalization with TypeError; it never becomes a success-shaped empty document or authoritative deletion.",
@@ -20268,7 +20268,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "75b2d807c3a1e36803a6ca2c07fc37a60af4434759c74a02925331e40d4e0ce2"
+        "module_sha256": "cdb7ffe7f5c6f9891e03c6e9db49aad0d6ee2a6bbbac269eb68114038f449419"
       },
       "classification": "sdk-compatible",
       "contract": "Conversation point mappings are field-read to enforce current ownership or participation access; no exact-dictionary document contract is entered. Moved unchanged from functions_m365_runtime.py at 1.0.394. Re-reviewed 1.0.394: the conversations container is now read through the config module when the check runs, not bound at import; the same container, the same read.",
@@ -20280,7 +20280,7 @@
     },
     "application/single_app/functions_m365_workflow_access.py::load_current_workflow": {
       "boundary": {
-        "sha256": "03033aa434b0c8b273fc0f86ff205142a605f76ad6a0f32507ed4f57082b3f9a",
+        "sha256": "c85c7339060a5163c69abb7048cfde6dbbe039526c60d9025d067e86070caac9",
         "points": [
           {
             "method": "read_item",
@@ -20290,10 +20290,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "75b2d807c3a1e36803a6ca2c07fc37a60af4434759c74a02925331e40d4e0ce2"
+        "module_sha256": "cdb7ffe7f5c6f9891e03c6e9db49aad0d6ee2a6bbbac269eb68114038f449419"
       },
       "classification": "normalized-strict",
-      "contract": "The exact personal/group partition point response is normalized before metadata projection and alert/editor contracts. Only an authoritative scoped 404 or stored deletion tombstone produces m365_workflow_missing; authorization, invalid responses and transient storage failures propagate. Real SDK tests preserve the existing plain editor projection. Moved unchanged from functions_m365_runtime.py at 1.0.394.",
+      "contract": "The exact personal/group partition point response is normalized before metadata projection and alert/editor contracts. Only an authoritative scoped 404 or stored deletion tombstone produces m365_workflow_missing; authorization, invalid responses and transient storage failures propagate. Real SDK tests preserve the existing plain editor projection. Moved unchanged from functions_m365_runtime.py at 1.0.394. Re-reviewed 1.0.394: the personal and group workflow containers are read through the config module when the loader runs, not imported inside it; the same containers and the same read.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_workflow_continuation_boundary.py"

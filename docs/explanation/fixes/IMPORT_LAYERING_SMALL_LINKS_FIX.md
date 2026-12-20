@@ -87,7 +87,11 @@ those processes, started by `background_tasks`. The test process registers them 
 `_conversation_access` read `cosmos_conversations_container` through `from config import ...` in the
 runtime, where code scanning's mutable-attribute finding had been dismissed. In
 `functions_m365_workflow_access` it reads `config.cosmos_conversations_container` when the check
-runs. The container and the read are the same.
+runs, and `load_current_workflow` reads `config.cosmos_group_workflows_container` and
+`config.cosmos_personal_workflows_container` when it runs instead of importing them inside the
+function, so the module imports `config` one way only. The containers and the reads are the same.
+Two Microsoft 365 test fixtures load the access module against their stub `config` and patch its
+workflow containers there.
 
 Every module that imported a moved name through its old module now imports it from the new one:
 17 import statements in 17 modules. The old modules keep no alias. Each still imports only the moved

@@ -80,10 +80,8 @@ def load_current_workflow(workflow):
     """Read authoritatively: only a scoped 404 or deletion tombstone means missing."""
     # Storage handles resolve at execution time, after workflow/runtime bootstrap.
     # The UI getters deliberately hide storage errors and cannot establish deletion.
-    from config import cosmos_group_workflows_container, cosmos_personal_workflows_container
-
     group_id = workflow.get("group_id")
-    container = cosmos_group_workflows_container if group_id else cosmos_personal_workflows_container
+    container = config.cosmos_group_workflows_container if group_id else config.cosmos_personal_workflows_container
     partition = group_id or workflow["user_id"]
     try:
         current = normalize_cosmos_document(container.read_item(
