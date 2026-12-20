@@ -1907,7 +1907,7 @@ def _prepared_program_prompt(
 
 
 def _prepared_state(store, step_id, binding, fingerprint):
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
 
     try:
         return store.load_lowering_state(
@@ -2405,7 +2405,7 @@ def _prior_attempt_correction(context, store, step):
     input only: it is shown to the author as rejected and is never run. Nothing is carried when
     the previous attempt left no confirmed program with a finding this code would return.
     """
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
 
     try:
         prior = store.load_prior_attempt_lowering(step["step_id"])
@@ -2717,7 +2717,8 @@ def _execute_prepared_relational(
     step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested,
 ):
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
-    from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
+    from functions_orchestration_checkpoint_errors import CheckpointError
+    from functions_orchestration_checkpoints import CheckpointStore
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
     from functions_orchestration_turn_ledger import Exchange, finding_has_detail, ledger_of
