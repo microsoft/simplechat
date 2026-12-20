@@ -207,7 +207,8 @@ from functions_msgraph_operations import (
 )
 from functions_m365_operations import M365_PLUGIN_TYPES, get_m365_action_definition, get_m365_default_config
 from functions_m365_enterprise import get_m365_source_policy
-from functions_simplechat_operations import SIMPLECHAT_DEFAULT_ENDPOINT, SIMPLECHAT_PLUGIN_TYPE
+from functions_simplechat_operations import SIMPLECHAT_PLUGIN_TYPE
+from functions_simplechat_endpoint import SIMPLECHAT_DEFAULT_ENDPOINT
 from functions_control_center_dashboard import (
     CONTROL_CENTER_ACTION_DEFAULT_DESCRIPTION,
     CONTROL_CENTER_ACTION_DEFAULT_ENDPOINT,

@@ -369,6 +369,7 @@ def environment(monkeypatch):
             group_access = load_real_module(scoped, "functions_group_document_access")
             management = load_real_module(scoped, "functions_group_document_management")
             load_real_module(scoped, "functions_group_document_projection_fence")
+            group_publication_view = load_real_module(scoped, "functions_group_document_publication_view")
             collaboration = load_real_module(scoped, "functions_group_document_collaboration")
             group_publication = load_real_module(scoped, "functions_group_document_publication")
             helper = load_real_module(scoped, "functions_group_document_reads")
@@ -391,6 +392,7 @@ def environment(monkeypatch):
             env.management = management
             env.collaboration = collaboration
             env.group_publication = group_publication
+            env.group_publication_view = group_publication_view
             env.config = config
             env.scoped_monkeypatch = scoped
             env.access = access

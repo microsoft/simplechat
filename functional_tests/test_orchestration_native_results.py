@@ -460,7 +460,7 @@ def test_wait_restart_and_duplicate_resume_never_plan_or_submit_again(monkeypatc
             raise AssertionError("Resume must never submit or build another native callback.")
 
         runtime.native.patcher.setattr(runtime.native.results, "open_native_tabular_result", open_once)
-        runtime.native.patcher.setattr(runtime.native.service, "build_native_tabular_compute_callback", no_submission)
+        runtime.native.patcher.setattr(runtime.native.callback, "build_native_tabular_compute_callback", no_submission)
         runtime.native.patcher.setattr(runtime.native.engine, "queue_tabular_generated_output_run", no_submission)
         planned = dict(runtime.calls)
         source_reads = len(runtime.native.blobs.reads)

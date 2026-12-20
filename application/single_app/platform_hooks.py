@@ -1,9 +1,11 @@
 # platform_hooks.py
-"""Calls from the platform (settings, Key Vault) up into services, registered once at startup.
+"""Calls up into services from modules below them, registered once at startup.
 
 ``functions_settings`` and ``functions_keyvault`` are imported by most of the application, so
-they cannot import the services they call without forming import cycles. Each such call is a
-named hook here. ``platform_hook_registration`` registers the real functions when it is
+they cannot import the services they call without forming import cycles. The generated-file
+source dispatch in ``functions_generated_artifact_sources`` is imported by the workflow runner
+and the publication paths, so it cannot import the orchestration, workflow and saved analysis
+owners it dispatches to either. Each such call is a named hook here. ``platform_hook_registration`` registers the real functions when it is
 imported, and every process entry (``app.py`` and ``simplechat_scheduler.py``) imports it
 before serving work.
 
@@ -13,16 +15,22 @@ There is no default and no fallback import. A hook called before registration ra
 """
 
 PLATFORM_HOOK_NAMES = (
+    "authorize_analysis_artifact",
+    "authorize_orchestration_output_artifact",
+    "authorize_workflow_saved_output_artifact",
     "embedding_settings_write_guard",
     "get_all_global_agents",
     "get_current_user_id",
     "get_user_profile_image",
     "initialize_screening_policy",
+    "load_orchestration_artifact_binding",
+    "load_workflow_artifact_binding",
     "mark_key_vault_secret_reminder_disabled",
     "resolve_application_identity_for_use",
     "resolve_key_vault_secret_reminder_config",
     "upsert_key_vault_secret_reminder",
     "validate_screening_configuration",
+    "validate_workflow_artifact_binding",
 )
 
 _registered_hooks = {}

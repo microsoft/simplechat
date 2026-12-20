@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.310)**
+
+#### Bug Fixes
+
+*   **Eight Small Import Cycles Removed**
+    *   Nine small pieces moved to new modules: the native compute callback, the group and public document publication views, the runtime usage recorder, the SimpleChat action endpoint, the chat memory blob client, the Microsoft 365 workflow access checks, the generated chat artifact address and the orchestration output's source binding. Each closed a cycle between two modules that import each other.
+    *   The generated file source dispatch reaches the orchestration, workflow and saved analysis owners through six hooks registered at startup, so it is in no import cycle. A hook that was never registered stops the call with an error instead of being skipped.
+    *   Tabular analysis, document publication, generated file downloads, action usage, plugin checks and Microsoft 365 workflows work as before. The import layering guard's allow-list goes from 8 to 0 links.
+    *   (Ref: `functions_native_tabular_compute_callback.py`, `functions_group_document_publication_view.py`, `functions_public_document_publication_view.py`, `runtime_usage_recording.py`, `functions_m365_workflow_access.py`, `functions_orchestration_artifact_binding.py`, `functions_generated_artifact_sources.py`, `platform_hooks.py`, `import_layers.json`, `test_import_layering_small_links.py`, `IMPORT_LAYERING_SMALL_LINKS_FIX.md`)
+
 ### **(v1.0.309)**
 
 #### Bug Fixes

@@ -111,9 +111,8 @@ from functions_generated_file_exports import (
     get_requested_structured_artifact_format,
     has_generated_file_output,
 )
-from functions_generated_artifact_sources import (
-    authorize_generated_artifact_source, generated_chat_artifact_address,
-)
+from functions_generated_artifact_sources import authorize_generated_artifact_source
+from functions_generated_artifact_address import generated_chat_artifact_address
 from functions_image_messages import build_image_message_documents, reassemble_image_message_content
 from functions_message_image_revisions import (
     read_image_revisions, remove_image_revisions, resolve_current_revision, revision_blob_location,
