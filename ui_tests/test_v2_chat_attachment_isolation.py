@@ -3,6 +3,7 @@
 Browser regressions for conversation-owned V2 chat attachments.
 Version: 0.261.414
 Implemented in: 0.261.414
+Updated for the current composer (Documents gated on documents_available): 1.0.309
 
 The real sidebar, composer, stores, and request builders run against synthetic
 APIs through the existing local/Azure Playwright connection. Navigation must
@@ -425,6 +426,12 @@ def test_search_all_does_not_follow_navigation(attachment_ui):
     }
     mount(page, api, conversation=ORIGIN_CHAT, orchestration=False)
     enable_uploads(page)
+    # Documents is offered only when the deployment reports it ready.
+    page.evaluate("""() => {
+        const store = window.OrchHarness.stores.bootstrap.useBootstrapStore;
+        store.setState(state => ({data: {...state.data,
+            features: {...state.data.features, documents_available: true}}}));
+    }""")
     documents = page.get_by_title("Documents", exact=True)
     expect(documents).to_have_attribute("aria-pressed", "true")
     open_from_rail(page, OTHER_TITLE)

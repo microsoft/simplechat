@@ -5,6 +5,10 @@ Version: 0.261.133
 Implemented in: 0.261.106
 Empty-policy activation coverage: 0.261.114
 Separate admin release-check request: 0.261.133
+Updated for the current V2 UI: 1.0.309 (Documents gated on documents_available,
+picker sources read from /api/v2/document-sources, workspace screening controls
+drawn only while screening is on, the Enhanced
+Citations requirement follows the Screen workspace uploads switch).
 
 Runs the real SPA with the existing closed workspace fixture and its Azure
 Playwright/DefaultAzureCredential connection support or explicit local fallback.
@@ -182,6 +186,8 @@ class ScreeningUiFixture(WorkspaceAuthoringFixture):
             "enable_content_screening": self.scan_enabled,
             "enable_file_sharing": True,
             "enable_extract_meta_data": True,
+            # The composer offers Documents only when the server reports them ready.
+            "documents_available": True,
         })
         payload["catalogs"]["models"] = copy.deepcopy(self.model_catalog)
         payload["user"]["is_admin"] = self.admin
@@ -206,6 +212,19 @@ class ScreeningUiFixture(WorkspaceAuthoringFixture):
                 }]}],
                 "field_schema": copy.deepcopy(screening_admin_schema()),
                 "section_status": {}, "runtime_flags": {}, "suppressed_capabilities": [],
+            })
+        elif entry.path == "/api/v2/document-sources" and entry.method == "GET":
+            # The V2 document picker lists sources by workspace through this endpoint;
+            # the personal workspace carries the same screened documents.
+            workspace = {
+                "kind": "personal", "id": None, "name": "My workspace", "key": "personal:",
+                "document_count": len(self.documents), "match_reason": None,
+            }
+            documents = [{"scope": workspace, "document": copy.deepcopy(document)} for document in self.documents]
+            self._json(route, {
+                "browsed_workspace": None, "workspaces": [workspace], "eligible_workspace_count": 1,
+                "matching_workspace_count": 1, "workspace_next": None, "documents": documents,
+                "tags": [], "source_total": len(documents), "source_next": None, "complete": True,
             })
         elif entry.path == "/api/v2/admin/update-status" and entry.method == "GET":
             version = self._bootstrap()["version"]
@@ -923,7 +942,14 @@ def test_admin_policy_is_discoverable_and_editable_before_citations_are_enabled(
     toggle = page.get_by_role("checkbox", name=re.compile("^Enable Content Screening"))
     expect(toggle).to_be_visible()
     expect(toggle).to_be_enabled()
-    expect(page.get_by_text("must be enabled before these settings take effect.", exact=False)).to_be_visible()
+    # Enhanced Citations is required by "Screen workspace uploads", which is
+    # drawn only once screening is switched on; the notice follows that field.
+    requirement = page.get_by_text("must be enabled before these settings take effect.", exact=False)
+    expect(requirement).to_have_count(0)
+    page.get_by_text("Enable Content Screening", exact=True).click()
+    expect(requirement).to_be_visible()
+    page.get_by_text("Enable Content Screening", exact=True).click()
+    expect(requirement).to_have_count(0)
     editor.get_by_role("button", name="Add literal rule", exact=True).click()
     editor.get_by_label("Rule name", exact=True).fill("Restricted project values")
     editor.get_by_label("Literal values or phrases", exact=True).fill("DO_NOT_SHARE")
@@ -1002,6 +1028,8 @@ def test_admin_policy_conflict_requires_reload_before_another_save(screening_ui)
 def test_workspace_policy_editor_does_not_send_global_model_permissions(screening_ui):
     ui = screening_ui
     ui.policy["allowed_models"] = [{"endpoint_id": "global-only", "model_id": "model"}]
+    # The workspace screening controls render only while Content Screening is on.
+    ui.scan_enabled = True
     ui.open("/workspace/documents")
     ui.page.get_by_role("button", name="Screening scans", exact=True).click()
     editor = ui.page.get_by_role("region", name="Workspace screening policy", exact=True)

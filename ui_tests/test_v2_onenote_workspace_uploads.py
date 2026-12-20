@@ -3,6 +3,7 @@
 Production-SPA browser coverage for React v2 OneNote workspace uploads.
 Version: 0.261.142
 Implemented in: 0.261.142
+Updated for the current workspace documents page: 1.0.309 (the bootstrap marks documents available, which now gates the upload picker)
 
 Use the existing closed-API SPA fixture and Azure Playwright connection support.
 Only synthetic file bytes enter the browser; no application login, Azure writes,
@@ -46,6 +47,8 @@ def onenote_ui(workspace_ui, monkeypatch):
     bootstrap = ui._bootstrap()
     bootstrap["workspace_uploads"] = {"categories": _allowed_categories()}
     bootstrap["features"]["enable_chat_file_uploads"] = True
+    # Uploads are offered only on a deployment whose document pipeline is ready.
+    bootstrap["features"]["documents_available"] = True
     bootstrap["settings"]["max_file_size_mb"] = 1
     state = {"bootstrap": bootstrap, "uploads": [], "documents": [], "status": READY_STATUS}
     monkeypatch.setattr(ui, "_bootstrap", lambda: copy.deepcopy(state["bootstrap"]))

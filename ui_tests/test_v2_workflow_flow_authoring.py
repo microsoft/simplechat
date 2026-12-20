@@ -4,6 +4,7 @@ Offline real-bundle browser tests for editing a structured workflow's steps in t
 Version: 1.0.296
 Implemented in: 0.261.122
 The task builder replaces List and Flow authoring: 1.0.284
+Updated for the current task builder canvas: a drag waits for the canvas to stop moving: 1.0.309
 
 Uses the existing fictional, closed API harness and real Python compiler.
 Only explicit scoped Save and data-only compiler previews may write requests.
@@ -248,7 +249,18 @@ def add_input(fields, label, node_id, alias, *, index=1, output=None):
 
 
 def move_block(view, node_id, *, region_id, before_id=""):
-    steps.drag_to(view.page, node_id, region_id, before_id)
+    # The drag is aimed from measured positions, so wait until the canvas has stopped moving
+    # (fitting the view, redrawing after the last change) before pressing the mouse.
+    page = view.page
+    targets = (steps.box(page, node_id), steps.place(page, region_id, before_id))
+    previous = None
+    for _ in range(40):
+        current = [target.bounding_box() for target in targets]
+        if current == previous and all(current):
+            break
+        previous = current
+        page.wait_for_timeout(100)
+    steps.drag_to(page, node_id, region_id, before_id)
 
 
 def expect_compiled(view):

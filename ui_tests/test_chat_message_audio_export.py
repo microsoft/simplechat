@@ -6,6 +6,8 @@ Implemented in: 0.250.102
 
 This test ensures user and assistant message text is synthesized with the
 active TTS voice and speed and downloaded as MP3 files in the browser.
+Updated for the current message export module: 1.0.309 (stubs the diagram
+rasterizer import and returns a toast handle from the stand-in showToast).
 """
 
 import json
@@ -39,8 +41,16 @@ def load_export_script():
     source = EXPORT_FILE.read_text(encoding="utf-8")
     source = source.replace(
         'import { showToast } from "./chat-toast.js";',
-        "var showToast = (...args) => window.__toastMessages.push(args);",
+        "var showToast = (...args) => { window.__toastMessages.push(args); return { dismiss() {} }; };",
     )
+    # The diagram rasterizer is an ES module import; audio export never uses it.
+    source, rasterizer_count = re.subn(
+        r"import\s*\{[^}]*\}\s*from\s*[\"']\./chat-visual-rasterizer\.js[\"'];",
+        "var extractMermaidSources = () => [];\n"
+        "var buildMessageVisualAssets = async () => [];",
+        source,
+    )
+    assert rasterizer_count == 1, "chat-visual-rasterizer.js import not found"
     source = source.replace(
         "const { synthesizeSpeechBlob } = await import('./chat-tts.js');",
         "const { synthesizeSpeechBlob } = window.__testTTSModule;",

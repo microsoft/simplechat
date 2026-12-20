@@ -7,6 +7,8 @@ Implemented in: 0.241.163
 Fixed in: 0.241.164
 UI terminology updated in: 0.241.166
 Extraction action terminology updated in: 0.241.167
+Updated for the current Admin Settings layout: 1.0.309 (the Document Intelligence card
+now opens with the Enhanced extraction switch; the render stops at the APIM switch).
 
 This test ensures the admin Auto guidance, workspace Standard/Enhanced badges, and
 single/bulk PDF extraction-change controls are present across personal, group, and
@@ -124,8 +126,12 @@ def test_document_intelligence_admin_controls_render_from_template():
         pytest.skip("Install playwright to run this UI render test.")
 
     template = read_composed_template(ADMIN_TEMPLATE)
+    # The section now opens with the Enhanced extraction switch, so render it
+    # up to the APIM switch that starts the connection settings.
     section_match = re.search(
-        r'<div class="card p-3 mb-3" id="document-intelligence-section"[\s\S]*?<div class="form-group form-check form-switch mb-3 d-flex align-items-center">',
+        r'<div class="card p-3 mb-3" id="document-intelligence-section"[\s\S]*?'
+        r'(?=<div class="form-group form-check form-switch mb-3 d-flex align-items-center">\s*'
+        r'<input\s+type="checkbox"\s+class="form-check-input me-2"\s+id="enable_document_intelligence_apim")',
         template,
     )
     assert section_match, "Expected to find the Document Intelligence admin section."

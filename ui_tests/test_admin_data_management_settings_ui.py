@@ -10,6 +10,8 @@ Updated in: 0.250.104
 Updated in: 0.250.105
 Updated in: 0.250.106
 Updated in: 0.250.108
+Updated for the current Admin Settings layout: 1.0.309 (Data Management split into the
+Backup & Recovery group's Backup, Migrate, Restore, Cosmos Editor and Jobs tabs).
 
 This test ensures admins can discover the Data Management tab, see the
 operational-business-hours warning, and access the backup, encryption,
@@ -62,9 +64,19 @@ def test_admin_data_management_controls_render_from_template():
     js_source = ADMIN_JS.read_text(encoding="utf-8")
     css_source = STYLES_CSS.read_text(encoding="utf-8")
 
+    # Data Management is now the Backup & Recovery group: five panes that
+    # share one save button and warning, with tab buttons rendered from the
+    # navigation map as "<tab id>-tab".
+    assert 'id="{{ admin_tab.id }}-tab"' in template
+    assert '<div data-admin-group-shared="backup-recovery" hidden>' in template
+    for pane_id in ("backup", "migrate", "restore", "cosmos-editor", "jobs"):
+        assert (
+            f'id="{pane_id}" role="tabpanel" aria-labelledby="{pane_id}-tab" '
+            f'data-testid="{pane_id}-tab-pane" data-admin-group-pane="backup-recovery" '
+            'data-ignore-settings-change="true"'
+        ) in template
+
     required_ids = [
-        "data-management-tab",
-        "data-management",
         "data-management-save-settings-btn",
         "data-management-operational-warning",
         "data-management-readiness-section",
@@ -266,7 +278,6 @@ def test_admin_data_management_controls_render_from_template():
         assert f'id="{element_id}"' in template
 
     assert "We suggest not running backups, restores, or migrations during your operational business hours." in template
-    assert 'id="data-management" role="tabpanel" aria-labelledby="data-management-tab" data-testid="data-management-tab-pane" data-ignore-settings-change="true"' in template
     assert 'id="data-management-save-settings-btn" disabled aria-disabled="true"' in template
     assert '<h4 class="mb-1">Backup</h4>' in template
     assert "Delete backups after" in template
@@ -345,7 +356,9 @@ def test_admin_data_management_controls_render_from_template():
     assert 'updateConnectionStringStatus' in js_source
     assert 'updateSourceBlobBackupAvailability' in js_source
     assert 'updateKeyStorageExperience' in js_source
-    assert 'openKeyVaultSettings' in js_source
+    # The Key Vault shortcut is a data-admin-link resolved by admin_card_links.js.
+    assert 'openKeyVaultSettings' not in js_source
+    assert 'data-admin-link="keyvault-section" id="data-management-key-vault-link"' in template
     assert 'setMigrationTargetVisibility' in js_source
     assert 'updateBackupCapacityVisibility' in js_source
     assert 'getBackupLiveMetrics' in js_source

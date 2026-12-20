@@ -4,6 +4,8 @@ UI test for Admin Settings multi-modal Vision Model options.
 
 Version: 0.250.066
 Implemented in: 0.250.066
+Updated for the current Admin Settings layout: 1.0.309 (the Vision Model select
+lives in a pane partial, so the template is read composed).
 
 This test ensures enabled GPT 5.6 and later models are recognized across
 model, display, and deployment names from multi-model endpoints.
@@ -21,6 +23,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 
 from functions_model_capabilities import is_vision_capable_model  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -113,7 +118,7 @@ def test_multimodal_vision_options_include_gpt_5_6_and_later_aliases():
         pytest.skip("Install playwright to run this UI test.")
 
     source = ADMIN_JS.read_text(encoding="utf-8")
-    template_source = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template_source = read_composed_template(ADMIN_TEMPLATE)
     vision_matcher = _extract_javascript_function(source, "isVisionCapableModelName")
     vision_populator = _extract_javascript_function(source, "populateVisionModels")
     model_endpoints = _build_model_endpoints()

@@ -3,6 +3,7 @@
 UI test for workflow cancellation controls.
 Version: 0.261.111
 Implemented in: 0.250.062
+Updated for the current classic workflow modules: the modules they now import are served from the application: 1.0.309
 
 This test ensures personal and group workflow views expose a cancel control for
 active runs, send the cancellation request to the scoped API, and keep the
@@ -19,6 +20,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE_MODULE = REPO_ROOT / "application" / "single_app" / "static" / "js" / "workspace" / "workspace_workflows.js"
 ACTIVITY_MODULE = REPO_ROOT / "application" / "single_app" / "static" / "js" / "workflow" / "workflow-activity.js"
 HARNESS_ORIGIN = "http://workflow-cancellation.test"
+STATIC_JS = REPO_ROOT / "application" / "single_app" / "static" / "js"
+# Modules the workflow pages now import that import nothing themselves, served as they are:
+# the Microsoft 365 run-as control and the run completeness summary.
+REAL_MODULES = ("workspace/workspace-m365-workflows.js", "workflow/completeness.js")
 
 TOAST_MODULE = """
 export function showToast(message) {
@@ -128,7 +133,18 @@ def _activity_harness_html():
 </html>"""
 
 
+def _serve_module(module):
+    body = (STATIC_JS / module).read_text(encoding="utf-8")
+    return lambda route: route.fulfill(status=200, content_type="text/javascript", body=body)
+
+
+def _route_real_modules(page):
+    for module in REAL_MODULES:
+        page.route(f"**/static/js/{module}", _serve_module(module))
+
+
 def _route_workspace_modules(page):
+    _route_real_modules(page)
     page.route(
         "**/static/js/workspace/workspace_workflows.js",
         lambda route: route.fulfill(status=200, content_type="text/javascript", body=WORKSPACE_MODULE.read_text(encoding="utf-8")),
@@ -266,6 +282,7 @@ def test_activity_cancel_control_uses_scoped_api(scope):
     browser = playwright_manager.chromium.launch()
     context = browser.new_context()
     page = context.new_page()
+    _route_real_modules(page)
     page.route(
         "**/static/js/workflow/workflow-activity.js",
         lambda route: route.fulfill(status=200, content_type="text/javascript", body=ACTIVITY_MODULE.read_text(encoding="utf-8")),

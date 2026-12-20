@@ -5,6 +5,7 @@ Version: 1.0.296
 Implemented in: 0.261.120
 source_snapshot_changed stopped being authoritative in: 0.261.231
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Updated for the current mobile workspace, whose sections sit behind a Workspace sections button: 1.0.309
 
 Exercises the actual built V2 SPA, strict guards, scoped API requests and production
 definition normalization. Fixtures intercept every request; no live workflow runs.
@@ -70,10 +71,26 @@ def details(block):
     block.open()
 
 
+def select_group(ui, group_id):
+    """Reach the group's workflows. On a phone the workspace sections sit behind a button."""
+    opener = ui.page.get_by_role("button", name="Workspace sections", exact=True)
+    if ui.page.viewport_size["width"] < 768:
+        selector = ui.page.get_by_label("Group workspace", exact=True)
+        selector.select_option(group_id)
+        expect(ui.page).to_have_url(re.compile(rf"/v2/groups/{re.escape(group_id)}(?:/[^?]+)?(?:\?.*)?$"))
+        expect(selector).to_be_enabled()
+        opener.click()
+        ui.page.get_by_role("navigation", name="Workspace sections", exact=True).get_by_role(
+            "link", name="Workflows", exact=True,
+        ).click()
+    else:
+        ui.select_group(group_id)
+
+
 def open_repeat(ui, *, group=False, **kwargs):
     if group:
         ui.open("/groups", **kwargs)
-        ui.select_group(GROUP_ID)
+        select_group(ui, GROUP_ID)
         edit_workflow(ui.page, "Group Repeat review")
     else:
         ui.open(workflow_editor_path(REPEAT_WORKFLOW_ID), **kwargs)
@@ -201,7 +218,7 @@ def open_repeat_run(ui, *, group=False, **kwargs):
     page = ui.page
     ui.open("/groups" if group else "/workspace/workflows", **kwargs)
     if group:
-        ui.select_group(GROUP_ID)
+        select_group(ui, GROUP_ID)
     runs = open_workflow_runs(page, "Group Repeat review" if group else "Repeat review")
     runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     return runs

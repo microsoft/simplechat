@@ -12,6 +12,8 @@ Empty pending-credential polling fixture updated in: 0.261.341
 Delayed detail, list and reconciliation reads fenced in: 0.261.356
 Available-information completion and explicit output-only continuation covered in: 0.261.399
 Qualified calculation output/action gap guards covered in: 0.261.446
+Updated for the current review drawer: 1.0.309 (the drawer can redraw its recovery notice after
+the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
 
 The production controller, SSE reader, stores, message list, and Run drawer execute
 in the existing local/Azure Playwright harness. Only API responses are deterministic.
@@ -368,6 +370,22 @@ def open_recovery_details(scope):
             item.locator("summary").first.click()
 
 
+def open_recovery_details_until_visible(scope, target, attempts=5):
+    """Open the recovery disclosures until target shows.
+
+    The drawer redraws its recovery notice when the saved attempt finishes loading, which can
+    close a disclosure opened a moment earlier, so opening is retried rather than done once.
+    """
+    for _ in range(attempts):
+        open_recovery_details(scope)
+        try:
+            expect(target).to_be_visible(timeout=1000)
+            return
+        except AssertionError:
+            continue
+    expect(target).to_be_visible()
+
+
 def review_saved_attempt(page):
     open_recovery_details(page)
     page.get_by_role("button", name="Review saved attempt").first.click()
@@ -404,8 +422,7 @@ def test_failure_persists_in_main_and_drawer_and_confirmed_retry_reuses_progress
     assert failed_message["hybrid_citations"][0]["document_id"] == "doc-a"
     review_saved_attempt(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
-    open_recovery_details(drawer)
-    expect(drawer.get_by_text(FAILURE, exact=True)).to_be_visible()
+    open_recovery_details_until_visible(drawer, drawer.get_by_text(FAILURE, exact=True))
     expect(drawer.locator("p").filter(has_text="Reuse saved results:")).to_contain_text("Read quarterly reports")
     drawer.get_by_role("button", name="Retry from failed step").click()
     dialog = page.get_by_role("dialog", name="Retry this failed step?")

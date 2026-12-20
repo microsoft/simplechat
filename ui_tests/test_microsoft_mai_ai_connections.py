@@ -3,6 +3,7 @@
 UI regression coverage for native Microsoft MAI connection configuration.
 Version: 0.261.410
 Implemented in: 0.261.410
+Updated for the current AI Connections editor: 1.0.309 (the admin dialog shows the filled underlying model name, not a Catalog model ID field)
 
 The existing Azure Playwright-ready fixture serves the built V2 application and
 intercepts every API. These workflows never contact the beta app, acquire model
@@ -78,7 +79,10 @@ def test_native_mai_can_be_saved_without_discovery_or_default_changes(mai_connec
     expect(preset).to_have_value("")
     expect(preset.get_by_role("option", name="Automatic exact match: MAI-Thinking-1")).to_have_count(1)
     preset.select_option("mai-thinking-1")
-    expect(dialog.get_by_label("Catalog model ID", exact=True)).to_have_value("mai-thinking-1")
+    # The admin editor shows no Catalog model ID field (that is the personal editor's advanced
+    # metadata); the chosen profile fills the underlying model name, and the saved payload below
+    # still carries catalogModelId.
+    expect(dialog.get_by_label("Underlying model name (optional)", exact=True)).to_have_value("mai-thinking-1")
     responses = dialog.get_by_role("checkbox", name=re.compile("^Use Responses API"))
     expect(responses).not_to_be_checked()
     expect(responses).to_be_enabled()

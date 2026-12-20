@@ -23,6 +23,7 @@ Version 0.241.184 adds neutral informational copy for normal container-targeted 
 Version 0.241.199 adds SimpleChat's 10,000 RU/s scale support ceiling, monitor-only indicators, and container policy modal filtering coverage.
 Version 0.250.045 adds a stable left-nav anchor for the Cosmos metrics table.
 Version 0.250.054 adds regression coverage that Scale-only sections remain inside the Scale tab when DAI debug UI is disabled.
+Updated for the current Admin Settings layout: 1.0.309 (Scale split into Cosmos and Redis & Caching, Front Door under Network; DAI debug gate reads settings.enable_dai_debug).
 """
 
 from html.parser import HTMLParser
@@ -104,7 +105,8 @@ class _TabPaneAncestorParser(HTMLParser):
 
 def _render_template_with_dai_debug_disabled(template):
     modal_start = template.index('<div class="modal fade" id="documentAccessIndexResetModal"')
-    if_start = template.rfind("{% if enable_dai_debug %}", 0, modal_start)
+    if_start = template.rfind("{% if settings.enable_dai_debug %}", 0, modal_start)
+    assert if_start != -1, "The reset modal should stay behind the DAI debug switch"
     endif = template.index("{% endif %}", modal_start)
     return template[:if_start] + template[endif + len("{% endif %}"):]
 
@@ -260,20 +262,29 @@ def test_admin_cosmos_throughput_controls_render_from_template():
 
 
 def test_scale_only_sections_remain_inside_scale_tab_when_dai_debug_disabled():
-    """Scale-only sections should not bleed into other Admin Settings tabs."""
+    """Former Scale sections should not bleed into other Admin Settings tabs.
+
+    Scale was split into Redis & Caching and Cosmos, and Front Door moved to
+    the Security group's Network tab, so each section is checked against the
+    pane that owns it now.
+    """
     template = read_composed_template(ADMIN_TEMPLATE)
     rendered_template = _render_template_with_dai_debug_disabled(template)
     parser = _TabPaneAncestorParser({
+        "cosmos",
         "cosmos-throughput-section",
+        "network",
         "front-door-section",
-        "scale",
+        "redis-caching",
         "workspace-identities",
     })
     parser.feed(rendered_template)
 
-    assert parser.pane_ancestors["scale"] == ["scale"]
-    assert parser.pane_ancestors["cosmos-throughput-section"] == ["scale"]
-    assert parser.pane_ancestors["front-door-section"] == ["scale"]
+    assert parser.pane_ancestors["cosmos"] == ["cosmos"]
+    assert parser.pane_ancestors["cosmos-throughput-section"] == ["cosmos"]
+    assert parser.pane_ancestors["network"] == ["network"]
+    assert parser.pane_ancestors["front-door-section"] == ["network"]
+    assert parser.pane_ancestors["redis-caching"] == ["redis-caching"]
     assert parser.pane_ancestors["workspace-identities"] == ["workspace-identities"]
 
 

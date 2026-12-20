@@ -7,6 +7,7 @@ Readable run-history status labels: 0.261.362
 Personal workflow row delete coverage: 0.261.178
 Personal File Sync is authored, so it is no longer listed as preserved-only: 0.261.207
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Updated for the current task builder: task evidence is checked as drawn before the next edit and before saving: 1.0.309
 
 These tests use the real V2 SPA bundle with a closed API fixture. They cover
 create/edit, stable task input bindings, shared references, schema validation,
@@ -114,6 +115,12 @@ def test_create_workflow_with_reorder_bindings_references_and_schema_validation(
     labelled(final, "Document action").select_option("analyze")
     final.get_by_role("list", name="Available evidence for Final synthesis").get_by_text("Private brief").click()
     final.get_by_role("list", name="Available evidence for Final synthesis").locator("li").filter(has_text="Private brief").get_by_role("button", name="Add").click()
+
+    def chosen_evidence():
+        # Read through the step each time: a refused save reopens the builder with its parts folded.
+        return final.get_by_role("list", name="Selected evidence for Final synthesis", exact=True).locator(":scope > li")
+
+    expect(chosen_evidence()).to_have_count(1)
     final.get_by_label("Output contract for Final synthesis", exact=True).select_option("json")
     expect(final.get_by_text("Stable alias: start with a letter", exact=False)).to_have_count(0)
     final.get_by_label("Previous-task inputs for Final synthesis", exact=True).select_option("custom")
@@ -133,6 +140,7 @@ def test_create_workflow_with_reorder_bindings_references_and_schema_validation(
     assert not ui.workflow_writes
 
     labelled(final, "Optional JSON schema").fill('{"type":"object","properties":{"answer":{"type":"string"}}}')
+    expect(chosen_evidence()).to_have_count(1)
     expect(page.get_by_role("alert").filter(has_text="JSON schema must be valid JSON.")).to_have_count(0)
     steps.save_workflow(page)
     expect(workflow_editor(page, CREATE_WORKFLOW)).to_have_count(0)

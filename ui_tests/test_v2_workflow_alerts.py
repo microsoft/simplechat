@@ -4,6 +4,7 @@ UI tests for native V2 workflow alert editing, in personal and group workflows.
 Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.144
+Updated for the current workflow editor: a task is removed in the task builder (1.0.284), and a group's Workflows on a phone is opened at its address: 1.0.309
 
 These tests use the real V2 SPA bundle with the closed workflow fixture. Both save routes run
 the REAL `normalize_workflow_alert_settings`, compiled from `functions_workflow_alerts.py`. A
@@ -44,8 +45,10 @@ from ui_tests.fixtures.workflow_editor import (  # noqa: E402
     workflow_ui,  # noqa: F401
 )
 
+from ui_tests.fixtures import workflow_task_builder as steps  # noqa: E402
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     edit_workflow,
+    workflows_path,
 )
 
 
@@ -78,6 +81,12 @@ def seed(ui, scope, identifier, **fields):
 
 def edit(ui, name):
     return edit_workflow(ui.page, name)
+
+
+def remove_task(page, name):
+    """Remove a task in the task builder (1.0.284), then come back to the workflow page."""
+    steps.remove_step(page, steps.step(page, name))
+    steps.close_builder(page)
 
 
 def alerts_region(page):
@@ -284,7 +293,7 @@ def test_a_rule_watching_a_removed_task_is_flagged_before_saving(workflow_ui, sc
     dialog = edit(ui, NAMES[scope])
     region = alerts_region(page)
     expect(field(region, "Alert rule 1 task")).to_have_value("task-b")
-    dialog.get_by_role("button", name="Remove Summarize evidence", exact=True).click()
+    remove_task(page, "Summarize evidence")
 
     row = rule_rows(page).nth(0)
     expect(row.get_by_role("alert")).to_have_text(REMOVED_TASK)
@@ -318,7 +327,7 @@ def test_rules_are_kept_and_still_checked_when_alerts_are_off(workflow_ui):
     expect(region.get_by_text("These saved rules send alerts only when", exact=False)).to_be_visible()
     expect(region.get_by_role("button", name="Add alert rule", exact=True)).to_have_count(0)
     expect(rule_rows(page)).to_have_count(1)
-    dialog.get_by_role("button", name="Remove Summarize evidence", exact=True).click()
+    remove_task(page, "Summarize evidence")
     expect(rule_rows(page).nth(0).get_by_role("alert")).to_have_text(REMOVED_TASK)
     region.get_by_role("button", name="Remove alert rule 1", exact=True).click()
     body = save(ui, dialog).body
@@ -586,8 +595,12 @@ def test_the_alert_editor_fits_desktop_and_mobile(workflow_ui, theme, width, hei
             rule("Judged risk", {"type": "model_evaluation", "prompt": "Any risk?"}, order=2),
         ],
     )
-    ui.open("/groups", theme=theme, width=width, height=height)
-    ui.select_group(GROUP_ID)
+    if width < 768:
+        # A phone folds the workspace sections away (0.261.323): the group's Workflows is opened at its address.
+        ui.open(workflows_path(GROUP_ID), theme=theme, width=width, height=height)
+    else:
+        ui.open("/groups", theme=theme, width=width, height=height)
+        ui.select_group(GROUP_ID)
     edit(ui, NAMES["group"])
     region = alerts_region(page)
     region.scroll_into_view_if_needed()

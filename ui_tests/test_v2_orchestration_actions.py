@@ -5,6 +5,8 @@ Version: 0.261.423
 Implemented in: 0.261.098
 Operation intent added in: 0.261.321
 Document action source binding coverage added in: 0.261.419
+Updated for the current run view: 1.0.309 (role headings read "Gather evidence" and "Prepare
+answer"; a running gather step reads "Reading evidence").
 
 Use the existing orchestration harness and real stores/components. Serve its
 local bundle through request interception so local and Azure Playwright browsers
@@ -198,8 +200,8 @@ def test_action_identity_is_matched_by_reference_not_name_or_position(action_pag
     expect(_action_row(action_page)).to_contain_text("Find the status of ticket 1234.")
     expect(_action_row(action_page)).not_to_contain_text(action["action_ref"])
     headings = action_page.locator("#mount-a h3").evaluate_all("(items) => items.map((item) => item.innerText.trim())")
-    assert "Gather" in headings
-    assert "Reason" in headings
+    assert "Gather evidence" in headings
+    assert "Prepare answer" in headings
     expect(action_page.locator("[data-step-id='lookup']")).to_contain_text("Look up the ticket")
     expect(action_page.locator("[data-step-id='answer']")).to_contain_text("Write the answer")
 
@@ -336,7 +338,7 @@ def test_action_identity_remains_visible_with_live_status(action_page, status, s
     )
     row = _action_row(action_page)
     labels = {
-        "running": "Gathering",
+        "running": "Reading evidence",
         "completed": "Completed",
         "failed": "Failed",
         "cancelled": "Cancelled",

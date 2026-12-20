@@ -7,6 +7,7 @@ A workflow alert's Open workflow, followed while that workflows list is already 
 One more list read, and no more, for a workflow the open list lacks: 0.261.199
 Open run in Open workflow's place, for an alert that names its run: 0.261.251
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Updated for the current run history, whose own status read of the list follows its runs read: 1.0.309
 
 The real SPA runs against closed synthetic document, workflow and chat APIs, with no live data.
 A list row says only which kind of origin a document has (`origin_kind`). The details pane asks
@@ -474,6 +475,8 @@ def test_open_run_from_an_alert_while_the_list_is_open(alert_workflows_ui, scope
     linked = history.locator('li[aria-current="true"]')
     expect(linked.locator('button[aria-pressed="true"]')).to_have_count(1)
     wait_until(ui, lambda: ui.read_calls == ["alert-1", "alert-2"], lambda: f"Opening marked {ui.read_calls} as read.")
+    # The remounted history draws the run once it has read its runs again; wait for that read.
+    wait_until(ui, lambda: len(item_reads()) >= 2, lambda: f"The second Open run read the run {item_reads()}.")
     assert item_reads() == [items_path, items_path]
 
     # Running another workflow refreshes the list and expands that workflow's history instead.
@@ -555,13 +558,17 @@ def follow_open_run_to_a_missing_workflow(ui, scope, identifier, title):
 def test_open_run_reads_the_list_again_for_a_workflow_created_since(alert_workflows_ui, scope):
     """The open list was read before the alert's workflow existed, as when it was created in
     another tab. Open run reads the list once more, finds the workflow there and opens its
-    history on the alert's run. That one read is the only list read the navigation causes."""
+    history on the alert's run. That one read is the only list read the navigation causes; the
+    history, once it has read its runs, reads the list once to bring the workflow's status up to
+    date, as it does whenever it opens."""
     ui = alert_workflows_ui
     workflow_id, name, run_id, _, list_path = ALERT_CASES[scope]
     workflows, record = open_list_without_the_alerted_workflow(ui, scope)
-    workflows[workflow_id] = record
     notice = raise_workflow_alert(ui, scope, "alert-1", "Review found blocking items")
-    list_reads = workflow_list_reads(ui, scope)
+    # Put back only now: the page can read the list while the alert is being raised, and the
+    # list it holds when Open run is followed must still lack the workflow.
+    workflows[workflow_id] = record
+    first_request = len(ui.requests)
     open_run_from(ui, notice)
     expect(ui.page).to_have_url(f"{ORIGIN}/v2{list_path}?workflow_id={workflow_id}&run_id={run_id}")
     runs = workflow_detail(ui.page, name).get_by_role("tabpanel", name="Runs", exact=True)
@@ -574,8 +581,16 @@ def test_open_run_reads_the_list_again_for_a_workflow_created_since(alert_workfl
     expect(ui.page.get_by_role("region", name="Edit workflow", exact=True)).to_have_count(0)
     wait_until(ui, lambda: ui.read_calls == ["alert-1"], lambda: f"Opening marked {ui.read_calls} as read.")
     ui.page.wait_for_timeout(QUIET_MS)
-    extra_reads = workflow_list_reads(ui, scope) - list_reads
-    assert extra_reads == 1, f"Open run read the list {extra_reads} more times, not once."
+    api = workflows_api(scope)
+    runs_path = f"{api}/{workflow_id}/runs"
+    reads = [entry.path for entry in ui.requests[first_request:]
+             if entry.method == "GET" and entry.path in (api, runs_path)]
+    assert runs_path in reads, f"The history never read its runs: {reads}"
+    # Before the history opens: the navigation's one more read of the list.
+    navigation_reads = reads[:reads.index(runs_path)].count(api)
+    assert navigation_reads == 1, f"Open run read the list {navigation_reads} more times, not once."
+    # After it: the history's own status read, and nothing else.
+    assert reads == [api, runs_path, api], f"The list was read again afterwards: {reads}"
     assert [entry.path for entry in ui.requests if entry.path.endswith("/steps")] == [
         f"{workflows_api(scope)}/{workflow_id}/runs/{run_id}/steps",
     ]

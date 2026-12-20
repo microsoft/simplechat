@@ -4,6 +4,7 @@ Offline real-bundle cross-surface workflow Undo/Redo regressions.
 Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.123
+Updated for the current Execution card, where Chat capabilities is a mode choice: 1.0.309
 
 Reuses the closed M5B authoring harness, local production assets, and actual
 compiler. No live app, model, workflow admission, publication, or Azure browser.
@@ -406,15 +407,17 @@ def test_discrete_common_fields_replay_the_whole_authored_payload(authoring_ui):
     editor.get_by_label("Error handling", exact=True).select_option("continue")
     editor.get_by_label("Retry count", exact=True).fill("2")
     enabled = editor.get_by_role("checkbox", name=re.compile("^Workflow enabled"))
-    chat = editor.get_by_role("checkbox", name=re.compile("^Chat capabilities enabled"))
+    # Chat capabilities is a choice of mode (0.261.343); a saved legacy workflow starts on legacy.
+    chat = editor.get_by_label("Chat capabilities", exact=True)
+    expect(chat).to_have_value("legacy")
     enabled.press("Space")
-    chat.press("Space")
+    chat.select_option("off")
     for _ in range(7):
         replay(ui, editor, "Undo")
     expect(undo_button(editor)).to_be_disabled()
     expect(editor.get_by_label("Trigger", exact=True)).to_have_value(original["trigger_type"])
     expect(enabled).to_be_checked(checked=original["is_enabled"])
-    expect(chat).to_be_checked(checked=original["chat_capabilities_enabled"])
+    expect(chat).to_have_value("legacy")
     for _ in range(7):
         replay(ui, editor, "Redo")
     payload = authoring.save(ui, editor)
@@ -423,7 +426,10 @@ def test_discrete_common_fields_replay_the_whole_authored_payload(authoring_ui):
     assert payload["schedule"]["unit"] == unit
     assert payload["error_handling"] == {"strategy": "continue", "retry_count": 2}
     assert payload["is_enabled"] is not original["is_enabled"]
-    assert payload["chat_capabilities_enabled"] is not original["chat_capabilities_enabled"]
+    assert payload["chat_execution"] == {
+        "version": 1, "mode": "off", "required_capabilities": [], "visual_requirements": [],
+    }
+    assert payload["chat_capabilities_enabled"] is original["chat_capabilities_enabled"]
     assert payload["definition_revision"] == original["definition_revision"]
 
 

@@ -4,6 +4,9 @@ Browser regressions for composer-aware inline clarification answers.
 Version: 0.261.139
 Implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
+Updated for the current question card (Finish replaced by Review answers then Use these answers;
+choice details behind "Add context or a file"; cancel confirmed with the server; coded refusals;
+documents_available): 1.0.309
 
 Exercise the real cards, composer, stores, controller, and request builders.
 Only API responses are replaced. The existing Azure Playwright connection fixture
@@ -108,6 +111,7 @@ class InlineApi:
         self.errors = []
         self.unexpected = []
         self.expected_http_failures = set()
+        self.cancel_calls = []
 
     def handle(self, route):
         request = route.request
@@ -145,6 +149,9 @@ class InlineApi:
             if path == "/api/user/settings":
                 route.fulfill(json={"settings": {}})
                 return
+            if path == "/api/v2/orchestration/questions":
+                route.fulfill(json={"questions": [], "csrf_token": "fixture-csrf"})
+                return
             if path == "/api/v2/orchestration/runs":
                 self.hydration_requests += 1
                 route.fulfill(json={"runs": self.hydrated_runs})
@@ -156,7 +163,12 @@ class InlineApi:
             if self.fail_next_plan and body.get("elicitation_response"):
                 self.fail_next_plan = False
                 self.expected_http_failures.add((path, 400))
-                route.fulfill(status=400, json={"error": "The answer could not be saved.", "details": ["Please try this answer again."]})
+                # A definite refusal carries its code, as the server's answer validation does;
+                # an error without one is treated as possibly received and reconciled instead.
+                route.fulfill(status=400, json={
+                    "error": "The answer could not be saved.", "code": "invalid_request",
+                    "details": ["Please try this answer again."],
+                })
                 return
             if self.hold_next_answer and body.get("elicitation_response"):
                 self.hold_next_answer = False
@@ -171,6 +183,11 @@ class InlineApi:
             route.fulfill(content_type="text/event-stream", body="".join(
                 f"data: {json.dumps(frame)}\n\n" for frame in frames
             ))
+            return
+        if request.method == "POST" and path == "/api/v2/orchestration/questions/cancel":
+            # Cancelling is confirmed with the server before the turn is abandoned.
+            self.cancel_calls.append(request.post_data_json)
+            route.fulfill(json={"cancelled": True})
             return
         if request.method == "POST" and path == "/api/v2/prompts/fill-variables":
             self.knowledge_calls.append(request.post_data_json)
@@ -267,7 +284,7 @@ class InlineApi:
                 H.stores.bootstrap.useBootstrapStore.setState({data: {
                     version: '0.261.096',
                     user: {id: 'fixture-user', display_name: 'Fixture User', roles: []},
-                    features: {enable_user_workspace: true, enable_chat_file_uploads: true},
+                    features: {enable_user_workspace: true, enable_chat_file_uploads: true, documents_available: true},
                     settings: {max_file_size_mb: 25},
                     scope: {groups: [], public_workspaces: []},
                     catalogs: {models: [], agents: [], prompts: [
@@ -307,7 +324,26 @@ class InlineApi:
 
     @property
     def finish(self):
-        return self.card.get_by_role("button", name="Finish", exact=True)
+        # The last question page leads to a review of every answer; its button is enabled
+        # exactly when the answers can be submitted, as Finish was.
+        return self.card.get_by_role("button", name="Review answers", exact=True)
+
+    @property
+    def use_answers(self):
+        return self.card.get_by_role("button", name="Use these answers", exact=True)
+
+    def submit(self):
+        """Review the answers, then send them (the card no longer submits from a question page)."""
+        self.finish.click()
+        expect(self.card.get_by_role("heading", name="Review your answers")).to_be_visible()
+        self.use_answers.click()
+
+    def open_context(self, label):
+        """Choice questions keep their optional details editor behind a disclosure."""
+        editor = self.card.get_by_role("textbox", name=f"Additional details for {label} (optional)")
+        if not editor.count():
+            self.card.get_by_role("button", name="Add context or a file (optional)").click()
+        return editor
 
     @property
     def reply(self):
@@ -325,8 +361,9 @@ class InlineApi:
             })
 
     def finish_and_wait(self):
+        self.finish.click()
         with self.page.expect_request(lambda request: request.method == "POST" and "/orchestration/plan" in request.url):
-            self.finish.click()
+            self.use_answers.click()
         self.page.wait_for_function(
             "() => Object.keys(window.OrchHarness.stores.orchestration.useOrchestrationStore.getState().plans).length > 0"
         )
@@ -366,11 +403,11 @@ def test_single_and_multiple_choices_keep_optional_answer_context(inline_api):
     api.open(choice_question())
     api.card.get_by_role("checkbox", name="Staff", exact=True).check()
     api.card.get_by_role("checkbox", name="Customers", exact=True).check()
-    api.card.get_by_role("textbox", name="Additional details for Audience (optional)").fill("Use the same terminology for both")
+    api.open_context("Audience").fill("Use the same terminology for both")
     api.card.get_by_role("button", name="Next", exact=True).click()
     expect(api.finish).to_be_disabled()
     api.card.get_by_role("radio", name="Summary", exact=True).check()
-    api.card.get_by_role("textbox", name="Additional details for Format (optional)").fill("No more than three paragraphs")
+    api.open_context("Format").fill("No more than three paragraphs")
     api.finish_and_wait()
     assert api.reply["elicitation_response"]["content"] == {"audiences": ["Staff", "Customers"], "format": "Summary"}
     assert api.reply["elicitation_context"]["audiences"]["text"] == "Use the same terminology for both"
@@ -411,8 +448,10 @@ def test_failed_submit_keeps_draft_and_retries_with_same_identity(inline_api):
     editor = api.card.get_by_role("textbox", name="Additional details for Source files (optional)")
     editor.fill("Focus on the conclusions")
     api.fail_next_plan = True
-    api.finish.click()
+    api.submit()
     expect(api.card.get_by_role("alert")).to_contain_text("Please try this answer again.")
+    # The failed submission stays on the review; editing the answer shows the kept draft.
+    api.card.get_by_role("button", name="Edit Source files", exact=True).click()
     expect(editor).to_have_value("Focus on the conclusions")
     expect(api.card.get_by_role("checkbox", name=re.compile("Suggested report"))).to_be_checked()
     first_attempt = api.reply["elicitation_submission_id"]
@@ -440,9 +479,13 @@ def test_double_submission_is_guarded_while_the_card_waits(inline_api):
     api.open()
     api.card.get_by_role("checkbox", name=re.compile("Suggested report")).check()
     api.hold_next_answer = True
+    api.finish.click()
     with api.page.expect_request(lambda request: request.method == "POST" and "/orchestration/plan" in request.url):
-        api.finish.click()
-    expect(api.card.get_by_role("button", name="Submitting...", exact=True)).to_be_disabled()
+        api.use_answers.click()
+    # While the answer is held the card shows that it is submitting and offers no button to
+    # send it again.
+    expect(api.page.locator("#mount-b").get_by_role("status")).to_contain_text("Submitting your answers")
+    expect(api.use_answers).to_have_count(0)
     duplicate = api.page.evaluate(
         """({conv, turn}) => window.OrchHarness.controller.answerElicitation({
             conversationId: conv, turnId: turn, elicitationId: 'inline-files',
@@ -512,10 +555,10 @@ def test_paging_and_remount_preserve_separate_answers(inline_api):
     api = inline_api
     api.open(choice_question())
     api.card.get_by_role("checkbox", name="Staff", exact=True).check()
-    api.card.get_by_role("textbox", name="Additional details for Audience (optional)").fill("First answer")
+    api.open_context("Audience").fill("First answer")
     api.card.get_by_role("button", name="Next", exact=True).click()
     api.card.get_by_role("radio", name="Detailed", exact=True).check()
-    api.card.get_by_role("textbox", name="Additional details for Format (optional)").fill("Second answer")
+    api.open_context("Format").fill("Second answer")
     api.page.evaluate(
         """({conv, turn}) => {
             const H = window.OrchHarness;
@@ -643,6 +686,9 @@ def test_refusal_never_carries_draft_context(inline_api, action):
         api.card.get_by_role("button", name=button, exact=True).click()
         expect(api.card).not_to_be_visible()
         assert len(api.plan_calls) == 1
+        assert len(api.cancel_calls) == 1
+        assert api.cancel_calls[0]["elicitation_id"] == "inline-files"
+        assert "elicitation_context" not in api.cancel_calls[0]
         assert api.page.evaluate(
             """() => {
                 const state = window.OrchHarness.stores.orchestration.useOrchestrationStore.getState();

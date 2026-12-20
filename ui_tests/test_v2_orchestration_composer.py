@@ -4,6 +4,10 @@ UI test for the V2 Composer's orchestration mode: the toggle, the manual-control
 Version: 0.261.315
 Implemented in: 0.261.085; Image requests orchestration image proposals since 0.261.132;
 the Orchestrate model picker folds under Manual controls since 0.261.137
+Updated for the current composer: 1.0.309 (the Documents toggle now needs the bootstrap's
+documents_available feature, so the seeded features include it; the public scope is the single
+'all' selection labelled "All public workspaces", and Documents opens the workspace source
+picker, which has no "Search in" select).
 
 Orchestration inverts the composer. The Orchestrate toggle appears only where the deployment ships
 the feature, is on by default wherever the deployment offers it, and -- while on -- folds the
@@ -42,6 +46,20 @@ _ORCHESTRATION_MODEL_TITLE = (
 
 _PAGE = None
 
+# An empty page from the workspace source directory the Documents picker reads.
+_EMPTY_SOURCES = {
+    "browsed_workspace": None,
+    "workspaces": [],
+    "eligible_workspace_count": 0,
+    "matching_workspace_count": 0,
+    "workspace_next": None,
+    "documents": [],
+    "tags": [],
+    "source_total": 0,
+    "source_next": None,
+    "complete": True,
+}
+
 
 # Seed the bootstrap store with just enough for the Composer to render, then mount it. Catalogs are
 # empty on purpose: the manual controls under test are the capability toggles and the pickers that
@@ -65,7 +83,13 @@ _SEED_COMPOSER = r"""
 
 
 def _features(**overrides):
-    base = {"enable_chat_orchestration": True, "enable_speech_to_text_input": True}
+    # The Documents toggle is the marker for the manual controls; it is offered only where the
+    # bootstrap reports documents as available (workspace, search and embeddings configured).
+    base = {
+        "enable_chat_orchestration": True,
+        "enable_speech_to_text_input": True,
+        "documents_available": True,
+    }
     base.update(overrides)
     return base
 
@@ -279,27 +303,34 @@ def test_public_scope_stays_behind_manual_controls():
     page = _PAGE
     page.route("**/api/public_workspace_documents?**", lambda route: route.fulfill(json={"documents": []}))
     page.route("**/api/public_workspace_documents/tags?**", lambda route: route.fulfill(json={"tags": []}))
+    page.route("**/api/v2/document-sources?**", lambda route: route.fulfill(json=_EMPTY_SOURCES))
     page.evaluate(_SEED_COMPOSER, {
         "features": _features(enable_public_workspaces=True),
         "orchestration": _orchestration(),
     })
-    page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().setPublicWorkspaceSelection('visible')")
+    # The aggregate public scope is a single 'all' selection ('visible' is read as 'all').
+    page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().setPublicWorkspaceSelection('all')")
     assert not _has(page, 'select'), "scope must not appear above the message editor"
     assert not _has(page, '[title^="Documents"]')
     page.get_by_title("Manual controls", exact=True).click()
-    documents = page.get_by_title("Documents · Visible public workspaces", exact=True)
+    documents = page.get_by_title("Documents · All public workspaces", exact=True)
     documents.wait_for(state="visible")
     assert documents.get_attribute("aria-pressed") == "true"
     assert not _has(page, 'select'), "expanding manual tools alone must not expose the scope field"
+    # Documents opens the workspace source picker; it browses sources without changing the
+    # aggregate public selection (the old "Search in" scope select is gone).
     documents.click()
-    scope = page.get_by_label("Search in", exact=True)
-    scope.wait_for(state="visible")
-    assert scope.input_value() == "visible"
-    page.get_by_role("button", name="Done", exact=True).click()
+    sources = page.get_by_role("region", name="Document sources")
+    sources.wait_for(state="visible")
+    assert not _has(page, 'select'), "the source picker carries no scope select"
+    selection = page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().publicWorkspaceSelection")
+    assert selection == "all", "opening the source picker must not change the search mode"
+    page.get_by_role("button", name="Close document sources", exact=True).click()
+    sources.wait_for(state="detached")
     page.get_by_title("Manual controls", exact=True).click()
     assert not _has(page, '[title^="Documents"]')
     selection = page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().publicWorkspaceSelection")
-    assert selection == "visible", "disclosure must never change the search mode"
+    assert selection == "all", "disclosure must never change the search mode"
     page.evaluate(_SEED_COMPOSER, {
         "features": _features(enable_public_workspaces=True),
         "orchestration": _orchestration(show_manual_controls=False),

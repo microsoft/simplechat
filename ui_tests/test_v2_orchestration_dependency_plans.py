@@ -4,6 +4,11 @@ Real-component tests for version-aware orchestration plans and durable waiting.
 Version: 1.0.270
 Implemented in: 0.261.127
 Server chart and diagram checks in the plan panel added in: 0.261.293
+Updated for the current run view: 1.0.309 (role headings read "Gather evidence"/"Prepare
+answer", a running file step reads "Preparing file", the only selects are per-step Semantic
+review choices, and the running card is a collapsed activity line reading "Waiting for results"
+with Run details and Check saved status inside its disclosures; a partial step reads "Results
+with limits").
 Refs: microsoft/simplechat#1509
 
 Uses the existing local/Azure Playwright fixture, real React components, production
@@ -144,8 +149,8 @@ def test_interleaved_roles_keep_actual_order_and_accessible_bindings(editor_ui, 
     page, api = editor_ui
     page.set_viewport_size({"width": width, "height": 900})
     view = mount_run_view(page, api)
-    expect(view.locator("h3").filter(has_text=re.compile("^(Gather|Reason)$"))).to_have_text(
-        ["Gather", "Reason", "Gather", "Reason"]
+    expect(view.locator("h3").filter(has_text=re.compile("^(Gather evidence|Prepare answer)$"))).to_have_text(
+        ["Gather evidence", "Prepare answer", "Gather evidence", "Prepare answer"]
     )
     expect(view.locator("[data-step-id]")).to_have_count(5)
     rendered = view.locator("[data-step-id]").evaluate_all(
@@ -195,7 +200,11 @@ def test_step_with_unknown_role_remains_visible_without_current_capability(edito
     historical = view.locator("[data-step-id='historical-step']")
     expect(historical).to_be_visible()
     expect(historical).to_have_attribute("aria-label", f"Step {len(plan['steps'])}: Historical step")
-    expect(view.locator("h3").filter(has_text=re.compile("^(Gather|Reason)$"))).to_have_text(["Gather", "Reason"])
+    expect(view.locator("h3").filter(has_text=re.compile("^(Gather evidence|Prepare answer)$"))).to_have_text(
+        # A step whose role this version does not know is grouped by the generic purpose its
+        # capability falls back to, never by a role label of its own.
+        ["Gather evidence", "Prepare answer", "Gather evidence"]
+    )
     expect(view.get_by_text("Gathering knowledge", exact=True)).to_have_count(0)
 
 
@@ -538,8 +547,8 @@ def test_v2_editor_revision_and_stale_approval_preserve_bindings(editor_ui):
     original = mount_editor(page, api)
     dialog = editor_tests.open_editor(page)
     expect(dialog.get_by_role("region", name="Plan preview").locator("h3").filter(
-        has_text=re.compile("^(Gather|Reason)$")
-    )).to_have_text(["Gather", "Reason", "Gather", "Reason"])
+        has_text=re.compile("^(Gather evidence|Prepare answer)$")
+    )).to_have_text(["Gather evidence", "Prepare answer", "Gather evidence", "Prepare answer"])
     editor_tests.ask(page, "Focus on verified findings")
     editor_tests.wait_revision(page, 1, CONVERSATION, TURN)
     revised = plan_state(page)
@@ -587,7 +596,12 @@ def test_format_reference_only_uses_explicit_server_catalog(editor_ui):
     expect(view.get_by_text("csv (.csv)", exact=True)).to_be_visible()
     expect(view.get_by_text("Profile: tabular_records_v1", exact=True)).to_be_visible()
     expect(view.get_by_text("Required options: columns", exact=True)).to_be_visible()
-    expect(view.get_by_role("combobox")).to_have_count(0)
+    # The reference offers nothing to choose or follow. The run view's only selects are the
+    # per-step Semantic review choices, which are not part of the format reference.
+    panel = view.locator("details").filter(has=view.get_by_text("Server file format reference", exact=True))
+    expect(panel.get_by_role("combobox")).to_have_count(0)
+    selects = view.get_by_role("combobox").evaluate_all("(items) => items.map((item) => item.getAttribute('aria-label'))")
+    assert all(label.startswith("Semantic review for ") for label in selects), selects
     expect(view.get_by_role("link")).to_have_count(0)
     expect(view.get_by_text("xlsx (.xlsx)", exact=True)).to_have_count(0)
 
@@ -639,7 +653,7 @@ def test_explicit_file_specification_is_readonly_intent_not_a_download(editor_ui
     assert rendered_step["outputs"] == []
     assert normalized["final_response"] == preview["final_response"]
     expect(specification).to_contain_text("Requested output, not a completed download.")
-    expect(view.locator("[data-step-id='file_preview']").get_by_text("Rendering", exact=True)).to_be_visible()
+    expect(view.locator("[data-step-id='file_preview']").get_by_text("Preparing file", exact=True)).to_be_visible()
     expect(view.get_by_role("link")).to_have_count(0)
     expect(view.get_by_role("checkbox")).to_have_count(0)
     expect(view.locator("img, script")).to_have_count(0)
@@ -650,6 +664,19 @@ def test_explicit_file_specification_is_readonly_intent_not_a_download(editor_ui
     assert not api.calls("/run")
     assert not api.calls("/retry")
     assert not api.calls("/export-catalog")
+
+
+def waiting_status(page):
+    """The running card's status line while required results are awaited."""
+    return page.get_by_test_id("quiet-activity").get_by_role("status").filter(
+        has_text=re.compile("^Waiting for results")
+    ).first
+
+
+def review_running_plan(page):
+    """Run details sits inside the running card's collapsed activity disclosure."""
+    recovery_tests.open_recovery_details(page)
+    page.get_by_role("button", name="Review the running plan").click()
 
 
 class DependencyRecoveryApi(recovery_tests.RecoveryApi):
@@ -739,7 +766,7 @@ def test_waiting_survives_stream_loss_reload_and_same_attempt_completion(depende
     api.stream_mode = stream_mode
     recovery_tests.mount_recovery(page, api)
     page.get_by_role("button", name="Approve and run the plan").click()
-    expect(page.get_by_role("status").filter(has_text=re.compile("^Waiting for required results")).first).to_be_visible()
+    expect(waiting_status(page)).to_be_visible()
     expect(page.get_by_role("button", name="Retry from failed step")).to_have_count(0)
     expect(page.get_by_role("button", name="Run prepared retry")).to_have_count(0)
     state = recovery_tests.main_state(page)
@@ -748,7 +775,7 @@ def test_waiting_survives_stream_loss_reload_and_same_attempt_completion(depende
     assert not any(message.get("metadata", {}).get("orchestration", {}).get("outcome") == "completed"
                    for message in state["messages"])
 
-    page.get_by_role("button", name="Review the running plan").click()
+    review_running_plan(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
     expect(drawer.locator("[data-step-id='prepare_findings']")).to_contain_text("Waiting for results")
     drawer.get_by_role("tab", name="Map", exact=True).click()
@@ -756,7 +783,7 @@ def test_waiting_survives_stream_loss_reload_and_same_attempt_completion(depende
     expect(drawer.get_by_text(re.compile(r"\d+ artifacts?"))).to_have_count(0)
 
     recovery_tests.mount_recovery(page, api, saved=True)
-    expect(page.get_by_role("status").filter(has_text=re.compile("^Waiting for required results")).first).to_be_visible()
+    expect(waiting_status(page)).to_be_visible()
     page.evaluate("(spec) => window.OrchHarness.controller.approveAndRunPlan(spec)", {
         "conversationId": recovery_tests.CONVERSATION, "turnId": recovery_tests.TURN,
     })
@@ -766,7 +793,7 @@ def test_waiting_survives_stream_loss_reload_and_same_attempt_completion(depende
     assert list(restored["inFlight"]) == [api.plan["run_id"]]
 
     api.complete(api.plan["run_id"])
-    page.get_by_role("button", name="Check saved status").first.click()
+    recovery_tests.check_saved_status(page)
     expect(page.get_by_text("The saved computation is ready.", exact=True)).to_be_visible()
     finished = recovery_tests.main_state(page)
     assert not finished["inFlight"]
@@ -781,7 +808,7 @@ def test_waiting_is_not_retryable_even_with_stale_recovery_metadata(dependency_r
     api.wait_for_results(run_id)
     api.records[run_id]["recovery"] = api.recovery(run_id)
     recovery_tests.mount_recovery(page, api, saved=True)
-    expect(page.get_by_role("status").filter(has_text=re.compile("^Waiting for required results")).first).to_be_visible()
+    expect(waiting_status(page)).to_be_visible()
     expect(page.get_by_role("button", name="Retry from failed step")).to_have_count(0)
     # Exercise the controller's read-time check independently of the visible button gate.
     page.evaluate("""async (spec) => {
@@ -798,10 +825,10 @@ def test_partial_step_status_is_preserved_on_hydration(dependency_recovery_ui):
     api.wait_for_results(api.plan["run_id"])
     api.steps[api.plan["run_id"]][0]["status"] = "partial"
     recovery_tests.mount_recovery(page, api, saved=True)
-    expect(page.get_by_role("status").filter(has_text=re.compile("^Waiting for required results")).first).to_be_visible()
-    page.get_by_role("button", name="Review the running plan").click()
+    expect(waiting_status(page)).to_be_visible()
+    review_running_plan(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
-    expect(drawer.locator("[data-step-id='gather_first']")).to_contain_text("Partially completed")
+    expect(drawer.locator("[data-step-id='gather_first']")).to_contain_text("Results with limits")
     expect(drawer.get_by_role("checkbox")).to_have_count(0)
     assert not api.calls("/run")
 
@@ -829,8 +856,8 @@ def test_map_does_not_replace_an_older_run_with_the_current_turns_plan(dependenc
     }]
     api.wait_for_results(api.plan["run_id"])
     recovery_tests.mount_recovery(page, api, saved=True)
-    expect(page.get_by_role("status").filter(has_text=re.compile("^Waiting for required results")).first).to_be_visible()
-    page.get_by_role("button", name="Review the running plan").click()
+    expect(waiting_status(page)).to_be_visible()
+    review_running_plan(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
     drawer.get_by_role("tab", name="Map", exact=True).click()
     old_row = drawer.get_by_role("listitem").filter(
@@ -841,7 +868,7 @@ def test_map_does_not_replace_an_older_run_with_the_current_turns_plan(dependenc
     expect(old_row.get_by_text(TITLES[0], exact=True)).to_have_count(0)
     old_row.get_by_role("button", name="Earlier saved answer", exact=True).click()
     expect(drawer.get_by_text("Earlier answer step", exact=True)).to_be_visible()
-    expect(drawer.get_by_role("heading", name="Reason", exact=True)).to_be_visible()
+    expect(drawer.get_by_role("heading", name="Prepare answer", exact=True)).to_be_visible()
     current = editor_tests.state(page, recovery_tests.CONVERSATION, recovery_tests.TURN)
     assert current["plan"]["run_id"] == api.plan["run_id"]
     assert current["plan"]["planner_contract_version"] == 2

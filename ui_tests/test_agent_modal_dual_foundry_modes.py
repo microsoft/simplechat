@@ -6,10 +6,14 @@ Implemented in: 0.239.176
 
 This test ensures that the agent modal exposes both Foundry modes and that the
 mode-specific form sections toggle correctly in the browser.
+Updated for the current browser and agent modal: 1.0.309 (Chromium blocks
+file:// module imports from a set_content page, so the auth-link test serves the
+modal and static modules from a routed test origin).
 """
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -18,6 +22,7 @@ playwright_sync = pytest.importorskip("playwright.sync_api", reason="Install Pla
 
 BASE_URL = os.getenv("SIMPLECHAT_UI_BASE_URL", "").rstrip("/")
 STORAGE_STATE = os.getenv("SIMPLECHAT_UI_STORAGE_STATE", "")
+HARNESS_ORIGIN = "http://agent-modal.test"
 
 
 @pytest.mark.ui
@@ -82,13 +87,40 @@ def test_agent_modal_foundry_auth_required_link():
 
     repo_root = Path(__file__).resolve().parents[1]
     partial_path = repo_root / "application" / "single_app" / "templates" / "_agent_modal.html"
-    module_path = repo_root / "application" / "single_app" / "static" / "js" / "agent_modal_stepper.js"
+    static_root = repo_root / "application" / "single_app" / "static"
     partial_html = partial_path.read_text(encoding="utf-8")
+    harness_html = f"""
+                <html>
+                  <body>
+                    <div id="toast-container"></div>
+                    {partial_html}
+                    <script type="module">
+                      import {{ AgentModalStepper }} from "/static/js/agent_modal_stepper.js";
+                      window.agentStepper = new AgentModalStepper();
+                    </script>
+                  </body>
+                </html>
+                """
+
+    def serve_harness(route):
+        path = urlsplit(route.request.url).path
+        if path == "/agent-modal-harness":
+            route.fulfill(content_type="text/html", body=harness_html)
+        elif path.startswith("/static/"):
+            target = static_root.joinpath(*path[len("/static/"):].split("/")).resolve()
+            if target.is_relative_to(static_root.resolve()) and target.is_file():
+                route.fulfill(path=str(target), content_type="application/javascript")
+            else:
+                route.abort()
+        else:
+            # Unrendered Jinja URLs in the raw partial and settings lookups get an empty 404.
+            route.fulfill(status=404, content_type="application/json", body="{}")
 
     with playwright_sync.sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page()
         try:
+            page.route(f"{HARNESS_ORIGIN}/**", serve_harness)
             page.route(
                 "**/api/models/foundry/agents",
                 lambda route: route.fulfill(
@@ -103,21 +135,21 @@ def test_agent_modal_foundry_auth_required_link():
                 ),
             )
 
-            page.set_content(
-                f"""
-                <html>
-                  <body>
-                    <div id="toast-container"></div>
-                    {partial_html}
-                    <script type="module">
-                      import {{ AgentModalStepper }} from "file:///{module_path.as_posix()}";
-                      window.agentStepper = new AgentModalStepper();
-                    </script>
-                  </body>
-                </html>
+            page.goto(f"{HARNESS_ORIGIN}/agent-modal-harness")
+            page.wait_for_function("window.agentStepper !== undefined")
+            # Bootstrap is not loaded here; open the modal the way bootstrap.Modal.show()
+            # does so its contents join the accessibility tree.
+            page.locator("#agentModal").evaluate(
+                """
+                (modal) => {
+                    modal.removeAttribute('aria-hidden');
+                    modal.setAttribute('aria-modal', 'true');
+                    modal.setAttribute('role', 'dialog');
+                    modal.classList.add('show');
+                    modal.style.display = 'block';
+                }
                 """
             )
-            page.wait_for_function("window.agentStepper !== undefined")
 
             page.locator("#agent-type-aifoundry").check()
             page.locator("#agent-foundry-endpoint-select").evaluate(

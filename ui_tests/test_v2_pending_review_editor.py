@@ -3,6 +3,7 @@
 Owner-only pending email/calendar editor, durable history and rendered preview.
 Version: 0.261.325
 Implemented in: 0.261.325
+Updated for the current chat (the preview alert is told apart from the chat's background-read alerts): 1.0.309
 
 Runs the real React components with a mocked HTTP boundary. No Graph send or
 event creation occurs. Uses the shared local/Azure Playwright connection.
@@ -377,7 +378,10 @@ def test_html_preview_loading_failure_and_local_retry_never_expose_source(page, 
             attempts[0].abort()
         else:
             attempts[0].fulfill(body="// Local asset did not register its sanitizer.", content_type="text/javascript")
-        expect(root.get_by_role("alert")).to_contain_text("The body is hidden")
+        # The chat's own background reads (questions, credentials) are not answered by the shared
+        # fetch stub and raise alerts of their own, so the preview's alert is found by its text.
+        preview_alert = root.get_by_role("alert").filter(has_text="Formatted preview unavailable")
+        expect(preview_alert).to_contain_text("The body is hidden")
         expect(root.get_by_test_id("v2-pending-action-body")).to_have_count(0)
         expect(root).not_to_contain_text("<p>Private preview text</p>")
         root.get_by_role("button", name="Retry formatted preview", exact=True).click()
@@ -390,7 +394,7 @@ def test_html_preview_loading_failure_and_local_retry_never_expose_source(page, 
         body = root.get_by_test_id("v2-pending-action-body")
         expect(body).to_contain_text("Private preview text")
         expect(body.locator("img, [onerror]")).to_have_count(0)
-        expect(root.get_by_role("alert")).to_have_count(0)
+        expect(preview_alert).to_have_count(0)
         assert page.evaluate("() => window.executed") is None
 
 

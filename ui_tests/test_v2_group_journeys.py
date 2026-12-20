@@ -6,6 +6,9 @@ Implemented in: 0.261.161
 The workflow editor is a routed page whose draft freezes the group switcher, as Settings does: 0.261.271
 No journey hands off to classic any more: the group is deleted natively and an inactive group's
 managers keep their Manage sections: 0.261.448
+Updated for the current workspace pages: 1.0.309 (Upload needs the deployment to report documents
+ready, a refocus re-reads the bootstrap only 15 seconds after the last read, and a group's
+overview reads every section's count, so the off-page group gets empty document stores).
 
 These ride one composite group store (`group_journeys_ui`) that answers the
 directory, membership, prompt, document-collaboration and native-authoring routes
@@ -83,10 +86,11 @@ from ui_tests.fixtures.group_workspace import (
     GROUP_CONNECTIONS_ROLE_REASON, GROUP_INACTIVE_REASON, GROUP_STATUS_UNKNOWN_REASON,
     group_context,  # noqa: F401
 )
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
 from ui_tests.fixtures.workspace_authoring import ORIGIN
 
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
 
 
 # The rail label for each section id, mirrored from pages/workspace/sections.tsx and
@@ -175,12 +179,16 @@ def test_j1_opening_a_group_activates_it_once(group_journeys_ui):
 
 def test_j1_active_group_changed_elsewhere_is_reconcilable(group_journeys_ui):
     ui = group_journeys_ui
+    # The App re-reads its bootstrap on focus only when the last read began 15 seconds ago or more,
+    # so the page clock is installed before load and moved past that window before refocusing.
+    ui.page.clock.install()
     # Group A is the active group, so opening it reads without activating.
     ui.open("/groups/group-a")
     expect(ui.page.get_by_text("Role: Owner", exact=True)).to_be_visible()
     assert not setactive_writes(ui)
     # Another tab activates group B: a server-side active-group change, surfaced by a refocus.
     ui.active_group = "group-b"
+    ui.page.clock.fast_forward(16_000)
     refocus(ui)
     banner = ui.page.get_by_text("Your active group changed elsewhere", exact=False)
     expect(banner).to_be_visible()
@@ -188,7 +196,11 @@ def test_j1_active_group_changed_elsewhere_is_reconcilable(group_journeys_ui):
     expect(make_active).to_be_enabled()
     # The page stayed on A while B was active elsewhere: no silent switch, no stale write.
     assert not setactive_writes(ui)
-    make_active.click()
+    # The banner leaves as soon as the switch starts, so wait for the activation write itself.
+    with ui.page.expect_response(
+        lambda response: response.request.method == "PATCH" and response.url.endswith("/api/groups/setActive")
+    ):
+        make_active.click()
     expect(ui.page.get_by_text("Your active group changed elsewhere", exact=False)).to_have_count(0)
     expect(ui.page).to_have_url(f"{ORIGIN}/v2/groups/group-a")
     # Reconciling re-activates A, and nothing ever activated B from this page.
@@ -219,6 +231,9 @@ def test_j2_selector_reaches_an_off_page_group_without_capping(group_journeys_ui
     # it off page one -- exactly where a capped or first-page-only picker would strand it.
     _pad_directory(ui, 1000)
     ui.groups[_OFF_PAGE_ID] = group_context(_OFF_PAGE_ID, _OFF_PAGE_NAME)
+    # The group's overview reads its document and tag counts, so it has (empty) document stores.
+    ui.documents[_OFF_PAGE_ID] = []
+    ui.vocabulary[_OFF_PAGE_ID] = {}
     ui.active_group = None
     ui.open("/groups")
     expect(ui.page.get_by_text("Choose a group workspace", exact=True)).to_be_visible()
@@ -242,6 +257,8 @@ def test_j2_selector_reaches_an_off_page_group_without_capping(group_journeys_ui
     picker.select_option(_OFF_PAGE_ID)
     expect(ui.page).to_have_url(f"{ORIGIN}/v2/groups/{_OFF_PAGE_ID}")
     expect(ui.page.get_by_text("About this group", exact=True)).to_be_visible()
+    # Let the overview's section counts finish before the page closes.
+    ui.page.wait_for_load_state("networkidle")
     # It resolved by its own id, off whatever page it lands on, and activation named it, never an
     # arbitrary default.
     assert [entry.body.get("groupId") for entry in setactive_writes(ui)] == [_OFF_PAGE_ID]

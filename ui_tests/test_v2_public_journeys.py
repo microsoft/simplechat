@@ -10,6 +10,8 @@ A locked overview entry is outlined, never faded, and its text stays readable: 0
 The overview describes what a public workspace offers, and its Manage group who manages it: 0.261.188
 A status that bars viewing keeps the owner's and admins' Manage sections, and a document manager's
 Statistics, in the rail: 0.261.448
+Updated for the current bootstrap focus refresh: 1.0.309 (a refocus re-reads the bootstrap only
+15 seconds after the last read began, so Settings activation advances the page clock first).
 
 These journeys are the public twin of test_v2_group_journeys.py. They ride one composite
 public store (public_journeys_ui) across the whole public surface in one session and assert
@@ -365,11 +367,15 @@ def test_jp_settings_activation_makes_the_surface_available(public_journeys_ui):
     # Public workspaces are disabled deployment-wide: the surface is unavailable, and it must not
     # degrade into a personal or group experience -- it simply says the feature is off.
     ui.public_enabled = False
+    # The App re-reads its bootstrap on focus only when the last read began 15 seconds ago or more,
+    # so the test's clock is installed before load and moved past that window before refocusing.
+    ui.page.clock.install()
     ui.open("/public")
     expect(ui.page.get_by_text("Public Workspaces are not enabled", exact=True)).to_be_visible()
     # An administrator enables the feature in Settings: a refocus re-bootstraps and the chooser
     # becomes available without a reload.
     ui.public_enabled = True
+    ui.page.clock.fast_forward(16_000)
     refocus(ui)
     expect(ui.page.get_by_text("Public Workspaces are not enabled", exact=True)).to_have_count(0)
     expect(ui.page.get_by_role("combobox", name="Public Workspace", exact=True)).to_be_visible()

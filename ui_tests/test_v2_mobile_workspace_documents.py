@@ -3,6 +3,8 @@
 Production-SPA mobile workspace/document layout and permission regressions.
 Version: 0.261.325
 Implemented in: 0.261.323
+Updated for the current documents readiness gate: 1.0.309 (the bootstrap reports documents_available,
+without which the SPA offers no Upload, upload explanation or Documents composer control).
 
 Reuses closed group/public HTTP fixtures and the shared Azure Playwright connection.
 The same explorer renders mobile rows without changing saved desktop columns.
@@ -14,6 +16,8 @@ import sys
 import pytest
 from playwright.sync_api import expect
 
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
+
 # Legacy shared fixtures import their connection helpers as top-level modules.
 sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
 
@@ -24,7 +28,7 @@ pytest_plugins = (
 )
 
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
 ARTIFACTS = Path(__file__).parent / "artifacts" / "mobile-layout"
 
 

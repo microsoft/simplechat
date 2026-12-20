@@ -5,6 +5,8 @@ Version: 0.261.373
 Implemented in: 0.261.175
 The Create dialog holds keyboard focus and hands it back on close: 0.261.188
 V2 curation removed and classic preferences preserved in: 0.261.373
+Updated for the current chat composer: 1.0.309 (Documents is offered once the deployment reports
+documents ready, and the Document sources picker replaced the "Search in" select).
 
 Exercises the real public directory surface -- the browse page built on the My Workspace
 design system and driven by the public directory adapter -- against closed synthetic HTTP. The
@@ -30,6 +32,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
 from ui_tests.fixtures.workspace_authoring import ORIGIN  # noqa: F401
 from ui_tests.fixtures.public_directory import (  # noqa: F401
     PublicDirectoryFixture, public_directory_ui,
@@ -573,12 +576,19 @@ def test_a_workspace_not_found_reports_and_drops_the_row(public_directory_ui):
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("theme,width,height", LAYOUTS)
-def test_chat_with_all_public_opens_chat_and_writes_nothing(public_directory_ui, theme, width, height):
+def test_chat_with_all_public_opens_chat_and_writes_nothing(
+        documents_ready_bootstrap, public_directory_ui, theme, width, height):
     """Native public chat works without a legacy navigation or preference mutation."""
     ui, page = public_directory_ui, public_directory_ui.page
     ui.seed_visibility({LOGO_WORKSPACE: False, "stale-workspace": True})
     ui.preferences["publicDirectorySavedLists"] = {"Classic list": [MEMBER_WORKSPACE]}
     before = classic_preferences(ui)
+    # The chat composer reads its Document sources directory; this test only needs it answered.
+    page.route("**/api/v2/document-sources?*", lambda route: route.fulfill(json={
+        "browsed_workspace": None, "workspaces": [], "eligible_workspace_count": 0,
+        "matching_workspace_count": 0, "workspace_next": None, "documents": [], "tags": [],
+        "source_total": 0, "source_next": None, "complete": True,
+    }))
     page.set_viewport_size({"width": width, "height": height})
     open_directory(ui, theme=theme)
     launch = page.get_by_role("button", name="Chat with all public", exact=True)
@@ -593,8 +603,15 @@ def test_chat_with_all_public_opens_chat_and_writes_nothing(public_directory_ui,
         page.get_by_title("Manual controls", exact=True).click()
     expect(documents).to_have_attribute("aria-pressed", "true")
     documents.click()
-    expect(page.get_by_label("Search in", exact=True)).to_have_value("all")
-    expect(page.get_by_label("Search in", exact=True).locator('option[value="visible"]')).to_have_count(0)
+    # The composer's Document sources picker replaced the "Search in" select; the all-public selection
+    # is the Documents control's own "All public workspaces" scope, and there is no curated "visible"
+    # choice anywhere.
+    sources = page.get_by_role("region", name="Document sources", exact=True)
+    expect(sources).to_be_visible()
+    expect(page.get_by_title("Documents · All public workspaces", exact=True)).to_have_attribute(
+        "aria-pressed", "true")
+    expect(page.get_by_label("Search in", exact=True)).to_have_count(0)
+    expect(page.locator('option[value="visible"]')).to_have_count(0)
     assert not ui.classic_visits
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert classic_preferences(ui) == before

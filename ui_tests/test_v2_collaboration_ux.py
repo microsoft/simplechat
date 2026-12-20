@@ -5,6 +5,7 @@ Version: 1.0.257
 Implemented in: 0.261.255
 Generated documents read only for a thread whose replies ran an upload action: 0.261.302
 Generated documents read once an invitation is joined, not refused while it is pending: 0.261.302
+Updated for the current composer (a pick restores the caret on the next frame before typing resumes): 1.0.309
 
 This test ensures that, in a shared conversation, a message names the people and the agent it
 was addressed to as pills above its text instead of repeating "@Name" in it; that the composer's
@@ -279,6 +280,8 @@ def pick_mention(page, query, name):
     box = page.locator("textarea").first
     box.press_sequentially(f"@{query}")
     page.get_by_role("listbox", name="Mention suggestions").get_by_role("option", name=re.compile(name)).click()
+    # Picking restores the caret on the next frame; typing before then lands ahead of it.
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
 
 
 def test_composer_mentions_become_chips_and_are_sent_as_mentions(shared_ui):

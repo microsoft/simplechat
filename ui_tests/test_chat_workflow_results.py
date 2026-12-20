@@ -5,6 +5,7 @@ Version: 1.0.296
 Implemented in: 0.261.214
 A run's own post hidden once its reply is mirrored in: 0.261.253
 The chat's background polls are answered from v2_pending_action_stubs: 1.0.309
+Updated for the current chat, which saves Orchestrate on or off as a user setting: 1.0.309
 
 Exercises the real V2 chat page, composer, chat store, run history and workflow alert card,
 bundled by fixtures/workflow_results, against a fake server. The fake answers with the real
@@ -187,6 +188,7 @@ class ResultsServer:
         self.stream_bodies = []
         self.descriptor_reads = []
         self.notification_changes = []
+        self.settings_writes = []
         self.requests = []
         self.unexpected = []
         self.errors = []
@@ -308,6 +310,10 @@ class ResultsServer:
         elif method == "DELETE" and (match := re.fullmatch(r"/api/notifications/([^/]+)/dismiss", path)):
             self.notification_changes.append(("dismiss", unquote(match.group(1))))
             route.fulfill(json={"success": True})
+        elif method == "POST" and path == "/api/user/settings":
+            # Orchestrate on or off is saved as the reader's preference for new conversations.
+            self.settings_writes.append((route.request.post_data_json or {}).get("settings"))
+            route.fulfill(json={"message": "User settings updated successfully"})
         else:
             return False
         return True

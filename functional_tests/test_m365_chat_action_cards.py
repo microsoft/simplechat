@@ -1,7 +1,7 @@
 # test_m365_chat_action_cards.py
 """
 Functional integration tests for Microsoft 365 chat action-card transport.
-Version: 0.261.129
+Version: 1.0.309
 Implemented in: 0.261.038
 Date: 2026-09-19
 
@@ -258,6 +258,7 @@ def run_offline_scenarios(*, lifecycle_only=False, emit_ui_transcript=False):
             import functions_m365_action_cards as action_cards
             import functions_m365_agent_continuation as continuation
             import functions_m365_connections as connections
+            import functions_model_endpoint_runtime as model_runtime
             import functions_msgraph_pending_actions as pending
             import route_backend_chats as chats
             from agent_logging_chat_completion import LoggingChatCompletionAgent
@@ -286,7 +287,7 @@ def run_offline_scenarios(*, lifecycle_only=False, emit_ui_transcript=False):
             )
             settings_saved = update_settings(settings)
             require(settings_saved, "Offline settings were not saved through the real settings owner.")
-            stack.enter_context(patch.object(chats, "AzureOpenAI", AzureClient))
+            stack.enter_context(patch.object(model_runtime, "AzureOpenAI", AzureClient))
             stack.enter_context(patch.object(
                 connections.get_m365_connection_service(), "msal_factory", lambda cache, configuration: Msal(),
             ))

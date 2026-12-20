@@ -3,6 +3,8 @@
 Production-SPA M2C sharing and publication browser scenarios.
 Version: 0.261.161
 Implemented in: 0.261.130
+Updated for the current group switch: 1.0.309 (entering another group confirms the switch with
+GET /api/v2/scope, which the shared shell answers; this file lets that read through).
 Every scripted refusal and partial outcome is the server's (fixtures/group_document_collaboration.py,
 pinned by functional_tests/test_group_document_fixture_parity.py), except the deliberately malformed
 receipts a robustness scenario names.
@@ -28,6 +30,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ui_tests.fixtures.group_document_collaboration import (
+    GroupDocumentCollaborationFixture,
     COLLABORATION_OPERATIONS, COLLABORATION_PATH, FAILED_HANDOFF_ERRORS, PUBLICATION_HANDOFF_ERROR, STATE_CONFLICT,
     collaboration_path, collaboration_receipt, connect_options, effect_error,  # noqa: F401
     group_collaboration_ui, publication, recipient,  # noqa: F401
@@ -36,6 +39,21 @@ from ui_tests.fixtures.workspace_authoring import ORIGIN
 
 
 pytestmark = pytest.mark.ui
+
+
+@pytest.fixture(autouse=True)
+def answer_scope_confirmation(monkeypatch):
+    """Let the SPA's group-switch confirmation read reach the shared shell's scope answer.
+
+    Since the switch is confirmed with GET /api/v2/scope rather than a full bootstrap, the
+    document management fixture's shell allowlist (shared with another test) must admit it.
+    """
+    allowed = GroupDocumentCollaborationFixture._is_shell_request
+
+    def is_shell_request(self, entry):
+        return (entry.method == "GET" and entry.path == "/api/v2/scope") or allowed(self, entry)
+
+    monkeypatch.setattr(GroupDocumentCollaborationFixture, "_is_shell_request", is_shell_request)
 SCREENSHOTS = Path(os.environ.get(
     "SIMPLECHAT_UI_SCREENSHOTS", str(Path(__file__).parent / "artifacts" / "gc"),
 ))

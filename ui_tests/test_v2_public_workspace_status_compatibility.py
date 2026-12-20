@@ -4,6 +4,8 @@ UI regressions for public workspace status compatibility.
 Version: 0.261.373
 Implemented in: 0.261.355
 V2 availability independent of classic preferences in: 0.261.373
+Updated for the current chat composer: 1.0.309 (the Document sources picker reads
+/api/v2/document-sources and has no "Search in" select; eligibility still comes from the real resolver).
 
 The production directory and composer run with real backend-produced status rows
 and scope resolution. Azure Playwright uses synthetic HTTP, not live application
@@ -184,15 +186,50 @@ def test_current_context_picker_discovers_all_eligible_public_sources(context_pa
                      and search in document["file_name"].casefold()]
         route.fulfill(json=chat_list(documents))
 
+    names = {workspace["id"]: workspace["name"] for workspace in workspaces}
+    picker_queries = []
+
+    def document_sources(route):
+        # The composer's Document sources picker discovers sources here. The real resolver decides
+        # which public workspaces are eligible, so status restrictions and classic visibility hold.
+        query = parse_qs(urlsplit(route.request.url).query)
+        picker_queries.append(query)
+        assert route.request.headers.get("x-simplechat-ui") == "v2"
+        search = query.get("query", [""])[0].strip().casefold()
+        browsed = query.get("workspace", [None])[0]
+        scopes, documents = [], []
+        for workspace_id in sorted(resolve(READER, "all", settings=settings)):
+            matching = [document for document in sources if document["public_workspace_id"] == workspace_id
+                        and search in f"{document['title']} {document['file_name']}".casefold()]
+            if search and not matching:
+                continue
+            scope = {"kind": "public", "id": workspace_id, "name": names[workspace_id],
+                     "key": f"public:{workspace_id}", "document_count": len(matching),
+                     "match_reason": "documents or tags" if search else None}
+            scopes.append(scope)
+            if not browsed or browsed == scope["key"]:
+                documents.extend({"scope": scope, "document": document} for document in matching)
+        route.fulfill(json={
+            "browsed_workspace": next((scope for scope in scopes if scope["key"] == browsed), None),
+            "workspaces": scopes, "eligible_workspace_count": len(scopes),
+            "matching_workspace_count": len(scopes), "workspace_next": None,
+            "documents": documents, "tags": [], "source_total": len(documents),
+            "source_next": None, "complete": True,
+        })
+
     page.route("**/api/public_workspace_documents?**", public_sources)
+    page.route("**/api/v2/document-sources?*", document_sources)
     mount_workflow(page)
     open_picker(page)
-    expect(page.get_by_label("Search in", exact=True)).to_have_value("")
+    # The picker opens on the current context, choosing sources rather than searching all public.
+    expect(page.get_by_label("Search in", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Choose sources", exact=True)).to_have_attribute("aria-pressed", "true")
     search = page.get_by_role("searchbox", name="Search documents", exact=True)
     search.fill("hidden-guide.md")
     hidden = page.get_by_role("button", name=re.compile("^Hidden guide"))
     expect(hidden).to_be_visible()
-    assert source_queries and all("public_workspace_selection" not in query for query in source_queries)
+    assert picker_queries and all("public_workspace_selection" not in query for query in picker_queries)
+    assert all("public_workspace_selection" not in query for query in source_queries)
     hidden.click()
     expect(hidden).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Done", exact=True).click()

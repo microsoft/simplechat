@@ -8,6 +8,8 @@ Independent Profile chat reconnect coverage implemented in: 0.261.034
 Shared pending-action renderer coverage implemented in: 0.261.038
 Self-authored Run as binding coverage implemented in: 0.261.229
 Workflow authorization names and navigation implemented in: 0.261.374
+Updated for the current Admin Settings: 1.0.309 (retrieval card is read from the Enterprise Connections pane; preferences return the administrator's available sources;
+the workflow activity module is loaded as an ES module; Profile permission help states one rule for every source)
 
 Uses the real local templates, Bootstrap, and browser modules with deterministic
 same-origin API fixtures. Set AZURE_PLAYWRIGHT_WS_ENDPOINT, AZURE_SUBSCRIPTION_ID,
@@ -177,7 +179,11 @@ class ApiFixture:
         if path == "/api/m365/preferences":
             if request.method == "GET":
                 self.preference_reads += 1
-                self.respond(route, {"preferences": self.preferences, "csrf_token": self.csrf_token})
+                # The sources an administrator turned on in Enterprise Connections: all four here.
+                self.respond(route, {
+                    "preferences": self.preferences, "csrf_token": self.csrf_token,
+                    "available_sources": ["calendar", "email", "onedrive", "spo"], "access_granted": True,
+                })
             else:
                 if request.method != "PATCH" or set(body) - {"sources", "extended_analysis"}:
                     self.respond(route, {"message": "Invalid preference fields."}, 400)
@@ -353,10 +359,11 @@ def ui(m365_browser, monkeypatch):
     start = profile.index('<section class="section-card" id="m365-profile-settings"')
     profile_section = profile[start:profile.index("</section>", start) + len("</section>")]
     profile_html = environment.from_string(profile_section).render()
-    admin_actions = (APP_ROOT / "templates" / "admin" / "_panes" / "actions.html").read_text(encoding="utf-8")
-    admin_start = admin_actions.index('<div class="card p-3 mb-4" id="m365-retrieval-configuration">')
-    admin_end = admin_actions.index('<div class="card p-3 mb-4" id="document-action-capabilities-card">')
-    admin_m365 = environment.from_string(admin_actions[admin_start:admin_end]).render(settings={})
+    # The retrieval card moved to the Enterprise Connections pane; it is the last card in that pane.
+    admin_pane = (APP_ROOT / "templates" / "admin" / "_panes" / "enterprise-connections.html").read_text(encoding="utf-8")
+    admin_start = admin_pane.index('<div class="card p-3 mb-4" id="m365-retrieval-configuration">')
+    admin_end = admin_pane.rindex("</div>")
+    admin_m365 = environment.from_string(admin_pane[admin_start:admin_end]).render(settings={})
     approvals_template = (APP_ROOT / "templates" / "approvals.html").read_text(encoding="utf-8")
     outgoing_start = approvals_template.index('<section class="card mt-4" aria-labelledby="m365-outgoing-actions-heading">')
     outgoing_section = approvals_template[outgoing_start:approvals_template.index("</section>", outgoing_start) + len("</section>")]
@@ -417,6 +424,9 @@ def ui(m365_browser, monkeypatch):
             api.message_loads.append(path.split("/")[2])
             api.respond(route, {"messages": api.messages})
             return
+        if path == WORKFLOW_ACTIVITY_HARNESS_PATH:
+            route.fulfill(body=workflow_activity_harness_source(), content_type="text/javascript")
+            return
         if path.startswith("/static/"):
             asset = (APP_ROOT / "static" / unquote(path[len("/static/"):])).resolve()
             if not asset.is_relative_to((APP_ROOT / "static").resolve()) or not asset.is_file():
@@ -462,6 +472,30 @@ def ui(m365_browser, monkeypatch):
     context.route("**/*", route_request)
     yield page, api
     context.close()
+
+
+# workflow-activity.js became an ES module (it imports completeness.js), so its renderers are no
+# longer page globals. The harness serves the production source unchanged except that the relative
+# import is made absolute and the two renderers these tests drive are exposed on window.
+WORKFLOW_ACTIVITY_HARNESS_PATH = "/ui-test/workflow-activity.js"
+
+
+def workflow_activity_harness_source():
+    source = (APP_ROOT / "static" / "js" / "workflow" / "workflow-activity.js").read_text(encoding="utf-8")
+    relative_import = 'from "./completeness.js";'
+    assert relative_import in source, "workflow-activity.js no longer imports completeness.js as expected."
+    source = source.replace(relative_import, 'from "/static/js/workflow/completeness.js";', 1)
+    return (
+        source
+        + "\nwindow.renderPendingActionControls = renderPendingActionControls;"
+        + "\nwindow.updateWorkflowCancelButton = updateWorkflowCancelButton;\n"
+    )
+
+
+def load_workflow_activity(page):
+    """Load the real workflow activity module into the /workflow-controls harness."""
+    page.add_script_tag(url=f"{ORIGIN}{WORKFLOW_ACTIVITY_HARNESS_PATH}", type="module")
+    page.wait_for_function("() => typeof window.renderPendingActionControls === 'function'")
 
 
 def initialize_chat(page, shared=False):
@@ -707,7 +741,8 @@ def test_oauth_callback_after_chat_initialization_resumes_original_request_witho
     assert not api.resume_requests
     initialize_chat(page, shared=shared)
     expected_reattach = "/api/collaboration/conversations/visible-conversation/events" if shared else "/api/chat/stream/reattach/visible-conversation"
-    with page.expect_request(f"{ORIGIN}{expected_reattach}"):
+    # The shared event stream now carries its replay cursor (?start_index=...); match the path.
+    with page.expect_request(lambda request: urlsplit(request.url).path == expected_reattach):
         page.evaluate("window.SimpleChatM365Connect.handleCallback()")
     expect(page.locator("#m365-chat-connect-status")).to_contain_text("queued or resuming")
     expect(page.locator("#chatbox")).to_contain_text("Original saved request.")
@@ -969,7 +1004,7 @@ def test_conversation_acknowledgement_audit_is_lazy_and_text_only(ui):
 def test_workflow_delivery_controls_follow_the_run_as_viewer(ui):
     page, api = ui
     page.goto(f"{ORIGIN}/workflow-controls")
-    page.add_script_tag(url=f"{ORIGIN}/static/js/workflow/workflow-activity.js")
+    load_workflow_activity(page)
     action = {
         "id": "delivery", "type": "msgraph_pending_action", "status": "pending",
         "version": "delivery-version-one", "workflow_id": "workflow",
@@ -1075,11 +1110,13 @@ def test_profile_saved_chat_persists_sources_and_disconnect_requires_confirmatio
 
 
 @pytest.mark.ui
+# The help text now states one rule for every source (reading always, the rest only when an
+# administrator allows it in Enterprise Connections), so each source checks the part that covers it.
 @pytest.mark.parametrize("source,description", [
-    ("calendar", "reading events, creating invitations"),
-    ("email", "reading messages, managing drafts and read state, sending mail"),
-    ("onedrive", "file discovery and reading"),
-    ("spo", "file discovery and reading"),
+    ("calendar", "creating invitations, and recipient lookup only when they are allowed"),
+    ("email", "sending mail, managing drafts and read state"),
+    ("onedrive", "reading is always included"),
+    ("spo", "reading is always included"),
 ])
 def test_profile_chat_source_selection_is_separate_from_workflow_and_sharing(ui, source, description):
     page, api = ui
@@ -1360,11 +1397,13 @@ def test_profile_chat_callback_does_not_claim_success_for_an_unknown_result(ui):
 
 
 @pytest.mark.ui
+# The help text now states one rule for every source (reading always, the rest only when an
+# administrator allows it in Enterprise Connections), so each source checks the part that covers it.
 @pytest.mark.parametrize("source,description", [
-    ("calendar", "reading events, creating invitations"),
-    ("email", "reading messages, managing drafts and read state, sending mail"),
-    ("onedrive", "file discovery and reading"),
-    ("spo", "file discovery and reading"),
+    ("calendar", "creating invitations, and recipient lookup only when they are allowed"),
+    ("email", "sending mail, managing drafts and read state"),
+    ("onedrive", "reading is always included"),
+    ("spo", "reading is always included"),
 ])
 def test_profile_source_selection_authorizes_supported_bundle_without_extra_checkboxes(ui, source, description):
     page, api = ui
@@ -1572,6 +1611,9 @@ def test_private_context_and_readonly_records_do_not_offer_sharing(ui):
     expect(page.locator("#m365-approvals-apply")).to_be_disabled()
     page.get_by_role("button", name="Leave pending / close", exact=True).click()
     expect(page.locator("#m365ApprovalsModal")).to_be_hidden()
+    # The dialog is released when Bootstrap finishes hiding it (the backdrop fades after the
+    # dialog). Reopening the same record before that rejoins the closing dialog's promise.
+    page.wait_for_function("window.approvalResult !== null")
     private["can_approve"] = False
     private["can_deny"] = False
     open_records(page, [private])
@@ -1856,8 +1898,8 @@ def test_approvals_page_row_opens_the_same_saved_user_request(ui):
     page.locator("#m365-approvals-apply").click()
     expect(page.locator("#m365ApprovalsModal")).to_be_hidden()
     assert api.decisions == [("analysis", {"choice": "always"})]
-    refreshed = page.evaluate("window.listRefreshed")
-    assert refreshed is True
+    # The row refreshes the list once the dialog has finished closing (after the backdrop fades).
+    page.wait_for_function("window.listRefreshed === true")
     assert not api.errors
 
 

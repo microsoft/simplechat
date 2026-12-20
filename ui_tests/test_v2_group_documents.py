@@ -3,6 +3,9 @@
 Production-SPA coverage for native read-only V2 group document browsing.
 Version: 0.261.400
 Implemented in: 0.261.128
+Updated for the current documents readiness gate: 1.0.309 (the bootstrap reports documents_available,
+without which the SPA offers no Upload, upload explanation or Documents composer control), and a
+chat handoff now sends one document_source_selection instead of the id lists and scope fields.
 A member's empty explorer and refused change say who manages documents, never classic: 0.261.167
 A tag's Chat hands the tag and the group to the composer: 0.261.174
 Unknown, zero and positive chunk-count rendering covered in: 0.261.400
@@ -26,10 +29,11 @@ from ui_tests.fixtures.group_documents import (
     NUMERIC_SORT_FIELDS, SORT_FIELDS, connect_options, group_documents_ui, restricted,  # noqa: F401
 )
 from ui_tests.fixtures.group_workspace import GROUP_INACTIVE_REASON, group_context
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
 from ui_tests.fixtures.workspace_authoring import ORIGIN
 
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
 SCREENSHOTS = Path(os.environ.get(
     "SIMPLECHAT_UI_SCREENSHOTS", str(Path(__file__).parent / "artifacts" / "group-documents"),
 ))
@@ -507,10 +511,14 @@ def test_chat_handoff_keeps_source_identity(group_documents_ui):
     with ui.page.expect_request(lambda request: request.method == "POST" and urlsplit(request.url).path == "/api/chat/stream") as sent:
         ui.page.get_by_role("button", name="Send message", exact=True).click()
     body = sent.value.post_data_json
-    assert body["selected_document_ids"] == ["shared-report"]
-    assert body["tags"] == ["finance"]
-    assert "group-a" in body["active_group_ids"]
-    assert body["chat_type"] == "user" and body["doc_scope"] == "all"
+    # The selection travels as one source selection whose every source names group-a; the
+    # legacy id lists and scope fields are not sent beside it.
+    assert body["document_source_selection"] == {"version": 1, "mode": "selected", "sources": [
+        {"kind": "document", "id": "shared-report", "scope": {"kind": "group", "id": "group-a"}},
+        {"kind": "tag", "tag": "finance", "scope": {"kind": "group", "id": "group-a"}},
+    ]}
+    assert not {"selected_document_ids", "tags", "doc_scope", "active_group_ids"} & set(body)
+    assert body["chat_type"] == "user" and body["hybrid_search"] is True
     expect(ui.page.get_by_text("Workspace review response.", exact=True)).to_be_visible()
     assert ui.active_group == "group-b"
     assert not [entry for entry in ui.writes if entry.path == "/api/groups/setActive"]
@@ -531,9 +539,10 @@ def test_tag_chat_handoff_carries_the_tag_and_the_group(group_documents_ui):
     with ui.page.expect_request(lambda request: request.method == "POST" and urlsplit(request.url).path == "/api/chat/stream") as sent:
         ui.page.get_by_role("button", name="Send message", exact=True).click()
     body = sent.value.post_data_json
-    assert body["tags"] == ["finance"]
-    assert "group-a" in body["active_group_ids"]
-    assert not body.get("selected_document_ids")
+    assert body["document_source_selection"] == {"version": 1, "mode": "selected", "sources": [
+        {"kind": "tag", "tag": "finance", "scope": {"kind": "group", "id": "group-a"}},
+    ]}
+    assert not {"selected_document_ids", "tags", "active_group_ids"} & set(body)
     expect(ui.page.get_by_text("Workspace review response.", exact=True)).to_be_visible()
     assert ui.active_group == "group-b"
     assert not [entry for entry in ui.writes if entry.path == "/api/groups/setActive"]

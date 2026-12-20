@@ -5,6 +5,7 @@ Version: 1.0.257
 Implemented in: 0.261.308
 Session recovery coverage added in: 0.261.338
 Calendar message action implemented in: 0.261.338
+Updated for the current run history, which draws the picked run from its steps read: 1.0.309
 Refs: microsoft/simplechat#1550, microsoft/simplechat#1543
 
 The production MessageList, PlanReplaySaveCard, WorkflowEditorDialog and WorkflowRunHistory run in
@@ -38,6 +39,7 @@ sys.path.insert(0, str(APP_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import functions_workflow_editor  # noqa: E402
+import functions_workflow_run_steps  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from v2_pending_action_stubs import answer_background_poll, is_pending_actions_list  # noqa: E402
 
@@ -145,6 +147,29 @@ def replay_workflow(name=HOSTILE_WORKFLOW):
         "reference_inputs": [],
         "durable_execution": False,
     }
+
+
+def replay_run():
+    return {"id": WORKFLOW_RUN_ID, "workflow_id": WORKFLOW_ID, "status": "completed",
+            "started_at": "2026-10-08T10:00:00Z", "completed_at": "2026-10-08T10:01:00Z"}
+
+
+def replay_run_items():
+    # Mirrors the runner: outputs hold only result refs, the typed projection sits on the item.
+    return [{
+        "id": "item-1", "item_type": "task", "task_id": "task-replay", "label": "Repeat saved plan",
+        "status": "completed", "workflow_result": {"outputs": {"json": {
+            "kind": "json", "result_ref": {"storage": "blob", "sha256": HASH},
+        }}},
+        "plan_replay": {
+            "contract": "plan-replay-result-v1", "orchestration_run_id": RUN_ID,
+            "conversation_id": CONVERSATION, "plan_sha256": HASH, "status": "completed", "outcome": "completed",
+            "steps": [{"step_id": "compose", "capability_id": "compose", "label": "Prepare content", "status": "completed"}],
+            "final_response": {"message_id": "message-1", "text": "Final <script>inert</script> answer",
+                               "truncated": True},
+            "artifacts": [{"id": "image-1", "kind": "image"}],
+        },
+    }]
 
 
 def answer(conversation=CONVERSATION, *, flags=True, masked=False, outcome="completed", capabilities=("compose",)):
@@ -265,25 +290,16 @@ class PlanReplayApi:
             route.fulfill(json={"users": []})
             return
         if path == f"/api/user/workflows/{WORKFLOW_ID}/runs" and request.method == "GET":
-            route.fulfill(json={"runs": [{"id": WORKFLOW_RUN_ID, "workflow_id": WORKFLOW_ID, "status": "completed",
-                                           "started_at": "2026-10-08T10:00:00Z", "completed_at": "2026-10-08T10:01:00Z"}]})
+            route.fulfill(json={"runs": [replay_run()]})
+            return
+        if path == f"/api/user/workflows/{WORKFLOW_ID}/runs/{WORKFLOW_RUN_ID}/steps" and request.method == "GET":
+            # The history draws the picked run step by step, summed up by the server's own code.
+            route.fulfill(json=functions_workflow_run_steps.workflow_run_steps(
+                replay_workflow(), replay_run(), read_journal=None, read_runtime=None, read_items=replay_run_items,
+            ))
             return
         if path == f"/api/user/workflows/{WORKFLOW_ID}/runs/{WORKFLOW_RUN_ID}/items" and request.method == "GET":
-            # Mirrors the runner: outputs hold only result refs, the typed projection sits on the item.
-            route.fulfill(json={"items": [{
-                "id": "item-1", "item_type": "task", "task_id": "task-replay", "label": "Repeat saved plan",
-                "status": "completed", "workflow_result": {"outputs": {"json": {
-                    "kind": "json", "result_ref": {"storage": "blob", "sha256": HASH},
-                }}},
-                "plan_replay": {
-                    "contract": "plan-replay-result-v1", "orchestration_run_id": RUN_ID,
-                    "conversation_id": CONVERSATION, "plan_sha256": HASH, "status": "completed", "outcome": "completed",
-                    "steps": [{"step_id": "compose", "capability_id": "compose", "label": "Prepare content", "status": "completed"}],
-                    "final_response": {"message_id": "message-1", "text": "Final <script>inert</script> answer",
-                                       "truncated": True},
-                    "artifacts": [{"id": "image-1", "kind": "image"}],
-                },
-            }]})
+            route.fulfill(json={"items": replay_run_items()})
             return
         if path.endswith("/result") and request.method == "GET":
             route.fulfill(status=404, json={"error": "No stored text result"})
@@ -632,6 +648,10 @@ def test_run_inspector_renders_typed_replay_result(plan_replay_ui):
             }, { strictMode: true });
         }"""
     )
+    # The run is drawn step by step; the replay task's typed result is in its technical details.
+    step = page.locator('[data-run-step="task-replay"]')
+    expect(step).to_contain_text("Repeat saved plan")
+    step.get_by_role("button", name="Technical details", exact=True).click()
     expect(page.get_by_text("Saved chat plan run")).to_be_visible()
     expect(page.get_by_text("Prepare content")).to_be_visible()
     expect(page.get_by_text("Final <script>inert</script> answer")).to_be_visible()

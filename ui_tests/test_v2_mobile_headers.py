@@ -7,6 +7,8 @@ Implemented in: 0.261.325
 Only closed synthetic HTTP is replaced. Test direct actions, permitted directory
 controls, tour lifetime, category refresh, status/loading, bounded overflow and
 keyboard dismissal with production CSS, including the 767/768 breakpoint.
+Updated for the current public directory header: 1.0.309 (it adds Chat with all public, so on a
+phone Create public workspace sits in More actions; navigation waits for the directory's header).
 """
 
 from pathlib import Path
@@ -156,12 +158,13 @@ def test_loading_status_and_conditional_actions_are_not_overflow_counts(open_pag
     expect(page.get_by_role("button", name="Action 3", exact=True)).to_be_disabled()
 
 
-@pytest.mark.parametrize("fixture_name,path,label", [
-    ("group_directory_ui", "/groups", "Browse all groups"),
-    ("public_directory_ui", "/public", "Public directory"),
+@pytest.mark.parametrize("fixture_name,path,label,back_label", [
+    ("group_directory_ui", "/groups", "Browse all groups", "Your groups"),
+    ("public_directory_ui", "/public", "Public directory", "Public Workspaces"),
 ])
 @pytest.mark.parametrize("width,theme", [(320, "light"), (393, "dark"), (768, "light")])
-def test_workspace_directory_actions_are_direct_and_navigate(request, fixture_name, path, label, width, theme):
+def test_workspace_directory_actions_are_direct_and_navigate(
+        request, fixture_name, path, label, back_label, width, theme):
     ui = request.getfixturevalue(fixture_name)
     ui.open(path, width=width, theme=theme)
     action = ui.page.get_by_role("button", name=label, exact=True)
@@ -173,6 +176,8 @@ def test_workspace_directory_actions_are_direct_and_navigate(request, fixture_na
         ui.page.screenshot(path=str(ARTIFACTS / f"{fixture_name}-393-{theme}.png"))
     action.click()
     expect(ui.page).to_have_url(f"http://simplechat.test/v2{path}/directory")
+    # Measure the directory's own header, not the outgoing page's.
+    expect(ui.page.get_by_role("button", name=back_label, exact=True)).to_be_visible()
     assert_single_band(ui.page, width)
 
 
@@ -185,11 +190,23 @@ def test_workspace_directory_actions_are_direct_and_navigate(request, fixture_na
 def test_directory_two_actions_and_permission_gate(request, fixture_name, path, create_label, back_label, width, theme):
     ui = request.getfixturevalue(fixture_name)
     ui.open(path, width=width, theme=theme)
+    more = ui.page.get_by_role("button", name="More actions", exact=True)
     create = ui.page.get_by_role("button", name=create_label, exact=True)
-    expect(create).to_be_visible()
     expect(ui.page.get_by_role("button", name=back_label, exact=True)).to_be_visible()
-    expect(ui.page.get_by_role("button", name="More actions", exact=True)).to_have_count(0)
-    assert_single_band(ui.page, width)
+    # The public directory has a third action, Chat with all public, so on a phone its header keeps
+    # the first action direct and moves the other two into More actions.
+    overflow = fixture_name == "public_directory_ui" and width < 768
+    if overflow:
+        expect(more).to_be_visible()
+        assert_single_band(ui.page, width)
+        more.click()
+        panel = ui.page.get_by_role("group", name="More actions", exact=True)
+        expect(panel.get_by_role("button", name="Chat with all public", exact=True)).to_be_visible()
+        expect(panel.get_by_role("button", name=create_label, exact=True)).to_be_visible()
+    else:
+        expect(create).to_be_visible()
+        expect(more).to_have_count(0)
+        assert_single_band(ui.page, width)
     create.click()
     expect(ui.page.get_by_role("dialog")).to_be_visible()
     ui.page.keyboard.press("Escape")

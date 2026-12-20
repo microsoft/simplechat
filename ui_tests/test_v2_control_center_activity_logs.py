@@ -4,6 +4,8 @@ Browser coverage for V2 Activity Logs.
 Version: 0.261.296
 Implemented in: 0.261.284
 Redesigned in: 0.261.296
+Updated for the current router: 1.0.309 (URL filter updates run in a router transition,
+so the pill test waits for the reload request and the checked state).
 
 Uses local built assets and intercepted APIs, with the shared Azure Playwright
 connection helper when a workspace is configured. Covers desktop and mobile.
@@ -297,7 +299,11 @@ def test_pills_edit_filters_with_keyboard_pickers(activity_ui):
     page.get_by_role("button", name="Date: Last 30 days").click()
     page.get_by_role("button", name="Last 7 days").click()
     expect(page).to_have_url(re.compile(r"range=7"))
-    assert activity_ui.page_queries()[-1]["start_date"] == [(_today() - timedelta(days=6)).isoformat()]
+    # The URL updates in a router transition, so the reload request can trail it.
+    _eventually(
+        page,
+        lambda: activity_ui.page_queries()[-1]["start_date"] == [(_today() - timedelta(days=6)).isoformat()],
+    )
     page.get_by_role("button", name="Date: Last 7 days").click()
     page.get_by_role("button", name="Custom range").click()
     page.get_by_label("Start date (UTC)").fill("2026-09-10")
@@ -311,8 +317,12 @@ def test_pills_edit_filters_with_keyboard_pickers(activity_ui):
 
     page.get_by_role("button", name="Activity: All").click()
     page.get_by_label("Find an activity type").fill("login")
-    page.get_by_role("checkbox", name=re.compile("User login")).check()
+    # The box is controlled by the URL, which updates in a router transition, so
+    # click it and wait for the checked state rather than check() it synchronously.
+    user_login = page.get_by_role("checkbox", name=re.compile("User login"))
+    user_login.click()
     expect(page).to_have_url(re.compile(r"activity_type=user_login"))
+    expect(user_login).to_be_checked()
     page.keyboard.press("Escape")
     expect(page.get_by_role("button", name="Activity: User login")).to_be_focused()
 
@@ -323,6 +333,7 @@ def test_pills_edit_filters_with_keyboard_pickers(activity_ui):
     expect(page).to_have_url(re.compile(r"model=gpt-4o"))
     # The added pill stays put while the URL catches up, and keeps keyboard focus.
     expect(page.get_by_role("button", name="Model: gpt-4o")).to_be_focused()
+    _eventually(page, lambda: activity_ui.page_queries()[-1].get("model") == ["gpt-4o"])
     latest = activity_ui.page_queries()[-1]
     assert latest["user_id"] == ["user-3"] and latest["model"] == ["gpt-4o"]
 

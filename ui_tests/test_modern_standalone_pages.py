@@ -3,6 +3,8 @@
 UI test for the modern standalone pages.
 Version: 0.261.448
 Implemented in: 0.261.448
+Updated for the current landing page: 1.0.309 (the landing panel follows the home page
+content width, whose default "standard" is 48rem rather than the old 40rem column).
 
 The signed-out and no-role landing pages, the Acceptable Use Policy, the rate-limit (429)
 page and the Microsoft 365 sign-in result stay server-rendered, so each has a modern variant
@@ -317,7 +319,8 @@ def test_no_role_landing_puts_the_request_before_the_account_switch_and_centres_
     panel = page.locator(".ms-panel").bounding_box()
 
     assert request_access["x"] < switch["x"] and abs(request_access["y"] - switch["y"]) < 2, "Side by side on a wide screen"
-    assert panel["width"] <= 640 + 1
+    # The landing panel follows the home page content width; the default, standard, is 48rem.
+    assert panel["width"] <= 768 + 1
     assert abs(panel["x"] - (DESKTOP["width"] - panel["x"] - panel["width"])) < 2
 
 

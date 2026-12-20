@@ -4,6 +4,10 @@ Fresh three-source Analyze, saved evidence, downloads, and cross-UI reuse.
 Version: 0.261.139
 Implemented in: 0.261.115
 Single orchestration contract updated in: 0.261.139
+Updated for the current chat: 1.0.309 (saved analysis details open from Sources
+in both UIs; V2 offers Documents only when features.documents_available, lists them
+from /api/v2/document-sources, and sends them as document_source_selection; the
+download route now also needs the generated and orchestration artifact source checks).
 
 Real producer, export builders, saved readers, download route, and both browser
 renderers run offline. Source/storage I/O and provider responses are deterministic;
@@ -40,7 +44,8 @@ from test_chat_artifact_download_bytes import load_definitions
 from test_saved_analysis_service import ChatSections, read_options, saved
 from test_support.document_analysis import USER_ID, FixtureAnalysisClient, document_analysis_runtime, original_document
 from content_screening.contracts import ScreeningError
-from functions_generated_artifact_sources import has_generated_artifact_source
+from functions_generated_artifact_sources import authorize_generated_artifact_source, has_generated_artifact_source
+from functions_orchestration_artifacts import is_orchestration_artifact_source
 
 
 pytestmark = pytest.mark.ui
@@ -152,6 +157,8 @@ class FreshAnalysisApi(shared.AnalysisApi):
 
         namespace = {
             "ExitStack": ExitStack, "has_generated_artifact_source": has_generated_artifact_source,
+            "authorize_generated_artifact_source": authorize_generated_artifact_source,
+            "is_orchestration_artifact_source": is_orchestration_artifact_source,
             "hashlib": hashlib, "logging": logging, "mimetypes": mimetypes, "os": os, "quote": quote,
             "Response": Response, "jsonify": jsonify, "request": request, "secure_filename": secure_filename,
             "AzureError": AzureError, "ResourceNotFoundError": ResourceNotFoundError,
@@ -201,7 +208,10 @@ class FreshAnalysisApi(shared.AnalysisApi):
         if path == "/api/v2/orchestration/plan":
             self.plan_body = body
             assert body["message"] == PROMPT
-            assert set(body["selected_document_ids"]) == set(PASSAGES)
+            # The chosen sources travel as a document source selection record.
+            selection = body["document_source_selection"]
+            assert selection["mode"] == "selected"
+            assert {source["id"] for source in selection["sources"] if source["kind"] == "document"} == set(PASSAGES)
             assert body["approval_mode"] == "manual"
             assert "document_search" not in body["required_capabilities"]
             plan = make_plan(CONVERSATION, body["turn_id"])
@@ -239,6 +249,25 @@ class FreshAnalysisApi(shared.AnalysisApi):
                 for name in PASSAGES
             ], "total_count": 3})
             return
+        if path == "/api/v2/document-sources":
+            # The V2 document picker lists sources by workspace through this endpoint.
+            workspace = {
+                "kind": "group", "id": "isolated-analysis-qa", "name": "Analyze QA",
+                "key": "group:isolated-analysis-qa", "document_count": len(PASSAGES), "match_reason": None,
+            }
+            documents = [
+                {"scope": workspace, "document": {
+                    "id": name, "title": name.title(), "file_name": f"{name}.txt", "status": "completed",
+                    "group_id": "isolated-analysis-qa", "tags": [],
+                }}
+                for name in PASSAGES
+            ]
+            route.fulfill(json={
+                "browsed_workspace": None, "workspaces": [workspace], "eligible_workspace_count": 1,
+                "matching_workspace_count": 1, "workspace_next": None, "documents": documents, "tags": [],
+                "source_total": len(documents), "source_next": None, "complete": True,
+            })
+            return
         if path == "/api/chat_artifacts/download":
             parsed = urlsplit(route.request.url)
             response = self.download_client.get(parsed.path + "?" + parsed.query)
@@ -258,6 +287,8 @@ def analysis_api_factory():
 
 
 def assert_findings(ui):
+    # Saved analysis details live in the message's Sources panel, not in the answer.
+    shared.open_sources(ui)
     region = shared.result(ui)
     expect(region).to_be_visible()
     region.locator("summary").filter(has_text="Findings and limitations").click()
@@ -279,7 +310,7 @@ def test_new_three_source_result_reloads_in_both_uis_and_reuses_saved_findings(a
         ui.page.evaluate("""() => {
             const S = window.OrchHarness.stores.bootstrap.useBootstrapStore;
             S.setState(state => ({data: {...state.data,
-                features: {...state.data.features, enable_group_workspaces: true},
+                features: {...state.data.features, enable_group_workspaces: true, documents_available: true},
                 scope: {...state.data.scope, groups: [{id: 'isolated-analysis-qa', name: 'Analyze QA'}]},
             }}));
         }""")
@@ -307,7 +338,10 @@ def test_new_three_source_result_reloads_in_both_uis_and_reuses_saved_findings(a
     assert_findings(ui)
     assert len(ui.api.fixture["producer_calls"]) == 3
     if ui.renderer == "v2":
-        assert ui.api.plan_body["active_group_id"] == "isolated-analysis-qa"
+        assert all(
+            source["scope"] == {"kind": "group", "id": "isolated-analysis-qa"}
+            for source in ui.api.plan_body["document_source_selection"]["sources"]
+        )
     original_context = saved.saved_analysis_context(ui.api.fixture["descriptor"])
     for renderer in (ui.renderer, "classic" if ui.renderer == "v2" else "v2"):
         ui.renderer = renderer

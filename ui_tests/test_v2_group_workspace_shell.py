@@ -3,6 +3,9 @@
 Real-SPA group selection, navigation, scope, and draft safety.
 Version: 0.261.323
 Implemented in: 0.261.127
+Updated for the current documents readiness gate: 1.0.309 (the bootstrap reports documents_available,
+without which the SPA offers no Upload, upload explanation or Documents composer control), and a
+failed workflow read announces the workbench's own retry sentence.
 Group workflow member run/cancel, status gates, delete, and search coverage: 0.261.178
 The workflow editor takes focus and hands it back to Edit on close: 0.261.188
 A failed workflow read offers a retry and never the empty state: 0.261.188
@@ -19,6 +22,7 @@ from playwright.sync_api import expect
 from ui_tests.fixtures.group_workspace import (
     connect_options, group_context, group_ui,  # noqa: F401
 )
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
 from ui_tests.fixtures.workspace_authoring import ORIGIN
 from ui_tests.fixtures.workflow_workbench import (
     create_workflow,
@@ -29,7 +33,7 @@ from ui_tests.fixtures.workflow_workbench import (
 )
 
 
-pytestmark = pytest.mark.ui
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
 
 
 def section(page, label):
@@ -342,7 +346,10 @@ def test_a_failed_workflow_read_offers_a_retry_and_never_the_empty_state(group_u
     failure = "The service is temporarily unavailable."
     ui.reject_next("GET", "/api/group/workflows", status=500, error=failure)
     ui.open("/groups/group-a/workflows")
-    alert = ui.page.get_by_role("alert").filter(has_text=failure)
+    # The workbench announces its own sentence for a failed read rather than the server's.
+    alert = ui.page.get_by_role("alert").filter(
+        has_text="Could not refresh workflows. Status and actions are unavailable until you retry."
+    )
     expect(alert).to_be_visible()
     expect(ui.page.get_by_text("No workflows yet", exact=True)).to_have_count(0)
     # Only the header's Create workflow remains: the empty state's invitation is gone with it.

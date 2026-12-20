@@ -5,6 +5,8 @@ Version: 0.261.424
 Implemented in: 0.261.109
 Retained analyses on failed orchestration replies covered in: 0.261.398
 Answer-first presentation and on-demand Sources covered in: 0.261.424
+Updated for the current V2 composer: 1.0.309 (the Documents control needs the bootstrap's
+documents_available feature, so the V2 seed includes it).
 
 Runs the real classic message/stream modules and React MessageList/Composer/store.
 Record/evidence requests cross the production Flask reader and serialized result
@@ -289,7 +291,8 @@ def analysis_ui(request, page, analysis_client, analysis_assets, analysis_api_fa
                     const H = window.OrchHarness;
                     H.reset();
                     H.stores.bootstrap.useBootstrapStore.setState({data: {
-                        features: {enable_user_workspace: true, enable_chat_orchestration: orchestration},
+                        features: {enable_user_workspace: true, enable_chat_orchestration: orchestration,
+                            documents_available: true},
                         orchestration: {enabled: orchestration, show_manual_controls: true,
                             default_approval_mode: 'manual', allow_user_approval_override: false},
                         catalogs: {prompts: [], models: [], agents: []},

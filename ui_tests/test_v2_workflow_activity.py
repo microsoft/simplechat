@@ -3,6 +3,7 @@
 Browser regressions for the V2 Workflow Activity page (/v2/workflow-activity).
 Version: 0.261.448
 Implemented in: 0.261.448
+Updated for the current run history, which draws the run it picks from its steps read: 1.0.309
 
 Exercises the real page, its timeline, detail panel and Microsoft 365 action card, the chat
 header's activity link and a workflow's run history, bundled by fixtures/workflow_activity. Only
@@ -266,6 +267,14 @@ class ActivityApi:
                 self.answer_cancel(route)
         elif method == "GET" and (match := re.fullmatch(r"/api/(user|group)/workflows/([^/]+)/runs", path)):
             route.fulfill(json=self.runs)
+        elif method == "GET" and (match := re.fullmatch(r"/api/(user|group)/workflows/([^/]+)/runs/([^/]+)/steps", path)):
+            # The run history draws the run it picks; these runs record no steps.
+            run_id = unquote(match.group(3))
+            run = next((item for item in self.runs if item["id"] == run_id), {"id": run_id})
+            route.fulfill(json={
+                "workflow_id": unquote(match.group(2)), "run_id": run_id, "structured": False, "partial": False,
+                "changed_since": False, "run": run, "definition": {"tasks": []}, "steps": [], "runtime": None,
+            })
         else:
             return False
         return True

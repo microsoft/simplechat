@@ -3,6 +3,7 @@
 UI tests for explicit classic-workflow artifact publication.
 Version: 0.261.109
 Implemented in: 0.261.109
+Updated for the current classic workflows module: the two modules it now imports are served from the application: 1.0.309
 
 Use the production shared controls and workflow JavaScript with closed local
 HTTP doubles. Validate opt-in, fixed destination persistence, and disabled model
@@ -22,6 +23,12 @@ APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 ORIGIN = "http://publication.test"
 WORKFLOWS = APP / "static" / "js" / "workspace" / "workspace_workflows.js"
 FIELDS = APP / "templates" / "_workflow_publication_fields.html"
+# Modules workspace_workflows.js imports that import nothing themselves, served as they are: the
+# Microsoft 365 run-as control and the run completeness summary.
+REAL_MODULES = {
+    "/static/js/workspace/workspace-m365-workflows.js",
+    "/static/js/workflow/completeness.js",
+}
 
 
 def install_harness(page, scope):
@@ -78,6 +85,8 @@ __FIELDS__
             route.fulfill(status=200, content_type="text/javascript", body=WORKFLOWS.read_text(encoding="utf-8") + bridge)
         elif path in modules:
             route.fulfill(status=200, content_type="text/javascript", body=modules[path])
+        elif path in REAL_MODULES:
+            route.fulfill(status=200, content_type="text/javascript", body=(APP / path.lstrip("/")).read_text(encoding="utf-8"))
         elif path.startswith("/api/"):
             requests.append((route.request.method, path))
             route.fulfill(status=200, content_type="application/json", json={"workflows": [], "agents": [], "documents": []})

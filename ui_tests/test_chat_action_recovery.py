@@ -3,6 +3,9 @@
 Explicit action recovery in both production chat transports and UI surfaces.
 Version: 0.261.356
 Implemented in: 0.261.347
+Updated for the current V2 composer: 1.0.309 (a late failed send recovers its text only into the
+draft it came from, not into the new chat's empty composer; see
+docs/explanation/fixes/V2_CONVERSATION_ATTACHMENT_ISOLATION_FIX.md).
 
 Uses the shared Azure Playwright/DefaultAzureCredential connection or local
 browser fallback. All requests are intercepted; nothing reaches Graph or a model.
@@ -350,6 +353,8 @@ def test_v2_composer_preserves_unsent_text_without_overwriting_a_new_draft(page,
     assert len(held) == 1
     recovery._json(held.pop(), {"conversation_id": "conversation-1"} if stage == "creation" else {"csrf_token": "fixture-csrf"})
     page.wait_for_function("window.__composerSendSettled === true")
-    expect(editor).to_have_text("A newer unsent question" if new_draft else REQUEST["message"])
+    # The stale send is refused. Its text is recovered only into the draft it was sent from, never
+    # into the fresh chat's composer, so a newer draft is kept and an empty new chat stays empty.
+    expect(editor).to_have_text("A newer unsent question" if new_draft else "")
     assert recovery.sends == []
     recovery.assert_clean()

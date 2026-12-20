@@ -4,6 +4,8 @@ Browser regressions for orchestration follow-up and clarification transport.
 Version: 0.261.139
 Implemented in: 0.261.096
 Model selection transport and live answer attribution: 0.261.103
+Updated for the current question card: 1.0.309 (answers are sent from a review page with
+Review answers, then Use these answers, in place of Finish).
 
 Runs the shipped controller, stores, elicitation card, and approval card in the
 existing local Playwright harness. HTTP/SSE is stubbed here; the companion
@@ -136,7 +138,9 @@ class ConversationTransportTests(unittest.TestCase):
     def test_accept_sends_matching_question_answer_and_stable_turn(self):
         conversation_id, turn_id = self.start()
         self.page.get_by_role('textbox', name='Location', exact=True).fill('Grants Pass')
-        self.page.get_by_role('button', name='Finish', exact=True).click()
+        # Guided questions end on a review page: Review answers, then Use these answers.
+        self.page.get_by_role('button', name='Review answers', exact=True).click()
+        self.page.get_by_role('button', name='Use these answers', exact=True).click()
         first, second = self.wait_for_reply()
         self.assertEqual(first['message'], second['message'])
         self.assertEqual(second['conversation_id'], conversation_id)

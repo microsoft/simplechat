@@ -6,6 +6,7 @@ Implemented in: 0.261.111
 Workflow status freshness and readable run labels: 0.261.362
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 All new and durable workflows are durable without a toggle, with legacy upgrade in Execution: 0.261.381
+Updated for the current workflow editor: a task's approval is set in its task builder settings (1.0.284): 1.0.309
 
 These tests use the real V2 SPA bundle with a closed API fixture. They cover
 durable authoring defaults, pre-task approval payloads, queued run responses,
@@ -31,6 +32,7 @@ from ui_tests.fixtures.workflow_editor import (  # noqa: E402
     connect_options,  # noqa: F401
     workflow_ui,  # noqa: F401
 )
+from ui_tests.fixtures import workflow_task_builder as steps  # noqa: E402
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     create_workflow,
     edit_workflow,
@@ -46,10 +48,6 @@ pytestmark = pytest.mark.ui
 
 def labelled(page, name):
     return page.get_by_label(re.compile(rf"^{re.escape(name)}(?:\s*\*)?\s*$"))
-
-
-def open_task_details(page, index=0):
-    page.get_by_text("Runner, inputs, references and outputs", exact=True).nth(index).click()
 
 
 def durable_toggle(page):
@@ -144,10 +142,13 @@ def test_durable_default_existing_preservation_and_task_approval_payload(workflo
 
     edit_workflow(page, "Quarterly review workflow")
     expect(durable_toggle(page)).not_to_be_checked()
-    open_task_details(page)
-    approval_toggle(page).first.check(force=True)
+    # A task's approval is in its settings in the task builder (1.0.284); durable execution stays
+    # on the workflow page.
+    task = steps.step(page, "Collect evidence").open()
+    approval_toggle(task).first.check(force=True)
+    labelled(task, "Approval message for Collect evidence").fill("Human approval required before this task.")
+    steps.close_builder(page)
     expect(durable_toggle(page)).to_be_checked()
-    labelled(page, "Approval message for Collect evidence").fill("Human approval required before this task.")
     page.get_by_role("button", name="Save workflow", exact=True).click()
 
     approval_body = workflow_post(ui).body

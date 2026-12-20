@@ -3,6 +3,9 @@
 Real-Composer reasoning, capability selections, and saved-plan notice regressions.
 Version: 0.261.327
 Implemented in: 0.261.104; Image requests orchestration image proposals since 0.261.132
+Updated for the current chat (plan reasoning notices shown in the run view, not the approval card;
+background polls and the agent action preflight answered; choosing an agent sends direct agent
+chat rather than a plan): 1.0.309
 
 Reuse the local/Azure Playwright fixtures without live model, Azure or retrieval calls.
 """
@@ -22,11 +25,40 @@ from test_v2_orchestration_approval_persistence import (  # noqa: E402, F401
     approval_assets, approval_browser, approval_ui, connect_options,
     CHAT_PATH, PLAN_PATH, mount, message_box, send_button, settings_response, open_composer_tools,
 )
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 pytestmark = pytest.mark.ui
 
 
+def answer_current_chat_reads(api):
+    """Answer what the chat now reads beside the approval fixture's own routes.
+
+    The chat polls for waiting questions, credentials and user input while a conversation is
+    open, and checks an agent's actions (a recovery context, then a health check) before
+    sending. The shared fixture predates both, so they are answered here, as a user with
+    nothing waiting and healthy actions would see them.
+    """
+    if getattr(api, "answers_current_chat_reads", False):
+        return
+    handle = api.handle
+
+    def current(route):
+        path = urlsplit(route.request.url).path
+        if answer_background_poll(route):
+            return
+        if path == "/api/action-recovery/context":
+            route.fulfill(json={"csrf_token": "fixture-csrf"})
+        elif path == "/api/chat/action-health" and route.request.method == "POST":
+            route.fulfill(json={"state": "ready"})
+        else:
+            handle(route)
+
+    api.handle = current
+    api.answers_current_chat_reads = True
+
+
 def configure(api, *, orchestrating=True):
+    answer_current_chat_reads(api)
     models = [
         {
             "selection_key": "global::east:luna-uuid", "model_id": "luna-uuid",
@@ -308,9 +340,10 @@ def test_saved_plan_and_backend_default_notices_are_safe_and_do_not_make_revisio
                 model_name: '<b>Luna</b>',
             }],
         });
-        H.mount('mount-b', 'OrchestrationPlanCard', {conversationId: 'approval-chat', turnId: 'saved-turn'});
+        // The approval card stays quiet (dbe6951b5); the plan's own view carries the notice.
+        H.mount('mount-b', 'OrchestrationRunView', {conversationId: 'approval-chat', turnId: 'saved-turn'});
     }""")
-    notice = page.locator("#mount-b").get_by_role("status")
+    notice = page.locator("#mount-b").get_by_role("status").filter(has_text="could not be used")
     expect(notice).to_contain_text("Planner: Minimal could not be used for <b>Luna</b>; using Model default.")
     expect(notice.locator("b, img, script")).to_have_count(0)
     assert page.evaluate("() => window.OrchHarness.stores.orchestration.useOrchestrationStore.getState().plans['approval-chat\\u0000saved-turn'].revision") == 4
@@ -445,20 +478,24 @@ def test_documents_prompt_and_agent_survive_positive_seeds_without_model_overrid
     open_manual(page)
     page.get_by_role("button", name="Agent", exact=True).click()
     page.get_by_role("option", name="Helper", exact=True).click()
+    # Choosing an agent answers with that agent directly, so Orchestrate turns off (0.261.341)
+    # and the controls stay inline.
+    expect(page.get_by_role("button", name="Orchestrate", exact=True)).to_have_attribute("aria-pressed", "false")
     page.get_by_role("button", name="Prompt", exact=True).click()
     page.get_by_role("option", name="Brief answer", exact=True).click()
     page.get_by_title("Web", exact=True).click()
     message_box(page).fill("Read this document.")
-    with page.expect_response(lambda response: urlsplit(response.url).path == PLAN_PATH):
+    with page.expect_response(lambda response: urlsplit(response.url).path == CHAT_PATH):
         send_button(page).click()
-    request = api.plans[-1]
-    # Picking context supplies documents without forcing a search instead of Analyze.
-    assert request["required_capabilities"] == ["web_search"]
-    assert request["selected_document_ids"] == ["selected-doc"]
-    assert request["context_documents"][0]["id"] == "selected-doc"
-    assert request["context_documents"][0]["scope_kind"] == "personal"
+    assert api.plans == []
+    request = api.chats[-1]
+    # The picked document, the prompt and Web all reach the agent's request.
+    sources = request["document_source_selection"]["sources"]
+    assert [source["id"] for source in sources if source["kind"] == "document"] == ["selected-doc"]
+    assert request["web_search_enabled"] is True
     assert request["agent_info"]["id"] == "selected-agent"
     assert request["prompt_info"]["id"] == "selected-prompt"
+    # The agent supplies its own model: no model or reasoning override is sent with it.
     assert not any(key in request for key in ("model_id", "model_endpoint_id", "reasoning_effort"))
 
 
@@ -521,7 +558,7 @@ def test_run_thought_corrections_appear_before_completion_and_latest_stage_wins(
             edits: {disabled_step_ids: [], removed_document_ids: {}},
             chat: [], history: [], next_before_revision: null, pending: null, busy: false,
         });
-        H.mount('mount-b', 'OrchestrationPlanCard', {conversationId: 'approval-chat', turnId: 'live-turn'});
+        H.mount('mount-b', 'OrchestrationRunView', {conversationId: 'approval-chat', turnId: 'live-turn'});
         const originalFetch = window.fetch;
         window.fetch = (url, options) => {
             if (!String(url).endsWith('/api/v2/orchestration/run')) return originalFetch(url, options);
@@ -546,7 +583,7 @@ def test_run_thought_corrections_appear_before_completion_and_latest_stage_wins(
         }],
     }
     page.evaluate("(event) => window.emitReasoningRunEvent(event)", correction)
-    # Filtered to the notice: the running card's own status line ("Starting") is a status as well.
+    # Filtered to the notice: the running view's own status lines are statuses as well.
     notice = page.locator("#mount-b").get_by_role("status").filter(has_text="could not be used")
     expect(notice).to_contain_text("Planner: Minimal could not be used for gpt-5.6-luna; using Model default.")
     expect(notice).not_to_contain_text("using Low")
