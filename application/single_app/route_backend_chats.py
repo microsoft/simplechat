@@ -103,6 +103,8 @@ from functions_model_endpoint_types import (
 from functions_model_endpoint_urls import routing_schema_version
 from functions_model_endpoint_validation import validate_custom_model_endpoint, validate_model_endpoint_routing
 from functions_mixed_source_orchestration import (
+    EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS,
+    EVIDENCE_ENVELOPE_BOUNDS_FIELD,
     MixedSourceCancellationError,
     MixedSourceFinalizationError,
     build_failed_narrative_evidence_envelopes,
@@ -1604,6 +1606,37 @@ def _load_explicit_xsd_contract_without_mixed_source_search(
     return load_xsd_generation_contract(schema_sources, user_id)
 
 
+def _continuity_count(value):
+    """Return a non-negative int from a saved count, or None when it is not one."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return max(0, value)
+
+
+def _build_continuity_read_facts(coverage):
+    """Typed facts about an earlier source read that a follow-up may weigh.
+
+    Only counts the read itself produced, plus the envelope's bound counts, are kept: no
+    text, ids or arguments.
+    """
+    coverage = coverage if isinstance(coverage, dict) else {}
+    read_facts = {}
+    for key in ('result_count', 'tool_call_count'):
+        count = _continuity_count(coverage.get(key))
+        if count is not None:
+            read_facts[key] = count
+    raw_bounds = coverage.get(EVIDENCE_ENVELOPE_BOUNDS_FIELD)
+    if isinstance(raw_bounds, dict):
+        bounds = {}
+        for key in EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS:
+            count = _continuity_count(raw_bounds.get(key))
+            if count is not None:
+                bounds[key] = count
+        if bounds:
+            read_facts[EVIDENCE_ENVELOPE_BOUNDS_FIELD] = bounds
+    return read_facts
+
+
 def _build_mixed_source_continuity_refs(manifest, evidence_envelopes, selection_origin):
     """Persist only compact source identity and terminal state for later reauthorization."""
     evidence_by_document_id = {
@@ -1634,8 +1667,11 @@ def _build_mixed_source_continuity_refs(manifest, evidence_envelopes, selection_
             'status': envelope.get('status') or 'unavailable',
             'coverage': {
                 'partial_coverage': bool(coverage.get('partial_coverage')),
+                # The hand-off packet was size-bounded. Kept for telemetry and older readers;
+                # it does not describe the read and does not force a later re-read.
                 'evidence_envelope_truncated': bool(coverage.get('evidence_envelope_truncated')),
                 'failed': str(envelope.get('status') or '').strip().lower() in {'failed', 'unavailable'},
+                **_build_continuity_read_facts(coverage),
             },
             'selection_origin': selection_origin,
             'action_mode': 'chat',
@@ -1788,6 +1824,7 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
     unavailable_source_count = 0
     source_version_changed_count = 0
     incomplete_prior_source_count = 0
+    envelope_bounded_source_count = 0
     reauthorized_source_count = 0
     for source in list(manifest or []):
         document_id = str((source or {}).get('document_id') or '').strip()
@@ -1804,13 +1841,18 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
             if isinstance(prior_ref.get('coverage'), dict)
             else {}
         )
+        # A prior read is incomplete when the read itself was: not completed, partial or
+        # failed. A size-bounded hand-off packet is not a fact about the read (the packet is
+        # never kept, and a new read is bounded the same way), so it is counted apart and
+        # left to the history check, which is told what the conversation kept.
         if (
             prior_status not in {'completed'}
             or prior_coverage.get('partial_coverage')
             or prior_coverage.get('failed')
-            or prior_coverage.get('evidence_envelope_truncated')
         ):
             incomplete_prior_source_count += 1
+        elif prior_coverage.get('evidence_envelope_truncated'):
+            envelope_bounded_source_count += 1
         prior_version = prior_ref.get('source_version')
         current_version = source.get('source_version')
         if prior_version is not None and current_version is not None and str(prior_version) != str(current_version):
@@ -1823,6 +1865,7 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
         'unavailable_source_count': unavailable_source_count,
         'source_version_changed_count': source_version_changed_count,
         'incomplete_prior_source_count': incomplete_prior_source_count,
+        'envelope_bounded_source_count': envelope_bounded_source_count,
         'requires_native_execution': bool(
             unavailable_source_count
             or source_version_changed_count
@@ -10677,6 +10720,9 @@ def register_route_backend_chats(bp):
                             build_history_only_assessment_messages(
                                 preflight_history_segments,
                                 settings.get('default_system_prompt', '').strip(),
+                                prior_source_facts=build_prior_source_read_facts(
+                                    prior_grounded_document_refs
+                                ),
                             ),
                             model_name=gpt_reasoning_model_name,
                         )
@@ -11742,6 +11788,7 @@ def register_route_backend_chats(bp):
                             'history_source_count': continuity_decision.get('prior_source_count', 0),
                             'history_rerun_count': int(bool(continuity_decision.get('requires_native_execution'))),
                             'history_reuse_count': int(not continuity_decision.get('requires_native_execution')),
+                            'history_envelope_bounded_source_count': continuity_decision.get('envelope_bounded_source_count', 0),
                         },
                         dimensions={
                             'selection_mode': effective_mixed_source_selection_mode,
@@ -15667,6 +15714,9 @@ def register_route_backend_chats(bp):
                                 build_history_only_assessment_messages(
                                     preflight_history_segments,
                                     settings.get('default_system_prompt', '').strip(),
+                                    prior_source_facts=build_prior_source_read_facts(
+                                        prior_grounded_document_refs
+                                    ),
                                 ),
                                 model_name=gpt_reasoning_model_name,
                             )
@@ -16405,6 +16455,7 @@ def register_route_backend_chats(bp):
                                 'history_source_count': continuity_decision.get('prior_source_count', 0),
                                 'history_rerun_count': int(bool(continuity_decision.get('requires_native_execution'))),
                                 'history_reuse_count': int(not continuity_decision.get('requires_native_execution')),
+                                'history_envelope_bounded_source_count': continuity_decision.get('envelope_bounded_source_count', 0),
                             },
                             dimensions={
                                 'selection_mode': effective_mixed_source_selection_mode,
@@ -20400,7 +20451,7 @@ def _serialize_history_citation_value(value, max_chars=1200):
     return _truncate_history_citation_text(compact_serialized, max_chars=max_chars)
 
 
-def _build_agent_citation_history_lines(agent_citations, max_citations=4):
+def _build_agent_citation_history_lines(agent_citations, max_citations=4, counts=None):
     fact_memory_tool_names = {'instruction memory', 'fact memory recall'}
     fact_memory_plugin_names = {'fact_memory', 'factmemoryplugin', 'factmemory'}
 
@@ -20584,6 +20635,9 @@ def _build_agent_citation_history_lines(agent_citations, max_citations=4):
     if remaining > 0:
         lines.append(f"- ... (+{remaining} more prior tool results)")
 
+    if isinstance(counts, dict):
+        counts['tool_results'] = len(eligible_citations)
+        counts['tool_results_kept'] = min(len(eligible_citations), max_citations)
     return lines
 
 
@@ -20933,8 +20987,57 @@ def _merge_prior_grounded_sources_with_current_context(
     }
 
 
-def build_history_only_assessment_messages(history_segments, default_system_prompt=''):
-    """Construct the prompt context used to decide whether history alone is sufficient."""
+# What each saved source read was, by its kind and engine: the facts a follow-up needs to judge
+# whether the conversation already holds what the question asks. Typed, never inferred from text.
+PRIOR_SOURCE_READ_SCOPES = {
+    ('narrative', 'hybrid_search'): 'search_excerpts',
+    ('xml_schema', 'hybrid_search'): 'schema_summary_excerpts',
+    ('tabular', 'tabular_tools'): 'computed_tool_results',
+    ('narrative', 'document_analysis'): 'document_analysis',
+    ('tabular', 'document_analysis'): 'document_analysis',
+}
+PRIOR_SOURCE_READ_FACTS_MAX_SOURCES = 20
+
+
+def build_prior_source_read_facts(prior_refs):
+    """Return typed facts about the earlier source reads a follow-up's history check weighs.
+
+    One entry per prior source, in saved order: its kind, what the read was, the read's
+    status and counts, and the bound counts of the hand-off packet. No ids, names or text.
+    Sources saved before continuity facts existed carry only what was saved.
+    """
+    facts = []
+    for position, ref in enumerate(
+        [ref for ref in list(prior_refs or []) if isinstance(ref, dict)][:PRIOR_SOURCE_READ_FACTS_MAX_SOURCES],
+        start=1,
+    ):
+        coverage = ref.get('coverage') if isinstance(ref.get('coverage'), dict) else {}
+        source_kind = str(ref.get('source_kind') or '').strip().lower() or None
+        engine = str(ref.get('engine') or '').strip().lower() or None
+        entry = {
+            'source': position,
+            'source_kind': source_kind,
+            'read': PRIOR_SOURCE_READ_SCOPES.get((source_kind, engine)),
+            'status': str(ref.get('status') or '').strip().lower() or None,
+            'partial_coverage': bool(coverage.get('partial_coverage')),
+            'citation_count': _safe_metadata_int(ref.get('citation_count')),
+        }
+        entry.update(_build_continuity_read_facts(coverage))
+        facts.append(entry)
+    return facts
+
+
+def build_history_only_assessment_messages(
+    history_segments,
+    default_system_prompt='',
+    prior_source_facts=None,
+):
+    """Construct the prompt context used to decide whether history alone is sufficient.
+
+    ``prior_source_facts`` (from ``build_prior_source_read_facts``) and the segments'
+    ``citation_retention`` are given to the check as one typed block: what each earlier
+    source read was, and what this history kept of the earlier turns' citations.
+    """
     assessment_messages = []
     summary_of_older = str((history_segments or {}).get('summary_of_older') or '').strip()
     if summary_of_older:
@@ -20953,8 +21056,48 @@ def build_history_only_assessment_messages(history_segments, default_system_prom
             'content': normalized_default_system_prompt,
         })
 
+    read_facts_message = _build_prior_source_read_facts_message(
+        prior_source_facts,
+        (history_segments or {}).get('citation_retention'),
+    )
+    if read_facts_message:
+        assessment_messages.append(read_facts_message)
+
     assessment_messages.extend((history_segments or {}).get('history_messages', []))
     return assessment_messages
+
+
+def _build_prior_source_read_facts_message(prior_source_facts, citation_retention):
+    """Return the typed read-facts block for the history check, or None with nothing to say."""
+    prior_source_facts = [
+        fact for fact in list(prior_source_facts or []) if isinstance(fact, dict)
+    ]
+    if not prior_source_facts:
+        return None
+    citation_retention = citation_retention if isinstance(citation_retention, dict) else {}
+    payload = {
+        'prior_sources': prior_source_facts,
+        'history_retains': {
+            'earlier_answers': True,
+            'document_text': False,
+            'document_citation_labels_per_turn': HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN,
+            'tool_results_per_turn': HISTORY_TOOL_RESULTS_PER_TURN,
+            'citation_context_max_chars': HISTORY_CITATION_CONTEXT_MAX_CHARS,
+            'recent_assistant_turns': list(
+                citation_retention.get('recent_assistant_turns') or []
+            )[-10:],
+            'older_assistant_turns': int(citation_retention.get('older_assistant_turns') or 0),
+            'older_summary_used': bool(citation_retention.get('older_summary_used')),
+        },
+    }
+    return {
+        'role': 'system',
+        'content': (
+            "<Prior source read facts>\n"
+            + json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+            + "\n</Prior source read facts>"
+        ),
+    }
 
 
 # Hidden reasoning is spent from max_completion_tokens before any visible text, so a
@@ -21003,6 +21146,13 @@ def assess_history_only_answerability(gpt_client, gpt_model, conversation_histor
         "{\"can_answer_from_history\": true|false, \"search_query\": \"...\", \"reason\": \"...\"}\n\n"
         "Set can_answer_from_history to true only if the conversation already contains enough "
         "grounded information to answer confidently without retrieving any new document excerpts. "
+        "When a <Prior source read facts> block is present, it states as typed data what each "
+        "earlier source read was (read, status, result and tool call counts; envelope_bounds "
+        "counts only describe a bounded hand-off copy, not the read) and what this conversation "
+        "history kept of the earlier turns (history_retains: document text is not kept, only "
+        "the earlier answers, a limited number of citation labels and tool results per turn, "
+        "and per-turn counts of what was kept). Use it with the conversation to judge whether "
+        "what was kept covers the latest question. "
         "If false, produce a concise standalone search_query that resolves pronouns and omitted "
         "references from the conversation for use against the previously grounded documents. "
         "Keep reason short."
@@ -21072,6 +21222,52 @@ def should_apply_history_grounding_message(
         and not bool(current_document_context_requested)
         and bool(prior_grounded_document_refs)
     )
+
+
+HISTORY_CITATION_CONTEXT_MAX_CHARS = 5200
+HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN = 5
+HISTORY_TOOL_RESULTS_PER_TURN = 4
+
+
+def assistant_history_citation_retention(
+    message,
+    tool_results_per_turn=4,
+    document_labels_per_turn=5,
+    context_max_chars=5200,
+):
+    """Typed counts of what an earlier reply's citation context keeps.
+
+    Tool results and document citations made vs. kept, and whether the context was clipped
+    to its character limit. Document citations are kept as labels (file, page, chunk),
+    never as document text. The counts follow ``build_assistant_history_content_with_citations``,
+    which builds the context itself; the defaults are its limits
+    (``HISTORY_TOOL_RESULTS_PER_TURN``, ``HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN``,
+    ``HISTORY_CITATION_CONTEXT_MAX_CHARS``), written as literals so the function stands alone.
+    """
+    message = message if isinstance(message, dict) else {}
+    agent_counts = {}
+    _build_agent_citation_history_lines(
+        message.get('agent_citations', []),
+        max_citations=tool_results_per_turn,
+        counts=agent_counts,
+    )
+    hybrid_citations = [
+        citation for citation in (message.get('hybrid_citations') or [])
+        if isinstance(citation, dict)
+    ]
+    # With no reply text the builder returns the citation context alone; a clipped context
+    # is the limit plus the clipping note, so its length alone says whether it was clipped.
+    citation_context = build_assistant_history_content_with_citations(message, '')
+    return {
+        'tool_results': int(agent_counts.get('tool_results') or 0),
+        'tool_results_kept': int(agent_counts.get('tool_results_kept') or 0),
+        'document_citations': len(hybrid_citations),
+        'document_citations_kept': min(
+            len(hybrid_citations),
+            document_labels_per_turn,
+        ),
+        'citation_context_clipped': len(str(citation_context or '')) > context_max_chars,
+    }
 
 
 def build_assistant_history_content_with_citations(message, content):
@@ -21318,6 +21514,7 @@ def build_conversation_history_segments(
     all_messages = checked_history_messages(all_messages, for_model=True)
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
+    recent_assistant_citation_retention = []
     summary_of_older = ""
     summary_usage = None
     chat_tabular_files = set()
@@ -21475,6 +21672,9 @@ def build_conversation_history_segments(
         if role in allowed_roles_in_history:
             if role == 'assistant' and include_assistant_citation_context:
                 content = build_assistant_history_content_with_citations(message, content)
+                recent_assistant_citation_retention.append(
+                    assistant_history_citation_retention(message)
+                )
             conversation_history_messages.append({"role": role, "content": content})
             last_history_user_message_id = message.get('id') if role == 'user' else None
             history_message_source_refs.append(_format_history_message_ref(message))
@@ -21644,6 +21844,17 @@ def build_conversation_history_segments(
         'history_messages': conversation_history_messages,
         'chat_tabular_files': chat_tabular_files,
         'debug_info': debug_info,
+        # Typed counts of what earlier assistant turns' citation context kept, oldest first,
+        # and how many earlier assistant turns are outside the recent window (they reach the
+        # model only through the older-history summary, when one was made).
+        'citation_retention': {
+            'recent_assistant_turns': recent_assistant_citation_retention,
+            'older_assistant_turns': sum(
+                1 for message in older_messages_to_summarize
+                if message.get('role') == 'assistant'
+            ),
+            'older_summary_used': bool(summary_of_older),
+        },
     }
 
 

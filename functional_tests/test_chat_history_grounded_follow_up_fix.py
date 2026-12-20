@@ -34,6 +34,7 @@ ROUTE_TARGET_FUNCTIONS = {
     '_normalize_prior_grounded_document_refs',
     'build_prior_grounded_document_search_parameters',
     'build_history_only_assessment_messages',
+    '_build_prior_source_read_facts_message',
     'build_history_grounding_system_message',
     '_is_explicit_external_retrieval_requested',
     '_merge_prior_grounded_sources_with_current_context',

@@ -32,6 +32,8 @@ def _load_route_helpers():
     source = _read_file(ROUTE_FILE)
     parsed = ast.parse(source, filename=ROUTE_FILE)
     target_names = {
+        '_continuity_count',
+        '_build_continuity_read_facts',
         '_build_mixed_source_continuity_refs',
         '_build_reauthorized_continuity_decision',
     }
@@ -40,7 +42,11 @@ def _load_route_helpers():
         if isinstance(node, ast.FunctionDef) and node.name in target_names
     ]
     assert len(nodes) == len(target_names)
-    namespace = {}
+    # The continuity ref keeps the envelope's typed bound counts (1.0.396).
+    namespace = {
+        'EVIDENCE_ENVELOPE_BOUNDS_FIELD': 'envelope_bounds',
+        'EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS': ('values_shortened', 'items_omitted'),
+    }
     exec(compile(ast.Module(body=nodes, type_ignores=[]), ROUTE_FILE, 'exec'), namespace)
     return namespace
 
