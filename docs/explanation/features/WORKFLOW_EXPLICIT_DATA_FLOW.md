@@ -114,7 +114,7 @@ and execution resolve the exact source through existing document-access helpers.
 Before task execution, the run freezes the complete indexed text of references
 used by its tasks and their source identities. Later uses recheck access even when reusing that frozen content.
 
-From **1.0.308**, a spreadsheet reference (CSV or Excel) is read in full. A
+From **1.0.389**, a spreadsheet reference (CSV or Excel) is read in full. A
 spreadsheet's indexed text is only its columns and first rows, so the task
 prompt shows it under `preview` with `content: spreadsheet_preview`, and the
 task runs through chat execution with the spreadsheets as its selected

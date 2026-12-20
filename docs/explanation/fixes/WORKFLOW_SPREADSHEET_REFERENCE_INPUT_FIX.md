@@ -1,7 +1,7 @@
 # Workflow Tasks Read Spreadsheet References in Full
 
-Version: 1.0.308
-Fixed in: 1.0.308
+Version: 1.0.389
+Fixed in: 1.0.389
 
 ## Issue
 

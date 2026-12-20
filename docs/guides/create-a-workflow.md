@@ -137,7 +137,7 @@ path where supported. Existing saved workflows keep their former behavior
 until you change their selection; a saved, frozen chat plan keeps its separate
 replay rules.
 
-From version **1.0.308**, a task with a CSV or Excel file under **Shared
+From version **1.0.389**, a task with a CSV or Excel file under **Shared
 references** reads every row of it with spreadsheet analysis, as chat does,
 even when its chat capabilities are inherited or not set. The task gets the
 file's columns and first rows as a preview and analyzes the full file. Such a

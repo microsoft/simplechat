@@ -16,7 +16,7 @@ from functions_workflow_conversation_references import (
 
 
 # A spreadsheet's indexed text is its schema summary: its columns and first rows, never every row
-# (from 1.0.308). A task gets that text as a preview, typed so, and the file itself to analyze.
+# (from 1.0.389). A task gets that text as a preview, typed so, and the file itself to analyze.
 SPREADSHEET_PREVIEW_CONTENT = "spreadsheet_preview"
 
 
@@ -111,7 +111,7 @@ def load_workflow_reference(workflow, reference, *, actor_user_id=None, snapshot
             prior.get("scope_type") == normalized["scope_type"],
             prior.get("scope_id") == normalized["scope_id"],
         )):
-            # A snapshot saved before 1.0.308 has no kind; the authorized document says it.
+            # A snapshot saved before 1.0.389 has no kind; the authorized document says it.
             return {**snapshot, "source_kind": source_kind, "file_name": file_name}
     reader = load_chunks if load_chunks is not None else _source_helpers()[1]
     payload = reader(**arguments)
@@ -157,7 +157,7 @@ def _reference_prompt_entry(snapshot):
     """One shared reference as the task prompt shows it.
 
     A spreadsheet's text goes under ``preview`` with ``content`` naming it a preview, so it is never
-    read as the whole file. Other references keep the shape they had before 1.0.308.
+    read as the whole file. Other references keep the shape they had before 1.0.389.
     """
     entry = {key: value for key, value in snapshot.items() if key not in _SNAPSHOT_SERVER_FIELDS}
     if snapshot.get("source_kind") != SOURCE_KIND_TABULAR:
