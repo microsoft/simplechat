@@ -11,7 +11,6 @@ from functions_native_tabular_compute import (
     NATIVE_TABULAR_DATA_ONLY,
     NativeTabularComputeError,
 )
-from functions_native_tabular_compute_callback import build_native_tabular_compute_callback
 
 
 def _load_tabular_helper(helper_name):

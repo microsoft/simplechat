@@ -8,7 +8,7 @@ conversation memory through the Microsoft 365 file runtime, so the checks sit be
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
-from config import cosmos_conversations_container
+import config
 from cosmos_document_utils import normalize_cosmos_document
 from functions_collaboration import (
     assert_user_can_participate_in_collaboration_conversation,
@@ -22,7 +22,7 @@ from functions_workflow_definitions import workflow_definition_for_editor
 
 def _conversation_access(user_id, conversation_id):
     try:
-        conversation = cosmos_conversations_container.read_item(
+        conversation = config.cosmos_conversations_container.read_item(
             item=conversation_id, partition_key=conversation_id,
         )
     except CosmosResourceNotFoundError:

@@ -20258,20 +20258,20 @@
     },
     "application/single_app/functions_m365_workflow_access.py::_conversation_access": {
       "boundary": {
-        "sha256": "e94df4808e4592ec18eb9010d8fcd6f09e3abc0903cee71514ff65d980e92f80",
+        "sha256": "ca41b80624b95e647323f097ea53229626670e30a6a116f94b01c1971f1c6d51",
         "points": [
           {
             "method": "read_item",
-            "receiver": "cosmos_conversations_container",
+            "receiver": "config.cosmos_conversations_container",
             "response": "consumed"
           }
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8f530d03b4ab8206ee914c7fb9d188d69584920d5d943c6b31c5d07092d6a30a"
+        "module_sha256": "75b2d807c3a1e36803a6ca2c07fc37a60af4434759c74a02925331e40d4e0ce2"
       },
       "classification": "sdk-compatible",
-      "contract": "Conversation point mappings are field-read to enforce current ownership or participation access; no exact-dictionary document contract is entered. Moved unchanged from functions_m365_runtime.py at 1.0.394.",
+      "contract": "Conversation point mappings are field-read to enforce current ownership or participation access; no exact-dictionary document contract is entered. Moved unchanged from functions_m365_runtime.py at 1.0.394. Re-reviewed 1.0.394: the conversations container is now read through the config module when the check runs, not bound at import; the same container, the same read.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_pending_authorization.py",
@@ -20290,7 +20290,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8f530d03b4ab8206ee914c7fb9d188d69584920d5d943c6b31c5d07092d6a30a"
+        "module_sha256": "75b2d807c3a1e36803a6ca2c07fc37a60af4434759c74a02925331e40d4e0ce2"
       },
       "classification": "normalized-strict",
       "contract": "The exact personal/group partition point response is normalized before metadata projection and alert/editor contracts. Only an authoritative scoped 404 or stored deletion tombstone produces m365_workflow_missing; authorization, invalid responses and transient storage failures propagate. Real SDK tests preserve the existing plain editor projection. Moved unchanged from functions_m365_runtime.py at 1.0.394.",
