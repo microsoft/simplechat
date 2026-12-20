@@ -66,6 +66,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
     report_plugin_invocation_failure,
 )
 from functions_action_manifest import READ_ONLY_HTTP_METHODS
+from functions_call_outcomes import NOT_FOUND_HTTP_STATUSES, not_found_result
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from functions_operation_journal_context import current_operation_journal
@@ -1395,6 +1396,28 @@ class OpenApiPlugin(BasePlugin):
                     debug_print(f"Returning raw text: {raw_text[:200]}...")
                     report_plugin_invocation_failure("JSON parse error")
                     return {"error": "JSON parse error", "error_type": "response_not_json", "raw_response": raw_text}
+            elif (
+                response.status_code in NOT_FOUND_HTTP_STATUSES
+                and method.lower() in READ_ONLY_HTTP_METHODS
+            ):
+                # The service answered the read: what it asked for is not there. That is the
+                # call's result, not a failed call, in every route that reads it (from 1.0.XXX).
+                # Its reply is passed on as it came; nothing reads its words.
+                result = not_found_result(
+                    f"The service answered HTTP {response.status_code}: what this call asked for "
+                    "was not found.",
+                    status_code=response.status_code,
+                    method=method.upper(),
+                    operation_id=operation_id,
+                    url=_redact_openapi_url(response.url),
+                    response=_redact_openapi_string(response.text),
+                )
+                log_event(
+                    "[OPEN_API_PLUGIN] Operation answered not found",
+                    extra={"operation_name": operation_id, "status": str(response.status_code)},
+                )
+                self._track_function_call(operation_id, kwargs, result, call_start, full_url)
+                return result
             else:
                 debug_print(f"ERROR - Status {response.status_code}")
                 error_response = _redact_openapi_string(response.text)

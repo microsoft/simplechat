@@ -161,6 +161,7 @@
     "functions_block_revision_assist": "services",
     "functions_branding_images": "base",
     "functions_branding_urls": "base",
+    "functions_call_outcomes": "base",
     "functions_chart_export": "base",
     "functions_chart_operations": "base",
     "functions_chat": "base",

@@ -11,6 +11,7 @@ from datetime import timedelta
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
+from functions_call_outcomes import not_found_result
 from functions_azure_endpoint_validation import (
     validate_azure_entra_authority_host,
     validate_azure_monitor_query_endpoint,
@@ -507,11 +508,9 @@ class LogAnalyticsPlugin(BasePlugin):
                     "error_type": "result_unreadable",
                 }
             if not results:
-                # The query ran and matched nothing: the service's answer, not a failed call.
-                return {
-                    "error": "No rows found for the query and timeframe.",
-                    "error_type": "not_found", "reads_only": True,
-                }
+                # The query ran and matched nothing: the service's answer, not a failed call
+                # (typed so from 1.0.XXX).
+                return not_found_result("No rows found for the query and timeframe.")
             return results
         except Exception as e:
             logging.error(f"[LA] Error processing query results: {e}")

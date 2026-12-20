@@ -2,7 +2,7 @@
 # test_orchestration_action_not_found_result.py
 """
 Functional test for an action call a service answers with an HTTP status.
-Version: 1.0.259
+Version: 1.0.XXX
 Implemented in: 1.0.249
 
 This test ensures that a read answered "not found" (HTTP 404 or 410) is the result of an
@@ -228,7 +228,8 @@ def test_a_service_that_found_nothing_completes_the_step_and_the_answer_is_told(
     assert read["status"] == "completed", read
     assert read["observation"] == {
         "code": "action_call_outcomes", "call_count": 1, "calls": [{
-            "position": 1, "outcome": "not_found", "function": "countReports", "error_type": "http_status",
+            # Typed by the plugin as a result, not an error (from 1.0.XXX), so it has no error type.
+            "position": 1, "outcome": "not_found", "function": "countReports",
             "status_code": status, "method": "GET", "arguments": {"search": SEARCH, "count": "year"},
         }],
     }
