@@ -107,7 +107,7 @@ imported name:
 
 | Test, in order | Mechanism |
 |---|---|
-| The importer is a platform module (settings, secrets, sign-in calling up) | **Register once at startup**: the platform module calls a named hook from `platform_hooks`, which has no default. `platform_hook_registration` registers each hook when a process entry imports it (`app.py`, `simplechat_scheduler.py`, and the test process through `functional_tests/conftest.py`); each hook imports its owner when called, as the local import it replaces did. A hook called before it is registered raises `PlatformHookNotRegisteredError`, which derives from `BaseException` so an `except Exception` handler cannot swallow it. |
+| The importer is a platform module (settings, secrets, sign-in calling up), or a dispatcher that many of its owners' callers import (the generated artifact sources) | **Register once at startup**: the module calls a named hook from `platform_hooks`, which has no default. `platform_hook_registration` registers each hook when a process entry imports it (`app.py`, `simplechat_scheduler.py`, and the test process through `functional_tests/conftest.py`); each hook imports its owner when called, as the local import it replaces did. A hook called before it is registered raises `PlatformHookNotRegisteredError`, which derives from `BaseException` so an `except Exception` handler cannot swallow it. |
 | The imported definition, with everything it uses, has no import path back to the importer | **Move it down** to a module in the band of its own highest dependency. The old module keeps the name importable from the new home. |
 | Otherwise | **Pass it in** as an argument: the lower function takes the value or callable; the higher caller supplies it. No default that imports. |
 
@@ -150,8 +150,9 @@ from 34 to 33 links.
 1.0.306 moved six orchestration step contracts (the source manifest resolver, the document transformation
 preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup
 and the workflow run outcomes) below the modules that use them, and the image edit capability below the image editor: the list went from 33 to 23 links.
-1.0.394 moved eight small pieces, among them the native compute callback, the document publication
-views and the runtime usage recorder: the list went from 23 to 16 links.
+1.0.394 moved nine small pieces, among them the native compute callback, the document publication
+views, the runtime usage recorder and the orchestration output's source binding, and gave the
+generated artifact sources six startup hooks to their owners: the list went from 23 to 15 links.
 
 ## Usage Instructions
 

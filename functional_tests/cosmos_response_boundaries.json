@@ -826,7 +826,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "b145f584fd1038df940fdb8031af77448f250869f81e4e51dea75605f085bb4f"
+        "imports_sha256": "187e006430b07c6726c19834e65a7d2499bc51bc261e2af14106720b105a5e8f"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -7825,7 +7825,7 @@
     "functional_tests/test_broken_access_control_findings_fix.py::FakeConversationContainer": "050f1e9e27711bc3a014ce117eae75c8a770231216cb66a48033ee8312409f5f",
     "functional_tests/test_chat_activity_logging_consistency.py::FakeCreateItemContainer": "5cde54cf8c52b09f846b3134d27d5dc68222db03d02083c2422e3eb42bd51552",
     "functional_tests/test_chat_activity_logging_consistency.py::FakeUpsertContainer": "dd15845a300947c81168f6f636abd3cb03cb738f9f38ced2241af45ca83cd3e3",
-    "functional_tests/test_chat_artifact_download_bytes.py::SnapshotContainer": "6c9483b56c21f94297925ce4491b65ad4c37a38e89b0694bff72bd8ef871521c",
+    "functional_tests/test_chat_artifact_download_bytes.py::SnapshotContainer": "22666fd7a8c3f2c7bcbec8d711bd80ff565d34f7dd755af415dc239d8062aa36",
     "functional_tests/test_chat_completion_notifications.py::FakeConversationContainer": "d10dfa9c22e7bb0c55537be05e40cc446606b04f7c3c989d095c64fcceb21b51",
     "functional_tests/test_chat_completion_notifications.py::FakeNotificationContainer": "6de29a2ca725291333f687eeac7739504b2d61f4eeaf4919949ba65b389c76f9",
     "functional_tests/test_chat_content_review.py::MemoryContainer": "bcfd3e4a530d7060a5ac3d8893d3a181fa89642325cbc41d961045ed54e4b683",
@@ -21012,7 +21012,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "590c1f1de9974be0df3518a80f1a0baede65c43f6911cdb42d016c4574c9fa17"
+        "module_sha256": "507d7c7d3c66fa64a517b751b51fe5bb64498316f05b91ab6d4a3bcf8dbeb482"
       },
       "classification": "sdk-compatible",
       "contract": "Direct cleanup point messages are checked by field binding; strict descriptors and upload envelopes are domain projections, not outer Cosmos responses.",
@@ -34868,7 +34868,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e5f8d5d5ea83649fd74890648a553a66756aa2170552a173fe297561386b1730"
+        "module_sha256": "5f44f5bba60e6526627c740ac3e79ae66964649f33a6d2bd64f52725ce9186d9"
       },
       "classification": "sdk-compatible",
       "contract": "The SDK conversation owner check precedes file discovery. Partitioned file query rows remain plain dictionaries through approval/provenance checks and blob-field projection; the SDK conversation never enters strict JSON admission. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged.",

@@ -9,7 +9,6 @@ same task, so a signed-in execution checks the file's sources with that sign-in 
 a fresh service that has none (0.261.303).
 """
 
-import re
 import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -21,9 +20,15 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from content_screening.contracts import ScreeningError
 from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY
+from functions_orchestration_artifact_binding import (
+    ORCHESTRATION_ARTIFACT_KEY_PREFIX,
+    ORCHESTRATION_ARTIFACT_KIND,
+    ORCHESTRATION_ARTIFACT_VERSION,
+    _DIGEST,
+    is_orchestration_artifact_source,
+    validate_orchestration_artifact_binding,
+)
 from functions_orchestration_output_store import (
-    MAX_AUTOMATIC_ATTEMPTS,
-    MAX_MANUAL_ATTEMPTS,
     OrchestrationOutputStore,
     OutputConflictError,
     OutputError,
@@ -33,20 +38,11 @@ from functions_orchestration_output_store import (
     safe_identity,
 )
 from functions_orchestration_result_contracts import (
-    EXTERNAL_SESSION_UNAVAILABLE_REASON, ProducerIdentity, ResultContractError, canonical_digest,
+    EXTERNAL_SESSION_UNAVAILABLE_REASON, ResultContractError, canonical_digest,
 )
 
 
-ORCHESTRATION_ARTIFACT_KIND = "orchestration_retained_output"
-ORCHESTRATION_ARTIFACT_VERSION = 1
-ORCHESTRATION_ARTIFACT_KEY_PREFIX = "orchestration-output:v1:"
 OUTPUT_SIGN_IN_REQUIRED = "output_sign_in_required"
-_DIGEST = re.compile(r"[a-f0-9]{64}\Z")
-_OUTPUT_ID = re.compile(r"orender_[a-f0-9]{64}\Z")
-_SOURCE_FIELDS = frozenset({
-    "version", "kind", "producer", "output_id", "intent_id", "attempt_number",
-    "source_digest", "spec_digest",
-})
 _service_factory = None
 # The rendering service running a file attempt on this task. Never shared across threads.
 _attempt_service = ContextVar("orchestration_render_attempt_service", default=None)
@@ -177,10 +173,6 @@ def configure_orchestration_artifact_service(factory):
     return previous
 
 
-def is_orchestration_artifact_source(value):
-    return type(value) is dict and value.get("kind") == ORCHESTRATION_ARTIFACT_KIND
-
-
 def is_retained_orchestration_file(message):
     """Whether a file message is a retained orchestration output, deleted by output cleanup.
 
@@ -199,30 +191,6 @@ def is_retained_orchestration_file(message):
         or metadata.get("generated_artifact_origin") == ORCHESTRATION_ARTIFACT_KIND
         or isinstance(key, str) and key.startswith(ORCHESTRATION_ARTIFACT_KEY_PREFIX)
     )
-
-
-def validate_orchestration_artifact_binding(value):
-    if (
-        type(value) is not dict or set(value) != _SOURCE_FIELDS
-        or type(value["version"]) is not int or value["version"] != ORCHESTRATION_ARTIFACT_VERSION
-        or value["kind"] != ORCHESTRATION_ARTIFACT_KIND
-        or type(value["output_id"]) is not str or _OUTPUT_ID.fullmatch(value["output_id"]) is None
-        or type(value["attempt_number"]) is not int
-        or not 1 <= value["attempt_number"] <= MAX_AUTOMATIC_ATTEMPTS + MAX_MANUAL_ATTEMPTS
-        or any(type(value[name]) is not str or _DIGEST.fullmatch(value[name]) is None for name in (
-            "intent_id", "source_digest", "spec_digest",
-        ))
-    ):
-        raise OutputUnavailableError("output_binding_invalid")
-    try:
-        producer = ProducerIdentity.from_dict(value["producer"])
-        for field in ("user_id", "conversation_id", "run_id", "step_id"):
-            safe_identity(getattr(producer, field))
-    except ValueError as exc:
-        raise OutputUnavailableError("output_binding_invalid") from exc
-    if producer.capability_id != "render_file":
-        raise OutputUnavailableError("output_binding_invalid")
-    return deepcopy(value)
 
 
 def binding_for_intent(record, intent):

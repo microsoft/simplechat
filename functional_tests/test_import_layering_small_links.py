@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # test_import_layering_small_links.py
 """
-Functional test for the import layering moves that removed seven small links.
+Functional test for the import layering moves that removed eight small links.
 Version: 1.0.394
 Implemented in: 1.0.394
 
 This test ensures that each definition these moves took out of a module now has one copy, in its new
 module; that no application module imports a moved name through the module it came from; that the
-modules a move separated no longer import each other; and that the seven links stay off the import
-layering allow-list.
+modules a move separated no longer import each other; that the eight links stay off the import
+layering allow-list; and that the generated-file source dispatch reaches its owners only through
+registered platform hooks, so it is in no import cycle.
 """
 
 import ast
@@ -26,6 +27,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 REMOVED_LINKS = [
     ["conversation_memory_runtime", "functions_m365_runtime"],
+    ["functions_generated_artifact_sources", "functions_workflow_artifacts"],
     ["functions_group_document_collaboration", "functions_group_document_publication"],
     ["functions_legacy_action_management", "semantic_kernel_plugins.plugin_health_checker"],
     ["functions_native_tabular_compute", "functions_native_analysis_results"],
@@ -50,6 +52,22 @@ MOVED = {
     "functions_chat_memory_blob": ("conversation_memory_runtime", {"get_chat_memory_blob_client"}),
     "functions_m365_workflow_access": (
         "functions_m365_runtime", {"_conversation_access", "workflow_destination_access", "load_current_workflow"}),
+    "functions_orchestration_artifact_binding": (
+        "functions_orchestration_artifacts",
+        {
+            "ORCHESTRATION_ARTIFACT_KIND", "ORCHESTRATION_ARTIFACT_VERSION", "ORCHESTRATION_ARTIFACT_KEY_PREFIX",
+            "_DIGEST", "_OUTPUT_ID", "_SOURCE_FIELDS",
+            "is_orchestration_artifact_source", "validate_orchestration_artifact_binding",
+        }),
+}
+# The owners the generated-file source dispatch reaches through platform hooks, by hook name
+DISPATCH_HOOKS = {
+    "authorize_analysis_artifact": "functions_saved_analysis",
+    "authorize_orchestration_output_artifact": "functions_orchestration_artifacts",
+    "authorize_workflow_saved_output_artifact": "functions_workflow_artifacts",
+    "load_orchestration_artifact_binding": "functions_orchestration_artifacts",
+    "load_workflow_artifact_binding": "functions_workflow_artifacts",
+    "validate_workflow_artifact_binding": "functions_workflow_artifacts",
 }
 # Module: the modules it must not import, at any level
 SEPARATED = {
@@ -58,6 +76,7 @@ SEPARATED = {
     "functions_public_document_collaboration": {"functions_public_document_publication"},
     "runtime_usage": {"functions_activity_logging"},
     "conversation_memory_runtime": {"functions_m365_runtime"},
+    "functions_generated_artifact_sources": set(DISPATCH_HOOKS.values()),
     # The legacy action check still loads the health checker; the checker no longer reaches back
     # to it through the SimpleChat operations.
     "semantic_kernel_plugins.plugin_health_checker": {"functions_simplechat_operations"},
@@ -136,6 +155,66 @@ def test_recording_runtime_usage_loads_the_activity_logger_only_when_it_records(
     } | {alias.name for node in tree.body if isinstance(node, ast.Import) for alias in node.names}
     assert "functions_activity_logging" not in top_level
     assert "functions_activity_logging" in _imports("runtime_usage_recording")
+
+
+def _application_import_graph():
+    modules = {
+        _module_name(path): path for path in APP.rglob("*.py")
+        if "node_modules" not in path.parts and path.name != "__init__.py"
+    }
+    graph = {}
+    for name, path in modules.items():
+        targets = set()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
+            if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                targets |= {node.module} | {f"{node.module}.{alias.name}" for alias in node.names}
+            elif isinstance(node, ast.Import):
+                targets |= {alias.name for alias in node.names}
+        graph[name] = targets & set(modules)
+    return graph
+
+
+def test_the_generated_source_dispatch_is_in_no_import_cycle():
+    """Imports inside functions count: code scanning reports a cycle through them too."""
+    graph = _application_import_graph()
+    start = "functions_generated_artifact_sources"
+    seen, pending = set(), list(graph[start])
+    while pending:
+        module = pending.pop()
+        if module not in seen:
+            seen.add(module)
+            pending.extend(graph[module])
+    assert start not in seen
+
+
+def test_each_dispatch_hook_is_declared_and_registered_for_its_owner():
+    import platform_hook_registration
+    from platform_hooks import PLATFORM_HOOK_NAMES
+
+    registration = _tree("platform_hook_registration")
+    owners = {
+        node.name: {
+            inner.module for inner in ast.walk(node) if isinstance(inner, ast.ImportFrom)
+        }
+        for node in registration.body if isinstance(node, ast.FunctionDef)
+    }
+    for hook, owner in DISPATCH_HOOKS.items():
+        assert hook in PLATFORM_HOOK_NAMES
+        assert owners[hook] == {owner}
+        assert hook not in platform_hook_registration.unregistered_platform_hooks()
+
+
+def test_an_unregistered_dispatch_hook_fails_loudly():
+    import platform_hooks
+    from functions_generated_artifact_sources import authorize_generated_artifact_source
+
+    saved = dict(platform_hooks._registered_hooks)
+    platform_hooks._registered_hooks.clear()
+    try:
+        with pytest.raises(platform_hooks.PlatformHookNotRegisteredError):
+            authorize_generated_artifact_source("user", {"metadata": {}})
+    finally:
+        platform_hooks._registered_hooks.update(saved)
 
 
 if __name__ == "__main__":

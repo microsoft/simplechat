@@ -2,7 +2,7 @@
 """
 Regression coverage for CodeQL py/cyclic-import, py/unsafe-cyclic-import, and
 py/side-effect-in-assert.
-Version: 1.0.233
+Version: 1.0.394
 Implemented in: 0.261.027
 Document action import boundary added in: 0.261.487
 1.0.228: the boundary moved to the two leaf modules functions_settings now imports.
@@ -222,7 +222,7 @@ if "semantic_search" not in health_defaults.get_default_service_health():
     raise AssertionError("Service health defaults changed")
 if limit_policy.validate_workflow_max_loop_items(limit_policy.WORKFLOW_LOOP_ITEMS_DEFAULT) != 500:
     raise AssertionError("Workflow limit validators changed")
-if len(hooks.PLATFORM_HOOK_NAMES) != 10:
+if len(hooks.PLATFORM_HOOK_NAMES) != 16:
     raise AssertionError("Platform hook names changed")
 print("PASS: document actions load without settings")
 '''

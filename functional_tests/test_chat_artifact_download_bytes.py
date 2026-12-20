@@ -46,7 +46,7 @@ from test_content_screening_access import ScreeningAccessFixture, access as scre
 from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_conversation_memory import is_conversation_memory_blob_path
 from functions_generated_artifact_sources import has_generated_artifact_source
-from functions_orchestration_artifacts import is_orchestration_artifact_source
+from functions_orchestration_artifact_binding import is_orchestration_artifact_source
 
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
