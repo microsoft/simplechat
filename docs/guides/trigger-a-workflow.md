@@ -4,7 +4,7 @@ title: "Trigger a workflow"
 description: "Run a workflow now, schedule future runs, and inspect run activity."
 section: "Guides"
 audience: user
-version: "1.0.306"
+version: "1.0.311"
 ---
 
 ## What this does

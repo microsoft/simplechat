@@ -109,7 +109,7 @@ def test_a_used_result_is_read_again_by_its_digest_and_fenced_as_untrusted(resul
     assert results.reads == [(USER_ID, WORKFLOW_ID, RUN_ID, {
         'expected_sha256': RESULT_SHA, 'include_excerpts': True,
         'excerpt_budget_bytes': results.module.WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES,
-        # A plan excerpts tasks that saved an analysis (1.0.306).
+        # A plan excerpts tasks that saved an analysis (1.0.311).
         'analysis_as_excerpts': True,
     })]
     text = inputs['digest']['value']

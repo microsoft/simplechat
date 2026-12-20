@@ -1,8 +1,8 @@
 # "Run It Now" Answer Reflects the Workflow Run Fix
 
-**Version: 1.0.306**
+**Version: 1.0.311**
 
-Fixed in version: **1.0.306**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.311**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

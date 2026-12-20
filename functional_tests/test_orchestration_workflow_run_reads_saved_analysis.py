@@ -2,8 +2,8 @@
 # test_orchestration_workflow_run_reads_saved_analysis.py
 """
 Functional test for a chat plan reading a saved workflow run whose tasks saved analyses.
-Version: 1.0.306
-Implemented in: 1.0.306
+Version: 1.0.311
+Implemented in: 1.0.311
 
 This test ensures that the result a chat plan reads from a saved workflow run (a run the plan
 waited for, or a workflow_results step) includes the text of every task that saved an analysis.

@@ -79,8 +79,8 @@ from functions_orchestration_schema import (
     build_failure,
     build_step_result,
     failure_from_exception,
-    workflow_run_catalog_entry,
 )
+from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     clean_catalog_text,
@@ -95,6 +95,19 @@ from functions_orchestration_workflow_availability import (
     workflow_run_ready,
     workflow_run_settings_gate,
     workflow_results_gate,
+)
+from functions_orchestration_workflow_run_outcomes import (
+    _STEP_SUMMARIES,
+    WAIT_OUTCOME_CONSUMED,
+    WAIT_OUTCOME_ENDED,
+    WAIT_OUTCOME_POSTED,
+    WAIT_OUTCOME_TIMEOUT,
+    WAIT_OUTCOMES,
+    WORKFLOW_RUN_STATUS_ALREADY_STARTED,
+    WORKFLOW_RUN_STATUS_QUEUED,
+    WORKFLOW_RUN_STATUS_RUNNING,
+    WORKFLOW_RUN_STATUS_UNAVAILABLE,
+    _wait_summary,
 )
 from functions_orchestration_workflow_run_wait import (
     SAVED_WORKFLOW_RUN_WAIT_KIND,
@@ -190,11 +203,6 @@ WORKFLOW_RUN_TRIGGER_SOURCE = 'chat_orchestration'
 # finds the run its first attempt started.
 WORKFLOW_RUN_REQUEST_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, 'urn:simplechat:orchestration-workflow-runs')
 
-# How a workflow_run step ended. The first three mean a run exists and the step links to it.
-WORKFLOW_RUN_STATUS_QUEUED = 'queued'
-WORKFLOW_RUN_STATUS_RUNNING = 'running'
-WORKFLOW_RUN_STATUS_ALREADY_STARTED = 'already_started'
-WORKFLOW_RUN_STATUS_UNAVAILABLE = 'unavailable'
 WORKFLOW_RUN_STARTED_STATUSES = frozenset({
     WORKFLOW_RUN_STATUS_QUEUED, WORKFLOW_RUN_STATUS_RUNNING, WORKFLOW_RUN_STATUS_ALREADY_STARTED,
 })
@@ -263,12 +271,6 @@ FAILURE_SESSION_REQUIRED = 'external_session_required'
 # How many times a waiting plan's write to its run's delivery record reads the run again after
 # another writer, such as the chat post-back worker, changed it first.
 _DELIVERY_WRITE_RETRIES = 5
-_STEP_SUMMARIES = {
-    WORKFLOW_RUN_STATUS_QUEUED: 'Started the saved workflow.',
-    WORKFLOW_RUN_STATUS_RUNNING: 'Started the saved workflow.',
-    WORKFLOW_RUN_STATUS_ALREADY_STARTED: 'Linked the run this plan already started for the saved workflow.',
-    WORKFLOW_RUN_STATUS_UNAVAILABLE: 'The saved workflow was not started.',
-}
 _DEFAULT_WORKFLOW_NAME = 'Workflow'
 
 # The reply's note about the saved workflows a plan started. It says where a run's results appear.
@@ -1047,26 +1049,8 @@ def _failed(failure):
 # Waiting for a quick run
 # ---------------------------------------------------------------------------
 
-# How a run step that the server let wait ended. Recorded in the step's retained ``run`` result
-# and its sidecar, so the reply's note, the plan card and the steps that use the result agree.
-WAIT_OUTCOME_CONSUMED = 'consumed'
-WAIT_OUTCOME_TIMEOUT = 'timeout'
-WAIT_OUTCOME_POSTED = 'posted'
-WAIT_OUTCOME_ENDED = 'ended'
-WAIT_OUTCOMES = frozenset({WAIT_OUTCOME_CONSUMED, WAIT_OUTCOME_TIMEOUT, WAIT_OUTCOME_POSTED, WAIT_OUTCOME_ENDED})
 _WAIT_KEYS = frozenset({'kind', 'run_id', 'workflow_id', 'wait_deadline'})
 _CANCELLED_RUN_STATES = frozenset({'cancelled', 'skipped'})
-# Application-owned step summaries. The waiting one adds the saved name as plain text.
-_WAIT_SUMMARIES = {
-    WAIT_OUTCOME_CONSUMED: 'The saved workflow finished; its result is ready for this plan.',
-    WAIT_OUTCOME_TIMEOUT: 'Still running. Its result will be posted to this chat when it finishes.',
-    WAIT_OUTCOME_POSTED: 'The saved workflow finished; its result is posted to this chat separately.',
-    WAIT_OUTCOME_ENDED: 'The plan stopped waiting for the saved workflow. Its result will be posted to this chat.',
-}
-_WAIT_SUMMARIES_UNPOSTED = {
-    WAIT_OUTCOME_TIMEOUT: 'Still running. Open its run in Workflows to see the result when it finishes.',
-    WAIT_OUTCOME_ENDED: 'The plan stopped waiting for the saved workflow. Open its run in Workflows to see the result.',
-}
 
 
 def _wait_record(outcome, *, run_id, run_status=None, run=None, pointer=None, partial=False, truncated=False,
@@ -1089,20 +1073,6 @@ def _wait_record(outcome, *, run_id, run_status=None, run=None, pointer=None, pa
         'truncated': truncated is True,
         'posts_to_chat': posts_to_chat is True,
     }
-
-
-def _wait_summary(wait):
-    outcome = wait.get('outcome') if isinstance(wait, dict) else None
-    if outcome not in WAIT_OUTCOMES:
-        return _STEP_SUMMARIES[WORKFLOW_RUN_STATUS_QUEUED]
-    if outcome in _WAIT_SUMMARIES_UNPOSTED and wait.get('posts_to_chat') is not True:
-        return _WAIT_SUMMARIES_UNPOSTED[outcome]
-    return _WAIT_SUMMARIES[outcome]
-
-
-def workflow_run_wait_text(wait):
-    """Application-owned text on how a waited run's wait ended, for the step and the steps that use it."""
-    return _wait_summary(wait)
 
 
 def _waiting_summary(name, deadline, now):
@@ -1260,7 +1230,6 @@ def _observe_wait(step, context, *, settings, user_id, wait, name, orchestration
             run = _read_workflow_run(user_id, run_id)
             if not isinstance(run, dict) or run.get('user_id') != user_id or run.get('workflow_id') != workflow_id:
                 return 'pending', {'run_status': state}
-            # Imported here: the results module imports this one.
             from functions_orchestration_workflow_results import (
                 WORKFLOW_RESULTS_OUTCOME_IN_PROGRESS,
                 WORKFLOW_RESULTS_OUTCOME_READ,
@@ -1819,11 +1788,6 @@ __all__ = [
     'FAILURE_RUNTIME_UNAVAILABLE',
     'NO_WORKFLOW_STARTED',
     'REASON_INVALID',
-    'WAIT_OUTCOMES',
-    'WAIT_OUTCOME_CONSUMED',
-    'WAIT_OUTCOME_ENDED',
-    'WAIT_OUTCOME_POSTED',
-    'WAIT_OUTCOME_TIMEOUT',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP_MANY',
     'WORKFLOW_RUN_FOLLOW_UP',
@@ -1836,10 +1800,6 @@ __all__ = [
     'WORKFLOW_RUN_SKIP_REASONS',
     'WORKFLOW_RUN_STARTED_STATUSES',
     'WORKFLOW_RUN_STATUSES',
-    'WORKFLOW_RUN_STATUS_ALREADY_STARTED',
-    'WORKFLOW_RUN_STATUS_QUEUED',
-    'WORKFLOW_RUN_STATUS_RUNNING',
-    'WORKFLOW_RUN_STATUS_UNAVAILABLE',
     'WORKFLOW_RUN_STOPPED',
     'WORKFLOW_RUN_TRIGGER_SOURCE',
     'WORKFLOW_RUN_VERSION',

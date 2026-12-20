@@ -4,7 +4,6 @@
 import copy
 import hashlib
 import logging
-import mimetypes
 import os
 import re
 import tempfile
@@ -45,8 +44,9 @@ from functions_activity_logging import (
 )
 from functions_appinsights import log_event
 from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
+from functions_workflow_alert_signals import is_workflow_alert_signal_scope_active, record_workflow_alert_signal
 from content_screening.contracts import generated_screening_exemption
-from content_screening.service import prepare_document_upload
+from content_screening.document_scans import prepare_document_upload
 from functions_citation_tracking import rebuild_conversation_used_documents
 from functions_authentication import (
     get_current_user_info,
@@ -64,11 +64,11 @@ from functions_collaboration import (
     is_group_collaboration_conversation,
     persist_collaboration_message,
 )
+from functions_document_intake import process_document_upload_background
 from functions_documents import (
     allowed_file,
     create_document,
     persist_xsd_source_for_existing_document,
-    process_document_upload_background,
     update_document,
 )
 from functions_docx_markdown import _append_markdown_like_content_to_docx, _clean_markdown_like_text
@@ -89,9 +89,9 @@ from functions_generated_artifact_sources import (
     authorize_generated_artifact_preparation,
     authorize_generated_artifact_source,
     generated_artifact_source_metadata,
-    generated_chat_artifact_address,
     has_generated_artifact_source,
 )
+from functions_generated_artifact_address import generated_chat_artifact_address
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 import functions_group
 from functions_group import (
@@ -130,7 +130,6 @@ from utils_cache import invalidate_group_search_cache, invalidate_personal_searc
 
 
 SIMPLECHAT_PLUGIN_TYPE = "simplechat"
-SIMPLECHAT_DEFAULT_ENDPOINT = "simplechat://internal"
 # Marks a message an agent posted through add_conversation_message. Clients render it as
 # markdown, the same way they render the agent's replies (see isAgentPostedMessage in the V2 UI).
 AGENT_POSTED_MESSAGE_METADATA = {"posted_via": "agent_action", "content_format": "markdown"}
@@ -1144,12 +1143,6 @@ def raise_workflow_alert_for_current_user(
     The signal is only recorded while a workflow run is active. Outside a run the
     call is refused so a normal chat cannot fabricate a workflow notification.
     """
-    # Imported lazily because functions_workflow_runner imports this module.
-    from functions_workflow_runner import (
-        is_workflow_alert_signal_scope_active,
-        record_workflow_alert_signal,
-    )
-
     if not is_workflow_alert_signal_scope_active():
         raise PermissionError(
             "Workflow alerts can only be raised while a workflow run is executing."
@@ -1782,96 +1775,6 @@ def download_blob_content(blob_container: str, blob_path: str) -> bytes:
         blob=normalized_blob_path,
     )
     return blob_client.download_blob().readall()
-
-
-def _normalize_chat_image_file_name(file_name: str, content_type: str = "image/png") -> str:
-    normalized_file_name = str(file_name or "").replace("\\", "/").split("/")[-1].strip()
-    normalized_content_type = str(content_type or "image/png").split(";", 1)[0].strip().lower() or "image/png"
-    guessed_extension = mimetypes.guess_extension(normalized_content_type) or ".png"
-
-    if not normalized_file_name:
-        return f"chat-image{guessed_extension}"
-
-    base_name, extension = os.path.splitext(normalized_file_name)
-    if extension:
-        return normalized_file_name
-
-    normalized_base_name = base_name.strip() or normalized_file_name.strip() or "chat-image"
-    return f"{normalized_base_name}{guessed_extension}"
-
-
-def upload_chat_image_bytes_for_user(
-    user_id: str,
-    conversation_id: str,
-    message_id: str,
-    file_name: str,
-    image_bytes: bytes,
-    content_type: str = "image/png",
-    image_source: str = "generated",
-) -> Dict[str, Any]:
-    """Upload chat image bytes to the conversation blob folder and return message fields."""
-    require_generated_file_publication_allowed()
-    normalized_user_id = str(user_id or "").strip()
-    normalized_conversation_id = str(conversation_id or "").strip()
-    normalized_message_id = str(message_id or "").strip()
-    normalized_content_type = str(content_type or "image/png").split(";", 1)[0].strip() or "image/png"
-    normalized_image_source = str(image_source or "generated").strip().lower() or "generated"
-
-    if not normalized_user_id or not normalized_conversation_id or not normalized_message_id:
-        raise ValueError("user_id, conversation_id, and message_id are required")
-    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
-        raise ValueError("image_bytes are required")
-
-    blob_service_client = CLIENTS.get("storage_account_office_docs_client")
-    if not blob_service_client:
-        raise RuntimeError("Blob storage client not available")
-
-    file_content_bytes = bytes(image_bytes)
-    normalized_file_name = _normalize_chat_image_file_name(file_name, normalized_content_type)
-    blob_path = (
-        f"{normalized_user_id}/{normalized_conversation_id}/images/"
-        f"{normalized_message_id}/{normalized_file_name}"
-    )
-    blob_client = blob_service_client.get_blob_client(
-        container=storage_account_personal_chat_container_name,
-        blob=blob_path,
-    )
-    write_blob_with_container_recovery(
-        blob_service_client, storage_account_personal_chat_container_name,
-        lambda: blob_client.upload_blob(
-            file_content_bytes, overwrite=True,
-            metadata={
-                "conversation_id": normalized_conversation_id, "user_id": normalized_user_id,
-                "message_id": normalized_message_id, "chat_image": "true",
-                "image_source": normalized_image_source,
-            },
-        ),
-        before_retry=require_generated_file_publication_allowed, log=log_event,
-    )
-
-    log_event(
-        "[SIMPLE_CHAT] Chat image saved to blob storage",
-        {
-            "conversation_id": normalized_conversation_id,
-            "message_id": normalized_message_id,
-            "blob_container": storage_account_personal_chat_container_name,
-            "blob_path": blob_path,
-            "content_type": normalized_content_type,
-            "image_source": normalized_image_source,
-            "image_size": len(file_content_bytes),
-        },
-        debug_only=True,
-    )
-
-    return {
-        "content": f"/api/image/{normalized_message_id}",
-        "filename": normalized_file_name,
-        "file_content_source": "blob",
-        "blob_container": storage_account_personal_chat_container_name,
-        "blob_path": blob_path,
-        "mime_type": normalized_content_type,
-        "image_size": len(file_content_bytes),
-    }
 
 
 def create_group_for_current_user(name: str, description: str = "") -> Dict[str, Any]:

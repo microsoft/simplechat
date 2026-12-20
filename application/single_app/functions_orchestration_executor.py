@@ -57,7 +57,6 @@ from functions_mixed_source_orchestration import (
 from functions_orchestration_adapters import (
     RESEARCH_SEARCH_FAILED,
     get_adapter as _default_get_adapter,
-    resolve_context_source_manifest,
 )
 from functions_orchestration_context import (
     ElicitationContextError,
@@ -66,6 +65,7 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
 from functions_orchestration_model_failures import ModelProviderUnavailableError
+from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_orchestration_invocation_capture import OrchestrationInvocationServiceError
 from functions_provider_conditions import (
     TRANSIENT_RETRY_WAIT_SECONDS, ProviderWaitBudget, provider_run_condition_of,
@@ -145,8 +145,9 @@ from functions_orchestration_schema import (
     validate_plan,
 )
 from functions_orchestration_checkpoints import (
-    CheckpointError, restore_context, step_input_fingerprint,
+    restore_context, step_input_fingerprint,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_usage import (
     begin_step_observations, end_step_observations, step_context_fill,
 )

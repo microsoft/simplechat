@@ -733,8 +733,8 @@ class M365RouteTests(unittest.TestCase):
 
     def test_chat_callback_answers_the_popup_that_started_it(self):
         dependencies = self.chat_request_dependencies(CosmosContainer("user_id"))
-        dependencies["functions_m365_runtime"] = module_stub(
-            "functions_m365_runtime", _conversation_access=Mock(side_effect=AssertionError("No request is resumed.")),
+        dependencies["functions_m365_workflow_access"] = module_stub(
+            "functions_m365_workflow_access", _conversation_access=Mock(side_effect=AssertionError("No request is resumed.")),
         )
         with patch.dict(sys.modules, dependencies), self.app.test_request_context(
             "/getAToken?state=m365-chat-popupstate&code=opaque",
@@ -871,8 +871,8 @@ class M365RouteTests(unittest.TestCase):
         authorize = Mock(return_value=(
             {"id": "backing-conversation"}, {"collaboration_conversation_id": "visible-conversation"}, {},
         ))
-        dependencies["functions_m365_runtime"] = module_stub(
-            "functions_m365_runtime", _conversation_access=authorize,
+        dependencies["functions_m365_workflow_access"] = module_stub(
+            "functions_m365_workflow_access", _conversation_access=authorize,
         )
         with patch.dict(sys.modules, dependencies), patch.object(
             self.connection_service, "complete_chat_connection",
@@ -935,7 +935,7 @@ class M365RouteTests(unittest.TestCase):
         dependencies = self.chat_request_dependencies(jobs)
         resume = Mock(side_effect=AssertionError("Profile reconnect must not resume past requests."))
         dependencies["functions_m365_request_resume"].get_m365_chat_request = resume
-        dependencies["functions_m365_runtime"] = module_stub("functions_m365_runtime", _conversation_access=resume)
+        dependencies["functions_m365_workflow_access"] = module_stub("functions_m365_workflow_access", _conversation_access=resume)
         with patch.dict(sys.modules, dependencies), patch.object(
             self.connection_service, "complete_chat_connection", return_value={"return_to": "profile"},
         ):

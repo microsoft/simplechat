@@ -1509,8 +1509,7 @@ def existing_workflow_reports(workflow_planning, handles, *, user_id, readers=No
     Before 1.0.97 an answer that relied on a saved workflow was given nothing of it, so it could
     neither state nor cite the workflow (run 19, FAA-10).
     """
-    # The catalog lookup lives with the plan checks, which name the same workflows.
-    from functions_orchestration_schema import workflow_run_catalog_entry
+    from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 
     named = []
     for handle in handles or ():

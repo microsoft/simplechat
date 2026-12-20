@@ -110,7 +110,7 @@ from functions_orchestration_result_contracts import (
     is_narrative_output, uses_available_information,
 )
 from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, DeliverableError, compile_deliverables
-# The wait rules import this module lazily, so importing them here does not form a cycle.
+from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 from functions_orchestration_step_preparers import require_workflow_step_preparers
@@ -1912,7 +1912,7 @@ def _validate_generate_image_references(arguments, seeds, settings):
     if set(document_ids) & set(message_ids):
         raise PlanValidationError('Reference image selections must not contain duplicates.')
     try:
-        from functions_image_edit import resolve_image_edit_capability
+        from functions_image_edit_capability import resolve_image_edit_capability
         from functions_image_references import effective_max_reference_images
 
         limit = effective_max_reference_images(resolve_image_edit_capability(settings or {}))
@@ -2152,7 +2152,7 @@ def validate_dependency_plan(
                     raise PlanValidationError('A requested web discovery type is disabled.') from exc
             if capability_id == CAPABILITY_TABULAR_ANALYZE:
                 # Native query/transform validators run only for explicitly admitted native work.
-                from functions_orchestration_native_results import (
+                from functions_orchestration_native_results_contracts import (
                     NativeOrchestrationBridgeError, validate_native_orchestration_arguments,
                 )
                 from functions_tabular_relational import native_error_diagnostics
@@ -3867,29 +3867,6 @@ def _validate_tabular_composition_requirements(
                         ),
                     },
                 )
-
-def workflow_run_catalog_entry(workflow_planning, handle):
-    """The catalog entry the request offered for ``handle``, or None. Never raises.
-
-    The handle must be in both the planner-facing catalog and the server-side handle map, with a
-    record id, so a handle the planner invented, or one whose record is missing, is never used.
-    It is defined here so the workflow runs module, which imports this one, checks run steps with
-    the same lookup that names them on the approval card, without this module importing it back.
-    """
-    if not isinstance(workflow_planning, dict) or not isinstance(handle, str):
-        return None
-    handles = workflow_planning.get('handles')
-    handles = handles.get('workflows') if isinstance(handles, dict) else None
-    record = handles.get(handle) if isinstance(handles, dict) else None
-    if not isinstance(record, dict) or not isinstance(record.get('id'), str) or not record['id'].strip():
-        return None
-    catalog = workflow_planning.get('catalog')
-    entries = catalog.get('workflows') if isinstance(catalog, dict) else None
-    for entry in entries if isinstance(entries, list) else ():
-        if isinstance(entry, dict) and entry.get('handle') == handle:
-            return entry
-    return None
-
 
 def _plan_workflow_inputs(plan, workflow_planning):
     """The saved workflows the plan's enabled run steps start, named for the approval card.

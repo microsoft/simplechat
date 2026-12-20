@@ -2,9 +2,7 @@
 """Content-free runtime usage contracts. Importing this module performs no bootstrap."""
 
 import math
-import time
 import uuid
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -105,13 +103,6 @@ def build_usage_record(target, *, user_id, attempt_id, outcome, duration_ms=None
     }
 
 
-def emit_usage(target, **fields):
-    # Storage is owned by the initialized activity logger, not this bootstrap-free contract.
-    from functions_activity_logging import log_runtime_usage
-
-    log_runtime_usage(target, **fields)
-
-
 def exception_outcome(error):
     if isinstance(error, TimeoutError) or "Timeout" in type(error).__name__:
         return "timeout"
@@ -119,20 +110,3 @@ def exception_outcome(error):
         return "cancelled"
     return "failed"
 
-
-@contextmanager
-def usage_attempt(target, *, user_id, attempt_id=None, **context):
-    """Emit once when an actual runtime attempt exits, without intercepting its result."""
-    started = time.perf_counter()
-    attempt_id = attempt_id or str(uuid.uuid4())
-    outcome = "succeeded"
-    try:
-        yield
-    except BaseException as error:
-        outcome = exception_outcome(error)
-        raise
-    finally:
-        emit_usage(
-            target, user_id=user_id, attempt_id=attempt_id, outcome=outcome,
-            duration_ms=(time.perf_counter() - started) * 1000, **context,
-        )

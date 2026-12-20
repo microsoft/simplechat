@@ -1423,7 +1423,7 @@ def _resolve_tabular_source_file_name(context, document_id):
         if isinstance(label, str) and label.strip():
             return label.strip()
     try:
-        from functions_orchestration_adapters import resolve_context_source_manifest
+        from functions_orchestration_source_manifest import resolve_context_source_manifest
 
         for item in resolve_context_source_manifest(context, [document_id]) or ():
             if isinstance(item, dict) and item.get('document_id') == document_id:
@@ -1796,7 +1796,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         transform_policy = ''
         if step['capability_id'] in ('document_create_from_reference', 'document_refresh'):
             # Native reference contracts load only when preparing a document transformation.
-            from functions_orchestration_document_transform import (
+            from functions_orchestration_transform_preparation import (
                 TRANSFORM_POLICY, transform_preparation_context, validate_transform_preparation,
             )
 

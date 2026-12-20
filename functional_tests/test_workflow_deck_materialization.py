@@ -29,6 +29,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from test_workflow_saved_output_artifacts import (  # noqa: E402,F401
     artifact_services,
     history_messages,
+    operations_upload,
 )
 from test_analysis_artifact_publication import publication  # noqa: E402,F401
 from test_workflow_for_each_execution import loop_runtime  # noqa: E402
@@ -132,7 +133,7 @@ def _materialize(workflow, store, services, receipt):
                 execution, receipt, workflow_file_request(file_task["file_output"]),
                 source_kind=workflow_file_source_kind(file_task["file_output"], "json"),
                 file_name=workflow_file_name(file_task["file_output"]), actor_user_id="owner",
-                conversation_id="conversation-1",
+                conversation_id="conversation-1", upload=operations_upload,
             )
 
 

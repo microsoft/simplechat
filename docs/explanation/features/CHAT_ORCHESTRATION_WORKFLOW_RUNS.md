@@ -181,17 +181,17 @@ for runs first:
    boundaries, after NFKC normalization, casefolding and collapsing whitespace.
    Names shorter than three characters never match, so "Go" doesn't match every
    "go".
-2. Then workflows a proposal in this conversation saved (from 1.0.306).
+2. Then workflows a proposal in this conversation saved (from 1.0.311).
 3. Then workflows with durable execution on.
 4. Within each group, the newest first.
 
-From 1.0.306 a catalog entry also has `"saved_in_this_conversation": true`
+From 1.0.311 a catalog entry also has `"saved_in_this_conversation": true`
 when a proposal in this conversation saved the workflow. The catalog query
 reads `origin.conversation_id` for it; the planner sees only the flag, never
 the id, and an entry without it is unchanged. When any entry has the flag, the
 planner is told that "run it", "the workflow" or "that workflow" names the one
 entry saved here, and that what the user adds about the run is said in the
-answer rather than replacing the run with steps of its own. Before 1.0.306,
+answer rather than replacing the run with steps of its own. Before 1.0.311,
 "Run it now. I know there's no earlier week yet." right after saving was
 planned as an agent call, and the saved workflow never ran (run 26, WF-07).
 
@@ -384,7 +384,7 @@ roles, so the role check never runs against an empty role list.
 
 ### What the answer is told
 
-From 1.0.306 the plan runs its `workflow_run` steps right after its workflow
+From 1.0.311 the plan runs its `workflow_run` steps right after its workflow
 proposals and before every other step, and each `compose` step is given
 `started_workflows`, one entry per run step that ended
 (`workflow_run_answer_fact`):
@@ -400,7 +400,7 @@ proposals and before every other step, and each `compose` step is given
 No id or handle is included. The answer states the workflow's status only from
 there and never says a listed workflow is only proposed or not yet created, or
 that a result posted to the chat is missing. The answer's claim check reads
-the same facts as a source. Before 1.0.306 an answer that couldn't read the
+the same facts as a source. Before 1.0.311 an answer that couldn't read the
 run was told nothing of it, and wrote from the conversation that the workflow
 "remains proposed" or that its status was "not established" (run 26, WF-02 and
 WF-05).

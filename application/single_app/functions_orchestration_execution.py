@@ -111,10 +111,11 @@ from functions_answer_delivery import answer_check_notes
 from functions_appinsights import (
     exception_log_fields, log_chat_execution_outcome, log_event, workflow_log_context,
 )
-from functions_orchestration_adapters import resolve_context_source_manifest
+from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
-    CheckpointError, fingerprint, orchestration_answer_message_id, publication_documents_match,
+    fingerprint, orchestration_answer_message_id, publication_documents_match,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_completed_results import (
     completed_result_counts, completed_results_note, list_completed_results, unfinished_step_titles,
 )
@@ -1292,8 +1293,8 @@ class HarnessExecution:
             return
         # Rendering owns the shared cause-chain distinction between a missing or
         # denied source and unavailable storage, screening, or configuration.
-        from functions_orchestration_external_configuration import ExternalConfigurationServiceError
-        from functions_orchestration_external_identity import ExternalIdentityServiceError
+        from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
+        from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
         from functions_orchestration_output_store import OutputError, OutputStorageError
         from functions_orchestration_rendering import (
             output_failure, raise_output_read_infrastructure_failure,

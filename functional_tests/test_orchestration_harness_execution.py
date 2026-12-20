@@ -1296,7 +1296,7 @@ def test_planner_construction_proof_uses_the_actual_private_client_inputs(harnes
         construction_calls.append(deepcopy(kwargs))
         return harness.client(**kwargs)
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", construct_client)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", construct_client)
     endpoint_runtime = importlib.import_module("functions_model_endpoint_runtime")
     monkeypatch.setattr(endpoint_runtime, "AzureOpenAI", construct_client)
     expected_deployment = "gpt-4o"
@@ -1370,6 +1370,7 @@ def test_planner_construction_proof_uses_the_actual_private_client_inputs(harnes
             pinned.setattr(harness.bootstrap, "get_settings", forbidden_read)
             pinned.setattr(harness.bootstrap, "current_execution_identity", forbidden_read)
             pinned.setattr(harness.planner, "resolve_planner_client", forbidden_read)
+            pinned.setattr(harness.planner_client, "resolve_planner_client", forbidden_read)
             pinned.setattr(endpoint_runtime, "resolve_model_endpoint_from_context", forbidden_read)
             pinned.setattr(OrchestrationModel, "create_completion", forbidden_read)
             reopened = planner_client_construction_source(context.planner_client, context.planner_deployment)
@@ -1498,6 +1499,7 @@ def test_planner_construction_read_preserves_unchanged_cached_invocations(harnes
         descriptor["parameters"]["response_length"] = 1
         with monkeypatch.context() as pinned:
             pinned.setattr(harness.planner, "resolve_planner_client", forbidden_read)
+            pinned.setattr(harness.planner_client, "resolve_planner_client", forbidden_read)
             first = invoke(
                 model=execution.context.planner_deployment,
                 messages=[{"role": "user", "content": "First research request."}],
@@ -2871,7 +2873,7 @@ def test_native_waiting_resumes_the_same_headless_attempt_without_resubmission(h
             return open_result(**kwargs)
 
         monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", read_once)
         pending = harness.continue_waiting("pending-native-event")
         pending_store = pending.services.results.store
@@ -3373,7 +3375,7 @@ def test_model_allocation_failure_closes_the_first_client_and_heartbeat(harness,
             raise PermissionError("SECRET_SECOND_MODEL_DETAILS")
         return allocate(**kwargs)
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", second_client_fails)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", second_client_fails)
     with pytest.raises(HarnessExecutionError) as failure:
         prepare_harness_execution(record, settings=harness.settings, lease=lease)
     saved = harness.read()
@@ -3474,7 +3476,7 @@ def test_preparation_failure_cannot_finalize_a_replacement_owner(harness, monkey
         harness.runs.upsert_item(replacement)
         raise PermissionError("PRIVATE_ALLOCATION_DIAGNOSTIC")
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", lost_owner_during_model_allocation)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", lost_owner_during_model_allocation)
     with pytest.raises(HarnessExecutionError) as failure:
         prepare_harness_execution(record, settings=harness.settings, lease=lease)
     saved = harness.read()
