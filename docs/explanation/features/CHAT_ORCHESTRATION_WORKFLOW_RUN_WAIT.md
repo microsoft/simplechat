@@ -257,7 +257,9 @@ The orchestration scheduler runs every 30 seconds and claims up to four due
 runs per tick, and a claim's lease lasts 45 seconds. A waiting step is checked
 again once its run's lease expires, so after a run finishes the plan notices it
 within about 75 seconds when the scheduler isn't backlogged. With more than
-four due runs per tick, it can take longer. The 120-second hold grace outlasts
+four due runs per tick, it can take longer. Runs waiting on a person's answer or
+credentials are not counted among them (from 1.0.XXX; see
+[ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). The 120-second hold grace outlasts
 that delay, so the post-back never posts a result a plan is about to use.
 
 ### V2

@@ -1,7 +1,7 @@
 # functions_orchestration_field_requests.py
 """The form the server writes for a step that needs something only the person can give.
 
-Version: 1.0.269
+Version: 1.0.XXX
 Implemented in: 1.0.268
 
 A plan states ``ask`` for a recipient or a time nobody gave (functions_orchestration_person_fields).
@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from azure.core.exceptions import AzureError
 
 from action_credential_contracts import ActionCredentialError
-from action_credential_deadline import OUTCOME_PENDING, run_form_waits
+from action_credential_deadline import OUTCOME_PENDING, execution_timeout_at, person_waits, run_form_waits
 from agent_interaction_contracts import UserInputError
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_completed_results import public_completed_results
@@ -165,13 +165,28 @@ def session_needed_after_forms(record):
 
 
 def scheduler_not_before(record, requires_session):
-    """When the scheduler may next look at a waiting run, or None when its form does not decide that."""
+    """When the scheduler can next do something for a run that pauses now; None when it can at once.
+
+    Read from the run as it is saved paused, never from what a step's text says:
+
+    - it waits on the person only for its own forms: when they end (1.0.268), or never, when what
+      is left needs the person's session;
+    - it waits on the person for anything else (an agent's question, credentials), or needs the
+      person's session: when it passes its deadline, the one thing the scheduler then does for it
+      (from 1.0.XXX). Before that it could only defer it, and a run it deferred kept its place at
+      the front of the scan;
+    - otherwise None: a native calculation, a quick saved-workflow run or a file it waits on is the
+      scheduler's to check on every pass.
+    """
     waits = run_form_waits(record)
-    if not waits:
-        return None
-    if requires_session:
-        return NO_SCHEDULED_TIME
-    return datetime.fromtimestamp(max(entry['expires_at'] for entry in waits), tz=timezone.utc).isoformat()
+    if waits:
+        if requires_session:
+            return NO_SCHEDULED_TIME
+        return datetime.fromtimestamp(max(entry['expires_at'] for entry in waits), tz=timezone.utc).isoformat()
+    if person_waits(record) or requires_session:
+        moment = execution_timeout_at(record)
+        return moment.isoformat() if moment is not None else None
+    return None
 
 
 def close_run_forms(record):

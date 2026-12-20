@@ -2463,9 +2463,14 @@ class HarnessExecution:
             updates["continuation_requires_session"] = self._continuation_requires_session(
                 current, has_execution_state,
             ) or session_needed_after_forms(paused)
-            not_before = scheduler_not_before(paused, updates["continuation_requires_session"])
-            if not_before is not None:
-                # Nothing but the person, or the form's end, moves this run (from 1.0.268).
+            # When the scheduler can next do something for it: the form's end (from 1.0.268), or, for
+            # a run only the person or its session can move, its deadline (from 1.0.XXX). Written at
+            # every pause, so a moment from an earlier pause never outlives it.
+            not_before = scheduler_not_before(
+                {**paused, "credential_wait_started_at": updates.get("credential_wait_started_at")},
+                updates["continuation_requires_session"],
+            )
+            if not_before is not None or current.get("scheduler_not_before") is not None:
                 updates["scheduler_not_before"] = not_before
         if output_check.blocked:
             # The executor's provisional summary cannot retain text the checkpoint removed.

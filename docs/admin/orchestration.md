@@ -517,7 +517,8 @@ post-back's own rules decide whether the result is posted.
 The plan checks on the run each time the orchestration scheduler picks it up:
 the scheduler runs every 30 seconds, and a claimed plan is held for 45 seconds.
 So a plan notices a finished run within about 75 seconds, or longer when many
-plans are due at once.
+plans are due at once. Plans waiting for someone's answer or sign-in are not
+counted among them.
 
 ### Actions and agents
 
