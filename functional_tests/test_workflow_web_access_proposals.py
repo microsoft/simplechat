@@ -33,7 +33,6 @@ from test_orchestration_workflow_planning_context import (  # noqa: F401
     OWNER,
     PRIVATE,
     USER_INFO,
-    _build,
     _documents,
     _readers,
     wf,
@@ -86,10 +85,11 @@ def web_kinds(monkeypatch, modules):  # noqa: F811
     return offered
 
 
-def _planning(wf, settings=WEB_SETTINGS, user_urls=None):  # noqa: F811
+def _planning(wf, settings=WEB_SETTINGS, user_urls=None, url_access_allowed=True):  # noqa: F811
     return wf.build_workflow_planning_context(
         deepcopy(settings), user_id=OWNER, user_info=deepcopy(USER_INFO), conversation=deepcopy(PRIVATE),
         time_zone="UTC", now=NOW, documents=_documents(wf), readers=_readers([]), user_urls=user_urls,
+        url_access_allowed=url_access_allowed,
     )
 
 
@@ -111,10 +111,13 @@ def test_the_planner_is_told_the_default_model_can_search_the_web(wf, web_kinds)
 
 
 def test_reading_linked_pages_follows_url_access(wf, web_kinds):  # noqa: F811
-    off = _planning(wf, {**WEB_SETTINGS, "enable_url_access": False})
-    assert off["model_capabilities"]["action_kinds"] == ["web_search"]
-    role_needed = _planning(wf, {**WEB_SETTINGS, "require_member_of_url_access_user": True})
-    assert role_needed["model_capabilities"]["action_kinds"] == ["web_search"], "This user has no URL Access role."
+    denied = _planning(wf, url_access_allowed=False)
+    assert denied["model_capabilities"]["action_kinds"] == ["web_search"]
+    unstated = wf.build_workflow_planning_context(
+        deepcopy(WEB_SETTINGS), user_id=OWNER, user_info=deepcopy(USER_INFO), conversation=deepcopy(PRIVATE),
+        time_zone="UTC", now=NOW, documents=_documents(wf), readers=_readers([]),
+    )
+    assert unstated["model_capabilities"]["action_kinds"] == ["web_search"], "URL Access fails closed."
 
 
 def test_without_web_search_the_planning_context_is_unchanged(wf, web_kinds):  # noqa: F811

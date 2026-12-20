@@ -45,9 +45,12 @@ Three things went wrong:
 ### A. Tasks that read the web
 
 - `functions_orchestration_registry.py`: `WORKFLOW_TASK_ACTION_KINDS` gains `web_search` and
-  `url_fetch` (`WORKFLOW_WEB_TASK_KINDS`). `workflow_task_web_kinds(settings, user_roles)` gives
+  `url_fetch` (`WORKFLOW_WEB_TASK_KINDS`). `workflow_task_web_kinds(settings, url_access_allowed)` gives
   the kinds this user's workflows may use: the capability must be one orchestration may use, and
-  `url_fetch` also needs URL Access for the user. It fails closed.
+  `url_fetch` also needs URL Access for the user. The chat route decides URL Access from the
+  request's roles (`is_url_access_enabled_for_user`) and passes it down through
+  `build_workflow_planning_context(..., url_access_allowed=...)`, so the registry does not import
+  the source review service. It fails closed.
 - `functions_orchestration_workflow_context.py`: the planning context's
   `model_capabilities.action_kinds`, projected to the planner as `default_model.action_kinds`,
   include those kinds. The links the user gave this turn are kept server-only as `user_urls`

@@ -2526,13 +2526,15 @@ def resolve_available_capability_ids(
     ]
 
 
-def workflow_task_web_kinds(settings, user_roles):
+def workflow_task_web_kinds(settings, url_access_allowed=False):
     """The web kinds a saved workflow task on the default model may use for this user, in order.
 
     A task that names one runs through the chat runtime with that capability required, so the
     deployment's own checks decide: the capability's settings and the administrator's capability
-    list, and for reading linked pages the URL Access role. Whether a task names any page to read
-    is the task's own fact, checked against its instructions when it is proposed. Fails closed.
+    list, and for reading linked pages ``url_access_allowed``, the caller's URL Access decision
+    for this user (``is_url_access_enabled_for_user``, read where the request's roles are; this
+    module stays below the source review service). Whether a task names any page to read is the
+    task's own fact, checked against its instructions when it is proposed. Fails closed.
     """
     settings = settings if isinstance(settings, dict) else {}
     if settings.get('enable_chat_orchestration') is not True:
@@ -2542,11 +2544,8 @@ def workflow_task_web_kinds(settings, user_roles):
             settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
             candidate_ids=WORKFLOW_WEB_TASK_KINDS, include_runtime_bindings=False,
         ))
-        if CAPABILITY_URL_FETCH in available:
-            from functions_source_review import is_url_access_enabled_for_user
-
-            if not is_url_access_enabled_for_user(settings, user_roles=user_roles):
-                available.discard(CAPABILITY_URL_FETCH)
+        if url_access_allowed is not True:
+            available.discard(CAPABILITY_URL_FETCH)
     except Exception as exc:
         log_event(
             '[ORCHESTRATION_REGISTRY] Could not check the web kinds a workflow task may use.',

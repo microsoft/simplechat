@@ -595,7 +595,7 @@ def _agent_profile(agent, runtime_pool, governed_keys):
     }
 
 
-def _model_capabilities(user_id, readers, settings=None, user_roles=None):
+def _model_capabilities(user_id, readers, settings=None, url_access_allowed=False):
     """What a task that runs on the default model can use: the organization's Microsoft 365 and the web.
 
     Each source an administrator turned on in Enterprise Connections serves a model task
@@ -605,7 +605,7 @@ def _model_capabilities(user_id, readers, settings=None, user_roles=None):
     capability required. Returns None when there is none, so the planning context is then
     exactly what it was before.
     """
-    web_kinds = workflow_task_web_kinds(settings, user_roles)
+    web_kinds = workflow_task_web_kinds(settings, url_access_allowed=url_access_allowed)
     m365 = _m365_model_capabilities(user_id, readers)
     if not web_kinds:
         return m365
@@ -971,7 +971,7 @@ def _log_context(message, level, **fields):
 
 def build_workflow_planning_context(settings, *, user_id, user_info, conversation, time_zone=None, now=None,
                                     documents=(), readers=None, request_text=None, scope_seeds=None,
-                                    user_urls=None):
+                                    user_urls=None, url_access_allowed=False):
     """Build the server-only context the planner needs to propose or start a workflow this turn.
 
     Returns ``{'conversation_private', 'quota_reached'}`` and nothing else when neither workflow
@@ -1016,7 +1016,9 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
 
     ``user_urls`` are the links the user gave this turn (``conversation_user_urls``). When proposals
     are ready they are kept server-only as ``user_urls``: a proposed task that reads linked pages
-    may name only these.
+    may name only these. ``url_access_allowed`` is the caller's URL Access decision for this user
+    (``is_url_access_enabled_for_user`` with the request's roles); without it a proposed task may
+    not read linked pages.
 
     ``readers`` replaces the storage reads, for tests.
     """
@@ -1033,6 +1035,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     context = _planning_context(
         settings, user_id=user_id, user_info=user_info, conversation=conversation, time_zone=time_zone,
         now=now, documents=documents, readers=readers, request_text=request_text,
+        url_access_allowed=url_access_allowed,
     )
     if workflow_planning_ready(context) and user_urls:
         # Server-only (from 1.0.307): the links the user gave this turn. A proposed task that
@@ -1049,7 +1052,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
 
 
 def _planning_context(settings, *, user_id, user_info, conversation, time_zone, now, documents, readers,
-                      request_text):
+                      request_text, url_access_allowed=False):
     """The proposal, run and results planning context: exactly what it was before hand-offs existed."""
     private = conversation_is_private(conversation, user_id)
     context = {'conversation_private': private, 'quota_reached': None}
@@ -1067,6 +1070,7 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
         context = _proposal_planning_context(
             settings, context, user_id=user_id, user_info=user_info, time_zone=time_zone, now=now,
             documents=documents, readers=readers, rank_for_runs=names_workflows, request_text=request_text,
+            url_access_allowed=url_access_allowed,
         )
         if not names_workflows:
             return context
@@ -1178,7 +1182,7 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
 
 
 def _proposal_planning_context(settings, context, *, user_id, user_info, time_zone, now, documents, readers,
-                               rank_for_runs, request_text):
+                               rank_for_runs, request_text, url_access_allowed=False):
     """The proposal planning context: exactly what it was before workflow runs existed.
 
     ``rank_for_runs`` orders the workflows catalog for starting a workflow, and is only set when
@@ -1207,7 +1211,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'quota_limit': quota_limit,
         }
         default_model_valid = bool(readers['default_model'](settings))
-        model_capabilities = _model_capabilities(user_id, readers, settings, user_info.get('roles'))
+        model_capabilities = _model_capabilities(user_id, readers, settings, url_access_allowed)
         groups = {
             'agents': _agent_entries(user_id, settings, readers, taken, request_text=request_text),
             'sources': _source_entries(

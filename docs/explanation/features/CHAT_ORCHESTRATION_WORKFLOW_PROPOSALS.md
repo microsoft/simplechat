@@ -400,7 +400,9 @@ as a typed kind in `task_actions`:
 | `url_fetch` | Reads the pages its instructions link to. | URL Access is on for this user and orchestration may use it. |
 
 The planning context lists the kinds this user's workflows may use in
-`default_model.action_kinds` (`workflow_task_web_kinds`); nothing is listed when
+`default_model.action_kinds` (`workflow_task_web_kinds`). Whether this user has
+URL Access is decided by the chat route from the request's roles and passed in
+as `url_access_allowed`; without it `url_fetch` is not listed. Nothing is listed when
 neither is offered, and the planner's view is then unchanged. The server, not
 the planner, writes the task's `web_access` from `task_actions`, only for a task
 on the default model. A task on an agent uses its agent's own actions. The

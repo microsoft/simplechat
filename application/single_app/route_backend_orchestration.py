@@ -339,6 +339,7 @@ from functions_settings import (
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_model_routing import answer_selection, validate_auto_bindings
 from functions_prompt_metadata import build_prompt_selection_metadata
+from functions_source_review import is_url_access_enabled_for_user
 from functions_workflow_definitions import WorkflowPublicValidationError
 from swagger_wrapper import get_auth_security, swagger_route
 
@@ -5620,8 +5621,12 @@ def register_route_backend_orchestration(bp):
                         ),
                         # Ranks a workflow the request names first when a plan may start one.
                         request_text=f'{message}\n{effective_request}',
-                        # The links a proposed task that reads linked pages may name (from 1.0.307).
+                        # The links a proposed task that reads linked pages may name, and whether
+                        # this user may read linked pages at all (from 1.0.307).
                         user_urls=allowed_user_urls,
+                        url_access_allowed=is_url_access_enabled_for_user(
+                            settings, user_roles=identity.get('user_roles') or [],
+                        ),
                         # The workspaces a hand-off's workspace query may search, each rechecked
                         # on the server; only read when hand-offs are open to the user.
                         scope_seeds={
