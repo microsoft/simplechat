@@ -121,6 +121,13 @@ a fixed status note instead of result text.
 The action and task limits apply to personal and group runs alike, so they stay
 in effect whichever capability is enabled.
 
+A chat reply runs once, when it is asked. When a user asks chat for work that
+runs later, repeats or sends alerts, the reply says what it can do now and where
+such work is set up: **Workspace > Workflows** when **Enable Personal Workflows**
+is on and the user holds the required role, and a proposal from chat when
+**Orchestrate** is available to them. With neither, the reply says that
+scheduled work isn't available to them and why.
+
 ### Workflow schedules {#workflow-schedules}
 
 Version **0.261.193** adds calendar schedules. Besides repeating at a fixed

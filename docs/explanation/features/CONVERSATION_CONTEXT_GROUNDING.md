@@ -46,6 +46,8 @@ The snapshot retains the existing non-credential user-message metadata, includin
 - Search, Analyze, Compare, Web Search, URL Access, and Deep Research state
 - Capability usage and safe token-count telemetry
 - Application name and version
+- `scheduled_work` (1.0.306): that this reply runs once, now, and cannot run later, repeat or send alerts; whether this user can make saved workflows (made on **Workspace > Workflows**, run on a schedule or on demand, able to send alerts); and whether a workflow can be proposed from chat, which needs **Orchestrate**. An unavailable entry carries a closed reason: `workflow_proposals_disabled`, `workflow_role_required`, `orchestration_unavailable` or a workflow planning gate reason. It is built from the same gates the workflow pages and proposals use (`functions_scheduled_work_facts.py`) and is kept whole when the metadata is cut to fit.
+- `owed_file` (1.0.306), only when the reply owes a file: the format and the action results of this turn and earlier turns that the agent can name as the file's rows. See the generated file export framework.
 
 ### Excluded metadata
 
