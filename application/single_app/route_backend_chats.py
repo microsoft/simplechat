@@ -474,6 +474,8 @@ from functions_generated_file_exports import (
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
+    describe_nameable_results,
+    earlier_turn_action_results,
     find_named_action_result,
     get_analysis_export_rows,
     get_assistant_presentation_content,
@@ -998,6 +1000,7 @@ def _prepare_conversation_context_for_invocation(
     selected_agent=None,
     history_debug_info=None,
     context_limits=None,
+    owed_file=None,
 ):
     # Current-turn tool citations were read in this request; earlier history is
     # conversation content and is not rechecked against its sources.
@@ -1017,6 +1020,7 @@ def _prepare_conversation_context_for_invocation(
         model_provider=model_provider,
         model_endpoint_id=model_endpoint_id,
         scheduled_work=_current_scheduled_work_facts(),
+        owed_file=owed_file,
         **agent_fields,
     )
     context_json = serialize_conversation_context_snapshot(context_snapshot)
@@ -3835,7 +3839,7 @@ def _current_turn_outputs(turn_outputs, user_id):
 
 
 def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations,
-                                 turn_outputs=None):
+                                 turn_outputs=None, earlier_turn_results=None):
     """Finish an agent reply written after the person answered the agent's form.
 
     The first part of the turn ran through the streaming chat route, which tells an agent that
@@ -3850,10 +3854,14 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     own: in run 23 (NASA-02 turn 3) a CSV export queued before the question finished, and the
     reply after the answer said no CSV was made.
 
+    ``earlier_turn_results`` are the earlier turns' action results the first part of the turn
+    kept with the question (from 1.0.306); a file may be built from one the agent named.
+
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
     ``agent_reply_outcome``) and nothing else; the caller saves the message.
     """
     user_message = str(user_message or '')
+    file_function_results = [*(agent_citations or []), *(earlier_turn_results or [])]
     reply = str(reply or '')
     owed_format = (
         _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
@@ -3870,7 +3878,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             user_question=user_message,
             assistant_content=reply,
             conversation_id=conversation_id,
-            function_results=agent_citations,
+            function_results=file_function_results,
             existing_outputs=analysis_artifacts + tabular_outputs,
         )
         if generated:
@@ -3883,7 +3891,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
                 assistant_content=reply,
                 conversation_id=conversation_id,
                 existing_outputs=analysis_artifacts + tabular_outputs,
-                function_results=agent_citations,
+                function_results=file_function_results,
                 user_id=user_id,
             )
         except XsdGeneratedOutputValidationError:
@@ -16847,6 +16855,7 @@ def register_route_backend_chats(bp):
                 # Prepare conversation history
                 conversation_history_for_api = []
                 history_debug_info = {}
+                earlier_turn_results = []
                 final_api_source_refs = []
 
                 try:
@@ -16878,6 +16887,9 @@ def register_route_backend_chats(bp):
                     summary_of_older = history_segments['summary_of_older']
                     chat_tabular_files = history_segments['chat_tabular_files']
                     history_debug_info = history_segments.get('debug_info', {})
+                    earlier_turn_results = earlier_turn_action_results(
+                        history_segments.get('earlier_action_results')
+                    )
 
                     if summary_of_older:
                         conversation_history_for_api.append({
@@ -17271,6 +17283,16 @@ def register_route_backend_chats(bp):
                     model_endpoint_id=gpt_endpoint_id,
                     selected_agent=selected_agent,
                     history_debug_info=history_debug_info,
+                    # What the agent may name for the file this reply owes (from 1.0.306).
+                    owed_file=(
+                        {
+                            'format': requested_streamed_file_format,
+                            'nameable_results': describe_nameable_results(
+                                [*agent_citations_list, *earlier_turn_results]
+                            ),
+                        }
+                        if selected_agent and requested_streamed_file_format else None
+                    ),
                     context_limits=lambda: _resolve_chat_context_limits(
                         settings, gpt_model, gpt_provider, gpt_response_length, chat_context_limits,
                     ),
@@ -17540,6 +17562,9 @@ def register_route_backend_chats(bp):
                                 len(web_search_citations_list or []) if web_search_enabled else None
                             ),
                             owed_file_format=requested_streamed_file_format or None,
+                            # The earlier turns' action results the agent may name for that file
+                            # (from 1.0.306; run 26, NASA-02 turn 3).
+                            earlier_turn_results=earlier_turn_results,
                             knowledge_result_count=len(search_results or []),
                             # The turn's request, for the agent's own document search when the
                             # chat's search gave it no documents, and what the turn gathered
@@ -18308,7 +18333,8 @@ def register_route_backend_chats(bp):
                             user_question=user_message,
                             assistant_content=accumulated_content,
                             conversation_id=conversation_id,
-                            function_results=agent_citations_list,
+                            # This turn's calls and the earlier turns' the agent may have named.
+                            function_results=[*agent_citations_list, *earlier_turn_results],
                             existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                             cancel_requested=stream_cancel_requested,
                             request_correlation_id=mixed_source_request_correlation_id,
@@ -18323,7 +18349,7 @@ def register_route_backend_chats(bp):
                             assistant_content=accumulated_content,
                             conversation_id=conversation_id,
                             existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                            function_results=agent_citations_list,
+                            function_results=[*agent_citations_list, *earlier_turn_results],
                             xsd_generation_contract=xsd_generation_contract,
                             user_id=user_id,
                         )
@@ -21401,6 +21427,8 @@ def build_conversation_history_segments(
     all_messages = checked_history_messages(all_messages, for_model=True)
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
+    # Each earlier reply's action results in the history window, hydrated (from 1.0.306).
+    earlier_action_results = []
     summary_of_older = ""
     summary_usage = None
     chat_tabular_files = set()
@@ -21556,6 +21584,8 @@ def build_conversation_history_segments(
             content = resolve_block_sources_in_content(message, content)
 
         if role in allowed_roles_in_history:
+            if role == 'assistant':
+                earlier_action_results.append(list(message.get('agent_citations') or []))
             if role == 'assistant' and include_assistant_citation_context:
                 content = build_assistant_history_content_with_citations(message, content)
             conversation_history_messages.append({"role": role, "content": content})
@@ -21726,6 +21756,9 @@ def build_conversation_history_segments(
         'summary_usage': summary_usage,
         'history_messages': conversation_history_messages,
         'chat_tabular_files': chat_tabular_files,
+        # The earlier replies' saved action results, the most recent reply first, for a file
+        # the agent may build from an earlier turn's result (earlier_turn_action_results).
+        'earlier_action_results': list(reversed(earlier_action_results)),
         'debug_info': debug_info,
     }
 

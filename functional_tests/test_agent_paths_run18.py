@@ -2,7 +2,7 @@
 # test_agent_paths_run18.py
 """
 Functional test for the run 18 agent-path fixes.
-Version: 1.0.160
+Version: 1.0.306
 Implemented in: 1.0.90
 The knowledge_not_consulted finding replaced by the agent's own document search: 1.0.160
 
@@ -400,7 +400,7 @@ def test_an_agent_names_its_action_result_as_the_file_rows(input_runtime, monkey
         asyncio.run(env.invoke())
     assert "GeneratedFile" in env.kernel.plugins
     assert '"error_code": "function_not_called", "selected": false' in env.runtime.requests[1]
-    assert ('"nameable_results": [{"function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin", '
+    assert ('"nameable_results": [{"turn": 0, "function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin", '
             '"call_count": 1, "row_count": 5, "columns": ["Requirement", "Status"], "calls_differ_by": []}]'
             ) in env.runtime.requests[1]
     assert ('{"selected": true, "row_count": 5, "columns": ["Requirement", "Status"], "column_count": 2, '

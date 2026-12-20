@@ -21,6 +21,12 @@ the plugin name of its own tool list, and was told the function was not called, 
 call's record carried the plugin's class label only. Each named result now matches by either
 name, may keep arguments of its calls as columns, and may keep only the rows that meet one
 typed condition. What was kept, left out and dropped as a repeat is stated in the result.
+
+From 1.0.306 a named result may be one of an earlier turn's, by how many turns back it is. In
+run 26 (NASA-02 turn 3) the battery exceptions were rows of the first turn's calls, and the third
+turn could name only its own; its one row result was a contact-register row, which became the
+file. The earlier turns' calls come from the conversation's saved replies, read by the chat route
+and kept with the invocation (and with a form's continuation); the file step reads the same calls.
 """
 
 import json
@@ -99,6 +105,13 @@ class NamedResult(_NamedInput):
     rows_where: Optional[RowsWhere] = Field(
         default=None, description="Keep only the rows that meet this condition. Leave out to keep every row.",
     )
+    turn: Optional[int] = Field(
+        default=None,
+        description=(
+            "Leave out, or 0, for a result of this turn. For a result of an earlier turn of this conversation, "
+            "how many turns back it is (1 is the turn before this one), as the nameable results list it."
+        ),
+    )
 
 
 def _selection_record(**facts):
@@ -119,13 +132,18 @@ def turn_action_results():
     the chat's own results were read by the file step but not here, and a question the agent
     asked dropped them: in run 21 (NASA-02 turn 3) a form's continuation held none of the rows
     the chat had filtered for the turn.
+
+    From 1.0.306 the earlier turns' action results follow, each marked with its turn
+    (``earlier_turn_action_results``), as the chat route kept them on the invocation.
     """
     frame = current_agent_execution()
     descriptor = _continuation.get()
-    retained = list(descriptor.get("retained_agent_citations") or []) if isinstance(descriptor, dict) else []
+    descriptor = descriptor if isinstance(descriptor, dict) else {}
+    retained = list(descriptor.get("retained_agent_citations") or [])
+    earlier = list(descriptor.get("earlier_turn_results") or [])
     capture = user_input_services().capture_citations
     captured = list(capture(frame)) if frame is not None and capture is not None else []
-    return [*retained, *captured]
+    return [*retained, *captured, *earlier]
 
 
 class GeneratedFilePlugin:
@@ -135,9 +153,11 @@ class GeneratedFilePlugin:
     @kernel_function(
         name=NAMED_ACTION_RESULT_FUNCTION_NAME,
         description=(
-            "Name this turn's action results as the rows of the file this reply owes. Give one or more "
+            "Name action results as the rows of the file this reply owes. Give one or more "
             "results in one call: functions called this turn, by you or by the tabular analysis run for this "
-            "turn. Their rows become the file's rows, in place of any table in your reply. A function's "
+            "turn, or called in an earlier turn of this conversation (give its turn). The conversation context "
+            "lists what can be named under owed_file. Their rows become the file's rows, in place of any table "
+            "in your reply. A function's "
             "repeated calls are merged, and a row an earlier call already gave is dropped. With several "
             "results, each row says which result it came from and the columns are the union. A later call "
             "replaces an earlier selection. The result states the rows kept, left out and dropped and the "
@@ -157,6 +177,7 @@ class GeneratedFilePlugin:
             "[GENERATED_FILE] An agent named action results as its file's rows.",
             extra=_selection_record(
                 selected=True, result_count=len(named), row_count=resolved["row_count"],
+                earlier_turn_result_count=sum(1 for item in named if item.get("turn")),
                 call_count=sum(item["call_count"] for item in named), column_count=resolved["column_count"],
                 argument_column_count=sum(len(item.get("argument_columns") or []) for item in named),
                 condition_count=sum("rows_where" in item for item in named),
