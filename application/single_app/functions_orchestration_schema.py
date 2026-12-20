@@ -2889,6 +2889,42 @@ def _step_ancestors(step, steps_by_id):
     return list(found.values())
 
 
+def workflow_input_document_ids(plan, workflow_planning=None):
+    """The documents the plan's enabled steps give a workflow to read when it runs.
+
+    A ``workflow_propose`` step names them as document handles in its blueprint tasks' ``inputs``;
+    a ``workflow_run`` step starts a saved workflow whose stored record lists the documents it
+    reads. Both resolve through the server-side handle records only, never through anything the
+    plan wrote, so a handle the request did not offer names nothing. Selected-source coverage
+    counts these as accounted for, not as read (from 1.0.306; run 26, WF-05, WF-06, WF-10).
+    """
+    if not isinstance(workflow_planning, dict):
+        return []
+    handles = workflow_planning.get('handles')
+    handles = handles if isinstance(handles, dict) else {}
+    documents = handles.get('documents') if isinstance(handles.get('documents'), dict) else {}
+    workflows = handles.get('workflows') if isinstance(handles.get('workflows'), dict) else {}
+    found = []
+    for step in (plan or {}).get('steps') or ():
+        if not isinstance(step, dict) or not step.get('enabled', True):
+            continue
+        arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+        capability = step.get('capability_id')
+        if capability == CAPABILITY_WORKFLOW_PROPOSE:
+            blueprint = arguments.get('blueprint') if isinstance(arguments.get('blueprint'), dict) else {}
+            for task in blueprint.get('tasks') or ():
+                for handle in (task.get('inputs') or ()) if isinstance(task, dict) else ():
+                    record = documents.get(handle) if isinstance(handle, str) else None
+                    if isinstance(record, dict):
+                        found.extend(_string_list(record.get('document_id')))
+        elif capability == CAPABILITY_WORKFLOW_RUN:
+            handle = arguments.get('workflow')
+            if workflow_run_catalog_entry(workflow_planning, handle) is None:
+                continue
+            found.extend(_string_list((workflows.get(handle) or {}).get('document_ids')))
+    return list(dict.fromkeys(found))
+
+
 def named_workflow_unread_sources(plan, seeds=None, workflow_planning=None, result_documents=None):
     """Selected sources a saved workflow the answer names reads, that the answer is not given.
 
@@ -3032,32 +3068,38 @@ def validate_plan_requirements(
     # not used (from 1.0.231).
     selected_documents = set(_string_list(seeds.get('document_ids'))) - set(unchosen_source_ids(accepted_choices))
     used_documents = set(effective_plan_document_ids(plan, seeds, result_documents))
+    # A selected source a step gives a workflow to read when it runs is accounted for: the
+    # planner is not told it is unread and the person is not told it was left out (from 1.0.306).
+    workflow_inputs = workflow_input_document_ids(plan, workflow_planning)
+    unaccounted = selected_documents - used_documents - set(workflow_inputs)
     messages = [
         f"The plan does not use the selected {get_capability(value)['label']} operation."
         if get_capability(value) else 'A selected operation is not available.'
         for value in sorted(missing)
     ]
-    if selected_documents - used_documents:
+    if unaccounted:
         messages.append('The plan does not use all selected documents.')
     stands = unused_sources_stand is True and not missing
+    # Recorded for every plan that is accepted, so a plan that hands its sources to a workflow
+    # still says the answer did not read them (the earlier-turn facts count what was read).
     coverage = source_coverage(
         _string_list(seeds.get('document_ids')), used_documents, coverage_names,
-        continued=scope_continued(seeds),
-    ) if coverage_names is not None and (allow_changes or stands) else None
+        continued=scope_continued(seeds), workflow_input_ids=workflow_inputs,
+    ) if coverage_names is not None and (allow_changes or stands or not messages) else None
     if coverage:
         plan['source_coverage'] = coverage
     if stands:
         # Only the review note that names the sources is added.
-        messages = [source_coverage_review(coverage)] if coverage else []
+        messages = [message for message in [source_coverage_review(coverage) if coverage else ''] if message]
     if messages and not allow_changes and not stands:
         raise PlanValidationError(
             ' '.join(messages), code='selected_requirements_missing',
             feedback={
-                'unused_selected_document_ids': sorted(selected_documents - used_documents),
+                'unused_selected_document_ids': sorted(unaccounted),
                 'unused_selected_capabilities': sorted(missing),
             },
             rule=(
-                'selected_documents_and_capabilities_missing' if missing and selected_documents - used_documents
+                'selected_documents_and_capabilities_missing' if missing and unaccounted
                 else 'selected_capabilities_missing' if missing else 'selected_documents_missing'
             ),
         )

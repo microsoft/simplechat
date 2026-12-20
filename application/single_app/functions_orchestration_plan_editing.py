@@ -536,6 +536,9 @@ def validate_edited_plan(
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
         result_documents=result_documents, result_producers=result_producers,
+        # Only for the documents a proposal or a started workflow will read, which an edited
+        # plan states as accounted for the same way (from 1.0.306).
+        workflow_planning=workflow_planning,
         # No planner is asked here: a saved plan that stood without these stands again.
         standing_rules=STANDING_RULES,
     )

@@ -2211,8 +2211,11 @@ def _outcome_sources(run):
     plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
     coverage = plan.get('source_coverage') if isinstance(plan.get('source_coverage'), dict) else None
     if coverage and type(coverage.get('selected_count')) is int:
-        unused = [row for row in coverage.get('unused') or () if isinstance(row, dict)]
-        return {'selected': coverage['selected_count'], 'read': max(0, coverage['selected_count'] - len(unused))}
+        # A source given to a workflow to read later was not read by that turn (from 1.0.306).
+        not_read = [
+            row for key in ('unused', 'workflow_inputs') for row in coverage.get(key) or () if isinstance(row, dict)
+        ]
+        return {'selected': coverage['selected_count'], 'read': max(0, coverage['selected_count'] - len(not_read))}
     seeds = run.get('seeds') if isinstance(run.get('seeds'), dict) else {}
     selected = len(_string_list(seeds.get('document_ids')))
     # A plan with no coverage record read every selected source.

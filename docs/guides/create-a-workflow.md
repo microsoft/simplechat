@@ -207,6 +207,11 @@ adds a document it found by searching, even one that helped answer your question
 To have the workflow read other documents, choose **Edit** and add them to the
 task.
 
+From **1.0.306**, a selected document that a proposed task reads counts as used.
+The card lists it under that task, and the answer doesn't list it among the
+selected sources it did not use. Selected documents that no task reads are
+still listed after the answer.
+
 Then choose one of these:
 
 - **Create & start** creates the workflow and turns it on.
