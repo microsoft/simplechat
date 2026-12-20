@@ -276,8 +276,8 @@ class OrchestrationModel:
 
 def _resolve_legacy_binding(settings, *, deployment='', reasoning_effort='', source='legacy',
                             answer_selection=None):
-    # Keep the legacy client seam lazy to avoid an import cycle with the planner.
-    from functions_orchestration_planner import resolve_planner_client
+    # Loaded only when a legacy binding is resolved.
+    from functions_orchestration_planner_client import resolve_planner_client
 
     settings = deepcopy(settings)
     apim = bool(settings.get('enable_gpt_apim', False))
