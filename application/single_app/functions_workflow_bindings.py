@@ -8,10 +8,16 @@ from collections.abc import Mapping
 from functions_workflow_definition_contract import WorkflowInputError
 from functions_workflow_definitions import normalize_workflow_references, workflow_output_kind_matches
 from functions_analysis_access import build_analysis_access
+from functions_mixed_source_orchestration import SOURCE_KIND_TABULAR, classify_source_kind
 from functions_workflow_conversation_references import (
     load_workflow_conversation_reference,
     resolve_workflow_conversation_inputs,
 )
+
+
+# A spreadsheet's indexed text is its schema summary: its columns and first rows, never every row
+# (from 1.0.306). A task gets that text as a preview, typed so, and the file itself to analyze.
+SPREADSHEET_PREVIEW_CONTENT = "spreadsheet_preview"
 
 
 def attach_workflow_reference_sources(result, sources):
@@ -84,12 +90,18 @@ def authorize_workflow_reference(workflow, reference, *, actor_user_id=None, res
 
 def load_workflow_reference(workflow, reference, *, actor_user_id=None, snapshot=None,
                             resolve_document=None, load_chunks=None):
-    """Return full indexed reference text, rechecking access and source identity."""
+    """Return full indexed reference text, rechecking access and source identity.
+
+    ``source_kind`` says what the text is. For a spreadsheet (``tabular``) the index holds only its
+    schema summary, so the text is a preview and the task reads the file through tabular analysis.
+    """
     context = authorize_workflow_reference(
         workflow, reference, actor_user_id=actor_user_id, resolve_document=resolve_document,
     )
     normalized, arguments = _reference_arguments(workflow, reference, actor_user_id)
     document = context["document"]
+    file_name = str(document.get("file_name") or document.get("title") or "")
+    source_kind = classify_source_kind(file_name, document_item=document)
     source_version = document.get("_etag") or document.get("source_version") or document.get("version")
     if snapshot is not None and source_version:
         prior = snapshot.get("source", {})
@@ -99,7 +111,8 @@ def load_workflow_reference(workflow, reference, *, actor_user_id=None, snapshot
             prior.get("scope_type") == normalized["scope_type"],
             prior.get("scope_id") == normalized["scope_id"],
         )):
-            return snapshot
+            # A snapshot saved before 1.0.306 has no kind; the authorized document says it.
+            return {**snapshot, "source_kind": source_kind, "file_name": file_name}
     reader = load_chunks if load_chunks is not None else _source_helpers()[1]
     payload = reader(**arguments)
     chunks = payload.get("chunks") or []
@@ -130,7 +143,28 @@ def load_workflow_reference(workflow, reference, *, actor_user_id=None, snapshot
     }
     if snapshot is not None and snapshot.get("source") != source:
         raise WorkflowInputError("A shared reference changed during this run. Start a new run to use the updated source.")
-    return {"reference_id": normalized["id"], "name": normalized["name"], "source": source, "text": text}
+    return {
+        "reference_id": normalized["id"], "name": normalized["name"], "source": source, "text": text,
+        "source_kind": source_kind, "file_name": file_name,
+    }
+
+
+# Fields of a reference snapshot that describe the document to the server, not to the task prompt.
+_SNAPSHOT_SERVER_FIELDS = frozenset({"source_kind", "file_name"})
+
+
+def _reference_prompt_entry(snapshot):
+    """One shared reference as the task prompt shows it.
+
+    A spreadsheet's text goes under ``preview`` with ``content`` naming it a preview, so it is never
+    read as the whole file. Other references keep the shape they had before 1.0.306.
+    """
+    entry = {key: value for key, value in snapshot.items() if key not in _SNAPSHOT_SERVER_FIELDS}
+    if snapshot.get("source_kind") != SOURCE_KIND_TABULAR:
+        return entry
+    entry["preview"] = entry.pop("text")
+    entry["content"] = SPREADSHEET_PREVIEW_CONTENT
+    return entry
 
 
 def resolve_workflow_task_inputs(workflow, task, completed_results, *, previous_task_id=None,
@@ -202,7 +236,11 @@ def resolve_workflow_task_inputs(workflow, task, completed_results, *, previous_
     conversation_data = conversation_resolved["references"]
     reference_payload = {}
     if reference_data:
-        reference_payload["shared_references"] = reference_data
+        reference_payload["shared_references"] = [_reference_prompt_entry(item) for item in reference_data]
+    tabular_documents = [
+        {**item["source"], "file_name": item.get("file_name") or ""}
+        for item in reference_data if item.get("source_kind") == SOURCE_KIND_TABULAR
+    ]
     if conversation_data:
         reference_payload["conversation_references"] = [
             {
@@ -221,6 +259,9 @@ def resolve_workflow_task_inputs(workflow, task, completed_results, *, previous_
         "consumed_inputs": consumed_inputs,
         "reference_sources": [dict(reference["source"]) for reference in reference_data],
     }
+    if tabular_documents:
+        # The spreadsheets this task reads in full: their source identities, already authorized.
+        result["tabular_reference_documents"] = tabular_documents
     if conversation_data or workflow.get("conversation_reference_inputs") or "conversation_reference_ids" in (task or {}):
         result["conversation_references"] = conversation_data
         result["conversation_reference_sources"] = conversation_resolved["sources"]

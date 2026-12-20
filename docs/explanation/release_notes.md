@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Workflow Tasks Read Spreadsheet References in Full**
+    *   A workflow task with a CSV or Excel shared reference saw only the file's columns and first three rows, which is all the search index holds for a spreadsheet, and ran on the model alone with no tool to read the rest. A monthly shelter check proposed from chat calculated one shelter of four and made no CSV.
+    *   Such a task now runs through chat execution with the spreadsheets as its selected documents and spreadsheet analysis (`tabular_analyze`) required, as chat reads them. The columns and first rows stay in its prompt, typed as a preview.
+    *   A task that can't run that way (chat execution turned off for it, or spreadsheet analysis unavailable) fails with `workflow_spreadsheet_reference_unreadable` instead of answering from the preview. Saved workflows get this on their next run; tasks without a spreadsheet reference are unchanged.
+    *   (Ref: `functions_workflow_bindings.py`, `functions_workflow_runner.py`, `functions_workflow_configuration.py`, `functions_workflow_chat_execution.py`, `test_workflow_spreadsheet_reference_inputs.py`, `WORKFLOW_SPREADSHEET_REFERENCE_INPUT_FIX.md`)
+
 ### **(v1.0.305)**
 
 #### Bug Fixes

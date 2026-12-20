@@ -62,6 +62,15 @@ Additional requested chat work consumes that completed outcome without
 repeating the document operation. Saved-analysis-only and runtime-choice
 restrictions remain intact.
 
+From **1.0.306**, a task with a spreadsheet shared reference always uses chat
+execution: its effective configuration becomes **Selected capabilities** with
+`tabular_analyze` added to any capabilities and visuals it already required,
+and `build_workflow_chat_seeds` adds the spreadsheets to the child's selected
+documents, each in its own authorized workspace and labelled with its file
+name. This applies to saved workflows on their next run, including workflows
+proposed from chat, which are saved without chat execution. A task whose chat
+execution is **Off** fails with `workflow_spreadsheet_reference_unreadable`.
+
 Waiting output releases the workflow worker. Polling does not count as another
 task attempt. Required incomplete output remains a visible failure, not a
 successful model-only result. Workflow cancellation uses the existing child
