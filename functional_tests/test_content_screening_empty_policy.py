@@ -197,7 +197,8 @@ def test_reprocessing_dispatch_keeps_old_enrollment_but_skips_empty_policy_for_u
     tree = ast.parse(source.read_text(encoding="utf-8"))
     function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                     and node.name == "process_document_reprocess_extraction_background")
-    ordinary = Mock(return_value="ordinary")
+    # The ordinary extraction worker returns None; the dispatcher returns None after calling it.
+    ordinary = Mock(return_value=None)
     screened = Mock(return_value="screened")
     namespace = {
         "get_document_metadata": lambda *args: copy.deepcopy(document),
@@ -210,7 +211,7 @@ def test_reprocessing_dispatch_keeps_old_enrollment_but_skips_empty_policy_for_u
     }
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), namespace)
     result = namespace[function.name]("document", "owner", "enhanced")
-    assert result == ("screened" if enrolled else "ordinary")
+    assert result == ("screened" if enrolled else None)
     assert ordinary.call_count == int(not enrolled) and screened.call_count == int(enrolled)
 
 

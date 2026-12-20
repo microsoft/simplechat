@@ -83,6 +83,13 @@ The moved functions are unchanged except where they reached a name that moved wi
 - Outside the moved code: the repository reads the fence names from `job_fence`, `functions_documents`
   drops the four names from `__all__`, and the screening route imports the job and review calls from the
   composer.
+- CodeQL reported the moved code's existing warnings at its new path, so they are fixed there. Five
+  assignments that were overwritten before anyone read them are now plain calls (`scan` in
+  `publish_scan` and `reconcile_scan_completion`, `document` in `_after_publication`, and `job` twice in
+  `run_scan_job`). The reprocess wrapper in `functions_document_intake` calls the extraction worker and
+  then returns `None`, instead of returning the result of a call that always returns `None`. A test also
+  drops one overwritten `rescan` assignment, and the empty-policy test's stand-in for the extraction
+  worker now returns `None`, as the real worker does. Each call still runs, so nothing else changes.
 
 The AST compare against the base branch finds 1,350 definitions identical, 43 moved unchanged, one with
 imports only, and the changed definitions listed above.

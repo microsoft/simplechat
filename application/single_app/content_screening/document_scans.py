@@ -467,7 +467,7 @@ def publish_scan(scan_id, actor_id, *, repository=None, storage=None, publisher=
             },
         )
         latest_scan = _read_scan(repository, scan_id)
-        scan = _save_scan(repository, latest_scan, publication={
+        _save_scan(repository, latest_scan, publication={
             "active_blob": marker["active_blob"],
             # Records the metadata released with this scan. Later metadata
             # edits apply directly and do not revoke the release.
@@ -773,7 +773,7 @@ def _after_publication(scan, actor_id, *, repository):
         and not scan.get("metadata_generated")
     ):
         scan = _save_scan(repository, scan, metadata_generated=True)
-        document = repository.update_document(subject, {
+        repository.update_document(subject, {
             SCREENING_FIELD: {**marker, "metadata_generated": True},
         }, etag=document["_etag"])
         from functions_documents import process_metadata_extraction_background
@@ -841,7 +841,7 @@ def reconcile_scan_completion(scan_id, *, repository=None):
         )
     if scan.get("state") not in AVAILABLE_STATES:
         return scan
-    scan = _after_publication(scan, scan["actor_id"], repository=repository)
+    _after_publication(scan, scan["actor_id"], repository=repository)
     current = _read_scan(repository, scan_id)
     return _save_scan(repository, current, postprocess_pending=bool(
         current.get("notification_error") or current.get("activity_error")
@@ -1300,7 +1300,7 @@ def run_scan_job(job_id, *, processor=None, repository=None, completion_only=Fal
     try:
         _assert_migration_open()
         if job.get("cancel_requested"):
-            job = _cancel_started_items(repository, job, owner)
+            _cancel_started_items(repository, job, owner)
         else:
             if can_scan:
                 _assert_authority(job, repository=repository)
@@ -1309,7 +1309,7 @@ def run_scan_job(job_id, *, processor=None, repository=None, completion_only=Fal
             if not job.get("reset_pending"):
                 if can_scan:
                     job = _enumerate(repository, job, owner)
-                job = _process_pending_items(repository, job, owner, processor, can_scan=can_scan)
+                _process_pending_items(repository, job, owner, processor, can_scan=can_scan)
     except Exception as exc:
         error_code = _error_code(exc)
         _log("job_slice_stopped", job_id=job_id, error_type=type(exc).__name__)

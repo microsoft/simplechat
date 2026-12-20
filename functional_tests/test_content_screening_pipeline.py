@@ -727,7 +727,7 @@ def test_second_remediation_does_not_compare_clean_derivative_to_raw_original(pi
     approve(pipeline, first["id"], flagged=True)
     old_document = pipeline.repository.read_document(subject)
     old_blob = old_document["blob_path"]
-    rescan = service.begin_scan(subject, "owner", repository=pipeline.repository)
+    service.begin_scan(subject, "owner", repository=pipeline.repository)
     rescan = document_scans.scan_existing_document(subject, "owner", repository=pipeline.repository, storage=pipeline.storage)
     assert rescan["state"] == "pending_review"
     units = [ContentUnit.from_dict(value) for value in pipeline.storage.read_json(rescan["units_ref"], subject)]

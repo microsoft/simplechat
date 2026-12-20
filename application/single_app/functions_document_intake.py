@@ -100,11 +100,12 @@ def process_document_reprocess_extraction_background(
             subject_from_document(document), user_id,
             normalize_document_intelligence_manual_extraction_mode(target_extraction_mode),
         )
-    return _process_document_reprocess_extraction_background_impl(
+    _process_document_reprocess_extraction_background_impl(
         document_id, user_id, target_extraction_mode,
         group_id=group_id, public_workspace_id=public_workspace_id,
         operation_guard=operation_guard, safe_errors=safe_errors,
     )
+    return None
 
 
 def queue_personal_workspace_upload_from_temp_file(
