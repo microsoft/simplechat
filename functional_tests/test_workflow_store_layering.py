@@ -2,7 +2,7 @@
 # test_workflow_store_layering.py
 """
 Functional test for the workflow stores that no longer import the modules above them.
-Version: 1.0.235
+Version: 1.0.404
 Implemented in: 1.0.235
 
 This test ensures that the definitions, the journal, the runtime store, the result store and the
@@ -71,7 +71,8 @@ def test_the_functions_passed_in_are_required():
 
 def test_the_lower_modules_have_no_allowed_link():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link[0] in LOWER_MODULES] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 @pytest.mark.parametrize("name", ["functions_workflow_execution_context", "functions_workflow_definition_contract"])

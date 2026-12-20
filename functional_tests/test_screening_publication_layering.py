@@ -2,7 +2,7 @@
 # test_screening_publication_layering.py
 """
 Functional test for import layering part C: screening publication receives the document helpers.
-Version: 1.0.305
+Version: 1.0.404
 Implemented in: 1.0.305
 
 This test ensures that content_screening.publication does not import functions_documents, that its
@@ -44,7 +44,8 @@ def _functions(tree):
 
 def test_the_removed_link_stays_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert REMOVED_LINK not in layers["allowed_links"]
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_publication_does_not_import_functions_documents():

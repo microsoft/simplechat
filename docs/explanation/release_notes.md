@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.404)**
+
+#### New Features
+
+*   **Import Layering Guard Locked**
+    *   The import layering guard no longer has an allow-list. Every module in the application imports only from its own band or a lower one, with no cycle, and any import that breaks this fails the pull request.
+    *   The band file takes no exemption list: an `allowed_links` or `star_targets_without_all` entry, or any key the guard does not know, fails the guard. The shrink check now covers only the declared loaders.
+    *   The contributor guide has a "Which band does my module go in" section, and `CLAUDE.md` states the rule.
+    *   (Ref: `functional_tests/test_import_layering.py`, `functional_tests/import_layers.json`, `scripts/check_import_layers_shrink.py`, `CONTRIBUTING.md`, `docs/contributing/testing.md`, `IMPORT_LAYERING_GUARD.md`)
+
 ### **(v1.0.310)**
 
 #### Bug Fixes

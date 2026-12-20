@@ -2,7 +2,7 @@
 # test_workflow_result_layering.py
 """
 Functional test for the workflow result readers that no longer import the modules above them.
-Version: 1.0.274
+Version: 1.0.404
 Implemented in: 1.0.274
 
 This test ensures that the definitions moved below the workflow result readers, the loop and Repeat
@@ -86,7 +86,8 @@ def test_a_moved_module_does_not_import_where_it_came_from(module):
 
 def test_these_modules_have_no_allowed_link():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link[0] in IMPORTERS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 if __name__ == "__main__":

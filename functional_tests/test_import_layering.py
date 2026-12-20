@@ -2,40 +2,37 @@
 #!/usr/bin/env python3
 """
 Functional test for the import layering guard of application/single_app.
-Version: 1.0.214
+Version: 1.0.404
 Implemented in: 1.0.214
 
 This test ensures that application modules import only from their own band or a
-lower one, and that their imports form no cycle. The bands, the band of every
-module, and the import links that break the rule today are in
-functional_tests/import_layers.json:
+lower one, and that their imports form no cycle. The bands and the band of every
+module are in functional_tests/import_layers.json:
 
 - every module under application/single_app has a band, and no band entry names a
   module that is gone;
-- every import that is not on the allow-list points to the same band or lower;
-- the imports that are not on the allow-list form no cycle;
-- every allow-listed link still exists and is still needed (it points upward or
-  closes a cycle), so a fixed link leaves the list in the same change;
+- every import points to the same band or lower;
+- the imports form no cycle;
 - an import_module call whose argument is not a literal string is made only by a
   module listed under "loaders", which says what that module loads. What a loader
   loads by computed name (plugins found by file name, format adapters chosen at
-  run time) is not in the graph, so the list of loaders may only shrink too;
-- a module that another module star-imports defines __all__, unless it is listed
-  under "star_targets_without_all".
+  run time) is not in the graph, so the list of loaders may only shrink;
+- a module that another module star-imports defines __all__;
+- import_layers.json holds only the keys in LAYERS_KEYS. There is no allow-list:
+  an import that points upward or closes a cycle is fixed in the same change, by
+  moving the code down, passing it in as an argument, or registering it once at
+  startup (docs/explanation/features/IMPORT_LAYERING_GUARD.md).
 
 An import inside a function counts like one at the top of the file, and so does
 importlib.import_module("literal"): a cycle hidden in a function is still a cycle.
 Imports under `if TYPE_CHECKING:` are skipped, since they never run. Imports of
 packages outside application/single_app are outside the graph.
 
-allowed_links, star_targets_without_all and loaders may only shrink
-(scripts/check_import_layers_shrink.py). The check is static (ast only); it never
-imports the application, so it runs offline in CI.
+loaders may only shrink (scripts/check_import_layers_shrink.py). The check is
+static (ast only); it never imports the application, so it runs offline in CI.
 
 Run `python functional_tests/test_import_layering.py --update` to give new modules
-their lowest possible band and to drop band entries, allow-list links and
-star_targets_without_all entries that are gone or no longer needed. It never adds
-to the allow-list.
+their lowest possible band and to drop band entries of modules that are gone.
 """
 
 import ast
@@ -48,6 +45,7 @@ from collections import defaultdict
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 APP_DIR = os.path.join(REPO_ROOT, 'application', 'single_app')
 LAYERS_PATH = os.path.join(REPO_ROOT, 'functional_tests', 'import_layers.json')
+LAYERS_KEYS = ('description', 'bands', 'named_bands', 'prefix_bands', 'floor_above', 'loaders', 'modules')
 SKIPPED_DIRS = {'__pycache__', 'node_modules', 'static', 'templates', '.venv', 'venv'}
 APP_PREFIXES = ('application.single_app.', 'single_app.')
 
@@ -217,19 +215,6 @@ def load_layers(path=LAYERS_PATH):
 # Graph helpers
 # ---------------------------------------------------------------------------
 
-def reaches(graph, start, goal):
-    seen, stack = set(), [start]
-    while stack:
-        node = stack.pop()
-        if node == goal:
-            return True
-        if node in seen:
-            continue
-        seen.add(node)
-        stack.extend(graph.get(node, ()))
-    return False
-
-
 def strongly_connected(graph, nodes):
     """Tarjan's algorithm, iterative. Returns components with more than one module."""
     index, low, on_stack, stack, result = {}, {}, set(), [], []
@@ -306,7 +291,6 @@ def find_problems(graph, layers):
     band_names = layers['bands']
     rank = {band: position for position, band in enumerate(band_names)}
     modules = layers['modules']
-    allowed = {tuple(pair) for pair in layers['allowed_links']}
     loaders = layers.get('loaders', {})
 
     for name, error in sorted(graph.parse_errors.items()):
@@ -324,35 +308,26 @@ def find_problems(graph, layers):
     if problems:
         return problems
 
+    for key in layers:
+        if key not in LAYERS_KEYS:
+            problems.append(
+                f'import_layers.json has a "{key}" entry; it takes only {", ".join(LAYERS_KEYS)}. '
+                f'There is no allow-list: move what an upward import needs down, pass it in as an '
+                f'argument, or register it once at startup.')
+
     for (importer, imported) in sorted(graph.links):
-        if (importer, imported) in allowed:
-            continue
         if rank[modules[importer]] < rank[modules[imported]]:
             problems.append(
                 f'{graph.where(importer, imported)}: {importer} ({modules[importer]}) imports '
                 f'{imported} ({modules[imported]}), a higher band. Move what it needs down, pass it '
                 f'in as an argument, or register it once at startup.')
 
-    kept = graph.adjacency(skip=allowed)
+    kept = graph.adjacency()
     for component in strongly_connected(kept, graph.sources):
         path = cycle_path(kept, component)
         steps = ' -> '.join(
             f'{importer} ({graph.where(importer, imported)})' for importer, imported in zip(path, path[1:]))
         problems.append(f'Import cycle of {len(component)} modules: {steps} -> {path[0]}')
-
-    for importer, imported in sorted(allowed):
-        if (importer, imported) not in graph.links:
-            problems.append(
-                f'Allow-listed link {importer} -> {imported} no longer exists: '
-                f'take it off allowed_links in import_layers.json.')
-            continue
-        upward = importer in modules and imported in modules and rank[modules[importer]] < rank[modules[imported]]
-        if not upward and not reaches(kept, imported, importer):
-            problems.append(
-                f'Allow-listed link {importer} -> {imported} is no longer needed (it points down and '
-                f'closes no cycle): take it off allowed_links in import_layers.json.')
-            # Taken off, it is a kept link: a later link that closes a cycle with it stays needed.
-            kept[importer].add(imported)
 
     for name, lines in sorted(graph.computed.items()):
         if name not in loaders:
@@ -362,17 +337,11 @@ def find_problems(graph, layers):
     for name in sorted(set(loaders) - set(graph.computed)):
         problems.append(f'"loaders" names {name}, which makes no computed import_module call.')
 
-    exempt = set(layers.get('star_targets_without_all', []))
     for target in sorted(graph.star_imported):
-        if target not in graph.has_all and target not in exempt:
+        if target not in graph.has_all:
             importers = ', '.join(sorted(graph.star_imported[target]))
             problems.append(
                 f'{graph.label(target)} is star-imported (by {importers}) but defines no __all__.')
-    for target in sorted(exempt):
-        if target in graph.has_all or target not in graph.star_imported:
-            problems.append(
-                f'star_targets_without_all lists {target}, which now has __all__ or is no longer '
-                f'star-imported: take it off the list.')
     return problems
 
 
@@ -388,10 +357,9 @@ def lowest_band(name, graph, modules, layers):
     for prefix, band in layers.get('prefix_bands', {}).items():
         if name.split('.')[-1].startswith(prefix):
             return band
-    allowed = {tuple(pair) for pair in layers['allowed_links']}
     highest = 0
     for (importer, imported) in graph.links:
-        if importer == name and (importer, imported) not in allowed and imported in modules:
+        if importer == name and imported in modules:
             highest = max(highest, bands.index(modules[imported]))
     floor = layers.get('floor_above', {}).get(bands[highest])
     return floor or bands[highest]
@@ -413,37 +381,15 @@ def update_layers(graph, layers):
         if not changed:
             break
     layers['modules'] = dict(sorted(modules.items()))
-    rank = {band: position for position, band in enumerate(layers['bands'])}
-    allowed = sorted(tuple(pair) for pair in layers['allowed_links'] if tuple(pair) in graph.links)
-    kept = graph.adjacency(skip=set(allowed))
-    needed = []
-    for importer, imported in allowed:
-        upward = rank[modules[importer]] < rank[modules[imported]]
-        if upward or reaches(kept, imported, importer):
-            needed.append([importer, imported])
-        else:
-            kept[importer].add(imported)
-    layers['allowed_links'] = sorted(needed)
-    layers['star_targets_without_all'] = sorted(
-        target for target in layers.get('star_targets_without_all', [])
-        if target in graph.star_imported and target not in graph.has_all)
     return layers, new
 
 
 def write_layers(layers, path=LAYERS_PATH):
     """One entry per line, so a change shows as a small diff."""
     lines = ['{']
-    keys = [key for key in layers if key not in ('allowed_links', 'star_targets_without_all', 'modules')]
+    keys = [key for key in layers if key != 'modules']
     for key in keys:
         lines.append(f'  {json.dumps(key)}: {json.dumps(layers[key], ensure_ascii=False)},')
-    lines.append('  "allowed_links": [')
-    pairs = layers['allowed_links']
-    lines += [f'    {json.dumps(pair)}{"," if i < len(pairs) - 1 else ""}' for i, pair in enumerate(pairs)]
-    lines.append('  ],')
-    lines.append('  "star_targets_without_all": [')
-    stars = layers['star_targets_without_all']
-    lines += [f'    {json.dumps(name)}{"," if i < len(stars) - 1 else ""}' for i, name in enumerate(stars)]
-    lines.append('  ],')
     lines.append('  "modules": {')
     items = list(layers['modules'].items())
     lines += [f'    {json.dumps(name)}: {json.dumps(band)}{"," if i < len(items) - 1 else ""}'
@@ -462,12 +408,10 @@ def _inline(sources, packages=()):
     return ImportGraph(dict(sources), {}, set(packages))
 
 
-def _inline_layers(modules, allowed=(), loaders=None, stars=()):
+def _inline_layers(modules, loaders=None):
     return {
         'bands': ['base', 'platform', 'services', 'routes', 'app'],
         'loaders': loaders or {},
-        'allowed_links': [list(pair) for pair in allowed],
-        'star_targets_without_all': list(stars),
         'modules': dict(modules),
     }
 
@@ -505,9 +449,9 @@ def test_graph_counts_function_local_and_literal_dynamic_imports():
     print('✅ Function-local and literal import_module links are recorded; TYPE_CHECKING is skipped')
 
 
-def test_upward_imports_and_cycles_are_reported_unless_allow_listed():
-    """A hidden upward import fails; on the allow-list it passes; a fixed link must leave the list."""
-    print('🔍 Checking upward imports, cycles and the allow-list on inline modules...')
+def test_upward_imports_and_cycles_are_reported():
+    """A hidden upward import fails, and so does a cycle; the fix is in the code, not a list."""
+    print('🔍 Checking upward imports and cycles on inline modules...')
     sources = {
         'config': 'def get():\n    from functions_search import search\n    return search\n',
         'functions_search': 'import config\nfrom functions_group import owner\ndef search():\n    return 1\n',
@@ -517,29 +461,31 @@ def test_upward_imports_and_cycles_are_reported_unless_allow_listed():
     problems = find_problems(_inline(sources), _inline_layers(modules))
     assert any('config (platform) imports functions_search (services), a higher band' in p for p in problems), problems
     assert any(p.startswith('Import cycle of 3 modules: config') for p in problems), problems
-    allowed = [('config', 'functions_search'), ('functions_group', 'functions_search')]
-    assert find_problems(_inline(sources), _inline_layers(modules, allowed)) == []
-    fixed = dict(sources, functions_group='def owner(search):\n    return search()\n')
-    problems = find_problems(_inline(fixed), _inline_layers(modules, allowed))
-    assert problems == [
-        'Allow-listed link functions_group -> functions_search no longer exists: '
-        'take it off allowed_links in import_layers.json.'], problems
-    print('✅ Upward links and cycles fail; allow-listed ones pass; a fixed link must leave the list')
+    fixed = dict(sources,
+                 config='def get(search):\n    return search\n',
+                 functions_group='def owner(search):\n    return search()\n')
+    assert find_problems(_inline(fixed), _inline_layers(modules)) == []
+    print('✅ Upward links and cycles fail until the code no longer makes them')
 
 
-def test_allow_listed_link_that_is_no_longer_needed_must_leave_the_list():
-    """A link that now points down and closes no cycle is reported, and --update drops it."""
-    print('🔍 Checking that an allow-listed link nobody needs is reported...')
+def test_the_layers_file_takes_no_allow_list():
+    """An allow-list, or any key the guard does not know, fails even when it names the failing links."""
+    print('🔍 Checking that import_layers.json cannot exempt an import...')
     sources = {
-        'functions_a': 'def f():\n    from functions_b import g\n',
-        'functions_b': 'def g():\n    return 1\n',
+        'config': 'def get():\n    from functions_search import search\n    return search\n',
+        'functions_search': 'import config\n',
     }
-    layers = _inline_layers({'functions_a': 'services', 'functions_b': 'services'}, [('functions_a', 'functions_b')])
+    layers = _inline_layers({'config': 'platform', 'functions_search': 'services'})
+    layers['allowed_links'] = [['config', 'functions_search']]
+    layers['star_targets_without_all'] = []
     problems = find_problems(_inline(sources), layers)
-    assert len(problems) == 1 and 'is no longer needed' in problems[0], problems
-    updated, _ = update_layers(_inline(sources), layers)
-    assert updated['allowed_links'] == [], updated['allowed_links']
-    print('✅ A link that is no longer needed is reported and dropped by --update')
+    assert any(p.startswith('import_layers.json has a "allowed_links" entry') for p in problems), problems
+    assert any(p.startswith('import_layers.json has a "star_targets_without_all" entry') for p in problems), problems
+    assert any('config (platform) imports functions_search (services), a higher band' in p for p in problems), problems
+    assert any(p.startswith('Import cycle of 2 modules') for p in problems), problems
+    updated, _ = update_layers(_inline(sources), dict(layers))
+    assert updated['modules'] == layers['modules']
+    print('✅ An allow-list in import_layers.json fails, and the links it names still fail')
 
 
 def test_new_and_gone_modules_computed_imports_and_star_targets():
@@ -567,27 +513,27 @@ def test_new_and_gone_modules_computed_imports_and_star_targets():
     assert any('functions_new.py is star-imported (by route_x) but defines no __all__' in p for p in problems), problems
     assert not any('helpers.py is star-imported' in p for p in problems), problems
     updated['loaders'] = {'loader': ['helpers']}
-    updated['star_targets_without_all'] = ['functions_new']
-    assert find_problems(_inline(sources), updated) == []
+    assert find_problems(_inline(sources), updated) == [
+        'functions_new.py is star-imported (by route_x) but defines no __all__.']
+    fixed = dict(sources, functions_new='import config\n__all__ = []\n')
+    assert find_problems(_inline(fixed), updated) == []
     print('✅ New and gone modules, undeclared loaders and missing __all__ lists are reported')
 
 
 def test_shrink_script_rejects_new_entries():
-    """scripts/check_import_layers_shrink.py fails on an added allowed link, star target or loader."""
+    """scripts/check_import_layers_shrink.py fails on an added loader."""
     print('🔍 Checking the shrink-only rule of the import layering lists...')
     sys.path.insert(0, os.path.join(REPO_ROOT, 'scripts'))
     try:
         import check_import_layers_shrink as shrink
     finally:
         sys.path.pop(0)
-    base = json.dumps(_inline_layers({}, [('a', 'b')], {'loader': 'plugins'}, ['route_x']))
-    assert shrink.new_entries('', base) == [], 'the change that adds the file sets the starting lists'
-    assert shrink.new_entries(base, json.dumps(_inline_layers({}, [], {}, []))) == []
-    grown = json.dumps(_inline_layers({}, [('a', 'b'), ('c', 'd')], {'loader': 'plugins', 'other': 'x'},
-                                      ['route_x', 'route_y']))
-    assert shrink.new_entries(base, grown) == [
-        ('allowed_links', 'c -> d'), ('loaders', 'other'), ('star_targets_without_all', 'route_y')]
-    print('✅ Added allowed links, star targets and loaders are rejected; removals pass')
+    base = json.dumps(_inline_layers({}, {'loader': 'plugins'}))
+    assert shrink.new_entries('', base) == [], 'the change that adds the file sets the starting list'
+    assert shrink.new_entries(base, json.dumps(_inline_layers({}, {}))) == []
+    grown = json.dumps(_inline_layers({}, {'loader': 'plugins', 'other': 'x'}))
+    assert shrink.new_entries(base, grown) == [('loaders', 'other')]
+    print('✅ Added loaders are rejected; removals pass')
 
 
 # ---------------------------------------------------------------------------
@@ -595,7 +541,7 @@ def test_shrink_script_rejects_new_entries():
 # ---------------------------------------------------------------------------
 
 def test_application_imports_follow_the_layering():
-    """Every application import points to its own band or lower, with no cycle, outside the allow-list."""
+    """Every application import points to its own band or lower, with no cycle."""
     print('🔍 Reading the import graph of application/single_app...')
     graph = load_graph()
     layers = load_layers()
@@ -607,9 +553,8 @@ def test_application_imports_follow_the_layering():
     for band in layers['modules'].values():
         counts[band] += 1
     summary = ', '.join(f'{band} {counts[band]}' for band in layers['bands'])
-    print(f'✅ {len(graph.sources)} modules ({summary}), {len(graph.links)} import links; '
-          f'{len(layers["allowed_links"])} allow-listed links and '
-          f'{len(layers["star_targets_without_all"])} star targets without __all__ still to fix')
+    print(f'✅ {len(graph.sources)} modules ({summary}), {len(graph.links)} import links, '
+          f'none upward and no cycle')
 
 
 if __name__ == '__main__':
@@ -617,13 +562,13 @@ if __name__ == '__main__':
         layers, new = update_layers(load_graph(), load_layers())
         write_layers(layers)
         print(f'Updated {os.path.relpath(LAYERS_PATH, REPO_ROOT)}: {len(new)} new module(s) '
-              f'{new}; {len(layers["allowed_links"])} allow-listed links.')
+              f'{new}.')
         sys.exit(0)
     failed = False
     for test in (
         test_graph_counts_function_local_and_literal_dynamic_imports,
-        test_upward_imports_and_cycles_are_reported_unless_allow_listed,
-        test_allow_listed_link_that_is_no_longer_needed_must_leave_the_list,
+        test_upward_imports_and_cycles_are_reported,
+        test_the_layers_file_takes_no_allow_list,
         test_new_and_gone_modules_computed_imports_and_star_targets,
         test_shrink_script_rejects_new_entries,
         test_application_imports_follow_the_layering,

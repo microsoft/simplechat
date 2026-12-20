@@ -2,7 +2,7 @@
 # test_import_layering_small_links.py
 """
 Functional test for the import layering moves that removed eight small links.
-Version: 1.0.310
+Version: 1.0.404
 Implemented in: 1.0.310
 
 This test ensures that each definition these moves took out of a module now has one copy, in its new
@@ -116,7 +116,8 @@ def _module_name(path):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 @pytest.mark.parametrize("module", sorted(SEPARATED))

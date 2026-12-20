@@ -2,7 +2,7 @@
 # test_workflow_execution_layering.py
 """
 Functional test for the workflow runtime, its background worker and the modules a run executes.
-Version: 1.0.283
+Version: 1.0.404
 Implemented in: 1.0.283
 
 This test ensures that the definitions moved out of the workflow runtime, the plan replay and the
@@ -85,7 +85,8 @@ def test_what_a_run_executes_does_not_import_the_runtime():
 
 def test_these_modules_have_no_allowed_link():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link[0] in IMPORTERS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 if __name__ == "__main__":

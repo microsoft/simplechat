@@ -2,7 +2,7 @@
 # test_orchestration_error_contracts_layering.py
 """
 Functional test for the orchestration error contracts that moved below the modules that use them.
-Version: 1.0.307
+Version: 1.0.404
 Implemented in: 1.0.307
 
 This test ensures that the planner client and its base error, the checkpoint error, and the
@@ -79,7 +79,8 @@ def _imports(name):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_the_model_resolver_and_output_checks_do_not_import_their_callers():

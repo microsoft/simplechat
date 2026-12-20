@@ -2,7 +2,7 @@
 # test_route_layering.py
 """
 Functional test for services that no longer import route modules.
-Version: 1.0.256
+Version: 1.0.404
 Implemented in: 1.0.256
 
 This test ensures that nothing below the routes band names a route module, by import or by
@@ -92,7 +92,8 @@ def test_a_route_name_in_a_string_is_found():
 def test_no_allowed_link_ends_at_a_route():
     layers = read_layers()
     assert set(FROM_ROUTES) | set(BETWEEN_SERVICES) <= set(layers["modules"])
-    assert [link for link in layers["allowed_links"] if link[1].startswith("route_")] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_each_chat_definition_has_one_copy():

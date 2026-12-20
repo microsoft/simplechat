@@ -2,7 +2,7 @@
 # test_saved_analysis_image_layering.py
 """
 Functional test for the saved Analyze and image import layering (part B, second group).
-Version: 1.0.308
+Version: 1.0.404
 Implemented in: 1.0.308
 
 This test ensures that saved Analyze, workflow reporting, the chat operations, the workflow artifact
@@ -100,7 +100,8 @@ def _imports(name):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 @pytest.mark.parametrize("module", sorted(NOT_IMPORTED))
