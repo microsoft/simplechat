@@ -38,7 +38,7 @@ from functions_generated_export_registry import (
     prepared_content_schema,
     resolve_generated_file_export_format,
 )
-from functions_request_intent import filter_requested_formats
+from functions_request_intent import recorded_request_formats
 from functions_structured_file_renderers import _render_generated_file_source
 
 if TYPE_CHECKING:
@@ -243,6 +243,17 @@ NAMED_ACTION_RESULT_EARLIER_TURN_FIELD = 'earlier_turn'
 NAMED_ACTION_RESULT_CONTEXT_PLUGINS = {'fact_memory'}
 NAMED_ACTION_RESULT_CONTEXT_FUNCTIONS = {'conversation_context'}
 
+# The CSV guidance for a file a chat turn owes (from 1.0.308): one clarification only when the
+# evidence and request leave the row unit or columns open.
+CSV_SCHEMA_CLARIFICATION_GUIDANCE = (
+    'The user requested a CSV artifact. If the authorized evidence and request do not establish '
+    'one stable row unit and column schema, ask exactly one concise clarification before generating '
+    'a file: whether each row should represent files, documents, or extracted records, and which '
+    'columns to include. Do not create an empty or guessed CSV. If the user specified the row unit '
+    'or columns, or the schema is clear from the evidence, generate valid structured rows directly. '
+    'If this conversation already contains that clarification, use the user\'s latest answer '
+    'instead of asking again.'
+)
 # The one schema clarification build_csv_output_clarification_guidance() asks the model to send.
 CSV_CLARIFICATION_REPLY_PATTERNS = (
     re.compile(r'\b(?:should|shall|does|do)\s+(?:each|every|the)\s+(?:csv\s+)?(?:row|record|line|entry)\b'),
@@ -375,7 +386,14 @@ def _collect_structured_artifact_format_matches(normalized_question: str) -> Lis
 
 
 def get_requested_artifact_formats(user_question: str) -> List[str]:
-    """Return explicitly requested artifact formats in user-request order."""
+    """Return explicitly requested artifact formats in user-request order.
+
+    A chat turn's request-intent record answers for its own message (from 1.0.308); the
+    patterns below serve callers with no chat turn, such as the workflow runner.
+    """
+    recorded = recorded_request_formats(user_question)
+    if recorded is not None:
+        return recorded
     normalized_question = _normalize_question_for_artifact_detection(user_question)
     if not normalized_question:
         return []
@@ -411,8 +429,7 @@ def get_requested_artifact_formats(user_question: str) -> List[str]:
     for _, output_format in sorted(matches, key=lambda item: (item[0], REQUESTED_ARTIFACT_FORMATS.index(item[1]))):
         if output_format not in ordered_formats:
             ordered_formats.append(output_format)
-    # Keywords only nominate formats; the turn's request-intent decision has the final say.
-    return filter_requested_formats(user_question, ordered_formats)
+    return ordered_formats
 
 
 def get_requested_structured_artifact_formats(user_question: str) -> List[str]:
@@ -498,19 +515,38 @@ def evaluate_generated_file_row_source(
     return {'allowed': True, 'reason_code': 'complete_row_result'}
 
 
+def build_owed_files_guidance(owed_formats: Sequence[str], xml_schema_guidance: Optional[str] = None) -> str:
+    """The reply model's guidance for every file a chat turn owes, in the order owed."""
+    parts = []
+    for output_format in owed_formats or ():
+        guidance = build_generated_file_output_guidance(
+            '', requested_format=output_format,
+            xml_schema_guidance=xml_schema_guidance if output_format == 'xml' else None,
+        )
+        if guidance and guidance not in parts:
+            parts.append(guidance)
+    return '\n\n'.join(parts)
+
+
 def build_generated_file_output_guidance(
     user_question: str,
     requested_format: Optional[str] = None,
     xml_schema_guidance: Optional[str] = None,
 ) -> str:
     """Return shared model guidance for a requested generated output format."""
+    typed_format = str(requested_format or '').strip().lower()
     output_format = (
-        str(requested_format or '').strip().lower()
+        typed_format
         or get_requested_generated_file_format(user_question)
         or get_requested_structured_artifact_format(user_question)
     )
     if output_format == GENERATED_FILE_FORMAT_CSV:
-        clarification_guidance = build_csv_output_clarification_guidance(user_question)
+        # A format the caller owes is typed state (a chat turn's record, from 1.0.308): the
+        # request's wording does not choose the guidance.
+        clarification_guidance = (
+            CSV_SCHEMA_CLARIFICATION_GUIDANCE if typed_format
+            else build_csv_output_clarification_guidance(user_question)
+        )
         return ' '.join(
             guidance_part
             for guidance_part in (
@@ -746,8 +782,9 @@ def build_generated_file_export(
         or document_transform_source_reader is not None
     ):
         raise GeneratedFileExportError('invalid_options', 'Office options require an explicit Office source request.')
-    output_format = get_requested_generated_file_format(user_question) or _normalize_pending_output_format(
-        pending_output_format,
+    # The format the caller owes comes first: a chat turn passes the file its record owes.
+    output_format = _normalize_pending_output_format(pending_output_format) or get_requested_generated_file_format(
+        user_question,
     )
     if output_format not in GENERATED_FILE_FORMATS:
         return None
@@ -1378,20 +1415,6 @@ def _normalize_pending_output_format(pending_output_format: Optional[str]) -> Op
     return normalized_format if normalized_format in GENERATED_FILE_FORMATS else None
 
 
-def resolve_pending_generated_file_format(
-    user_question: str,
-    previous_assistant_content: str,
-) -> Optional[str]:
-    """Carry one unanswered CSV schema clarification forward to the reply that answers it."""
-    if not str(user_question or '').strip():
-        return None
-    if get_requested_artifact_formats(user_question):
-        return None
-    if not _assistant_reply_requests_clarification(previous_assistant_content):
-        return None
-    return GENERATED_FILE_FORMAT_CSV
-
-
 def _assistant_reply_requests_clarification(assistant_content: str) -> bool:
     """Return whether the reply is the schema clarification rather than the answer."""
     normalized_content = _normalize_question_for_artifact_detection(assistant_content)
@@ -1576,6 +1599,7 @@ def _extract_function_result_rows(
         _normalize_function_result_key(key): key
         for key in payload
     }
+    holds_empty_row_list = False
     for row_key in FUNCTION_RESULT_ROW_KEYS:
         matching_key = normalized_keys.get(_normalize_function_result_key(row_key))
         if matching_key is None:
@@ -1587,6 +1611,11 @@ def _extract_function_result_rows(
         )
         if rows:
             return rows
+        holds_empty_row_list = holds_empty_row_list or payload.get(matching_key) == []
+    if holds_empty_row_list:
+        # A result whose row list is empty has no rows (from 1.0.308): its own fields, such
+        # as the file name and a zero match count, are not a row.
+        return []
 
     normalized_row = _normalize_function_result_row(payload, is_data_row=is_data_row)
     return [normalized_row] if normalized_row else []

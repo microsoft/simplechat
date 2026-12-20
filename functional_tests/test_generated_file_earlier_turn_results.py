@@ -2,8 +2,9 @@
 # test_generated_file_earlier_turn_results.py
 """
 Functional test for naming an earlier turn's action results as a file's rows.
-Version: 1.0.307
+Version: 1.0.308
 Implemented in: 1.0.307
+An empty result is not a row (tracker #82): 1.0.308
 
 In run 26 (NASA-02 turn 3) the request "put the exceptions in a CSV" followed a first turn whose
 agent had read the battery telemetry (three parameter histories, the alarms, the events) and a
@@ -20,7 +21,9 @@ The saved conversation's calls are rebuilt here with invented names. This test e
 - a selection also lists what could be named and was not;
 - the file step resolves the same selection from this turn's calls and the earlier turns';
 - the tool reads the earlier turns' results the invocation kept, and the route hands them over;
-- the turn context lists what can be named when a file is owed.
+- the turn context lists what can be named when a file is owed;
+- a result whose row list is empty (a filter that matched nothing) has no rows and is not
+  listed as nameable (from 1.0.308; before, its own fields were read as one row).
 """
 
 import ast
@@ -132,8 +135,8 @@ def test_what_can_be_named_lists_every_turn():
     assert [(item['turn'], item['function_name'], item['call_count'], item['row_count']) for item in nameable] == [
         (0, 'filter_rows', 1, 1),
         (1, 'query_tabular_data', 1, 3),
-        # An empty filter result is read as one row of its own fields, as before 1.0.307.
-        (2, 'filter_rows', 1, 1),
+        # The second turn's filter matched nothing: it has no rows, so it cannot be named
+        # (from 1.0.308; before, its file name and zero count were read as one row).
         (2, 'list_parameter_history', 3, 36),
         (2, 'list_events', 1, 6),
         (2, 'list_alarms', 1, 5),
@@ -155,7 +158,7 @@ def test_the_battery_exceptions_of_the_first_turn_make_the_file():
     assert all('WARNING' in (row['monitoring_result'], row['severity']) for row in resolved['rows'])
     assert 'C-1' not in json.dumps(resolved['rows'])
     other = [(item['turn'], item['function_name']) for item in resolved['other_nameable_results']]
-    assert other == [(0, 'filter_rows'), (1, 'query_tabular_data'), (2, 'filter_rows')]
+    assert other == [(0, 'filter_rows'), (1, 'query_tabular_data')]
 
     citations = [*THIS_TURN, selection(resolved), *EARLIER]
     assert exports.find_named_action_result(citations)['rows'] == resolved['rows']
@@ -223,7 +226,8 @@ def test_the_route_hands_the_earlier_results_to_the_agent_and_the_file_step():
     assert "'earlier_action_results': list(reversed(earlier_action_results))" in route
     assert 'earlier_turn_results = earlier_turn_action_results(' in route
     assert route.count('earlier_turn_results=earlier_turn_results,') == 1
-    assert route.count('function_results=[*agent_citations_list, *earlier_turn_results]') == 2
+    # The streaming route's owed-file step runs both exports from one call (from 1.0.308).
+    assert route.count('function_results=[*agent_citations_list, *earlier_turn_results]') == 1
     assert 'file_function_results = [*(agent_citations or []), *(earlier_turn_results or [])]' in route
     user_input = _source('route_backend_user_input.py')
     assert 'earlier_turn_results=descriptor.get("earlier_turn_results")' in user_input
@@ -238,7 +242,7 @@ def test_the_turn_context_lists_what_can_be_named_when_a_file_is_owed():
     snapshot = build_conversation_context_snapshot({'chat_context': {}}, application_version='1.0.307', owed_file=owed)
     listed = [(item['turn'], item['function_name']) for item in snapshot['owed_file']['nameable_results']]
     assert listed == [
-        (0, 'filter_rows'), (1, 'query_tabular_data'), (2, 'filter_rows'), (2, 'list_parameter_history'),
+        (0, 'filter_rows'), (1, 'query_tabular_data'), (2, 'list_parameter_history'),
         (2, 'list_events'), (2, 'list_alarms'),
     ]
     crowded = {'format': 'csv', 'nameable_results': [
@@ -251,6 +255,17 @@ def test_the_turn_context_lists_what_can_be_named_when_a_file_is_owed():
     assert small['owed_file']['format'] == 'csv' and small['owed_file']['nameable_result_count'] == 40
     assert len(small['owed_file']['nameable_results']) == 20
     assert len(serialize_conversation_context_snapshot(small)) <= CONVERSATION_CONTEXT_MAX_JSON_CHARS
+
+
+def test_an_empty_result_has_no_rows():
+    """Tracker #82: an empty filter result is not one row of its own fields."""
+    empty = {'filename': 'register.xlsx', 'data': [], 'total_matches': 0}
+    assert exports._extract_function_result_rows(empty) == []
+    assert exports._extract_function_result_rows({'filename': 'register.xlsx', 'rows': [{'a': 1}]}) == [{'a': 1}]
+    # A record with no row list is still read as one row.
+    assert exports._extract_function_result_rows({'contact_id': 'C-1', 'station': 'X'}) == [
+        {'contact_id': 'C-1', 'station': 'X'},
+    ]
 
 
 if __name__ == '__main__':

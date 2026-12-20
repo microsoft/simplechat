@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.308)**
+
+#### Bug Fixes
+
+*   **Every File a Chat Request Asks For Is Made**
+    *   One short model read of each chat turn records the files the request asks for, in order and by format, and any whole-dataset background run. The file guidance, the agent's file tool, the files written after the reply and the saved outcome all read that record instead of keyword patterns on the request.
+    *   "Make a PDF and an exception CSV" makes both files; "Export the planning table" makes a CSV. The saved outcome has one entry per file, and the reply says which file was not made.
+    *   A read that fails owes no file and starts no run. The `request_intent_check_mode` setting is retired.
+    *   An empty table result is no longer read as one row of its own fields.
+    *   (Ref: `functions_request_intent.py`, `route_backend_chats.py`, `functions_generated_file_exports.py`, `functions_tabular_orchestration.py`, `agent_delegation_runtime.py`, `test_owed_files_run26_saved_requests.py`, `test_request_intent_side_effect_gate.py`, `CHAT_OWED_FILES_FROM_TYPED_REQUEST_FIX.md`)
+
 ### **(v1.0.307)**
 
 #### Bug Fixes

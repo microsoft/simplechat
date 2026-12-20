@@ -1,7 +1,7 @@
 # test_image_chat_route_integration.py
 """
 Functional test for the actual /api/chat Image-mode request path.
-Version: 1.0.159
+Version: 1.0.308
 Implemented in: 0.261.105
 Route wrappers, chat helpers, and replay-builder contracts updated in: 0.261.485
 
@@ -271,6 +271,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "normalize_mixed_source_correlation_id": lambda: uuid.uuid4().hex,
             "get_tabular_generated_output_format": Mock(return_value=""),
             "build_generated_file_output_guidance": Mock(return_value=""),
+            "build_owed_files_guidance": Mock(return_value=""),
             "build_prompt_selection_metadata": build_prompt_selection_metadata,
             "build_model_endpoint_identity_headers": generation.build_model_endpoint_identity_headers,
             "resolve_selected_image_deployment_name": image_route.resolve_selected_image_deployment_name,
@@ -296,22 +297,20 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         load_route_functions(
             "functions_simplechat_operations.py", ("derive_conversation_title_from_message",), namespace,
         )
-        # chat_api decides each turn's side-effect permissions with the real request-intent
-        # helpers (stdlib only), which route_backend_chats imports by name. They are loaded
+        # chat_api reads each turn's request-intent record with the real helpers (stdlib
+        # only), which route_backend_chats imports by name (from 1.0.308). They are loaded
         # with __import__ so this file's import list, part of the reviewed fingerprint of
-        # its legacy MemoryContainer double, stays unchanged.
+        # its legacy MemoryContainer double, stays unchanged. An image turn starts no read.
         request_intent = __import__("functions_request_intent")
         namespace.update({
             name: getattr(request_intent, name) for name in (
-                "ACTION_BACKGROUND_RUN", "ACTION_FILE_EXPORT", "RequestIntentWithheldError",
-                "action_withheld", "bind_request_intent", "build_request_intent_system_message",
-                "build_request_intent_withheld_notice", "current_request_intent",
-                "normalize_request_intent_check_mode", "resolve_request_intent",
+                "ACTION_BACKGROUND_RUN", "ACTION_FILE_EXPORT", "REQUEST_INTENT_READ_TIMEOUT_SECONDS",
+                "RequestIntentRead", "RequestIntentWithheldError", "action_withheld",
+                "bind_request_intent", "build_request_intent_system_message", "current_request_intent",
+                "owed_files", "restore_request_intent", "start_request_intent_read",
+                "summarize_request_intent",
             )
         })
-        namespace["_shared_nominate_side_effect_actions"] = __import__(
-            "functions_tabular_orchestration",
-        ).nominate_side_effect_actions
         # chat_api drops a workspace document request when documents are not set up
         # (1.0.74). The real check is loaded the same way, so these image turns, which ask
         # for no documents, run through it unchanged.
@@ -327,7 +326,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "_normalize_conversation_task_document_ids", "_normalize_chat_document_context_contract",
             "_source_review_metadata_used", "_deep_research_query_count",
             "_build_capability_usage_metadata", "_conversation_title_is_default", "_set_initial_conversation_title",
-            "_resolve_pending_generated_file_format", "_resolve_generated_file_guidance_format",
+            "chat_turn_owed_files", "chat_turn_file_guidance", "_record_request_intent_on_user_metadata",
             "_resolve_canonical_chat_agent", "_get_chat_agent_selection_name", "_has_chat_agent_selection",
             "_is_explicit_external_retrieval_requested", "_should_auto_merge_chat_upload_workspace_context",
             "_build_agent_selection_metadata", "_normalize_prior_grounded_document_refs",
@@ -335,7 +334,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "_get_user_message_image_context", "_resolve_generated_image_bytes",
             "_normalize_default_reasoning_effort", "_apply_admin_new_conversation_model_defaults",
             "_save_chat_user_metadata",
-            "_normalize_suppressed_side_effects", "resolve_chat_turn_request_intent",
+            "_normalize_suppressed_side_effects", "start_chat_turn_request_intent",
             "build_web_search_query_text", "chat_api",
         ), namespace, strip_decorators=False)
         return namespace

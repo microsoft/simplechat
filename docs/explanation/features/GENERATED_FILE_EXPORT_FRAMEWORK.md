@@ -2,7 +2,7 @@
 
 Implemented in version: **0.250.072**
 
-Updated through version: **1.0.261**
+Updated through version: **1.0.308**
 
 GitHub issue: [#1071](https://github.com/microsoft/simplechat/issues/1071)
 
@@ -534,7 +534,13 @@ The same finalizer is invoked after:
 - direct-model and agent workflows
 - source-free model responses
 
-Each response path supplies the final assistant content plus its current-turn function citations. The framework does not read arbitrary historical citations or externally supplied action identifiers. Explicit saved-output workflow publication instead supplies the typed source and request above; its behavior does not depend on model phrasing.
+Each response path supplies the final assistant content plus its current-turn function citations. The framework does not read arbitrary historical citations or externally supplied action identifiers.
+
+#### Which files a chat turn owes (1.0.308)
+
+A chat turn's files come from its request-intent record, a typed model read of the request (see [Request Intent Check](REQUEST_INTENT_CHECK.md)). The record lists every file the request asks for, in order and by format; when the request asks for a file without naming a format, the read picks one. After the reply, `publish_owed_files` writes each owed file, and the saved outcome has one entry per file. A request for "a PDF and an exception CSV" makes both files. The export helpers receive the format as an argument and do not read the request text. A read that fails owes no file.
+
+Callers without a chat turn (the workflow runner, document analysis and the document-action route) still choose the format from the request's wording. Explicit saved-output workflow publication instead supplies the typed source and request above; its behavior does not depend on model phrasing.
 
 ### Artifact Publication
 
@@ -573,7 +579,7 @@ Examples:
 - `Export the agent's findings to PDF.`
 - `Create a PDF report from this response.`
 
-When an action returns structured data and the agent summarizes it instead of reprinting a table, the requested file holds the action results the agent named for it. If a request is ambiguous only for CSV row granularity or columns, the assistant asks the existing single conversation clarification before finalization.
+When an action returns structured data and the agent summarizes it instead of reprinting a table, the requested file holds the action results the agent named for it. If a request is ambiguous only for CSV row granularity or columns, the assistant asks the existing single conversation clarification before finalization. The reply that answers it owes the CSV because the next turn's record says it continues the earlier file request.
 
 For a version-3 durable workflow, explicitly choose **Saved workflow output**
 as the publication source and bind one required records output. **JSON - exact
