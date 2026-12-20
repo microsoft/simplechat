@@ -63,14 +63,21 @@ now test the class directly. An error of these classes was recognised before and
 error was not recognised before and still is not.
 
 `PlannerError` has two subclasses in the planner (`PlannerResponseError`,
-`ConversationResolutionError`). They stay there and subclass the one class.
+`ConversationResolutionError`). They stay there and subclass the one class. Each used to assign its
+own `reason` after the base class had set it, which code scanning reports once the base class lives in
+another module. They now pass `reason` to the base class with `reason_is_code=False`, so `reason` is
+set once and `code` stays unset for them, as before: a subclass's reason (a refusal, a cut reply, a
+resolution failure) is never sent to the client as an error code. Every other `PlannerError` still
+falls back to its reason for its code.
 
 ### Behaviour
 
-Unchanged. A syntax-tree comparison of the 1,601 definitions in the 23 changed and new modules
-against Development finds 15 that differ, apart from `VERSION`:
+Unchanged. A syntax-tree comparison of the 1,594 definitions in the 23 changed and new modules
+against Development finds 21 that differ, apart from `VERSION`:
 
 - 12 functions or classes differ only in the module an import inside them names.
+- `PlannerError`, its two subclasses and their three `__init__` methods: the base class takes `reason_is_code`, and the subclasses pass `reason` to it instead of
+  assigning it; each error's `reason`, `code` and message are the same as before.
 - `_external_authority_failure` and `output_storage_failure` test the error classes directly, as
   described above, and `external_authority_failure`'s docstring no longer mentions owner imports.
 
@@ -83,7 +90,8 @@ and the golden fixtures are unchanged.
 allow-list, that the model resolver and the artifacts module do not import the modules they used to,
 that each moved definition has one copy, that no application module imports a moved name through its
 old module (apart from the one importer above), that the output checks still recognise each error,
-and that the planner's errors share the one base class.
+that the planner's errors share the one base class, and that its subclasses set their reason through the
+base class without making it their code.
 
 ### Files modified
 

@@ -14,13 +14,19 @@ from config import cognitive_services_scope
 
 
 class PlannerError(RuntimeError):
-    """Raised when the planner could not be reached or configured."""
+    """Raised when the planner could not be reached or configured.
 
-    def __init__(self, message, *, reason=None, code=None, stage=None, rule=None, attempt=None):
+    ``code`` falls back to ``reason`` unless ``reason_is_code`` is false: a subclass whose
+    reason only describes the failure for logs keeps ``code`` unset.
+    """
+
+    def __init__(
+        self, message, *, reason=None, code=None, stage=None, rule=None, attempt=None, reason_is_code=True,
+    ):
         super().__init__(message)
         self.message = message
         self.reason = reason
-        self.code = code or reason
+        self.code = code or (reason if reason_is_code else None)
         self.stage = stage
         self.rule = rule
         self.attempt = attempt

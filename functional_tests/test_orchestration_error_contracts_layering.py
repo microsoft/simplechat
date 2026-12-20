@@ -7,7 +7,8 @@ Implemented in: 1.0.307
 
 This test ensures that the planner client and its base error, the checkpoint error, and the
 external directory and configuration errors each live in one module below the modules that use
-them, that each moved definition has one copy, that no application module imports a moved name
+them, that each moved definition has one copy, that the planner subclasses set their reason through
+the base class without making it their code, that no application module imports a moved name
 through its old module, that the output storage checks still recognise each error, and that the
 five import layering links this change removed stay off the allow-list.
 """
@@ -155,6 +156,28 @@ def test_the_planner_errors_share_the_one_base_class():
     assert PlannerError is client_error
     for subclass in (PlannerResponseError, ConversationResolutionError):
         assert issubclass(subclass, client_error)
+
+
+def test_the_planner_subclasses_set_their_reason_through_the_base_class():
+    """The base class sets ``reason``; a subclass reason never becomes the client-facing code."""
+    from functions_orchestration_planner import ConversationResolutionError, PlannerError, PlannerResponseError
+
+    cut = PlannerResponseError("length", finish_reason="length", completion_tokens=5)
+    assert (cut.reason, cut.code, cut.finish_reason, cut.completion_tokens) == ("length", None, "length", 5)
+    assert cut.message == "The model did not return a complete response."
+    resolution = ConversationResolutionError(reason="planner_unavailable", attempts=2)
+    assert (resolution.reason, resolution.code, resolution.attempts) == ("planner_unavailable", None, 2)
+    assert ConversationResolutionError().reason == "invalid_resolution"
+    assert PlannerError("unplanned", reason="no_route").code == "no_route"
+    assert PlannerError("unplanned", reason="no_route", code="other").code == "other"
+    for subclass in (PlannerResponseError, ConversationResolutionError):
+        init = next(node for node in ast.walk(ast.parse(Path(sys.modules[subclass.__module__].__file__).read_text(encoding="utf-8")))
+                    if isinstance(node, ast.ClassDef) and node.name == subclass.__name__)
+        assigned = {
+            target.attr for node in ast.walk(init) if isinstance(node, ast.Assign)
+            for target in node.targets if isinstance(target, ast.Attribute)
+        }
+        assert not assigned & {"message", "reason", "code", "stage", "rule", "attempt"}, subclass.__name__
 
 
 if __name__ == "__main__":

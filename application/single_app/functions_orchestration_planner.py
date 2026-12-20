@@ -285,8 +285,7 @@ class PlannerResponseError(PlannerError):
     """A completion was refused, absent, or incomplete rather than malformed JSON."""
 
     def __init__(self, reason, *, finish_reason=None, completion_tokens=None):
-        super().__init__('The model did not return a complete response.')
-        self.reason = reason
+        super().__init__('The model did not return a complete response.', reason=reason, reason_is_code=False)
         # What a cut reply had spent when it stopped: the budget the endpoint really applied.
         self.completion_tokens = (
             completion_tokens if type(completion_tokens) is int and completion_tokens > 0 else None
@@ -304,8 +303,7 @@ class ConversationResolutionError(PlannerError):
         self, message='The conversation could not be interpreted. Please retry your request.',
         *, reason='invalid_resolution', attempts=0,
     ):
-        super().__init__(message)
-        self.reason = reason
+        super().__init__(message, reason=reason, reason_is_code=False)
         self.attempts = attempts
 
 
