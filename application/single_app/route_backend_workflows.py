@@ -21,7 +21,7 @@ from functions_activity_logging import (
     log_workflow_deletion,
     log_workflow_update,
 )
-from functions_appinsights import log_event, sanitize_log_message
+from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info, login_required, user_required
 from functions_file_sync import (
     FILE_SYNC_MANAGER_ROLES,

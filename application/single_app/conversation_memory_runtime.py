@@ -7,10 +7,7 @@ from dataclasses import replace
 from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosHttpResponseError
 
-from config import (
-    cosmos_conversations_container,
-    cosmos_messages_container,
-)
+import config
 from functions_appinsights import log_event
 from functions_chat_memory_blob import get_chat_memory_blob_client
 from functions_collaboration import build_conversation_participation_context
@@ -34,7 +31,7 @@ def resolve_memory_context(execution=None):
     execution = execution or get_m365_execution_context()
     if not isinstance(execution, M365ExecutionContext) or not execution.conversation_id:
         raise MemoryAuthorizationError("An authorized conversation is required for retained evidence.")
-    conversation = cosmos_conversations_container.read_item(
+    conversation = config.cosmos_conversations_container.read_item(
         item=execution.conversation_id, partition_key=execution.conversation_id,
     )
     if execution.workflow_id:
@@ -141,13 +138,13 @@ def resolve_m365_memory(execution):
     if not _authorize_memory_access(context, "register"):
         raise MemoryAuthorizationError("The conversation memory inventory is not authorized.")
     for attempt in range(4):
-        conversation = cosmos_conversations_container.read_item(
+        conversation = config.cosmos_conversations_container.read_item(
             item=context.conversation_id, partition_key=context.conversation_id,
         )
         if conversation.get("m365_working_memory"):
             break
         try:
-            cosmos_conversations_container.replace_item(
+            config.cosmos_conversations_container.replace_item(
                 conversation["id"], body={**conversation, "m365_working_memory": True},
                 etag=conversation["_etag"], match_condition=MatchConditions.IfNotModified,
             )
@@ -188,5 +185,5 @@ def register_memory_artifact(context, run):
             "publication": run.get("publication"),
         },
     }
-    cosmos_messages_container.upsert_item(body=artifact)
+    config.cosmos_messages_container.upsert_item(body=artifact)
     return artifact["id"]

@@ -2881,7 +2881,6 @@ def process_video_document(
     debug_print(f"[VIDEO_INDEXER] Video duration: {video_duration} ({video_duration_seconds} seconds)")
 
     # Log raw insights JSON for complete visibility (debug only)
-    import json
     print(f"\n[VIDEO] ===== RAW INSIGHTS JSON =====", flush=True)
     try:
         insights_json = json.dumps(insights, indent=2, ensure_ascii=False)

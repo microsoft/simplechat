@@ -1932,8 +1932,15 @@ def _test_gpt_connection(payload):
         if response:
             return jsonify({'message': 'GPT connection successful'}), 200
     except Exception as e:
-        print(str(e))
-        return jsonify({'error': f'Error generating model response: {str(e)}'}), 500
+        # The service's error text can carry endpoint and request details; it goes to the log,
+        # and the browser gets a fixed message (from 1.0.XXX).
+        log_event(
+            "[ADMIN_SETTINGS] GPT connection test failed.",
+            extra={"error_type": type(e).__name__, "error": str(e)},
+            level=logging.WARNING,
+            exceptionTraceback=True,
+        )
+        return jsonify({'error': 'Error generating model response. Check the endpoint, model and credentials; the application log has the details.'}), 500
     return None
 
 
@@ -2147,7 +2154,15 @@ def _test_safety_connection(payload):
         if cs_response:
             return jsonify({'message': 'Safety connection successful'}), 200
     except Exception as e:
-        return jsonify({'error': f'Safety connection error: {str(e)}'}), 500
+        # The service's error text can carry endpoint and request details; it goes to the log,
+        # and the browser gets a fixed message (from 1.0.XXX).
+        log_event(
+            "[ADMIN_SETTINGS] Content Safety connection test failed.",
+            extra={"error_type": type(e).__name__, "error": str(e)},
+            level=logging.WARNING,
+            exceptionTraceback=True,
+        )
+        return jsonify({'error': 'Safety connection error. Check the endpoint and credentials; the application log has the details.'}), 500
     return None
 
 

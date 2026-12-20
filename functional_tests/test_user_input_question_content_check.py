@@ -19,7 +19,6 @@ from dataclasses import replace
 import functools
 import importlib
 import json
-import sys
 
 import pytest
 

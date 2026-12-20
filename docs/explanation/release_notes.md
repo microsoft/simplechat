@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.XXX)**
+
+#### Bug Fixes
+
+*   **Code Scanning Alerts and a Slow Import Test Fixed Before the Staging Release**
+    *   The agent plugin loader no longer writes plugin details or plugin errors to standard output; its application log records already carry them.
+    *   The GPT and Content Safety connection tests on the admin settings page now show a fixed message when the service call fails, and the service's error goes to the application log instead of the browser.
+    *   The workflow runs module no longer exports a name it does not define, and the conversation memory module reads its Cosmos DB containers when it uses them.
+    *   Unused imports and variables were removed across the application and the tests. Modules that used re-exported names (the legacy action validators, the admin secret placeholder and the generated export catalog) now import them from the modules that define them.
+    *   The hand-off import test, which starts 30 fresh interpreters, is split into a normal-interpreter file and an optimized-interpreter file so each finishes well within the test runner's per-file limit. It keeps all 31 tests.
+    *   (Ref: `semantic_kernel_loader.py`, `route_backend_settings.py`, `functions_orchestration_workflow_runs.py`, `conversation_memory_runtime.py`, `legacy_action_validation.py`, `test_orchestration_workflow_handoff_imports.py`, `test_orchestration_workflow_handoff_imports_optimized.py`, `test_support/handoff_import_probe.py`, `test_development_to_staging_1_0_310_codeql_fixes.py`, `DEVELOPMENT_TO_STAGING_1_0_310_CI_AND_CODEQL_FIX.md`)
+
 ### **(v1.0.310)**
 
 #### Bug Fixes

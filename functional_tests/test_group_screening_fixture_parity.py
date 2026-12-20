@@ -116,7 +116,7 @@ class RealScreening:
         repository_module = importlib.import_module("content_screening.repository")
         service = importlib.import_module("content_screening.service")
         storage = importlib.import_module("content_screening.storage")
-        jobs = importlib.import_module("content_screening.jobs")
+        importlib.import_module("content_screening.jobs")
         job_fence = importlib.import_module("content_screening.job_fence")
         document_scans = importlib.import_module("content_screening.document_scans")
         self.repository = repository_module.ScreeningRepository(
