@@ -29,7 +29,6 @@ from functions_workflow_bindings import (
     load_workflow_reference,
     resolve_workflow_task_inputs,
 )
-from functions_workflow_chat_execution import build_workflow_chat_seeds
 from functions_workflow_configuration import WorkflowConfigurationError, chat_execution_reading_spreadsheets
 from test_workflow_task_result_handoff import build_inventory_run
 
@@ -171,14 +170,14 @@ def test_chat_seeds_select_the_spreadsheets_in_their_own_workspaces():
             {"document_id": "public-sheet", "scope_type": "public", "scope_id": "public-1", "file_name": ""},
         ],
     }
-    seeds = build_workflow_chat_seeds(workflow, {"required_capabilities": ["tabular_analyze"]})
+    seeds = functions_workflow_chat_execution.build_workflow_chat_seeds(workflow, {"required_capabilities": ["tabular_analyze"]})
     assert seeds["document_ids"] == ["capacity-source", "group-sheet", "public-sheet"]
     assert seeds["document_labels"] == {"capacity-source": "shelter-capacity.csv", "group-sheet": "beds.xlsx"}
     assert seeds["active_group_ids"] == ["group-1"]
     assert seeds["active_public_workspace_ids"] == ["public-1"]
     assert seeds["doc_scope"] == "all"
     assert seeds["required_capabilities"] == ["tabular_analyze"]
-    personal_only = build_workflow_chat_seeds(
+    personal_only = functions_workflow_chat_execution.build_workflow_chat_seeds(
         {**workflow, "workflow_spreadsheet_documents": workflow["workflow_spreadsheet_documents"][:1]},
         {"required_capabilities": ["tabular_analyze"]},
     )
@@ -188,7 +187,7 @@ def test_chat_seeds_select_the_spreadsheets_in_their_own_workspaces():
 
 def test_seeds_without_spreadsheets_are_unchanged():
     workflow = {**WORKFLOW, "document_action": {"type": "none"}, "runner_type": "model"}
-    seeds = build_workflow_chat_seeds(workflow, {"required_capabilities": []})
+    seeds = functions_workflow_chat_execution.build_workflow_chat_seeds(workflow, {"required_capabilities": []})
     assert seeds["document_ids"] == [] and seeds["document_labels"] == {} and seeds["doc_scope"] == "personal"
 
 
@@ -222,7 +221,7 @@ def spreadsheet_run(monkeypatch, *, chat_execution=None, settings=SETTINGS, stra
         children.append({
             "configuration": configuration,
             "prompt": execution_workflow["task_prompt"],
-            "seeds": build_workflow_chat_seeds(execution_workflow, configuration),
+            "seeds": functions_workflow_chat_execution.build_workflow_chat_seeds(execution_workflow, configuration),
         })
         return {
             "reply": "S1 83.33%, S2 40.00%, S3 missing approved occupancy, S4 71.43%.",
@@ -332,7 +331,7 @@ def test_saved_wf08_definition_reads_its_spreadsheets_in_full_and_reports_from_t
     children = []
 
     def child(execution_workflow, settings, *, configuration, **kwargs):
-        children.append(build_workflow_chat_seeds(execution_workflow, configuration))
+        children.append(functions_workflow_chat_execution.build_workflow_chat_seeds(execution_workflow, configuration))
         return {
             "reply": "shelter_id,occupancy_percentage\nS1,83.33\nS2,40.00\nS3,\nS4,71.43",
             "execution_status": "succeeded", "chat_execution_enabled": True,
