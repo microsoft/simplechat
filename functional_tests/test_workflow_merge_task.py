@@ -838,6 +838,8 @@ def runner_merge(app, monkeypatch, files, *, cancelled=False):
         "WorkflowInputError": WorkflowInputError,
         "WORKFLOW_RUN_CANCELLED_MESSAGE": "Workflow cancellation was requested.",
         "current_workflow_execution": lambda: None,
+        # The runner passes the operations uploader to the merged-file export (1.0.308).
+        "upload_generated_file_artifact_stream_for_user": upload,
     })
     run = namespace["_execute_document_merge_workflow"]
     return lambda action: run(dict(WORKFLOW), action, SETTINGS, conversation_id=CONVERSATION, run_id=RUN_ID,

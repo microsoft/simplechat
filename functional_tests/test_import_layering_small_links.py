@@ -2,8 +2,8 @@
 # test_import_layering_small_links.py
 """
 Functional test for the import layering moves that removed eight small links.
-Version: 1.0.394
-Implemented in: 1.0.394
+Version: 1.0.310
+Implemented in: 1.0.310
 
 This test ensures that each definition these moves took out of a module now has one copy, in its new
 module; that no application module imports a moved name through the module it came from; that the

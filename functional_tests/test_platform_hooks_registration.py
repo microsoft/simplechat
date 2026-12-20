@@ -2,7 +2,7 @@
 # test_platform_hooks_registration.py
 """
 Functional test for the platform hooks registered once at startup.
-Version: 1.0.394
+Version: 1.0.310
 Implemented in: 1.0.233
 
 This test ensures that settings, Key Vault and the generated artifact source dispatch reach the

@@ -26,6 +26,8 @@ from flask import Flask, jsonify, request
 ROOT = Path(__file__).resolve().parents[1]
 ROUTES = ROOT / "application" / "single_app" / "route_backend_workflows.py"
 RUNNER = ROOT / "application" / "single_app" / "functions_workflow_runner.py"
+# The run item id moved out of the runner (1.0.308).
+RUN_ITEMS = ROOT / "application" / "single_app" / "functions_workflow_task_run_items.py"
 sys.path.insert(0, str(RUNNER.parent))
 
 # Import the domain error after establishing the worktree module path.
@@ -142,7 +144,7 @@ def result_client():
         "_workflow_task_run_item_id",
     }
     nodes = []
-    for path in (ROUTES, RUNNER):
+    for path in (ROUTES, RUN_ITEMS):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.FunctionDef) and node.name in names:
                 node.decorator_list = []

@@ -152,9 +152,16 @@ preparation, the native computation contract, the image readiness check, the sav
 and the workflow run outcomes) below the modules that use them, and the image edit capability below the image editor: the list went from 33 to 23 links.
 1.0.307 moved the planner client and its base error, the checkpoint error, and the external directory and
 configuration errors below the modules that use them: the list went from 23 to 18 links.
-1.0.394 moved nine small pieces, among them the native compute callback, the document publication
+1.0.308 moved the workflow run item ids, the saved report checks, the alert signals and the chat image
+upload below their users, and passed the saved Analyze uploaders and the workflow file uploader in as
+required arguments: the list went from 18 to 12 links.
+1.0.309 moved the scan job lease fence below the screening repository, and the scan pipeline, the job
+runner and the review decisions above the screening service into `content_screening.document_scans`, with
+the document intake entry points above both in `functions_document_intake`: the list went from 12 to 8
+links.
+1.0.310 moved nine small pieces, among them the native compute callback, the document publication
 views, the runtime usage recorder and the orchestration output's source binding, and gave the
-generated artifact sources six startup hooks to their owners: the list went from 18 to 10 links.
+generated artifact sources six startup hooks to their owners: the list went from 8 to 0 links.
 
 ## Usage Instructions
 

@@ -96,6 +96,11 @@ class ArtifactBlobs:
         return Blob()
 
 
+def operations_upload(*args, **kwargs):
+    """The chat artifact uploader the fixtures install on the operations module, read at call time."""
+    return sys.modules["functions_simplechat_operations"].upload_generated_file_artifact_stream_for_user(*args, **kwargs)
+
+
 @pytest.fixture
 def artifact_services(publication, monkeypatch):
     services = publication
@@ -264,7 +269,8 @@ def saved_output_artifact(artifact_services, monkeypatch, request):
             execution = StructuredWorkflowExecution(store, lease, workflow, "run", settings=artifact_services.settings)
             with workflow_execution_scope(execution):
                 return materialize_workflow_saved_output(
-                    execution, receipt, actor_user_id="owner", conversation_id="conversation-1", **kwargs,
+                    execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
+                    **{"upload": operations_upload, **kwargs},
                 )
 
     return SimpleNamespace(
@@ -496,7 +502,7 @@ def test_duplicate_business_keys_remain_saved_but_are_never_exported(artifact_se
             with workflow_execution_scope(execution), pytest.raises((ValueError, AnalysisResultUnavailable)):
                 materialize_workflow_saved_output(
                     execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
-                    allow_partial=accepted_partial,
+                    allow_partial=accepted_partial, upload=operations_upload,
                 )
     original = open_workflow_record_input(
         workflow, "run", receipt["producer"], receipt["result_ref"], output_name="records", inspection=True,
@@ -522,11 +528,13 @@ def test_real_export_quota_is_exact_and_never_publishes_a_prefix(artifact_servic
                 with pytest.raises(ValueError, match="size limit"):
                     materialize_workflow_saved_output(
                         execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
+                        upload=operations_upload,
                     )
                 assert artifact_services.blobs.writes == 0
             else:
                 artifact = materialize_workflow_saved_output(
                     execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
+                    upload=operations_upload,
                 )
                 assert artifact_services.blobs.data[(artifact["blob_container"], artifact["blob_path"])] == encoded()
     reader = open_workflow_record_input(workflow, "run", receipt["producer"], receipt["result_ref"], output_name="records")

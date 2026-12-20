@@ -13,6 +13,10 @@ import base64
 import json
 import os
 import time
+from functions_document_intake import (
+    queue_group_workspace_upload_from_temp_file,
+    queue_personal_workspace_upload_from_temp_file,
+)
 from functions_office_media import extract_docx_comments, format_word_comments_section
 from config import *
 import fitz
@@ -75,7 +79,7 @@ from functions_public_workspaces import (
     get_user_role_in_public_workspace,
     get_user_visible_public_workspace_ids_from_settings,
 )
-from functions_simplechat_operations import upload_chat_image_bytes_for_user
+from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 from functions_appinsights import log_event
 from functions_document_provenance import chat_upload_origin
 from functions_chat_bootstrap_cache import (
