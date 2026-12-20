@@ -12,6 +12,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Only workflows this conversation created, and that nobody has edited in the workflow editor since, can be changed from chat. Everything else is still changed in the workflow editor. A workflow edited, deleted or running after the change was proposed is refused with a clear message and nothing is saved.
     *   (Ref: `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflows.py`, `functions_workflow_drafts.py`, `functions_personal_workflows.py`, `functions_workflow_definitions.py`, `functions_orchestration_planner.py`, `WorkflowProposalCard.tsx`, `test_workflow_revise_from_chat.py`, `test_workflow_revise_saved_turns.py`, `CHAT_WORKFLOW_REVISIONS.md`)
 
+
+### **(v1.0.308)**
+
+#### Bug Fixes
+
+*   **Saved Analyze and Image Editing No Longer Import the Modules Above Them**
+    *   Saved Analyze imported the workflow runner, workflow reporting and the chat operations. The chat operations imported the workflow runner. Image generation and image editing imported the chat operations, and image editing imported image generation and image instruction options.
+    *   The workflow run item ids, the saved report checks, the alert signals, and the chat image upload moved to four small modules below their users. Saved Analyze export now takes its uploader and its cleanup as required arguments, and the workflow file exports take their uploader. Every caller passes the functions the modules used to import.
+    *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 18 to 12 links.
+    *   (Ref: `functions_workflow_task_run_items.py`, `functions_saved_report_checks.py`, `functions_workflow_alert_signals.py`, `functions_chat_image_uploads.py`, `functions_saved_analysis.py`, `functions_workflow_artifacts.py`, `import_layers.json`, `test_saved_analysis_image_layering.py`, `IMPORT_LAYERING_SAVED_ANALYSIS_IMAGES_FIX.md`)
 ### **(v1.0.307)**
 
 #### Bug Fixes
