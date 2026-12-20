@@ -302,10 +302,11 @@ from functions_workflow_results import (
     authorize_workflow_task_result_read,
 )
 from functions_notifications import create_workflow_priority_notification
+from functions_workflow_task_run_items import _workflow_task_run_item_id
+from functions_workflow_alert_signals import get_workflow_alert_signals, workflow_alert_signal_scope
 from functions_workflow_alerts import (
     build_workflow_alert_facts,
     evaluate_workflow_alert_rules,
-    normalize_agent_alert_signal,
     normalize_alert_severity,
     resolve_workflow_alert_config,
     summarize_alert_decision,
@@ -5446,10 +5447,6 @@ def _mirror_workflow_visualizations_to_created_conversations(workflow, source_as
 
 WORKFLOW_ALERT_PRIORITIES = {'low', 'medium', 'high'}
 
-# Alert signals raised by an agent during a run are collected per run through a
-# context variable so the SimpleChat plugin can hand them to the rule engine
-# without threading the run through every kernel invocation.
-_workflow_alert_signal_context = ContextVar('workflow_alert_signals', default=None)
 _workflow_delegation_budget = ContextVar('workflow_delegation_budget', default=None)
 _workflow_execution_identity = ContextVar('workflow_execution_identity', default=None)
 
@@ -5481,54 +5478,6 @@ def _workflow_agent_execution_context(workflow):
     bridge = identity.bridge(selected_agent) if identity is not None and identity.bridge else nullcontext()
     with bridge, _ensure_execution_context(user_id):
         yield user_id
-
-
-@contextmanager
-def workflow_alert_signal_scope(workflow=None, run_id=None):
-    """Collect agent raised alert signals for the duration of a workflow run."""
-    scope = {
-        'workflow_id': str((workflow or {}).get('id') or '').strip(),
-        'run_id': str(run_id or '').strip(),
-        'signals': [],
-    }
-    token = _workflow_alert_signal_context.set(scope)
-    try:
-        yield scope
-    finally:
-        _workflow_alert_signal_context.reset(token)
-
-
-def is_workflow_alert_signal_scope_active():
-    """Return True when the caller is running inside a workflow run."""
-    return isinstance(_workflow_alert_signal_context.get(), dict)
-
-
-def record_workflow_alert_signal(severity, title='', reason='', signal_name=''):
-    """Record an agent raised alert signal for the active workflow run.
-
-    Returns the normalized signal, or None when no workflow run is active so the
-    caller can refuse instead of fabricating a notification.
-    """
-    scope = _workflow_alert_signal_context.get()
-    if not isinstance(scope, dict):
-        return None
-
-    signal = normalize_agent_alert_signal({
-        'severity': severity,
-        'title': title,
-        'reason': reason,
-        'signal_name': signal_name,
-    })
-    scope['signals'].append(signal)
-    return signal
-
-
-def get_workflow_alert_signals():
-    """Return the alert signals raised so far during the active workflow run."""
-    scope = _workflow_alert_signal_context.get()
-    if not isinstance(scope, dict):
-        return []
-    return list(scope.get('signals') or [])
 
 
 def _build_workflow_alert_model_evaluator(workflow, settings=None):
@@ -11233,7 +11182,8 @@ def _execute_document_merge_workflow(
 
         return materialize_workflow_merged_file(
             workflow, run_id=run_id, actor_user_id=user_id,
-            execution_check=execution.check if execution is not None else None, **fields,
+            execution_check=execution.check if execution is not None else None,
+            upload=upload_generated_file_artifact_stream_for_user, **fields,
         )
 
     def progress(update):
@@ -11924,12 +11874,6 @@ def _resolve_workflow_task_runner(workflow, task, settings, actor_user_id=None):
     return execution_workflow, runner_audit
 
 
-def _workflow_task_run_item_id(run_id, task_id, execution_id=None):
-    if execution_id is not None:
-        return str(uuid.uuid5(uuid.NAMESPACE_URL, f'workflow-execution:{run_id}:{execution_id}'))
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f'workflow-task:{run_id}:{task_id}'))
-
-
 def _save_workflow_task_run_item(
     workflow,
     run_id,
@@ -12095,6 +12039,8 @@ def _execute_workflow_dispatch(
             return format_saved_analysis(
                 execution_workflow['_saved_analysis_inputs'], output_format,
                 conversation_id=conversation_id, producer=execution_workflow['_analysis_producer'],
+                upload_artifact=upload_generated_analysis_artifact_for_current_user,
+                delete_artifact=delete_generated_chat_artifact_for_current_user,
                 cancel_requested=lambda: _is_workflow_run_cancellation_requested(execution_workflow, run_id),
             )
     document_action = _get_document_action_config(execution_workflow)
@@ -13462,6 +13408,7 @@ def _execute_workflow_file_output(workflow, task, *, actor_user_id=None, convers
             source_kind=workflow_file_source_kind(file_output, bindings[0]['expected_kind']),
             file_name=file_name, actor_user_id=actor_user_id or workflow.get('user_id'),
             conversation_id=conversation_id, allow_partial=bindings[0].get('allow_partial', False),
+            upload=upload_generated_file_artifact_stream_for_user,
         )
     except AnalysisResultUnavailable as exc:
         log_event(
@@ -13547,6 +13494,7 @@ def _execute_workflow_analysis_publication(
         artifact = materialize_workflow_saved_output(
             execution, receipt, actor_user_id=actor, conversation_id=conversation_id,
             allow_partial=bindings[0].get('allow_partial', False),
+            upload=upload_generated_file_artifact_stream_for_user,
         )
         producer = receipt['producer']
         request_id = f"workflow-publication:v3:{execution.execution_id()}:{producer['execution_id']}:{producer['attempt']}"

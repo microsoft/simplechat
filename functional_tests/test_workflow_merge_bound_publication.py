@@ -30,7 +30,7 @@ from functions_workflow_artifacts import (
 )
 from functions_workflow_file_card import workflow_file_card
 from test_analysis_artifact_publication import publication  # noqa: F401  (fixture)
-from test_workflow_saved_output_artifacts import artifact_services, history_messages  # noqa: F401  (fixture)
+from test_workflow_saved_output_artifacts import artifact_services, history_messages, operations_upload  # noqa: F401  (fixture)
 
 
 MERGED = b"Source File,Region,Amount\r\nnorth.csv,North,10\r\nsouth.csv,South,7\r\n"
@@ -65,6 +65,7 @@ def publish(services, *, content=MERGED, sources=SOURCES, definition=None, file_
         merge_kind="tabular", documents=sources, file_name=file_name, output_format="csv",
         file_content=io.BytesIO(content), size_bytes=len(content), content_sha256=hashlib.sha256(content).hexdigest(),
         capability="file_merge", summary="Merged 2 row(s) from 2 file(s).", execution_check=lambda: None,
+        upload=operations_upload,
     )
 
 

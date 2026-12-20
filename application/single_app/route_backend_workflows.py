@@ -94,7 +94,8 @@ from functions_source_review import (
     is_source_review_enabled_for_user,
     validate_url_access_request,
 )
-from functions_workflow_runner import _workflow_task_run_item_id, create_workflow_run_id, run_group_workflow, run_personal_workflow
+from functions_workflow_runner import create_workflow_run_id, run_group_workflow, run_personal_workflow
+from functions_workflow_task_run_items import _workflow_task_run_item_id
 from functions_workflow_result_store import (
     AnalysisWorkUnitConflictError,
     WorkflowResultIntegrityError,
