@@ -189,7 +189,7 @@ def test_the_generated_source_dispatch_is_in_no_import_cycle():
 
 def test_each_dispatch_hook_is_declared_and_registered_for_its_owner():
     import platform_hook_registration
-    from platform_hooks import PLATFORM_HOOK_NAMES
+    import platform_hooks
 
     registration = _tree("platform_hook_registration")
     owners = {
@@ -199,7 +199,7 @@ def test_each_dispatch_hook_is_declared_and_registered_for_its_owner():
         for node in registration.body if isinstance(node, ast.FunctionDef)
     }
     for hook, owner in DISPATCH_HOOKS.items():
-        assert hook in PLATFORM_HOOK_NAMES
+        assert hook in platform_hooks.PLATFORM_HOOK_NAMES
         assert owners[hook] == {owner}
         assert hook not in platform_hook_registration.unregistered_platform_hooks()
 
