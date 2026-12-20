@@ -10,9 +10,13 @@ payloads, exact deletion feedback, cancellation, and visible API failures.
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -33,7 +37,7 @@ STORAGE_STATE = os.getenv('SIMPLECHAT_UI_ADMIN_STORAGE_STATE') or os.getenv(
 
 def test_file_processing_log_cleanup_controls_are_safe_and_accessible():
     """Validate the static UI and client contract."""
-    template = ADMIN_TEMPLATE.read_text(encoding='utf-8')
+    template = read_composed_template(ADMIN_TEMPLATE)
     js_source = ADMIN_JS.read_text(encoding='utf-8')
 
     required_ids = [

@@ -19,9 +19,13 @@ conversation cache metrics.
 """
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -135,7 +139,7 @@ def test_admin_conversation_cache_dashboard_renders_safe_metrics():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_conversation_cache_markup(template)
 
     playwright_context = sync_playwright().start()
@@ -170,7 +174,7 @@ def test_admin_document_access_index_dashboard_renders_safe_controls():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_document_access_index_markup(template, enable_dai_debug=False)
 
     playwright_context = sync_playwright().start()
@@ -224,7 +228,7 @@ def test_admin_document_access_index_debug_mode_renders_hidden_controls():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_document_access_index_markup(template, enable_dai_debug=True)
 
     playwright_context = sync_playwright().start()
@@ -258,7 +262,7 @@ def test_admin_cosmos_maintenance_dashboard_renders_safe_controls():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_cosmos_maintenance_markup(template)
 
     playwright_context = sync_playwright().start()
@@ -290,7 +294,7 @@ def test_admin_cosmos_maintenance_dashboard_renders_safe_controls():
 
 def test_admin_document_access_index_dashboard_wiring_contract():
     """Validate static ids, endpoint wiring, and Wave 5B field exposure."""
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     source = ADMIN_JS.read_text(encoding="utf-8")
 
     required_ids = [

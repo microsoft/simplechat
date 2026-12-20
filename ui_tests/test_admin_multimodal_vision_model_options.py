@@ -15,7 +15,12 @@ from pathlib import Path
 import pytest
 from jinja2 import Environment
 
-from application.single_app.functions_model_capabilities import is_vision_capable_model
+import sys
+
+# The capability module imports its siblings by bare name, as the app does.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
+
+from functions_model_capabilities import is_vision_capable_model  # noqa: E402
 
 try:
     from playwright.sync_api import expect, sync_playwright

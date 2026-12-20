@@ -12,6 +12,7 @@ import { openUserInputContinuation, saveUserInput, stopUserInput, syncUserInput 
 import { continueSavedInteraction } from '../../lib/orchestrationController';
 import type { ElicitationContext, ElicitationResponse } from '../../lib/orchestration';
 import type { ConversationKind } from '../../lib/endpoints';
+import { randomUuid } from '../../lib/randomUuid';
 
 export function UserInputCards({ conversationId, conversationKind }: {
     conversationId: string; conversationKind: ConversationKind | null;
@@ -101,7 +102,7 @@ export function UserInputCard({ input, csrf, onRefresh }: {
         working.current = true;
         const fingerprint = JSON.stringify({ response, context });
         const submissionId = input.submission_id
-            ?? (draft.submissionFingerprint === fingerprint ? draft.submissionId : null) ?? crypto.randomUUID();
+            ?? (draft.submissionFingerprint === fingerprint ? draft.submissionId : null) ?? randomUuid();
         update((current) => ({
             ...current, submitting: true, error: null, submissionId, submissionFingerprint: fingerprint,
         }));

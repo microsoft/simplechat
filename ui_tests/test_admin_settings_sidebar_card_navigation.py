@@ -9,9 +9,13 @@ the matching tab and section from the Admin Settings left sidebar.
 """
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -128,7 +132,7 @@ def _require_ui_environment():
 @pytest.mark.ui
 def test_admin_sidebar_exposes_every_new_card_destination():
     """Validate the versioned HTML and JavaScript navigation contract."""
-    admin_source = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    admin_source = read_composed_template(ADMIN_TEMPLATE)
     sidebar_source = SIDEBAR_TEMPLATE.read_text(encoding="utf-8")
     script_source = SIDEBAR_SCRIPT.read_text(encoding="utf-8")
 

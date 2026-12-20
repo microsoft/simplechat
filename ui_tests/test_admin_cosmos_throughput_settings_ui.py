@@ -27,9 +27,13 @@ Version 0.250.054 adds regression coverage that Scale-only sections remain insid
 
 from html.parser import HTMLParser
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -111,7 +115,7 @@ def test_admin_cosmos_throughput_controls_render_from_template():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     required_ids = [
         "cosmos-throughput-section",
         "cosmos_throughput_autoscale_enabled",
@@ -257,7 +261,7 @@ def test_admin_cosmos_throughput_controls_render_from_template():
 
 def test_scale_only_sections_remain_inside_scale_tab_when_dai_debug_disabled():
     """Scale-only sections should not bleed into other Admin Settings tabs."""
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     rendered_template = _render_template_with_dai_debug_disabled(template)
     parser = _TabPaneAncestorParser({
         "cosmos-throughput-section",
@@ -308,7 +312,7 @@ def test_container_metrics_table_supports_sorting_and_filtering():
     assert "No container policies match the current filter." in source
     assert "cosmos-throughput-refresh-table-btn" in source
     assert "No containers match the current filter." in source
-    assert "data-sort-field" in ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    assert "data-sort-field" in read_composed_template(ADMIN_TEMPLATE)
 
 
 def test_cached_cosmos_status_renders_before_refresh():
@@ -355,7 +359,7 @@ def test_global_container_policy_enforcement_ui_logic():
 def test_cosmos_throughput_portal_managed_limit_ui_logic():
     """The frontend should mark high-throughput targets as monitor-only in SimpleChat."""
     source = ADMIN_JS.read_text(encoding="utf-8")
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
 
     assert "COSMOS_THROUGHPUT_SIMPLECHAT_MAX_RU = 10000" in source
     assert "Throughput above 10,000 RU/s is monitored only in SimpleChat" in source

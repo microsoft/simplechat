@@ -6,6 +6,7 @@ Implemented in: 0.261.195
 Notices about a chat-started run's results open the run in V2: 0.261.251
 Workflow-activity links open the V2 workflow-activity page, with the query they carry: 0.261.448
 Notices about a Microsoft 365 pending action open its card in V2 chat, not classic chat: 0.261.307
+The chat's background polls are answered from v2_pending_action_stubs: 1.0.309
 
 Exercises the real rail, bell, panel, chat page, preferences tab, stores and notification
 runtime, bundled by fixtures/notification_bell. Only HTTP answers and the browser APIs a
@@ -35,6 +36,7 @@ if str(ROOT) not in sys.path:
 # fixture module of the same name when both suites run in one session.
 from ui_tests.fixtures.agent_delegation.harness_build import ensure_bundle  # noqa: E402
 from ui_tests.fixtures.playwright_connection import connect_options  # noqa: E402,F401
+from ui_tests.fixtures.v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from ui_tests.fixtures.v2_notification_stubs import (  # noqa: E402
     conversation_mark_read_payload,
     notification_count_payload,
@@ -422,6 +424,8 @@ class NotificationApi:
         ):
             if answer(route, method, path, query):
                 return
+        if answer_background_poll(route):
+            return
         self.unexpected.append(f"{method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected fixture request."})
 

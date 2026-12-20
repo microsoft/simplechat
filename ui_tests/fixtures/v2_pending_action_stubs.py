@@ -4,6 +4,7 @@ The saved-action list request the V2 chat makes whenever a conversation is open.
 Version: 1.0.257
 Implemented in: 0.261.307
 One call for every closed-API fixture, and one message for a request none answers: 1.0.257
+The Admin Settings page's document readiness read answered here too: 1.0.309
 
 The chat reads a conversation's saved Microsoft 365 actions (an email or a calendar change
 waiting behind Send, Send now and Cancel) when the conversation opens, when the window comes back
@@ -48,6 +49,20 @@ BACKGROUND_POLL_PAYLOADS = {
 }
 
 
+# Requests the V2 Admin Settings page makes on every load (1.0.53): the document readiness
+# checklist shown beside the document sections. Answered as a deployment where nobody has begun
+# setting documents up, so the checklist stays hidden. A suite about the checklist answers the
+# path itself before calling `answer_background_poll`.
+ADMIN_BACKGROUND_READ_PAYLOADS = {
+    "/api/v2/admin/document-readiness": lambda: {
+        "ready": False,
+        "started": False,
+        "requirements": [],
+        "sections": [],
+    },
+}
+
+
 def background_poll_payload(method, path):
     """Return the empty answer for one of the chat's background polls, or None for other requests.
 
@@ -63,7 +78,7 @@ def background_poll_payload(method, path):
         return None
     if path == PENDING_ACTIONS_PATH:
         return pending_actions_payload()
-    factory = BACKGROUND_POLL_PAYLOADS.get(path)
+    factory = BACKGROUND_POLL_PAYLOADS.get(path) or ADMIN_BACKGROUND_READ_PAYLOADS.get(path)
     return factory() if factory else None
 
 
@@ -92,7 +107,8 @@ def unanswered_requests_message(requests):
     names = ", ".join(dict.fromkeys(str(request) for request in requests))
     return (
         f"The page made requests this fixture does not answer: {names}. "
-        "If the V2 chat now makes one in the background whenever a conversation is open, add its "
-        "path to BACKGROUND_POLL_PAYLOADS in ui_tests/fixtures/v2_pending_action_stubs.py, which "
+        "If the V2 chat or Admin Settings page now makes one in the background on every load, add its "
+        "path to BACKGROUND_POLL_PAYLOADS or ADMIN_BACKGROUND_READ_PAYLOADS in "
+        "ui_tests/fixtures/v2_pending_action_stubs.py, which "
         "every closed-API suite shares. Otherwise answer it in this suite's own route handler."
     )

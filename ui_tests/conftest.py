@@ -4,6 +4,8 @@ Shared pytest configuration for this test directory.
 
 Version: 0.261.203
 Implemented in: 0.261.203 (issue #1572)
+In-memory Cosmos client when no account is configured, as in functional_tests: 1.0.309
+ui_tests/known_failures.txt applied with the functional list's rules: 1.0.309
 
 The code between the "pytest return-False guard (#1572)" markers below fails a
 pytest test whose function returns False. The same guard block lives in
@@ -122,3 +124,29 @@ except ModuleNotFoundError as _error:
     # tests do that) runs without the isolation plugin.
     if _error.name not in ("test_support", "test_support.module_isolation"):
         raise
+
+
+# With no Cosmos DB account configured, let UI tests that import an application module
+# (and through it config.py) run against the in-memory Cosmos client, as functional
+# tests do. See functional_tests/test_support/offline_cosmos.py.
+try:
+    from test_support.offline_cosmos import install_offline_cosmos  # noqa: E402
+except ModuleNotFoundError as _error:
+    if _error.name not in ("test_support", "test_support.offline_cosmos", "test_support.live_services"):
+        raise
+else:
+    install_offline_cosmos()
+
+
+# Tests listed in ui_tests/known_failures.txt are expected to fail until they are fixed,
+# with the same rules as functional_tests/known_failures.txt: a listed test that passes
+# fails the run, and the list may only shrink. See test_support/known_failures.py; set
+# SIMPLECHAT_IGNORE_KNOWN_FAILURES=1 to disable.
+def pytest_configure(config):
+    try:
+        from test_support.known_failures import register
+    except ModuleNotFoundError as error:
+        if error.name not in ("test_support", "test_support.known_failures"):
+            raise
+        return
+    register(config, _Path(__file__).resolve().parent)

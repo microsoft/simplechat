@@ -32,10 +32,14 @@ separate RU Boost testing.
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -54,7 +58,7 @@ STORAGE_STATE = os.getenv("SIMPLECHAT_UI_ADMIN_STORAGE_STATE") or os.getenv("SIM
 
 def test_admin_data_management_controls_render_from_template():
     """Validate the Data Management controls are present in the admin template."""
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     js_source = ADMIN_JS.read_text(encoding="utf-8")
     css_source = STYLES_CSS.read_text(encoding="utf-8")
 

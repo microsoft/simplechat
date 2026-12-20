@@ -451,6 +451,10 @@ PAGE_TESTS = [
     test_a_suggested_list_collects_its_minimum_one_line_each,
 ]
 
+# Under pytest these fixtures do what main() does: one harness page, reset before each page
+# check, set as _PAGE for its duration.
+_orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals(), required=True, fail_on_page_errors=True)
+
 
 def main():
     results = [test_version_is_at_least_the_implementing_release()]

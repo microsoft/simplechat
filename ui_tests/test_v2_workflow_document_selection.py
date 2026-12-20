@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'functional_tests'))
 sys.path.insert(0, str(ROOT / 'ui_tests'))
 sys.path.insert(0, str(ROOT / 'ui_tests' / 'fixtures'))
+sys.path.insert(0, str(ROOT / 'application' / 'single_app'))  # workflow_assist imports app modules by bare name
 
 from test_support import workflow_assist as wa
 from test_workflow_goal_first_authoring import PROMPT, goal_operations
