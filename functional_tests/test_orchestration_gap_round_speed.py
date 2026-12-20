@@ -45,7 +45,6 @@ from test_orchestration_claim_check import (  # noqa: E402
     ANSWER, CLAIM_POLICY, CONTRACT, EVIDENCE, INSTRUCTION, SIGNED, Model, _assess,
 )
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
-from test_support.claim_check_stand_in import claim_check_reply  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
 claims = importlib.import_module("functions_claim_check")
