@@ -2,7 +2,7 @@
 # test_agent_argument_refusal_round.py
 """
 Functional test for the agent's extra round after a correctable refusal.
-Version: 1.0.102
+Version: 1.0.XXX
 Implemented in: 1.0.102
 
 This test ensures that when the results of the model's last round of calls in an agent's turn
@@ -106,7 +106,8 @@ def _text(content):
 def _finding(arguments=None):
     """The finding the agent is given in place of its reply, as the model reads it."""
     refusal = Mission([]).get_parameter_values(IN_WORDS)
-    correction = {key: value for key, value in refusal.items() if key not in ("success", "error_type")}
+    # Without the fields that only say it is a refusal; ``outcome`` from 1.0.XXX.
+    correction = {key: value for key, value in refusal.items() if key not in ("success", "error_type", "outcome")}
     return {"finding": {
         "error_code": "argument_refusal_not_acted_on",
         "refused_calls": [{

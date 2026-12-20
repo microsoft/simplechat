@@ -12,6 +12,12 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every route reads it: an agent step keeps the result and gives the answer the same server note and observation an action step does, a chat agent shows the call as answered, and a workflow task is not failed for it. The action step reads the same typed field.
     *   (Ref: `functions_call_outcomes.py`, `openapi_plugin.py`, `blob_storage_plugin.py`, `bitbucket_plugin.py`, `log_analytics_plugin.py`, `functions_orchestration_actions.py`, `functions_orchestration_adapters.py`, `functions_orchestration_operations.py`, `test_not_found_result_all_routes.py`, `NOT_FOUND_RESULT_ALL_ROUTES_FIX.md`)
 
+*   **An Error an Action Returns Is a Failed Call in Chat, Workflows and Every Orchestration Step**
+    *   When an action returned an error without reporting the call as failed, the orchestration action step counted the call as failed, but a chat agent, a saved workflow and an agent step counted it as answered. Blob Storage, Log Analytics and Microsoft 365 errors are examples. A workflow task could succeed while its tool call had failed. Only OpenAPI and MCP reported their failures.
+    *   Every action now types the error it returns as a failed call (`outcome: failed`), keeping its own fields. The invocation logger sets each tool call's record from one rule that every route reads. The action step no longer reads a service's own data as an error.
+    *   A failed call that a later call made good is not counted, by one shared rule. Either the same call answered, or a call refused for its arguments was corrected. A workflow whose agent fixed a refused query still succeeds.
+    *   (Ref: `functions_call_outcomes.py`, `plugin_invocation_logger.py`, `functions_orchestration_actions.py`, `functions_orchestration_adapters.py`, `functions_workflow_validation.py`, `functions_m365_operations.py`, `functions_argument_refusal.py`, the action plugins, `test_plugin_error_result_one_rule.py`, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
+
 ### **(v1.0.305)**
 
 #### Bug Fixes

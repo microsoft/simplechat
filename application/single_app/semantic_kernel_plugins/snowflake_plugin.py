@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_snowflake_operations import (
@@ -488,13 +489,13 @@ class SnowflakePlugin(BasePlugin):
                     pass  # Closing is best effort; the connection is discarded either way.
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.XXX).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     @plugin_function_logger("SnowflakePlugin")
     @kernel_function(description="Execute a read-only SQL query against the configured Snowflake account.", name="execute_sql_query")

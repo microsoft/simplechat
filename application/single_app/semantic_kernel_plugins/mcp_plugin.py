@@ -2,6 +2,7 @@
 """Semantic Kernel plugin descriptor for Model Context Protocol actions."""
 
 from typing import Any, Dict, List, Optional
+from functions_call_outcomes import failed_result
 
 from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
@@ -231,8 +232,15 @@ class McpPlugin(BasePlugin):
 
     @staticmethod
     def _report_tool_outcome(result: dict) -> dict:
+        """Report a tool's own failure, and type it as a failed call for every route (1.0.XXX).
+
+        MCP states a tool's failure as ``success: false`` (``McpConnector``); there is no
+        not-found type in the protocol, so every failure is a failed call.
+        """
         if result.get("success") is False:
             report_plugin_invocation_failure(result.get("error") or "MCP tool call failed.")
+            if "outcome" not in result:
+                return failed_result({"error_type": "tool_failed", **result})
         return result
 
     async def _call_tool(self, tool_name: str, arguments: Optional[dict] = None) -> dict:
@@ -240,12 +248,12 @@ class McpPlugin(BasePlugin):
             self._validate_manifest()
         except (ValueError, PermissionError) as exc:
             error_info = classify_mcp_exception(exc, "tool_call")
-            return {
+            return failed_result({
                 "success": False,
                 "error": error_info["message"],
                 "error_type": error_info["category"],
                 "retryable": False,
-            }
+            })
         normalized_tool_name = str(tool_name or "").strip()
         configured_tool_names = {tool.get("original_name") for tool in self._tools}
         # The tools a call can name: the configured tools, or the allowed names when none are.
@@ -292,12 +300,12 @@ class McpPlugin(BasePlugin):
                     validation_errors=validation_errors,
                 )
             if validation_errors:
-                return {
+                return failed_result({
                     "success": False,
                     "error": "MCP tool arguments failed input schema validation.",
                     "error_type": "validation",
                     "validation_errors": validation_errors,
-                }
+                })
 
         return await self.invoke_tool(normalized_tool_name, normalized_arguments or {})
 
@@ -328,11 +336,11 @@ class McpPlugin(BasePlugin):
                 f"[MCP_PLUGIN] MCP tool call failed tool_name={tool_name} "
                 f"exception_type={type(exc).__name__} category={error_info['category']}"
             )
-            return {
+            return failed_result({
                 "success": False,
                 "error": error_info["message"],
                 "error_type": category,
                 "operation": "tool_call",
                 "details": error_info["message"],
                 "retryable": False,
-            }
+            })

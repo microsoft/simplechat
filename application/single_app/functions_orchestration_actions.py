@@ -36,7 +36,9 @@ from functions_action_manifest import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_argument_refusal import ARGUMENT_REFUSED
-from functions_call_outcomes import result_object
+from functions_call_outcomes import (
+    REFUSED_REQUEST_ERROR_TYPES, REFUSED_REQUEST_HTTP_STATUSES, call_outcome, made_good, result_object,
+)
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
     CORE_CHART_PLUGIN_NAME,
@@ -94,12 +96,8 @@ FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 _result_object = result_object
 
 
-# The HTTP statuses that refuse a request for what it says: nothing was done, and the same
-# function may be called with a corrected request.
-REFUSED_REQUEST_HTTP_STATUSES = frozenset({400, 422})
-# The error types that say the same for a function that is not one HTTP request: the shared
-# argument refusal, and ``validation``, which plugins gave before that shape existed.
-REFUSED_REQUEST_ERROR_TYPES = frozenset({FUNCTION_REFUSED_ARGUMENTS, 'validation'})
+# REFUSED_REQUEST_HTTP_STATUSES and REFUSED_REQUEST_ERROR_TYPES, a call refused for what it
+# asked, are defined in functions_call_outcomes, which every route reads (from 1.0.XXX).
 
 
 def _call_only_reads(value, function_name=None, manifest=None, plugins=(), arguments=None):
@@ -131,24 +129,30 @@ def _call_only_reads(value, function_name=None, manifest=None, plugins=(), argum
 def _function_result_outcome(value, function_name=None, manifest=None, plugins=(), arguments=None):
     """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
-    A service that says the thing a read asked for is not there has answered it. From 1.0.XXX
-    the plugin states that at the source, as a result typed ``outcome: not_found`` that is not
-    an error (``functions_call_outcomes.not_found_result``); Microsoft 365 states it by its
-    closed ``error`` code, which its own functions read. Either is a result only for a call
-    known to have only read: a write whose target is not there was not done, so it failed, as
-    does any error a plugin reports. Nothing is read from a message or a reply's words.
+    The rule every route reads (``functions_call_outcomes.call_outcome``, from 1.0.XXX): the
+    plugin states a failed call as ``outcome: failed`` and a read the service answered "not
+    there" as ``outcome: not_found``. This step adds what it alone knows, from the action's
+    definition: "not found" is a result only for a call known to have only read, because a write
+    whose target is not there was not done. Microsoft 365 states "not found" by its closed
+    ``error`` code, which its own functions read. Nothing is read from a message or a reply's
+    words, and a service's own data is never read for this (before 1.0.XXX a body that held an
+    ``error`` key made a call that returned a failed one).
     """
     value = _result_object(value)
     reads = lambda: _call_only_reads(value, function_name, manifest, plugins, arguments)
-    if value.get('outcome') == CALL_NOT_FOUND:
+    outcome = CALL_NOT_FOUND if value.get('outcome') == CALL_NOT_FOUND else call_outcome(value)
+    if outcome == CALL_NOT_FOUND:
         return CALL_NOT_FOUND if reads() else CALL_FAILED
+    if outcome == CALL_FAILED:
+        return CALL_FAILED
     error = value.get('error')
-    if value.get('success') is not False and not error:
-        return CALL_RETURNED
     code = error.get('code') if isinstance(error, dict) else error
-    if is_m365_action_manifest(manifest) and code == 'not_found' and reads():
-        return CALL_NOT_FOUND
-    return CALL_FAILED
+    if is_m365_action_manifest(manifest) and isinstance(code, str) and code:
+        # Every ``error`` a Microsoft 365 function returns is one of its closed codes.
+        if code == 'not_found':
+            return CALL_NOT_FOUND if reads() else CALL_FAILED
+        return CALL_FAILED
+    return CALL_RETURNED
 
 
 def _call_arguments(invocation):
@@ -202,11 +206,7 @@ def _mark_corrected_calls(records):
     for position, record in enumerate(records):
         if record['outcome'] != CALL_FAILED:
             continue
-        if record.get('error_type') != CALL_OUTCOME_UNKNOWN and any(
-            later['outcome'] == CALL_RETURNED and later['function'] == record['function']
-            and (record.get('refused') or later['arguments'] == record['arguments'])
-            for later in records[position + 1:]
-        ):
+        if made_good(records, position):
             record['corrected'] = True
         elif record['can_write'] and not record.get('held'):
             left.append(record)

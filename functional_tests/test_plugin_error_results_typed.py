@@ -10,6 +10,9 @@ in ``error_type``, so a caller never reads the words of a message. The plugin mo
 as code: a new untyped error result in a covered module fails here. The modules not yet covered
 are named below with the reason. It also ensures that the OpenAPI plugin states an HTTP status
 and method as fields.
+
+From 1.0.XXX it also ensures that every error result a plugin builds is typed as a failed call
+(``functions_call_outcomes.failed_result``), so every route reads the same outcome for it.
 """
 
 import ast
@@ -69,6 +72,72 @@ def test_every_error_result_of_a_covered_plugin_has_a_type():
             untyped[path.name] = lines
     assert {name: lines for name, lines in untyped.items() if name not in NOT_YET_TYPED} == {}
     assert set(NOT_YET_TYPED) <= set(untyped), "a module that is now typed leaves the list"
+
+
+# Modules whose error results are typed as failed calls at one boundary, not where each is built.
+TYPED_AT_BOUNDARY = {
+    "msgraph_plugin.py": "every function's result leaves through guarded_m365_operation (m365_typed_result)",
+}
+# Modules outside the plugin folder that build the result of a plugin's call.
+RESULT_MODULES = ("functions_argument_refusal.py", "functions_orchestration_person_fields.py")
+
+
+def unstated_failed_results(source):
+    """The lines of a module that build an error result not typed as a failed call.
+
+    An error result is a dict with an ``error`` key that is returned or assigned as a result: a
+    dict nested in another value, a list item and a log field are parts, not results. A typed
+    one is built inside ``failed_result(...)``.
+    """
+    tree = ast.parse(source)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    logged = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+        fields = [node] if name == "log_event" else [key.value for key in node.keywords if key.arg == "extra"]
+        logged.update(id(child) for field in fields for child in ast.walk(field))
+    lines = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict) or id(node) in logged:
+            continue
+        entries = {
+            key.value: value for key, value in zip(node.keys, node.values) if isinstance(key, ast.Constant)
+        }
+        # A list is a table of names, not what a function says went wrong.
+        if "error" not in entries or isinstance(entries["error"], ast.List):
+            continue
+        parent = parents.get(node)
+        if isinstance(parent, (ast.Dict, ast.List, ast.Tuple, ast.keyword)):
+            continue
+        if isinstance(parent, ast.Call):
+            called = getattr(parent.func, "id", None) or getattr(parent.func, "attr", None)
+            if called in ("failed_result", "append"):
+                continue
+        lines.append(node.lineno)
+    return sorted(lines)
+
+
+def test_every_error_result_is_typed_as_a_failed_call():
+    """From 1.0.XXX: an error result a plugin returns unreported is a failed call in every route."""
+    paths = sorted(PLUGINS.glob("*.py")) + [Path(APP_ROOT) / name for name in RESULT_MODULES]
+    unstated = {}
+    for path in paths:
+        lines = unstated_failed_results(path.read_text(encoding="utf-8"))
+        if lines:
+            unstated[path.name] = lines
+    assert {name: lines for name, lines in unstated.items() if name not in TYPED_AT_BOUNDARY} == {}
+    assert set(TYPED_AT_BOUNDARY) <= set(unstated), "a module typed where each result is built leaves the list"
+
+
+def test_the_failed_call_check_sees_an_untyped_result_and_not_its_parts():
+    assert unstated_failed_results('def f():\n    return {"error": "x"}\n') == [2]
+    assert unstated_failed_results('def f():\n    return json.dumps({"error": "x"})\n') == [2]
+    assert unstated_failed_results('def f():\n    return failed_result({"error": "x"})\n') == []
+    assert unstated_failed_results('errors.append({"error": "x"})\n') == []
+    assert unstated_failed_results('x = failed_result({"items": [{"error": "x"}], "error": "y"})\n') == []
+    assert unstated_failed_results('log_event("m", extra={"error": "x"})\n') == []
 
 
 def test_the_check_sees_an_untyped_result_and_not_a_log_field():

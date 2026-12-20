@@ -25,6 +25,8 @@ the action's model may act on (``functions_orchestration_actions``).
 import json
 import re
 
+from functions_call_outcomes import failed_result
+
 
 ARGUMENT_REFUSED = "invalid_argument"
 
@@ -42,7 +44,7 @@ VALID_FIELDS = {
 
 _TOKEN = re.compile(r"[a-z][a-z0-9_]{0,79}")
 # Fields the shape owns; a fact of the plugin's own may not replace them.
-_SHAPE_FIELDS = frozenset({"success", "error", "error_type", "code", "argument"})
+_SHAPE_FIELDS = frozenset({"success", "error", "error_type", "code", "argument", "outcome"})
 
 
 def argument_refusal(message, *, code, argument, **facts):
@@ -64,14 +66,15 @@ def argument_refusal(message, *, code, argument, **facts):
     for name, kind in VALID_FIELDS.items():
         if name in facts and not isinstance(facts[name], kind):
             raise ValueError(f"An argument refusal's {name} is a {kind.__name__}.")
-    return {
+    # A refused call failed and did nothing (typed for every route from 1.0.XXX).
+    return failed_result({
         "success": False,
         "error": message,
         "error_type": ARGUMENT_REFUSED,
         "code": code,
         "argument": argument,
         **facts,
-    }
+    })
 
 
 def read_argument_refusal(value):
@@ -102,7 +105,7 @@ def read_argument_refusal(value):
 def refusal_correction(refusal):
     """What a refusal told its caller: the code, the argument, why, and what is valid.
 
-    The refusal's own facts, as the plugin gave them, without the two fields that only say it
-    is a refusal.
+    The refusal's own facts, as the plugin gave them, without the fields that only say it is a
+    refusal (``outcome``, from 1.0.XXX, says the call failed).
     """
-    return {key: value for key, value in refusal.items() if key not in ("success", "error_type")}
+    return {key: value for key, value in refusal.items() if key not in ("success", "error_type", "outcome")}

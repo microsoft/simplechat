@@ -2,7 +2,7 @@
 # test_action_argument_refusals.py
 """
 Functional test for the shared correctable refusal of an action call's arguments.
-Version: 1.0.102
+Version: 1.0.XXX
 Implemented in: 1.0.102
 
 This test ensures that functions_argument_refusal builds and reads one shape for a call an
@@ -74,6 +74,8 @@ def test_the_contract_builds_and_reads_one_shape():
         "success": False, "error": "Name the parameter by its qualified name.", "error_type": "invalid_argument",
         "code": "parameter_name_not_qualified", "argument": "parameters",
         "qualified_names": ["/Exercise/Orbit-1/battery_voltage"], "names": ["voltage"],
+        # Typed as a failed call for every route (from 1.0.XXX).
+        "outcome": "failed",
     }
     assert read_argument_refusal(refusal) is refusal
     assert read_argument_refusal(json.dumps(refusal)) == refusal
@@ -291,5 +293,7 @@ def test_the_yamcs_refusal_is_the_same_answer_in_the_shared_shape(plugin):
     assert list(result) == [
         "success", "error", "error_type", "code", "argument", "names", "instance",
         "qualified_names_listed", "qualified_names", "qualified_names_has_more", "qualified_names_page_size",
+        # Typed as a failed call for every route (from 1.0.XXX).
+        "outcome",
     ]
     assert result["qualified_names"] and refusal_correction(result)["qualified_names"] == result["qualified_names"]

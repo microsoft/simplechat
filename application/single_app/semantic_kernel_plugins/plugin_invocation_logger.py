@@ -30,6 +30,7 @@ from functions_debug import debug_print
 from functions_m365_citations import captured_m365_records
 from functions_native_audit import sanitize_native_audit_transport
 from action_usage import report_action_usage_failure
+from functions_call_outcomes import is_failed_result, is_refused_result, result_object
 
 
 REDACTED_INVOCATION_VALUE = "***REDACTED***"
@@ -112,7 +113,8 @@ def report_plugin_invocation_failure(error_message: str) -> None:
     """Report a connector-declared failure without changing its returned value or raising.
 
     Only the current decorated invocation is affected. Direct helper callers without a
-    logger scope retain their existing behavior; result dictionaries are never classified.
+    logger scope retain their existing behavior. A plugin that returns an error result states
+    the same with ``functions_call_outcomes.failed_result``, which the logger reads (1.0.XXX).
     """
     if not isinstance(error_message, str) or not error_message.strip():
         raise ValueError("A plugin failure requires an error message.")
@@ -120,6 +122,15 @@ def report_plugin_invocation_failure(error_message: str) -> None:
     outcome = _plugin_invocation_outcome.get()
     if outcome is not None and outcome.error_message is None:
         outcome.error_message = error_message
+
+
+def _failed_result_text(result: Any) -> str:
+    """The error a failed result states, in its own typed parts: its error, type or code."""
+    value = result_object(result)
+    for name in ("error", "error_type", "error_code"):
+        if isinstance(value.get(name), str) and value[name].strip():
+            return value[name]
+    return "The function returned an error."
 
 
 def _validate_numeric_plugin_result(value: Any) -> None:
@@ -598,7 +609,7 @@ class PluginInvocationLogger:
                     invocation.error_message,
                     max_string_length=500,
                 )
-                log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.ERROR)
+                log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.WARNING if is_refused_result(invocation.result) else logging.ERROR)
         except Exception as e:
             self.logger.error(f"Failed to log plugin invocation to standard logging: {e}")
     
@@ -954,7 +965,7 @@ def plugin_function_logger(plugin_name: str):
                 level=logging.INFO
             )
 
-        def _log_failure(function_name: str, error: Any, duration_ms: float):
+        def _log_failure(function_name: str, error: Any, duration_ms: float, refused: bool = False):
             log_event(
                 f"[PLUGIN_FUNCTION_LOGGER] Function failed with error",
                 extra={
@@ -964,7 +975,8 @@ def plugin_function_logger(plugin_name: str):
                     "error_message": sanitize_plugin_invocation_value(str(error), max_string_length=500),
                     "full_function_name": f"{plugin_name}.{function_name}"
                 },
-                level=logging.ERROR
+                # A call refused for what it asked did nothing and may be asked again.
+                level=logging.WARNING if refused else logging.ERROR
             )
 
         def _resolve_function_name(wrapper_func: Callable) -> str:
@@ -979,10 +991,18 @@ def plugin_function_logger(plugin_name: str):
             end_time = time.time()
             duration_ms = (end_time - start_time) * 1000
             error_message = sanitize_plugin_invocation_value(outcome.error_message)
+            refused = False
+            if error_message is None and is_failed_result(result):
+                # The plugin returned an error typed as a failed call (functions_call_outcomes,
+                # from 1.0.XXX). Its record says so, as for one the plugin reported: every route
+                # reads this record. Before, only reported calls were failed here.
+                error_message = sanitize_plugin_invocation_value(_failed_result_text(result))
+                refused = is_refused_result(result)
+                report_action_usage_failure()
             if error_message is None:
                 _log_success(function_name, result, duration_ms)
             else:
-                _log_failure(function_name, error_message, duration_ms)
+                _log_failure(function_name, error_message, duration_ms, refused=refused)
             log_plugin_invocation(
                 plugin_name=plugin_name,
                 function_name=function_name,

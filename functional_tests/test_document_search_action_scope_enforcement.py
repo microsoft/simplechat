@@ -2,7 +2,7 @@
 # test_document_search_action_scope_enforcement.py
 """
 Functional test for document search action scope enforcement.
-Version: 0.261.444
+Version: 1.0.XXX
 Implemented in: 0.261.276
 Explicit native slide request validation added in: 0.261.444
 
@@ -198,7 +198,8 @@ def test_aggregate_public_scope_cannot_bypass_action_scope_or_workspace_restrict
         denied = private.search_documents(query="policy", doc_scope="personal")
         allowed = public.search_documents(query="policy", doc_scope="all")
         other = public.search_documents(query="policy", active_public_workspace_id="outside")
-    assert denied == {"error": "Document search scope is not allowed for this action."}
+    # An error the plugin returns is typed a failed call (from 1.0.XXX).
+    assert denied == {"error": "Document search scope is not allowed for this action.", "outcome": "failed"}
     assert "error" not in allowed and len(calls) == 1
     assert calls[0]["doc_scope"] == "public" and calls[0]["active_public_workspace_id"] == ["p2"]
     assert "error" in other
@@ -255,7 +256,7 @@ def test_search_documents_rejects_disabled_specific_scope():
     payload = plugin.search_documents(query="policy", doc_scope="personal")
 
     assert calls == []
-    assert payload == {"error": "Document search scope is not allowed for this action."}
+    assert payload == {"error": "Document search scope is not allowed for this action.", "outcome": "failed"}
 
 
 def test_target_length_parsing_and_normalization():

@@ -1,7 +1,7 @@
 # test_simplechat_agent_group_output.py
 """
 Functional test for the group summary and the conflict answer the SimpleChat agent tools give.
-Version: 1.0.205
+Version: 1.0.XXX
 Implemented in: 0.261.160
 
 The ``create_group``, ``add_user_to_group`` and ``make_group_inactive`` tools
@@ -212,10 +212,10 @@ def test_make_group_inactive_answers_the_summary_and_both_statuses(env, old_stat
 
 @pytest.mark.parametrize("error,expected", [
     (PermissionError("Insufficient permissions (Admin role required)"),
-     {"success": False, "error": "Insufficient permissions (Admin role required)", "error_type": "permission"}),
-    (LookupError("Group not found"), {"success": False, "error": "Group not found", "error_type": "not_found"}),
+     {"success": False, "error": "Insufficient permissions (Admin role required)", "error_type": "permission", "outcome": "failed"}),
+    (LookupError("Group not found"), {"success": False, "error": "Group not found", "error_type": "not_found", "outcome": "failed"}),
     (ValueError("User is already a member"),
-     {"success": False, "error": "User is already a member", "error_type": "validation"}),
+     {"success": False, "error": "User is already a member", "error_type": "validation", "outcome": "failed"}),
 ])
 def test_refusals_keep_their_answers(env, error, expected):
     for name in ("create_group_for_current_user", "add_group_member_for_current_user", "make_group_inactive_for_current_user"):
@@ -251,6 +251,8 @@ def test_a_group_that_keeps_changing_is_a_conflict_the_model_can_relay(env, tool
         "error": env.group.GROUP_WRITE_CONFLICT_MESSAGE,
         "error_type": "conflict",
         "error_code": env.group.GROUP_WRITE_CONFLICT_CODE,
+        # Typed a failed call for every route (from 1.0.XXX).
+        "outcome": "failed",
     }
     assert (result["error"], result["error_code"]) == (
         "The group changed while your request was being saved. Try again.", "group_write_conflict",
@@ -269,7 +271,7 @@ def test_any_other_failure_keeps_the_unexpected_answer(env):
     env.answers["add_group_member_for_current_user"] = RuntimeError("storage unavailable")
     assert env.plugin.add_user_to_group(user_identifier="x") == {
         "success": False, "error": "Failed to add group member", "error_type": "unexpected",
-        "details": "storage unavailable",
+        "details": "storage unavailable", "outcome": "failed",
     }
     assert env.logs == [(
         ("[SIMPLE_CHAT_PLUGIN] Operation failed",),

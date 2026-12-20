@@ -1,7 +1,7 @@
 # test_tabular_csv_selector_contract.py
 """
 Offline regressions for format-aware CSV tabular selectors and retry bounds.
-Version: 0.261.485
+Version: 1.0.XXX
 Implemented in: 0.261.429
 
 The test extracts the production method bodies so CSV behavior is exercised
@@ -25,6 +25,18 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
 PLUGIN = APP / "semantic_kernel_plugins" / "tabular_processing_plugin.py"
 ROUTE = CHAT_SOURCES
+
+
+
+
+def _failed_result():
+    """The real constructor the plugin types its errors with (from 1.0.XXX)."""
+    import sys as _sys
+
+    _sys.path.insert(0, str(APP))
+    from functions_call_outcomes import failed_result
+
+    return failed_result
 
 
 def _plugin_harness():
@@ -68,6 +80,8 @@ def _plugin_harness():
         "sys": __import__("sys"),
         "read_tabular_csv": pandas.read_csv,
         "log_event": lambda *args, **kwargs: None,
+        # The plugin types its errors as failed calls (from 1.0.XXX).
+        "failed_result": _failed_result(),
     }
     exec(compile(ast.fix_missing_locations(module), str(PLUGIN), "exec"), namespace)
     harness = namespace["CsvHarness"]()
@@ -168,6 +182,8 @@ def test_csv_rejects_real_or_invalid_header_selector_without_retry(header_row):
                 "cell_range": None,
                 "header_row": None,
             },
+            # Typed a failed call for every route (from 1.0.XXX).
+            "outcome": "failed",
         }
 
 
