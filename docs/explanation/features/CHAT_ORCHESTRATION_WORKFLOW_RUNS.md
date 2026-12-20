@@ -89,7 +89,7 @@ flowchart TD
     B -- yes --> C{Private conversation and personal workflows allowed?}
     C -- no --> U[workflow_run unavailable with one closed reason]
     C -- yes --> D[Workflow planning context: handles ranked for runs, stored with the turn]
-    D --> E[Planner: one workflow_run step per workflow the user asked to run]
+    D --> E[Planner: one workflow_run step per workflow the user asked to run, run before the answer]
     E --> F{Passes plan checks?}
     F -- after one repair, no --> G[Drop the step and its bindings; workflow_run_notes record why]
     F -- yes --> H[Approval floor: the plan waits for the user]
@@ -99,7 +99,9 @@ flowchart TD
     J -- no --> L[Queue the durable run once]
     K --> M[Server-only sidecar + small run result]
     L --> M
-    M --> N[Answer note + V2 Started workflows links]
+    M --> R[started_workflows fact: saved, enabled, started, where the result is]
+    R --> S[Compose steps write the answer from the facts]
+    S --> N[Answer note + V2 Started workflows links]
 ```
 
 ### When runs are offered
