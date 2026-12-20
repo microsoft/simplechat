@@ -75,7 +75,9 @@ Debug Logging: minutes 1-120, hours 1-24, days 1-7, weeks 1-52.
 
 Turn Orchestration Harness Telemetry Logging on before a test run whose turns will be read
 from Application Insights afterwards. With it off, the turn's own record
-(`GET /api/v2/orchestration/turns/<turn>/ledger`) still holds what each author was told.
+(`GET /api/v2/orchestration/turns/<turn>/ledger`) still holds what each author was told, and
+from 1.0.XXX each answer step's `answer_check.timing`: the calls the step and its check made,
+with their milliseconds, by stage.
 
 ## Testing and validation
 

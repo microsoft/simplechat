@@ -48,7 +48,7 @@ from functions_answer_gathering import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
-from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE
+from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE, answer_findings
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_gap_loop import (
@@ -693,11 +693,22 @@ def _preparation_refusal_fields(observation):
     }
 
 
+def _timed(gathering, stage, started):
+    """Count one call of the answer step's own and the milliseconds it took (gap round speed)."""
+    entry = gathering.setdefault('timing', {}).setdefault(stage, {'calls': 0, 'ms': 0})
+    entry['calls'] += 1
+    entry['ms'] += int((time.monotonic() - started) * 1000)
+
+
 def _gathering_fields(gathering):
-    """What writing an answer from its inputs took, in counts (section 6.5; from 1.0.8)."""
+    """What writing an answer from its inputs took, in counts (section 6.5; from 1.0.8), and the
+    milliseconds of its writes and gathering calls (gap round speed)."""
     if not isinstance(gathering, dict):
         return {}
+    timing = gathering.get('timing') if isinstance(gathering.get('timing'), dict) else {}
     return {
+        'answer_write_ms': (timing.get('answer_write') or {}).get('ms', 0),
+        'gather_call_ms': (timing.get('answer_gather') or {}).get('ms', 0),
         'answer_write_count': gathering.get('writes', 0),
         'gather_round_count': gathering.get('rounds', 0),
         'gather_call_count': gathering.get('calls', 0),
@@ -1038,6 +1049,69 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
 # What the person reads on the answer step while the planner decides about a gap its answer
 # states (from 1.0.145). The decision takes the planner's context and one or two of its calls.
 GAP_DECISION_SUMMARY = 'Answer prepared; checking whether another search can find what it could not.'
+
+# The finding a round of the gap loop gives its answer step for each statement of what was not
+# found in the answer the round set out to fill (gap round speed). The statement, the item it was
+# made for, and the inputs the round gathered for it.
+FINDING_STATED_GAP = 'stated_gap'
+
+
+def _outputs_digest(outputs):
+    """The answer's declared outputs by digest: an answer continues only one of the same shape."""
+    return hashlib.sha256(
+        json.dumps(outputs, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8'),
+    ).hexdigest()
+
+
+def held_answer(step, context, outputs, *, audit_contract=None, transform_context=None):
+    """The answer a round of the gap loop continues, as ``(saved check, findings)``, or None.
+
+    A round's answer step is a new step of a revised plan, so before it wrote the whole answer
+    from its inputs and its check started with nothing (run 25, OWEB-09: 360 to 442 seconds a
+    round for a 26-second search). It now revises the answer the round set out to fill: the
+    attempt that runs the round loads that answer's saved check (``gap_held_check``;
+    functions_orchestration_recovery), and the step writes from it as a correction does, given:
+
+    - every statement of what was not found that the answer met an information gap with, as a
+      ``stated_gap`` finding naming the inputs the round gathered for it (``new_inputs``);
+    - every finding the held answer's check left.
+
+    Only for the turn's answer step, for an answer of the same declared outputs, and never for
+    an answer written to a native audit contract or a document transformation, which are written
+    from their whole inputs. Typed facts only; nothing reads the answer's words.
+    """
+    held = getattr(context, 'gap_held_check', None)
+    gap_round = getattr(context, 'gap_round', None)
+    if (
+        not isinstance(held, dict) or not isinstance(gap_round, dict)
+        or getattr(context, 'completeness_final_step', None) != step['step_id']
+        or audit_contract or transform_context is not None
+    ):
+        return None
+    state = held.get('state')
+    if (
+        not isinstance(state, dict) or state.get('outputs_sha256') != _outputs_digest(outputs)
+        or not isinstance(state.get('candidate'), str) or not state['candidate'].strip()
+    ):
+        return None
+    gathered = {value for value in gap_round.get('gather_step_ids') or () if isinstance(value, str)}
+    inputs = step.get('inputs') if isinstance(step.get('inputs'), dict) else {}
+    new_inputs = sorted(
+        name for name, spec in inputs.items()
+        if isinstance(spec, dict) and isinstance(spec.get('binding'), dict)
+        and spec['binding'].get('step_id') in gathered
+    )
+    findings = answer_findings(state.get('claim_findings'))
+    for gap in information_gaps(stated_gap_requirements(state)):
+        statements = [item for item in gap.get('gap_statements') or () if isinstance(item, dict)]
+        for statement in statements or [{}]:
+            findings.append({
+                'kind': FINDING_STATED_GAP,
+                'requested_item': gap.get('requirement') or '',
+                **({'sentence': statement['said']} if isinstance(statement.get('said'), str) else {}),
+                'new_inputs': new_inputs,
+            })
+    return (state, findings) if findings else None
 
 
 def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, closure=(), emit=None):
@@ -1925,10 +1999,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             if gather_audit['decision'] != 'full_input':
                 raise WorkflowContextBudgetError(gather_audit)
             recheck()
-            reply = invoke(gather_messages, stage=GATHER_STAGE, metadata={
-                'run_id': context.run_id, 'step_id': step['step_id'], 'json_output': True,
-                'response_format': gather_response_format(names),
-            })
+            started = time.monotonic()
+            try:
+                reply = invoke(gather_messages, stage=GATHER_STAGE, metadata={
+                    'run_id': context.run_id, 'step_id': step['step_id'], 'json_output': True,
+                    'response_format': gather_response_format(names),
+                })
+            finally:
+                _timed(gathering, 'answer_gather', started)
             recheck()
             return reply
 
@@ -2002,7 +2080,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     def ask(request_messages):
                         gathering['writes'] += 1
                         recheck()
-                        reply = invoke(request_messages, stage=ANSWER_COMPOSE_STAGE, metadata=write_metadata)
+                        started = time.monotonic()
+                        try:
+                            reply = invoke(request_messages, stage=ANSWER_COMPOSE_STAGE, metadata=write_metadata)
+                        finally:
+                            _timed(gathering, 'answer_write', started)
                         recheck()
                         return reply
 
@@ -2265,9 +2347,21 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         if rendered != saved_completeness[name]:
                             raise ResultContractError('result_value_invalid')
                         native_preparations[rendered] = preparation
+        # A round of the gap loop revises the answer it set out to fill, from that answer's saved
+        # check (gap round speed): one write from the held answer and what it states was not
+        # found, and a check that keeps the held check's items and its verdicts on every piece
+        # that did not change. A step with its own saved check goes on from it, as always.
+        continued = held_answer(
+            step, context, outputs, audit_contract=audit_contract, transform_context=transform_context,
+        ) if check_policy['enabled'] and saved_completeness is None else None
         # The check reads an image token where its author wrote it (item 51).
         recheck()
-        response = saved_completeness['original'] if saved_completeness else write()
+        if saved_completeness:
+            response = saved_completeness['original']
+        elif continued is not None:
+            response = write(findings=continued[1], previous=continued[0]['candidate'])
+        else:
+            response = write()
         recheck()
         if check_policy['enabled']:
             def normalized_candidate(candidate):
@@ -2378,6 +2472,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 allowance.update(used=state['corrections'], limit=state['policy']['max_corrections'])
                 state['model_binding'] = step.get('model_binding') or {'model_id': str(context.gpt_model or '')}
                 state['owner_step_id'] = step['step_id']
+                # The declared outputs it checked, by digest: a later round of the gap loop
+                # continues only an answer of the same shape (gap round speed).
+                state['outputs_sha256'] = _outputs_digest(outputs)
                 if audit_contract:
                     state['native_audit_preparation'] = {
                         'version': NATIVE_AUDIT_ANSWER_VERSION,
@@ -2532,7 +2629,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # The citation markers the server wrote into the inputs, which the answer copies:
                 # they are not claims, and the check takes them out of what it checks (1.0.132).
                 citation_markers=_citation_markers(inputs),
+                # The held answer this round of the gap loop revised: its check's record is the
+                # earlier check this one keeps items and verdicts from (gap round speed).
+                continued=continued[0] if continued is not None else None,
             )
+            # The answer step's own calls and their milliseconds, which its record keeps beside the
+            # check's (``timing``; gap round speed).
+            completeness_state['answer_calls'] = deepcopy(gathering.get('timing') or {})
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
             # answer took. Counts and codes only (replaces "Answer checked claim by claim.").
