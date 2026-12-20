@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for CSV artifacts built from the rows a reply names.
-Version: 1.0.308
+Version: 1.0.388
 Implemented in: 0.260.007; the rows the reply names in 1.0.90; a list of results in 1.0.261
 
 Two customer conversations asked a telemetry agent to retrieve BatteryVoltage1 and create a
@@ -310,7 +310,7 @@ def test_a_tabular_result_is_named_like_any_other():
 def test_answering_the_clarification_publishes_the_named_rows():
     """The answered clarification resumes the CSV request; its rows are the ones it names.
 
-    From 1.0.308 the turn's request-intent record carries the CSV forward (the read is given the
+    From 1.0.388 the turn's request-intent record carries the CSV forward (the read is given the
     clarification and the previous reply's file outcome); the route passes it as the owed format.
     """
     assert_app_version_at_least(IMPLEMENTED_VERSION)
@@ -330,8 +330,8 @@ def test_answering_the_clarification_publishes_the_named_rows():
 
 
 def test_the_owed_format_decides_over_the_wording():
-    """The format the caller owes is the file written, whatever the wording names (1.0.308)."""
-    assert_app_version_at_least('1.0.308')
+    """The format the caller owes is the file written, whatever the wording names (1.0.388)."""
+    assert_app_version_at_least('1.0.388')
     export_payload = build_generated_file_export(
         'actually make it a pdf',
         'Understood, one row per sample.',

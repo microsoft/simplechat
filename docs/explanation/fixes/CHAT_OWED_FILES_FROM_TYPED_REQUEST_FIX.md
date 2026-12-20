@@ -1,6 +1,6 @@
 # Chat Owed Files From a Typed Request Read Fix
 
-**Version:** 1.0.308
+**Version:** 1.0.388
 
 ## Issue
 

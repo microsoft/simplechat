@@ -2,7 +2,7 @@
 # test_agent_resume_turn_outputs.py
 """
 Functional test for a resumed agent turn that counts the files its own steps made.
-Version: 1.0.308
+Version: 1.0.388
 Implemented in: 1.0.194
 
 This test ensures that the reply written after the person answers an agent's question counts
@@ -102,7 +102,7 @@ def _finish(run_status, turn_outputs):
     finished = finalize(
         user_message=REQUEST, reply="", conversation_id=CONVERSATION_ID, user_id="owner",
         agent_citations=[{"function_name": "search"}] * 4, turn_outputs=turn_outputs,
-        # The turn's request-intent record as the question kept it (from 1.0.308).
+        # The turn's request-intent record as the question kept it (from 1.0.388).
         request_intent={
             "contract_version": request_intent.REQUEST_INTENT_CONTRACT_VERSION, "status": "answered",
             "files": [{"format": "csv", "format_named": True}],

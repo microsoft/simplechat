@@ -1,7 +1,7 @@
 # test_image_chat_route_integration.py
 """
 Functional test for the actual /api/chat Image-mode request path.
-Version: 1.0.308
+Version: 1.0.388
 Implemented in: 0.261.105
 Route wrappers, chat helpers, and replay-builder contracts updated in: 0.261.485
 
@@ -298,7 +298,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "functions_simplechat_operations.py", ("derive_conversation_title_from_message",), namespace,
         )
         # chat_api reads each turn's request-intent record with the real helpers (stdlib
-        # only), which route_backend_chats imports by name (from 1.0.308). They are loaded
+        # only), which route_backend_chats imports by name (from 1.0.388). They are loaded
         # with __import__ so this file's import list, part of the reviewed fingerprint of
         # its legacy MemoryContainer double, stays unchanged. An image turn starts no read.
         request_intent = __import__("functions_request_intent")

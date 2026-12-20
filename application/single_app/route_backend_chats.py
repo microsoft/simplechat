@@ -3206,7 +3206,7 @@ def _invoke_saved_analysis_chat_reply(
 
 
 def chat_turn_owed_files(user_message, conversation_id=None):
-    """The files a chat turn owes, in the order asked: its request-intent record's (from 1.0.308)."""
+    """The files a chat turn owes, in the order asked: its request-intent record's (from 1.0.388)."""
     return owed_files(current_request_intent(user_message, conversation_id=conversation_id))
 
 
@@ -3225,7 +3225,7 @@ def maybe_create_generated_file_output(
     """Save an owed CSV, DOCX, or PDF artifact from response and action evidence.
 
     ``output_format`` is the file the caller owes: on a chat turn, a format its request-intent
-    record owes (from 1.0.308). The request's wording is not read here.
+    record owes (from 1.0.388). The request's wording is not read here.
     """
     output_format = str(output_format or '').strip().lower()
     if output_format not in {'csv', 'docx', 'pdf'}:
@@ -3531,7 +3531,7 @@ def maybe_create_assistant_file_generated_output(
 ):
     """Save assistant-generated JSON/XML content as a downloadable chat artifact.
 
-    ``output_format`` is the file the caller owes (from 1.0.308), as for
+    ``output_format`` is the file the caller owes (from 1.0.388), as for
     ``maybe_create_generated_file_output``.
     """
     output_format = str(output_format or '').strip().lower()
@@ -3754,7 +3754,7 @@ def resolve_owed_file_outcome(owed_formats, outputs):
     """Whether each file a reply owed was made: the typed outcome its saved reply carries.
 
     ``owed_formats`` are the files the turn's request-intent record owes, in order (from
-    1.0.308; one format before). ``files`` holds one entry per owed file. ``file_created``
+    1.0.388; one format before). ``files`` holds one entry per owed file. ``file_created``
     counts only a file in that format attached to the saved reply (from 1.0.110): a selection
     or payload that did not become a file never counts. A queued background run is
     ``file_pending``, and its hand-off names it. A failed export shows its own failure, so it
@@ -3799,7 +3799,7 @@ def note_owed_file_not_made(content, outcome):
     """A written reply that owed a file the server did not make says so (from 1.0.90).
 
     In run 18 (NASA-02 turn 3) a reply said its CSV was attached when none was made. Each owed
-    file not made gets its note (from 1.0.308). An empty reply keeps its own note; ``content``
+    file not made gets its note (from 1.0.388). An empty reply keeps its own note; ``content``
     is returned unchanged when every owed file was made, is pending or failed visibly, or no
     file was owed.
     """
@@ -3814,7 +3814,7 @@ def note_owed_file_not_made(content, outcome):
 def publish_owed_files(owed_formats, *, user_message, assistant_content, conversation_id, function_results,
                        analysis_artifacts, tabular_outputs, xsd_generation_contract=None, user_id=None,
                        cancel_requested=None, request_correlation_id=None):
-    """Write each file the turn owes, in the order owed (from 1.0.308; one file before).
+    """Write each file the turn owes, in the order owed (from 1.0.388; one file before).
 
     Files are appended to ``analysis_artifacts`` (and a CSV to ``tabular_outputs``) as they are
     made. Returns the JSON and XML files written from the reply, whose hand-off replaces the
@@ -3899,7 +3899,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     kept with the question (from 1.0.307); a file may be built from one the agent named.
 
     ``request_intent`` is the turn's request-intent record as the question kept it (from
-    1.0.308): the files owed are its files, bound again for this part of the turn. Before, the
+    1.0.388): the files owed are its files, bound again for this part of the turn. Before, the
     owed file was read again from the request's wording.
 
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
@@ -5065,7 +5065,7 @@ def start_chat_turn_request_intent(
 ):
     """Start reading what the chat turn asks the server to make, and bind it for the turn.
 
-    From 1.0.308 (functions_request_intent): one strict-schema read on every chat-route text
+    From 1.0.388 (functions_request_intent): one strict-schema read on every chat-route text
     turn, started as soon as the model client is ready. The record is built when a consumer
     first needs it, so the read runs alongside the turn's search. Never raises: a read that
     cannot start leaves the turn's record ``unavailable`` (no file owed, no run).
@@ -5106,7 +5106,7 @@ def start_chat_turn_request_intent(
 
 
 def _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id):
-    """Save the turn's request-intent record on the user message (from 1.0.308)."""
+    """Save the turn's request-intent record on the user message (from 1.0.388)."""
     record = summarize_request_intent(current_request_intent(user_message, conversation_id=conversation_id))
     if record and isinstance(user_metadata, dict):
         user_metadata['request_intent'] = record
@@ -8438,7 +8438,7 @@ def register_route_backend_chats(bp):
                     request_correlation_id=request_correlation_id,
                     analysis_producer=workflow_like['_analysis_producer'] if final_analysis_rows is not None else None,
                     # The document-action route has no request-intent read yet: its format
-                    # still comes from the request's wording (tracker follow-up to 1.0.308).
+                    # still comes from the request's wording (tracker follow-up to 1.0.388).
                     output_format=get_requested_generated_file_format(user_message),
                     **({'analysis_result': execution_result} if final_analysis_rows is not None else {}),
                 )
@@ -9511,7 +9511,7 @@ def register_route_backend_chats(bp):
             generated_analysis_artifacts_list = []
             xsd_generation_contract = None
             system_messages_for_augmentation = [] # Collect system messages from search
-            # The files the turn owes come from its request-intent record (from 1.0.308),
+            # The files the turn owes come from its request-intent record (from 1.0.388),
             # collected when the user message is saved; until then none is known.
             turn_owed_files = []
             search_results = []
@@ -9945,7 +9945,7 @@ def register_route_backend_chats(bp):
             if input_check.blocked:
                 return jsonify(_reject_chat_submission(conversation_item, user_id, input_check)), 200
 
-            # What the turn asks the server to make: read once, in the background (from 1.0.308),
+            # What the turn asks the server to make: read once, in the background (from 1.0.388),
             # after the input check.
             # An image turn answers with an image, not text, so it owes no file.
             if not image_gen_enabled:
@@ -9954,7 +9954,7 @@ def register_route_backend_chats(bp):
                     gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
                 )
             # A selected XSD is loaded once the turn's record says an XML file is owed (from
-            # 1.0.308); the record is collected here only when documents were selected.
+            # 1.0.388); the record is collected here only when documents were selected.
             if request_has_explicit_document_selection and not is_mixed_source_chat_search_enabled(settings):
                 try:
                     xsd_generation_contract = (
@@ -11528,7 +11528,7 @@ def register_route_backend_chats(bp):
             # Update the user message document with the final metadata
             _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
             user_message_doc['metadata'] = user_metadata
-            # The files the turn owes, and the reply model's guidance for them (from 1.0.308).
+            # The files the turn owes, and the reply model's guidance for them (from 1.0.388).
             turn_owed_files, generated_file_output_guidance, _ = chat_turn_file_guidance(
                 user_message, conversation_id,
             )
@@ -14471,7 +14471,7 @@ def register_route_backend_chats(bp):
                 generated_analysis_artifacts_list = []
                 xsd_generation_contract = None
                 system_messages_for_augmentation = []
-                # The files the turn owes come from its request-intent record (from 1.0.308),
+                # The files the turn owes come from its request-intent record (from 1.0.388),
                 # collected when the user message is saved; until then none is known.
                 turn_owed_files = []
                 requested_streamed_file_format = ''
@@ -14905,13 +14905,13 @@ def register_route_backend_chats(bp):
                     return
 
                 # What the turn asks the server to make: read once, in the background (from
-                # 1.0.308).
+                # 1.0.388).
                 start_chat_turn_request_intent(
                     user_message, conversation_id, user_id,
                     gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
                 )
                 # A selected XSD is loaded once the turn's record says an XML file is owed (from
-                # 1.0.308); the record is collected here only when documents were selected.
+                # 1.0.388); the record is collected here only when documents were selected.
                 if request_has_explicit_document_selection and not is_mixed_source_chat_search_enabled(settings):
                     try:
                         xsd_generation_contract = (
@@ -16865,7 +16865,7 @@ def register_route_backend_chats(bp):
                 user_message_doc['metadata'] = user_metadata
                 user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                 # The files the turn owes, the reply model's guidance for them, and whether the
-                # reply is itself a JSON or XML file held back from the stream (from 1.0.308).
+                # reply is itself a JSON or XML file held back from the stream (from 1.0.388).
                 turn_owed_files, generated_file_output_guidance, suppress_streamed_file_payload = (
                     chat_turn_file_guidance(user_message, conversation_id)
                 )
@@ -17590,7 +17590,7 @@ def register_route_backend_chats(bp):
                             ),
                             owed_file_format=requested_streamed_file_format or None,
                             # The turn's request-intent record, kept with a question the agent
-                            # asks so the form's continuation owes the same files (from 1.0.308).
+                            # asks so the form's continuation owes the same files (from 1.0.388).
                             request_intent=summarize_request_intent(
                                 current_request_intent(user_message, conversation_id=conversation_id)
                             ),
@@ -18360,7 +18360,7 @@ def register_route_backend_chats(bp):
                         request_correlation_id=mixed_source_request_correlation_id,
                     )
                     try:
-                        # Every file the turn owes, in order (from 1.0.308), from this turn's
+                        # Every file the turn owes, in order (from 1.0.388), from this turn's
                         # calls and the earlier turns' the agent may have named.
                         reply_files = publish_owed_files(
                             turn_owed_files,

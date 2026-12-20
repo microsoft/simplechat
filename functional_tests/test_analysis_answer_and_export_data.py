@@ -1,7 +1,7 @@
 # test_analysis_answer_and_export_data.py
 """
 Functional tests for readable Analyze answers and authoritative export values.
-Version: 1.0.308
+Version: 1.0.388
 Implemented in: 0.261.109
 
 Display text is not the data handoff, and intermediate notes cannot replace

@@ -2,8 +2,8 @@
 # test_request_intent_side_effect_gate.py
 """
 Functional test for the chat turn's request-intent record (request-intent-v2).
-Version: 1.0.308
-Implemented in: 0.261.493; rewritten in 1.0.308
+Version: 1.0.388
+Implemented in: 0.261.493; rewritten in 1.0.388
 
 This test ensures that one strict-schema read decides the files a chat turn owes and the
 background run it asks for, that the read is repeated once and then leaves the record
@@ -298,7 +298,7 @@ def test_chat_file_steps_call_no_keyword_detector():
 
 
 if __name__ == "__main__":
-    assert_app_version_at_least("1.0.308")
+    assert_app_version_at_least("1.0.388")
     tests = [
         test_the_read_is_one_strict_schema_call,
         test_a_failed_read_is_repeated_once_then_unavailable,

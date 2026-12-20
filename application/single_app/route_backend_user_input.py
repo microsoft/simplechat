@@ -184,7 +184,7 @@ def _chat_continue(item, user_id):
                 turn_outputs=descriptor.get("turn_outputs"),
                 # The earlier turns' action results the agent could name (from 1.0.307).
                 earlier_turn_results=descriptor.get("earlier_turn_results"),
-                # The turn's request-intent record, as the question kept it (from 1.0.308).
+                # The turn's request-intent record, as the question kept it (from 1.0.388).
                 request_intent=descriptor.get("request_intent"),
             )
             outcome_record = finished["metadata"]["agent_reply_outcome"]

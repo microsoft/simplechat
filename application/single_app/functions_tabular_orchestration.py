@@ -246,7 +246,7 @@ def get_tabular_generated_output_formats(user_question):
 def question_requests_tabular_generated_output(user_question):
     """Return True when the prompt asks for a downloadable structured tabular export.
 
-    A chat turn answers from its request-intent record (from 1.0.308): a whole-dataset export
+    A chat turn answers from its request-intent record (from 1.0.388): a whole-dataset export
     in a structured format the record owes. The word lists below serve callers with no chat
     turn, such as the workflow runner.
     """
@@ -297,7 +297,7 @@ def question_requests_tabular_generated_output(user_question):
 def question_requests_tabular_hierarchical_analysis(user_question):
     """Return True when the prompt asks for whole-dataset row-level synthesis.
 
-    A chat turn answers from its request-intent record (from 1.0.308).
+    A chat turn answers from its request-intent record (from 1.0.388).
     """
     recorded = recorded_background_run(user_question, BACKGROUND_RUN_KIND_FULL_ANALYSIS)
     if recorded is not None:
@@ -351,7 +351,7 @@ def question_requests_tabular_hierarchical_analysis(user_question):
 def question_requests_tabular_exhaustive_row_output(user_question):
     """Return True when the user requires one narrative result per source row.
 
-    A chat turn answers from its request-intent record (from 1.0.308).
+    A chat turn answers from its request-intent record (from 1.0.388).
     """
     recorded = recorded_background_run(user_question, BACKGROUND_RUN_KIND_PER_ROW_OUTPUT)
     if recorded is not None:
