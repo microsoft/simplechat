@@ -229,7 +229,7 @@ through `features`. That map is built by forwarding every `enable_*` boolean set
 inventing an `enable_image_edit` would make a derived capability look like a settings key to
 everything that reads the application's surface, including the documentation inventory.
 
-`resolve_image_edit_capability` lives in `functions_image_edit_capability.py` (from 1.0.402; before
+`resolve_image_edit_capability` lives in `functions_image_edit_capability.py` (from 1.0.306; before
 that, `functions_image_edit.py`) rather than beside the generation helpers. Those helpers import the
 Cosmos and Azure OpenAI clients at module scope, and capability has to stay resolvable from a test.
 The shared image size limits live there too. Image generation, the editor and the routes read them

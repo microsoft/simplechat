@@ -17,6 +17,10 @@ them. Eight such links were on the import layering guard's allow-list
 | `functions_image_edit` | `functions_image_generation`, `functions_image_instruction_options`, `functions_simplechat_operations` |
 | `functions_image_generation` | `functions_simplechat_operations` |
 
+Two of them, `functions_image_edit` → `functions_image_instruction_options` and
+`functions_image_generation` → `functions_simplechat_operations`, came off the list in 1.0.306 when the
+image edit capability moved to its own module (see below). This change removes the other six.
+
 The same change also removes the operations path that kept
 `functions_generated_artifact_sources` → `functions_workflow_artifacts` needed. The other path, an
 import of `generated_chat_artifact_address`, moves to its own module in a separate change. Whichever
@@ -35,8 +39,6 @@ of the two lands second drops that link from the list.
   operations.
 - Image generation and image editing imported the chat image upload from the operations, which
   reach both through the image tools.
-- Image generation and image instruction options imported the edit capability and the shared image
-  size limits from `functions_image_edit`, which imports both of them.
 - The workflow artifact exports imported the generated file uploader from the operations when their
   caller passed none. The operations import the generated artifact sources, which import the
   artifact exports.
@@ -53,14 +55,17 @@ This is the second group of part B of stages 7 and 8 of the import layering plan
 | `functions_saved_report_checks` | `_report_json`, `_report_ref_key`, `_report_numbers_supported` | `functions_saved_analysis` | services |
 | `functions_workflow_alert_signals` | the alert signal context, `workflow_alert_signal_scope`, `is_workflow_alert_signal_scope_active`, `record_workflow_alert_signal`, `get_workflow_alert_signals` | `functions_workflow_runner` | services |
 | `functions_chat_image_uploads` | `upload_chat_image_bytes_for_user`, `_normalize_chat_image_file_name` | `functions_simplechat_operations` | services |
-| `functions_image_edit_capability` | `resolve_image_edit_capability`, `image_api_version_supports_edit`, `ImageEditError`, `_open_image`, the `IMAGE_EDIT_MODE_*` constants, `MIN_IMAGE_EDIT_API_VERSION`, `MAX_SOURCE_IMAGE_BYTES`, `MAX_IMAGE_PIXELS` | `functions_image_edit` | base |
 
 Each definition moved unchanged, with one exception. `functions_chat_image_uploads` reads the clients
 and the chat container name as `config.<name>`, so it does not repeat the mutable-attribute import that
-code scanning flags in the operations module. These are the same objects at every call. The runner,
-the operations and the image editor import back the names they use themselves. No alias is kept:
-every other importer names the new module. That includes the function-local imports in
-`functions_orchestration_schema` and `functions_orchestration_images`.
+code scanning flags in the operations module. These are the same objects at every call. The runner
+and the operations import back the names they use themselves. No alias is kept:
+every other importer names the new module.
+
+The image edit capability (`functions_image_edit_capability`) was planned for this change too. It
+shipped first in 1.0.306 with the orchestration step contracts, because the image readiness check
+needed it, and is shared by both changes: the image editor, image generation and the other importers
+already name it.
 
 ### Passed in
 
@@ -85,7 +90,8 @@ workflow files are produced by the same code, in the same order and with the sam
 
 `test_saved_analysis_image_layering.py` (new) checks:
 
-- the eight links stay off the list;
+- the links removed here, and the image editor's links to image generation and image instruction
+  options, stay off the list;
 - the modules above are not imported in any function;
 - each moved definition has one copy, and no module imports a moved name through its old module;
 - the passed-in arguments are keyword-only with no default;
@@ -93,14 +99,12 @@ workflow files are produced by the same code, in the same order and with the sam
 
 ### Files modified
 
-- New: the five modules above.
+- New: the four modules above.
 - Application: `functions_workflow_runner.py`, `functions_saved_analysis.py`,
   `functions_workflow_reporting.py`, `functions_simplechat_operations.py`, `functions_image_edit.py`,
-  `functions_image_generation.py`, `functions_image_instruction_options.py`,
-  `functions_chat_image_references.py`, `functions_orchestration_images.py`,
-  `functions_orchestration_schema.py`, `functions_workflow_artifacts.py`, `route_backend_chats.py`,
-  `route_frontend_chats.py`, `route_backend_v2.py` and `route_backend_workflows.py`.
-- `functional_tests/import_layers.json`: five new modules, eight links removed (34 to 26).
+  `functions_image_generation.py`, `functions_workflow_artifacts.py`, `route_backend_chats.py`,
+  `route_frontend_chats.py` and `route_backend_workflows.py`.
+- `functional_tests/import_layers.json`: four new modules, six links removed (23 to 17).
 - `functional_tests/cosmos_response_boundaries.json`: two owners re-reviewed for the changes above,
   and module digests refreshed.
 - Existing tests:

@@ -145,9 +145,14 @@ them, and passed that deletion and recovery's output cleanup in as required argu
 from 52 to 42 links.
 1.0.304 moved the document revision and tag filter helpers below `functions_documents`, and passed
 provenance's summary reader to `get_document` instead of importing it: the list went from 42 to 34 links.
-1.0.402 moved the workflow run item ids, the saved report checks, the alert signals, the chat image
-upload and the image edit capability below their users, and passed the saved Analyze uploaders and the
-workflow file uploader in as required arguments: the list went from 34 to 26 links.
+1.0.305 passed the document helpers to screening publication instead of importing them: the list went
+from 34 to 33 links.
+1.0.306 moved six orchestration step contracts (the source manifest resolver, the document transformation
+preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup
+and the workflow run outcomes) below the modules that use them, and the image edit capability below the image editor: the list went from 33 to 23 links.
+1.0.402 moved the workflow run item ids, the saved report checks, the alert signals and the chat image
+upload below their users, and passed the saved Analyze uploaders and the workflow file uploader in as
+required arguments: the list went from 23 to 17 links.
 
 ## Usage Instructions
 
