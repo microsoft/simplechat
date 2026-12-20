@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.306)**
+### **(v1.0.308)**
 
 #### Bug Fixes
 
@@ -11,6 +11,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Such a task now runs through chat execution with the spreadsheets as its selected documents and spreadsheet analysis (`tabular_analyze`) required, as chat reads them. The columns and first rows stay in its prompt, typed as a preview.
     *   A task that can't run that way (chat execution turned off for it, or spreadsheet analysis unavailable) fails with `workflow_spreadsheet_reference_unreadable` instead of answering from the preview. Saved workflows get this on their next run; tasks without a spreadsheet reference are unchanged.
     *   (Ref: `functions_workflow_bindings.py`, `functions_workflow_runner.py`, `functions_workflow_configuration.py`, `functions_workflow_chat_execution.py`, `test_workflow_spreadsheet_reference_inputs.py`, `WORKFLOW_SPREADSHEET_REFERENCE_INPUT_FIX.md`)
+
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The image edit capability and the shared image size limits also have their own module, so the readiness check no longer imports the image editor. The import layering guard's allow-list goes from 33 to 23 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `functions_image_edit_capability.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
 
 ### **(v1.0.305)**
 

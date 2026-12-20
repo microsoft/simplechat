@@ -74,7 +74,7 @@ def resolve_workflow_chat_execution(workflow, task=None):
 
 
 def chat_execution_reading_spreadsheets(configuration):
-    """The chat execution a task needs to read its spreadsheet references in full (from 1.0.306).
+    """The chat execution a task needs to read its spreadsheet references in full (from 1.0.308).
 
     ``configuration`` is the task's effective chat execution, or None when it has none. The result
     requires ``tabular_analyze`` and keeps every other required capability and visual. Returns None

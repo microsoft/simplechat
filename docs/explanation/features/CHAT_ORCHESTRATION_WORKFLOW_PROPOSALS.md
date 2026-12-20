@@ -102,7 +102,7 @@ Dependencies:
 - For tasks that run on an agent: Semantic Kernel (`enable_semantic_kernel`) and
   user agents (`allow_user_agents`). Without them no agent is offered, and every
   task runs on the default model.
-- From 1.0.306, a proposed task that reads a CSV or Excel input reads the
+- From 1.0.308, a proposed task that reads a CSV or Excel input reads the
   whole file with spreadsheet analysis when it runs, through chat execution,
   so it needs chat orchestration with **Analyse spreadsheets**
   (`tabular_analyze`) available.

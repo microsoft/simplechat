@@ -11744,7 +11744,7 @@ def _resolve_workflow_task_document_action(workflow, task, include_document_acti
     return {'type': DOCUMENT_ACTION_TYPE_NONE}
 
 
-# Fixed server text for a task whose shared references include spreadsheets (from 1.0.306).
+# Fixed server text for a task whose shared references include spreadsheets (from 1.0.308).
 WORKFLOW_SPREADSHEET_REFERENCE_NOTE = (
     'A shared reference whose content is spreadsheet_preview shows only the spreadsheet\'s columns '
     'and first rows, not the whole file. Its complete file is a selected document for this task: '
@@ -11760,7 +11760,7 @@ def _prepare_spreadsheet_reference_task(attempt_workflow, spreadsheets, settings
     The task reads the complete files the way chat does: the spreadsheets become the chat
     execution's selected documents and ``tabular_analyze`` is required. When the task can't run
     that way, it fails with ``workflow_spreadsheet_reference_unreadable``; it never answers from
-    the preview (from 1.0.306, run 26 WF-08).
+    the preview (from 1.0.308, run 26 WF-08).
     """
     def refuse(message):
         raise WorkflowInputError(message, failure_code=WORKFLOW_SPREADSHEET_REFERENCE_UNREADABLE)
