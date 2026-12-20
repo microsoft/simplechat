@@ -1,7 +1,7 @@
 # test_content_screening_settings_api.py
 """
 Functional tests for content screening settings and authenticated API contracts.
-Version: 1.0.413
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 1.0.233: the copied settings functions reach their hooks through platform_hook.

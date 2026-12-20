@@ -1201,7 +1201,7 @@ def test_real_http_preparation_failure_only_streams_confirmed_outcomes(
             harness.runs.fail_writes = True
         raise ConnectionError("PRIVATE_MODEL_ALLOCATION_DETAILS")
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", failed_model_allocation)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", failed_model_allocation)
     response = runtime.client.post("/api/v2/orchestration/run", json={
         "run_id": record["id"], "conversation_id": "conversation-1",
     }, buffered=True)

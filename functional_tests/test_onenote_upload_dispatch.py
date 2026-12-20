@@ -1,7 +1,7 @@
 # test_onenote_upload_dispatch.py
 """
 Functional tests for shared OneNote workspace upload dispatch.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.261.142 (ported from 0.261.045)
 
 Validates shared allowlists, dispatch for every workspace scope, safe error

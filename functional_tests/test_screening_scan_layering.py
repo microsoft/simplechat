@@ -2,8 +2,8 @@
 # test_screening_scan_layering.py
 """
 Functional test for import layering part C: the screening scan pipeline moves above the service.
-Version: 1.0.413
-Implemented in: 1.0.413
+Version: 1.0.309
+Implemented in: 1.0.309
 
 This test ensures that the scan job lease fence sits below the screening repository and takes the
 repository from its caller, that the scan pipeline, the job runner and the review decisions live in

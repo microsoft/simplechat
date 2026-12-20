@@ -1,7 +1,7 @@
 # test_public_document_call_boundary.py
 """
 Functional test for the public document management call boundary.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.261.133
 
 The M3B backend suite stubs the shared write primitives in

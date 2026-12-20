@@ -29,6 +29,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from test_workflow_saved_output_artifacts import (  # noqa: E402,F401
     artifact_services,
     history_messages,
+    operations_upload,
     saved_output_artifact,
 )
 from test_analysis_artifact_publication import publication  # noqa: E402,F401
@@ -64,7 +65,7 @@ def _materialize_file(fixture, file_output=FILE_OUTPUT):
             return materialize_workflow_file_output(
                 execution, fixture.receipt, workflow_file_request(file_output), source_kind="records",
                 file_name=workflow_file_name(file_output), actor_user_id="owner",
-                conversation_id="conversation-1",
+                conversation_id="conversation-1", upload=operations_upload,
             )
 
 
@@ -125,6 +126,7 @@ def test_an_unknown_source_kind_is_refused_before_any_work(saved_output_artifact
             materialize_workflow_file_output(
                 execution, fixture.receipt, workflow_file_request(FILE_OUTPUT), source_kind="images",
                 file_name="x.csv", actor_user_id="owner", conversation_id="conversation-1",
+                upload=operations_upload,
             )
     assert fixture.services.blobs.writes == 0
 

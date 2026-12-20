@@ -2,15 +2,51 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.413)**
+### **(v1.0.309)**
 
 #### Bug Fixes
 
 *   **Content Screening Modules No Longer Import the Modules Above Them**
     *   The scan job runner, the screening service, the review decisions and the screening repository imported each other, and the service imported the document module.
     *   The job lease fence moved below the screening repository and now takes the repository from its caller. The scan pipeline, the job runner and the review decisions moved above the service into one module. The upload and extraction change entry points moved above the document module, and the approval review check moved above the repository.
-    *   Documents are uploaded, screened, reviewed and released as before. The import layering guard's allow-list goes from 34 to 30 links.
+    *   Documents are uploaded, screened, reviewed and released as before. The import layering guard's allow-list goes from 12 to 8 links.
     *   (Ref: `content_screening/job_fence.py`, `content_screening/document_scans.py`, `content_screening/approval_review.py`, `functions_document_intake.py`, `content_screening/service.py`, `content_screening/jobs.py`, `content_screening/reviews.py`, `import_layers.json`, `test_screening_scan_layering.py`, `IMPORT_LAYERING_C_SCREENING_FIX.md`)
+
+### **(v1.0.308)**
+
+#### Bug Fixes
+
+*   **Saved Analyze and Image Editing No Longer Import the Modules Above Them**
+    *   Saved Analyze imported the workflow runner, workflow reporting and the chat operations. The chat operations imported the workflow runner. Image generation and image editing imported the chat operations, and image editing imported image generation and image instruction options.
+    *   The workflow run item ids, the saved report checks, the alert signals, and the chat image upload moved to four small modules below their users. Saved Analyze export now takes its uploader and its cleanup as required arguments, and the workflow file exports take their uploader. Every caller passes the functions the modules used to import.
+    *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 18 to 12 links.
+    *   (Ref: `functions_workflow_task_run_items.py`, `functions_saved_report_checks.py`, `functions_workflow_alert_signals.py`, `functions_chat_image_uploads.py`, `functions_saved_analysis.py`, `functions_workflow_artifacts.py`, `import_layers.json`, `test_saved_analysis_image_layering.py`, `IMPORT_LAYERING_SAVED_ANALYSIS_IMAGES_FIX.md`)
+### **(v1.0.307)**
+
+#### Bug Fixes
+
+*   **Orchestration Error Contracts Moved Below the Modules That Use Them**
+    *   The planner client and its base error, the checkpoint error, and the external directory and configuration errors now live in their own modules, below the model resolver, the output checks and the source review that use them.
+    *   Plans are made, checked and run as before. The import layering guard's allow-list goes from 23 to 18 links.
+    *   (Ref: `functions_orchestration_planner_client.py`, `functions_orchestration_checkpoint_errors.py`, `functions_orchestration_external_identity_errors.py`, `functions_orchestration_external_configuration_contracts.py`, `import_layers.json`, `test_orchestration_error_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_ERRORS_FIX.md`)
+
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The image edit capability and the shared image size limits also have their own module, so the readiness check no longer imports the image editor. The import layering guard's allow-list goes from 33 to 23 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `functions_image_edit_capability.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
+
+### **(v1.0.305)**
+
+#### Bug Fixes
+
+*   **Screening Publication No Longer Imports the Document Module**
+    *   Publishing screened content reads the document module's storage, search and embedding helpers from the module that calls it, instead of importing `functions_documents`, which imports it.
+    *   Screened documents are published, re-read and indexed as before. The import layering guard's allow-list loses one link.
+    *   (Ref: `content_screening/publication.py`, `functions_documents.py`, `import_layers.json`, `test_screening_publication_layering.py`, `IMPORT_LAYERING_C_PUBLICATION_FIX.md`)
 
 ### **(v1.0.304)**
 

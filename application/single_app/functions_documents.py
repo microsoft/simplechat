@@ -1,6 +1,7 @@
 # functions_documents.py that has some changes I need to merge into Development
 
 import glob
+import sys
 import re
 import shutil
 import subprocess
@@ -12691,19 +12692,20 @@ def _process_markdown_with_ordered_dict_retry(processor_args, update_callback):
 def _publish_screened_document(document, units, scan, actor_id, *, storage):
     from content_screening.publication import publish_document
 
-    return publish_document(document, units, scan, actor_id, storage=storage)
+    # Publication reads this module's helpers from the module it is given, not by importing it.
+    return publish_document(document, units, scan, actor_id, storage=storage, document_helpers=sys.modules[__name__])
 
 
 def _get_screening_source_bytes(document):
     from content_screening.publication import source_bytes
 
-    return source_bytes(document)
+    return source_bytes(document, document_helpers=sys.modules[__name__])
 
 
 def _get_screening_existing_chunks(document):
     from content_screening.publication import existing_chunks
 
-    return existing_chunks(document)
+    return existing_chunks(document, document_helpers=sys.modules[__name__])
 
 
 def _process_document_upload_background_impl(

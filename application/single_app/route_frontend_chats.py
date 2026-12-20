@@ -79,7 +79,7 @@ from functions_public_workspaces import (
     get_user_role_in_public_workspace,
     get_user_visible_public_workspace_ids_from_settings,
 )
-from functions_simplechat_operations import upload_chat_image_bytes_for_user
+from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 from functions_appinsights import log_event
 from functions_document_provenance import chat_upload_origin
 from functions_chat_bootstrap_cache import (

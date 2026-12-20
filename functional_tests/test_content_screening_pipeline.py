@@ -1,7 +1,7 @@
 # test_content_screening_pipeline.py
 """
 Functional integration tests for workspace admission and reviewed publication.
-Version: 1.0.413
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 The exec namespace carries ONENOTE_EXTENSIONS, which the upload path reads from 0.261.189: 0.261.189
@@ -254,9 +254,14 @@ def pipeline(monkeypatch):
     helpers.get_document_blob_storage_info = lambda document, **kwargs: (
         document.get("blob_container"), document.get("blob_path"),
     )
-    helpers._get_screening_source_bytes = publication.source_bytes
-    helpers._get_screening_existing_chunks = publication.existing_chunks
-    helpers._publish_screened_document = publication.publish_document
+    # As functions_documents does: publication receives the document helpers it reads.
+    helpers._get_screening_source_bytes = lambda document: publication.source_bytes(document, document_helpers=helpers)
+    helpers._get_screening_existing_chunks = lambda document: publication.existing_chunks(
+        document, document_helpers=helpers,
+    )
+    helpers._publish_screened_document = lambda *args, **kwargs: publication.publish_document(
+        *args, document_helpers=helpers, **kwargs,
+    )
 
     namespace = {
         "os": os, "math": math, "logging": logging,

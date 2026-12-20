@@ -1,7 +1,7 @@
 # test_content_screening_reviews.py
 """
 Functional tests for scoped content review, canonical edits and decision binding.
-Version: 1.0.413
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 

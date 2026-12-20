@@ -2,7 +2,7 @@
 # test_markdown_processing_batches_search_writes.py
 """
 Functional test for Markdown document processing batch Search writes.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.261.004
 Updated in: 0.261.006 for transient OrderedDict retry coverage.
 

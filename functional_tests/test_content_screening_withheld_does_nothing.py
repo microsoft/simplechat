@@ -2,7 +2,7 @@
 # test_content_screening_withheld_does_nothing.py
 """
 Functional test for Content Screening doing nothing while it is withheld from 1.0.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 1.0.164
 
 This test ensures that, while ``CONTENT_SCREENING_AVAILABLE`` is False:

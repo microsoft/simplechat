@@ -1,7 +1,7 @@
 # test_group_screening_fixture_parity.py
 """
 Parity between the group content screening routes the V2 browser fixture models and the real routes.
-Version: 1.0.413
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.174
 

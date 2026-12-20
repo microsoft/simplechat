@@ -1,7 +1,7 @@
 # group_file_source_harness.py
 """Shared, isolated harness for the native group file source endpoint tests (M5B).
 
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.261.147
 Real tag validator (fixed tags deduplicated as the server does): 0.261.171
 Real Azure endpoint validator (Azure Blob sources can be saved): 0.261.172

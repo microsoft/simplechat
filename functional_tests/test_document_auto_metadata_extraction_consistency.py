@@ -2,7 +2,7 @@
 # test_document_auto_metadata_extraction_consistency.py
 """
 Functional test for document auto metadata extraction consistency.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.241.110
 Updated in: 0.250.172
 Updated in: 0.261.268

@@ -1,8 +1,8 @@
 # Import Layering: Screening Scan Pipeline Fix
 
-**Version: 1.0.413**
+**Version: 1.0.309**
 
-Fixed in version: **1.0.413**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.309**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -124,7 +124,7 @@ new files. The file source harnesses and the group and public document environme
 
 ## Validation
 
-- `test_import_layering.py`: four links fewer, none added (34 to 30).
+- `test_import_layering.py`: four links fewer, none added (12 to 8).
 - `test_screening_scan_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - The golden fixtures are unchanged: no recorded error site runs through a moved function.

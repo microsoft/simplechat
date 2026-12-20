@@ -1,7 +1,7 @@
 # test_document_intelligence_auto_reprocess_contract.py
 """
 Functional test for Document Intelligence Auto mode and PDF extraction changes.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.241.163
 Extraction action terminology updated in: 0.241.167
 

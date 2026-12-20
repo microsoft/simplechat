@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat upload group workspace handoff.
-Version: 1.0.413
+Version: 1.0.309
 Implemented in: 0.261.029
 
 This test ensures group-scoped chat uploads are queued into group workspaces,

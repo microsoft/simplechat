@@ -240,7 +240,7 @@ def resolve_request_image_options(settings, request_text, editing=False, *, user
     """
     try:
         if editing:
-            from functions_image_edit import resolve_image_edit_capability
+            from functions_image_edit_capability import resolve_image_edit_capability
 
             capability = resolve_image_edit_capability(settings)
         else:

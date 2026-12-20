@@ -11,7 +11,7 @@ name on the module the test names and every screening module attribute that is t
     patch_bound(monkeypatch, service, "_save_scan", crash)
     stack.enter_context(patch_bound_object(service, "_settings", return_value={...}))
 
-Version: 1.0.413
+Version: 1.0.309
 """
 
 from contextlib import ExitStack, contextmanager
