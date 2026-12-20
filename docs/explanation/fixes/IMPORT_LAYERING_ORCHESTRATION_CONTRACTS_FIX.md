@@ -49,6 +49,14 @@ passed in and no hook was added.
 | `functions_orchestration_image_readiness` | `image_generation_readiness` | `functions_orchestration_images` | services |
 | `functions_orchestration_workflow_run_catalog` | `workflow_run_catalog_entry` | `functions_orchestration_schema` | base |
 | `functions_orchestration_workflow_run_outcomes` | the run step statuses, the wait outcomes and `workflow_run_wait_text` | `functions_orchestration_workflow_runs` | base |
+| `functions_image_edit_capability` | `resolve_image_edit_capability`, the edit modes, `image_api_version_supports_edit`, `ImageEditError`, `_open_image` and the image size limits | `functions_image_edit` | base |
+
+The image edit capability module is the same one part B of the plan adds (PR 2312), taken unchanged so
+the two pull requests agree. The readiness check reads the edit capability from it instead of from
+`functions_image_edit`, which reaches the operations layer and, through it, the registry and the
+planning context. The other readers of the moved names (`functions_chat_image_references`,
+`functions_image_generation`, `functions_image_instruction_options`, `functions_orchestration_images`,
+`functions_orchestration_schema` and `route_backend_v2`) read them from the new module too.
 
 With the source manifest below them, the compose and transformation steps no longer import the
 adapters, so the adapters' on-demand loading of those steps (`get_adapter`) points down.
@@ -100,18 +108,20 @@ and that the bridge error's subclasses share the one base class.
   `functions_orchestration_workflow_runs.py`, `functions_orchestration_workflow_results.py`,
   `functions_orchestration_context.py`, `functions_orchestration_workflow_context.py`,
   `functions_orchestration_execution.py`, `functions_orchestration_executor.py`.
-- `functional_tests/import_layers.json`: six new modules; nine links removed (the eight above, and
-  `functions_image_generation` -> `functions_simplechat_operations`, which no longer closes a cycle).
+- `functional_tests/import_layers.json`: seven new modules; ten links removed (the eight above,
+  `functions_image_generation` -> `functions_simplechat_operations` and `functions_image_edit` ->
+  `functions_image_instruction_options`, which no longer close a cycle).
 - `functional_tests/cosmos_response_boundaries.json`: 19 owners in five edited modules and two inline
   test doubles were re-reviewed; only their module or import fingerprints changed.
 - Tests: four patches of `image_generation_readiness` now patch the readiness module, and two tests
   that imported a moved function import it from its new module. The research test support loads the
-  catalog lookup for the schema it rebuilds from source.
-- Docs: `IMPORT_LAYERING_GUARD.md` and `CHAT_ORCHESTRATION_WORKFLOWS_ROADMAP.md`.
+  catalog lookup for the schema it rebuilds from source. The image tests that patch or read the edit
+capability and the image size limits use the capability module.
+- Docs: `IMPORT_LAYERING_GUARD.md`, `CHAT_ORCHESTRATION_WORKFLOWS_ROADMAP.md` and `V2_INLINE_IMAGE_EDITING.md`.
 
 ## Validation
 
-- `test_import_layering.py`: 24 allow-listed links (33 before), none added.
+- `test_import_layering.py`: 23 allow-listed links (33 before), none added.
 - `test_orchestration_contracts_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 - `scripts/check_names_before_assignment.py`: no unbound name.

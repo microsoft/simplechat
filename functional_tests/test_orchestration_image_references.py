@@ -159,10 +159,10 @@ def _plan(args):
 
 
 def test_validation_rejects_unknown_duplicate_and_over_limit(monkeypatch):
-    import functions_image_edit
+    import functions_image_edit_capability
     from functions_orchestration_schema import PlanValidationError, validate_plan
 
-    monkeypatch.setattr(functions_image_edit, "resolve_image_edit_capability", lambda _settings: _capability())
+    monkeypatch.setattr(functions_image_edit_capability, "resolve_image_edit_capability", lambda _settings: _capability())
     seeds = {
         "image_reference_documents": [{"document_id": "doc-image", "scope": "personal", "scope_id": None, "file_name": "house.jpg"}],
         "image_reference_messages": [{"message_id": "conversation-1_file_1", "file_name": "sketch.png", "label": "sketch.png"}],
@@ -226,10 +226,10 @@ _SEEDS = {
 
 
 def _validated_reference_plan(monkeypatch):
-    import functions_image_edit
+    import functions_image_edit_capability
     from functions_orchestration_schema import validate_plan
 
-    monkeypatch.setattr(functions_image_edit, "resolve_image_edit_capability", lambda _settings: _capability())
+    monkeypatch.setattr(functions_image_edit_capability, "resolve_image_edit_capability", lambda _settings: _capability())
     return validate_plan(
         _plan({"reference_document_ids": ["doc-image"], "reference_message_ids": ["conversation-1_file_1"]}),
         settings={},
@@ -451,8 +451,8 @@ def test_candidates_are_withheld_when_the_image_model_cannot_use_references(monk
 
 def test_readiness_keeps_prompt_only_images_when_reference_metadata_fails(monkeypatch):
     import functions_image_api_route
-    import functions_image_edit
-    from functions_orchestration_image_readiness import image_generation_readiness
+    import functions_image_edit_capability
+    import functions_orchestration_image_readiness as image_readiness
 
     settings = {"enable_image_generation": True}
     monkeypatch.setattr(
@@ -463,33 +463,33 @@ def test_readiness_keeps_prompt_only_images_when_reference_metadata_fails(monkey
     def broken(_settings):
         raise RuntimeError("edit profile unavailable")
 
-    monkeypatch.setattr(functions_image_edit, "resolve_image_edit_capability", broken)
-    readiness = image_generation_readiness(settings)
+    monkeypatch.setattr(functions_image_edit_capability, "resolve_image_edit_capability", broken)
+    readiness = image_readiness.image_generation_readiness(settings)
     assert readiness["status"] == "available" and readiness["sizes"] == ["1024x1024"]
     assert readiness["editing"] is False and readiness["max_reference_images"] == 0
 
     monkeypatch.setattr(
-        functions_image_edit, "resolve_image_edit_capability",
+        functions_image_edit_capability, "resolve_image_edit_capability",
         lambda _settings: {**_capability(), "max_reference_images": 16, "input_fidelity": True},
     )
-    readiness = image_generation_readiness(settings)
+    readiness = image_readiness.image_generation_readiness(settings)
     assert readiness["editing"] is True and readiness["max_reference_images"] == 10
     assert readiness["input_fidelity"] is True
     assert readiness["input_formats"] == ["image/png", "image/jpeg"]
 
     monkeypatch.setattr(
-        functions_image_edit, "resolve_image_edit_capability",
+        functions_image_edit_capability, "resolve_image_edit_capability",
         lambda _settings: {**_capability(), "enabled": False},
     )
-    readiness = image_generation_readiness(settings)
+    readiness = image_readiness.image_generation_readiness(settings)
     assert readiness["editing"] is False and readiness["max_reference_images"] == 0
 
     def unavailable(_settings):
         raise RuntimeError("no image model")
 
     monkeypatch.setattr(functions_image_api_route, "resolve_selected_image_capability", unavailable)
-    assert image_generation_readiness(settings) == {"status": "unavailable", "reason": "image_generation_unavailable"}
-    assert image_generation_readiness({})["reason"] == "image_generation_disabled"
+    assert image_readiness.image_generation_readiness(settings) == {"status": "unavailable", "reason": "image_generation_unavailable"}
+    assert image_readiness.image_generation_readiness({})["reason"] == "image_generation_disabled"
 
 
 def _execution_source(document_id="doc-image", *, status="authorized"):
@@ -509,7 +509,7 @@ def _execution_source(document_id="doc-image", *, status="authorized"):
 
 
 def _adapter_harness(monkeypatch, *, execution_manifest):
-    import functions_image_edit
+    import functions_image_edit_capability
     import functions_image_generation
     import functions_image_references
     import functions_orchestration_images as images
@@ -519,7 +519,7 @@ def _adapter_harness(monkeypatch, *, execution_manifest):
     monkeypatch.setattr(images, "resolve_step_inputs", lambda step, context: {})
     monkeypatch.setattr(images, "image_generation_readiness", lambda settings: {"status": "available"})
     monkeypatch.setattr(images, "build_step_result", lambda **kwargs: kwargs)
-    monkeypatch.setattr(functions_image_edit, "resolve_image_edit_capability", lambda settings: _capability())
+    monkeypatch.setattr(functions_image_edit_capability, "resolve_image_edit_capability", lambda settings: _capability())
 
     def resolve_refs(settings, user_id, conversation_id, refs, capability):
         assert refs == [{"type": "document", "document_id": "doc-image", "scope": "personal", "scope_id": None}]

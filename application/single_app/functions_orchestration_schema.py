@@ -1907,7 +1907,7 @@ def _validate_generate_image_references(arguments, seeds, settings):
     if set(document_ids) & set(message_ids):
         raise PlanValidationError('Reference image selections must not contain duplicates.')
     try:
-        from functions_image_edit import resolve_image_edit_capability
+        from functions_image_edit_capability import resolve_image_edit_capability
         from functions_image_references import effective_max_reference_images
 
         limit = effective_max_reference_images(resolve_image_edit_capability(settings or {}))
