@@ -53,7 +53,7 @@ MESSAGE_LIST_TSX = V2_SRC / "components" / "chat" / "MessageList.tsx"
 
 STORAGE_PY = APP_DIR / "functions_message_image_revisions.py"
 EDIT_PY = APP_DIR / "functions_image_edit.py"
-# The edit capability moved below the editor (1.0.402).
+# The edit capability moved below the editor (1.0.308).
 EDIT_CAPABILITY_PY = APP_DIR / "functions_image_edit_capability.py"
 ROUTES_PY = APP_DIR / "route_backend_chats.py"
 COLLABORATION_PY = APP_DIR / "route_backend_collaboration.py"

@@ -83,7 +83,7 @@ def prepare_wait(runtime):
         raise AssertionError("Native continuation must not plan, select a model or submit work.")
 
     runtime.bound = replace(runtime.bound, request_builder=forbidden, model_resolver=forbidden)
-    runtime.native.patcher.setattr(runtime.native.service, "build_native_tabular_compute_callback", forbidden)
+    runtime.native.patcher.setattr(runtime.native.callback, "build_native_tabular_compute_callback", forbidden)
     return pending
 
 

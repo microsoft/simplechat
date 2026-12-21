@@ -238,16 +238,22 @@ def named_arguments(arguments):
 
 
 def _service_refused(value):
-    """Whether a generic tool's result says the service refused the call (HTTP 4xx), so nothing was done."""
+    """Whether a generic tool's result says nothing was done, so a retry may make the call again.
+
+    The service refused the call (HTTP 4xx), or answered a read that what it asked for is not
+    there (from 1.0.316, typed by its plugin; before, that answer was an HTTP 404 error).
+    """
+    from functions_call_outcomes import is_not_found_result
+
     if isinstance(value, str):
         try:
             value = json.loads(value)
         except ValueError:
             return False
-    return (
-        isinstance(value, dict) and value.get('error_type') == 'http_status'
+    return isinstance(value, dict) and (is_not_found_result(value) or (
+        value.get('error_type') == 'http_status'
         and type(value.get('status_code')) is int and 400 <= value['status_code'] <= 499
-    )
+    ))
 
 
 class OperationJournal:

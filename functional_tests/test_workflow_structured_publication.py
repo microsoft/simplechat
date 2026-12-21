@@ -109,9 +109,6 @@ def publication_flow(native_run, publication, monkeypatch, request):
     publication.conversations.put({"id": "conversation-1", "user_id": "owner"})
     publication.state["parents"] = []
     monkeypatch.setitem(sys.modules, "functions_artifact_publication", publication.module)
-    monkeypatch.setitem(sys.modules, "functions_workflow_runner", SimpleNamespace(
-        _workflow_task_run_item_id=runner["_workflow_task_run_item_id"],
-    ))
     personal = sys.modules["functions_personal_workflows"]
     monkeypatch.setattr(personal, "get_personal_workflow", lambda user, key: copy.deepcopy(workflow) if user == "owner" and key == workflow["id"] else None, raising=False)
     monkeypatch.setattr(personal, "get_personal_workflow_run", lambda user, key: {

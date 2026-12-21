@@ -2,11 +2,11 @@
 # test_platform_hooks_registration.py
 """
 Functional test for the platform hooks registered once at startup.
-Version: 1.0.233
+Version: 1.0.310
 Implemented in: 1.0.233
 
-This test ensures that settings and Key Vault reach the services they call only through
-named hooks, that both process entries register every hook, and that a hook called before
+This test ensures that settings, Key Vault and the generated artifact source dispatch reach the
+services they call only through named hooks, that both process entries register every hook, and that a hook called before
 registration fails loudly: its error passes through the broad ``except Exception``
 handlers around some hook calls instead of being logged and swallowed.
 """
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP))
 
-HOOK_CALLERS = ("functions_settings.py", "functions_keyvault.py")
+HOOK_CALLERS = ("functions_settings.py", "functions_keyvault.py", "functions_generated_artifact_sources.py")
 PROCESS_ENTRIES = ("app.py", "simplechat_scheduler.py")
 
 
@@ -127,16 +127,22 @@ def test_registration_module_registers_every_hook_from_its_owner():
     registered = {kw.arg: kw.value.id for kw in calls[0].keywords}
     assert set(registered) == set(hooks.PLATFORM_HOOK_NAMES)
     owners = {
+        "authorize_analysis_artifact": "functions_saved_analysis",
+        "authorize_orchestration_output_artifact": "functions_orchestration_artifacts",
+        "authorize_workflow_saved_output_artifact": "functions_workflow_artifacts",
         "embedding_settings_write_guard": "functions_embedding_compatibility",
         "get_all_global_agents": "functions_global_agents",
         "get_current_user_id": "functions_authentication",
         "get_user_profile_image": "functions_authentication",
         "initialize_screening_policy": "content_screening.service",
+        "load_orchestration_artifact_binding": "functions_orchestration_artifacts",
+        "load_workflow_artifact_binding": "functions_workflow_artifacts",
         "mark_key_vault_secret_reminder_disabled": "functions_keyvault_reminders",
         "resolve_application_identity_for_use": "functions_model_endpoint_app_identity",
         "resolve_key_vault_secret_reminder_config": "functions_keyvault_reminders",
         "upsert_key_vault_secret_reminder": "functions_keyvault_reminders",
         "validate_screening_configuration": "content_screening.service",
+        "validate_workflow_artifact_binding": "functions_workflow_artifacts",
     }
     for hook_name, value in registered.items():
         assert value == hook_name, f"{hook_name} registered as {value}"

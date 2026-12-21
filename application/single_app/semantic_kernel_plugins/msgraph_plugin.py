@@ -951,7 +951,7 @@ class MSGraphPlugin(BasePlugin):
     def group_member_choices(self, group_id: str = "") -> Optional[List[Dict[str, str]]]:
         """The members a group invite would add, for the person to choose from; None if they cannot be read.
 
-        The same group and the same access check as ``include_group_members`` (from 1.0.406). Where
+        The same group and the same access check as ``include_group_members`` (from 1.0.325). Where
         an invite would go out without a card, the step asks the person who of them it is for,
         instead of adding all of them. Not a kernel function: the step's model never calls it.
         """

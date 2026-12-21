@@ -14,13 +14,13 @@ those values and no others.
 From **1.0.269** a step that is already running can stop at a call and ask the same way. See
 [A form at a call](#a-form-at-a-call).
 
-From **1.0.406** the same check covers every route that sends: a local agent's step states its
+From **1.0.325** the same check covers every route that sends: a local agent's step states its
 emails and invites as an action step does, an invite that goes to other people without a card has
 its times confirmed and its group's members chosen in the form, and a remote agent's step says that
 what it did was not checked. See [One check for every route](#one-check-for-every-route).
 
 Implemented in version: **1.0.268**, the form at a call in **1.0.269**, and one check for every
-route in **1.0.406** (`VERSION` in `application/single_app/config.py`).
+route in **1.0.325** (`VERSION` in `application/single_app/config.py`).
 
 Dependencies: V2 chat, orchestration with the dependency executor, and a Microsoft 365 email or
 calendar action that can send mail or create invites.
@@ -228,7 +228,7 @@ to write a second email. It must carry its own recipient.
 | The second email | What happens |
 | --- | --- |
 | Has no recipient, or one nobody gave | It is not made, and the reply names it and says why. The first address is not offered for it |
-| Is written to the address the person gave | With a card, it is made. From 1.0.406, in `auto_send` and `draft_delayed` it is an email of its own: it is asked for, or after a change not made |
+| Is written to the address the person gave | With a card, it is made. From 1.0.325, in `auto_send` and `draft_delayed` it is an email of its own: it is asked for, or after a change not made |
 | Comes in the same model reply as the first | The same as above |
 
 The call that was asked about is known by its place in the step's conversation with its model. If the
@@ -251,13 +251,13 @@ searched for only part of the name, it first searches again for the whole name.
 holds at a call too. A person found in the directory is used only after they are picked or entered
 in the form, even when the directory returned one match.
 
-**An agent that works as a step.** From 1.0.406 a local agent's step is held exactly as an action
+**An agent that works as a step.** From 1.0.325 a local agent's step is held exactly as an action
 step is: its plan states the emails and invites the agent is to make, and each call must be one of
 them. An email or invite the plan did not state is asked for at its call. The form offers the people
 the call named and lets the person choose or enter others; nobody the call named is used unless they
 are chosen. See [One check for every route](#one-check-for-every-route).
 
-From 1.0.269 to 1.0.406 an agent's step was held to the person's words instead: an address had to be
+From 1.0.269 to 1.0.325 an agent's step was held to the person's words instead: an address had to be
 one the person wrote, and a copied person nobody gave was left off.
 
 **What is kept while the form waits.** The step's conversation with its model is kept under the same
@@ -279,6 +279,10 @@ answer is not part of the step's plan or its fingerprint.
 | Expired | Nobody answered within 24 hours | The same as continued without, with that reason |
 | Nobody to ask | A workflow's run, or a page that cannot show a form | The same, at once. No form is raised |
 | After a change | The step had made a call that can write, or one that does not say (from 1.0.269) | The same, at once. What was already made stays made |
+
+Once the form is answered or continued without, and its run is being worked on again, the form's
+card leaves the screen and the run's card shows the step running (from 1.0.314,
+[fix](../fixes/ANSWERED_FORM_RUN_STATE_FIX.md)).
 
 Approval is unchanged. In `draft_manual` the prepared item waits on its card, and answering the form
 sends nothing. In the two automatic modes the form says that submitting it lets the item go out
@@ -321,9 +325,9 @@ There is no new setting. Plans saved before 1.0.268, and workflows that replay t
 | `semantic_kernel_plugins/person_request_plugin.py` | The function an action step's model asks with (1.0.269) |
 | `functions_action_credential_continuation.py`, `agent_delegation_runtime.py` | The saved thread, and the order of the filters (1.0.269) |
 | `semantic_kernel_plugins/openapi_plugin.py`, `mcp_plugin.py` | Which parameters a saved definition requires (1.0.269) |
-| `functions_orchestration_adapters.py`, `functions_orchestration_m365.py` | A local agent's step built on the plan's items and its actions' real modes; a remote agent's step marked not checked (1.0.406) |
-| `functions_orchestration_registry.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py` | `may_send` on agents the planner sees, and `person_fields` on agent steps (1.0.406) |
-| `semantic_kernel_plugins/msgraph_plugin.py` | `group_member_choices`: a group's members, after the same access check an invite makes (1.0.406) |
+| `functions_orchestration_adapters.py`, `functions_orchestration_m365.py` | A local agent's step built on the plan's items and its actions' real modes; a remote agent's step marked not checked (1.0.325) |
+| `functions_orchestration_registry.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py` | `may_send` on agents the planner sees, and `person_fields` on agent steps (1.0.325) |
+| `semantic_kernel_plugins/msgraph_plugin.py` | `group_member_choices`: a group's members, after the same access check an invite makes (1.0.325) |
 | `action_credential_deadline.py`, `functions_orchestration_scheduler.py` | No time limit while a form waits, and when the scheduler looks again |
 | `functions_person_wait.py` | The third choice, `continue_without` |
 | `UserInputCards.tsx`, `ElicitationCard.tsx`, `CompletedResults.tsx` | The form, its date and time fields, and the drafts |
@@ -333,7 +337,7 @@ question has none of them and behaves as before. The routes are the existing one
 
 ## One check for every route
 
-From **1.0.406** one rule holds wherever an email or invite goes out without a card: it is made only
+From **1.0.325** one rule holds wherever an email or invite goes out without a card: it is made only
 for an item the person's own facts cover, and each item is made once.
 
 | Route | How it is checked |
@@ -383,7 +387,7 @@ without a card is the one used.
 
 - **With an approval card, an address the plan says the request gave is not checked against the
   person's words.** The card shows it before anything is sent.
-- **Without a card, the time zone is used as the plan states it.** From 1.0.406 the start and end of
+- **Without a card, the time zone is used as the plan states it.** From 1.0.325 the start and end of
   an invite to other people are confirmed in the form and a group's members are chosen there; the
   time zone is not asked for. An invite's group is the one the plan states, else the action's own,
   the workflow's or the active group. The person must be a member of it.
@@ -396,7 +400,7 @@ without a card is the one used.
   it then lacks is not made, and the reply says so. A second email in the same step is an example.
 - **A plan accepted by 1.0.268 runs as it was accepted**, also when it is retried or restored in the
   editor. An address that version took from another email's answer is found when the plan is changed.
-- **A plan made before 1.0.406** states no emails for its agent steps. Each email or invite such a
+- **A plan made before 1.0.325** states no emails for its agent steps. Each email or invite such a
   step makes is asked for at its call, as one the plan did not foresee.
 - **Two emails with the same subject and the same stated values** in one step cannot be told apart, so
   neither is made.
@@ -409,7 +413,7 @@ without a card is the one used.
   uses one can ask only before its first call. See
   [What states that a call only reads](CHAT_ORCHESTRATION_ACTIONS.md#what-a-continued-or-retried-step-may-call).
 - **Remote agents, such as Foundry agents.** Their own emails and invites are made outside this app.
-  They cannot be seen, checked or held here, and no form is raised for them. From 1.0.406 the step
+  They cannot be seen, checked or held here, and no form is raised for them. From 1.0.325 the step
   and the reply say so.
 - **Plain chat outside orchestration.** An action used directly in chat, with `auto_send` or
   `draft_delayed`, is not checked against what the person gave.
@@ -428,14 +432,15 @@ without a card is the one used.
 
 | Test | What it covers |
 | --- | --- |
-| `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns. From 1.0.269, each answer stays with its own email when a new plan keeps, swaps or splits the items, or states the answer as given by the request. From 1.0.406, an invite's times confirmed where it goes to others without a card, and agent steps' items |
+| `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns. From 1.0.269, each answer stays with its own email when a new plan keeps, swaps or splits the items, or states the answer as given by the request. From 1.0.325, an invite's times confirmed where it goes to others without a card, and agent steps' items |
 | `functional_tests/test_orchestration_person_words.py` | Addresses in items nobody reviews: each source that counts or does not, whole addresses, people left out, the same cases with a card |
 | `functional_tests/test_orchestration_step_field_form.py` | Raising, answering, continuing without, expiry, the claim race, Stop, a new message, a workflow's run, plans saved earlier, a retry |
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |
-| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, two emails, invites or tickets in one step, planned emails given each other's addresses, an extra email, a step that starts again, and the order of the filters (1.0.269). From 1.0.406: a local agent held to its plan's items, a second email to the same person, a group invite's members chosen in the form, an unreadable or too large group |
-| `functional_tests/test_orchestration_catalog_auto_execution.py` | A remote agent's operate step says it was not checked; a local agent's step is told its planned items (1.0.406) |
+| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, two emails, invites or tickets in one step, planned emails given each other's addresses, an extra email, a step that starts again, and the order of the filters (1.0.269). From 1.0.325: a local agent held to its plan's items, a second email to the same person, a group invite's members chosen in the form, an unreadable or too large group |
+| `functional_tests/test_orchestration_catalog_auto_execution.py` | A remote agent's operate step says it was not checked; a local agent's step is told its planned items (1.0.325) |
 | `functional_tests/test_guided_user_input_routes.py` | A refused value explained in the server's words |
-| `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent |
+| `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent. From 1.0.314, the answered form's card is not shown while its run is worked on |
+| `functional_tests/test_v2_user_input_card_run_state.mjs` | What an answered form's card shows, from its run's state (1.0.314) |
 
 The two saved turns ended as one writing step, with no email or invite planned. They show that a
 plan naming an item without its fields is told of all of them, and that a plan stating `ask`

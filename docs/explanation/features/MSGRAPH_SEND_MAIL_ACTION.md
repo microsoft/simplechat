@@ -56,7 +56,7 @@ Supported delivery choices:
 
 In chat orchestration, an email that goes out with **Draft with delayed send** or **Auto send** is
 held to what the user gave: its recipients come from the user's request or a form answer, and each
-planned email is sent once. From **1.0.406** this holds for an agent's step as well as an action
+planned email is sent once. From **1.0.325** this holds for an agent's step as well as an action
 step. See [one check for every route](ORCHESTRATION_STEP_FIELD_FORM.md#one-check-for-every-route).
 
 ## Testing and Validation

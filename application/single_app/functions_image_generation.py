@@ -806,7 +806,7 @@ def generate_chat_image_message(
     stored_image = {}
     if store_in_blob:
         # Lazy import keeps proposal-only helpers free of optional document processing dependencies.
-        from functions_simplechat_operations import upload_chat_image_bytes_for_user
+        from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 
         image_mime_type, image_bytes = resolve_generated_image_bytes(generated_image_url)
         stored_image = {

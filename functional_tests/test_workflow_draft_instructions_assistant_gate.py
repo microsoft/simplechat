@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 
 # Shared test helpers follow the worktree import setup.
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.public_error_names import add_public_error_names
 
 
 ROUTES = APP / "route_backend_workflows.py"
@@ -139,6 +140,7 @@ def nested_route(path, registrar_name, route_path):
 
 
 def run_source(nodes, path, namespace):
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=list(nodes), type_ignores=[]), str(path), "exec"), namespace)
     return namespace
 

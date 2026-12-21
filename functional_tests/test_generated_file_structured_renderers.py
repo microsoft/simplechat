@@ -36,8 +36,8 @@ from functions_generated_file_exports import (  # noqa: E402
     GeneratedFileExportReadiness,
     GeneratedFileExportRequest,
     build_generated_file_export,
-    get_generated_file_export_catalog,
 )
+from functions_generated_export_registry import get_generated_file_export_catalog  # noqa: E402
 
 
 READY = GeneratedFileExportReadiness()

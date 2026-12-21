@@ -42,6 +42,36 @@ export async function syncUserInput(
     return result.csrf_token;
 }
 
+/** What an answered form's card shows. `hidden`: its run's own card shows the work. */
+export type AnsweredFormView = 'hidden' | 'stopping' | 'unconfirmed' | 'continuing' | 'paused';
+
+/**
+ * What the card of a form that is no longer pending shows.
+ *
+ * The server keeps an answered form of a run as `continuing` until the run it resumed stops, and
+ * lists it with the pending forms all that time. The page re-reads that list when the run it
+ * follows goes back to work, so the tab doing the work showed "The work is continuing or needs
+ * its saved status checked." for the rest of the run (test run 26, TRE-15 and OWEB-06). Whether
+ * the work is continuing is the run's state, which the page holds: once the run is past its wait
+ * on the person, or this card is streaming its continuation, the form's card is not shown and
+ * the run's own card shows the work. A card that holds an error stays, so the error is read.
+ *
+ * `runPastWait` is `isOrchestrationRunPastPersonWait` of the page's saved read of the form's run.
+ */
+export function answeredFormView(
+    input: Pick<UserInputRequest, 'status' | 'run_id' | 'cancel_requested'>,
+    card: { submitting: boolean; streaming: boolean; error: string | null },
+    runPastWait: boolean,
+): AnsweredFormView {
+    if (input.cancel_requested) return 'stopping';
+    if (input.status === 'continuing') {
+        if (input.run_id) return !card.error && (card.submitting || runPastWait) ? 'hidden' : 'unconfirmed';
+        // An agent's own question in chat: this card is continuing the work itself.
+        return card.submitting ? 'continuing' : 'unconfirmed';
+    }
+    return card.submitting || card.streaming ? 'continuing' : 'paused';
+}
+
 export async function saveUserInput(
     input: UserInputRequest, submissionId: string, response: ElicitationResponse,
     context: ElicitationContext | undefined, csrf: string,

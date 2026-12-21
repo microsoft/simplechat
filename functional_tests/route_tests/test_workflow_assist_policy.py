@@ -41,6 +41,7 @@ import functions_workflow_assist as core  # noqa: E402
 from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids  # noqa: E402
 from test_support import workflow_assist as wa  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.public_error_names import add_public_error_names
 
 
 ROUTES = APP / "route_backend_workflows.py"
@@ -103,6 +104,7 @@ def route_function(path=ROUTE_PATH):
 
 
 def run_source(nodes, filename, namespace):
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=list(nodes), type_ignores=[]), str(filename), "exec"), namespace)
     return namespace
 

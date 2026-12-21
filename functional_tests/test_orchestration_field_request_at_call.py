@@ -2,7 +2,7 @@
 # test_orchestration_field_request_at_call.py
 """
 Functional test for a form a running step raises at a call.
-Version: 1.0.406
+Version: 1.0.325
 Implemented in: 1.0.269
 
 This test ensures that a step which finds at a call that it lacks something only the person can
@@ -13,7 +13,7 @@ an address the person gave, a picked match included; that no form is raised afte
 write, or where what the step did cannot be read back; that answered values stay out of the
 operation's fingerprint and the thread's key; that an answer is put into the one call it was asked
 for and into no other email, invite or action; and that a local agent's step is held by the same
-gate and items as an action step (from 1.0.406).
+gate and items as an action step (from 1.0.325).
 
 The action runner, the agent runtime, Semantic Kernel, the saved thread, the question store's
 logic, the form's rules and the Microsoft 365 plugin are real. Storage, tokens, Microsoft Graph
@@ -715,7 +715,7 @@ def test_a_second_email_the_model_never_comes_back_to_is_stated(request, kind):
 @pytest.mark.parametrize("kind", ["run", "agent_run"])
 def test_a_second_email_to_the_address_the_person_gave_is_an_email_of_its_own(request, kind, mode):
     """Tracker #3: the answer was for "For Bob". Another email to Bob that nobody sees first is a new
-    email, and after a write no form can ask for it, so it is not made (from 1.0.406)."""
+    email, and after a write no form can ask for it, so it is not made (from 1.0.325)."""
     run = request.getfixturevalue(kind)
     run.send_without_review(mode)
     run.waits_on(bob())
@@ -1073,7 +1073,7 @@ def agent_run(run, monkeypatch):
     def go(*replies):
         run.world.replies = list(replies)
         context = run.build()
-        # The same gate as an action step's (from 1.0.406): the plan's items, or none for an old plan.
+        # The same gate as an action step's (from 1.0.325): the plan's items, or none for an old plan.
         calls = run.scope(context, run.fields.PersonFieldGate(
             run.items, modes={"send_mail": run.mode, "create_calendar_invite": run.mode},
             self_address="user@example.test",
@@ -1170,7 +1170,7 @@ def test_an_agent_that_made_its_planned_email_makes_no_second_one(agent_run):
     agent_run.plan(stated={"to_recipients": [PERSON]})
     agent_run.go(mail(to_recipients=PERSON), mail("send-2", to_recipients="invented@example.test", subject="Second"))
     assert agent_run.recipients() == [[PERSON]] and agent_run.record["step_field_requests"] == []
-    # Its only planned email was made, and nobody sees a second one first (tracker #3, from 1.0.406).
+    # Its only planned email was made, and nobody sees a second one first (tracker #3, from 1.0.325).
     assert [entry["reason"] for entry in agent_run.step_calls.not_made()] == [agent_run.fields.ALREADY_MADE]
 
 
@@ -1199,7 +1199,7 @@ def test_what_the_person_answers_an_agents_own_question_is_no_address(agent_run)
     assert [point["field"] for point in points] == ["to_recipients"] and names == []
 
 
-# --- A group invite that goes out by itself (from 1.0.406) ---------------------------------------
+# --- A group invite that goes out by itself (from 1.0.325) ---------------------------------------
 
 ADA, BEN = "ada@example.test", "ben@example.test"
 TIMES = {"start_datetime": "2030-01-07T10:00", "end_datetime": "2030-01-07T11:00"}
