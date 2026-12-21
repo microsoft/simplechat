@@ -12,6 +12,26 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A first message that could not be sent is no longer lost. It returns to the composer when that is still open and empty, and is otherwise shown above it with **Send again** and **Dismiss**. Sending again first checks that the message was not already saved.
     *   (Ref: `firstSend.ts`, `unsentMessageStore.ts`, `UnsentMessages.tsx`, `chatStore.ts`, `actionRecovery.ts`, `orchestrationController.ts`, `composerAttachmentDrafts.ts`, `test_v2_new_chat_keeps_first_message.py`, `V2_NEW_CHAT_FIRST_MESSAGE_FIX.md`)
 
+### **(v1.0.326)**
+
+#### New Features
+
+*   **Change a Workflow From the Chat That Created It**
+    *   Asking to change a workflow the same conversation created now proposes the change: a **Proposed changes** card shows the workflow as it would be and marks each new or changed task. Before, chat said to use the workflow editor and answered something else.
+    *   **Apply changes** saves it. The workflow stays on or paused as it was, and tasks that didn't change keep their ids, so their run history, alert rules and retries carry on. **Edit in workflow editor** and **Deny** leave it as it is.
+    *   Only workflows this conversation created, and that nobody has edited in the workflow editor since, can be changed from chat. Everything else is still changed in the workflow editor. A workflow edited, deleted or running after the change was proposed is refused with a clear message and nothing is saved.
+    *   (Ref: `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflows.py`, `functions_workflow_drafts.py`, `functions_personal_workflows.py`, `functions_workflow_definitions.py`, `functions_orchestration_planner.py`, `WorkflowProposalCard.tsx`, `test_workflow_revise_from_chat.py`, `test_workflow_revise_saved_turns.py`, `CHAT_WORKFLOW_REVISIONS.md`)
+
+#### Bug Fixes
+
+*   **Workflows That Read Linked Pages Keep Their URL Access**
+    *   Where reading linked pages requires the **UrlAccessUser** role, a workflow created from chat, or set in the workflow editor to require reading linked pages, was saved without the role holder's authorization, so its runs couldn't read the pages. The authorization is now kept while a task requires reading linked pages.
+    *   It always comes from the role of the person saving, applying or accepting, never from what the browser sends. An unrelated edit keeps it, and someone without the role can't save the task. Open and save an affected personal workflow once to restore it.
+    *   (Ref: `functions_personal_workflows.py`, `functions_workflow_configuration.py`, `test_workflow_linked_pages_grant.py`, `WORKFLOW_LINKED_PAGES_GRANT_FIX.md`)
+*   **Changing a Proposal No Longer Asks for Its Links Again**
+    *   Changing a workflow proposal that reads linked pages before accepting it, such as "make it the 15th", was refused unless the links were pasted again. The change may now name the links that proposal already reads. A link from neither the user nor that proposal is still refused.
+    *   (Ref: `functions_orchestration_workflows.py`, `functions_orchestration_workflow_proposals.py`, `test_workflow_revise_from_chat.py`, `WORKFLOW_LINKED_PAGES_GRANT_FIX.md`)
+
 ### **(v1.0.325)**
 
 #### Bug Fixes

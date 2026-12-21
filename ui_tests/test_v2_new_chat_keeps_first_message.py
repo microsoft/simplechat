@@ -23,11 +23,11 @@ from playwright.sync_api import expect
 import test_v2_chat_attachment_isolation as attachments
 import test_v2_new_chat_reset as base
 from test_v2_first_agent_message import AGENTS
-from test_v2_new_chat_reset import (  # noqa: F401
-    connect_options,
-    editor_assets,
-    editor_browser,
-)
+
+# pytest finds these fixtures by name in this module.
+connect_options = base.connect_options
+editor_assets = base.editor_assets
+editor_browser = base.editor_browser
 
 pytestmark = pytest.mark.ui
 

@@ -519,6 +519,11 @@ A user with the role gets `url_access_authorized`, `_by` and `_at`; where the
 role isn't required no grant is written; where URL Access isn't available the
 create is refused with `web_access_unavailable`.
 
+From 1.0.326 the save keeps that grant while a task requires `url_fetch`, with
+`url_access_enabled` off. Before, it cleared the grant. A save never inherits a
+stored grant for such a task: its caller states it from the saving user's roles.
+See [the fix](../fixes/WORKFLOW_LINKED_PAGES_GRANT_FIX.md).
+
 ### What an owner sees
 
 A workflow created from chat is an ordinary personal workflow. The owner can

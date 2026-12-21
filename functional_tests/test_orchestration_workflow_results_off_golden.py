@@ -180,6 +180,13 @@ against the fixture, and every difference is one of these deliberate changes:
 - workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
   web_search where the deployment offers it to orchestration.
 
+Recaptured in 1.0.326 (changing from chat a workflow this conversation created). The capture
+was diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow proposal instructions describe the "revises" relation, the
+  "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change
+  an accepted workflow";
+- capability schema: the workflow_propose relation kind enum adds "revises".
+
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):
 

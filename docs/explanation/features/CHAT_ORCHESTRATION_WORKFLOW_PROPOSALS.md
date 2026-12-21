@@ -449,7 +449,9 @@ Access grant (`url_access_authorized`, `_by`, `_at`) from the accepting user's
 roles, as the workflow editor's save does. A user with the URL Access role gets
 the grant, so a run restores that role. Where the role isn't required, no grant
 is needed. When URL Access isn't available to the user, the accept is refused
-with `web_access_unavailable`.
+with `web_access_unavailable`. From 1.0.326 the save keeps the grant; before, it
+was cleared because `url_access_enabled` stays off. A later save in the workflow
+editor grants it again from the saving user's roles.
 
 ### Logging
 

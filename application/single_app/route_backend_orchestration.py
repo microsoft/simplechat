@@ -61,7 +61,7 @@ from content_screening.contracts import DocumentHeldError, ScreeningError
 from elicitation_typed_choices import (
     ACCEPTED_CHOICES_FIELD, TYPED_CHOICE_SPEC_FIELD, TypedChoiceAnswerError, accepted_choices,
 )
-from functions_activity_logging import log_workflow_creation
+from functions_activity_logging import log_workflow_creation, log_workflow_update
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_interaction_csrf import get_interaction_csrf_token
 from functions_assist_submissions import SubmissionIdError, normalize_submission_id
@@ -7021,7 +7021,16 @@ def register_route_backend_orchestration(bp):
                 record, conversation, proposal_id, body, identity=identity, settings=settings,
                 response_removed=lambda: _run_response_removed(record),
             )
-            if created is not None:
+            if created is not None and payload.get('state') == 'applied':
+                # A revision changed the workflow this conversation created (from 1.0.326).
+                log_workflow_update(
+                    user_id=identity['user_id'],
+                    workflow_id=created.get('id', ''),
+                    workflow_name=created.get('name', ''),
+                    runner_type=created.get('runner_type'),
+                    trigger_type=created.get('trigger_type'),
+                )
+            elif created is not None:
                 log_workflow_creation(
                     user_id=identity['user_id'],
                     workflow_id=created.get('id', ''),
