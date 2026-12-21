@@ -478,27 +478,41 @@ def test_a_claim_keeps_its_verdict_only_while_its_wording_and_the_evidence_are_u
     assert fresh["counts"]["carried_claim_count"] == 0
 
     # A wording an earlier check held twice is asked again; a conclusion that rests on the same
-    # claims keeps its verdict and the judgement that it follows.
+    # claims keeps its verdict and the judgement that it follows. From check version 12 a verdict
+    # set is kept by the pieces its call held, by digest.
     verdict = {"verdict": "supports", "piece": "contract_file", "wording": ""}
     prior = {
-        "version": claims.CLAIM_CHECK_VERSION, "evidence_digest": "digest", "claims": [
+        "version": claims.CLAIM_CHECK_VERSION, "claims": [
             {"id": "u1", "text": SIGNED, "kind": "source", "rests_on": []},
             {"id": "u2", "text": SIGNED, "kind": "source", "rests_on": []},
             {"id": "u3", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["u1"]},
         ],
-        "verdicts": [{"u1": verdict, "u2": verdict, "u3": {**verdict, "verdict": "silent"}}],
+        "verdicts": [{
+            "verdicts": {"u1": verdict, "u2": verdict, "u3": {**verdict, "verdict": "silent"}},
+            "pieces": {"contract_file": "digest"},
+        }],
         "conclusions": {"u3": {"follows": True, "reason": ""}},
     }
     now = [
         {"id": "u1", "text": SIGNED, "kind": "source", "rests_on": []},
         {"id": "u2", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["u1"]},
     ]
-    sets, conclusions = claims.carried_verdicts(prior, now, "digest")
-    assert sets == [{"u2": {**verdict, "verdict": "silent"}}]
+    sets, conclusions = claims.carried_verdicts(prior, now, {"contract_file": "digest", "memo": "new"})
+    assert sets == [{"verdicts": {"u2": {**verdict, "verdict": "silent"}}, "pieces": {"contract_file": "digest"}}]
     assert conclusions == {"u2": {"follows": True, "reason": ""}}
-    assert claims.carried_verdicts(prior, now, "another digest") == ([], {})
+    # A piece of the call that changed, or that is no longer given, keeps nothing of that call.
+    assert claims.carried_verdicts(prior, now, {"contract_file": "another digest"}) == ([], {})
+    assert claims.carried_verdicts(prior, now, {"memo": "new"}) == ([], {})
+    # A piece the answer step names otherwise is found by its digest, and the verdict names it so.
+    renamed, _conclusions = claims.carried_verdicts(prior, now, {"contract": "digest"})
+    assert renamed == [{"verdicts": {"u2": {**verdict, "verdict": "silent", "piece": "contract"}},
+                        "pieces": {"contract": "digest"}}]
+    # Two pieces that hold the same content leave the earlier name unmatched: nothing is kept.
+    assert claims.carried_verdicts(prior, now, {"a": "digest", "b": "digest"}) == ([], {})
     # A record an earlier version of the check saved carries nothing.
-    assert claims.carried_verdicts({**prior, "version": claims.CLAIM_CHECK_VERSION - 1}, now, "digest") == ([], {})
+    assert claims.carried_verdicts(
+        {**prior, "version": claims.CLAIM_CHECK_VERSION - 1}, now, {"contract_file": "digest"},
+    ) == ([], {})
     print("Test passed!")
 
 

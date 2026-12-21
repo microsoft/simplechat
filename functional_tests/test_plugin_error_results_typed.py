@@ -2,7 +2,7 @@
 # test_plugin_error_results_typed.py
 """
 Functional test for the types of the error results action plugins return.
-Version: 1.0.410
+Version: 1.0.329
 Implemented in: 1.0.249
 
 This test ensures that every error result an action plugin builds says what kind of error it is
@@ -11,7 +11,7 @@ as code: a new untyped error result in a covered module fails here. The modules 
 are named below with the reason. It also ensures that the OpenAPI plugin states an HTTP status
 and method as fields.
 
-From 1.0.410 it also ensures that every error result a plugin builds is typed as a failed call
+From 1.0.329 it also ensures that every error result a plugin builds is typed as a failed call
 (``functions_call_outcomes.failed_result``), so every route reads the same outcome for it.
 """
 
@@ -120,7 +120,7 @@ def unstated_failed_results(source):
 
 
 def test_every_error_result_is_typed_as_a_failed_call():
-    """From 1.0.410: an error result a plugin returns unreported is a failed call in every route."""
+    """From 1.0.329: an error result a plugin returns unreported is a failed call in every route."""
     paths = sorted(PLUGINS.glob("*.py")) + [Path(APP_ROOT) / name for name in RESULT_MODULES]
     unstated = {}
     for path in paths:

@@ -1514,7 +1514,7 @@ class M365FilePlugin(BasePlugin):
         )
 
     def _invocation_error(self, operation, exc, *, provider="graph"):
-        # Typed as a failed call for every route, as other Microsoft 365 errors are (1.0.410).
+        # Typed as a failed call for every route, as other Microsoft 365 errors are (1.0.329).
         return m365_typed_result(self._invocation_error_result(operation, exc, provider=provider))
 
     def _invocation_error_result(self, operation, exc, *, provider="graph"):

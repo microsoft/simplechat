@@ -290,7 +290,9 @@ def test_the_route_saves_the_planners_plan_for_a_gap_with_the_round_it_begins(mo
     # The plan is saved as the plan the next attempt runs, with the round it begins.
     [update] = saved
     assert update["plan_revision"]["status"] == "accepted" and update["plan_revision"]["plan"] == NEW_QUERY
-    assert update["plan_revision"]["gap"] == loop.gap_round_facts(1, ["look_v2"], GAPS, GATHERED)
+    # It names the answer step whose answer the round revises (gap round speed).
+    assert update["plan_revision"]["gap"] == loop.gap_round_facts(1, ["look_v2"], GAPS, GATHERED, held_step_id="write")
+    assert update["plan_revision"]["gap"]["held"] == {"step_id": "write"}
     told, recovered = entries
     assert (told["phase"], told["author"], told["kind"], told["code"]) == ("plan", "planner", "observation", "answer_states_gap")
     assert (told["count"], told["round"], told["round_limit"]) == (1, 1, 3)

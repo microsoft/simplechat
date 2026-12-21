@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for a file made from several named action results.
-Version: 1.0.261
+Version: 1.0.319
 Implemented in: 1.0.261
 
 In run 25 (NASA-02 turn 3) a person asked an agent to put the exceptions in a CSV. The exceptions
@@ -370,7 +370,7 @@ def test_one_refused_name_selects_nothing_and_says_what_can_be_named():
     nameable = {item["function_name"]: item for item in refused["nameable_results"]}
     assert list(nameable) == ["filter_rows", "list_parameter_history", "list_alarms", "list_events"]
     assert nameable["list_parameter_history"] == {
-        "function_name": "list_parameter_history", "plugin_name": CALLED, "call_count": 5, "row_count": 54,
+        "turn": 0, "function_name": "list_parameter_history", "plugin_name": CALLED, "call_count": 5, "row_count": 54,
         "columns": HISTORY_COLUMNS, "calls_differ_by": ["parameter"],
     }
     # What is listed resolves as it is listed.
@@ -426,7 +426,7 @@ def test_the_tools_schema_states_every_field():
     named = function["parameters"]["properties"]["results"]
     assert function["parameters"]["required"] == ["results"] and named["type"] == "array"
     fields = named["items"]["properties"]
-    assert set(fields) == {"function_name", "plugin_name", "argument_columns", "rows_where"}
+    assert set(fields) == {"function_name", "plugin_name", "argument_columns", "rows_where", "turn"}
     assert named["items"]["required"] == ["function_name"]
     assert set(fields["rows_where"]["properties"]) == {"column", "values"}
     assert all(field.get("description") for field in [*fields.values(), *fields["rows_where"]["properties"].values()])

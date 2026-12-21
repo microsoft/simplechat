@@ -2,7 +2,7 @@
 # test_workflow_alert_bounded_query.py
 """
 Functional test for the bounded workflow alert pop-up query.
-Version: 0.261.199
+Version: 1.0.322
 Implemented in: 0.261.199
 
 This test ensures get_unread_workflow_priority_notifications pushes its unread,
@@ -15,6 +15,7 @@ list, under keys classic does not read as the group to make active.
 """
 
 import ast
+import contextlib
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import importlib.util
@@ -276,6 +277,8 @@ def load_alert_creator(captured):
         "resolve_workflow_alert_config": lambda workflow: {"alert_mode": "rules"},
         "build_workflow_alert_facts": lambda *args: {},
         "_workflow_alert_rules_need_model_evaluation": lambda *args: False,
+        # The evaluator is built and called in a budget scope of its own (from 1.0.322).
+        "workflow_context_budget_scope": lambda record: contextlib.nullcontext(),
         "_build_workflow_alert_model_evaluator": Mock(),
         "evaluate_workflow_alert_rules": lambda *args, **kwargs: dict(decision),
         "sanitize_workflow_alert_decision": lambda value: value,

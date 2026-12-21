@@ -2,7 +2,7 @@
 # test_workflow_alert_model_evaluation.py
 """
 Functional test for model evaluated workflow alert conditions.
-Version: 0.261.030
+Version: 1.0.322
 Implemented in: 0.250.213
 
 This test ensures plain-English alert conditions are judged in a single batched
@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'application' / 'single_app'))
 
 from functions_workflow_alerts import (  # noqa: E402
-    WORKFLOW_ALERT_EVALUATION_TEXT_LIMIT,
     build_model_evaluation_prompt,
     build_workflow_alert_facts,
     evaluate_workflow_alert_rules,
@@ -272,8 +271,8 @@ def test_response_parsing_tolerates_common_model_formatting():
     print("Response parsing passed.")
 
 
-def test_prompt_includes_scoped_output_and_is_truncated():
-    """The prompt carries the scoped output but stays bounded in size."""
+def test_prompt_includes_whole_scoped_output():
+    """The prompt carries each rule's scoped output whole, and never cuts it."""
     print("Testing prompt construction...")
     rules = normalize_alert_rules([
         {'id': 'm1', 'name': 'Scan review', 'severity': 'high', 'scope': {'type': 'any_task'},
@@ -285,9 +284,9 @@ def test_prompt_includes_scoped_output_and_is_truncated():
         {'status': 'completed', 'success': True},
         {
             'reply': 'final summary',
-            'task_results': [
-                {'task': {'id': 't1', 'name': 'Scan'}, 'status': 'succeeded',
-                 'result': {'reply': 'unusual traffic spike detected'}},
+            'alert_task_outputs': [
+                {'task_id': 't1', 'task_name': 'Scan', 'status': 'succeeded',
+                 'output': 'unusual traffic spike detected'},
             ],
         },
     )
@@ -299,19 +298,16 @@ def test_prompt_includes_scoped_output_and_is_truncated():
     assert '"results"' in prompt
     assert 'Run status: completed' in prompt
 
+    long_output = ('y' * 60000) + ' the deciding sentence at the very end'
     long_facts = build_workflow_alert_facts(
         workflow,
         {'status': 'completed', 'success': True},
-        {
-            'reply': 'x',
-            'task_results': [
-                {'task': {'id': 't1', 'name': 'Scan'}, 'status': 'succeeded',
-                 'result': {'reply': 'y' * (WORKFLOW_ALERT_EVALUATION_TEXT_LIMIT * 3)}},
-            ],
-        },
+        {'alert_task_outputs': [
+            {'task_id': 't1', 'task_name': 'Scan', 'status': 'succeeded', 'output': long_output},
+        ]},
     )
     long_prompt = build_model_evaluation_prompt(rules, long_facts)
-    assert len(long_prompt) < WORKFLOW_ALERT_EVALUATION_TEXT_LIMIT + 2000
+    assert long_output in long_prompt, "a long output is sent whole, never cut"
     print("Prompt construction passed.")
 
 
@@ -342,7 +338,7 @@ if __name__ == '__main__':
         test_model_call_is_skipped_when_it_cannot_change_the_outcome,
         test_malformed_and_failed_evaluations_honor_on_error,
         test_response_parsing_tolerates_common_model_formatting,
-        test_prompt_includes_scoped_output_and_is_truncated,
+        test_prompt_includes_whole_scoped_output,
         test_runner_supplies_the_model_evaluator,
     ]
 

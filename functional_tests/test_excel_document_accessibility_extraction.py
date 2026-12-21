@@ -1,7 +1,7 @@
 # test_excel_document_accessibility_extraction.py
 """
 Functional tests for native Excel inspection and workspace evidence persistence.
-Version: 0.261.408
+Version: 1.0.319
 Implemented in: 0.261.399
 
 Real workbook packages exercise saved properties, styles, notes, threaded comments,
@@ -41,6 +41,7 @@ from functions_agent_document_citations import (  # noqa: E402
     build_document_citations_from_result_payload,
 )
 from test_document_accessibility_report_action import _load_payload_namespace  # noqa: E402
+from test_mixed_source_chat_search_consistency import _lifted_bounded_earlier_turns  # noqa: E402
 from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
@@ -586,6 +587,7 @@ def test_mixed_source_inspection_uses_report_search_authorization_and_citations(
     assert result["evidence_envelopes"][0]["coverage"]["worksheet_data_computed"] is False
     _load_functions("functions_tabular_generated_outputs.py", {"_execute_mixed_source_tabular_evidence"}, namespace)
     namespace["is_excel_native_inspection_question"] = excel.is_excel_native_inspection_question
+    namespace["bounded_earlier_turns"] = _lifted_bounded_earlier_turns()
     routed = namespace["_execute_mixed_source_tabular_evidence"](
         tabular_sources=[{"document_id": "doc-1", "file_name": "inspection.xlsx", "scope": "group", "group_id": "group-1"}],
         user_question="Show comments", user_id="user-1", conversation_id="conv-1",

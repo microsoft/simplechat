@@ -1,7 +1,7 @@
 # test_workflow_plan_replay_off_golden.py
 """
 Functional test for the plan replay setting-off golden.
-Version: 0.261.520
+Version: 1.0.322
 Implemented in: 0.261.308
 Configuration compatibility assertions added in: 0.261.343
 
@@ -21,7 +21,9 @@ The historical creation result is now compared with a legacy stored seed.
 New ordinary definitions deliberately acquire private results delivery and cannot
 be edited lossily in the classic editor; separate assertions cover that change.
 Comparison projects only that asserted group default and the pre-existing empty
-task document-selection snapshot metadata, never a recaptured golden.
+task document-selection snapshot metadata, never a recaptured golden. From 1.0.322 it also
+projects the run-time list of task outputs that alert rules read, once checked against the
+run's own task results.
 
 On this branch only, a saved chat plan must refuse with its fixed reason while
 the setting is off: one failed task item, never a crash, a retry or a silent skip.
@@ -360,6 +362,17 @@ def _historical_projection(section, value):
                 document = call["execution_workflow"]
                 snapshots = document.pop("_task_document_selection_snapshots", {})
                 require(snapshots == {}, f"Only empty historical snapshot metadata may be projected: {snapshots}")
+            # What the run's alert rules read (from 1.0.322): one entry for each task, never saved.
+            result = case["result"].get("ok")
+            if result:
+                outputs = result.pop("alert_task_outputs")
+                fields = {"task_id", "task_name", "status", "output", "error"}
+                require(all(set(item) == fields for item in outputs), outputs)
+                require(
+                    [(item["task_id"], item["task_name"], item["status"]) for item in outputs]
+                    == [(item["task_id"], item["task_name"], item["status"]) for item in result["task_results"]],
+                    outputs,
+                )
     return projected
 
 

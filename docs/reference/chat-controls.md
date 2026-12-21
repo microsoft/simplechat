@@ -1309,7 +1309,22 @@ the answer's files, and nothing is created until you choose. See
 | Try again | Reloads the proposals after a failed read. | Recover the card after a network or server error. | The proposals couldn't be loaded |
 
 From **1.0.179**, a proposal that a later proposal in the same conversation
-replaced reads **Replaced** and offers no actions. When chat needs the schedule,
+replaced reads **Replaced** and offers no actions.
+
+From **1.0.326**, when you ask to change a workflow the same conversation created,
+and nobody has edited it in the workflow editor since, a **Proposed changes** card
+follows the answer instead:
+
+| Control | What it does | Why you would use it | Enabled by |
+| --- | --- | --- | --- |
+| New or changed | Marks each task that the change adds or alters. The card also says how many tasks are removed and whether the schedule changes. | See exactly what applying would change. | Same as Instructions |
+| Apply changes | Saves the changes to the workflow. It stays on or paused as it was. The card then reads **Changes applied**. | Change the workflow without leaving chat. | Same as Instructions, while the changes wait for a decision and the workflow is unchanged since they were proposed |
+| Edit in workflow editor | Opens the saved workflow in Workflows. | Make the change yourself instead. | The workflow exists |
+| Deny | Declines the changes after you confirm. The workflow stays as it is. | Keep the workflow as it is. | Same as Apply changes |
+
+If the workflow was edited or deleted after the changes were proposed, the card
+says so and offers no Apply. Ask again in chat, or edit it in the workflow editor.
+While the workflow is running, Apply asks you to wait for the run to finish. When chat needs the schedule,
 it asks with a question card whose fields come from the workflow schedule:
 choose how often, and the card then shows only the fields that choice needs, such
 as a time picker for the time of day.
@@ -1318,6 +1333,11 @@ While a proposal is being created, the card checks its status every few seconds
 for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in
 your profile, and while a run waits for Run as approval, it links to Approvals.
+
+From **1.0.320**, each task lists what the agent or the default model can use,
+for example "The default model can use: Web search" or "Reading linked pages"
+for a task that reads links you gave. When web search or reading linked pages
+isn't available to workflows, the card says the proposal can't be created.
 
 Since **0.261.251**, a created card reads the workflow and its recent runs once
 to show **Next run** and **Last run**. It doesn't keep checking, so open the

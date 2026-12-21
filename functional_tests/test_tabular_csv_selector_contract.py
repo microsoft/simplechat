@@ -1,7 +1,7 @@
 # test_tabular_csv_selector_contract.py
 """
 Offline regressions for format-aware CSV tabular selectors and retry bounds.
-Version: 1.0.410
+Version: 1.0.329
 Implemented in: 0.261.429
 
 The test extracts the production method bodies so CSV behavior is exercised
@@ -30,7 +30,7 @@ ROUTE = CHAT_SOURCES
 
 
 def _failed_result():
-    """The real constructor the plugin types its errors with (from 1.0.410)."""
+    """The real constructor the plugin types its errors with (from 1.0.329)."""
     import sys as _sys
 
     _sys.path.insert(0, str(APP))
@@ -80,7 +80,7 @@ def _plugin_harness():
         "sys": __import__("sys"),
         "read_tabular_csv": pandas.read_csv,
         "log_event": lambda *args, **kwargs: None,
-        # The plugin types its errors as failed calls (from 1.0.410).
+        # The plugin types its errors as failed calls (from 1.0.329).
         "failed_result": _failed_result(),
     }
     exec(compile(ast.fix_missing_locations(module), str(PLUGIN), "exec"), namespace)
@@ -182,7 +182,7 @@ def test_csv_rejects_real_or_invalid_header_selector_without_retry(header_row):
                 "cell_range": None,
                 "header_row": None,
             },
-            # Typed a failed call for every route (from 1.0.410).
+            # Typed a failed call for every route (from 1.0.329).
             "outcome": "failed",
         }
 

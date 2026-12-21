@@ -21,7 +21,7 @@ from the results of the Graph reads they make inside a write, so it cannot leave
 shape. Its calls are never reported as failed, and the action step reads that code as before.
 
 A plugin that returns an error states as well that the call failed, with ``failed_result``
-(from 1.0.410): its error result as it was, typed ``outcome: failed``. Before, only the OpenAPI
+(from 1.0.329): its error result as it was, typed ``outcome: failed``. Before, only the OpenAPI
 and MCP plugins reported a failed call to the invocation logger; every other plugin returned its
 error unreported. The orchestration action step read any error-shaped result as failed, and an
 agent step, a chat agent and a saved workflow read the logger's flag, so the same Blob Storage or
@@ -59,7 +59,7 @@ def not_found_result(message, **typed_parts):
 
 
 def failed_result(result):
-    """The error result of a call that failed, as the plugin that made it states it (from 1.0.410).
+    """The error result of a call that failed, as the plugin that made it states it (from 1.0.329).
 
     ``result`` is the plugin's error result in its own shape, kept as it is: its ``error``,
     ``error_type``, ``error_code``, ``success: false`` and any other part. It must say what went
@@ -149,7 +149,7 @@ def is_refused_result(value):
 
 
 def made_good(records, position):
-    """Whether a later call made good the failed call at ``position`` (from 1.0.410).
+    """Whether a later call made good the failed call at ``position`` (from 1.0.329).
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made
