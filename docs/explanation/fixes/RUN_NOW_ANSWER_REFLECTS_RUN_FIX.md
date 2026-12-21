@@ -94,6 +94,12 @@ from the step's sidecar and the turn's catalog, and the catalog flag from the st
   the run; no ids; run steps ordered first; only compose steps get the facts; the catalog flag only for this conversation, ranking, no id; the planner instructions only with a flag.
 - The existing wait, results, Follow up, planning-context and off-golden suites, run one file at a time.
 
+- `functional_tests/test_workflow_chat_delivery_off_golden.py`: the `answer_and_run` message was recaptured
+  (2026-12-21). Only the order of `plan_summary.capabilities_used` and `reused_step_ids` changed,
+  because a plan now starts its workflows before it writes its answer. The reply's text is unchanged.
+- `functional_tests/test_workflow_handoff_result_reader.py`: the expected result summary includes
+  `analysis_excerpted`, which every read now returns.
+
 ### Impact
 
 - A waited run of agent or model tasks is now consumed: the answer is written from the run's result,
