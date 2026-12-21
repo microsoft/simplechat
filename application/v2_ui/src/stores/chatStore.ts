@@ -78,8 +78,8 @@ import {
 } from '../lib/mentions';
 import { buildSelectionFields } from '../lib/chatRequestSelection';
 import {
-    clearActionRecovery, getActionRecoveryRevision, setActionRecoveryConversation,
-    synchronizeActionRecoveryContext,
+    actionSendIsStale, clearActionRecovery, getActionRecovery, getActionRecoveryRevision, restoreActionRecovery,
+    setActionRecoveryConversation, synchronizeActionRecoveryContext,
 } from '../lib/actionRecovery';
 import {
     normalizeReasoningAdjustments,
@@ -166,8 +166,12 @@ import { refreshNotificationCount } from './notificationStore';
 import { useBootstrapStore } from './bootstrapStore';
 import { useContextUsageStore } from './contextUsageStore';
 import { currentConnection, useTokenAllowanceStore } from './tokenAllowanceStore';
-import { adoptConversationModeDraft, conversationModes, forgetConversationMode } from '../lib/conversationMode';
+import { adoptConversationModeDraft, conversationModes, forgetConversationMode, type DraftModeChoice } from '../lib/conversationMode';
 import { composerAttachmentDrafts, composerAttachmentOwner } from '../lib/composerAttachmentDrafts';
+import {
+    ALREADY_SAVED_MESSAGE, acceptFirstSend, beginFirstSend, cancelFirstSends, finishFirstSend, firstMessageSaved,
+    firstSendOnScreen, leaveFirstSends, leftStream, unsentMessage, type FirstSend, type SendOutcome,
+} from '../lib/firstSend';
 import { useCollaborationStore, participantName } from './collaborationStore';
 import { chatPendingActionsStore } from './m365PendingActionsStore';
 import { latestUserMessageId } from '../lib/m365PendingActions';
@@ -308,6 +312,15 @@ export interface ComposerOptions {
     contextItems: ContextItem[];
     conversationReferences?: readonly (ConversationReference | ConversationSource)[];
     imageReferences?: ImageReferenceRequest[];
+    /** The first message of a chat an upload already created, which has no message on the server yet. */
+    firstMessage?: boolean;
+}
+
+/** What a failed first message was sent with, which the chat on screen no longer says. */
+export interface FirstMessageResend {
+    conversationId: string | null;
+    workflowContext: SelectedWorkflowResult | null;
+    draftMode: DraftModeChoice | null;
 }
 
 export interface GenerateImageFromReferenceRequest {
@@ -508,7 +521,8 @@ interface ChatState {
     /** Hide every selected conversation, dropping them out of the feed. */
     bulkHideSelectedConversations: () => Promise<void>;
 
-    sendMessage: (text: string, options: ComposerOptions) => Promise<void | false>;
+    /** `resend` sends a first message that failed again, in the background and into its own chat. */
+    sendMessage: (text: string, options: ComposerOptions, resend?: FirstMessageResend) => Promise<SendOutcome>;
     generateImageFromReference: (request: GenerateImageFromReferenceRequest) => Promise<string | null>;
     addComposerImageReference: (reference: ImageReferenceRequest) => void;
     consumeComposerImageReferences: () => ImageReferenceRequest[];
@@ -1129,7 +1143,9 @@ function detachActiveStream(): void {
     if (!activeStreamController) {
         return;
     }
-    activeStreamController.abort();
+    // A first message still on its way is let go of rather than aborted: until the server has
+    // saved it, ending the request here would lose it.
+    if (!leftStream(activeStreamController)) activeStreamController.abort();
     activeStreamController = null;
     activeStreamCancellation = null;
     activeStreamSubmissionId = null;
@@ -1811,8 +1827,10 @@ async function runChatStream(
         pendingUserMessageId?: string | null;
         transport?: (handlers: ChatStreamHandlers, signal: AbortSignal) => Promise<unknown>;
         cancel?: () => Promise<void>;
+        /** Tracks a new chat's first message until the server has it. */
+        firstSend?: FirstSend | null;
     } = {},
-): Promise<void | false> {
+): Promise<void | false | { unsent: string }> {
     const { set, getState } = {
         set: (partial: Partial<ChatState> | ((state: ChatState) => Partial<ChatState>)) =>
             useChatStore.setState(partial as never),
@@ -1823,11 +1841,17 @@ async function runChatStream(
     if (requestBody && !requestBody.image_generation && !requestBody.analysis_result_context && !requestBody.workflow_result_context) {
         requestBody = { ...requestBody, submission_id: requestBody.submission_id || crypto.randomUUID() };
     }
-    activeStreamController = controller;
-    streamingConversationId = conversationId;
-    streamingConversationKind = options.kind ?? 'personal';
-    activeStreamCancellation = options.cancel ?? null;
-    activeStreamSubmissionId = requestBody?.submission_id ?? null;
+    const firstSend = options.firstSend ?? null;
+    if (firstSend) firstSend.controller = controller;
+    // A first message whose chat was left is not what is on screen, so Stop, New chat and the
+    // next message's own stream must not find it here.
+    if (!firstSend?.action.left) {
+        activeStreamController = controller;
+        streamingConversationId = conversationId;
+        streamingConversationKind = options.kind ?? 'personal';
+        activeStreamCancellation = options.cancel ?? null;
+        activeStreamSubmissionId = requestBody?.submission_id ?? null;
+    }
 
     // Two different questions, and conflating them breaks one case each way.
     //
@@ -1870,7 +1894,7 @@ async function runChatStream(
             .setLiveStream({ conversationId, userMessageId: liveUserMessageId });
     }
 
-    const handlers = buildStreamHandlers(
+    let handlers = buildStreamHandlers(
             conversationId,
             isCurrent,
             set,
@@ -1879,6 +1903,21 @@ async function runChatStream(
             options.kind ?? 'personal',
             requestBody?.message,
         );
+    let firstSendError = '';
+    if (firstSend) {
+        const shown = handlers;
+        const accepted = () => {
+            if (firstSend.accepted) return;
+            acceptFirstSend(firstSend);
+            if (firstSend.action.left) showAcceptedFirstMessage(conversationId);
+        };
+        handlers = {
+            ...shown,
+            onUserMessagePersisted: (event) => { accepted(); shown.onUserMessagePersisted?.(event); },
+            onDone: (event, accumulated) => { accepted(); shown.onDone?.(event, accumulated); },
+            onError: (message, event) => { firstSendError = message; shown.onError?.(message, event); },
+        };
+    }
     let preflightRejected = false;
     let reloadAfterInterruption = false;
     // The turn stopped for the person (from 1.0.194): the server's typed wait.
@@ -1888,7 +1927,8 @@ async function runChatStream(
     } else if (requestBody) {
         const result = await streamChat({
             ...requestBody, action_recovery_client_message_id: options.pendingUserMessageId ?? null,
-        }, handlers, controller.signal, options.stream);
+        }, handlers, controller.signal, firstSend
+            ? { ...options.stream, actionSend: firstSend.action } : options.stream);
         preflightRejected = result.preflightRejected === true;
         reloadAfterInterruption = result.errored && !preflightRejected;
         waiting = result.waiting;
@@ -1927,7 +1967,45 @@ async function runChatStream(
         await watchedReplyReads.get(conversationId);
         await getState().loadConversations({ reset: true });
     }
+    if (firstSend) {
+        return settleFirstSend(firstSend, conversationId, preflightRejected, firstSendError);
+    }
     if (preflightRejected) return false;
+}
+
+/** The server has a first message whose chat was left: list the chat, and show it if it is open again. */
+export function showAcceptedFirstMessage(conversationId: string): void {
+    const state = useChatStore.getState();
+    void state.loadConversations({ reset: true });
+    if (state.activeConversationId !== conversationId || activeStreamController) return;
+    void state.reloadMessages().then(() => resumeChatStream(conversationId)).catch(() => undefined);
+}
+
+/** Decide whether a first message that has stopped moving was delivered, is waiting, or was lost. */
+async function settleFirstSend(
+    send: FirstSend, conversationId: string, preflightRejected: boolean, error: string,
+): Promise<void | false | { unsent: string }> {
+    finishFirstSend(send);
+    if (send.accepted || send.cancelled) return;
+    if (send.action.held) {
+        // The agent has an unavailable action. Its question waits in the message's own chat.
+        toast.info('An action your agent needs is unavailable, so your message is waiting in its own chat. Open that chat to decide.');
+        if (useChatStore.getState().activeConversationId === conversationId) {
+            void restoreActionRecovery(conversationId, new AbortController().signal).catch(() => undefined);
+        }
+        return;
+    }
+    if (preflightRejected) {
+        return getActionRecovery()?.recovery.conversation_id === conversationId
+            ? false : { unsent: error || 'The chat changed before this message was sent.' };
+    }
+    // On screen, the thread already shows how the reply ended.
+    if (!send.action.left) return;
+    if (await firstMessageSaved(conversationId)) {
+        showAcceptedFirstMessage(conversationId);
+        return;
+    }
+    return { unsent: error || 'The connection ended before this message was saved.' };
 }
 
 /**
@@ -2700,6 +2778,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     },
 
     selectConversation: async (conversationId, options = {}) => {
+        leaveFirstSends();
         clearActionRecovery();
         // Any stream still running belongs to the thread being left, so its reader is
         // dropped: left attached, its handlers would append the finished response into the
@@ -2934,6 +3013,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
     },
 
     startNewConversation: () => {
+        // While a first message is on its way, what was added after it belongs to the person,
+        // not to the chat being created: it moves here with the text it was added to.
+        if (firstSendOnScreen(get().activeConversationId)) {
+            const accountId = useBootstrapStore.getState().data?.user?.id ?? '';
+            const staying = composerAttachmentDrafts.moveToNewChat(
+                composerAttachmentOwner(accountId, get().activeConversationId, 'personal', conversationEpoch),
+                composerAttachmentOwner(accountId, null, 'personal', conversationEpoch + 1),
+            );
+            if (staying) {
+                toast.info(staying === 1
+                    ? 'Your attached file was already uploaded to the chat you left, so it stays there.'
+                    : 'Your attached files were already uploaded to the chat you left, so they stay there.');
+            }
+        }
+        leaveFirstSends();
         clearActionRecovery();
         // Detach first: the running stream belongs to the previous thread and must not
         // deliver its response into the empty new one. Detached rather than cancelled, so
@@ -3027,6 +3121,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const previous = get().conversations;
         const listed = previous.find((conversation) => conversation.id === conversationId);
         const collaborative = isCollaborativeConversation(get(), conversationId);
+        cancelFirstSends(new Set([conversationId]));
 
         set({
             conversations: previous.filter((conversation) => conversation.id !== conversationId),
@@ -3178,6 +3273,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const { personalIds } = partitionBySpecies(targets);
         const removals = collaborativeRemovals(targets);
         const removedIds = new Set(targets.map((conversation) => conversation.id));
+        cancelFirstSends(removedIds);
 
         set({
             conversations: previous.filter(
@@ -3430,38 +3526,55 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
     },
 
-    sendMessage: async (text, options) => {
+    sendMessage: async (text, options, resend) => {
         options = {
             ...options,
             publicWorkspaceSelection: readPublicWorkspaceSelection(options.publicWorkspaceSelection === undefined
                 ? get().publicWorkspaceSelection : options.publicWorkspaceSelection),
         };
         const trimmed = text.trim();
-        if (!trimmed || get().streaming) {
+        if (!trimmed || (!resend && get().streaming)) {
             return;
         }
 
-        let conversationId = get().activeConversationId;
+        let conversationId = resend ? resend.conversationId : get().activeConversationId;
         const actorId = useBootstrapStore.getState().data?.user?.id;
-        synchronizeActionRecoveryContext({ actorId, conversationId, agentSelection: options.agentSelection });
-        const recoveryRevision = getActionRecoveryRevision();
-        const selectedAnalysis = get().analysisResultContext;
+        if (!resend) synchronizeActionRecoveryContext({ actorId, conversationId, agentSelection: options.agentSelection });
+        const selectedAnalysis = resend ? null : get().analysisResultContext;
         const savedContext = selectedAnalysis?.conversation_id === conversationId ? selectedAnalysis : null;
-        const isNewConversation = !conversationId;
+        const isNewConversation = !conversationId || Boolean(resend);
         const collaborative = Boolean(
             conversationId && isCollaborativeConversation(get(), conversationId),
         );
         // Ask in chat is still reading the run: sent now, the question would go out as an
         // ordinary turn a moment before the chip appeared.
-        if (!conversationId && get().workflowResultLaunch) {
+        if (!resend && !conversationId && get().workflowResultLaunch) {
             set({ streamError: WORKFLOW_RESULT_LAUNCH_PENDING_MESSAGE, streamAuthUrl: null, streamAgentCredentialRecovery: null });
             return;
         }
         const selectedWorkflowResult = get().workflowResultContext;
-        const workflowContext = !collaborative &&
+        const workflowContext = resend ? resend.workflowContext : !collaborative &&
             selectedWorkflowResult?.conversation_id === (conversationId ?? null)
             ? selectedWorkflowResult
             : null;
+
+        const firstSend = isNewConversation || options.firstMessage
+            ? beginFirstSend({
+                conversationId, agent: Boolean(options.agentSelection), background: Boolean(resend),
+            }) : null;
+        let draftMode = resend?.draftMode ?? null;
+        const unsent = (error: string) => {
+            const failedConversationId = conversationId;
+            if (firstSend) finishFirstSend(firstSend);
+            return unsentMessage(failedConversationId, error, () => get().sendMessage(text, options, {
+                conversationId: failedConversationId, workflowContext,
+                // The new chat on screen by then has its own mode choice, which this must not use up.
+                draftMode: draftMode ? { ...draftMode, draftId: -1 } : null,
+            }), () => {
+                toast.info(ALREADY_SAVED_MESSAGE);
+                if (failedConversationId) showAcceptedFirstMessage(failedConversationId);
+            });
+        };
 
         // A conversation is created up front so the streaming endpoint has a stable id to
         // attach to and so a cancel request has something to address. Only ever a personal
@@ -3471,18 +3584,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
             // Taken before the round trip: New chat leaves `activeConversationId` null too, so
             // null alone cannot say the reader is still in the chat this was sent from.
             const epoch = conversationEpoch;
-            const draftMode = conversationModes.captureDraft(useBootstrapStore.getState().data?.user?.id ?? '');
+            draftMode ??= conversationModes.captureDraft(useBootstrapStore.getState().data?.user?.id ?? '');
             try {
                 const created = await createConversation(trimmed);
                 conversationId = created.conversation_id;
-                composerAttachmentDrafts.adoptConversation(
-                    composerAttachmentOwner(actorId ?? '', null, 'personal', epoch), conversationId,
-                );
-                if (options.agentSelection && (recoveryRevision !== getActionRecoveryRevision()
-                    || conversationEpoch !== epoch
+                if (firstSend) firstSend.conversationId = conversationId;
+                if (!resend) {
+                    composerAttachmentDrafts.adoptConversation(
+                        composerAttachmentOwner(actorId ?? '', null, 'personal', epoch), conversationId,
+                    );
+                }
+                // Leaving the chat does not stop the message. Choosing another agent, or an
+                // account change, does: it would no longer be sent the way it was written.
+                if (options.agentSelection && firstSend && (actionSendIsStale(firstSend.action)
                     || actorId !== useBootstrapStore.getState().data?.user?.id)) {
                     toast.info('Chat context changed before sending. Your message has not been sent.');
-                    return false;
+                    return unsent('The chat context changed before this message was sent.');
                 }
                 adoptConversationModeDraft(draftMode, conversationId);
                 // The reader can open a conversation during that round trip, and if they do
@@ -3493,9 +3610,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 // also let the thread they had just opened render its messages under this
                 // new one, because the list is keyed on whatever is active. Starting another
                 // new chat is the same case, which the epoch is what tells apart.
-                if (get().activeConversationId === null && conversationEpoch === epoch) {
+                if (!resend && get().activeConversationId === null && conversationEpoch === epoch) {
                     synchronizeActionRecoveryContext({ actorId, conversationId, agentSelection: options.agentSelection });
                     set({ activeConversationId: conversationId, activeConversationKind: 'personal' });
+                    // This send made that change itself, so its own check moves with it.
+                    if (firstSend) firstSend.action.revision = getActionRecoveryRevision();
                     // Mirrored like every other write to this field. Today the conversation just
                     // created can only be personal — this branch is reached only when nothing was
                     // open, which forces `collaborative` false above — so nothing would currently
@@ -3512,14 +3631,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
                     set({ workflowResultContext: { ...workflowContext, conversation_id: conversationId } });
                 }
             } catch (error) {
-                set({
-                    streamAuthUrl: null, streamAgentCredentialRecovery: null,
-                    streamError:
-                        error instanceof Error
-                            ? error.message
-                            : 'Could not start a new conversation.',
-                });
-                return;
+                const message = error instanceof Error ? error.message : 'Could not start a new conversation.';
+                // Said on the message itself when its chat was left; the open chat had no error.
+                if (!firstSend?.action.left) {
+                    set({ streamAuthUrl: null, streamAgentCredentialRecovery: null, streamError: message });
+                }
+                return unsent(message);
             }
         }
 
@@ -3630,7 +3747,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         // being created. `messages`, `streaming` and the rest describe whatever is on
         // screen, so writing them then would show this question and its answer inside a
         // thread they have nothing to do with.
-        const ownsScreen = get().activeConversationId === conversationId;
+        const ownsScreen = !resend && get().activeConversationId === conversationId;
 
         if (ownsScreen) {
             set((state) => ({
@@ -3815,10 +3932,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             useCollaborationStore.getState().setReplyTo(null);
         }
 
-        return runChatStream(requestBody, conversationId, {
+        const outcome = await runChatStream(requestBody, conversationId, {
             isNewConversation,
             kind: collaborative ? 'collaborative' : 'personal',
             pendingUserMessageId,
+            firstSend,
             stream: collaborative
                 ? {
                       url: streamCollaborationUrl(conversationId),
@@ -3829,6 +3947,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                   }
                 : undefined,
         });
+        return outcome ? unsent(outcome.unsent) : outcome;
     },
 
     generateImageFromReference: async ({ prompt, references, mask, maskRegions }) => {

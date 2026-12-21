@@ -364,6 +364,12 @@ matching the server-rendered interface.
 navigation, so on any other page it would clear a conversation that is not on screen and
 leave the reader where they were — a control that appears to do nothing.
 
+From version **1.0.414**, clicking it while a new chat's first message is still being sent does
+not stop that message. The message is delivered to its own chat in the background, and text,
+prompt, files and sources added after Send stay with the reader in the new chat. A first message
+that fails is shown above the composer with **Send again** and **Dismiss**. See
+[V2 New Chat First Message Fix](../fixes/V2_NEW_CHAT_FIRST_MESSAGE_FIX.md).
+
 **Chats** covers that case instead: reaching the chat page from anywhere else starts a fresh
 conversation. This is needed because the chat store is ordinary in-memory state with no
 persistence, so the open conversation survives a client-side route change and the chat page
@@ -1294,6 +1300,7 @@ this entirely and is the recommended layout.
 | `functional_tests/test_v2_tabular_parity.py` | The client reads the generated-artifact metadata keys the server writes and de-duplicates on the same identifiers, every tabular route the SPA requests is registered, the run-control routes carry their decorators, the confirmation thresholds survive settings sanitization, the thought frame's `activity` and `progress` are carried, every component is mounted, and the large-run confirmation precedes the send |
 | `functional_tests/test_v2_tabular_parity_logic.ts` | Executes the tabular logic: artifact normalising and de-duplication, download-target selection, the compact-layout rule, preview table construction, durable run progress and polling, artifact set completion, lane detection and activity counting, the progress ratchet, the confirmation heuristic, tool-result row banding, and CSV parsing |
 | `functional_tests/test_v2_new_chat_scoping.py` | **New chat** offered only where it can act and the nav list's spacing following it, **Chats** starting a fresh conversation on arrival from elsewhere, that reset guarded on both the current route and an in-flight stream with the guard preceding it, the streaming flag read rather than subscribed, the drawer and details panel closed with the conversation they describe, and enabled buttons carrying a pointer cursor |
+| `ui_tests/test_v2_new_chat_keeps_first_message.py` | Leaving a new chat while its first message is still being sent: delivery to its own chat, what follows the reader, and sending a failed message again |
 | `functional_tests/test_v2_sidebar_account_menu.py` | Admin Settings has left the primary navigation for the account menu and is gated on the admin flag, the menu is not gated on the rail being expanded and dismisses on Escape and an outside click, the nav groups collapse with no entry-count threshold, `sidebarMenuState` is writable in both the client key list and the route whitelist and uses the same key names as the classic interface, and the profile photo reaches both the rail and the settings page header |
 | `functional_tests/test_v2_sidebar_menu_state_logic.mjs` | Executes the shared menu-state helpers: the whitelist matching the classic interface, boolean and legacy string forms, unknown keys and unusable values dropped, an untouched group defaulting to open, and a write carrying the whole object so a V2 toggle cannot reset the classic interface's own menus |
 | `functional_tests/test_v2_brand_mark_home_link.py` | The **Home** nav item, its icon import and the exact-match field it needed all removed; the brand mark carrying the home destination with the exact matching that keeps it off every other route; the link naming itself for the collapsed rail; and the letter square gated on the title being absent rather than on the logo being absent |

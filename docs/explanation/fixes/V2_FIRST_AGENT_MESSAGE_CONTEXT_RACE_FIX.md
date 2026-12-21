@@ -58,6 +58,9 @@ behavior is unchanged. The conversation setter and full-context owner share
 the same state; see
 [Chat preflight context lifecycle](CHAT_PREFLIGHT_CONTEXT_LIFECYCLE_FIX.md).
 
+Since **1.0.414**, leaving the chat no longer rejects that message: it is delivered to its own chat.
+See [V2 New Chat First Message Fix](V2_NEW_CHAT_FIRST_MESSAGE_FIX.md).
+
 The user-message placeholder is reconciled with the saved message ID through
 the existing stream events; no new persistence behavior is introduced.
 

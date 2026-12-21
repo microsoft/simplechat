@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.414)**
+
+#### Bug Fixes
+
+*   **New Chat No Longer Loses a Message Being Sent**
+    *   Clicking **New chat**, or opening another chat, while a new chat's first message was still being sent stopped an agent's message before it reached the server. The message is now delivered to its own chat, which appears in the conversation list with its answer.
+    *   Files, sources and the prompt added after Send move to the new chat with the text. A file already uploaded into the first chat stays there, and a notice says so.
+    *   A first message that could not be sent is no longer lost. It returns to the composer when that is still open and empty, and is otherwise shown above it with **Send again** and **Dismiss**. Sending again first checks that the message was not already saved.
+    *   (Ref: `firstSend.ts`, `unsentMessageStore.ts`, `UnsentMessages.tsx`, `chatStore.ts`, `actionRecovery.ts`, `orchestrationController.ts`, `composerAttachmentDrafts.ts`, `test_v2_new_chat_keeps_first_message.py`, `V2_NEW_CHAT_FIRST_MESSAGE_FIX.md`)
+
 ### **(v1.0.322)**
 
 #### Bug Fixes

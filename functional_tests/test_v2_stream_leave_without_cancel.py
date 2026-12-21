@@ -3,7 +3,7 @@
 """
 Functional test for leaving a V2 conversation without cancelling its generation.
 
-Version: 0.261.539
+Version: 1.0.414
 Implemented in: 0.261.050 (cancellation), 0.261.051 (conversation-creation window)
 Updated in: 0.261.226 (orchestration turns release `streaming` on leave; New chat during the
 creation window; Stop routed through the Composer's handleStop)
@@ -370,7 +370,7 @@ def test_creating_a_conversation_does_not_take_the_screen_back():
     )
     assert re.search(
         # The claim may first restore the action-recovery context for the new conversation.
-        r"if \(get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{\s*\n"
+        r"if \(!resend && get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{\s*\n"
         r"(?:\s*synchronizeActionRecoveryContext\([^\n]*\);\s*\n)?\s*set\(\{ activeConversationId: conversationId",
         send,
     ), (
@@ -390,7 +390,7 @@ def test_a_backgrounded_send_does_not_write_into_the_open_thread():
     store = _read(V2_SRC / "stores" / "chatStore.ts")
     send = _store_action_body(store, "sendMessage")
 
-    assert "const ownsScreen = get().activeConversationId === conversationId;" in send, (
+    assert "const ownsScreen = !resend && get().activeConversationId === conversationId;" in send, (
         "sendMessage no longer works out whether this send owns the screen"
     )
     assert re.search(
