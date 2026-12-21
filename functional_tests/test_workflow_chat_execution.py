@@ -293,6 +293,33 @@ def test_real_planner_harness_and_sdk_storage_execute_and_reuse_workflow_child(h
     assert saved["status"] == "completed" and saved["message_saved"] is True
 
 
+def test_the_planner_is_given_the_saved_task_as_the_persons_words(harness, monkeypatch):
+    """From 1.0.268. The request also holds an earlier task's output, which no person wrote."""
+    harness.conversations.upsert_item({**harness.conversation, "workflow_id": "workflow-1", "chat_type": "workflow"})
+    harness.settings["allow_user_workflows"] = True
+    execution = importlib.import_module("functions_workflow_chat_execution")
+    seen = []
+
+    class Planned(Exception):
+        pass
+
+    def planner(message, context, *args, **kwargs):
+        seen.append((message, context["person_words"]))
+        raise Planned
+
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_planner"), "plan_request", planner)
+    configuration = {"version": 1, "mode": "orchestration", "required_capabilities": [], "visual_requirements": []}
+    for run_id, extra in (("run-1", {"task_search_query": "Email ann@example.test."}), ("run-2", {})):
+        workflow = {**WORKFLOW, "task_prompt": "Email ann@example.test.\n\n[Previous workflow task output]\nbob@example.test"}
+        with pytest.raises(Planned):
+            execution.execute_workflow_chat_task(
+                {**workflow, **(extra or {"task_prompt": "Email ann@example.test."})}, harness.settings,
+                conversation_id="conversation-1", run_id=run_id, configuration=configuration, check_cancelled=lambda: None,
+            )
+    assert [words for _message, words in seen] == [{"request": "Email ann@example.test."}] * 2
+    assert "bob@example.test" in seen[0][0]
+
+
 def harness_step():
     return {
         "step_id": "answer", "capability_id": "compose",
@@ -321,7 +348,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
     users.create_item({"id": "owner", "settings": {}})
     monkeypatch.setattr(harness.config, "cosmos_user_settings_container", users)
     monkeypatch.setattr(harness.config, "SECRET_KEY", "workflow-offline-private-digest-key-32")
-    chats = importlib.import_module("route_backend_chats")
+    web_search = importlib.import_module("functions_chat_web_search")
     searches = []
 
     def provider_search(**kwargs):
@@ -355,7 +382,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
 
     # The real orchestration adapter, capture, configuration attestation, retained
     # source provider, checkpoints and answer composition remain in use.
-    monkeypatch.setattr(chats, "perform_web_search", provider_search)
+    monkeypatch.setattr(web_search, "perform_web_search", provider_search)
     answer = harness_step()
     answer["inputs"] = {"source": {"binding": {
         "version": "orchestration-input-binding-v1", "step_id": "search",
@@ -390,6 +417,34 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
         retained = services.results.open_result(task_result.output("prepared")).read_value()
     assert retained["citations"][0]["url"] == "https://example.org/events"
     assert current_metadata.requests
+
+
+def test_a_finished_child_hands_over_references_to_its_calculated_records_only():
+    """An alert rule reads the records later, so the result carries their references (from 1.0.333)."""
+    from functions_orchestration_result_contracts import (
+        Completeness, Coverage, ProducerIdentity, RecordColumn, ResultRef, TaskResult,
+    )
+    from functions_workflow_chat_execution import workflow_chat_result
+
+    def task(step_id, capability_id, name, kind, columns=()):
+        producer = ProducerIdentity("owner", "conversation", "child", 1, step_id, capability_id, "v1")
+        complete = Completeness("complete", 1, 1, Coverage(1, 1, "records"), "valid", ("fixture",), ())
+        reference = ResultRef(producer, name, kind, "a" * 64, "b" * 64, 2, 1, complete, columns)
+        return TaskResult(producer, "reason", "complete", (reference,)).to_dict()
+
+    column = (RecordColumn("occupancy_percentage", "number", True),)
+    runtime = ChildRuntime()
+    record = runtime.finish({
+        "id": "child", "conversation_id": "conversation", "task_results": {
+            "calculate": task("calculate", "tabular_analyze", "records", "records-v1", column),
+            "structured": task("structured", "tabular_analyze", "coverage", "structured-v1"),
+            "read": task("read", "document_analyze", "records", "records-v1", column),
+        },
+    })
+    [retained] = workflow_chat_result(record, runtime.answer)["retained_records"]
+    assert retained["step_id"] == "calculate"
+    assert retained["reference"]["columns"][0]["name"] == "occupancy_percentage"
+    assert execute(ChildRuntime())["retained_records"] == []
 
 
 def test_partial_execution_cannot_report_required_output_success():
@@ -517,7 +572,7 @@ def test_workflow_renderer_continuation_reuses_prepared_content_and_child(harnes
     assert background["counts"]["outputs_processed"] == 0
     assert harness.blobs.file_uploads == 0 and len(harness.model_calls) == 2
     if cancel:
-        from functions_workflow_chat_execution import cancel_workflow_chat_executions
+        from functions_workflow_chat_cancellation import cancel_workflow_chat_executions
 
         original_query = harness.runs.query_items
 

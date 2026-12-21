@@ -2,22 +2,26 @@
 # test_geojson_upload_support.py
 """
 Functional test for GeoJSON upload support.
-Version: 1.0.144
-Implemented in: 1.0.144
+Version: 1.0.338
+Implemented in: 1.0.338
 
 This test ensures that .geojson files are accepted by the workspace and chat upload
 paths, are validated as RFC 7946 GeoJSON, are indexed as a file summary plus
 per-feature records with exact coordinates, keep the raw file when Enhanced
-Citations is on, and reach process_geojson from the shared upload dispatch.
+Citations is on, and reach process_geojson from the shared upload dispatch. It also
+ensures that the document record gets the shared geospatial fields, and that every
+file-type list in the application either holds geojson or is excluded here with a reason.
 """
 
 import ast
 import copy
 import json
 import logging
+import re
 import sys
 import tempfile
 import unittest
+from functools import lru_cache
 from pathlib import Path
 
 TEST_ROOT = Path(__file__).resolve().parent
@@ -26,6 +30,7 @@ APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_ROOT))
 
 import functions_geojson as geojson  # noqa: E402
+from public_errors import public_error_message  # noqa: E402
 
 
 FLOOD_AREA = {
@@ -108,6 +113,11 @@ class GeoJsonValidationTests(unittest.TestCase):
             json.dumps({"type": "LineString", "coordinates": [[0, 0]]}): "at least 2 positions",
             json.dumps({"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1]]]}): "rings must be closed",
             json.dumps({"type": "Feature", "geometry": None, "properties": []}): "properties must be an object",
+            json.dumps({"type": ["Point"]}): "root type is ['Point']",
+            json.dumps({"type": "Feature", "geometry": {"type": {}}}): "feature.geometry.type is {}",
+            json.dumps({"type": "Point", "coordinates": [10 ** 400, 1]}): "geometry.coordinates has longitude 1000",
+            '{"type": "Point", "coordinates": [' + "9" * 5000 + ', 1]}': "too many digits",
+            '{"type": "Point", "coordinates": ' + "[" * 200000 + "]" * 200000 + "}": "nested too deeply",
         }
         for text, message in cases.items():
             with self.subTest(text=text):
@@ -176,6 +186,99 @@ class GeoJsonChunkTests(unittest.TestCase):
         self.assertIn('{"type":"LineString","coordinates":[[1,2],[3,4]]}', text)
 
 
+class GeoJsonDocumentMetadataTests(unittest.TestCase):
+    def test_metadata_holds_the_four_shared_fields(self):
+        metadata = geojson.geojson_document_metadata(geojson.summarize_geojson(FLOOD_AREA))
+        self.assertEqual(metadata, {
+            "geo_bbox": [-121.05, 41.99, -120.98, 42.03],
+            "geo_feature_count": 3,
+            "geo_geometry_types": ["LineString", "Point", "Polygon"],
+            "geo_crs": "EPSG:4326",
+        })
+
+    def test_null_geometry_is_counted_but_not_a_geometry_type(self):
+        document = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": None, "properties": None}]}
+        metadata = geojson.geojson_document_metadata(geojson.summarize_geojson(document))
+        self.assertIsNone(metadata["geo_bbox"])
+        self.assertEqual(metadata["geo_feature_count"], 1)
+        self.assertEqual(metadata["geo_geometry_types"], [])
+
+
+# File-type lists that leave geojson out on purpose. A list that starts to accept it moves
+# out of this table; a new list has to accept it or be added here with a reason.
+EXCLUDED_FILE_TYPE_LISTS = {
+    ("config.py", "BASE_ALLOWED_EXTENSIONS"): "geojson has its own set, GEOSPATIAL_EXTENSIONS",
+    ("route_frontend_chats.py", "CHAT_WORKSPACE_UPLOAD_EXTENSIONS"): "geojson joins through GEOSPATIAL_EXTENSIONS",
+    ("functions_m365_extraction.py", "_TEXT_EXTENSIONS"): "Microsoft 365 file extraction does not read GeoJSON yet",
+}
+
+
+@lru_cache(maxsize=1)
+def file_type_lists():
+    """Return (module, name, extensions) for each literal in the app that lists general file types."""
+    found = []
+    for path in sorted(APP_ROOT.rglob("*.py")):
+        source_text = path.read_text(encoding="utf-8", errors="replace")
+        if not all(word in source_text for word in ("json", "xml", "txt")):
+            continue
+        for statement in ast.walk(ast.parse(source_text)):
+            if not isinstance(statement, (ast.Assign, ast.If)):
+                continue
+            is_assignment = isinstance(statement, ast.Assign)
+            name = getattr(statement.targets[0], "id", "") if is_assignment else "condition"
+            for node in ast.walk(statement.value if is_assignment else statement.test):
+                if not isinstance(node, (ast.Set, ast.List, ast.Tuple)):
+                    continue
+                extensions = {
+                    item.value.lstrip(".") for item in node.elts
+                    if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                }
+                if {"json", "xml"} <= extensions and extensions & {"txt", "log", "html"}:
+                    found.append((path.relative_to(APP_ROOT).as_posix(), name, extensions))
+    return found
+
+
+class GeoJsonListAgreementTests(unittest.TestCase):
+    def test_every_server_file_type_list_accepts_geojson_or_is_excluded(self):
+        found = {(module, name): extensions for module, name, extensions in file_type_lists()}
+        for required in (
+            ("content_screening/document_scans.py", "condition"),
+            ("functions_mixed_source_orchestration.py", "NARRATIVE_SOURCE_EXTENSIONS"),
+            ("functions_workflow_document_selection.py", "FILE_TYPES"),
+        ):
+            self.assertIn(required, found)
+        for key, extensions in found.items():
+            with self.subTest(list=key):
+                if key in EXCLUDED_FILE_TYPE_LISTS:
+                    self.assertNotIn("geojson", extensions, "remove this list from EXCLUDED_FILE_TYPE_LISTS")
+                else:
+                    self.assertIn("geojson", extensions, "add geojson, or exclude the list with a reason")
+        self.assertEqual(set(EXCLUDED_FILE_TYPE_LISTS) - set(found), set())
+
+    def test_browser_file_type_lists_accept_geojson(self):
+        v2_root = REPO_ROOT / "application" / "v2_ui" / "src"
+        expected = {
+            v2_root / "lib" / "chatUploads.ts": r"CHAT_UPLOAD_ACCEPT = \[[^\]]*'geojson'",
+            v2_root / "lib" / "workflowDocumentSelection.ts": r"DOCUMENT_FILE_TYPES = \[[^\]]*'geojson'",
+            v2_root / "components" / "documents" / "documentPresentation.tsx": r"\bgeojson: MapPin\b",
+            APP_ROOT / "templates" / "chats.html": r'id="file-input" accept="[^"]*\.geojson,',
+            APP_ROOT / "templates" / "group_workspaces.html": r"\bgeojson: 'bi-geo-alt'",
+            APP_ROOT / "static" / "js" / "workspace" / "workspace-documents.js": r"\bgeojson: 'bi-geo-alt'",
+            APP_ROOT / "static" / "js" / "public" / "public_workspace.js": r"\bgeojson: 'bi-geo-alt'",
+        }
+        for path, pattern in expected.items():
+            with self.subTest(file=path.name):
+                self.assertRegex(path.read_text(encoding="utf-8"), re.compile(pattern))
+
+    def test_workflow_file_types_match_between_server_and_browser(self):
+        server = next(extensions for _, name, extensions in file_type_lists() if name == "FILE_TYPES")
+        source_text = (
+            REPO_ROOT / "application" / "v2_ui" / "src" / "lib" / "workflowDocumentSelection.ts"
+        ).read_text(encoding="utf-8")
+        browser = re.search(r"DOCUMENT_FILE_TYPES = \[([^\]]*)\]", source_text).group(1)
+        self.assertEqual(set(re.findall(r"'([a-z0-9]+)'", browser)), server)
+
+
 class GeoJsonUploadPathTests(unittest.TestCase):
     def test_extension_is_allowed_and_listed_for_workspaces(self):
         namespace = config_namespace()
@@ -197,7 +300,11 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         )
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
         self.assertIn("geojson", namespace["CHAT_WORKSPACE_UPLOAD_EXTENSIONS"])
-        self.assertIn("elif file_ext_nodot == 'geojson':", path.read_text(encoding="utf-8"))
+        route_text = path.read_text(encoding="utf-8")
+        branch = route_text[route_text.index("elif file_ext_nodot == 'geojson':"):route_text.index("elif file_ext_nodot == 'json':")]
+        self.assertIn("render_geojson_text(load_geojson_file(temp_file_path), filename)", branch)
+        self.assertIn("public_error_message(e,", branch)
+        self.assertIn("400", branch)
         chats_template = (APP_ROOT / "templates" / "chats.html").read_text(encoding="utf-8")
         self.assertIn(".json,.geojson,", chats_template)
         v2_uploads = (REPO_ROOT / "application" / "v2_ui" / "src" / "lib" / "chatUploads.ts").read_text(encoding="utf-8")
@@ -205,6 +312,11 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         self.assertIn("['application/geo+json', 'geojson']", v2_uploads)
         orchestration = (APP_ROOT / "functions_mixed_source_orchestration.py").read_text(encoding="utf-8")
         self.assertIn('".geojson"', orchestration)
+
+    def test_chat_rejection_names_the_failing_member(self):
+        with self.assertRaises(geojson.GeoJsonValidationError) as raised:
+            geojson.load_geojson_text(json.dumps({"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1]]]}))
+        self.assertIn("geometry.coordinates[0]", public_error_message(raised.exception, "fallback"))
 
     def run_process_geojson(self, document, enhanced_citations):
         saved = []
@@ -214,6 +326,7 @@ class GeoJsonUploadPathTests(unittest.TestCase):
             "load_geojson_file": geojson.load_geojson_file,
             "build_geojson_chunks": geojson.build_geojson_chunks,
             "summarize_geojson": geojson.summarize_geojson,
+            "geojson_document_metadata": geojson.geojson_document_metadata,
             "GeoJsonValidationError": geojson.GeoJsonValidationError,
             "get_settings": lambda: {"enable_extract_meta_data": False},
             "get_chunk_size_config": lambda settings: {"json": {"value": 4000, "unit": "characters"}},
@@ -243,6 +356,7 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         self.assertEqual(blob_uploads[0]["blob_filename"], "flood.geojson")
         self.assertEqual(blob_uploads[0]["group_id"], "group-1")
         self.assertIn({"number_of_pages": 2}, updates)
+        self.assertIn(geojson.geojson_document_metadata(geojson.summarize_geojson(FLOOD_AREA)), updates)
 
     def test_process_geojson_without_enhanced_citations_skips_blob(self):
         _, saved, blob_uploads, _ = self.run_process_geojson(FLOOD_AREA, False)

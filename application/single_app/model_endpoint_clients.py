@@ -1693,6 +1693,7 @@ class AnthropicChatCompletionClient:
                 request_url=self.endpoint,
                 status_code=status_code,
                 detail=error_detail,
+                response=response,
             )
 
         if stream:
@@ -2053,12 +2054,12 @@ class AnthropicChatCompletionClient:
             )
 
     def _raise_response_error(self, response: requests.Response) -> None:
-        # Status is observed; no body, URL or provider text is needed for classification.
+        # Status and headers are observed; no body, URL or provider text is needed for classification.
         raise build_sanitized_model_endpoint_error(
             "The Anthropic model provider rejected the request.",
             api_type=MODEL_ENDPOINT_API_TYPE_ANTHROPIC,
             protocol=MODEL_ENDPOINT_PROTOCOL_ANTHROPIC,
-            status_code=response.status_code, request_stage="request",
+            status_code=response.status_code, request_stage="request", response=response,
         )
 
 

@@ -11,7 +11,9 @@ and the model then replies without another call, the reply is given back to it o
 typed finding ``argument_refusal_not_acted_on``. The finding names each refused call, with its
 arguments as made, and the correction the function gave: its code, the argument and what is
 valid. The agent continues the same thread, nothing is run again, and the person is never shown
-the held reply. Written again, the reply stands.
+the held reply. Written again, the reply stands. If the agent ends the round without writing,
+the reply it wrote before the correction is delivered (from 1.0.160): a reply that went back to
+its agent is never lost.
 
 The round is given once per agent turn. It is recorded in the ledger of the turn the
 invocation runs in, logged with codes and counts only, and kept as a record the chat turn
@@ -42,6 +44,9 @@ ARGUMENT_REFUSAL_ROUND_METADATA_KEY = "argument_refusal_round"
 # How the extra round ended: the agent called again, or answered and its answer stands.
 ROUND_CALLED_AGAIN = "called_again"
 ROUND_ANSWER_STANDS = "answer_stands"
+# The agent ended the extra round with no text: the reply it wrote before the correction was
+# delivered (from 1.0.160).
+ROUND_EARLIER_REPLY_DELIVERED = "earlier_reply_delivered"
 # The turn stopped in the round, for a question, a failure or a cancelled stream.
 ROUND_NOT_COMPLETED = "not_completed"
 
@@ -62,6 +67,8 @@ class RefusalRound:
         self.given = False
         self.record = None
         self.calls_after_note = 0
+        # Whether the extra round ended with no text, so the earlier reply was delivered.
+        self.earlier_reply_delivered = False
 
     def note_result(self, request_index, call, refusal):
         if request_index != self.request_index:
@@ -135,6 +142,10 @@ class RefusalRound:
         )
         return json.dumps({"finding": finding}, ensure_ascii=True, default=str)
 
+    def note_earlier_reply_delivered(self):
+        """The agent's end after the correction had no text: its earlier reply was delivered."""
+        self.earlier_reply_delivered = True
+
     def restore(self, findings):
         """A continued turn whose restored thread already holds the finding is not given it again."""
         if ARGUMENT_REFUSAL_NOT_ACTED_ON_CODE in (findings or ()):
@@ -150,6 +161,7 @@ class RefusalRound:
             "ended_on_refusal": refused_again,
             "outcome": (
                 ROUND_NOT_COMPLETED if not completed
+                else ROUND_EARLIER_REPLY_DELIVERED if self.earlier_reply_delivered
                 else ROUND_CALLED_AGAIN if self.calls_after_note else ROUND_ANSWER_STANDS
             ),
         })

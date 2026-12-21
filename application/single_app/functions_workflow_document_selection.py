@@ -11,6 +11,8 @@ import time
 
 import regex
 
+from functions_document_action_defaults import MERGE_KIND_EXTENSIONS
+
 
 MAX_RECENT_WINDOW_MINUTES = 365 * 24 * 60
 MAX_FILTER_DEPTH = 4
@@ -20,7 +22,7 @@ SELECTION_DEADLINE_SECONDS = 30
 REGEX_TIMEOUT_SECONDS = 0.02
 FILE_TYPES = (
     'pdf', 'csv', 'xlsx', 'xls', 'xlsm', 'docx', 'doc', 'pptx', 'ppt',
-    'txt', 'md', 'json', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
+    'txt', 'md', 'json', 'geojson', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
 )
 TEXT_OPERATORS = ('equals', 'starts_with', 'contains', 'regex')
 FILTER_FIELDS = ('filename', 'tags', 'file_type', 'classification', 'author', 'keywords')
@@ -285,11 +287,13 @@ def filter_schema(depth=MAX_FILTER_DEPTH):
     }]}
 
 
-def resolve_document_selection(workflow, action, settings, *, actor_user_id, limit, check=None, readers=None, run_id=None):
-    """Reuse the authorized, current-version catalog boundary for preview and runtime."""
-    # This authorized runtime boundary loads the cloud-backed document reader, not the pure contract.
+def resolve_document_selection(workflow, action, settings, *, actor_user_id, limit, iter_documents, check=None, readers=None, run_id=None):
+    """Reuse the authorized, current-version catalog boundary for preview and runtime.
+
+    ``iter_documents`` is the cloud-backed document reader. It sits above this pure contract, so
+    the caller passes it in (``functions_workflow_loop_inputs.iter_workflow_loop_documents``).
+    """
     from functions_appinsights import log_event
-    from functions_workflow_loop_inputs import iter_workflow_loop_documents
     from functions_workflow_limits import WorkflowLoopLimitError
 
     task_id = (workflow.get('active_task') or {}).get('id')
@@ -304,8 +308,7 @@ def resolve_document_selection(workflow, action, settings, *, actor_user_id, lim
         raise
     merge_extensions = None
     if action.get('type') == 'merge':
-        # The merge contract is cloud-free; file-type constraints precede the matching limit.
-        from functions_document_actions import MERGE_KIND_EXTENSIONS
+        # File-type constraints precede the matching limit.
         merge_extensions = MERGE_KIND_EXTENSIONS[action['merge_kind']]
     started = time.monotonic()
     candidates = 0
@@ -335,7 +338,7 @@ def resolve_document_selection(workflow, action, settings, *, actor_user_id, lim
         'filters': {}, 'selection': {'mode': 'all_matches'},
     }
     try:
-        entries = list(iter_workflow_loop_documents(
+        entries = list(iter_documents(
             workflow, iterable, actor_user_id=actor_user_id, max_items=limit, settings=settings,
             match_filters=matches, check=check_budget, capture_metadata=capture, **(readers or {}),
         ))

@@ -1,6 +1,8 @@
 # plugin_invocation_thoughts.py
 """Helpers for turning plugin invocations into thought records."""
 
+from functions_call_outcomes import CALL_NOT_FOUND
+
 
 EXCLUDED_PARAMETER_NAMES = {
     'conversation_id',
@@ -35,7 +37,9 @@ def _format_duration_suffix(invocation):
 
 
 def _format_success_suffix(invocation):
-    return " failed" if not getattr(invocation, 'success', True) else ""
+    if not getattr(invocation, 'success', True):
+        return " failed"
+    return " found nothing" if getattr(invocation, 'outcome', None) == CALL_NOT_FOUND else ""
 
 
 def _format_generic_parameter_summary(parameters):
@@ -150,6 +154,8 @@ def _build_plugin_activity_payload(invocation_or_start, state):
         'title': title,
         'status': state,
         'state': state,
+        # What a finished call came to, beside its lifecycle; a call still running has none.
+        'outcome': getattr(invocation_or_start, 'outcome', None),
         'lane_key': plugin_name or 'tool',
         'lane_label': plugin_name or 'Tool',
         'plugin_name': plugin_name,

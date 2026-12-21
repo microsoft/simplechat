@@ -62,8 +62,16 @@ export default defineConfig({
         emptyOutDir: true,
         sourcemap: false,
         rollupOptions: {
+            // The classic Flask pages load live dictation from a fixed path, so that one entry
+            // is not hashed; it is versioned by the `?v=` the page adds instead.
+            input: {
+                main: 'index.html',
+                'classic-live-dictation': 'src/classic/liveDictationClassic.ts',
+            },
             output: {
-                entryFileNames: 'assets/[name]-[hash].js',
+                entryFileNames: (chunk) => (chunk.name === 'classic-live-dictation'
+                    ? 'classic/live-dictation.js'
+                    : 'assets/[name]-[hash].js'),
                 chunkFileNames: 'assets/[name]-[hash].js',
                 assetFileNames: 'assets/[name]-[hash][extname]',
             },
@@ -77,6 +85,8 @@ export default defineConfig({
                 {
                     target: FLASK_DEV_ORIGIN,
                     changeOrigin: false,
+                    // Live dictation streams over a WebSocket on /api/speech/live.
+                    ws: path === '/api',
                     // /static/v2/ is this server's own modules, not Flask's built copy of them;
                     // returning the URL hands the request back to Vite unchanged.
                     bypass: path === '/static'

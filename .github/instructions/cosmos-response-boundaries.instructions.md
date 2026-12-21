@@ -51,9 +51,13 @@ After adding/changing a storage boundary or double:
    evidence, in addition to its core contracts, so references are not merely
    checked for existence.
 4. Run `python scripts/check_cosmos_response_boundaries.py --run-contracts`.
-   This checks the inventory and runs its selected suites with
-   `-p test_support.cosmos_network_guard`. Set `PYTHONPATH` to the application
-   and functional test directories using the platform's path separator.
+   This checks the inventory and runs each selected test file in its own pytest
+   process with `-p test_support.cosmos_network_guard`, several at once
+   (`--jobs N`, default: the number of CPUs). `--shard K/N` runs only the Kth of
+   N slices, exactly as one CI shard does. A file that fails, is stopped after
+   20 minutes, or collects no tests fails the run. Set `PYTHONPATH` to the
+   application and functional test directories using the platform's path
+   separator.
 
 Do not copy a classification blindly, point every owner at a utility-only test,
 or treat a grep match/count as evidence of a defect. Reviews and references are
@@ -72,7 +76,12 @@ which the gate executes; it cannot silently retain an old easy response override
 
 The dedicated `cosmos-response-contract-check.yml` installs the existing pinned
 application/test requirements, uses no cloud credentials, and blocks socket/DNS
-network access before test collection. New application storage modules and test
+network access before test collection in every test process. Its `review` job
+runs the dependency safeguards and the inventory review; four `contracts`
+shard jobs each review the inventory again and run their slice of the selected
+files (every Nth file by name, so a new evidence file joins a shard without a
+list to update). The `cosmos-contracts` check passes only when the review and
+every shard succeeded. New application storage modules and test
 doubles cannot bypass it by choosing a new filename.
 Tokenizer data needed by the pinned application dependency is warmed during
 dependency setup into a workspace-local cache, before network access is blocked.

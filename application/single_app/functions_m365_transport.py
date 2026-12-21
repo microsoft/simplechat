@@ -5,6 +5,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+import random
 import re
 import tempfile
 import time
@@ -30,6 +31,18 @@ M365_DOWNLOAD_CHUNK_BYTES = 64 * 1024
 M365_MAX_DOWNLOAD_REDIRECTS = 3
 M365_JSON_READ_MAX_SECONDS = 120
 M365_DOWNLOAD_MAX_SECONDS = 180
+# Short Graph throttling (429) and unavailability (503) on reads are waited out, never retried at
+# once: a Retry-After up to the bound is honored, a missing one backs off exponentially with jitter.
+# A longer Retry-After, or a wait past the request's budget, returns the response as it came.
+M365_THROTTLE_RETRY_STATUSES = (429, 503)
+M365_THROTTLE_MAX_RETRY_AFTER_SECONDS = 10
+M365_THROTTLE_MAX_RETRIES = 3
+M365_THROTTLE_TOTAL_WAIT_SECONDS = 20
+M365_THROTTLE_BACKOFF_BASE_SECONDS = 1.0
+M365_THROTTLE_BACKOFF_MAX_SECONDS = 8.0
+M365_THROTTLE_WAIT_SLICE_SECONDS = 1.0
+# POSTs Graph documents as read-only queries: Microsoft Search and Copilot retrieval.
+_GRAPH_READ_ONLY_POST_PATHS = ("/search/query", "/copilot/retrieval")
 _GRAPH_DOWNLOAD_SUFFIXES = {
     "graph.microsoft.com": ("sharepoint.com",),
     "graph.microsoft.us": ("sharepoint.us",),
@@ -321,6 +334,48 @@ def _retry_after_seconds(raw_value: Any) -> Optional[int]:
             return None
 
 
+def _throttle_scope_code(raw_value: Any) -> str:
+    """The scope and limit kind of ``x-ms-throttle-scope``, without the tenant or app ids it carries."""
+    if not isinstance(raw_value, str):
+        return ""
+    parts = [part for part in raw_value.split("/") if part][:2]
+    code = "_".join(re.sub(r"[^a-z0-9]+", "_", part.lower()).strip("_") for part in parts)
+    return code[:79] if re.fullmatch(r"[a-z][a-z0-9_]*", code or "") else ""
+
+
+def is_m365_read_request(method: str, url: str) -> bool:
+    """GET, HEAD, and the Graph POSTs that only query, which are safe to send again."""
+    method = str(method or "").upper()
+    if method in ("GET", "HEAD"):
+        return True
+    if method != "POST":
+        return False
+    path = urlsplit(url).path.rstrip("/").lower()
+    return any(path.endswith(suffix) for suffix in _GRAPH_READ_ONLY_POST_PATHS)
+
+
+def log_m365_throttled_response(
+    *, status_code: int, source: str, operation: str, retried: bool,
+    wait_seconds: float, retry_after_seconds: Optional[int], throttle_scope: str, attempt: int,
+) -> None:
+    from functions_appinsights import log_event
+
+    log_event(
+        "[MS_GRAPH_PLUGIN] Microsoft Graph throttled a request.",
+        level=logging.WARNING,
+        # resource, operation, attempt and reason are kept as text; outcome and failure_code as codes.
+        extra={
+            "resource": source, "operation": operation, "status_code": status_code,
+            "failure_code": "throttled" if status_code == 429 else "service_unavailable",
+            "outcome": "retried" if retried else "returned",
+            "retried": retried, "wait_seconds": round(float(wait_seconds), 2),
+            "retry_after_seconds": retry_after_seconds, "attempt": attempt,
+            # x-ms-throttle-scope with its ids dropped, e.g. tenant_application_readwrite.
+            "reason": throttle_scope,
+        },
+    )
+
+
 def sanitize_m365_graph_payload(value: Any, *, _depth: int = 0):
     """Preauthenticated download links are transport secrets, including on legacy list responses."""
     if _depth > 20:
@@ -362,6 +417,7 @@ class M365Transport:
         request: Optional[Callable] = None,
         token_provider: Optional[Callable] = None,
         action_type: Optional[str] = None,
+        sleep: Optional[Callable[[float], None]] = None,
     ):
         if source is not None and source not in M365_SOURCES:
             raise M365ProviderError("invalid_source", "Unsupported Microsoft 365 source.")
@@ -372,6 +428,7 @@ class M365Transport:
         self._cloud = cloud
         self._request = request or requests.request
         self._token_provider = token_provider or _delegated_token
+        self._sleep = sleep or time.sleep
 
     @property
     def before_request(self):
@@ -517,6 +574,58 @@ class M365Transport:
         except requests.RequestException as exc:
             raise M365ProviderError("transport_error", "The Microsoft 365 service could not be reached.") from exc
 
+    def _throttle_wait(self, seconds: float) -> None:
+        """Sleep in short slices so cancellation and lease renewal keep running during the wait."""
+        remaining = seconds
+        while remaining > 0:
+            if self.on_progress is not None:
+                self.on_progress()
+            step = min(M365_THROTTLE_WAIT_SLICE_SECONDS, remaining)
+            self._sleep(step)
+            remaining -= step
+
+    def _send_read(self, method: str, url: str, *, secret_url: bool = False, **kwargs):
+        """Send a request; a read throttled (429) or unavailable (503) briefly is waited out and sent again.
+
+        Writes and sends are never resent: their 429 or 503 is returned as it came, only logged.
+        """
+        retryable = is_m365_read_request(method, url)
+        waited = 0.0
+        attempt = 0
+        while True:
+            attempt += 1
+            response = self._send(method, url, secret_url=secret_url, **kwargs)
+            status = response.status_code
+            if status not in M365_THROTTLE_RETRY_STATUSES:
+                return response
+            retry_after = _retry_after_seconds(response.headers.get("Retry-After"))
+            if retry_after is not None:
+                # Microsoft's guidance: wait at least the interval given, never retry at once.
+                wait = float(max(1, retry_after)) if retry_after <= M365_THROTTLE_MAX_RETRY_AFTER_SECONDS else None
+            else:
+                backoff = min(
+                    M365_THROTTLE_BACKOFF_MAX_SECONDS,
+                    M365_THROTTLE_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1)),
+                )
+                wait = backoff * random.uniform(0.5, 1.0)
+            retry = (
+                retryable
+                and wait is not None
+                and attempt <= M365_THROTTLE_MAX_RETRIES
+                and waited + wait <= M365_THROTTLE_TOTAL_WAIT_SECONDS
+            )
+            log_m365_throttled_response(
+                status_code=status, source=self.source or "", operation=self.current_operation or "",
+                retried=retry, wait_seconds=wait if retry else 0.0, retry_after_seconds=retry_after,
+                throttle_scope=_throttle_scope_code(response.headers.get("x-ms-throttle-scope")),
+                attempt=attempt,
+            )
+            if not retry:
+                return response
+            response.close()
+            self._throttle_wait(wait)
+            waited += wait
+
     def _read_response_bytes(self, response, max_bytes: int) -> bytes:
         length = response.headers.get("Content-Length")
         if length is not None:
@@ -595,7 +704,7 @@ class M365Transport:
             if key.lower() not in ("prefer", "consistencylevel", "if-match", "if-none-match", "content-type"):
                 raise M365ProviderError("invalid_header", "Unsupported Microsoft Graph request header.")
             headers[key] = value
-        response = self._send(method.upper(), url, headers=headers, params=params, json=json_body)
+        response = self._send_read(method.upper(), url, headers=headers, params=params, json=json_body)
         try:
             if 300 <= response.status_code < 400:
                 raise M365ProviderError("unexpected_redirect", "Microsoft Graph returned an unsupported API redirect.")
@@ -651,7 +760,7 @@ class M365Transport:
         started = time.monotonic()
         graph_authorized = True
         try:
-            response = self._send("GET", url, headers=headers)
+            response = self._send_read("GET", url, headers=headers)
             for redirect_index in range(M365_MAX_DOWNLOAD_REDIRECTS + 1):
                 if response.status_code not in (301, 302, 303, 307, 308):
                     break
@@ -662,7 +771,7 @@ class M365Transport:
                     raise M365ProviderError("invalid_download_redirect", "Microsoft 365 returned an invalid file download redirect.")
                 self.cloud.validate_content_url(location)
                 response.close()
-                response = self._send(
+                response = self._send_read(
                     "GET", location,
                     headers={"Accept": "application/octet-stream"},
                     auth=_NoDownloadCredentials(),

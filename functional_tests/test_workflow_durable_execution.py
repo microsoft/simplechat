@@ -1,7 +1,7 @@
 # test_workflow_durable_execution.py
 """
 Functional tests for restart-safe workflow operation boundaries.
-Version: 0.261.487
+Version: 1.0.235
 Implemented in: 0.261.111
 Definitive provider-failure terminal coverage added in: 0.261.429
 
@@ -29,6 +29,7 @@ from functions_workflow_execution import (
 )
 from functions_model_endpoint_diagnostics import SanitizedModelEndpointError
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, WorkflowRuntimeLease, WorkflowRuntimeStore
+from functions_workflow_repeat_state import prepare_repeat_grant
 from test_workflow_result_contract import SerializedSections
 
 
@@ -248,6 +249,7 @@ def test_approval_is_persisted_and_bound_to_the_exact_input(durable):
     new_store().decide(
         expected_version=waiting["version"], gate_id=waiting["gate"]["id"], choice="approve",
         actor_user_id="owner", request_id="approve-one",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     store = new_store()
     with WorkflowRuntimeLease(store, owner_id="worker-two") as lease:
@@ -285,6 +287,7 @@ def test_crashed_external_action_requires_recovery_confirmation(durable):
     new_store().decide(
         expected_version=waiting["version"], gate_id=waiting["gate"]["id"], choice="retry",
         actor_user_id="owner", request_id="confirmed-retry",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     store = new_store()
     with WorkflowRuntimeLease(store, owner_id="worker-three") as lease:

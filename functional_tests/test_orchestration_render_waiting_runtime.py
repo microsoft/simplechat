@@ -29,6 +29,7 @@ from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_schema import build_step_result, normalize_plan
 from test_orchestration_dependency_runtime import binding, compose, source_input
 from test_orchestration_output_lifecycle import lifecycle, production_modules
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 @pytest.fixture
@@ -36,6 +37,7 @@ def render_runtime(lifecycle, monkeypatch, request):
     recovery = importlib.import_module('functions_orchestration_recovery')
     run_store = importlib.import_module('functions_orchestration_runs')
     monkeypatch.setattr(recovery, '_now', lambda: lifecycle.now)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), '_now', lambda: lifecycle.now)
     monkeypatch.setattr(run_store, 'cosmos_orchestration_runs_container', lifecycle.runs)
     monkeypatch.setattr(run_store, 'cosmos_orchestration_run_steps_container', lifecycle.results.container)
     # These runs exercise rendering, not the default-on completeness check, which would
@@ -78,12 +80,12 @@ def render_runtime(lifecycle, monkeypatch, request):
         'run_id': 'run-1', 'plan_id': 'render-plan', 'turn_id': 'render-turn',
         'steps': steps,
         'final_response': binding('draft'),
-    }, 'conversation-1', 'owner', settings=settings, contract_version=2, available_capability_ids=available)
+    }, 'conversation-1', 'owner', settings=settings, contract_version=2, available_capability_ids=available, workflow_step_preparers=workflow_step_preparers())
     initial = lifecycle.runs.read_item('run-1', 'conversation-1')
     initial.update(
         plan=plan, run_id='run-1', turn_id=plan['turn_id'], user_message='Prepare the report.',
         original_user_message='Prepare the report.', recovery_version='initial-render-version',
-        execution_lease=recovery.lease_fields(),
+        execution_lease=importlib.import_module("functions_orchestration_leases").lease_fields(),
     )
     initial = lifecycle.runs.upsert_item(initial)
     leases = []
@@ -143,7 +145,7 @@ def _restart_completed(case):
     return case.recovery._replace(record, {
         'status': 'running',
         'execution_lease': {
-            **case.recovery.lease_fields(),
+            **importlib.import_module("functions_orchestration_leases").lease_fields(),
             'token': case.initial['execution_lease']['token'],
         },
     })

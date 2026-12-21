@@ -8,6 +8,9 @@ Native rules-mode alert blueprints implemented in version: **0.261.315**.
 
 Shared schedule policy implemented in version: **0.261.317**.
 
+Tasks that read the web (`tasks[].web_access`) and the URL Access grant at accept implemented
+in version: **1.0.320**.
+
 Related issue: #1545, part of #1543. Builds on
 [Workflow calendar schedules](WORKFLOW_CALENDAR_SCHEDULES.md) (#1544).
 
@@ -139,6 +142,7 @@ The schema is JSON Schema Draft 2020-12, `$id`
 | `tasks[].instructions` | Required. 1 to 4,000 characters. |
 | `tasks[].runner` | Optional. `{"type": "agent", "agent_ref": <handle>}` or `{"type": "model"}`. Omitted means the default model. |
 | `tasks[].inputs` | Optional. Up to 10 distinct document handles. |
+| `tasks[].web_access` | Optional, from 1.0.320. 1 or 2 distinct kinds: `web_search`, `url_fetch`. Only on a task on the default model; the planner never writes it, the proposal step does from `task_actions`. |
 | `alerts.mode` | Optional. `every_run` (the default), `failures_only`, or explicit `rules`. |
 | `alerts.severity` | Optional for legacy modes. `info` (the default) or `low`; not accepted with `rules`. |
 | `alerts.rules` | Required only in `rules` mode. 1 to 20 bounded, ID-free native personal alert rules. Each requires a condition and severity; task scope uses a 1-based blueprint task position. |
@@ -198,6 +202,7 @@ for this user:
 | Tasks | Version 2 `instructions` tasks, with `name` from the title |
 | `runner.type: agent` | `selected_agent` from the agent handle |
 | `runner.type: model`, or no runner | `runner: {type: inherit}`, the default model |
+| Task `web_access` | The task's `chat_execution`: `{version: 1, mode: selected, required_capabilities: <the kinds>, visual_requirements: []}` |
 | Task `inputs` | `reference_inputs` named by handle, and each task's `reference_ids` |
 | `alerts` | Legacy modes become bell-only rules; explicit rules retain native conditions and pop-up options |
 | `run_as: self` | `m365_run_as_user_id` set to the user, with no approval yet |
@@ -284,6 +289,8 @@ blueprint. At most 10 errors are returned, sorted by path.
 | `reference_unauthorized` | A document the user can't read, including one held for content review | Each use |
 | `file_sync_source_unavailable` | A source that doesn't exist or isn't available, or whose workspace doesn't allow File Sync | Each use |
 | `workflows_unavailable` | Personal workflows aren't available to the user | `''` |
+| `web_access_runner_invalid` | `web_access` on a task that runs on an agent or merges | `/tasks/<n>/web_access` |
+| `web_access_unavailable` | A task reads linked pages and URL Access isn't available to the user | `/tasks/<n>/web_access` |
 | `workflow_conflict` | A different workflow already uses the proposal's id, or it's being deleted | `''` or `/id` |
 
 Messages are built only from fixed text and schema limits, such as "Must be 120
@@ -501,8 +508,21 @@ caller passes the editor's payload to `create_personal_workflow_from_payload`
 with the same origin. Either path creates the same workflow once. A payload
 that turns on URL Access is refused with `unsupported_field` at
 `/url_access_enabled`. The runner treats a stored URL Access authorization as
-proof of the user's **UrlAccessUser** role, and only the save route may grant
-it, so the payload create also drops any authorization fields the caller sent.
+proof of the user's **UrlAccessUser** role, and only the server may grant it
+from the user's roles, so the payload create also drops any authorization
+fields the caller sent.
+
+From 1.0.320 both creates write that grant themselves when a task reads linked
+pages (`web_access` with `url_fetch`, or an edited task whose `chat_execution`
+requires `url_fetch`): from the accepting user's roles, as the save route does.
+A user with the role gets `url_access_authorized`, `_by` and `_at`; where the
+role isn't required no grant is written; where URL Access isn't available the
+create is refused with `web_access_unavailable`.
+
+From 1.0.326 the save keeps that grant while a task requires `url_fetch`, with
+`url_access_enabled` off. Before, it cleared the grant. A save never inherits a
+stored grant for such a task: its caller states it from the saving user's roles.
+See [the fix](../fixes/WORKFLOW_LINKED_PAGES_GRANT_FIX.md).
 
 ### What an owner sees
 

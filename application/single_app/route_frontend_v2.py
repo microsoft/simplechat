@@ -21,7 +21,6 @@ static file keeps a stable name and the browser keeps serving the copy it alread
 
 import html
 import logging
-import os
 import re
 
 from flask import Response, render_template_string
@@ -29,9 +28,9 @@ from flask import Response, render_template_string
 from functions_appinsights import log_event
 from functions_authentication import login_required, user_required
 from functions_branding_urls import FAVICON_STATIC_URL, build_favicon_url
+from functions_v2_bundle import get_v2_index_path, is_v2_bundle_available
 from swagger_wrapper import get_auth_security, swagger_route
 
-V2_BUILD_SUBDIR = os.path.join("static", "v2")
 
 # Matches the shell's icon link and title regardless of attribute order, so a Vite
 # upgrade that reformats index.html does not silently stop the rewrite.
@@ -72,21 +71,6 @@ npm run build</code></pre>
 </body>
 </html>
 """
-
-
-def get_v2_build_root():
-    """Return the absolute path of the compiled V2 bundle directory."""
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), V2_BUILD_SUBDIR)
-
-
-def get_v2_index_path():
-    """Return the absolute path of the compiled V2 SPA shell."""
-    return os.path.join(get_v2_build_root(), "index.html")
-
-
-def is_v2_bundle_available():
-    """Return True when the compiled V2 SPA shell exists on disk."""
-    return os.path.isfile(get_v2_index_path())
 
 
 def _resolve_shell_branding():

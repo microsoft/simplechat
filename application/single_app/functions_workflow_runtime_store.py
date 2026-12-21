@@ -10,7 +10,6 @@ execution, attempt, unit and decision records separately in the same partition.
 Schedulers/runners still own execution, authorization and task replay policy.
 """
 
-import json
 import math
 import threading
 import uuid
@@ -21,28 +20,87 @@ from azure.core import MatchConditions
 from azure.cosmos import exceptions as cosmos_exceptions
 from functions_workflow_journal import WorkflowJournalMixin
 from functions_workflow_identity import workflow_execution_id
-from functions_artifact_publication_readiness import public_publication_status
+from functions_artifact_publication_status import public_publication_status
 from functions_workflow_limits import WORKFLOW_REPEAT_ITERATIONS_DEFAULT, WORKFLOW_REPEAT_ITERATIONS_MAX
 from functions_m365_workflow_binding import M365_WAITING_STATES
+from functions_workflow_runtime_contract import (
+    MAX_CONTROL_BYTES,
+    MAX_GATE_BYTES,
+    CLAIM_STATES,
+    WAITING_STATES,
+    TERMINAL_STATES,
+    RESUMABLE_STATES,
+    ALL_STATES,
+    FORBIDDEN_PAYLOAD_KEY_PARTS,
+    FORBIDDEN_GATE_KEY_PARTS,
+    GATE_ALLOWED_KEYS,
+    GATE_KIND_BY_STATE,
+    CHOICES_BY_GATE_KIND,
+    NEXT_STATE_BY_DECISION,
+    WorkflowRuntimeConflict,
+    RuntimeConflict,
+    _valid_id,
+    _require_id,
+    _json_check,
+    _json_bytes,
+    _bounded_json_copy,
+    _has_forbidden_key,
+    _validate_gate,
+)
 from functions_workflow_policy_errors import WORKFLOW_FAILURE_FIELDS, safe_workflow_failure_summary
+
+# The names other modules import from here, including those defined in functions_workflow_runtime_contract.
+__all__ = [
+    "ALLOWED_UPDATE_KEYS",
+    "ALL_STATES",
+    "CHOICES_BY_GATE_KIND",
+    "CLAIM_STATES",
+    "CONTROL_ID",
+    "CONTROL_TYPE",
+    "DEFAULT_HEARTBEAT_SECONDS",
+    "DEFAULT_LEASE_SECONDS",
+    "FORBIDDEN_GATE_KEY_PARTS",
+    "FORBIDDEN_PAYLOAD_KEY_PARTS",
+    "GATE_ALLOWED_KEYS",
+    "GATE_KIND_BY_STATE",
+    "IDENTITY_KEYS",
+    "MAX_CAS_RETRIES",
+    "MAX_CONTROL_BYTES",
+    "MAX_DECISIONS",
+    "MAX_GATE_BYTES",
+    "NEXT_STATE_BY_DECISION",
+    "NO_WRITE",
+    "RESUMABLE_STATES",
+    "RuntimeConflict",
+    "RuntimeUnavailable",
+    "SCHEMA_VERSION",
+    "TERMINAL_STATES",
+    "WAITING_STATES",
+    "WorkflowRuntimeConflict",
+    "WorkflowRuntimeLease",
+    "WorkflowRuntimeStore",
+    "_bounded_json_copy",
+    "_has_forbidden_key",
+    "_json_bytes",
+    "_json_check",
+    "_require_id",
+    "_valid_id",
+    "_validate_gate",
+    "public_projection",
+    "validate_repeat_admission_policy",
+    "workflow_runtime_projection",
+    "workflow_runtime_store",
+]
 
 
 CONTROL_ID = "workflow-runtime:v1"
 CONTROL_TYPE = "workflow_runtime_control"
 SCHEMA_VERSION = 1
-MAX_CONTROL_BYTES = 512 * 1024
-MAX_GATE_BYTES = 16 * 1024
 MAX_DECISIONS = 1000
 MAX_CAS_RETRIES = 8
 DEFAULT_LEASE_SECONDS = 45
 DEFAULT_HEARTBEAT_SECONDS = 10
 NO_WRITE = object()
-
-CLAIM_STATES = frozenset({"queued", "running"})
-WAITING_STATES = frozenset({"waiting_approval", "waiting_output", "waiting_recovery", "paused"}) | M365_WAITING_STATES
-TERMINAL_STATES = frozenset({"completed", "completed_partial", "failed", "invalid", "incomplete", "cancelled", "skipped"})
-RESUMABLE_STATES = frozenset({"failed", "invalid", "incomplete"})
-ALL_STATES = CLAIM_STATES | WAITING_STATES | TERMINAL_STATES | frozenset({"cancelling"})
 
 ALLOWED_UPDATE_KEYS = frozenset({
     "units",
@@ -60,69 +118,6 @@ ALLOWED_UPDATE_KEYS = frozenset({
     "repeat_progress",
 })
 IDENTITY_KEYS = frozenset({"workflow_id", "user_id", "group_id", "scope_type", "scope_id", "run_id"})
-FORBIDDEN_PAYLOAD_KEY_PARTS = ("token", "secret", "password", "connection")
-FORBIDDEN_GATE_KEY_PARTS = FORBIDDEN_PAYLOAD_KEY_PARTS + ("prompt", "result", "payload", "content", "raw")
-GATE_ALLOWED_KEYS = frozenset({
-    "execution_id", "node_id", "iteration_path", "definition_revision",
-    "id",
-    "kind",
-    "unit_id",
-    "input_digest",
-    "attempt",
-    "reason",
-    "choices",
-    "references",
-    "title",
-    "summary",
-    "created_at",
-    "expires_at",
-    "output_ref",
-    "output_status",
-    "correlation_id",
-    "provider",
-    "retryable",
-    "metadata",
-    "publication",
-    "reason_code",
-    "repeat",
-    "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
-    "correlation_reference", "provider_status", "provider_error_type",
-    "model_protocol", "request_stage", "missing_capability", "request_outcome",
-})
-GATE_KIND_BY_STATE = {
-    **{state: "pause" for state in M365_WAITING_STATES},
-    "waiting_approval": "approval",
-    "waiting_output": "output",
-    "waiting_recovery": "recovery",
-    "paused": "pause",
-}
-CHOICES_BY_GATE_KIND = {
-    "approval": frozenset({"approve", "reject"}),
-    "recovery": frozenset({"retry", "cancel"}),
-    "pause": frozenset({"resume", "cancel"}),
-    "output": frozenset(),
-}
-NEXT_STATE_BY_DECISION = {
-    ("approval", "approve"): "queued",
-    ("approval", "reject"): "cancelled",
-    ("recovery", "retry"): "queued",
-    ("recovery", "cancel"): "cancelled",
-    ("pause", "resume"): "queued",
-    ("pause", "cancel"): "cancelled",
-    ("pause", "continue_repeat"): "queued",
-}
-
-
-class WorkflowRuntimeConflict(RuntimeError):
-    """A safe, expected conflict caused by stale state, ownership, or input."""
-
-    def __init__(self, code, public_message="Workflow runtime changed. Reload and try again."):
-        self.code = code
-        self.public_message = public_message
-        super().__init__(public_message)
-
-
-RuntimeConflict = WorkflowRuntimeConflict
 
 
 def validate_repeat_admission_policy(compiled, policy=None):
@@ -168,21 +163,6 @@ def _iso(value):
     return _as_utc(value).isoformat()
 
 
-def _valid_id(value, *, max_length=256):
-    return (
-        isinstance(value, str)
-        and 0 < len(value) <= max_length
-        and value == value.strip()
-        and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
-    )
-
-
-def _require_id(value, name, *, max_length=256):
-    if not _valid_id(value, max_length=max_length):
-        raise RuntimeConflict("invalid_identity", f"{name} is required.")
-    return value
-
-
 def _identity(workflow, run_id):
     if not isinstance(workflow, dict):
         raise RuntimeConflict("invalid_identity", "Workflow identity is required.")
@@ -210,57 +190,8 @@ def _identity(workflow, run_id):
     }
 
 
-def _json_check(value, *, depth=0):
-    if depth > 64:
-        raise RuntimeConflict("invalid_payload", "Workflow runtime payload is too deeply nested.")
-    if value is None or type(value) in (str, bool, int):
-        return
-    if type(value) is float and math.isfinite(value):
-        return
-    if isinstance(value, list):
-        for item in value:
-            _json_check(item, depth=depth + 1)
-        return
-    if isinstance(value, dict) and all(isinstance(key, str) for key in value):
-        for item in value.values():
-            _json_check(item, depth=depth + 1)
-        return
-    raise RuntimeConflict("invalid_payload", "Workflow runtime payload must be finite JSON.")
-
-
-def _json_bytes(value):
-    _json_check(value)
-    try:
-        return json.dumps(
-            value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"),
-        ).encode("utf-8")
-    except (TypeError, ValueError, UnicodeError) as exc:
-        raise RuntimeConflict("invalid_payload", "Workflow runtime payload must be finite JSON.") from exc
-
-
-def _bounded_json_copy(value, *, max_bytes=MAX_CONTROL_BYTES):
-    copied = deepcopy(value)
-    if len(_json_bytes(copied)) > max_bytes:
-        raise RuntimeConflict("payload_too_large", "Workflow runtime payload is too large.")
-    return copied
-
-
 def _strip_cosmos_metadata(record):
     return {key: deepcopy(value) for key, value in record.items() if not key.startswith("_")}
-
-
-def _has_forbidden_key(value, forbidden_parts, *, allow_ref_suffix=False):
-    if isinstance(value, dict):
-        for key, item in value.items():
-            lowered = key.lower()
-            safe_reference_key = allow_ref_suffix and (lowered.endswith("_ref") or lowered.endswith("_refs"))
-            if any(part in lowered for part in forbidden_parts) and not safe_reference_key:
-                return True
-            if _has_forbidden_key(item, forbidden_parts, allow_ref_suffix=allow_ref_suffix):
-                return True
-    if isinstance(value, list):
-        return any(_has_forbidden_key(item, forbidden_parts, allow_ref_suffix=allow_ref_suffix) for item in value)
-    return False
 
 
 def _parse_timestamp(value):
@@ -297,49 +228,6 @@ def _validate_state(state, allowed_states=ALL_STATES):
     if state not in allowed_states:
         raise RuntimeConflict("invalid_state", "Workflow runtime state is invalid.")
     return state
-
-
-def _validate_gate(gate, state):
-    expected_kind = GATE_KIND_BY_STATE[state]
-    if not isinstance(gate, dict):
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate is invalid.")
-    if set(gate) - GATE_ALLOWED_KEYS:
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate contains unsupported fields.")
-    if _has_forbidden_key(gate, FORBIDDEN_GATE_KEY_PARTS, allow_ref_suffix=True):
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate contains unsafe fields.")
-    gate_id = _require_id(gate.get("id"), "gate_id")
-    kind = gate.get("kind")
-    if kind != expected_kind:
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate kind does not match state.")
-    choices = gate.get("choices")
-    repeat_limit = gate.get("reason_code") == "repeat_iteration_limit"
-    allowed_choices = frozenset({"continue_repeat", "cancel"}) if repeat_limit else CHOICES_BY_GATE_KIND[kind]
-    if repeat_limit:
-        from functions_workflow_repeat_state import validate_repeat_gate_summary
-
-        if kind != "pause" or choices != ["continue_repeat", "cancel"]:
-            raise RuntimeConflict("invalid_gate", "Repeat continuation requires its exact exhaustion gate.")
-        validate_repeat_gate_summary(gate.get("repeat"))
-    elif "repeat" in gate:
-        raise RuntimeConflict("invalid_gate", "Repeat state requires an exhaustion gate.")
-    if choices is None:
-        choices = sorted(allowed_choices)
-    if not isinstance(choices, list) or any(not _valid_id(choice, max_length=64) for choice in choices):
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate choices are invalid.")
-    if set(choices) - allowed_choices:
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate choices are not allowed.")
-    if state in M365_WAITING_STATES and (
-        gate.get("reason_code") != "m365_authorization" or choices != ["cancel"]
-    ):
-        raise RuntimeConflict("invalid_gate", "Microsoft 365 authorization must use its dedicated approval or sign-in flow.")
-    if kind != "output" and not choices:
-        raise RuntimeConflict("invalid_gate", "Workflow runtime gate choices are required.")
-    if kind == "output" and choices:
-        raise RuntimeConflict("invalid_gate", "Output gates cannot declare human approval choices.")
-    normalized = _bounded_json_copy({**gate, "id": gate_id, "kind": kind, "choices": choices}, max_bytes=MAX_GATE_BYTES)
-    if "publication" in normalized:
-        normalized["publication"] = public_publication_status(normalized["publication"])
-    return normalized
 
 
 def _decision_history(memory):
@@ -1007,11 +895,11 @@ class WorkflowRuntimeStore(WorkflowJournalMixin):
 
         return self._mutate(mutator)
 
-    def decide(self, *, expected_version, gate_id, choice, actor_user_id, request_id):
+    def decide(self, *, expected_version, gate_id, choice, actor_user_id, request_id, prepare_repeat_grant):
         if self._read_control().get("schema_version") == 2:
             return self.journal_decide(
                 expected_version=expected_version, gate_id=gate_id, choice=choice,
-                actor_user_id=actor_user_id, request_id=request_id,
+                actor_user_id=actor_user_id, request_id=request_id, prepare_repeat_grant=prepare_repeat_grant,
             )
         if type(expected_version) is not int:
             raise RuntimeConflict("stale_version", "Workflow runtime version is required.")

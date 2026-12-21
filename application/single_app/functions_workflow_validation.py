@@ -6,6 +6,9 @@ from collections.abc import Mapping
 
 from jsonschema import Draft202012Validator
 
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_RETURNED, is_refused_result, made_good, result_object,
+)
 from functions_workflow_definitions import normalize_workflow_output_contract, workflow_output_kind_matches
 
 
@@ -39,14 +42,66 @@ def workflow_output_contract_instruction(contract):
                 "Include all fields and details requested by the task instructions or returned by tools alongside the required schema properties."
             )
         instructions.extend(["Schema for the complete final value:", json.dumps(schema, ensure_ascii=True)])
+    if "prepared_for" in normalized:
+        prepared = normalized["prepared_for"]
+        schema = prepared_content_schema_for(prepared)
+        instructions.append(
+            f"The value is the prepared content of a {prepared['output_format']} file with profile "
+            f"{prepared['profile']}; the application makes the file from it and checks it as the file's renderer does."
+        )
+        if workflow_prepared_content_places_images(prepared):
+            instructions.append("No images are supplied to this task, so the value places no image.")
+        if schema:
+            instructions.extend(["Schema for the complete final value:", json.dumps(schema, ensure_ascii=True)])
     return "\n".join(instructions)
 
 
+def prepared_content_schema_for(prepared_for):
+    """The registry schema of the file a task's content is written for (from 1.0.212)."""
+    # The export registry loads only for a task whose output is written for a file.
+    from functions_generated_export_registry import prepared_content_schema
+
+    return prepared_content_schema(prepared_for["output_format"], prepared_for["profile"])
+
+
+def workflow_prepared_content_places_images(prepared_for):
+    """Whether the file's prepared content can place images: its registry format is rich media."""
+    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY
+
+    entry = next(item for item in GENERATED_FILE_EXPORT_REGISTRY if prepared_for["output_format"] in item.aliases)
+    return entry.rich_media
+
+
+def workflow_check_contract(contract):
+    """A task's output contract as its answer check and corrections read it (from 1.0.212).
+
+    Content written for a file is given its registry schema, so the correction is held to the
+    same shape as the first answer, and the claim check reads only the fields that schema marks
+    as content (``x-content``), not a slide's measurements.
+    """
+    if not contract:
+        return {}
+    normalized = normalize_workflow_output_contract(contract)
+    if "prepared_for" not in normalized:
+        return dict(contract)
+    schema = prepared_content_schema_for(normalized["prepared_for"])
+    return {**normalized, **({"schema": schema} if schema else {})}
+
+
 def failed_workflow_tool_citation_count(citations):
-    """Count tool calls whose latest recorded outcome for that call is a failure."""
+    """Count the failed tool calls no later call made good.
+
+    Each citation's ``success`` is its invocation record's, set by the one rule of every route
+    (``functions_call_outcomes.call_outcome``). A failed call is made good by a later call that
+    succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.329): the
+    same function with the same arguments, or the same function at all when the failed call was
+    refused for what it asked. Before, only the same arguments made it good, so an agent that
+    corrected a refused query would have left its task failed. Calls with the same function and
+    arguments count once.
+    """
     if not isinstance(citations, list):
         return 0
-    outcomes = {}
+    records = []
     anonymous_failures = 0
     for item in citations:
         if not isinstance(item, Mapping):
@@ -67,11 +122,21 @@ def failed_workflow_tool_citation_count(citations):
                 arguments_key = str(item.get("function_arguments"))
         elif isinstance(item.get("arguments_sha256"), str):
             arguments_key = item["arguments_sha256"]
-        if plugin_name or function_name or tool_name or arguments_key:
-            outcomes[(plugin_name, function_name, tool_name, arguments_key)] = success
-        elif success is False:
-            anonymous_failures += 1
-    return sum(1 for ok in outcomes.values() if ok is False) + anonymous_failures
+        if not (plugin_name or function_name or tool_name or arguments_key):
+            anonymous_failures += success is False
+            continue
+        result = item.get("function_result")
+        records.append({
+            "function": (plugin_name, function_name, tool_name), "arguments": arguments_key,
+            "outcome": CALL_RETURNED if success else CALL_FAILED,
+            "refused": not success and is_refused_result(result),
+            "error_type": None if success else result_object(result).get("error_type"),
+        })
+    failed = {
+        (record["function"], record["arguments"]) for position, record in enumerate(records)
+        if record["outcome"] == CALL_FAILED and not made_good(records, position)
+    }
+    return len(failed) + anonymous_failures
 
 
 def workflow_coverage_status(coverage):
@@ -126,6 +191,7 @@ def validate_workflow_task_output(envelope, contract=None):
     reasons = []
     incomplete = []
     counts = {}
+    prepared = None
     producer_state = (envelope.get("execution") or {}).get("status")
     producer_validation = envelope.get("validation") or {}
     producer_status = producer_validation.get("status")
@@ -214,6 +280,11 @@ def validate_workflow_task_output(envelope, contract=None):
         if normalized["require_complete_coverage"]:
             if coverage_state != "complete":
                 incomplete.append(f"coverage_{coverage_state}")
+        if "prepared_for" in normalized and value is not None:
+            prepared = prepared_content_deficiency(normalized["prepared_for"], value)
+            if prepared is not None:
+                reasons.append(prepared["code"])
+                counts["prepared_content_issue_count"] = len(prepared["issues"])
     if reasons:
         status = "invalid"
     elif incomplete:
@@ -229,18 +300,66 @@ def validate_workflow_task_output(envelope, contract=None):
         bool(normalized.get("schema")),
         "expected_count" in normalized,
         "identity_field" in normalized,
+        "prepared_for" in normalized,
         normalized["require_complete_coverage"],
     )):
         status = "not_requested"
     else:
         status = "valid"
-    return {
+    report = {
         "version": 1,
         "status": status,
         "eligible": status in {"valid", "not_requested", "accepted_partial"},
         "reason_codes": list(dict.fromkeys(reasons + incomplete)),
         "counts": counts,
     }
+    if prepared is not None:
+        report["prepared_content"] = prepared
+    return report
+
+
+# What a value written for a file broke, by the owners' own error codes (from 1.0.212). Each is
+# closed; the differences name paths, rules and measurements, never the content.
+PREPARED_CONTENT_SCHEMA_MISMATCH = "output_profile_schema_mismatch"
+PREPARED_CONTENT_COUNT_MISMATCH = "output_profile_count_mismatch"
+PREPARED_CONTENT_LAYOUT_INVALID = "output_profile_layout_invalid"
+PREPARED_CONTENT_LIMIT_EXCEEDED = "output_profile_limit_exceeded"
+_PREPARED_CONTENT_CODES = {
+    "invalid_data": PREPARED_CONTENT_SCHEMA_MISMATCH,
+    "unsupported_content": PREPARED_CONTENT_SCHEMA_MISMATCH,
+    "count_mismatch": PREPARED_CONTENT_COUNT_MISMATCH,
+    "layout_overflow": PREPARED_CONTENT_LAYOUT_INVALID,
+    "limit_exceeded": PREPARED_CONTENT_LIMIT_EXCEEDED,
+    "size_limit": PREPARED_CONTENT_LIMIT_EXCEEDED,
+    "value_limit": PREPARED_CONTENT_LIMIT_EXCEEDED,
+    "record_limit": PREPARED_CONTENT_LIMIT_EXCEEDED,
+}
+
+
+def prepared_content_deficiency(prepared_for, value):
+    """What a task's JSON output written for a file broke, or ``None`` when the file can be made from it.
+
+    The output is held to its file by ``check_prepared_content``, the check a chat compose step's
+    output is held to. A workflow task is supplied no images, so an image the value places is a
+    difference too. Returns ``{"code", "issues"}``: a closed code and at most eight differences.
+    An error that is not about the value (a renderer or storage failure) is raised.
+    """
+    # The export framework loads only for a task whose output is written for a file.
+    from functions_generated_export_contracts import GeneratedFileExportError
+    from functions_generated_file_exports import check_prepared_content
+    from functions_office_file_renderers import OfficeRenderError
+
+    try:
+        check_prepared_content(
+            prepared_for["output_format"], prepared_for["profile"], value, available_images=(),
+        )
+    except (GeneratedFileExportError, OfficeRenderError) as exc:
+        code = _PREPARED_CONTENT_CODES.get(getattr(exc, "code", None))
+        if code is None:
+            raise
+        issues = getattr(exc, "issues", None) or ([exc.detail] if getattr(exc, "detail", None) else [])
+        return {"code": code, "issues": [dict(issue) for issue in issues[:8] if isinstance(issue, Mapping)]}
+    return None
 
 
 def workflow_run_outcome(task_results):

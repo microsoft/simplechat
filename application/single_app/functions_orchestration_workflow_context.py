@@ -48,18 +48,27 @@ from functions_msgraph_operations import get_msgraph_enabled_function_names, res
 from functions_orchestration_memory import conversation_is_private
 # One definition of each: the step schema, the deliverables and this module read the same values.
 from functions_orchestration_registry import (
-    CAPABILITY_WORKFLOW_HANDOFF as WORKFLOW_HANDOFF_CAPABILITY_ID,
-    CAPABILITY_WORKFLOW_PROPOSE as WORKFLOW_PROPOSE_CAPABILITY_ID,
-    CAPABILITY_WORKFLOW_RESULTS as WORKFLOW_RESULTS_CAPABILITY_ID,
-    CAPABILITY_WORKFLOW_RUN as WORKFLOW_RUN_CAPABILITY_ID,
-    WORKFLOW_HANDOFF_SETTING,
     WORKFLOW_PROPOSAL_MAX_TASKS as WORKFLOW_BLUEPRINT_MAX_TASKS,
-    WORKFLOW_PROPOSALS_SETTING,
-    WORKFLOW_RESULTS_SETTING,
-    WORKFLOW_RUNS_SETTING,
     WORKFLOW_TASK_ACTION_KINDS as WORKFLOW_ACTION_KINDS,
+    WORKFLOW_WEB_TASK_KINDS,
     WORKSPACE_SCOPE_SETTINGS,
+    workflow_task_web_kinds,
 )
+from functions_orchestration_workflow_availability import (
+    WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
+    workflow_handoff_gate,
+    workflow_handoff_ready,
+    workflow_planning_gate,
+    workflow_planning_ready,
+    workflow_proposals_configured,
+    workflow_results_configured,
+    workflow_results_gate,
+    workflow_results_ready,
+    workflow_run_gate,
+    workflow_run_ready,
+    workflow_runs_configured,
+)
+from functions_tabular_merge import tabular_merge_format_for_file_name
 from functions_workflow_limits import (
     get_chat_orchestration_max_workflows_per_user,
     get_orchestration_workflow_min_interval_seconds,
@@ -71,17 +80,6 @@ from functions_workflow_schedules import (
     workflow_schedule_timezones,
 )
 
-
-# Closed reasons. They are mapped to application-owned text; none of them carries caller data.
-WORKFLOW_REASON_DISABLED = 'workflow_proposals_disabled'
-WORKFLOW_RUNS_REASON_DISABLED = 'workflow_runs_disabled'
-WORKFLOW_RESULTS_REASON_DISABLED = 'workflow_results_disabled'
-WORKFLOW_RESULTS_REASON_NO_WORKFLOWS = 'workflow_results_no_workflows'
-WORKFLOW_HANDOFF_REASON_DISABLED = 'workflow_handoff_disabled'
-WORKFLOW_REASON_ROLE_REQUIRED = 'workflow_role_required'
-WORKFLOW_REASON_SHARED_CONVERSATION = 'workflow_shared_conversation'
-WORKFLOW_REASON_QUOTA_REACHED = 'workflow_quota_reached'
-WORKFLOW_REASON_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
 
 WORKFLOW_DEFAULT_TIME_ZONE = 'UTC'
 
@@ -119,6 +117,7 @@ WORKFLOW_SCOPE_TYPES = ('personal', 'group', 'public')
 
 _HANDLE_PREFIXES = {
     'agents': 'agent', 'documents': 'doc', 'sources': 'source', 'workflows': 'workflow', 'scopes': 'scope',
+    'proposals': 'proposal',
 }
 _HANDLE_RE = re.compile(r'^[a-z][a-z0-9_-]{0,63}$')
 # Control, zero-width, line/paragraph separator and bidirectional formatting characters.
@@ -211,35 +210,6 @@ def _record_id(value, limit=RECORD_ID_MAX_LENGTH):
 # Gates
 # ---------------------------------------------------------------------------
 
-def workflow_proposals_configured(settings):
-    """Whether an administrator turned on workflow proposals for chat orchestration.
-
-    Only a real boolean ``True`` turns them on, so a stored string such as ``"false"`` leaves them off.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    return bool(settings.get('enable_chat_orchestration')) and settings.get(WORKFLOW_PROPOSALS_SETTING) is True
-
-
-def workflow_runs_configured(settings):
-    """Whether an administrator turned on starting saved workflows from chat orchestration.
-
-    Only a real boolean ``True`` turns it on. It is independent of workflow proposals: either can be
-    on without the other.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    return bool(settings.get('enable_chat_orchestration')) and settings.get(WORKFLOW_RUNS_SETTING) is True
-
-
-def workflow_results_configured(settings):
-    """Whether an administrator lets chat orchestration read stored workflow results.
-
-    Only a real boolean ``True`` for Use Workflow Results In Chat turns it on. It is independent of
-    workflow proposals and runs: any of the three can be on without the others.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    return bool(settings.get('enable_chat_orchestration')) and settings.get(WORKFLOW_RESULTS_SETTING) is True
-
-
 def workflow_planning_configured(settings):
     """Whether any workflow capability is configured, so a turn may need a workflow planning context."""
     return (
@@ -276,136 +246,6 @@ def workflow_run_options(workflow_planning, time_zone):
     if isinstance(time_zone, str) and time_zone:
         options['time_zone'] = time_zone
     return options
-
-
-def workflow_planning_gate(settings, user_roles):
-    """Return None when this user may be offered workflow proposals, else a closed reason."""
-    settings = settings if isinstance(settings, dict) else {}
-    if not workflow_proposals_configured(settings) or not settings.get('allow_user_workflows'):
-        return WORKFLOW_REASON_DISABLED
-    # Imported here because the registry's workflow capability gate imports this module.
-    from functions_orchestration_registry import capability_allowlisted
-    if not capability_allowlisted(settings, WORKFLOW_PROPOSE_CAPABILITY_ID):
-        return WORKFLOW_REASON_DISABLED
-    # Settings initialize application storage, so they are imported only once a gate is reached.
-    from functions_settings import is_user_workflows_enabled_for_user
-    roles = list(user_roles) if isinstance(user_roles, (list, tuple, set)) else []
-    if not is_user_workflows_enabled_for_user(settings, user_roles=roles):
-        return WORKFLOW_REASON_ROLE_REQUIRED
-    return None
-
-
-def workflow_run_settings_gate(settings):
-    """Return None when the deployment lets a plan start a saved workflow, else a closed reason.
-
-    Settings and the capability allowlist only. The caller's WorkflowUser role is checked by
-    ``workflow_run_gate``; linking a run that already started needs only this part.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    if not workflow_runs_configured(settings) or not settings.get('allow_user_workflows'):
-        return WORKFLOW_RUNS_REASON_DISABLED
-    # Imported here because the registry's workflow capability gates import this module.
-    from functions_orchestration_registry import capability_allowlisted
-    if not capability_allowlisted(settings, WORKFLOW_RUN_CAPABILITY_ID):
-        return WORKFLOW_RUNS_REASON_DISABLED
-    return None
-
-
-def workflow_run_gate(settings, user_roles):
-    """Return None when this user may be offered starting a saved workflow, else a closed reason."""
-    reason = workflow_run_settings_gate(settings)
-    if reason:
-        return reason
-    # Settings initialize application storage, so they are imported only once a gate is reached.
-    from functions_settings import is_user_workflows_enabled_for_user
-    roles = list(user_roles) if isinstance(user_roles, (list, tuple, set)) else []
-    if not is_user_workflows_enabled_for_user(settings, user_roles=roles):
-        return WORKFLOW_REASON_ROLE_REQUIRED
-    return None
-
-
-def workflow_results_settings_gate(settings):
-    """Return None when the deployment lets a plan read stored workflow results, else a closed reason.
-
-    Settings and the capability allowlist only; ``workflow_results_gate`` adds the caller's roles.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    if not workflow_results_configured(settings) or not settings.get('allow_user_workflows'):
-        return WORKFLOW_RESULTS_REASON_DISABLED
-    # Imported here because the registry's workflow capability gates import this module.
-    from functions_orchestration_registry import capability_allowlisted
-    if not capability_allowlisted(settings, WORKFLOW_RESULTS_CAPABILITY_ID):
-        return WORKFLOW_RESULTS_REASON_DISABLED
-    return None
-
-
-def workflow_results_gate(settings, user_roles):
-    """Return None when this user may be offered reading their workflow results, else a closed reason.
-
-    The role check is the one that decides whether chat answers from a finished run's result at all,
-    so a plan never reads a result the user could not ask about in chat.
-    """
-    reason = workflow_results_settings_gate(settings)
-    if reason:
-        return reason
-    # Settings initialize application storage, so they are imported only once a gate is reached.
-    from functions_settings import is_chat_workflow_results_enabled_for_user
-    roles = list(user_roles) if isinstance(user_roles, (list, tuple, set)) else []
-    if not is_chat_workflow_results_enabled_for_user(settings, user_roles=roles):
-        return WORKFLOW_REASON_ROLE_REQUIRED
-    return None
-
-
-def workflow_handoff_configured(settings):
-    """Whether an administrator turned on handing large work off to a one-time workflow.
-
-    A hand-off creates a workflow, starts its one run and posts that run's result back into the
-    chat, so proposals, runs and results must be on as well. Only real booleans ``True`` count.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    return (
-        settings.get(WORKFLOW_HANDOFF_SETTING) is True and workflow_proposals_configured(settings)
-        and workflow_runs_configured(settings) and workflow_results_configured(settings)
-    )
-
-
-def workflow_handoff_settings_gate(settings):
-    """Return None when the deployment lets a plan hand work off to a one-time workflow, else a closed reason.
-
-    Settings and the capability allowlist only; ``workflow_handoff_gate`` adds the caller's roles.
-    With results in chat off, the run's summary could never be posted back, so that has its own
-    reason.
-    """
-    settings = settings if isinstance(settings, dict) else {}
-    if (
-        settings.get(WORKFLOW_HANDOFF_SETTING) is not True or not workflow_proposals_configured(settings)
-        or not workflow_runs_configured(settings) or not settings.get('allow_user_workflows')
-    ):
-        return WORKFLOW_HANDOFF_REASON_DISABLED
-    if not workflow_results_configured(settings):
-        return WORKFLOW_RESULTS_REASON_DISABLED
-    # Imported here because the registry's workflow capability gates import this module.
-    from functions_orchestration_registry import capability_allowlisted
-    if not capability_allowlisted(settings, WORKFLOW_HANDOFF_CAPABILITY_ID):
-        return WORKFLOW_HANDOFF_REASON_DISABLED
-    return None
-
-
-def workflow_handoff_gate(settings, user_roles):
-    """Return None when this user may be offered a hand-off, else a closed reason.
-
-    The role check is the one that decides whether chat answers from a finished run's result, so
-    a hand-off is never offered to a user whose run's summary could not be posted back.
-    """
-    reason = workflow_handoff_settings_gate(settings)
-    if reason:
-        return reason
-    # Settings initialize application storage, so they are imported only once a gate is reached.
-    from functions_settings import is_chat_workflow_results_enabled_for_user
-    roles = list(user_roles) if isinstance(user_roles, (list, tuple, set)) else []
-    if not is_chat_workflow_results_enabled_for_user(settings, user_roles=roles):
-        return WORKFLOW_REASON_ROLE_REQUIRED
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -477,18 +317,59 @@ def _read_sources(user_id, settings, user_info):
     return sources
 
 
+# What the workflows catalog reads of each saved workflow (from 1.0.156): the name a catalog row
+# holds it under, and the Cosmos expression that selects it. The catalog query is written from
+# these, and ``_workflow_catalog_row`` keeps only these names, so the catalog is built from
+# exactly what the query selects, whoever supplies the rows. Before, the documents a workflow
+# reads were taken from ``reference_inputs`` and ``tasks``, which the query did not select: every
+# handle record held no document ids, and the check that an answer naming a saved workflow reads
+# its selected sources never found any (run 21, FAA-10). The two arrays are selected narrowly, as
+# the ids of the reference inputs and the tasks' document actions, because up to
+# WORKFLOW_SCAN_LIMIT workflows are read and a task's instructions can be long.
+WORKFLOW_CATALOG_COLUMNS = (
+    ('id', 'c.id'),
+    ('name', 'c.name'),
+    ('description', 'c.description'),
+    ('trigger_type', 'c.trigger_type'),
+    ('schedule', 'c.schedule'),
+    ('is_enabled', 'c.is_enabled'),
+    ('durable_execution', 'c.durable_execution'),
+    ('deleting', 'c.deleting'),
+    ('updated_at', 'c.updated_at'),
+    ('created_at', 'c.created_at'),
+    ('file_sync', 'c.file_sync'),
+    ('one_time', 'c.origin.one_time AS one_time'),
+    # The conversation a proposal saved the workflow from (run 26), so the planner knows which
+    # workflow "run it now" means. Server-side: the catalog shows only a flag, never the id.
+    ('origin_conversation_id', 'c.origin.conversation_id AS origin_conversation_id'),
+    (
+        'reference_document_ids',
+        'ARRAY(SELECT VALUE r.document_id FROM r IN c.reference_inputs) AS reference_document_ids',
+    ),
+    (
+        'task_document_actions',
+        'ARRAY(SELECT VALUE t.document_action FROM t IN c.tasks) AS task_document_actions',
+    ),
+)
+WORKFLOW_CATALOG_QUERY = (
+    f'SELECT TOP {WORKFLOW_SCAN_LIMIT} '
+    + ', '.join(expression for _, expression in WORKFLOW_CATALOG_COLUMNS)
+    + ' FROM c WHERE c.user_id = @user_id'
+)
+
+
 def _read_workflows(user_id):
     from config import cosmos_personal_workflows_container
     return list(cosmos_personal_workflows_container.query_items(
-        query=(
-            f'SELECT TOP {WORKFLOW_SCAN_LIMIT} c.id, c.name, c.description, c.trigger_type, c.schedule, '
-            'c.is_enabled, c.durable_execution, c.deleting, c.updated_at, c.created_at, c.file_sync, '
-            'c.origin.one_time AS one_time '
-            'FROM c WHERE c.user_id = @user_id'
-        ),
+        query=WORKFLOW_CATALOG_QUERY,
         parameters=[{'name': '@user_id', 'value': user_id}],
         partition_key=user_id,
     ))
+
+
+def _workflow_catalog_row(workflow):
+    """One saved workflow as the catalog query selects it: the catalog columns and nothing else."""
+    return {name: workflow[name] for name, _ in WORKFLOW_CATALOG_COLUMNS if name in workflow}
 
 
 def _read_wait_workflows(user_id, workflow_ids):
@@ -571,6 +452,19 @@ _DEFAULT_READERS = {
     'default_model': _default_model_valid,
     'scope': _read_scope,
 }
+
+
+# The most user links kept for a proposal's linked-page check, the most a chat turn reads.
+WORKFLOW_USER_URLS_MAX = 10
+# How a link is found in text: the pattern a chat message's links are found with
+# (functions_orchestration_context._extract_urls), so a task's links compare with the user's.
+_LINK_PATTERN = re.compile(r'https?://[^\s<>\'"]+')
+
+
+def request_urls(text):
+    """The links in ``text``, in order and once each, found as a chat message's are."""
+    found = _LINK_PATTERN.findall(text) if isinstance(text, str) else []
+    return list(dict.fromkeys(found))
 
 
 def _readers(overrides):
@@ -704,13 +598,26 @@ def _agent_profile(agent, runtime_pool, governed_keys):
     }
 
 
-def _model_capabilities(user_id, readers):
-    """What a task that runs on the default model can use: the organization's Microsoft 365.
+def _model_capabilities(user_id, readers, settings=None, url_access_allowed=False):
+    """What a task that runs on the default model can use: the organization's Microsoft 365 and the web.
 
     Each source an administrator turned on in Enterprise Connections serves a model task
-    through the global action behind its switch, when this user may use that action. Returns
-    None when there is none, so the planning context is then exactly what it was before.
+    through the global action behind its switch, when this user may use that action. From
+    1.0.320 the web kinds this user's workflow task may use come after them
+    (``workflow_task_web_kinds``); a task that names one runs through the chat runtime with that
+    capability required. Returns None when there is none, so the planning context is then
+    exactly what it was before.
     """
+    web_kinds = workflow_task_web_kinds(settings, url_access_allowed=url_access_allowed)
+    m365 = _m365_model_capabilities(user_id, readers)
+    if not web_kinds:
+        return m365
+    m365 = m365 or {'action_kinds': [], 'm365_sources': [], 'can_send': False, 'needs_run_as': False}
+    return {**m365, 'action_kinds': _ordered_kinds({*m365['action_kinds'], *web_kinds})}
+
+
+def _m365_model_capabilities(user_id, readers):
+    """The organization's Microsoft 365 a task on the default model reads, or None."""
     policy = get_m365_source_policy()
     kinds, can_send = set(), False
     for action in readers['organization_m365'](user_id, policy) or ():
@@ -904,6 +811,10 @@ def _document_entries(user_id, documents, taken):
         entries.append({
             'entry': {'handle': workflow_handle('documents', key, name, taken), 'name': name},
             'record': {'document_id': document_id, 'scope_type': scope_type, 'scope_id': scope_id},
+            # What the hand-off admission counts against chat's own limits (from 1.0.208): the
+            # server's own rule for a table it can calculate over. Kept beside the record, which
+            # the draft service accepts with its own fields only.
+            'source_kind': 'tabular' if tabular_merge_format_for_file_name(document.get('name')) else 'narrative',
         })
         if len(entries) >= CATALOG_MAX_DOCUMENTS:
             break
@@ -938,18 +849,18 @@ WORKFLOW_RECORD_MAX_DOCUMENTS = 100
 
 
 def _workflow_document_ids(workflow):
-    """The ids of the documents a saved workflow reads, as it is saved (from 1.0.133).
+    """The ids of the documents a saved workflow reads, from its catalog row (from 1.0.133).
 
-    Its shared reference inputs and each task's document action name them. Kept only in the
-    server-side handle record, never in the planner-facing catalog: the plan check reads them to
-    find which of the turn's selected sources a workflow the answer names uses (run 20, FAA-10).
+    Its shared reference inputs and each task's document action name them, and the catalog query
+    selects exactly those (``reference_document_ids`` and ``task_document_actions``, from
+    1.0.156). Kept only in the server-side handle record, never in the planner-facing catalog:
+    the plan check reads them to find which of the turn's selected sources a workflow the answer
+    names uses (run 20, FAA-10).
     """
-    document_ids = []
-    for reference in workflow.get('reference_inputs') or ():
-        if isinstance(reference, dict):
-            document_ids.append(reference.get('document_id'))
-    for task in workflow.get('tasks') or ():
-        action = task.get('document_action') if isinstance(task, dict) else None
+    references = workflow.get('reference_document_ids')
+    document_ids = list(references) if isinstance(references, list) else []
+    actions = workflow.get('task_document_actions')
+    for action in actions if isinstance(actions, list) else ():
         if not isinstance(action, dict):
             continue
         document_ids.extend(action.get('document_ids') if isinstance(action.get('document_ids'), list) else ())
@@ -988,9 +899,15 @@ def _named_by(request_text):
     return named
 
 
-def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None):
+def _saved_here(workflow, conversation_id):
+    """Whether a proposal in this conversation saved the workflow (run 26)."""
+    origin = workflow.get('origin_conversation_id')
+    return isinstance(conversation_id, str) and bool(conversation_id) and origin == conversation_id
+
+
+def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None, conversation_id=None):
     workflows = [
-        workflow for workflow in readers['workflows'](user_id) or ()
+        _workflow_catalog_row(workflow) for workflow in readers['workflows'](user_id) or ()
         if isinstance(workflow, dict) and _record_id(workflow.get('id')) and workflow.get('deleting') is not True
     ]
     workflows.sort(
@@ -998,9 +915,13 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
     )
     if rank_for_runs:
         # Only the first CATALOG_MAX_WORKFLOWS can be started, so a workflow the request names comes
-        # first, then durable ones; the sort is stable, so each group stays newest first.
+        # first, then one saved from this conversation (run 26), then durable ones; the sort is
+        # stable, so each group stays newest first.
         named = _named_by(request_text)
-        workflows.sort(key=lambda workflow: (not named(workflow), workflow.get('durable_execution') is not True))
+        workflows.sort(key=lambda workflow: (
+            not named(workflow), not _saved_here(workflow, conversation_id),
+            workflow.get('durable_execution') is not True,
+        ))
     entries = []
     for workflow in workflows[:CATALOG_MAX_WORKFLOWS]:
         workflow_id = _record_id(workflow.get('id'))
@@ -1018,6 +939,10 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
         # workflow, so the catalog of a user with no hand-offs is unchanged.
         if workflow.get('one_time') is True:
             entry['one_time'] = True
+        # A workflow a proposal in this conversation saved. Absent for every other workflow, so a
+        # catalog with none is unchanged (run 26).
+        if _saved_here(workflow, conversation_id):
+            entry['saved_in_this_conversation'] = True
         entries.append({
             'entry': entry,
             'record': {'id': workflow_id, 'document_ids': _workflow_document_ids(workflow)},
@@ -1030,6 +955,11 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
             },
         })
     return entries
+
+
+def _reading_documents(entries):
+    """How many catalog workflows' handle records name documents, for the context log (a count only)."""
+    return sum(1 for item in entries if item['record']['document_ids'])
 
 
 def _catalog_size(catalog):
@@ -1057,7 +987,8 @@ def _log_context(message, level, **fields):
 
 
 def build_workflow_planning_context(settings, *, user_id, user_info, conversation, time_zone=None, now=None,
-                                    documents=(), readers=None, request_text=None, scope_seeds=None):
+                                    documents=(), readers=None, request_text=None, scope_seeds=None,
+                                    user_urls=None, url_access_allowed=False):
     """Build the server-only context the planner needs to propose or start a workflow this turn.
 
     Returns ``{'conversation_private', 'quota_reached'}`` and nothing else when neither workflow
@@ -1100,6 +1031,12 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     may run as, plus its limits. It does not depend on the proposal cap or catalogs, and a failed
     read leaves it off. With hand-offs off, the context is exactly what it was before them.
 
+    ``user_urls`` are the links the user gave this turn (``conversation_user_urls``). When proposals
+    are ready they are kept server-only as ``user_urls``: a proposed task that reads linked pages
+    may name only these. ``url_access_allowed`` is the caller's URL Access decision for this user
+    (``is_url_access_enabled_for_user`` with the request's roles); without it a proposed task may
+    not read linked pages.
+
     ``readers`` replaces the storage reads, for tests.
     """
     settings = settings if isinstance(settings, dict) else {}
@@ -1115,7 +1052,12 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     context = _planning_context(
         settings, user_id=user_id, user_info=user_info, conversation=conversation, time_zone=time_zone,
         now=now, documents=documents, readers=readers, request_text=request_text,
+        url_access_allowed=url_access_allowed,
     )
+    if workflow_planning_ready(context) and user_urls:
+        # Server-only (from 1.0.320): the links the user gave this turn. A proposed task that
+        # reads linked pages may name only these; the planner never sees this list.
+        context['user_urls'] = [url for url in user_urls if isinstance(url, str) and url][:WORKFLOW_USER_URLS_MAX]
     context = _with_run_wait(context, settings=settings, user_id=user_id, readers=readers)
     if not handoff or context.get('conversation_private') is not True:
         return context
@@ -1127,7 +1069,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
 
 
 def _planning_context(settings, *, user_id, user_info, conversation, time_zone, now, documents, readers,
-                      request_text):
+                      request_text, url_access_allowed=False):
     """The proposal, run and results planning context: exactly what it was before hand-offs existed."""
     private = conversation_is_private(conversation, user_id)
     context = {'conversation_private': private, 'quota_reached': None}
@@ -1141,10 +1083,13 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
 
     # Starting a workflow and reading its results both name a workflow the user already has.
     names_workflows = runs or results
+    conversation_id = conversation.get('id') if isinstance(conversation, dict) else None
     if proposals:
         context = _proposal_planning_context(
             settings, context, user_id=user_id, user_info=user_info, time_zone=time_zone, now=now,
             documents=documents, readers=readers, rank_for_runs=names_workflows, request_text=request_text,
+            conversation_id=conversation_id,
+            url_access_allowed=url_access_allowed,
         )
         if not names_workflows:
             return context
@@ -1152,7 +1097,7 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
             return _with_workflow_markers(context, runs=runs, results=results, time_zone=time_zone, now=now)
     return _with_run_catalog(
         context, user_id=user_id, readers=readers, request_text=request_text,
-        runs=runs, results=results, time_zone=time_zone, now=now,
+        runs=runs, results=results, time_zone=time_zone, now=now, conversation_id=conversation_id,
     )
 
 
@@ -1224,7 +1169,7 @@ def _with_workflow_markers(context, *, runs, results, time_zone=None, now=None):
 
 
 def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, results=False, time_zone=None,
-                      now=None):
+                      now=None, conversation_id=None):
     """Add the saved workflows a plan may start or read to a context that has no ready proposal catalog.
 
     Proposals may be off, unavailable to this user, at the per-user cap or unreadable; starting an
@@ -1234,7 +1179,10 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
     """
     started = time.monotonic()
     try:
-        entries = _workflow_entries(user_id, readers, set(), rank_for_runs=True, request_text=request_text)
+        entries = _workflow_entries(
+            user_id, readers, set(), rank_for_runs=True, request_text=request_text,
+            conversation_id=conversation_id,
+        )
     except Exception as exc:
         _log_context(
             'The workflows could not be read; starting a workflow is unavailable for this turn.',
@@ -1245,7 +1193,8 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
     workflows = _bounded_catalog({'workflows': entries, 'documents': [], 'sources': [], 'agents': []})['workflows']
     _log_context(
         'Workflow run planning context built.', logging.INFO,
-        workflow_count=len(workflows), duration_ms=int((time.monotonic() - started) * 1000),
+        workflow_count=len(workflows), workflows_reading_documents=_reading_documents(entries),
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
     return _with_workflow_markers({
         **context,
@@ -1255,7 +1204,7 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
 
 
 def _proposal_planning_context(settings, context, *, user_id, user_info, time_zone, now, documents, readers,
-                               rank_for_runs, request_text):
+                               rank_for_runs, request_text, conversation_id=None, url_access_allowed=False):
     """The proposal planning context: exactly what it was before workflow runs existed.
 
     ``rank_for_runs`` orders the workflows catalog for starting a workflow, and is only set when
@@ -1284,7 +1233,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'quota_limit': quota_limit,
         }
         default_model_valid = bool(readers['default_model'](settings))
-        model_capabilities = _model_capabilities(user_id, readers)
+        model_capabilities = _model_capabilities(user_id, readers, settings, url_access_allowed)
         groups = {
             'agents': _agent_entries(user_id, settings, readers, taken, request_text=request_text),
             'sources': _source_entries(
@@ -1293,6 +1242,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'documents': _document_entries(user_id, documents, taken),
             'workflows': _workflow_entries(
                 user_id, readers, taken, rank_for_runs=rank_for_runs, request_text=request_text,
+                conversation_id=conversation_id,
             ),
         }
     except Exception as exc:
@@ -1324,6 +1274,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
         'Workflow planning context built.', logging.INFO,
         agent_count=len(catalog['agents']), source_count=len(catalog['sources']),
         document_count=len(catalog['documents']), workflow_count=len(catalog['workflows']),
+        workflows_reading_documents=_reading_documents(groups['workflows']),
         duration_ms=int((time.monotonic() - started) * 1000),
     )
     return context
@@ -1499,6 +1450,7 @@ def _with_handoff_marker(context, *, settings, user_id, readers, documents, scop
             kind: {item['entry']['handle']: item['record'] for item in items} for kind, items in groups.items()
         },
         'agent_local': {item['entry']['handle']: item['entry']['local'] for item in groups['agents']},
+        'document_kinds': {item['entry']['handle']: item['source_kind'] for item in groups['documents']},
     }
     _log_context(
         'Workflow hand-off planning context built.', logging.INFO,
@@ -1506,48 +1458,6 @@ def _with_handoff_marker(context, *, settings, user_id, readers, documents, scop
         agent_count=len(catalog['agents']), duration_ms=int((time.monotonic() - started) * 1000),
     )
     return {**context, 'workflow_handoff': marker}
-
-
-def workflow_planning_ready(context):
-    """Whether a stored planning context can support a proposal in this turn."""
-    return (
-        isinstance(context, dict)
-        and context.get('conversation_private') is True
-        and context.get('quota_reached') is False
-        and not context.get('context_unavailable')
-        and isinstance(context.get('catalog'), dict)
-        and isinstance(context.get('handles'), dict)
-    )
-
-
-def workflow_planning_unavailable_reason(settings, request_context):
-    """Return None when this request may propose a workflow, else a closed reason. Never raises.
-
-    ``request_context`` is the capability request context: its ``user_roles`` gate personal
-    workflows, and its ``workflow_planning`` is the context stored with the turn. A context that
-    is missing or could not be built fails closed, so a proposal is never offered on a guess.
-    """
-    try:
-        request_context = request_context if isinstance(request_context, dict) else {}
-        reason = workflow_planning_gate(settings, request_context.get('user_roles'))
-        if reason is not None:
-            return reason
-        planning = request_context.get('workflow_planning')
-        if not isinstance(planning, dict):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        if planning.get('conversation_private') is not True:
-            return WORKFLOW_REASON_SHARED_CONVERSATION
-        if planning.get('quota_reached') is True:
-            return WORKFLOW_REASON_QUOTA_REACHED
-        if not workflow_planning_ready(planning):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        return None
-    except Exception as exc:
-        _log_context(
-            'Workflow proposal access could not be checked; proposals are unavailable for this request.',
-            logging.WARNING, reason=WORKFLOW_REASON_CONTEXT_UNAVAILABLE, error_type=type(exc).__name__,
-        )
-        return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
 
 
 def workflow_planner_projection(context):
@@ -1562,50 +1472,16 @@ def workflow_planner_projection(context):
     }
     model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
     if model_kinds:
-        # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
+        # The Microsoft 365 a task on the default model can read, from Enterprise Connections, and
+        # the web kinds it may use (from 1.0.320).
         projection['default_model'] = {'action_kinds': list(model_kinds)}
+    # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
+    # none, so a conversation without proposals plans exactly as before.
+    facts = context.get('conversation_proposals')
+    entries = facts.get('entries') if isinstance(facts, dict) else None
+    if isinstance(entries, list) and entries:
+        projection['conversation_proposals'] = entries
     return deepcopy(projection)
-
-
-def workflow_run_ready(context):
-    """Whether a stored planning context can support starting a saved workflow in this turn."""
-    if not isinstance(context, dict) or context.get('conversation_private') is not True:
-        return False
-    marker = context.get('workflow_runs')
-    catalog = context.get('catalog')
-    handles = context.get('handles')
-    return (
-        isinstance(marker, dict) and marker.get('ready') is True
-        and isinstance(catalog, dict) and isinstance(catalog.get('workflows'), list)
-        and isinstance(handles, dict) and isinstance(handles.get('workflows'), dict)
-    )
-
-
-def workflow_run_unavailable_reason(settings, request_context):
-    """Return None when this request may start a saved workflow, else a closed reason. Never raises.
-
-    Like ``workflow_planning_unavailable_reason``, but the per-user cap does not apply: it limits
-    workflows created from chat, not runs of workflows the user already has.
-    """
-    try:
-        request_context = request_context if isinstance(request_context, dict) else {}
-        reason = workflow_run_gate(settings, request_context.get('user_roles'))
-        if reason is not None:
-            return reason
-        planning = request_context.get('workflow_planning')
-        if not isinstance(planning, dict):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        if planning.get('conversation_private') is not True:
-            return WORKFLOW_REASON_SHARED_CONVERSATION
-        if not workflow_run_ready(planning):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        return None
-    except Exception as exc:
-        _log_context(
-            'Workflow run access could not be checked; starting a workflow is unavailable for this request.',
-            logging.WARNING, reason=WORKFLOW_REASON_CONTEXT_UNAVAILABLE, error_type=type(exc).__name__,
-        )
-        return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
 
 
 def workflow_run_projection(context):
@@ -1613,49 +1489,6 @@ def workflow_run_projection(context):
     if not workflow_run_ready(context):
         return None
     return deepcopy({'catalog': {'workflows': context['catalog']['workflows']}})
-
-
-def workflow_results_ready(context):
-    """Whether a stored planning context can support reading a saved workflow's results in this turn."""
-    if not isinstance(context, dict) or context.get('conversation_private') is not True:
-        return False
-    marker = context.get('workflow_results')
-    catalog = context.get('catalog')
-    handles = context.get('handles')
-    return (
-        isinstance(marker, dict) and marker.get('ready') is True
-        and isinstance(catalog, dict) and isinstance(catalog.get('workflows'), list)
-        and isinstance(handles, dict) and isinstance(handles.get('workflows'), dict)
-    )
-
-
-def workflow_results_unavailable_reason(settings, request_context):
-    """Return None when this request may read a saved workflow's results, else a closed reason. Never raises.
-
-    Like ``workflow_run_unavailable_reason``, plus at least one saved workflow to name: a user with
-    none has no result a plan could read.
-    """
-    try:
-        request_context = request_context if isinstance(request_context, dict) else {}
-        reason = workflow_results_gate(settings, request_context.get('user_roles'))
-        if reason is not None:
-            return reason
-        planning = request_context.get('workflow_planning')
-        if not isinstance(planning, dict):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        if planning.get('conversation_private') is not True:
-            return WORKFLOW_REASON_SHARED_CONVERSATION
-        if not workflow_results_ready(planning):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        if not planning['catalog']['workflows']:
-            return WORKFLOW_RESULTS_REASON_NO_WORKFLOWS
-        return None
-    except Exception as exc:
-        _log_context(
-            'Workflow results access could not be checked; reading workflow results is unavailable for this request.',
-            logging.WARNING, reason=WORKFLOW_REASON_CONTEXT_UNAVAILABLE, error_type=type(exc).__name__,
-        )
-        return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
 
 
 def workflow_results_projection(context):
@@ -1671,48 +1504,6 @@ def workflow_results_projection(context):
         'request_local_time': context.get('request_local_time') or '',
         'catalog': {'workflows': context['catalog']['workflows']},
     })
-
-
-def workflow_handoff_ready(context):
-    """Whether a stored planning context can support handing work off to a one-time workflow in this turn.
-
-    The hand-off part is self-contained under ``workflow_handoff``: it does not depend on the
-    proposal catalogs, so a user at the proposal cap can still hand work off.
-    """
-    if not isinstance(context, dict) or context.get('conversation_private') is not True:
-        return False
-    marker = context.get('workflow_handoff')
-    return (
-        isinstance(marker, dict) and marker.get('ready') is True
-        and isinstance(marker.get('catalog'), dict) and isinstance(marker.get('handles'), dict)
-    )
-
-
-def workflow_handoff_unavailable_reason(settings, request_context):
-    """Return None when this request may hand work off to a one-time workflow, else a closed reason. Never raises.
-
-    Like ``workflow_run_unavailable_reason``, with the hand-off gate: proposals, runs and results
-    must all be open to the user as well.
-    """
-    try:
-        request_context = request_context if isinstance(request_context, dict) else {}
-        reason = workflow_handoff_gate(settings, request_context.get('user_roles'))
-        if reason is not None:
-            return reason
-        planning = request_context.get('workflow_planning')
-        if not isinstance(planning, dict):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        if planning.get('conversation_private') is not True:
-            return WORKFLOW_REASON_SHARED_CONVERSATION
-        if not workflow_handoff_ready(planning):
-            return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        return None
-    except Exception as exc:
-        _log_context(
-            'Workflow hand-off access could not be checked; handing work off is unavailable for this request.',
-            logging.WARNING, reason=WORKFLOW_REASON_CONTEXT_UNAVAILABLE, error_type=type(exc).__name__,
-        )
-        return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
 
 
 def workflow_handoff_projection(context):
@@ -1760,8 +1551,7 @@ def existing_workflow_reports(workflow_planning, handles, *, user_id, readers=No
     Before 1.0.97 an answer that relied on a saved workflow was given nothing of it, so it could
     neither state nor cite the workflow (run 19, FAA-10).
     """
-    # The catalog lookup lives with the plan checks, which name the same workflows.
-    from functions_orchestration_schema import workflow_run_catalog_entry
+    from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 
     named = []
     for handle in handles or ():

@@ -82,6 +82,8 @@ def runtime_api():
             "runtime": runtime, "workflow": workflow,
         },
         "log_event": lambda *args, **kwargs: None,
+        # The M365User run check (1.0.294) admits this caller; it is tested in test_m365_user_app_role.py.
+        "_m365_admission_refusal": lambda workflow: None,
     }
     names = {"_workflow_runtime_response", "_queue_workflow_response", "_workflow_definition_response"}
     nodes = [node for node in ast.parse(ROUTES.read_text(encoding="utf-8")).body

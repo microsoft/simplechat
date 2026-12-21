@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test: the public chat document list and its tag counts leave out pending artifacts.
-Version: 0.261.347
+Version: 1.0.304
 Implemented in: 0.261.183
 
 GET /api/public_workspace_documents and GET /api/public_workspace_documents/tags serve the V2 and
@@ -73,13 +73,16 @@ DIRECTORY = {"public-a": True, "public-b": True, "public-hidden": False}
 READ_PATHS = {"index": True, "source": False}
 DOCUMENT_CONSTANTS = {
     "NUMERIC_DOCUMENT_SORT_FIELDS", "TEXT_DOCUMENT_SORT_FIELDS", "ALLOWED_DOCUMENT_SORT_FIELDS",
-    "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN", "ARCHIVED_REVISION_BLOB_PATH_MODE",
+    "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN",
 }
+# The current-version and tag-filter helpers live below functions_documents (import layering part C).
+REVISION_HELPERS = {
+    "_safe_int", "_get_document_family_key", "_document_revision_sort_key", "_choose_current_document",
+    "select_current_documents", "_has_persisted_blob_reference", "_normalize_document_enhanced_citations",
+}
+TAG_FILTER_HELPERS = {"normalize_tag", "sanitize_tags_for_filter"}
 DOCUMENT_HELPERS = {
-    "_safe_int", "_safe_float", "_get_document_family_key", "_document_revision_sort_key",
-    "_choose_current_document", "select_current_documents", "sort_documents",
-    "_has_persisted_blob_reference", "_normalize_document_enhanced_citations",
-    "normalize_tag", "sanitize_tags_for_filter", "normalize_tag_color", "get_safe_tag_color",
+    "_safe_float", "sort_documents", "normalize_tag_color", "get_safe_tag_color",
     "get_default_tag_color", "get_workspace_tag_definitions", "build_workspace_tags_from_counts",
     "validate_tags", "validate_tag_color",
 }
@@ -134,13 +137,15 @@ def _passthrough(function):
 
 def _document_helpers():
     """The real functions_documents helpers the chat routes use, run from their source."""
-    namespace = {"re": re}
+    namespace = {"re": re, "ARCHIVED_REVISION_BLOB_PATH_MODE": "archived_revision"}
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
     constants = [
         node for node in tree.body if isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id in DOCUMENT_CONSTANTS for target in node.targets)
     ]
     exec(compile(ast.Module(body=constants, type_ignores=[]), "functions_documents.py", "exec"), namespace)
+    execute_functions("functions_document_revisions.py", REVISION_HELPERS, namespace)
+    execute_functions("functions_document_tag_filters.py", TAG_FILTER_HELPERS, namespace)
     execute_functions("functions_documents.py", DOCUMENT_HELPERS, namespace)
     return namespace
 

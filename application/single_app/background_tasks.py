@@ -15,7 +15,9 @@ from azure.core import MatchConditions
 from model_catalog_runtime import catalog_scope
 
 from config import cosmos_m365_execution_runs_container, cosmos_settings_container, exceptions
-from content_screening.jobs import check_due_scan_jobs_once
+from content_screening.contracts import screening_active
+from content_screening.document_scans import check_due_scan_jobs_once
+from content_screening.release_cleanup import run_release_cleanup_once
 from functions_appinsights import log_event
 from functions_control_center import execute_control_center_refresh
 from functions_control_center_schedule import (
@@ -70,18 +72,17 @@ from functions_m365_execution import configure_m365_execution, validate_m365_wor
 from functions_m365_file_runtime import configure_m365_file_runtime
 from functions_m365_runtime import (
     configure_m365_pending_delivery_runtime,
-    load_current_workflow,
     resolve_m365_action_config,
     resolve_m365_action_selection,
     resolve_m365_workflow_binding,
     validate_m365_approval_decision,
     validate_m365_workflow_execution,
 )
+from functions_m365_workflow_access import load_current_workflow
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
-from functions_workflow_runtime import (
-    check_durable_workflows_once, queue_durable_workflow_run, resume_m365_durable_workflow_run,
-)
+from functions_workflow_runtime import queue_durable_workflow_run
+from functions_workflow_runtime_worker import check_durable_workflows_once, resume_m365_durable_workflow_run
 
 
 def _get_lock_holder_id():
@@ -701,8 +702,8 @@ def check_due_workflows_once():
                 results.append({'scope': 'personal', 'workflow_id': workflow_id, 'success': bool(result.get('success'))})
             except Exception as exc:
                 log_event(
-                    f"[WORKFLOW_SCHEDULER] Error executing workflow {workflow_id}: {exc}",
-                    extra={
+                    "[WORKFLOW_SCHEDULER] Error executing workflow",
+                    extra={"error": str(exc),
                         'workflow_id': workflow_id,
                         'user_id': user_id,
                     },
@@ -799,8 +800,8 @@ def check_due_workflows_once():
                 results.append({'scope': 'group', 'group_id': group_id, 'workflow_id': workflow_id, 'success': bool(result.get('success'))})
             except Exception as exc:
                 log_event(
-                    f"[WORKFLOW_SCHEDULER] Error executing group workflow {workflow_id}: {exc}",
-                    extra={
+                    "[WORKFLOW_SCHEDULER] Error executing group workflow",
+                    extra={"error": str(exc),
                         'workflow_id': workflow_id,
                         'group_id': group_id,
                     },
@@ -1023,8 +1024,35 @@ def run_document_search_metadata_sync_loop():
         time.sleep(60)
 
 
+def run_content_screening_release_cleanup_loop(app=None, *, sleep=time.sleep):
+    """Run the one-time release cleanup until the settings record it, then stop.
+
+    Content Screening is withheld from 1.0. After the cleanup no screening job,
+    container or storage is read again by this process.
+    """
+    while True:
+        try:
+            with catalog_scope(), app.app_context() if app is not None else nullcontext():
+                result = run_release_cleanup_once(
+                    acquire_lock=acquire_distributed_task_lock,
+                    release_lock=release_distributed_task_lock,
+                )
+            if result.get('status') in {'complete', 'not_due'}:
+                return result
+        except Exception as exc:
+            log_event(
+                '[CONTENT_SCREENING_RELEASE] The release cleanup could not complete; it will retry.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+            )
+        sleep(300)
+
+
 def run_content_screening_scheduler_loop(app=None):
     """Recover completion work even when enrollment of new scans is disabled."""
+    if not screening_active():
+        # Withheld: no scan job is ever read; only the one-time release cleanup runs.
+        return run_content_screening_release_cleanup_loop(app=app)
     while True:
         lock_document = None
         try:

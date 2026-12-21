@@ -8,6 +8,16 @@ from config import cosmos_file_processing_container
 from functions_appinsights import log_event
 import functions_settings
 
+# Names other modules take through `from functions_logging import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "FileProcessingLogDeletionError",
+    "add_file_task_to_file_processing_log",
+    "delete_file_processing_logs",
+]
+
 
 FILE_PROCESSING_LOG_AGE_UNITS = {
     'days': 1,

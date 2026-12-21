@@ -1,7 +1,7 @@
 # functions_orchestration_recovery.py
 """Execution leases and explicitly requested, checkpoint-only retry attempts.
 
-Version: 0.261.380
+Version: 1.0.269
 Retry publication is one transactional parent CAS + child create. It never
 replans, invokes an adapter, or changes plan-revision lineage.
 Terminal publication preserves an administrator's reply retraction; its probe
@@ -13,8 +13,10 @@ A retry runs again a step that finished without the chart or diagram the plan as
 and asks for confirmation when that step can have external effects (0.261.293).
 A wait left unfinished by an attempt that failed or was stopped no longer blocks a retry;
 the retry runs the waiting step again (0.261.303).
-An action step that stopped for Microsoft 365 sign-in, approval or policy is retried without
-that confirmation: a plan step only reads Microsoft 365 data (0.261.304).
+An action step that gathers and stopped for Microsoft 365 sign-in, approval or policy is retried
+without that confirmation: a gather step only reads Microsoft 365 data (0.261.304). One that was
+asked to perform an operation may have sent or changed something before it stopped, so its retry
+asks first, and so does one with neither intent saved (1.0.269).
 A retry that could only resend requests a service declined is not offered.
 A run from the removed legacy contract is never retried, resumed or continued; only
 conversation deletion still reads it, to remove its saved data.
@@ -29,10 +31,11 @@ import json
 import logging
 import re
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from azure.core import MatchConditions
 from azure.core.exceptions import HttpResponseError, ResourceNotFoundError, ServiceRequestError, ServiceResponseError
@@ -42,6 +45,7 @@ from cosmos_document_utils import normalize_cosmos_document
 from content_screening.contracts import ScreeningError
 import functions_orchestration_runs as run_store
 from functions_appinsights import log_event, workflow_log_context
+from functions_orchestration_confirmation import CONFIRMATION_SECONDS, read_now
 from functions_orchestration_approval import (
     automatic_continuation_approval, inherited_approval, retry_approval,
 )
@@ -51,21 +55,28 @@ from functions_orchestration_checkpoints import (
     effective_plan, fingerprint, orchestration_answer_message_id, publication_documents_match,
     restore_context, step_input_fingerprint,
 )
+from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
 from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_held
 from functions_orchestration_plan_successor import (
     PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
     wider_scope,
 )
+from functions_orchestration_usage import inherited_answer_context_fills
 from functions_orchestration_output_store import OutputError, build_output_cleanup_intent
 from functions_orchestration_registry import (
-    CAPABILITY_ACTION_INVOKE, CAPABILITY_WORKFLOW_RESULTS, admitted_export_pairs,
-    answer_without_when_unavailable_capability_ids, external_effect_capability_ids, get_capability,
+    CAPABILITY_ACTION_INVOKE,
+    admitted_export_pairs,
+    answer_without_when_unavailable_capability_ids,
+    external_effect_capability_ids,
+    get_capability,
 )
+from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RESULTS
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
-    failure_is_transient, failure_repeats_on_retry, generated_plan_admission_stamp, is_legacy_plan,
+    completed_workflow_run, failure_is_transient, failure_repeats_on_retry, generated_plan_admission_stamp,
+    is_legacy_plan,
     safe_failure, step_input_specs, summarize_plan, unavailable_gather_answer_plan,
 )
 from functions_orchestration_result_contracts import (
@@ -75,12 +86,12 @@ from functions_orchestration_result_runtime import (
     encode_step_result, raise_source_service_failure, require_result_service, reuse_alias, validate_task_diagnostics,
 )
 from functions_orchestration_results import OrchestrationResults, ResultUnavailableError
+from functions_orchestration_leases import LEASE_SECONDS, _now, lease_fields
 from functions_workflow_result_store import (
     AnalysisWorkUnitConflictError, WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError,
 )
 
 
-LEASE_SECONDS = 45
 HEARTBEAT_SECONDS = 10
 # Capabilities whose steps may act outside the plan, so a retry after one is uncertain asks the
 # user to confirm. The registry owns the list.
@@ -149,13 +160,19 @@ def _stopped_without_effects(step):
     """Whether a failed step is known to have changed nothing outside the plan.
 
     An action step that stopped for Microsoft 365 sign-in, approval or policy ran only its
-    one Microsoft 365 action, and a plan step can only read Microsoft 365 data:
+    one Microsoft 365 action. In a step that gathers, that action can only read:
     ``functions_m365_runtime.step_m365_context`` removes the send, invite and read-state
-    functions. Retrying it repeats no change, so it needs no confirmation.
+    functions. Retrying it repeats no change, so it needs no confirmation. A step that performs
+    an operation keeps those functions, so it may have acted before it stopped (from 1.0.269).
+
+    The intent is read from the step as the executor saved it. A step that saved neither intent
+    is not known to have only read.
     """
     failure = step.get('failure')
+    arguments = step.get('arguments')
     return (
         step.get('capability_id') == CAPABILITY_ACTION_INVOKE
+        and isinstance(arguments, dict) and arguments.get('execution_intent') == 'gather'
         and isinstance(failure, dict) and failure.get('code') in M365_STEP_FAILURE_CODES
     )
 
@@ -303,21 +320,10 @@ class RecoveryError(RuntimeError):
         super().__init__(self.message)
 
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
 def _valid_id(value):
     return isinstance(value, str) and 0 < len(value) <= 200 and value == value.strip() and not any(
         ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF or char in '/\\?#' for char in value
     )
-
-
-def lease_fields():
-    return {
-        'token': uuid.uuid4().hex, 'expires_at': (_now() + timedelta(seconds=LEASE_SECONDS)).isoformat(),
-        'heartbeat_at': _now().isoformat(),
-    }
 
 
 def _live(record):
@@ -376,12 +382,13 @@ def _replace(record, updates):
     return normalize_cosmos_document(saved)
 
 
-def checkpoint_store(record, authorize, *, token=None, claim_id=None):
+def checkpoint_store(record, authorize, *, token=None, claim_id=None, authorize_write=None):
     return CheckpointStore(
         run_store.cosmos_orchestration_run_steps_container,
         run_id=record['id'], user_id=record['user_id'], conversation_id=record['conversation_id'],
         turn_id=record.get('turn_id') or record['plan'].get('turn_id'), authorize=authorize,
         token=token, claim_id=claim_id, prior_run_id=record.get('retry_of_run_id'),
+        authorize_write=authorize_write,
     )
 
 
@@ -453,7 +460,41 @@ def _execution_steps(record):
     return [steps[step_id] for step_id in planned if step_id in steps]
 
 
+def _held_parent(record):
+    """The id of the attempt whose held answer ``record`` delivers, or None (from 1.0.223)."""
+    held = record.get('hold_delivery') if isinstance(record, dict) else None
+    held_id = held.get('held_run_id') if isinstance(held, dict) else None
+    return held_id if _valid_id(held_id) else None
+
+
+def _validate_held_parent(record, parent):
+    """The attempt that held a turn's answer, as the parent of the attempt that delivers it.
+
+    Not the attempt it follows, which ended after the hold without an answer: the one whose plan
+    it runs, whose saved steps it inherits, and whose saved check it delivers (from 1.0.223).
+    That the holder is an earlier attempt of the same line was proved when the attempt was
+    prepared (``_held_lineage``); here every fact the two records hold is compared again.
+    """
+    if (
+        _held_parent(record) != parent.get('id') or not answer_held(parent)
+        or not parent.get('latest_attempt_run_id') or record.get('turn_id') != parent.get('turn_id')
+        or effective_plan(record['plan']) != effective_plan(parent['plan'])
+        or record.get('execution_binding') != parent.get('execution_binding')
+        or record.get('attempt_root_run_id') != (parent.get('attempt_root_run_id') or parent['id'])
+        or int(record.get('attempt_index') or 1) <= int(parent.get('attempt_index') or 1)
+        or any(record.get(key) != parent.get(key) for key in (
+            'user_message_id', 'user_message', 'resolved_message', 'request_resolution',
+        ))
+    ):
+        raise CheckpointError(
+            'recovery_changed', rule='held_answer_parent_mismatch', stage='hold_delivery_binding',
+        )
+    return parent['plan']
+
+
 def _validate_inherited_parent(record, parent, *, available_information=False):
+    if not available_information and _held_parent(record) is not None:
+        return _validate_held_parent(record, parent)
     expected_plan = _available_information_continuation_plan(parent) if available_information else parent['plan']
     binding = record.get('continuation_source_binding') if available_information else record.get('execution_binding')
     if (
@@ -535,7 +576,9 @@ def _receipt_checkpoint(record, step_id, authorize, result_service):
 
 
 def _checkpoint_parent(record, reference, authorize):
-    if reference.get('source_run_id') != record.get('retry_of_run_id'):
+    # An attempt inherits from the attempt it follows, or, delivering a held answer, from the
+    # attempt that held it (from 1.0.223).
+    if reference.get('source_run_id') != (_held_parent(record) or record.get('retry_of_run_id')):
         raise CheckpointError('checkpoint_invalid')
     try:
         return _owned(reference['source_run_id'], record['user_id'], record['conversation_id'], authorize)
@@ -728,17 +771,20 @@ def revised_plan_needs_approval(record):
     return wider_scope(revision.get('wider')) or None
 
 
-def accepted_plan_revision(plan, *, wider=None):
+def accepted_plan_revision(plan, *, wider=None, gap=None):
     """What is saved on a failed attempt when the planner's revision of its plan is accepted.
 
     ``wider`` is what the plan adds to the approved one. A plan that adds anything is
-    saved for the person's approval.
+    saved for the person's approval. ``gap`` is the round of the gap loop the plan runs, when
+    it was written for the gaps a held answer stated (``functions_gap_loop.gap_round_facts``;
+    from 1.0.145): the attempt that runs the plan carries it as ``gap_round``.
     """
     added = wider_scope(wider)
     return {
         'status': PLAN_REVISION_ACCEPTED, 'written_by': WRITTEN_BY_PLANNER, 'plan': deepcopy(plan),
         'plan_digest': fingerprint(effective_plan(plan)), 'at': _now().isoformat(),
         **({'wider': added} if added else {}),
+        **({'gap': deepcopy(gap)} if isinstance(gap, dict) else {}),
     }
 
 
@@ -789,7 +835,10 @@ def _unavailable_gather_continuation_plan(record):
     """``unavailable_gather_answer_plan`` for a failed attempt whose gathering stayed unavailable.
 
     The steps left out are the failed steps of a capability an answer may be written without
-    (``answer_without_when_unavailable``), each failed on a provider condition that passes.
+    (``answer_without_when_unavailable``), each failed on a provider condition that passes. Where
+    the attempt started a saved workflow, a search the provider refused to run counts too (from
+    1.0.328): the workflow does the work, and its answer says what became of the run. In any
+    other plan a refused search is left to the planner, who may ask another way.
     Never for an attempt that is itself such a continuation, so one cannot follow another.
     """
     if record.get('status') != 'failed' or record.get('available_information_continuation') is True:
@@ -799,10 +848,14 @@ def _unavailable_gather_continuation_plan(record):
         retained = {step_id for step_id, step in saved.items() if step.get('status') in _retained_statuses(record)}
         retained -= _reuse_invalidated_by_rerun(record, retained)
         allowed = answer_without_when_unavailable_capability_ids()
+        refused = completed_workflow_run(record['plan'], retained)
         unavailable = {
             step_id for step_id, step in saved.items()
             if step.get('status') == 'failed' and step.get('capability_id') in allowed
-            and failure_is_transient(step.get('failure'))
+            and (
+                failure_is_transient(step.get('failure'))
+                or refused and (step.get('failure') or {}).get('code') == 'provider_request_refused'
+            )
         }
         return unavailable_gather_answer_plan(record['plan'], retained=retained, unavailable=unavailable)
     except (CheckpointError, PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
@@ -1085,6 +1138,10 @@ def public_execution_fields(record):
     deliverable_states = _public_deliverable_states(record.get('deliverable_states'))
     if deliverable_states:
         fields['deliverable_states'] = deliverable_states
+    # The finished steps a reply with no answer lists, each opened on demand (from 1.0.255).
+    completed_results = public_completed_results(record.get('completed_results'))
+    if completed_results:
+        fields['completed_results'] = completed_results
     if record.get('outcome') in ('completed', 'partial', 'failed', 'cancelled', 'waiting'):
         fields['outcome'] = record['outcome']
     if record.get('answer_qualified') is True:
@@ -1197,6 +1254,8 @@ class ExecutionLease:
         self.thread = None
         self.lock = threading.RLock()
         self.message_container = message_container
+        # (monotonic time of the read, the run as it was read or as this attempt last wrote it)
+        self._confirmation = None
 
     def publish_message(self, document):
         """Fence and message are in the same container/partition: no stale publish.
@@ -1424,10 +1483,7 @@ class ExecutionLease:
         self.read()
         return matches
 
-    def read(self):
-        if self.failed:
-            raise self.failed
-        record = _owned(self.run_id, self.user_id, self.conversation_id, self.authorize)
+    def _require_owned(self, record):
         if (
             not self.token or (record.get('execution_lease') or {}).get('token') != self.token
             or (record.get('execution_lease') or {}).get('claim_id') != self.claim_id
@@ -1436,6 +1492,64 @@ class ExecutionLease:
             raise CheckpointError('ownership_lost')
         return record
 
+    def read(self):
+        """Read the run and its conversation now, and confirm this attempt still owns them."""
+        return self._read_now()[0]
+
+    def _read_now(self):
+        if self.failed:
+            raise self.failed
+        confirmed_at = time.monotonic()
+        seen = []
+
+        def authorize():
+            conversation = self.authorize() if callable(self.authorize) else False
+            seen.append(conversation)
+            return conversation
+
+        try:
+            record = self._require_owned(_owned(self.run_id, self.user_id, self.conversation_id, authorize))
+        except Exception:
+            with self.lock:
+                self._confirmation = None
+            raise
+        kept = deepcopy(record)
+        with self.lock:
+            self._confirmation = (confirmed_at, kept, seen[-1])
+        return record, kept, seen[-1]
+
+    def _confirmed(self):
+        if self.failed:
+            raise self.failed
+        with self.lock:
+            confirmation = self._confirmation
+        if confirmation is not None and time.monotonic() - confirmation[0] < CONFIRMATION_SECONDS:
+            self._require_owned(confirmation[1])
+            return confirmation[1:]
+        return self._read_now()[1:]
+
+    def confirmed(self):
+        """The run as this attempt last confirmed it, if that was less than
+        ``CONFIRMATION_SECONDS`` ago; otherwise read now (from 1.0.165).
+
+        For the lease's checks that only read: whether the attempt may go on reading its own
+        checkpoints and steps. Each such check read the conversation and the run again,
+        hundreds of times a step. A retained result's checks do not use it: they read now
+        (``lease.read``). A cancellation, a deletion or another owner is still seen within
+        the interval, the lease's expiry is checked against the clock each time, and every
+        write is still fenced by its own conditional write. The record returned is shared:
+        read it, never change it.
+        """
+        return self._confirmed()[0]
+
+    def authorized(self):
+        """The conversation as this attempt last confirmed it with its run (``confirmed``).
+
+        The authorization a proof of retained work gives each checkpoint it reads, in place of
+        a read of the conversation per checkpoint document.
+        """
+        return self._confirmed()[1]
+
     def update(self, updates, *, precondition=None):
         with self.lock:
             for _ in range(8):
@@ -1443,7 +1557,7 @@ class ExecutionLease:
                 if precondition is not None:
                     precondition(record)
                 try:
-                    return _replace(record, updates)
+                    saved = _replace(record, updates)
                 except exceptions.CosmosAccessConditionFailedError:
                     continue
                 except Exception:
@@ -1466,6 +1580,12 @@ class ExecutionLease:
                     if owned and all(saved.get(key) == value for key, value in updates.items()):
                         return saved
                     raise
+                with self.lock:
+                    if self._confirmation is not None:
+                        # The write confirmed the run as saved; the conversation was confirmed
+                        # by the read that preceded it.
+                        self._confirmation = (self._confirmation[0], deepcopy(saved), self._confirmation[2])
+                return saved
             raise CheckpointError('ownership_lost')
 
     def initialize_checkpoint_state(self, updates, *, precondition=None):
@@ -1480,7 +1600,7 @@ class ExecutionLease:
         }})
 
     def cancel_requested(self):
-        return bool(self.read().get('cancellation_requested_at'))
+        return bool(self.confirmed().get('cancellation_requested_at'))
 
     def ensure_publication_guard(self):
         record = self.read()
@@ -1725,6 +1845,10 @@ def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_cont
             'checkpoint_claim_id': lifecycle.get('claim_id'), 'publication_guard': publication_guard,
         },
     }
+    if record.get('scheduler_not_before') is not None:
+        # The run no longer waits, so if this worker is lost the scheduler takes the run when the
+        # lease ends (from 1.0.324). The next pause writes its own moment.
+        updates['scheduler_not_before'] = None
     try:
         claimed = _replace(record, updates)
     except exceptions.CosmosAccessConditionFailedError as exc:
@@ -1825,8 +1949,9 @@ def _validate_payload_sources(payload, context, settings, user_id):
 
 def validate_resume(record, context, settings, authorize, *, source_run_id=None, allow_waiting=False):
     """Reconstruct from persisted data without invoking any capability."""
+    held_id = _held_parent(record)
     source_id = record['id'] if allow_waiting else (
-        source_run_id or record.get('retry_of_run_id') or record['id']
+        source_run_id or held_id or record.get('retry_of_run_id') or record['id']
     )
     source = _owned(source_id, record['user_id'], record['conversation_id'], authorize)
     narrative_continuation = record.get('available_information_continuation') is True
@@ -1843,7 +1968,10 @@ def validate_resume(record, context, settings, authorize, *, source_run_id=None,
     if (
         (source.get('turn_id') or source['plan'].get('turn_id')) != (record.get('turn_id') or record['plan'].get('turn_id'))
         or expected_plan is None or effective_plan(expected_plan) != effective_plan(record['plan'])
-        or (source_id != record['id'] and source.get('latest_attempt_run_id') != record['id'])
+        or (
+            source_id != record['id'] and source_id != held_id
+            and source.get('latest_attempt_run_id') != record['id']
+        )
         or (
             narrative_continuation
             and (
@@ -1856,6 +1984,9 @@ def validate_resume(record, context, settings, authorize, *, source_run_id=None,
             'recovery_changed', rule='saved_plan_or_turn_changed',
             stage='resume_identity',
         )
+    if held_id is not None and source_id == held_id:
+        # It delivers the answer an earlier attempt held: that attempt is its source (1.0.223).
+        _validate_held_parent(record, source)
     if getattr(context, 'export_catalog', None) is not None:
         admitted_pairs = admitted_export_pairs(context.export_catalog)
         for step in record['plan'].get('steps') or []:
@@ -2035,7 +2166,36 @@ def validate_resume(record, context, settings, authorize, *, source_run_id=None,
             for step in record['plan'].get('steps') or []
         ):
             raise CheckpointError('checkpoint_unavailable')
+    context.gap_held_check = _gap_held_check(record, continuation_parent, parent_binding, authorize)
     return payloads
+
+
+def _gap_held_check(record, parent, parent_binding, authorize):
+    """The saved check of the answer a round of the gap loop revises, or None (gap round speed).
+
+    The attempt that runs a round is the planner's revised plan for the attempt that held the
+    answer (``available_information_continuation``), and the round names the answer step whose
+    answer it set out to fill (``gap_round.held``; functions_gap_loop.gap_round_facts). That
+    step's check is read from the held attempt's own store, under the binding the attempt was
+    run with, and only when the step is held there (``ANSWER_STATES_GAP_CODE``). Anything else
+    is no held answer, and the round's answer step writes from its inputs.
+    """
+    gap_round = record.get('gap_round') if isinstance(record.get('gap_round'), dict) else {}
+    held = gap_round.get('held') if isinstance(gap_round.get('held'), dict) else {}
+    step_id = held.get('step_id')
+    if (
+        not isinstance(parent, dict) or record.get('available_information_continuation') is not True
+        or not isinstance(step_id, str) or not step_id
+    ):
+        return None
+    row = next((step for step in _execution_steps(parent) if step.get('step_id') == step_id), None)
+    if (
+        not isinstance(row, dict) or row.get('status') != 'failed'
+        or (row.get('failure') or {}).get('code') != ANSWER_STATES_GAP_CODE
+    ):
+        return None
+    state = checkpoint_store(parent, authorize).load_completeness(step_id, binding=parent_binding)
+    return {'step_id': step_id, 'state': state} if isinstance(state, dict) else None
 
 
 def reconcile_for_reading(record, authorize):
@@ -2150,17 +2310,167 @@ def prepare_retry(
 
     # Fence the steps partition first. If the later parent CAS loses, the old
     # attempt remains safely fenced and the winning successor is authoritative.
-    checkpoint_store(record, authorize).fence(allow_missing=bool(record.get('inherited_checkpoints')))
+    # The checks before these writes read the conversation now, also when ``authorize``
+    # accepts a confirmation for the proof above (from 1.0.165).
+    authorize_now = read_now(authorize)
+    checkpoint_store(record, authorize, authorize_write=authorize_now).fence(
+        allow_missing=bool(record.get('inherited_checkpoints')),
+    )
     fence_publication(record, message_container)
-    current = _owned(run_id, user_id, conversation_id, authorize)
+    current = _owned(run_id, user_id, conversation_id, authorize_now)
     if current.get('_etag') != record.get('_etag'):
         raise RecoveryError('The recovery state changed. Reload this run.', code='recovery_changed')
+    return _create_attempt(
+        record, record, user_id, conversation_id, data, request_digest, authorize, payloads, recovery,
+        server_continuation=server_continuation, inherited=inherited, use_available=use_available,
+        continuation_plan=continuation_plan,
+    )
+
+
+# How far back an attempt's lineage is read to prove the attempt that held its turn's answer.
+_HELD_LINEAGE_LIMIT = 16
+_HELD_ANSWER_FIELDS = frozenset({'conversation_id', 'submission_id', 'expected_version'})
+
+
+def _held_lineage(record, held, user_id, conversation_id, authorize):
+    """Prove ``held`` is an earlier attempt of ``record``'s turn, one unbroken line away.
+
+    Every link is the attempt its parent names as its next one, in the same turn, and none of
+    them delivered a held answer already (its hold has ended).
+    """
+    current = record
+    for _step in range(_HELD_LINEAGE_LIMIT):
+        parent_id = current.get('retry_of_run_id')
+        if not _valid_id(parent_id) or current.get('hold_delivery'):
+            break
+        parent = held if parent_id == held['id'] else _owned(parent_id, user_id, conversation_id, authorize)
+        if (
+            parent.get('latest_attempt_run_id') != current['id']
+            or parent.get('turn_id') != record.get('turn_id') or parent.get('hold_delivery')
+        ):
+            break
+        if parent['id'] == held['id']:
+            return
+        current = parent
+    raise RecoveryError(
+        'The attempt that held this answer is not part of this turn.', code='recovery_changed',
+    )
+
+
+def prepare_held_answer(
+    run_id, user_id, data, *, held_run_id, authorize, validate, confirm=None, message_container=None,
+    server_continuation=False,
+):
+    """Prepare the attempt that delivers the answer an earlier attempt held (from 1.0.223).
+
+    ``run_id`` is the turn's last attempt, which failed with nothing to follow it, and
+    ``held_run_id`` the earlier attempt that held its prepared answer to gather again. The new
+    attempt follows ``run_id`` and runs the holder's plan: it inherits the holder's saved steps
+    and the held answer's saved check, so it writes nothing anew and makes no model call. It
+    reads nothing of the failed attempt, whose state (a step left running, a result never
+    committed) cannot stop it. ``validate(holder)`` proves the holder's saved steps as a retry's
+    are proved; ``confirm(record)`` asks again whether the server still decides this.
+
+    The same fences, compare-and-swap and idempotent submission as ``prepare_retry``.
+    """
+    if (
+        not isinstance(data, dict) or set(data) != _HELD_ANSWER_FIELDS
+        or not all(_valid_id(data.get(key)) for key in _HELD_ANSWER_FIELDS)
+        or not _valid_id(held_run_id) or held_run_id == run_id
+    ):
+        raise RecoveryError('Invalid retry request.', code='invalid_request', status_code=400)
+    conversation_id = data['conversation_id']
+    record = _owned(run_id, user_id, conversation_id, authorize)
+    request_digest = fingerprint({**data, 'held_run_id': held_run_id})
+    submission = record.get('retry_submission') or {}
+    if submission.get('submission_id') == data['submission_id']:
+        if submission.get('fingerprint') != request_digest:
+            raise RecoveryError('This retry submission changed.', code='recovery_changed')
+        return _owned(submission['run_id'], user_id, conversation_id, authorize)
+    if (
+        record.get('status') != 'failed' or _live(record) or record.get('latest_attempt_run_id')
+        or record.get('cancellation_requested_at') or record.get('hold_delivery')
+        or record.get('recovery_version') != data['expected_version']
+    ):
+        raise RecoveryError('The recovery state changed. Reload this run.', code='recovery_changed')
+    if callable(confirm):
+        confirm(record)
+    held = _owned(held_run_id, user_id, conversation_id, authorize)
+    if held.get('status') != 'failed' or held.get('turn_id') != record.get('turn_id') or not answer_held(held):
+        raise RecoveryError('No answer of this turn is held.', code='recovery_changed')
+    _held_lineage(record, held, user_id, conversation_id, authorize)
+    inherited = inherited_approval(record) if server_continuation is True else None
+    if server_continuation is True and inherited is None:
+        raise RecoveryError(
+            'This attempt has no approval to continue under. Review it and retry if you want to.',
+            code='approval_unavailable',
+        )
+    held = reconcile_checkpoints(held, authorize, _defer_inherited_validation=True)
+    recovery = recovery_projection(held)
+    if recovery.get('requires_confirmation') is not False:
+        raise RecoveryError('The held answer cannot be delivered without confirmation.', code='confirmation_required')
+    try:
+        payloads = validate(held)
+        if not isinstance(payloads, dict):
+            raise CheckpointError('checkpoint_invalid')
+        if set(payloads) != set(recovery['reused_step_ids']):
+            raise CheckpointError('checkpoint_invalid')
+        for step_id, payload in payloads.items():
+            if (
+                payload.get('step_id') != step_id or payload.get('binding') != held.get('execution_binding')
+                or (payload.get('result') or {}).get('status') not in _retained_statuses(held)
+            ):
+                raise CheckpointError('checkpoint_invalid')
+        # The held answer's own saved check is what the new attempt delivers: without it the
+        # attempt would write the answer again, which is not the hold's end.
+        store = checkpoint_store(held, authorize)
+        for step in _execution_steps(held):
+            if (
+                step.get('status') == 'failed'
+                and (step.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE
+                and store.load_completeness(step['step_id'], binding=held.get('execution_binding')) is None
+            ):
+                raise CheckpointError('checkpoint_unavailable')
+    except CheckpointError as exc:
+        if exc.code == 'checkpoint_storage_unavailable':
+            raise RecoveryError(exc.failure['message'], code=exc.code, status_code=503) from exc
+        raise RecoveryError(exc.failure['message'], code=exc.code) from exc
+    except (ValueError, PermissionError) as exc:
+        raise RecoveryError(build_failure('context_unavailable')['message']) from exc
+
+    authorize_now = read_now(authorize)
+    checkpoint_store(record, authorize, authorize_write=authorize_now).fence(
+        allow_missing=bool(record.get('inherited_checkpoints') or record.get('continuation_source_checkpoints')),
+    )
+    fence_publication(record, message_container)
+    current = _owned(run_id, user_id, conversation_id, authorize_now)
+    if current.get('_etag') != record.get('_etag'):
+        raise RecoveryError('The recovery state changed. Reload this run.', code='recovery_changed')
+    return _create_attempt(
+        record, held, user_id, conversation_id, data, request_digest, authorize, payloads, recovery,
+        server_continuation=server_continuation, inherited=inherited,
+        hold_delivery={'held_run_id': held['id']},
+    )
+
+
+def _create_attempt(
+    record, source, user_id, conversation_id, data, request_digest, authorize, payloads, recovery, *,
+    server_continuation, inherited, use_available=False, continuation_plan=None, hold_delivery=None,
+):
+    """Save the attempt that follows ``record`` and mark ``record`` as followed by it.
+
+    ``source`` is the attempt whose plan the new one runs and whose saved steps it inherits:
+    ``record`` itself for a retry, or for the delivery of a held answer the earlier attempt that
+    held it (``hold_delivery``; from 1.0.223). Either way the new attempt follows ``record``, so a
+    turn's attempts stay one line.
+    """
+    run_id = record['id']
     child_id = f'run_{uuid.uuid4().hex}'
     prepared_at = _now().isoformat()
     # An attempt the server starts itself is approved when it is prepared and never waits for
     # anyone; one the person asked for waits for them to run it (from 1.0.50).
     child_status = 'approved' if server_continuation is True else 'awaiting_approval'
-    child = run_store._strip_cosmos_metadata(deepcopy(record))
+    child = run_store._strip_cosmos_metadata(deepcopy(source))
     for key in (
         'execution_steps', 'execution_lease', 'failure', 'failures', 'outcome',
         'assistant_message_id', 'cancellation_requested_at', 'cancellation_requested_by',
@@ -2176,6 +2486,8 @@ def prepare_retry(
         'plan_revision',
         # A reused workflow proposal or hand-off keeps its decisions on the run that produced it.
         'workflow_proposal_decisions', 'workflow_handoff_decisions',
+        # The delivery of a held answer is that attempt's own: a retry of it is a plain retry.
+        'hold_delivery',
     ):
         child.pop(key, None)
     # The child starts with none of the parent's results or file admissions. Files belong to
@@ -2184,6 +2496,7 @@ def prepare_retry(
     for key in (
         'execution_deadline_at', 'pending_results', 'task_results', 'outputs', 'result_outputs',
         'message', 'summary', 'final_response', 'delivery_facts', 'render_output_ids', 'deliverable_states',
+        'completed_results',
     ):
         child.pop(key, None)
     child.update({
@@ -2192,7 +2505,7 @@ def prepare_retry(
         'error': None, 'token_usage': {}, 'planning_token_usage': {},
         'artifacts': [], 'documents_touched': [], 'execution_steps': [],
         'retry_of_run_id': run_id, 'attempt_index': (record.get('attempt_index') or 1) + 1,
-        'attempt_root_run_id': record.get('attempt_root_run_id') or run_id,
+        'attempt_root_run_id': source.get('attempt_root_run_id') or source['id'],
         'recovery_version': uuid.uuid4().hex, 'edit_version': uuid.uuid4().hex,
         'retry_reused_step_ids': recovery['reused_step_ids'],
         'retry_scope': recovery.get('retry_scope', 'step'),
@@ -2202,13 +2515,41 @@ def prepare_retry(
         **({'server_continuation': True} if server_continuation is True else {}),
         'inherited_checkpoints': {
             step_id: {
-                'source_run_id': run_id, 'payload_digest': fingerprint(payload),
+                'source_run_id': source['id'], 'payload_digest': fingerprint(payload),
                 'provenance': deepcopy(payload['provenance']),
                 'status': payload['result']['status'],
             } for step_id, payload in payloads.items()
         },
     })
-    child['plan'] = deepcopy(continuation_plan if use_available else record['plan'])
+    child['plan'] = deepcopy(continuation_plan if use_available else source['plan'])
+    if hold_delivery is not None:
+        # It delivers the answer ``source`` held, from that answer's saved check and the steps it
+        # read: it runs no round of the gap loop, and checks nothing again (from 1.0.223).
+        child.pop('gap_round', None)
+        child['hold_delivery'] = deepcopy(hold_delivery)
+        child['retry_scope'] = 'check'
+    # The round of the gap loop this attempt runs (from 1.0.145; functions_gap_loop). The same
+    # plan again runs the round its parent ran. Another plan runs none, unless it is the
+    # planner's plan that gathers again for the gaps a held answer stated: it begins the next.
+    revision = record.get('plan_revision') if isinstance(record.get('plan_revision'), dict) else {}
+    if use_available:
+        child.pop('gap_round', None)
+        if (
+            isinstance(revision.get('gap'), dict)
+            and revision.get('plan_digest') == fingerprint(effective_plan(continuation_plan))
+        ):
+            child['gap_round'] = deepcopy(revision['gap'])
+    # The size of the request that wrote each reused step's answer, which the reply's context
+    # ring reads: this attempt does not make that request again (from 1.0.334).
+    child['answer_context_fills'] = inherited_answer_context_fills(
+        recovery['reused_step_ids'], source, record,
+    )
+    if isinstance(child.get('gap_round'), dict):
+        # What each gather step of the parent returned, which a step this attempt reuses keeps.
+        evidence = child['gap_round'].setdefault('evidence', {})
+        for row in record.get('execution_steps') or ():
+            if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict):
+                evidence.setdefault(row['step_id'], deepcopy(row['gathered']))
     if use_available:
         child.update(
             available_information_continuation=True,
@@ -2368,9 +2709,11 @@ class ExecutionCheckpoints:
         if record.get('execution_deadline_at'):
             context.execution_deadline_at = record['execution_deadline_at']
         self.binding = context_binding(context, record['plan'], settings)
-        self.store = checkpoint_store(record, lease.read, token=lease.token, claim_id=claim_id)
+        self.store = checkpoint_store(
+            record, lease.confirmed, token=lease.token, claim_id=claim_id, authorize_write=lease.read,
+        )
         self.reused = validate_resume(
-            record, context, settings, lease.authorize, allow_waiting=self.continuing,
+            record, context, settings, lease.authorized, allow_waiting=self.continuing,
         ) if record.get('retry_of_run_id') or record.get('execution_binding') else {}
         self.records = _execution_steps(record)
         self.terminal_results = {
@@ -2394,7 +2737,7 @@ class ExecutionCheckpoints:
         self.store.initialize()
 
     def before_step(self, step):
-        self.lease.read()
+        self.lease.confirmed()
         revalidate = getattr(self.context, 'revalidate_conversation_context', None)
         if callable(revalidate):
             revalidate()
@@ -2408,14 +2751,14 @@ class ExecutionCheckpoints:
         return value
 
     def previous_terminal_result(self, step):
-        self.lease.read()
+        self.lease.confirmed()
         result = deepcopy(self.terminal_results.get(step['step_id']))
         if result and result.get('task_result') is not None:
             validate_task_diagnostics(step, self.context, result['task_result'])
         return result
 
     def begin_step(self, step, input_fingerprint):
-        self.lease.read()
+        self.lease.confirmed()
         self.store.commit_input(
             step, self.context, input_fingerprint=input_fingerprint, binding=self.binding,
         )
@@ -2447,7 +2790,7 @@ class ExecutionCheckpoints:
         })
 
     def commit(self, step, result, input_fingerprint, *, reused=None):
-        self.lease.read()
+        self.lease.confirmed()
         if reused and self.store.has_manifest(step['step_id']):
             existing = self.store.load(step['step_id'])
             if fingerprint(existing) != fingerprint(reused):
@@ -2498,9 +2841,13 @@ def _conversation_cleanup_stage(conversation_id, *, stage, run_id=None):
 
 def cleanup_conversation_checkpoints(
     conversation_id, user_id, authorize, *, message_container=None, conversation_container=None,
-    analysis_cleanup=None, analysis_fence=None, output_cleanup=None, retain_committed=False,
+    analysis_cleanup=None, analysis_fence=None, output_cleanup, retain_committed=False,
 ):
-    """Fence and enroll owned output cleanup before removing retained payloads."""
+    """Fence and enroll owned output cleanup before removing retained payloads.
+
+    ``output_cleanup`` enrolls one run's generated files for deletion. The caller supplies it
+    (the orchestration bootstrap builds it), so this module does not import the bootstrap.
+    """
     if not callable(authorize) or authorize() is False:
         raise RecoveryError(code='not_found', status_code=404)
     if conversation_container is not None:
@@ -2547,7 +2894,7 @@ def cleanup_conversation_checkpoints(
                 intent = None
                 if not is_legacy_plan(current.get('plan')):
                     intent = build_output_cleanup_intent(current, retain_committed=retain_committed)
-                    if intent['output_ids'] and output_cleanup is not None and not callable(output_cleanup):
+                    if intent['output_ids'] and not callable(output_cleanup):
                         raise RecoveryError(
                             'Generated-file cleanup is unavailable. The conversation was not deleted.',
                             code='output_cleanup_required', status_code=503,
@@ -2581,11 +2928,8 @@ def cleanup_conversation_checkpoints(
         if intent is None or not intent['output_ids']:
             continue
         with _conversation_cleanup_stage(conversation_id, stage='output_enrollment', run_id=current['id']):
-            if output_cleanup is None:
-                # Initialize output services only after every deletion fence and intent is durable.
-                from functions_orchestration_bootstrap import build_orchestration_cleanup_service
-
-                output_cleanup = build_orchestration_cleanup_service(user_id, conversation_id).enroll_run_cleanup
+            # Output services initialize in the caller's function, after every deletion fence and
+            # intent is durable.
             enrolled = output_cleanup(current['id'])
             expected = {
                 'run_id': current['id'], 'enrollment_status': 'completed',

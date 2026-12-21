@@ -59,12 +59,32 @@ from functions_governance import ensure_action_type_access, filter_actions_by_ac
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_user_cache_version
 from functions_agent_delegation import validate_agent_action_for_scope
 from functions_m365_enterprise import require_m365_action_source_enabled
+from legacy_action_validation import ACTION_MIGRATION_ID_PREFIX, validate_legacy_action_update
 from json_schema_validation import (
-    ACTION_MIGRATION_ID_PREFIX,
     is_legacy_msgraph_type,
     normalize_m365_action_payload,
-    validate_legacy_action_update,
 )
+
+
+# Names other modules take from this one, through `from functions_personal_actions import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "delete_legacy_personal_action",
+    "delete_personal_action",
+    "ensure_migration_complete",
+    "get_governed_personal_actions",
+    "get_legacy_personal_action",
+    "get_legacy_personal_action_record",
+    "get_personal_action",
+    "get_personal_action_record",
+    "get_personal_actions",
+    "list_legacy_personal_actions",
+    "prepare_legacy_personal_action_reconfiguration",
+    "reconfigure_legacy_personal_action",
+    "save_personal_action",
+]
 
 
 def _is_action_migration_record(action):

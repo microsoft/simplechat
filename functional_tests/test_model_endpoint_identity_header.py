@@ -13,6 +13,9 @@ import hashlib
 import hmac
 import os
 import sys
+from unittest.mock import patch
+
+from flask import Flask, session
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "application", "single_app"))
 
@@ -27,6 +30,7 @@ from test_support.versioning import assert_app_version_at_least
 
 IMPLEMENTED_VERSION = "0.250.203"
 TEST_SECRET = "test-secret-for-identity-header"
+TEST_TENANT_ID = "00000000-0000-0000-0000-00000000aaaa"
 
 
 def _settings(**overrides):
@@ -88,16 +92,52 @@ def test_identity_header_disable_and_missing_identity_behavior():
         _settings(model_endpoint_identity_header_enabled=False),
         identity_context={"user_id": "user-1", "tenant_id": "tenant-1"},
     ) == {}
-    assert build_model_endpoint_identity_headers(
-        _settings(model_endpoint_identity_header_value_type="user_oid_tenant_id"),
-        identity_context={"user_id": "user-1"},
-    ) == {}
-    assert build_model_endpoint_identity_headers(
-        _settings(model_endpoint_identity_header_hmac_secret=""),
-        identity_context={"user_id": "user-1", "tenant_id": "tenant-1"},
-    ) == {}
+    with patch.dict(os.environ, {"TENANT_ID": ""}):
+        assert build_model_endpoint_identity_headers(
+            _settings(model_endpoint_identity_header_value_type="user_oid_tenant_id"),
+            identity_context={"user_id": "user-1"},
+        ) == {}
+    with patch.dict(os.environ, {"SECRET_KEY": ""}):
+        assert build_model_endpoint_identity_headers(
+            _settings(model_endpoint_identity_header_hmac_secret=""),
+            identity_context={"user_id": "user-1", "tenant_id": "tenant-1"},
+        ) == {}
 
     print("Disabled and incomplete identity behavior passed.")
+    return True
+
+
+def test_background_call_sends_the_signed_in_value():
+    """A call that states only the user id sends the value the user's signed-in requests send."""
+    settings = _settings()
+    app = Flask(__name__)
+    app.secret_key = "test"
+    with patch.dict(os.environ, {"TENANT_ID": TEST_TENANT_ID.upper()}):
+        background = build_model_endpoint_identity_headers(settings, identity_context={"user_id": "user-1"})
+        with app.test_request_context():
+            session["user"] = {"oid": "user-1", "tid": TEST_TENANT_ID}
+            signed_in = build_model_endpoint_identity_headers(settings, identity_context={"user_id": "user-1"})
+            session["user"] = {"oid": "user-1", "tid": "another-tenant"}
+            other_tenant = build_model_endpoint_identity_headers(settings)
+        stated = build_model_endpoint_identity_headers(
+            settings, identity_context={"user_id": "user-1", "tenant_id": "another-tenant"},
+        )
+        nobody = build_model_endpoint_identity_headers(settings)
+
+    assert background and background == signed_in
+    # The deployment's tenant never replaces one the session or the caller stated.
+    assert other_tenant == stated and other_tenant != background
+    assert nobody == {}
+    return True
+
+
+def test_background_call_never_guesses_a_tenant():
+    """An authority that is not one tenant's id is not used as a tenant."""
+    for tenant in ("", "common", "organizations", "contoso.onmicrosoft.com"):
+        with patch.dict(os.environ, {"TENANT_ID": tenant}):
+            assert build_model_endpoint_identity_headers(
+                _settings(), identity_context={"user_id": "user-1"},
+            ) == {}, tenant
     return True
 
 
@@ -202,6 +242,8 @@ if __name__ == "__main__":
     tests = [
         test_identity_header_stable_hmac_value,
         test_identity_header_disable_and_missing_identity_behavior,
+        test_background_call_sends_the_signed_in_value,
+        test_background_call_never_guesses_a_tenant,
         test_identity_header_endpoint_override_behavior,
         test_identity_header_normalization_guardrails,
         test_app_version_has_identity_header_feature,

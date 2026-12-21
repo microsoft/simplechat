@@ -2,7 +2,7 @@
 # test_v2_orchestration_workflow_handoff_client.py
 """
 Functional test for V2's workflow hand-off client.
-Version: 0.261.526
+Version: 1.0.183
 Implemented in: 0.261.526
 
 This test ensures that V2's hand-off client still agrees with the server: it runs

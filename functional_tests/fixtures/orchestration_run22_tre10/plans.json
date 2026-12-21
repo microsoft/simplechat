@@ -1,0 +1,189 @@
+{
+  "note": "TRE-10 (run 22, build 1.0.170): the saved plans of turn 1 (attempt 1 and the planner's revision) and turn 2 (attempts 1 and 2 ran this same plan). Read-only from the saved runs; document IDs replaced by doc-<file>, run/plan/user IDs and model bindings removed, the person's name replaced. The ten files beside this one are the selected sources, byte for byte (line endings LF).",
+  "t1": {
+    "failure": {"code": "calculation_rule_undefined", "calculation_cause": "calculation_rule_undefined", "step_id": "reconcile_september_spending"},
+    "approved": {
+      "kind": "plan",
+      "planner_contract_version": 2,
+      "deliverables": [
+        {"description": "A sourced September spending trace and reconciliation report identifying amounts and records that do not line up from contract through acceptance.", "id": "answer", "kind": "answer", "requested": "explicit", "status": "planned"},
+        {"description": "A compact flow diagram of the contract-to-acceptance reconciliation chain.", "id": "spend_flow_diagram", "kind": "diagram", "requested": "suggested", "status": "planned"}
+      ],
+      "steps": [
+        {
+          "arguments": {
+            "document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"],
+            "native_operation": "prepare",
+            "preparation_request": {
+              "datasets": [
+                {"alias": "purchase_orders", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "po_line_id", "po_ref", "line_number", "program", "budget_line_id", "approval_date", "order_status", "currency", "ordered_qty", "unit_price_native", "committed_usd", "obligated_usd", "obligation_id", "contract_line_id"], "document_id": "doc-po", "key_profiles": [{"columns": ["po_line_id"], "name": "po_line"}, {"columns": ["contract_line_id"], "name": "contract_line"}, {"columns": ["obligation_id"], "name": "obligation"}]},
+                {"alias": "contracts", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "contract_line_id", "revision_id", "effective_from", "effective_to", "currency", "ceiling_usd", "contract_reference"], "document_id": "doc-contract", "key_profiles": [{"columns": ["contract_line_id", "revision_id"], "name": "contract_revision"}, {"columns": ["contract_line_id"], "name": "contract_line"}]},
+                {"alias": "settlements", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "allocation_id", "settlement_id", "ledger_posting_id", "settlement_date", "status", "currency", "settled_usd", "payment_instruction_ref", "reversal_of_allocation_id", "bank_reference"], "document_id": "doc-bank", "key_profiles": [{"columns": ["settlement_id"], "name": "settlement"}, {"columns": ["ledger_posting_id"], "name": "ledger_posting"}, {"columns": ["allocation_id"], "name": "allocation"}]},
+                {"alias": "ledger", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "posting_id", "transaction_id", "program", "posting_date", "status", "currency", "native_amount", "posted_usd", "invoice_ref", "vendor_ref", "vendor_name", "description"], "document_id": "doc-ledger", "key_profiles": [{"columns": ["posting_id"], "name": "ledger_posting"}, {"columns": ["invoice_ref"], "name": "invoice"}]},
+                {"alias": "invoices", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "invoice_line_id", "invoice_ref", "line_number", "invoice_date", "document_status", "document_type", "invoice_family_id", "replaces_invoice_ref", "credit_against_invoice_ref", "po_line_id", "vendor_ref", "currency", "quantity", "unit_price_native", "line_amount_native"], "document_id": "doc-invoice", "key_profiles": [{"columns": ["invoice_line_id"], "name": "invoice_line"}, {"columns": ["invoice_ref"], "name": "invoice"}, {"columns": ["po_line_id"], "name": "po_line"}, {"columns": ["invoice_family_id"], "name": "invoice_family"}]},
+                {"alias": "vendors", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "vendor_id", "legal_name", "documented_aliases", "related_entity_group", "relationship_record", "registered_address_ref", "address_role", "relationship_notes"], "document_id": "doc-vendor", "key_profiles": [{"columns": ["vendor_id"], "name": "vendor"}]},
+                {"alias": "adjustments", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "adjustment_id", "posting_id", "effective_period", "recorded_at_utc", "status", "kind", "program_from", "program_to", "amount_usd", "supersedes_adjustment_id", "reversal_of_adjustment_id", "reason"], "document_id": "doc-adjustment", "key_profiles": [{"columns": ["adjustment_id"], "name": "adjustment"}, {"columns": ["posting_id"], "name": "posting_adjustment"}]},
+                {"alias": "fx_rates", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "rate_id", "currency", "effective_from", "effective_to", "rate_type", "quote_units_per_unit", "direction", "rate", "rounding", "tolerance_usd"], "document_id": "doc-fx", "key_profiles": [{"columns": ["rate_id"], "name": "fx_rate"}, {"columns": ["currency", "effective_from", "effective_to"], "name": "currency_effective"}]},
+                {"alias": "budgets", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "budget_line_id", "program", "fund_id", "fiscal_period", "authorized_budget_usd", "budget_definition_ref"], "document_id": "doc-budget", "key_profiles": [{"columns": ["budget_line_id"], "name": "budget_line"}, {"columns": ["program", "fiscal_period"], "name": "program_period"}]},
+                {"alias": "receipts", "context_columns": ["receipt_id", "po_line_id", "currency", "received_qty", "accepted_qty", "acceptance_date", "status", "record_source", "exercise_label", "source_rule"], "document_id": "doc-receipt", "key_profiles": [{"columns": ["receipt_id"], "name": "receipt"}, {"columns": ["po_line_id"], "name": "po_line"}]}
+              ],
+              "version": "tabular-context-request-v1"
+            },
+            "question": "Prepare complete native context for a September 2026 spending reconciliation that traces each transaction from contract line and revision through purchase order, invoice, ledger posting, bank settlement, and accepted receipt. Retain the fields needed to apply each source file’s stated rule, determine whether records are in the September reporting scope, resolve contract and adjustment revisions, convert and compare monetary values where the source rules support it, and identify missing or unmatched links. Include vendor, FX, budget, and adjustment context when relevant.",
+            "task_type": "structured_export"
+          },
+          "capability_id": "tabular_analyze", "depends_on": [], "enabled": true, "estimated_cost": "medium", "inputs": {}, "model_task": "data_analysis", "optional": false,
+          "outputs": [{"kind": "structured-v1", "name": "context"}, {"kind": "structured-v1", "name": "coverage"}],
+          "rationale": "A full trace requires exact retained columns and key profiles across the selected CSV sources, rather than conclusions from their preview rows.",
+          "role": "reason", "status": "pending", "step_id": "prepare_september_context", "title": "Prepare complete September reconciliation context"
+        },
+        {
+          "arguments": {
+            "calculation_mode": "prepared-v1",
+            "document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"],
+            "native_operation": "relate",
+            "question": "Using the prepared complete September 2026 context, calculate a record-level contract-to-acceptance reconciliation across all ten selected datasets. Follow active/effective contract revisions to approved purchase-order lines; link invoice lines and credit/replacement families to PO lines; trace invoice references to September POSTED ledger records; account for valid superseding, reversing, amount-delta, and reclassification adjustments under each dataset’s source rules; compare ledger postings to settled bank allocations; and compare ordered and invoiced quantities and values to received and ACCEPTED quantities. Use the stated FX rules and tolerances where necessary. Include each discovered exception or uncertainty, including absent joins, late/out-of-period records, status conflicts, quantity variances, value variances, duplicate or orphan records, invalid effective-date use, unresolved vendor aliases, settlement-to-ledger variances, and budget/program inconsistencies. Produce complete calculated records with lineage and coverage, retaining identifiers, relevant dates/statuses, source amounts, accepted quantities, adjusted amounts where supported, variance amounts, reconciliation status, and a concise reason for each conclusion.",
+            "task_type": "structured_export"
+          },
+          "capability_id": "tabular_analyze", "depends_on": ["prepare_september_context"], "enabled": true, "estimated_cost": "medium",
+          "inputs": {"preparation": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "context", "step_id": "prepare_september_context", "version": "orchestration-input-binding-v1"}}},
+          "model_task": "data_analysis", "optional": false,
+          "outputs": [{"kind": "records-v1", "name": "records"}, {"kind": "records-v1", "name": "lineage"}, {"kind": "structured-v1", "name": "coverage"}],
+          "rationale": "The prepared multi-source context enables native, complete calculations of trace links, revisions, quantities, monetary comparisons, and exceptions across the selected records.",
+          "role": "reason", "status": "pending", "step_id": "reconcile_september_spending", "title": "Compute contract-to-acceptance reconciliation"
+        },
+        {
+          "arguments": {
+            "content_intent": "substantive",
+            "instruction": "Write a self-contained Markdown report for the person on the selected synthetic September 2026 spending data. Start with the most material conclusion, then trace the spending lifecycle from contract revision and ceiling, through purchase order, invoice, ledger posting and adjustments, bank settlement, and accepted receipt. Clearly separate items that reconcile from items that still do not line up. Provide a concise exception table with identifiers, chain stage, expected versus observed values or quantities, variance, likely source of the break, and practical next check. Explain applicable cutoffs, evidence-as-of timing, status rules, FX/tolerance use, and any source coverage or rule limitations that prevent a conclusion. Do not treat missing or conflicting evidence as resolved. Include a compact Mermaid flow diagram of the reconciliation chain and annotate the stages where exceptions remain. Do not use em dashes.",
+            "knowledge_basis": "sources",
+            "tabular_requirement": {"document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"], "mode": "calculation"},
+            "visuals": ["diagram"]
+          },
+          "capability_id": "compose",
+          "deliverable_context": [
+            {"description": "A sourced September spending trace and reconciliation report identifying amounts and records that do not line up from contract through acceptance.", "id": "answer", "kind": "answer", "relation": "delivers", "requested": "explicit"},
+            {"description": "A compact flow diagram of the contract-to-acceptance reconciliation chain.", "id": "spend_flow_diagram", "kind": "diagram", "relation": "delivers", "requested": "suggested"}
+          ],
+          "delivers": ["answer", "spend_flow_diagram"], "depends_on": ["reconcile_september_spending"], "enabled": true, "estimated_cost": "low",
+          "inputs": {
+            "reconciliation_coverage": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "coverage", "step_id": "reconcile_september_spending", "version": "orchestration-input-binding-v1"}},
+            "reconciliation_lineage": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "lineage", "step_id": "reconcile_september_spending", "version": "orchestration-input-binding-v1"}},
+            "reconciliation_records": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "records", "step_id": "reconcile_september_spending", "version": "orchestration-input-binding-v1"}}
+          },
+          "model_task": "analysis", "optional": false, "outputs": [{"kind": "markdown-v1", "name": "answer"}],
+          "rationale": "Translate the complete native reconciliation results into a decision-ready explanation of the full spending chain and unresolved discrepancies.",
+          "role": "reason", "status": "pending", "step_id": "write_reconciliation_report", "title": "Write September reconciliation report"
+        }
+      ],
+      "final_response": {"existing_result": null, "output_name": "answer", "step_id": "write_reconciliation_report", "version": "orchestration-input-binding-v1"},
+      "revision": 0
+    },
+    "revised": {
+      "kept": ["prepare_september_context"],
+      "new_steps": [
+        {
+          "arguments": {
+            "content_intent": "substantive",
+            "instruction": "Write a self-contained Markdown report for the person on the selected synthetic September 2026 spending data, using only the complete prepared native context. Start with the most material source-supported conclusion. Trace the lifecycle from contract revision and ceiling, through purchase order, invoice, ledger posting and adjustments, bank settlement, and accepted receipt. Identify every discrepancy, missing link, conflicting status, timing issue, quantity difference, amount difference, or other source-supported break that the context establishes. Clearly distinguish: (1) records and links that the source context supports as aligned, (2) records that visibly do not align or are missing a required link, and (3) questions that cannot be resolved because the sources do not define a deterministic reconciliation-status, exception-priority, accepted-quantity valuation, or cross-source program-consistency rule. Include a concise exception table with identifiers, lifecycle stage, source facts, and the next evidence or policy decision needed. Explain cutoffs, evidence-as-of timing, status scope, FX/tolerance information, adjustment revision context, and any coverage limits. Do not state aggregate variances, inferred valuations, or a definitive overall reconciliation conclusion where the source rules do not establish them. Include a compact Mermaid flow diagram of the contract-to-acceptance chain, marking stages with source-supported exceptions or unresolved rule gaps. Do not use em dashes.",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "tabular_requirement": {"document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"], "mode": "overview"},
+            "visuals": ["diagram"]
+          },
+          "capability_id": "compose",
+          "deliverable_context": [
+            {"description": "A sourced September spending trace and reconciliation report identifying amounts and records that do not line up from contract through acceptance.", "id": "answer", "kind": "answer", "relation": "delivers", "requested": "explicit"},
+            {"description": "A compact flow diagram of the contract-to-acceptance reconciliation chain.", "id": "spend_flow_diagram", "kind": "diagram", "relation": "delivers", "requested": "suggested"}
+          ],
+          "delivers": ["answer", "spend_flow_diagram"], "depends_on": ["prepare_september_context"], "enabled": true, "estimated_cost": "low",
+          "inputs": {
+            "context_coverage": {"allow_partial": true, "binding": {"existing_result": null, "output_name": "coverage", "step_id": "prepare_september_context", "version": "orchestration-input-binding-v1"}},
+            "september_context": {"allow_partial": true, "binding": {"existing_result": null, "output_name": "context", "step_id": "prepare_september_context", "version": "orchestration-input-binding-v1"}}
+          },
+          "model_task": "analysis", "optional": false, "outputs": [{"kind": "markdown-v1", "name": "answer"}],
+          "rationale": "The completed complete native context supports a source-grounded lifecycle trace and identification of explicit missing, conflicting, late, or unmatched evidence, while the report must distinguish those observations from an unavailable deterministic overall reconciliation calculation.",
+          "role": "reason", "status": "pending", "step_id": "write_reconciliation_report_v2", "title": "Write September spending trace and discrepancy report"
+        }
+      ],
+      "final_response": {"existing_result": null, "output_name": "answer", "step_id": "write_reconciliation_report_v2", "version": "orchestration-input-binding-v1"}
+    }
+  },
+  "t2": {
+    "failure": {"code": "calculation_program_invalid", "calculation_cause": "calculation_program_invalid", "calculation_revisable": true, "step_id": "reconcile_all_records"},
+    "plan": {
+      "kind": "plan",
+      "planner_contract_version": 2,
+      "deliverables": [
+        {"description": "A complete September contract-to-acceptance reconciliation report that retains and reports all unmatched records.", "id": "answer", "kind": "answer", "requested": "explicit", "status": "planned"}
+      ],
+      "steps": [
+        {
+          "arguments": {
+            "document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"],
+            "native_operation": "prepare",
+            "preparation_request": {
+              "datasets": [
+                {"alias": "po", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "po_line_id", "po_ref", "line_number", "program", "budget_line_id", "approval_date", "order_status", "currency", "ordered_qty", "unit_price_native", "committed_usd", "obligated_usd", "obligation_id", "contract_line_id"], "document_id": "doc-po", "key_profiles": [{"columns": ["po_line_id"], "name": "po_line"}, {"columns": ["contract_line_id"], "name": "contract_link"}]},
+                {"alias": "contract", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "contract_line_id", "revision_id", "effective_from", "effective_to", "currency", "ceiling_usd", "contract_reference"], "document_id": "doc-contract", "key_profiles": [{"columns": ["contract_line_id", "revision_id"], "name": "contract_revision"}, {"columns": ["contract_line_id"], "name": "contract_line"}]},
+                {"alias": "bank", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "allocation_id", "settlement_id", "ledger_posting_id", "settlement_date", "status", "currency", "settled_usd", "payment_instruction_ref", "reversal_of_allocation_id", "bank_reference"], "document_id": "doc-bank", "key_profiles": [{"columns": ["allocation_id"], "name": "allocation"}, {"columns": ["ledger_posting_id"], "name": "ledger_link"}]},
+                {"alias": "ledger", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "posting_id", "transaction_id", "program", "posting_date", "status", "currency", "native_amount", "posted_usd", "invoice_ref", "vendor_ref", "vendor_name", "description"], "document_id": "doc-ledger", "key_profiles": [{"columns": ["posting_id"], "name": "posting"}, {"columns": ["invoice_ref"], "name": "invoice_link"}]},
+                {"alias": "invoice", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "invoice_line_id", "invoice_ref", "line_number", "invoice_date", "document_status", "document_type", "invoice_family_id", "replaces_invoice_ref", "credit_against_invoice_ref", "po_line_id", "vendor_ref", "currency", "quantity", "unit_price_native", "line_amount_native"], "document_id": "doc-invoice", "key_profiles": [{"columns": ["invoice_line_id"], "name": "invoice_line"}, {"columns": ["invoice_ref"], "name": "invoice_reference"}, {"columns": ["po_line_id"], "name": "po_link"}]},
+                {"alias": "vendor", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "vendor_id", "legal_name", "documented_aliases", "related_entity_group", "relationship_record", "registered_address_ref", "address_role", "relationship_notes"], "document_id": "doc-vendor", "key_profiles": [{"columns": ["vendor_id"], "name": "vendor"}]},
+                {"alias": "adjustment", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "adjustment_id", "posting_id", "effective_period", "recorded_at_utc", "status", "kind", "program_from", "program_to", "amount_usd", "supersedes_adjustment_id", "reversal_of_adjustment_id", "reason"], "document_id": "doc-adjustment", "key_profiles": [{"columns": ["adjustment_id"], "name": "adjustment"}, {"columns": ["posting_id"], "name": "posting_link"}]},
+                {"alias": "fx", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "rate_id", "currency", "effective_from", "effective_to", "rate_type", "quote_units_per_unit", "direction", "rate", "rounding", "tolerance_usd"], "document_id": "doc-fx", "key_profiles": [{"columns": ["rate_id"], "name": "fx_rate"}, {"columns": ["currency", "effective_from", "effective_to"], "name": "currency_period"}]},
+                {"alias": "budget", "context_columns": ["reporting_period", "cutoff_utc", "evidence_as_of_utc", "budget_line_id", "program", "fund_id", "fiscal_period", "authorized_budget_usd", "budget_definition_ref"], "document_id": "doc-budget", "key_profiles": [{"columns": ["budget_line_id"], "name": "budget_line"}, {"columns": ["program", "fiscal_period"], "name": "program_period"}]},
+                {"alias": "receipt", "context_columns": ["receipt_id", "po_line_id", "currency", "received_qty", "accepted_qty", "acceptance_date", "status", "record_source", "source_rule"], "document_id": "doc-receipt", "key_profiles": [{"columns": ["receipt_id"], "name": "receipt"}, {"columns": ["po_line_id"], "name": "po_link"}]}
+              ],
+              "version": "tabular-context-request-v1"
+            },
+            "question": "Prepare complete native context for a September 2026 contract-to-acceptance reconciliation using all ten authorized datasets. Retain the fields required to trace contract revisions through purchase-order lines, invoices and credits, ledger postings, adjustments, settlements, FX rates, budgets, vendors, and accepted receipts. Preserve all records, including records with blank, missing, invalid, or unmatched linkage keys, so they can be reported rather than excluded.",
+            "task_type": "structured_export"
+          },
+          "capability_id": "tabular_analyze", "depends_on": [], "enabled": true, "estimated_cost": "medium", "inputs": {}, "model_task": "data_analysis", "optional": false,
+          "outputs": [{"kind": "structured-v1", "name": "context"}, {"kind": "structured-v1", "name": "coverage"}],
+          "rationale": "A native preparation step is required before a multi-file prepared reconciliation calculation. It preserves complete authorized context and key profiles for every selected dataset.",
+          "role": "reason", "status": "pending", "step_id": "prepare_reconciliation_context", "title": "Prepare all ten datasets for September reconciliation"
+        },
+        {
+          "arguments": {
+            "calculation_mode": "prepared-v1",
+            "document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"],
+            "native_operation": "relate",
+            "question": "Using the prepared complete context for all ten selected September 2026 datasets, author and run a deterministic contract-to-acceptance reconciliation. Trace contract line revisions to PO lines, PO lines to invoice and credit records, invoices to ledger postings, ledger postings to approved in-scope adjustments and settlements, and PO lines to accepted receipt records. Apply source-defined reporting-period, status, effective-date, revision, reversal, credit, FX, and cutoff rules. Preserve every source record in the reconciliation output. Do not filter, exclude, hide, deduplicate away, or convert unmatched records or blank links to zero. For every record, provide its relevant source identifiers, lifecycle stage, reconciliation/match status, unmatched or partial-match reason, relevant dates, supported quantities and amounts, and whether it is in-scope, out-of-scope, missing evidence, or subject to an undefined source rule. Retain record-level lineage for every output outcome. Quantify only discrepancies supported by source rules, and flag accepted-value or overall-status conclusions that the sources do not define.",
+            "task_type": "structured_export"
+          },
+          "capability_id": "tabular_analyze", "depends_on": ["prepare_reconciliation_context"], "enabled": true, "estimated_cost": "medium",
+          "inputs": {"preparation": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "context", "step_id": "prepare_reconciliation_context", "version": "orchestration-input-binding-v1"}}},
+          "model_task": "data_analysis", "optional": false,
+          "outputs": [{"kind": "records-v1", "name": "records"}, {"kind": "records-v1", "name": "lineage"}, {"kind": "structured-v1", "name": "coverage"}],
+          "rationale": "The prepared native calculation can reconcile the ten datasets with complete row lineage while retaining unmatched, partially matched, out-of-scope, and unsupported-link records as explicit outcomes.",
+          "role": "reason", "status": "pending", "step_id": "reconcile_all_records", "title": "Calculate reconciliation with all unmatched records"
+        },
+        {
+          "arguments": {
+            "content_intent": "substantive",
+            "instruction": "Write a self-contained Markdown report for the person on the redone September 2026 contract-to-acceptance reconciliation across all ten selected datasets. State that every unmatched record was retained and reported. Summarize the scope and reconciliation method, then report all unmatched and partially matched records from the calculation, organized by lifecycle stage. For each, include identifiers, relevant source records or lineage, reason, applicable quantity or amount, and classification as an in-scope discrepancy, cutoff condition, missing evidence, or unresolved source-rule gap. Include a concise summary of aligned records and material supported discrepancies. Do not omit, hide, infer away, or treat unmatched amounts or quantities as zero. Explicitly distinguish source-supported calculated outcomes from conclusions the sources do not define, including any limits on accepted-value totals or a definitive overall status. Do not use em dashes.",
+            "knowledge_basis": "sources",
+            "tabular_requirement": {"document_ids": ["doc-po", "doc-contract", "doc-bank", "doc-ledger", "doc-invoice", "doc-vendor", "doc-adjustment", "doc-fx", "doc-budget", "doc-receipt"], "mode": "calculation"}
+          },
+          "capability_id": "compose",
+          "deliverable_context": [
+            {"description": "A complete September contract-to-acceptance reconciliation report that retains and reports all unmatched records.", "id": "answer", "kind": "answer", "relation": "delivers", "requested": "explicit"}
+          ],
+          "delivers": ["answer"], "depends_on": ["reconcile_all_records"], "enabled": true, "estimated_cost": "low",
+          "inputs": {
+            "reconciliation_coverage": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "coverage", "step_id": "reconcile_all_records", "version": "orchestration-input-binding-v1"}},
+            "reconciliation_lineage": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "lineage", "step_id": "reconcile_all_records", "version": "orchestration-input-binding-v1"}},
+            "reconciliation_records": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "records", "step_id": "reconcile_all_records", "version": "orchestration-input-binding-v1"}}
+          },
+          "model_task": "data_analysis", "optional": false, "outputs": [{"kind": "markdown-v1", "name": "answer"}],
+          "rationale": "The final report will explain the complete calculated reconciliation, including every retained unmatched outcome and the source-defined limits of the analysis.",
+          "role": "reason", "status": "pending", "step_id": "write_reconciliation_report", "title": "Report reconciliation results and unmatched records"
+        }
+      ],
+      "final_response": {"existing_result": null, "output_name": "answer", "step_id": "write_reconciliation_report", "version": "orchestration-input-binding-v1"},
+      "revision": 0
+    }
+  }
+}

@@ -105,6 +105,7 @@ def environment(monkeypatch):
             f"cosmos_{scope}_workspace_identities_container": identities
             for scope in ("personal", "group", "global", "public")
         })
+        config.cosmos_conversations_container = CredentialContainer("id")
         config.cosmos_collaboration_conversations_container = CredentialContainer("id")
         config.cosmos_collaboration_messages_container = CredentialContainer("conversation_id")
         config.cosmos_bitbucket_connections_container = CredentialContainer("user_id")
@@ -158,9 +159,8 @@ def environment(monkeypatch):
         monkeypatch.setitem(sys.modules, "functions_action_catalog", module(
             "functions_action_catalog", resolve_action_manifest=resolve,
         ))
-        monkeypatch.setitem(sys.modules, "route_backend_chats", module(
-            "route_backend_chats", _authorize_personal_conversation_access=authorize,
-            cosmos_conversations_container=CredentialContainer("id"),
+        monkeypatch.setitem(sys.modules, "functions_personal_conversation_access", module(
+            "functions_personal_conversation_access", _authorize_personal_conversation_access=authorize,
         ))
         def unexpected_input(*args, **kwargs):
             raise AssertionError("User-input validation is outside this credential-owner fixture.")

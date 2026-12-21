@@ -4,10 +4,28 @@ from datetime import datetime, timezone
 import logging
 
 from functions_appinsights import log_event
+from functions_service_health_defaults import (
+    SEMANTIC_SEARCH_HEALTH_KEY,
+    SEMANTIC_SEARCH_OK_STATUS,
+    get_default_service_health,
+)
+
+# The names other modules import from here, including those defined in functions_service_health_defaults.
+__all__ = [
+    "SEMANTIC_SEARCH_HEALTH_KEY",
+    "SEMANTIC_SEARCH_OK_STATUS",
+    "SEMANTIC_SEARCH_QUOTA_ADMIN_RESOLUTION",
+    "SEMANTIC_SEARCH_QUOTA_STATUS",
+    "SEMANTIC_SEARCH_QUOTA_USER_MESSAGE",
+    "SEMANTIC_SEARCH_QUOTA_WARNING_TYPE",
+    "SemanticSearchQuotaExceededError",
+    "clear_semantic_search_quota_warning",
+    "get_default_service_health",
+    "is_semantic_search_quota_error",
+    "record_semantic_search_quota_exceeded",
+]
 
 
-SEMANTIC_SEARCH_HEALTH_KEY = "semantic_search"
-SEMANTIC_SEARCH_OK_STATUS = "ok"
 SEMANTIC_SEARCH_QUOTA_STATUS = "quota_exceeded"
 SEMANTIC_SEARCH_QUOTA_WARNING_TYPE = "semantic_search_quota_exceeded"
 SEMANTIC_SEARCH_QUOTA_USER_MESSAGE = (
@@ -26,22 +44,6 @@ class SemanticSearchQuotaExceededError(RuntimeError):
         super().__init__(message)
         self.warning_type = SEMANTIC_SEARCH_QUOTA_WARNING_TYPE
         self.user_message = message
-
-
-def get_default_service_health():
-    """Return the default service-health structure persisted in app settings."""
-    return {
-        SEMANTIC_SEARCH_HEALTH_KEY: {
-            "status": SEMANTIC_SEARCH_OK_STATUS,
-            "severity": "info",
-            "last_seen_at": None,
-            "message": "",
-            "user_message": "",
-            "admin_resolution": "",
-            "source": "",
-            "occurrence_count": 0,
-        }
-    }
 
 
 def is_semantic_search_quota_error(error):

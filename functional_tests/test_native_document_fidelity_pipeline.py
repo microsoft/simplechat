@@ -1,7 +1,8 @@
 # test_native_document_fidelity_pipeline.py
 """Source-backed native evidence, paging, canonical capture and claim contracts.
 
-Version: 0.261.478
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.424
 Continuation bound to the document, its version and its bytes, not the record revision: 0.261.478
 Real parsers and capture/paging/claim code run offline against synthetic sources.
@@ -22,7 +23,8 @@ from content_screening.extraction import ExtractionCapture, capture_extraction, 
 from functions_accessibility import extract_office_accessibility_metadata, extract_pdf_accessibility_metadata
 from functions_native_document_inspection import inspect_native_document
 from functions_native_audit import (
-    build_native_audit, native_audit_contract, render_native_audit, validate_native_audit_claims,
+    build_native_audit, native_audit_contract, native_evidence_records, render_native_audit,
+    validate_native_audit_claims,
 )
 
 
@@ -143,14 +145,17 @@ def test_final_claims_reference_source_values_not_model_paraphrases(native_sourc
     wrong_values[0]["state"] = "present_empty"
     with pytest.raises(ValueError):
         validate_native_audit_claims(json.dumps({"native_claims": wrong_values}), contract)
+    # The source values are kept with the answer as its evidence records (from 1.0.180), in
+    # the contract's order; the answer shows only the facts it cites.
+    kept = "\n".join(json.dumps(record, ensure_ascii=False) for record in native_evidence_records(contract))
     if "C04" in name:
-        assert answer.index("Step 2: release") < answer.index("Step 1: approve")
-        assert "CEDAR / SYNTHETIC / 1" in answer and "vector_groups" in answer
-        assert "/Info/Author" in answer and "/Info/Keywords" in answer
+        assert kept.index("Step 2: release") < kept.index("Step 1: approve")
+        assert "CEDAR / SYNTHETIC / 1" in kept and "vector_groups" in kept
+        assert "/Info/Author" in kept and "/Info/Keywords" in kept
     elif "xlsx" in name:
-        assert "absent" in answer
+        assert "absent" in kept
         if "C11" in name:
-            assert "Budget!D3" in answer and "checkbox" in answer
+            assert "Budget!D3" in kept and "checkbox" in kept
 
 
 def test_unavailable_native_documents_are_not_empty_success():

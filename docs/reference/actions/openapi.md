@@ -64,6 +64,22 @@ Use the final API URL if the service redirects across origins.
 See [connection compatibility]({{ '/guides/workspace-agents-and-actions/' | relative_url }}#connection-destinations-and-compatibility)
 before upgrading an existing integration.
 
+## What a reply's status means
+
+From **1.0.249**, chat orchestration reads the HTTP status of an operation that did not succeed:
+
+| Status | What the plan does |
+|---|---|
+| 404 or 410 to a GET or HEAD | Treats it as the service's answer: what was asked for was not found. The step completes and the reply can say so. |
+| 404 or 410 to any other method | The change was not made, so the call failed and the step fails. Steps that depend on it do not run. |
+| Any other error to a GET or HEAD | The call failed. When every call of the step failed, the step fails, and a revised plan is told the status. Otherwise the step completes and the answer is told which call failed. |
+| Any other error to any other method | The change was not made, so the step fails, whatever its other calls returned (from **1.0.259**). After a 400 or 422, the step completes if the same operation then succeeds with a corrected request. |
+
+An action is read-only when every operation in its specification is GET or HEAD. A failed
+step of a read-only action is tried again without asking you to confirm. If the specification
+holds any other operation, even one you turned off, a retry asks first. To get the read-only
+behavior, upload a specification that holds only the read operations.
+
 ## Example prompts
 
 - "List the available API operation IDs for this action."
@@ -77,6 +93,7 @@ before upgrading an existing integration.
 | Operation names are hard for the agent to choose | The spec has missing or ambiguous operation IDs. | Improve operation IDs and summaries, then re-upload. |
 | Authentication fails | Wrong auth type, header name, token, or query parameter is configured. | Match modal auth fields to the API security scheme. |
 | A needed operation is missing | The operation switch is off or **Disable all** was used. | Re-enable the operation and save. |
+| The reply says nothing was found, and you expected data | The service answered 404 or 410. Some services do this for an empty search; a wrong base URL gives the same status. | Check the search values first, then the base URL and path. |
 | Spec upload fails | File is invalid JSON/YAML or too large. | Validate the spec and keep it under the documented upload limit. |
 
 ## Related

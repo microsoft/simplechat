@@ -14,9 +14,13 @@ geometry stays in the stored source file.
 import json
 import math
 
+from public_errors import PublicValueError
+
 
 GEOJSON_EXTENSION = "geojson"
 GEOJSON_MIME_TYPE = "application/geo+json"
+# RFC 7946 fixes the coordinate reference system: WGS 84 longitude and latitude.
+GEOJSON_CRS = "EPSG:4326"
 
 GEOJSON_POSITION_GEOMETRY_TYPES = frozenset({
     "Point",
@@ -44,12 +48,24 @@ _COORDINATE_DEPTH = {
 }
 
 
-class GeoJsonValidationError(ValueError):
-    """Raised when a document is not valid RFC 7946 GeoJSON. The message names the failing member."""
+class GeoJsonValidationError(PublicValueError):
+    """Raised when a document is not valid RFC 7946 GeoJSON.
+
+    The message names the failing member and is written for the person who uploaded the file.
+    """
 
 
 def _is_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    # An integer has no upper bound in JSON; math.isfinite would overflow on a very large one.
+    return isinstance(value, int) or math.isfinite(value)
+
+
+def _shown(value):
+    """A short form of a value from the file, for an error message."""
+    text = repr(value)
+    return text if len(text) <= 40 else f"{text[:40]}..."
 
 
 def _validate_position(position, path):
@@ -60,11 +76,11 @@ def _validate_position(position, path):
     longitude, latitude = position[0], position[1]
     if not -180 <= longitude <= 180:
         raise GeoJsonValidationError(
-            f"{path} has longitude {longitude}, outside -180..180. GeoJSON coordinates must be WGS 84 longitude/latitude."
+            f"{path} has longitude {_shown(longitude)}, outside -180..180. GeoJSON coordinates must be WGS 84 longitude/latitude."
         )
     if not -90 <= latitude <= 90:
         raise GeoJsonValidationError(
-            f"{path} has latitude {latitude}, outside -90..90. GeoJSON coordinates must be WGS 84 longitude/latitude."
+            f"{path} has latitude {_shown(latitude)}, outside -90..90. GeoJSON coordinates must be WGS 84 longitude/latitude."
         )
 
 
@@ -115,9 +131,9 @@ def _validate_geometry(geometry, path):
     if not isinstance(geometry, dict):
         raise GeoJsonValidationError(f"{path} must be a geometry object or null.")
     geometry_type = geometry.get("type")
-    if geometry_type not in GEOJSON_GEOMETRY_TYPES:
+    if not isinstance(geometry_type, str) or geometry_type not in GEOJSON_GEOMETRY_TYPES:
         raise GeoJsonValidationError(
-            f"{path}.type is {geometry_type!r}; expected one of {', '.join(sorted(GEOJSON_GEOMETRY_TYPES))}."
+            f"{path}.type is {_shown(geometry_type)}; expected one of {', '.join(sorted(GEOJSON_GEOMETRY_TYPES))}."
         )
     if geometry_type == "GeometryCollection":
         geometries = geometry.get("geometries")
@@ -151,9 +167,9 @@ def validate_geojson(data):
     if not isinstance(data, dict):
         raise GeoJsonValidationError("A GeoJSON document must be a JSON object.")
     root_type = data.get("type")
-    if root_type not in GEOJSON_ROOT_TYPES:
+    if not isinstance(root_type, str) or root_type not in GEOJSON_ROOT_TYPES:
         raise GeoJsonValidationError(
-            f"The root type is {root_type!r}; expected FeatureCollection, Feature or a geometry type."
+            f"The root type is {_shown(root_type)}; expected FeatureCollection, Feature or a geometry type."
         )
     if root_type == "FeatureCollection":
         features = data.get("features")
@@ -174,7 +190,14 @@ def load_geojson_text(text):
         data = json.loads(text)
     except json.JSONDecodeError as exc:
         raise GeoJsonValidationError(f"The file is not valid JSON: {exc}") from exc
-    validate_geojson(data)
+    except ValueError as exc:
+        raise GeoJsonValidationError("The file is not valid JSON: it holds a number with too many digits.") from exc
+    except RecursionError as exc:
+        raise GeoJsonValidationError("The file is nested too deeply to read.") from exc
+    try:
+        validate_geojson(data)
+    except RecursionError as exc:
+        raise GeoJsonValidationError("The file is nested too deeply to read.") from exc
     return data
 
 
@@ -287,6 +310,23 @@ def summarize_geojson(data):
         "vertex_count": vertex_count,
         "property_keys": property_keys,
         "collection_members": foreign_members,
+    }
+
+
+def geojson_document_metadata(summary):
+    """Return the shared geospatial fields stored on the document record.
+
+    geo_bbox is [west, south, east, north] over every position in the file, or None when
+    the file holds no positions. geo_geometry_types lists the geometry types present, sorted,
+    without the null geometry. Other geospatial formats write the same four fields.
+    """
+    return {
+        "geo_bbox": summary["bbox"],
+        "geo_feature_count": summary["feature_count"],
+        "geo_geometry_types": sorted(
+            geometry_type for geometry_type in summary["geometry_type_counts"] if geometry_type != "null"
+        ),
+        "geo_crs": GEOJSON_CRS,
     }
 
 

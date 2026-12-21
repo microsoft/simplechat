@@ -1,7 +1,7 @@
 # test_orchestration_export_catalog_admission.py
 """Functional tests for server-admitted export format/profile subsets.
 
-Version: 0.261.139
+Version: 1.0.295
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Real registry, compiler, planner, leases, checkpoints and rendering services are used.
@@ -18,6 +18,7 @@ import pytest
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input
 from test_orchestration_render_waiting_runtime import lifecycle, production_modules, render_runtime
 from test_support.app_stubs import stubbed_config
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def _catalog(*pairs):
@@ -55,6 +56,7 @@ def _normalize(runtime, raw, catalog=None):
         raw, 'conversation-1', 'owner', settings={'chat_orchestration_max_steps': 8},
         contract_version=2, available_capability_ids=['compose', 'render_file'],
         export_catalog=catalog,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -203,6 +205,7 @@ def test_compiler_preserves_required_files_named_bindings_and_final_response(run
     plan = _normalize(runtime, raw, catalog)
     checked = runtime.schema.validate_plan(
         plan, available_capability_ids=['compose', 'render_file'], contract_version=2, export_catalog=catalog,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert [step['step_id'] for step in checked['steps']] == ['draft', 'file']
     assert checked['steps'][1]['depends_on'] == ['draft']
@@ -260,6 +263,7 @@ def test_selected_workbook_profile_preserves_explicit_options(runtime):
     output = {
         'name': 'answer', 'kind': 'records-v1',
         'columns': [{'name': 'id', 'value_type': 'string', 'nullable': False}],
+        'enumerates': {'rows': 'authored'},
     }
     options = {'columns': ['id'], 'sheet_name': 'Prepared data'}
     raw = _raw_plan('xlsx', 'tabular_workbook_v1', output=output, options=options)
@@ -313,8 +317,10 @@ def test_saved_contract_cannot_be_reinterpreted_by_an_editor_keyword(runtime, op
     plan = _normalize(runtime, _raw_plan())
     original = deepcopy(plan)
     arguments = (plan, {}) if operation == 'apply_plan_edits' else (plan,)
+    # Only the validator takes the workflow step preparers (from 1.0.295).
+    preparers = {} if operation == 'apply_plan_edits' else {'workflow_step_preparers': workflow_step_preparers()}
     with pytest.raises(runtime.schema.PlanValidationError):
-        getattr(runtime.schema, operation)(*arguments, contract_version=version, export_catalog=[])
+        getattr(runtime.schema, operation)(*arguments, contract_version=version, export_catalog=[], **preparers)
     assert plan == original
 
 
@@ -337,12 +343,18 @@ def test_planner_prompt_and_elicitation_repair_keep_the_same_admitted_pairs(life
 def test_planner_rejects_a_model_file_request_outside_its_actual_catalog(lifecycle):
     calls = []
     planner = importlib.import_module('functions_orchestration_planner')
+    # From 1.0.158 the unoffered capability is returned to the planner with what the request
+    # offers; naming it again ends planning, and nothing is widened.
     with pytest.raises(planner.PlannerError) as failure:
-        _planned(lifecycle, [{'kind': 'plan', **_raw_plan()}], [], calls)
+        _planned(lifecycle, [{'kind': 'plan', **_raw_plan()}, {'kind': 'plan', **_raw_plan()}], [], calls)
     assert failure.value.reason == 'invalid_plan_or_missing_requirement'
-    assert len(calls) == 1
+    assert len(calls) == 2
     context = json.loads(calls[0]['messages'][1]['content'])
     assert all(capability['id'] != 'render_file' for capability in context['capabilities'])
+    correction = calls[1]['messages'][-1]['content']
+    assert 'capabilities_this_request_offers' in correction
+    offered = json.loads(correction.split('correct every item listed): ', 1)[1])
+    assert 'render_file' not in json.dumps(offered.get('capabilities_this_request_offers', []))
     assert lifecycle.render_calls == [] and lifecycle.blobs.uploads == 0
 
 

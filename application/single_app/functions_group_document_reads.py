@@ -20,12 +20,11 @@ from functions_document_queries import (
 from functions_documents import (
     ALLOWED_DOCUMENT_SORT_FIELDS,
     _document_with_current_bookkeeping,
-    _document_revision_sort_key,
     build_workspace_tags_from_counts,
-    sanitize_tags_for_filter,
-    select_current_documents,
     sort_documents,
 )
+from functions_document_revisions import _document_revision_sort_key, select_current_documents
+from functions_document_tag_filters import sanitize_tags_for_filter
 from functions_document_status import is_document_processing_complete
 from functions_group import (
     find_group_by_id,
@@ -40,7 +39,8 @@ from functions_group_document_access import (
     require_group_document_read_context,
 )
 from functions_settings import get_settings
-from functions_document_provenance import ORIGIN_KIND_FIELD, remember_document_origin_summary
+from functions_document_origin import ORIGIN_KIND_FIELD
+from functions_document_provenance import remember_document_origin_summary
 from functions_group_document_policy import group_document_approval_pending
 from functions_group_document_policy import GROUP_DOCUMENT_MANAGER_ROLES
 from functions_group_document_collaboration import (

@@ -37,6 +37,7 @@ from functions_orchestration_result_contracts import (
     canonical_bytes,
     choice,
     digest,
+    holds_value,
     identifier,
     integer,
     output_name,
@@ -46,13 +47,14 @@ from functions_orchestration_result_contracts import (
     validate_record,
     validate_result_role,
 )
+from functions_execution_check_scope import shared_execution_checks
 from functions_orchestration_source_access import verify_orchestration_input_sources
 from functions_workflow_collections import (
     CollectionWriteBudget,
     RecordTreeWriter,
     iter_record_tree,
 )
-from functions_workflow_results import read_result_records
+from functions_workflow_result_sections import read_result_records
 
 
 MAX_VALUE_BYTES = 8 * 1024 * 1024
@@ -69,6 +71,9 @@ _MANIFEST_FIELDS = frozenset({"version", "producer", "role", "status", "lineage"
 _OUTPUT_FIELDS = frozenset({
     "kind", "columns", "completeness", "content_sha256", "size_bytes", "item_count", "character_count", "storage",
 })
+# Written for every records-v1 output from 1.0.229: how many records hold a value in each
+# column. A manifest saved before has no such member and is read as it was.
+_OUTPUT_COLUMN_VALUES = "column_value_counts"
 _LINEAGE_FIELDS = frozenset({"origin", "source_policy", "sources", "upstream", "allow_partial_inputs"})
 # Characters per saved record of an encoded JSON value. Readers join the records back together.
 _VALUE_RECORD_CHARS = 16384
@@ -363,7 +368,13 @@ def _lineage(value):
 
 
 def _reference(producer, name, output, manifest_sha256):
-    if type(output) is not dict or set(output) != _OUTPUT_FIELDS or type(output["columns"]) is not list:
+    if (
+        type(output) is not dict or set(output) - {_OUTPUT_COLUMN_VALUES} != _OUTPUT_FIELDS
+        or type(output["columns"]) is not list
+    ):
+        raise ResultContractError("result_manifest_invalid")
+    counts = output.get(_OUTPUT_COLUMN_VALUES)
+    if _OUTPUT_COLUMN_VALUES in output and type(counts) is not list:
         raise ResultContractError("result_manifest_invalid")
     reference = ResultRef(
         producer=producer, output_name=name, kind=output["kind"], manifest_sha256=manifest_sha256,
@@ -371,6 +382,7 @@ def _reference(producer, name, output, manifest_sha256):
         item_count=output["item_count"], completeness=Completeness.from_dict(output["completeness"]),
         columns=tuple(RecordColumn.from_dict(item) for item in output["columns"]),
         character_count=output["character_count"],
+        column_value_counts=tuple(counts) if counts is not None else None,
     )
     storage = output["storage"]
     if (
@@ -514,8 +526,10 @@ class OrchestrationResults:
     def read_operation(self):
         """Bound one synchronous projection, with fresh authority and commits before return.
 
-        Coalesce immutable manifests, lineage work and initial authority reads. Final
-        validation uses live authority, without positive-authority reuse. Never span
+        Coalesce immutable manifests, lineage work and initial authority reads, and the
+        store's checks of the attempt it is bound to (from 1.0.168). Final validation uses
+        live authority, without positive-authority reuse, and checks each such attempt once
+        more on a read made now. Never span
         a provider call, wait, write or publication. Nested projections share the
         boundary; escaped readers and copied contexts cannot retain its authority.
         """
@@ -526,24 +540,28 @@ class OrchestrationResults:
         token = self._read_operation.set(operation)
         authority_token = self.access._read_operation.set(operation)
         fresh = None
-        try:
-            yield
-            # Discard every authority snapshot before checking the complete read set again.
-            fresh = _ResultReadOperation()
-            self._read_operation.set(fresh)
-            self.access._read_operation.set(None)
-            for reference in operation.references.values():
-                self._load_manifest(reference)
-            for (producer, _, current), (lineage, _) in operation.lineages.items():
-                self._authorize_lineage(producer, lineage, force_current=current)
-            for producer in operation.producers:
-                self.access.authorize_producer(producer)
-        finally:
-            operation.active = False
-            if fresh is not None:
-                fresh.active = False
-            self.access._read_operation.reset(authority_token)
-            self._read_operation.reset(token)
+        with shared_execution_checks() as executions:
+            try:
+                yield
+                # Discard every authority snapshot before checking the complete read set again.
+                fresh = _ResultReadOperation()
+                self._read_operation.set(fresh)
+                self.access._read_operation.set(None)
+                executions.close()
+                for reference in operation.references.values():
+                    self._load_manifest(reference)
+                for (producer, _, current), (lineage, _) in operation.lineages.items():
+                    self._authorize_lineage(producer, lineage, force_current=current)
+                for producer in operation.producers:
+                    self.access.authorize_producer(producer)
+                # Each attempt the read checked, once more on a read made now.
+                executions.recheck()
+            finally:
+                operation.active = False
+                if fresh is not None:
+                    fresh.active = False
+                self.access._read_operation.reset(authority_token)
+                self._read_operation.reset(token)
 
     @contextmanager
     def single_check(self):
@@ -552,10 +570,10 @@ class OrchestrationResults:
         A result's check authorizes its producer, then every result in its lineage, and
         each of those read the conversation and its run again: four reads a result, though
         the conversation is one document and a turn's results share a few runs. Inside this
-        boundary each document and manifest is read once, now. Nothing is kept when it
-        ends, so the next check reads everything again: this removes repeats within one
-        check, never a check. It spans no write and no wait, and nests inside a bounded
-        read without changing it.
+        boundary each document and manifest is read once, now, and so is the attempt the
+        store is bound to (from 1.0.168). Nothing is kept when it ends, so the next check
+        reads everything again: this removes repeats within one check, never a check. It
+        spans no write and no wait, and nests inside a bounded read without changing it.
         """
         if _current_read_operation(self._read_operation) is not None:
             yield
@@ -563,12 +581,13 @@ class OrchestrationResults:
         operation = _ResultReadOperation()
         token = self._read_operation.set(operation)
         authority_token = self.access._read_operation.set(operation)
-        try:
-            yield
-        finally:
-            operation.active = False
-            self.access._read_operation.reset(authority_token)
-            self._read_operation.reset(token)
+        with shared_execution_checks():
+            try:
+                yield
+            finally:
+                operation.active = False
+                self.access._read_operation.reset(authority_token)
+                self._read_operation.reset(token)
 
     def lineage_names_external_source(self, references):
         """Whether one of these retained results, or a result it was prepared from, names an
@@ -745,13 +764,22 @@ class OrchestrationResults:
                 account(b"[")
                 count = 0
                 identities = set()
+                # Records holding a value in each column, counted as they are written (from
+                # 1.0.229): a result can be complete and still hold nothing in a column, and
+                # nothing after this write could tell (run 24, TRE-14 t1: 152 records, four
+                # columns empty in every one).
+                filled = [0] * len(output.columns)
                 for item in output.value:
                     if count >= output.completeness.actual_count:
                         raise ResultContractError("result_count_invalid")
                     encoded = canonical_bytes(item)
                     item = json.loads(encoded)
                     _validate_item(output.kind, item, output.columns, source_snapshots)
-                    if output.kind != "records-v1":
+                    if output.kind == "records-v1":
+                        for index, column in enumerate(output.columns):
+                            if holds_value(item[column.name]):
+                                filled[index] += 1
+                    else:
                         key = item["evidence_id"] if output.kind == "evidence-set-v1" else _source_key(item)
                         if key in identities:
                             raise ResultContractError("result_duplicate_item")
@@ -784,6 +812,8 @@ class OrchestrationResults:
                 "size_bytes": size_bytes, "item_count": count, "storage": writer.finish(),
                 "character_count": len(output.value) if output.kind in _TEXT_KINDS else None,
             }
+            if output.kind == "records-v1":
+                stored_outputs[output.name][_OUTPUT_COLUMN_VALUES] = filled
         manifest = {
             "version": TASK_RESULT_VERSION, "producer": producer.to_dict(), "role": role, "status": status,
             "lineage": lineage, "outputs": stored_outputs,

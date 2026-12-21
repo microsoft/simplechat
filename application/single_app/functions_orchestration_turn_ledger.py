@@ -64,6 +64,8 @@ FINDING_ASKED_AGAIN = 'asked_again'
 FINDING_REPEATED = 'repeated'
 FINDING_CEILING = 'ceiling'
 FINDING_NOT_CORRECTABLE = 'not_correctable'
+# The completed results a failed attempt's reply lists: one observation for each state.
+COMPLETED_RESULTS_LISTED = 'completed_results_listed'
 
 _LOG_PREFIX = '[ORCHESTRATION_LEDGER]'
 _CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
@@ -74,11 +76,16 @@ _DIGEST = re.compile(r'[a-f0-9]{64}')
 _IDENTIFIER_FIELDS = (
     'run_id', 'step_id', 'capability_id', 'follows_run_id', 'producer_step_id', 'producer_capability_id',
     'approval_run_id',
+    # The run of a result a step read, beside ``producer_step_id`` (from 1.0.230): an output
+    # entry names every result it was made from, earlier turns' included.
+    'producer_run_id',
 )
 _CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery', 'approval_mode')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
 # ``detail``: whether what an author was told held more than the rule it broke.
-_FLAG_FIELDS = ('new', 'reused', 'detail')
+# ``closer_look``: the finding went back with more of the place it names, because its author
+# had been given it before or it held nothing to act on (from 1.0.161).
+_FLAG_FIELDS = ('new', 'reused', 'detail', 'closer_look')
 _ARTIFACT_FIELDS = {'kind', 'digest', 'key'}
 _SYSTEM_FIELDS = ('_rid', '_self', '_etag', '_attachments', '_ts')
 
@@ -359,7 +366,9 @@ class TurnLedger:
         """Counts for one telemetry record. Codes and numbers only."""
         with self._lock:
             entries = [dict(entry) for entry in self._entries]
-        told = [entry for entry in entries if entry['kind'] in _TOLD_KINDS]
+        # An entry with an ``artifact`` records an output a step made (from 1.0.230); no
+        # author was told it.
+        told = [entry for entry in entries if entry['kind'] in _TOLD_KINDS and 'artifact' not in entry]
         by_author = {}
         for entry in entries:
             if entry['kind'] == 'call':
@@ -382,6 +391,8 @@ class TurnLedger:
             'repeated_finding_count': sum(1 for entry in told if entry.get('new') is False),
             'asked_again_count': sum(1 for entry in told if entry.get('outcome') == FINDING_ASKED_AGAIN),
             'ceiling_count': sum(1 for entry in told if entry.get('outcome') == FINDING_CEILING),
+            # Findings that went back with a closer look at the place they name (from 1.0.161).
+            'closer_look_count': sum(1 for entry in told if entry.get('closer_look') is True),
             # Findings that named a rule and held nothing to act on, and failed steps whose
             # author was never asked again: where the loop had nothing to work with.
             'finding_without_detail_count': sum(
@@ -392,6 +403,7 @@ class TurnLedger:
                 if entry.get('outcome') == 'failed' and entry.get('code') != 'dependency_unavailable'
                 and (entry.get('run_id'), entry.get('step_id')) not in corrected
             ),
+            'output_count': sum(1 for entry in entries if entry.get('code') == 'output_made'),
             'attempt_count': sum(
                 1 for entry in entries if entry['kind'] == 'started' and entry['phase'] == 'attempt'
             ),
@@ -404,6 +416,15 @@ class TurnLedger:
             'recovered_count': sum(
                 1 for entry in entries if entry['kind'] == 'recovery' and entry.get('outcome') == 'recovered'
             ),
+            # A turn that ended failed, and the completed results its last reply lists, by state
+            # (from 1.0.255).
+            **{
+                f'ended_failed_results_{state}_count': sum(
+                    entry.get('count', 0) for entry in entries
+                    if entry.get('code') == COMPLETED_RESULTS_LISTED and entry.get('outcome') == state
+                    and attempts and entry.get('run_id') == attempts[-1].get('run_id')
+                ) for state in ('shown', 'withheld', 'not_readable')
+            },
             'last_attempt_outcome': attempts[-1].get('outcome') if attempts else None,
             'last_attempt_code': attempts[-1].get('code') if attempts else None,
             'ledger_truncated': self.truncated, 'ledger_saved': self._saved_count == len(entries),
@@ -472,12 +493,14 @@ class Exchange:
 
     def finding(
         self, finding, *, code=None, rule=None, kind='finding', correctable=True, identity=None, detail=None,
+        closer_look=None,
     ):
         """Enter what the author would be told. Returns ``(new, again)``.
 
         ``new`` says whether this exchange had not been given it. ``again`` says whether the
         author is asked again: only for something new, only below the ceiling, and only when
-        the finding is one its author can act on.
+        the finding is one its author can act on. ``closer_look`` records that the finding
+        was entered with more of the place it names.
         """
         identity = identity or finding_identity(finding)
         new = record_finding(self.given, identity)
@@ -488,6 +511,7 @@ class Exchange:
         self.ledger.append(
             self.phase, self.author, kind, identity=identity, new=new, code=code, rule=rule,
             attempt=self.calls, ceiling=self.ceiling, detail=detail if kind == 'finding' else None,
+            closer_look=True if closer_look is True else None,
             outcome=(
                 FINDING_ASKED_AGAIN if again else FINDING_NOT_CORRECTABLE if correctable is not True
                 else FINDING_CEILING if new else FINDING_REPEATED

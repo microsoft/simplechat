@@ -1,7 +1,7 @@
 # test_security_authorization_hardening.py
 """
 Functional test for security authorization hardening.
-Version: 0.261.516
+Version: 1.0.236
 Implemented in: 0.241.007; 0.241.010; 0.241.011; 0.241.013; 0.241.014; 0.241.022
 
 This test ensures Azure AI Search filter literals are escaped, active group
@@ -15,8 +15,11 @@ workspace rendering escapes untrusted text.
 import ast
 import os
 import sys
+from types import SimpleNamespace
 from typing import Any, Dict, List
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
+from test_support.public_error_names import add_public_error_names
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,7 +55,7 @@ GROUP_PROMPTS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_
 GROUPS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_groups.py")
 APPROVALS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "functions_approvals.py")
 CONTROL_CENTER_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_control_center.py")
-CHATS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_chats.py")
+CHATS_FILE = CHAT_SOURCES
 TABULAR_PLUGIN_FILE = os.path.join(
     ROOT_DIR,
     "application",
@@ -110,7 +113,7 @@ def read_config_version():
 
 
 def load_functions(file_path, function_names, namespace=None):
-    source = read_file_text(file_path)
+    source = file_path.read_text() if file_path is CHATS_FILE else read_file_text(file_path)
     parsed = ast.parse(source, filename=file_path)
     selected_nodes = [
         node for node in parsed.body
@@ -122,6 +125,7 @@ def load_functions(file_path, function_names, namespace=None):
     )
     module = ast.Module(body=selected_nodes, type_ignores=[])
     exec_namespace = dict(namespace or {})
+    add_public_error_names(exec_namespace)
     exec(compile(module, file_path, "exec"), exec_namespace)
     return exec_namespace, source
 
@@ -142,6 +146,7 @@ def load_workspace_branding():
     ]
     assert len(nodes) == len(wanted)
     namespace = {"re": sys.modules["re"]}
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), path, "exec"), namespace)
     return namespace
 
@@ -446,11 +451,13 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
         },
         {
             "CosmosResourceNotFoundError": DummyNotFoundError,
-            "cosmos_conversations_container": DummyConversationContainer({"id": "conv-1", "user_id": "user-1"}),
+            "config": SimpleNamespace(
+                cosmos_conversations_container=DummyConversationContainer({"id": "conv-1", "user_id": "user-1"}),
+            ),
             # Plain personal conversations: not a shared conversation's record, not linked to one.
             "is_shared_conversation_backing": lambda conversation_item: False,
             "build_conversation_participation_context": load_functions(
-                os.path.join(ROOT_DIR, "application", "single_app", "functions_collaboration.py"),
+                os.path.join(ROOT_DIR, "application", "single_app", "functions_collaboration_participation.py"),
                 {"build_conversation_participation_context"},
                 {
                     "is_collaboration_source_conversation": lambda conversation_item: False,
@@ -485,7 +492,7 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
     authorized_item = authorize_conversation("user-1", "conv-1")
     assert authorized_item["user_id"] == "user-1"
 
-    namespace["cosmos_conversations_container"] = DummyConversationContainer({"id": "conv-1", "user_id": "user-2"})
+    namespace["config"].cosmos_conversations_container = DummyConversationContainer({"id": "conv-1", "user_id": "user-2"})
     try:
         authorize_conversation("user-1", "conv-1")
     except PermissionError:
@@ -493,7 +500,7 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
     else:
         raise AssertionError("Expected foreign conversation ownership to raise PermissionError")
 
-    namespace["cosmos_conversations_container"] = DummyConversationContainer(exc=DummyNotFoundError())
+    namespace["config"].cosmos_conversations_container = DummyConversationContainer(exc=DummyNotFoundError())
     try:
         authorize_conversation("user-1", "missing-conv")
     except LookupError:

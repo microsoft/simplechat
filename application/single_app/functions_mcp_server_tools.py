@@ -22,14 +22,9 @@ from functions_collaboration import (
     list_personal_collaboration_conversations_for_user,
     serialize_collaboration_conversation,
 )
-from functions_documents import (
-    _query_accessible_documents,
-    get_workspace_tags,
-    normalize_tag,
-    sanitize_tags_for_filter,
-    select_current_documents,
-    sort_documents,
-)
+from functions_documents import get_workspace_tags, sort_documents
+from functions_document_revisions import _query_accessible_documents, select_current_documents
+from functions_document_tag_filters import normalize_tag, sanitize_tags_for_filter
 from functions_message_artifacts import filter_assistant_artifact_items
 from functions_message_deletion import is_soft_deleted_message
 from functions_personal_workflows import (
@@ -642,6 +637,24 @@ def _require_personal_workflow_execution_enabled(auth_context):
     raise PermissionError("Personal workflow execution is not available to this delegated user.")
 
 
+def _require_m365_workflow_admission(workflow, auth_context):
+    """Refuse a workflow that uses Microsoft 365 when this delegated user lacks M365User.
+
+    The run executes without a signed-in session, so the roles in the caller's delegated token,
+    the same roles the workflow check above reads, are checked before anything is queued. A
+    token with no roles is refused for such a workflow whenever the requirement is on.
+    """
+    # Imported here for the same import-cycle reason as the durable queue below.
+    from functions_m365_context import M365PolicyError
+    from functions_m365_runtime import require_m365_workflow_admission
+
+    roles = tuple(getattr(auth_context, "roles", ()) or ())
+    try:
+        require_m365_workflow_admission(workflow, roles)
+    except M365PolicyError as error:
+        raise PermissionError(error.payload["message"]) from error
+
+
 def _serialize_personal_workflow_summary(workflow):
     workflow = workflow if isinstance(workflow, dict) else {}
     description, description_truncated = _truncate_text(
@@ -776,6 +789,7 @@ def execute_workflow(auth_context, arguments=None):
             "Workflow not found. Use list_personal_workflows to find the generated workflow id; "
             "workflow display names are not accepted."
         )
+    _require_m365_workflow_admission(workflow, auth_context)
     if workflow.get("durable_execution") is True:
         # Resolve lazily to avoid the queue/runner/plugin-loader import cycle.
         from functions_workflow_runtime import queue_durable_workflow_run

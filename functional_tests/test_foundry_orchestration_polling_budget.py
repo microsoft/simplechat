@@ -26,6 +26,7 @@ from test_orchestration_external_configuration_capture import (
     _web_attestor, capture_runtime, gather_modules, run_gather,
 )
 from test_support.offline_bootstrap import OfflineContainer
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 class VirtualClock:
@@ -281,9 +282,11 @@ def test_no_control_keeps_sdk_defaults_and_token_limit(polling_runtime):
 @pytest.mark.parametrize("error,code,retryable", [
     (ConnectionResetError("PRIVATE_TRANSPORT"), "connection_failed", True),
     (TimeoutError("PRIVATE_TIMEOUT"), "provider_timeout", True),
+    # A 429 is a request limit under the one provider-condition policy (1.0.162), as a model
+    # request's 429 is; before, a search's 429 was provider_http_error with the status.
     (HttpResponseError(message="PRIVATE_429", response=SimpleNamespace(
         status_code=429, reason="throttled", headers={}, content_type="application/json",
-    )), "provider_http_error", True),
+    )), "provider_rate_limited", True),
     (HttpResponseError(message="PRIVATE_400", response=SimpleNamespace(
         status_code=400, reason="bad request", headers={}, content_type="application/json",
     )), "provider_http_error", False),
@@ -326,6 +329,7 @@ def _execute_web_plan(runtime, monkeypatch, *, step_budget=180, run_budget=600, 
         },
         "conversation-1", "owner", settings=settings, contract_version=2,
         available_capability_ids=["web_search"],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     clock = runtime.polling.clock
 

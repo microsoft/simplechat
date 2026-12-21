@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.97
+Version: 1.0.333
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -21,12 +21,65 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
+
+Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
+contract's description of request_resolution.acts_on and acts_on_not_offered.
+
+Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
+Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable
+false says, and that the planner is told once which records inputs an authored output's step reads.
+
+Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
+contract's description of made_from_not_offered and runs_not_offered.
+
+Recaptured in 1.0.232 (records outputs state what they enumerate). Every difference is the
+planner contract's sentence on enumerates for a compose records-v1 output.
+
+Recaptured in 1.0.231 (run 24 class 4, typed form answers). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the clarification reasons gain workflow_choice and merge_layout; accepted_choices
+  are described as facts the plan is checked against; the workflow choice and the proposed merge
+  layout are asked with server-written questions.
+
+Recaptured in 1.0.229 (per-column value counts on retained results). Every difference is
+the planner contract's sentence on rows_with_a_value for an earlier result's columns.
+
+Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the question shape gains clarification_context.reason, with the rule that one
+  reason is asked once a turn; retained_results describes read_by_shown_answers.
+
+Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
+difference is the planner context's new ``source_scope`` field, each earlier run's
+``source_scope`` in place of ``requested_sources``, and the rewritten descriptions of those fields
+in the planner and resolver instructions.
+
+Recaptured in 1.0.200 (earlier turns as typed planner facts). Every difference is the
+planner instructions' new description of each earlier run's ``outcome``, or the sentence on
+selected answers bound to an answer step moved ahead of the conversation_only passage and
+stated for either source policy.
+
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text.
+
+Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required answer and
+replacing an open proposal). Every difference is the workflow proposal instructions in the planner
+prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
+proposal selects an answer), or the new optional relation input in the workflow_propose contract.
+
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
+is given.
+
 Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
 the end of the workflow proposal instructions in the planner prompt (a saved workflow that
 already does what the user asks is asked about through the elicitation shape, and an answer
 that states it names it in compose's "workflows"), that compose argument in the capability
-contracts where the request's catalog lists a workflow, or a line number of a plan check in
-an error_site.
+contracts where the request's catalog lists a workflow.
 
 Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
 'x-content' mark on the content fields of the prepared slide deck schema, which the answer
@@ -47,7 +100,7 @@ that applies whatever the gated setting says:
 - prepared-content profiles: efccad962 (slide geometry), 8002279ce (Mermaid diagrams);
 - planner prompt: e93122687 (source_policy), e5ca5cf54, 99c295d7b, 65b028b71, 0d0b74b58, 989d9845a,
   197d9e498 (file deliverables only when asked), 0e4ed5462 (image guidance only when generate_image
-  is offered, chart versus diagram, saved memory instructions, error_site in planner logs),
+  is offered, chart versus diagram, saved memory instructions),
   f2d47fee1 (0.261.445: Plan limits on every request, one correction for an over-budget plan),
   5aea1e9eb (request_resolution.open_question).
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
@@ -73,8 +126,7 @@ Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the pl
 and the value in the planner's context.
 
 Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
-the step limit of a calculation program in the capability contracts (32 to 64) or a line
-number in a planner log site.
+the step limit of a calculation program in the capability contracts (32 to 64).
 
 Recaptured in 0.261.557 (workflow tasks read Microsoft 365 without an agent), under the
 all-sources-on policy the functional tests run with. The only difference is the
@@ -87,16 +139,51 @@ cumulative_status hold.
 
 Recaptured in 0.261.540 (findings of the sixth orchestration test run). Every difference is
 the calculation grammar's text in the capability contracts (an empty effective date, and one
-reading of a date) or a line number in a planner log site.
+reading of a date).
 
 Recaptured in 0.261.524 (findings of the fifth orchestration test run). The capture at that
-commit was diffed line by line against the fixture, and every difference is one of three
+commit was diffed line by line against the fixture, and every difference is one of two
 deliberate changes that apply whatever the gated setting says:
 - planner prompt: retained_results is described where existing-result bindings are;
 - capability contracts: the calculation grammar says an empty cell is no value and that a
-  column's decimal mark is read from the whole column;
-- error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
-  lines added to it.
+  column's decimal mark is read from the whole column.
+
+Recaptured in 1.0.209 (per-plan capability limits). Every difference is a capability's
+max_per_plan (null for every capability that only reads or computes), the per-step document
+refusal's feedback without a count that no longer exists, or the workflow results instructions
+without a count.
+
+Recaptured in 1.0.208 (calculation resource bounds and hand-off admission). The capture was
+diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the plan shape and its definition gain intent.delivery;
+- capability contracts: tabular_analyze has no per-plan step limit (max_per_plan null);
+- plans: the normalized intent keeps delivery ("now");
+- the per-step document refusal: "The complete source selection exceeds the document limit of one
+  step." with steps_of_this_capability_a_plan_may_have in its feedback.
+
+Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
+  and states that a step using an earlier output's maker reads it or what it was made from.
+
+Recaptured in 1.0.320 (workflow tasks that read the web). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
+  the user gave, in task_actions and runs on the default model.
+- workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
+- workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
+  web_search where the deployment offers it to orchestration.
+
+Recaptured in 1.0.326 (changing from chat a workflow this conversation created). The capture
+was diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow proposal instructions describe the "revises" relation, the
+  "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change
+  an accepted workflow";
+- capability schema: the workflow_propose relation kind enum adds "revises".
+
+Recaptured in 1.0.333 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):

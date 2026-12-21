@@ -6,7 +6,10 @@ import jwt
 import requests
 from flask import Response
 
+import time
 from config import *
+from flask import jsonify, redirect, render_template, request, session, url_for
+from urllib.parse import quote
 from config import DISABLE_APP_SERVICE_EASY_AUTH_LOGOUT
 from functions_activity_logging import log_user_login, record_user_login_session_activity
 from functions_terms_of_use import (
@@ -30,6 +33,15 @@ from functions_debug import debug_print
 from functions_settings import get_settings, sanitize_settings_for_user
 from functions_m365_connections import CHAT_AUTH_STATE_PREFIX, WORKFLOW_AUTH_STATE_PREFIX
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+# Names other modules take from this one, through `from route_frontend_authentication import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_authentication",
+]
 
 
 _OAUTH_LOGIN_ERROR_CODES = frozenset({

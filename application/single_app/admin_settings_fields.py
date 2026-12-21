@@ -371,7 +371,7 @@ EXTERNAL_LINK_ALLOWED_SCHEMES = ("http", "https")
 
 # Placeholder a stored secret is replaced with before it is sent to a browser.
 #
-# This mirrors ``functions_settings.ADMIN_SETTINGS_SECRET_REDACTED_VALUE`` rather
+# This mirrors ``admin_settings_secret_utils.ADMIN_SETTINGS_SECRET_REDACTED_VALUE`` rather
 # than importing it. This module is a pure declaration that several functional
 # tests import directly, and ``functions_settings`` reaches ``config``, which
 # builds a Cosmos client at import time. The schema test pins the two values
@@ -1416,8 +1416,9 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "select",
             "label": "Identity sent in the header",
             "help": (
-                "Object id is stable when a user is renamed; UPN is readable in gateway "
-                "logs. The tenant variants qualify the value for a multi-tenant gateway."
+                "The value is hashed before it is sent, so a gateway never sees the identity "
+                "itself. Object id is stable when a user is renamed. The tenant variants "
+                "qualify the value for a multi-tenant gateway."
             ),
             "default": DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_VALUE_TYPE,
             "options": [
@@ -3246,7 +3247,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_speech_to_text_input",
             "type": "switch",
             "label": "Voice input (speech-to-text)",
-            "help": "Users can record up to 90 seconds in the chat box instead of typing.",
+            "help": (
+                "Users dictate into the chat box and text fields; words appear as they "
+                "speak and stay editable."
+            ),
             "default": False,
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },
@@ -3256,6 +3260,44 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Voice responses (text-to-speech)",
             "help": "Each message gains a speaker button that reads the response aloud.",
             "default": False,
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
+            "key": "text_to_speech_model_selection",
+            "type": "component",
+            "component": "text-to-speech-model-selection",
+            "label": "Spoken replies model",
+            "help": (
+                "Optional. Reads replies aloud with a model from AI Connections instead of the "
+                "Speech settings above: a MAI voice on an Azure Speech connection, or a "
+                "text-to-speech deployment such as gpt-4o-mini-tts. Leave it on Azure Speech "
+                "settings to keep the voices above. This selection saves immediately."
+            ),
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
+            "key": "transcription_model_selection",
+            "type": "component",
+            "component": "transcription-model-selection",
+            "label": "Dictation transcription model",
+            "help": (
+                "Optional. Transcribes recorded dictation with a model from AI Connections "
+                "instead of the Speech settings above: MAI-Transcribe on an Azure Speech "
+                "connection, or a transcription deployment such as gpt-4o-transcribe. Live "
+                "dictation runs only on the Speech settings, so with a model chosen here voice "
+                "input records and uploads. This selection saves immediately."
+            ),
+            "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
+        },
+        {
+            "type": "component",
+            "component": "live-dictation-connection-test",
+            "label": "Live dictation connection",
+            "help": (
+                "Opens a WebSocket from this browser to SimpleChat, the way users' dictation "
+                "does, so a gateway in front of SimpleChat is part of the test. Uses saved "
+                "settings."
+            ),
             "group": {"id": "capabilities", "label": "Capabilities", "variant": "behavior"},
         },
         {
@@ -4835,30 +4877,15 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Gather Again When The Answer States A Gap",
             "help": (
                 "When the check of an answer reports that the answer could only say that "
-                "something asked for was not in what was gathered, the answer is held and the "
-                "planner is asked once for a plan that gathers more. If it has none, the held "
-                "answer is delivered as it stands. Adds planner calls and time to those turns. "
-                "Has no effect unless Recover From Step Failures and Revise The Plan After A "
-                "Failed Step are on."
+                "something asked for was not in what was gathered, the planner is asked, while "
+                "the answer waits, whether another search or read can find it. If it plans one, "
+                "the answer is held and the next attempt gathers again; if it says none can, the "
+                "answer is delivered at once with the gap stated. Adds a planner decision to "
+                "those turns, and an attempt where it gathers again. Has no effect unless "
+                "Recover From Step Failures and Revise The Plan After A Failed Step are on."
             ),
             "default": True,
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},
-        },
-        {
-            "key": "enable_chat_orchestration_claim_check",
-            "type": "switch",
-            "label": "Check Answers Claim By Claim",
-            "help": (
-                "The check of an answer lists what the request asks for and every claim the "
-                "answer makes, then asks the gathered evidence about each claim, in as many "
-                "model calls as the evidence needs. A claim no evidence supports or a source "
-                "contradicts is edited out of the answer, and a requested item no claim "
-                "addresses sends the answer step back to its inputs for it. The answer step "
-                "writes from its inputs in as many calls as they need. Adds model calls to each "
-                "checked answer. Off: the answer is written and checked in one call each, with "
-                "all the evidence."
-            ),
-            "default": True,
         },
         {
             "key": "enable_chat_orchestration_sources_by_name",
@@ -6070,6 +6097,22 @@ ADMIN_SETTINGS_FIELDS = {
                 "group action can do, and they decide which permissions Microsoft asks people "
                 "to grant when they sign in."
             ),
+        },
+        {
+            "key": "require_member_of_m365_user",
+            "type": "switch",
+            "label": "Require M365User App Role",
+            "help": (
+                "Narrows Microsoft 365 to holders of the M365User app role, so it can be "
+                "rolled out to a named audience first. Everyone else sees no Microsoft 365 "
+                "sources in Profile, chat, agents, orchestration or workflows, and can't run "
+                "a workflow that reads Microsoft 365. Turning this on doesn't revoke Run as "
+                "approvals already given: their owners' scheduled runs continue until the "
+                "approval is revoked. Assign the role in the Enterprise App before turning "
+                "this on, or nobody will be able to use Microsoft 365."
+            ),
+            "default": False,
+            "group": {"id": "access", "label": "Access", "variant": "access"},
         },
     ],
     "m365-retrieval-configuration": [
@@ -9622,6 +9665,14 @@ V2_ONLY_FIELDS = {
     "embedding_model_selection": (
         "Both interfaces save the global embedding reference through the capability-models API. "
         "Classic has no named form field that could overwrite the shared binding or bypass compatibility checks."
+    ),
+    "text_to_speech_model_selection": (
+        "Saved through the capability-models API like the image default. Classic has no named "
+        "form field that could overwrite the shared binding."
+    ),
+    "transcription_model_selection": (
+        "Saved through the capability-models API like the image default. Classic has no named "
+        "form field that could overwrite the shared binding."
     ),
     "image_generation_model_selection": (
         "Both interfaces save this shared reference through the capability-models API. "

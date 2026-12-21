@@ -16,11 +16,12 @@ import sys
 import traceback
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CHAT_ROUTE = REPO_ROOT / "application" / "single_app" / "route_backend_chats.py"
+CHAT_ROUTE = CHAT_SOURCES
 IMPLEMENTED_VERSION = "0.250.159"
 
 
@@ -81,7 +82,7 @@ def load_search_adapter_namespace(flag_enabled=True, orchestration_result=None, 
         "_settings_flag_enabled": fake_settings_flag_enabled,
         "maybe_queue_direct_tabular_generated_output": fake_direct_preflight,
         "_shared_orchestrate_tabular_request": fake_orchestrate_tabular_request,
-        "_shared_queue_direct_tabular_generated_output_from_plan": object(),
+        "queue_direct_tabular_generated_output_from_plan": object(),
         "log_event": fake_log_event,
     })
     compiled = compile(ast.Module(body=selected_nodes, type_ignores=[]), str(CHAT_ROUTE), "exec")

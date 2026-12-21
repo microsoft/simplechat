@@ -40,6 +40,9 @@ import {
 } from '../../stores/orchestrationStore';
 import {
     KNOWLEDGE_BASIS_LABELS,
+    STEP_STATUS_LABELS,
+    UNFINISHED_STEP_LABEL,
+    UNFINISHED_STEP_SUMMARY,
     VISUAL_KIND_LABELS,
     describeInputBinding,
     describePlanner,
@@ -98,20 +101,6 @@ const costTone: Record<CostClass, string> = {
     high: 'text-danger',
 };
 
-const STATUS_LABELS: Record<StepStatus, string> = {
-    pending: 'Pending',
-    running: 'Running',
-    waiting: 'Waiting for results',
-    partial: 'Results with limits',
-    completed: 'Completed',
-    failed: 'Failed',
-    skipped: 'Skipped',
-    cancelled: 'Cancelled',
-};
-
-// A step a failed or stopped run never finished. Nothing is working on it any more.
-const UNFINISHED_STEP_LABEL = 'Not finished';
-const UNFINISHED_STEP_SUMMARY = 'The run ended before this step finished.';
 const UNFINISHED_STEP_TONE = 'bg-surface-3 text-text-3';
 
 /** A step argument key/value the run will use, minus the document fields shown as chips. */
@@ -241,6 +230,11 @@ function readableArguments(step: OrchestrationStep): Array<[string, string]> {
         }
         if (key === 'knowledge_basis' && typeof value === 'string') {
             entries.push(['answer basis', KNOWLEDGE_BASIS_LABELS[value] ?? value]);
+            continue;
+        }
+        if (key === 'saved_run_result' && typeof value === 'string') {
+            entries.push(['saved workflow result', value === 'as_is' ? 'Shown as the workflow wrote it'
+                : value === 'work_on' ? 'Used to write the answer' : value]);
             continue;
         }
         if (key === 'response_policy' && typeof value === 'string') {
@@ -426,7 +420,7 @@ export function OrchestrationRunView({
         // A run that failed or stopped as a whole can leave a step pending, running or waiting.
         const unfinished = willRun && stepUnfinishedByEndedRun(status, plan.status);
         const statusText = unfinished ? UNFINISHED_STEP_LABEL
-            : status === 'running' && roleLabel ? stepRoleLabel(step, true) : STATUS_LABELS[status];
+            : status === 'running' && roleLabel ? stepRoleLabel(step, true) : STEP_STATUS_LABELS[status];
         const summary = unfinished ? UNFINISHED_STEP_SUMMARY : stepRuntime[step.step_id]?.summary ?? '';
         const removed = new Set(edits.removed_document_ids[step.step_id] ?? []);
         const removable = new Set(stepRemovableDocumentIds(step));
@@ -784,7 +778,7 @@ export function OrchestrationRunView({
                                 />
                             ) : (
                                 <span className="text-[11px] text-text-3">
-                                    {unfinished ? UNFINISHED_STEP_LABEL : STATUS_LABELS[status]}
+                                    {unfinished ? UNFINISHED_STEP_LABEL : STEP_STATUS_LABELS[status]}
                                 </span>
                             )}
                         </div>

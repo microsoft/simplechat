@@ -1,8 +1,9 @@
 # v2_pending_action_stubs.py
 """
 The saved-action list request the V2 chat makes whenever a conversation is open.
-Version: 0.261.491
+Version: 1.0.257
 Implemented in: 0.261.307
+One call for every closed-API fixture, and one message for a request none answers: 1.0.257
 
 The chat reads a conversation's saved Microsoft 365 actions (an email or a calendar change
 waiting behind Send, Send now and Cancel) when the conversation opens, when the window comes back
@@ -11,7 +12,14 @@ these helpers, as a user with nothing saved would see it, so a suite about somet
 failed by a request it was never written to expect.
 
 A suite about the cards themselves builds the list with `pending_actions_payload(actions)`.
+
+Every background request the chat makes is listed in this file and nowhere else. A fixture
+calls `answer_background_poll(route)` first in its route handler; a request it still cannot
+answer is reported with `unanswered_requests_message(requests)`, which names the route and
+says where it belongs. Nothing here answers a route it does not list.
 """
+
+from urllib.parse import urlsplit
 
 PENDING_ACTIONS_PATH = "/api/msgraph/pending-actions"
 
@@ -57,3 +65,34 @@ def background_poll_payload(method, path):
         return pending_actions_payload()
     factory = BACKGROUND_POLL_PAYLOADS.get(path)
     return factory() if factory else None
+
+
+def answer_background_poll(route):
+    """Answer a Playwright route if it is one of the chat's background polls; say whether it was.
+
+    A closed-API fixture calls this first in its route handler, before it records or routes
+    anything of its own, so the polls are not among the requests a suite counts::
+
+        if answer_background_poll(route):
+            return
+
+    A suite about one of these requests answers that path itself before this call. A fixture
+    that forwards part of the API to the real routes forwards first and calls this for the rest.
+    """
+    request = route.request
+    payload = background_poll_payload(request.method, urlsplit(request.url).path)
+    if payload is None:
+        return False
+    route.fulfill(json=payload)
+    return True
+
+
+def unanswered_requests_message(requests):
+    """The failure message for requests a closed-API fixture refused, each named once."""
+    names = ", ".join(dict.fromkeys(str(request) for request in requests))
+    return (
+        f"The page made requests this fixture does not answer: {names}. "
+        "If the V2 chat now makes one in the background whenever a conversation is open, add its "
+        "path to BACKGROUND_POLL_PAYLOADS in ui_tests/fixtures/v2_pending_action_stubs.py, which "
+        "every closed-API suite shares. Otherwise answer it in this suite's own route handler."
+    )

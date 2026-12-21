@@ -32,7 +32,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 POLICY = "functions_public_document_policy.py"
 COLLABORATION = "functions_public_document_collaboration.py"
-PUBLICATION = "functions_public_document_publication.py"
+PUBLICATION_VIEW = "functions_public_document_publication_view.py"
 PREDICATE = "public_document_has_publication"
 
 
@@ -95,17 +95,17 @@ def test_collaboration_does_not_define_its_own_predicate():
 
 
 def test_publication_adapter_delegates_to_the_policy_predicate():
-    defs = _function_defs(PUBLICATION)
-    assert "_has_publication" in defs, f"{PUBLICATION} must define _has_publication"
+    defs = _function_defs(PUBLICATION_VIEW)
+    assert "_has_publication" in defs, f"{PUBLICATION_VIEW} must define _has_publication"
 
-    imported = _imported_names(PUBLICATION, "functions_public_document_policy")
+    imported = _imported_names(PUBLICATION_VIEW, "functions_public_document_policy")
     assert PREDICATE in imported, (
-        f"{PUBLICATION} must import {PREDICATE} from the policy layer"
+        f"{PUBLICATION_VIEW} must import {PREDICATE} from the policy layer"
     )
 
     called = _calls_within(defs["_has_publication"])
     assert PREDICATE in called, (
-        f"{PUBLICATION}._has_publication must delegate to {PREDICATE}, "
+        f"{PUBLICATION_VIEW}._has_publication must delegate to {PREDICATE}, "
         "not re-implement the field checks"
     )
 

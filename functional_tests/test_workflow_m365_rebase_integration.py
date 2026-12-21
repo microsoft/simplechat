@@ -1,7 +1,7 @@
 # test_workflow_m365_rebase_integration.py
 """
 Functional regressions for Development M365 and native/durable workflow integration.
-Version: 0.261.497
+Version: 1.0.235
 Implemented in: 0.261.122
 
 Real definition CAS, durable controllers, dispatch, result storage, and repeated
@@ -37,8 +37,10 @@ from functions_workflow_execution import current_workflow_execution
 from functions_workflow_result_store import WorkflowResultStore
 from functions_workflow_results import authorize_workflow_task_result_read, persist_workflow_task_result
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
+from functions_workflow_repeat_state import prepare_repeat_grant
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
 import functions_workflow_runtime as runtime
+import functions_workflow_runtime_worker as runtime_worker
 
 
 @pytest.mark.parametrize("group", [False, True])
@@ -246,7 +248,7 @@ def test_m365_wait_and_continuation_reuse_the_leased_run_and_completed_tasks(
     run_id = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")["run"]["id"]
     store = make_store(workflow, run_id)
     assert store.run_definition()["m365_run_as_user_id"] == "reader"
-    waiting = runtime.continue_durable_workflow_run(workflow, run_id)
+    waiting = runtime_worker.continue_durable_workflow_run(workflow, run_id)
     state = "awaiting_approval" if interaction == "approval" else "awaiting_sign_in"
     assert waiting["status"] == state and waiting["completed_at"] is None
     control = store.read()
@@ -259,8 +261,9 @@ def test_m365_wait_and_continuation_reuse_the_leased_run_and_completed_tasks(
             store.decide(
                 expected_version=control["version"], gate_id=control["gate"]["id"],
                 choice=choice, actor_user_id="owner", request_id=f"not-m365-{choice}",
+                prepare_repeat_grant=prepare_repeat_grant,
             )
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     assert len(requests) == (0 if preflight else 1)
     job = {
         "id": run_id, "run_id": run_id, "workflow_id": workflow["id"],
@@ -268,10 +271,10 @@ def test_m365_wait_and_continuation_reuse_the_leased_run_and_completed_tasks(
     }
     for field in ("id", "workflow_id", "user_id", "actor_user_id"):
         with pytest.raises(WorkflowRuntimeConflict):
-            runtime.resume_m365_durable_workflow_run(workflow, {**job, field: "not-the-authorized-identity"})
+            runtime_worker.resume_m365_durable_workflow_run(workflow, {**job, field: "not-the-authorized-identity"})
     assert store.read()["version"] == control["version"]
     authorized = True
-    result = runtime.resume_m365_durable_workflow_run(workflow, job)
+    result = runtime_worker.resume_m365_durable_workflow_run(workflow, job)
     assert result["success"] is True and result["pending"] is False
     assert store.read()["state"] == "completed"
     assert len(requests) == 2 and completions == [True]
@@ -336,13 +339,13 @@ def test_cancellation_stops_pending_m365_work_and_rejects_late_continuation(inte
 
     runner["workflow_m365_context"] = require_sign_in
     run_id = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")["run"]["id"]
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     result = runtime.cancel_durable_workflow_run(workflow, run_id, actor_user_id="owner")
     assert result["run"]["status"] == "cancelled"
     assert services["load_workflow"]()["active_run_id"] == ""
     assert cancelled == [(workflow["id"], run_id)]
     with pytest.raises(WorkflowRuntimeConflict):
-        runtime.resume_m365_durable_workflow_run(workflow, {
+        runtime_worker.resume_m365_durable_workflow_run(workflow, {
             "id": run_id, "run_id": run_id, "workflow_id": workflow["id"],
             "user_id": "reader", "actor_user_id": "owner",
         })
@@ -381,9 +384,9 @@ def test_generated_m365_conversation_is_reused_after_sign_in(integration, monkey
 
     runner.update(_ensure_workflow_conversation=conversation, workflow_m365_context=m365_context)
     run_id = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")["run"]["id"]
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     authorized = True
-    result = runtime.resume_m365_durable_workflow_run(workflow, {
+    result = runtime_worker.resume_m365_durable_workflow_run(workflow, {
         "id": run_id, "run_id": run_id, "workflow_id": workflow["id"],
         "user_id": "reader", "actor_user_id": "owner",
     })

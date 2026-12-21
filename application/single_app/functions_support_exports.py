@@ -11,7 +11,7 @@ from azure.identity import AzureAuthorityHosts, DefaultAzureCredential
 from azure.core.exceptions import ResourceNotFoundError
 
 import config
-from content_screening.access import public_history_messages
+from content_screening.history import public_history_messages
 from content_screening.contracts import ScreeningConfigurationError
 from content_screening.model import evaluate_model_units, validate_scanner_model_configuration
 from cosmos_document_utils import normalize_cosmos_document

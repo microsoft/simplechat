@@ -159,6 +159,7 @@ class RunHarness:
         self.observed = {}
         exception = lambda name: type(name, (Exception,), {})  # noqa: E731
         namespace = {
+            "RUN_CLOCK_FIELD": "_run_clock",
             "m365_display_time_zone": citations.m365_display_time_zone,
             "workflow_run_time_context": schedules.workflow_run_time_context,
             "WORKFLOW_SCHEDULED_TRIGGER_TYPES": schedules.WORKFLOW_SCHEDULED_TRIGGER_TYPES,
@@ -199,6 +200,7 @@ class RunHarness:
             "_create_workflow_priority_alert": lambda *args, **kwargs: None,
             "_finalize_cancelled_workflow_run": _unexpected("_finalize_cancelled_workflow_run"),
             "workflow_policy_failure": lambda exc: None,
+            "workflow_run_error_text": lambda exc, settings, **kwargs: str(exc),
             "exception_outcome": lambda exc: None,
             "log_event": lambda *args, **kwargs: None,
             "logging": None,

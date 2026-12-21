@@ -2,6 +2,7 @@
 import { ReasoningAdjustmentNotice } from './ReasoningAdjustmentNotice';
 import { EvidenceStatusFooter } from './EvidenceStatus';
 import { readEvidenceStatus } from '../../lib/evidenceStatus';
+import { useReadAlong } from '../../lib/useReadAlong';
 // Renders the message thread, the in-flight streaming bubble and the reasoning panel.
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -31,6 +32,7 @@ import { resolveImageSource, imageEndpointBase } from '../../lib/images';
 import { useImageEditCapability, useImageRevisions } from '../../lib/imageRevisions';
 import { stripLegacyMapBlocks } from '../../lib/inlineMaps';
 import { EmptyState, GlassButton, GlassPanel, Skeleton } from '../ui/primitives';
+import { PlainMarkdown } from '../ui/PlainMarkdown';
 import { AssistantMarkdown, type TaskItemToggle } from './AssistantMarkdown';
 import { M365CitationProvider } from './M365CitationContext';
 import { WebCitationCards, WebCitationLinks, WebCitationProvider } from './WebCitationCards';
@@ -50,6 +52,7 @@ import { AgentCredentialRecoveryNotice } from './AgentCredentialRecoveryNotice';
 import { IconButton, MessageActions } from './MessageActions';
 import { MessageActionSheet } from './MessageActionSheet';
 import { useLongPress } from '../../lib/useLongPress';
+import { CompletedResults } from './CompletedResults';
 import { isCheckingFailureNotice, OrchestrationMessageRecovery } from './OrchestrationRecoveryNotice';
 import { OrchestrationOutputs } from './OrchestrationOutputs';
 import { WorkflowProposalCards } from './WorkflowProposalCard';
@@ -858,6 +861,8 @@ function MessageBubbleInner({
     const replayButtonRef = useRef<HTMLButtonElement>(null);
     const [expandedReplayRun, setExpandedReplayRun] = useState<string | null>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
+    // Tints the sentence being read aloud; a no-op unless this reply is the one being read.
+    useReadAlong(message.id, bodyRef);
     const editMessage = useChatStore((state) => state.editMessage);
     const applyMask = useChatStore((state) => state.applyMask);
     const currentUserId = useBootstrapStore((state) => state.data?.user?.id);
@@ -1306,6 +1311,12 @@ function MessageBubbleInner({
                             conversationId={message.conversation_id}
                             metadata={message.metadata?.orchestration}
                         />
+                        {/* The finished steps of a turn with no answer, for the person who asked: no one else may read them. */}
+                        {orchestration.run_id && masks.ranges.length === 0 && personalConversation
+                            && message.conversation_id === activeConversationId ? (
+                            <CompletedResults conversationId={message.conversation_id}
+                                runId={orchestration.run_id} results={orchestration.completed_results} />
+                        ) : null}
                         {orchestration.run_id && masks.ranges.length === 0 ? (
                             <OrchestrationOutputs conversationId={message.conversation_id}
                                 runId={orchestration.run_id} metadata={message.metadata?.orchestration}
@@ -1699,7 +1710,10 @@ function ResponseError({ message, detail, authUrl, agentCredentialRecovery }: {
         <GlassPanel role="alert" elevation="flat" className="flex items-start gap-2 p-3 text-sm text-danger">
             <TriangleAlert size={16} className="mt-0.5 shrink-0" />
             <div className="min-w-0 space-y-2 break-words">
-                <p>{message}</p>
+                {/* Markdown, because an administrator writes the rate limit message in it. Raw HTML
+                    is not rendered and images are not loaded. */}
+                <PlainMarkdown content={message} size="sm" allowMedia={false}
+                    className="!text-danger [&_strong]:!text-danger" />
                 {detail && <p className="text-xs text-text-2" data-error-detail>{detail}</p>}
                 {safeAuthUrl && (
                     <>

@@ -1,7 +1,7 @@
 # test_orchestration_cosmos_response_contract.py
 """Real orchestration boundaries accept the pinned Cosmos SDK's mapping responses.
 
-Version: 0.261.380
+Version: 1.0.236
 Implemented in: 0.261.140
 
 Authenticated HTTP routes, claims, result/output stores, publication and scheduler
@@ -219,7 +219,8 @@ def test_complete_csv_download_and_history_use_sdk_responses(storage_runtime):
     saved = harness.read()
     assert response.status_code == 200 and saved["status"] == "completed", events
     services = harness.services()
-    screening = importlib.import_module("content_screening.access")
+    importlib.import_module("content_screening.access")
+    screening_history = importlib.import_module("content_screening.history")
     messages = harness.assistant_messages()
     with harness.publication_only(services):
         detail = storage_runtime.client.get(
@@ -234,7 +235,7 @@ def test_complete_csv_download_and_history_use_sdk_responses(storage_runtime):
         reader = csv.DictReader(io.StringIO(downloaded.decode("utf-8")))
         actual = list(reader)
         with storage_runtime.app.test_request_context():
-            history = screening.public_history_messages(messages, "owner")
+            history = screening_history.public_history_messages(messages, "owner")
     assert reader.fieldnames == ["State", "Capital"]
     assert len(actual) == len({row["State"] for row in actual}) == 50
     assert actual == rows
@@ -257,7 +258,8 @@ def test_expired_initial_claim_reaches_terminal_state_without_generation(
         def now(cls, tz=None):
             return now[0].astimezone(tz) if tz is not None else now[0].replace(tzinfo=None)
 
-    for module in (harness.revisions, harness.recovery, continuation):
+    for module in (harness.revisions, harness.recovery, continuation,
+                   importlib.import_module("functions_orchestration_leases")):
         monkeypatch.setattr(module, "_now", lambda: now[0])
     monkeypatch.setattr(harness.execution, "datetime", Clock)
     harness.settings["chat_orchestration_total_timeout_seconds"] = 173

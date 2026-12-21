@@ -2,8 +2,9 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 0.261.521
+Version: 1.0.332
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
+1.0.228: the analyze, comparison and merge action types are read from functions_document_action_defaults.py.
 
 This test ensures Phase 6 of #1061 preserves the bounded Phase 1-5 evidence
 contracts from #1056, #1057, #1058, #1059, and #1060 under parent #1055.
@@ -11,10 +12,12 @@ contracts from #1056, #1057, #1058, #1059, and #1060 under parent #1055.
 
 import sys
 import ast
+import importlib
 import importlib.util
 import time
 import types
 from pathlib import Path
+from unittest.mock import patch
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +27,7 @@ sys.path.insert(0, str(APP_ROOT))
 
 import functions_mixed_source_orchestration as orchestration  # pyright: ignore[reportMissingImports]
 from functions_tabular_analysis import get_new_plugin_invocations  # pyright: ignore[reportMissingImports]
+from test_support.chat_sources import CHAT_SOURCES
 
 
 def _load_evidence_comparison():
@@ -57,7 +61,7 @@ def _load_evidence_comparison():
 
 
 def _load_route_helpers(function_names, namespace=None):
-    route_path = APP_ROOT / "route_backend_chats.py"
+    route_path = CHAT_SOURCES
     source = route_path.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(route_path))
     selected_nodes = [
@@ -124,9 +128,12 @@ def _load_document_action_contract():
     }
     # The module's own action constants (types such as choose and merge, limits) replace the
     # copies above, so a new action type cannot leave the copied functions on stale values.
+    # The analyze, comparison and merge types live in functions_document_action_defaults (1.0.228).
+    defaults_path = APP_ROOT / "functions_document_action_defaults.py"
+    defaults_tree = ast.parse(defaults_path.read_text(encoding="utf-8"), filename=str(defaults_path))
     constant_nodes = [
         node
-        for node in tree.body
+        for node in defaults_tree.body + tree.body
         if isinstance(node, ast.Assign)
         and all(isinstance(target, ast.Name) for target in node.targets)
         and all(
@@ -425,19 +432,16 @@ def test_tabular_invocation_slicing_is_extracted_without_route_runtime_import():
     assert get_new_plugin_invocations(invocations, len(invocations) + 1) == []
     assert ("route_backend_chats" in sys.modules) is route_was_loaded
 
-    tabular_source = (APP_ROOT / "functions_tabular_analysis.py").read_text(encoding="utf-8")
-    route_source = (APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8")
-    function_source = ast.get_source_segment(
-        tabular_source,
-        next(
-            node
-            for node in ast.parse(tabular_source).body
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "get_new_plugin_invocations"
-        ),
-    ) or ""
-    assert "_load_chat_helper" not in function_source
-    assert "return _shared_get_new_plugin_invocations" in route_source
+    # One definition, which chat imports and workflows load through functions_tabular_analysis
+    # on the first call, so importing that module loads no configuration (1.0.256).
+    calls = []
+    with patch.object(
+        importlib.import_module("functions_tabular_invocations"), "get_new_plugin_invocations",
+        lambda *args: calls.append(args) or "from the one definition",
+    ):
+        assert get_new_plugin_invocations(invocations, 2) == "from the one definition"
+    assert calls == [(invocations, 2)]
+    assert CHAT_SOURCES.read_text(encoding="utf-8").count("def get_new_plugin_invocations(") == 1
 
 
 def test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade():
@@ -628,7 +632,6 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
                 "MixedSourceCancellationError": orchestration.MixedSourceCancellationError,
                 "raise_if_mixed_source_cancelled": orchestration.raise_if_mixed_source_cancelled,
                 "has_generated_tabular_csv_output": lambda outputs: False,
-                "get_requested_generated_file_format": lambda question: "csv",
                 "has_generated_file_output": lambda outputs, output_format: False,
                 "build_generated_file_export": lambda *args, **kwargs: {
                     "capability": "file_export",
@@ -681,6 +684,8 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
             "| name | value |\n| --- | --- |\n| alpha | 1 |",
             "conversation-1",
             cancel_requested=lambda: next(queued_checks),
+            # The file the turn owes, from its request-intent record (from 1.0.332).
+            output_format="csv",
         )
     except orchestration.MixedSourceCancellationError as exc:
         assert exc.phase == "export"
@@ -697,6 +702,7 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
             "| name | value |\n| --- | --- |\n| alpha | 1 |",
             "conversation-1",
             cancel_requested=lambda: next(upload_checks),
+            output_format="csv",
         )
     except orchestration.MixedSourceCancellationError as exc:
         assert exc.phase == "artifact_publication"

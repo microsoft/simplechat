@@ -1,13 +1,19 @@
 # test_orchestration_harness_chat_checks.py
 """Harness replies use chat content checks; Auto routing never yields unenforced bindings.
 
-Version: 0.261.131
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.131
 
 The initialized headless runner, lease, publication guard, retained results and
 renderer are real. Only the chat checkpoint baseline is supplied in memory, with
 the shared evaluator and a deterministic starter rule; no scanner is contacted.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import importlib
 import json

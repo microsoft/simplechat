@@ -1,7 +1,8 @@
 # test_orchestration_harness_routes.py
 """
 Real authenticated routes and bootstrap for orchestration file admission.
-Version: 0.261.482
+Version: 1.0.324
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Paused run continued by the request that started it: 0.261.482
 Initial-claim timing coverage added in: 0.261.129
@@ -12,6 +13,11 @@ Execution stream keepalive for silent steps added in: 0.261.141
 Only external settings/storage I/O is replaced. The production Flask routes,
 Blueprint guards, result services and shared format registry run unchanged.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import importlib
 import json
@@ -728,8 +734,8 @@ def test_the_request_hook_continues_a_paused_run_before_following_a_failed_one()
     scheduler_source = (APP / "functions_orchestration_scheduler.py").read_text(encoding="utf-8")
     # The run's own deferral is the last one: from 0.261.554 the scheduler's pass over a run's
     # files defers the same way, earlier in the file.
-    deferral = scheduler_source.rindex('"state": "session_required"')
-    assert scheduler_source.count('"state": "session_required"') == 2
+    deferral = scheduler_source.rindex('self.deferred(selector, "session_required")')
+    assert scheduler_source.count('self.deferred(selector, "session_required")') == 2
     assert scheduler_source.index("terminal = self.terminal_condition(record)") < deferral < scheduler_source.index(
         "owned = self.claim(selector, mode)"
     )
@@ -991,7 +997,8 @@ def test_real_http_execution_renders_two_files_from_one_retained_result(real_htt
     assert len(harness.model_calls) == 1 and harness.blobs.file_uploads == 2
 
     services = harness.services()
-    screening = importlib.import_module("content_screening.access")
+    importlib.import_module("content_screening.access")
+    screening_history = importlib.import_module("content_screening.history")
     with harness.publication_only(services):
         detail = runtime.client.get(
             f"/api/v2/orchestration/runs/{record['id']}",
@@ -1003,7 +1010,7 @@ def test_real_http_execution_renders_two_files_from_one_retained_result(real_htt
         assert len(outputs) == current["run"]["artifact_count"] == 2
         assert len(current["run"]["generated_artifacts"]) == 2
         with runtime.app.test_request_context():
-            history = screening.public_history_messages([message], "owner")
+            history = screening_history.public_history_messages([message], "owner")
         stored_message = harness.messages.read_item(message["id"], "conversation-1")
         assert history[0]["metadata"]["orchestration"]["outputs"] == outputs
         assert history[0]["generated_artifacts"] == current["run"]["generated_artifacts"]
@@ -1194,7 +1201,7 @@ def test_real_http_preparation_failure_only_streams_confirmed_outcomes(
             harness.runs.fail_writes = True
         raise ConnectionError("PRIVATE_MODEL_ALLOCATION_DETAILS")
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", failed_model_allocation)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", failed_model_allocation)
     response = runtime.client.post("/api/v2/orchestration/run", json={
         "run_id": record["id"], "conversation_id": "conversation-1",
     }, buffered=True)

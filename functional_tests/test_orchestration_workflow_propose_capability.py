@@ -2,10 +2,11 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 1.0.10
+Version: 1.0.295
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
+Typed schedule question prompt from: 1.0.179
 A compiled plan runs its workflow proposal first: 1.0.10
 
 This test ensures that chat orchestration offers workflow_propose only when workflow proposals
@@ -59,6 +60,7 @@ from test_support.orchestration_harness_execution import (
     input_binding,
 )
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -155,6 +157,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=None):
         _raw_plan(steps, final), "conversation-1", OWNER, settings=deepcopy(settings or AGENT_SETTINGS),
         contract_version=2, available_capability_ids=["compose", "workflow_propose"],
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -376,7 +379,8 @@ def test_a_failing_access_check_never_raises_and_logs_only_the_error_type(regist
     def fail(*args, **kwargs):
         raise RuntimeError(f"catalog text {INSTRUCTIONS}")
 
-    monkeypatch.setattr(wf, "workflow_planning_unavailable_reason", fail)
+    # The registry calls the check in the availability module (from 1.0.295), so patch it there.
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_workflow_availability"), "workflow_planning_unavailable_reason", fail)
     ids, unavailable = _available(registry, AGENT_SETTINGS, {"user_roles": ["User"], "workflow_planning": planning})
     assert ids == [] and unavailable == {"workflow_propose": "workflow_context_unavailable"}
     assert logged and logged[0][1]["extra"] == {"reason": "workflow_context_unavailable", "error_type": "RuntimeError"}
@@ -568,6 +572,7 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
     record = _record()
     question = {
         "kind": "elicitation",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "message": "How often should this workflow run?",
         "requested_schema": {
             "type": "object",
@@ -587,11 +592,13 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
         "Every minute", "Every hour", "Daily", "Weekly",
     ]
     system = record.calls[0][0]["content"]
-    assert "When recurring timing is missing, use the existing" in system
-    assert "Do not invent a cadence." in system
-    assert "relevant allowed choices" in system
-    assert "do not\nsilently lengthen it" in system
-    assert "Do not add policy warnings when the requested schedule is allowed." in system
+    # From 1.0.179 the schedule is asked with the typed workflow_schedule question.
+    assert "When the schedule is missing or incomplete, ask for it with\nthe schedule question" in system
+    assert '"reason":\n"workflow_schedule"' in system
+    assert "Ask it at most once a turn." in system
+    assert "Do not invent a\ncadence." in system
+    assert "do not silently lengthen it" in system
+    assert "Do not add policy warnings when the\nrequested schedule is allowed." in system
 
 
 def test_explicit_every_minute_reaches_a_validated_proposal_unchanged(monkeypatch, planning):

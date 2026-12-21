@@ -2,14 +2,16 @@
 # test_orchestration_turn_ledger_recording.py
 """
 Functional test for what a turn writes to its ledger.
-Version: 1.0.51
+Version: 1.0.201
 Implemented in: 0.261.501
 Correction replies as {"candidate": text}: 1.0.51
+An attempt's end recorded before its lease is released: 1.0.167
 
 This test ensures that the planner, request resolution, a run, a step recovery and the next
 attempt each record in the turn's ledger through the real routes, that the record holds no
 content, that the person whose turn it is can read it joined with their own runs, that nobody
-else can, and that nothing is saved while the setting is off.
+else can, that nothing is saved while the setting is off, and that whoever sees an attempt
+released already reads its end in the ledger.
 """
 
 import importlib
@@ -25,7 +27,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_document_planning_recovery import planning, proposal, run_plan  # noqa: E402
 from test_orchestration_harness_routes import login, modules, real_http_harness  # noqa: E402
-from test_orchestration_server_continuation import _answer_report, _wait_for_attempts  # noqa: E402
+from test_orchestration_server_continuation import _check_unavailable, _wait_for_attempts  # noqa: E402
 from test_orchestration_source_kind_planning import LEFT, source_runtime  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
@@ -238,14 +240,9 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
     })
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
-            "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
-            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
-            _answer_report("satisfied"),
-        ],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
     runtime.client.post("/api/v2/orchestration/run", json={
@@ -266,7 +263,8 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
         ("step", "server", "recovery", "not_recovered"),
         ("step", "server", "recovery", "stalled"),
         ("step", "server", "ended", "failed"),
-        ("answer", "checker", "ended", "incomplete"),
+        # The check could not be made (until 1.0.201 the whole-answer check found it incomplete).
+        ("answer", "checker", "ended", "verification_unavailable"),
     ]
     attempts = [entry for entry in entries if entry["phase"] == "attempt"]
     assert shape(attempts) == [
@@ -295,6 +293,53 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
     ]
     assert exported["attempts"][1]["retry_of_run_id"] == first["id"]
     assert exported["attempts"][0]["progress_ledger"][0]["recovery"] == "recheck_answer"
+
+
+def test_an_attempt_is_ended_in_the_ledger_before_its_lease_is_released(real_http_harness, monkeypatch):
+    """Whoever sees an attempt's lease released reads its end in the turn's ledger (from 1.0.167).
+
+    Each release is followed at once, in the attempt's own thread, by a read of the saved
+    ledger: what a reader polling the run reads the moment the lease is gone. Until 1.0.167 the
+    close released the lease and recorded the attempt's end only after it, so such a reader
+    could see the run finished and the attempt still started.
+    """
+    runtime = real_http_harness
+    harness = runtime.harness
+    harness.settings.update({
+        SETTING: True,
+        "enable_chat_orchestration_completeness_check": True,
+        "enable_chat_orchestration_reactive_loop": True,
+        "chat_orchestration_max_recovery_rounds": 1,
+    })
+    record = harness.create(
+        steps=[compose_step()],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
+        final_response=input_binding("prepare"),
+    )
+    lease_class = importlib.import_module("functions_orchestration_recovery").ExecutionLease
+    close = lease_class.close
+    seen_at_release = []
+
+    def close_then_read_the_ledger(lease, *, release=False):
+        closed = close(lease, release=release)
+        if release:
+            ledger = saved_ledger(harness, record["turn_id"]) or {}
+            seen_at_release.append((lease.run_id, [
+                entry.get("outcome") for entry in ledger.get("entries") or []
+                if (entry["phase"], entry["kind"], entry.get("run_id")) == ("attempt", "ended", lease.run_id)
+            ]))
+        return closed
+
+    monkeypatch.setattr(lease_class, "close", close_then_read_the_ledger)
+    runtime.client.post("/api/v2/orchestration/run", json={
+        "run_id": record["id"], "conversation_id": "conversation-1",
+    }, buffered=True)
+    first, second = _wait_for_attempts(harness, 2)
+    assert (first["status"], second["status"]) == ("failed", "completed")
+    # Each attempt released its lease once, and its end was in the ledger when it did.
+    assert seen_at_release == [(first["id"], ["failed"]), (second["id"], ["completed"])]
 
 
 def test_a_step_recovery_is_entered_as_it_is_applied_and_again_as_it_settles():

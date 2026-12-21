@@ -17,8 +17,9 @@ import {
     Users,
 } from 'lucide-react';
 import { useChatStore, type DrawerMode } from '../stores/chatStore';
-import { ContextRing, useContextUsage } from '../components/chat/ContextUsage';
-import { describeContextUsage } from '../lib/contextUsage';
+import {
+    ContextRing, describeContextButton, TokenQuotaMarker, useContextUsage, useShownTokenQuota,
+} from '../components/chat/ContextUsage';
 import { useCollaborationStore } from '../stores/collaborationStore';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import {
@@ -418,6 +419,7 @@ function ChatHeader({ onOpenDetails }: { onOpenDetails: () => void }) {
     );
 
     const contextUsage = useContextUsage();
+    const tokenQuota = useShownTokenQuota();
 
     const toggle = (mode: Exclude<DrawerMode, null>) =>
         setDrawerMode(drawerMode === mode ? null : mode);
@@ -587,21 +589,22 @@ function ChatHeader({ onOpenDetails }: { onOpenDetails: () => void }) {
                         </button>
                     )}
 
-                    {contextUsage && (
+                    {(contextUsage || tokenQuota) && (
                         <button
                             type="button"
                             onClick={() => toggle('context')}
                             aria-pressed={drawerMode === 'context'}
-                            title={describeContextUsage(contextUsage)}
-                            aria-label={`Open context usage. ${describeContextUsage(contextUsage)}`}
+                            title={describeContextButton(contextUsage, tokenQuota)}
+                            aria-label={`Open context usage. ${describeContextButton(contextUsage, tokenQuota)}`}
                             className={clsx(
-                                'rounded-lg p-2 transition-colors',
+                                'relative rounded-lg p-2 transition-colors',
                                 drawerMode === 'context'
                                     ? 'bg-accent-soft text-accent'
                                     : 'text-text-3 hover:bg-surface-2 hover:text-text-1',
                             )}
                         >
-                            <ContextRing percent={contextUsage.percent} level={contextUsage.level} size={17} />
+                            <ContextRing percent={contextUsage?.percent ?? null} level={contextUsage?.level ?? 'ok'} size={17} />
+                            {tokenQuota && <TokenQuotaMarker />}
                         </button>
                     )}
                     {tour.action && <HeaderActionControl action={tour.action} inPopover={mobile} />}

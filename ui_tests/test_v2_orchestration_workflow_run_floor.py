@@ -1,7 +1,7 @@
 # test_v2_orchestration_workflow_run_floor.py
 """
 Real-component browser tests for plans that start a saved workflow.
-Version: 0.261.212
+Version: 1.0.257
 Implemented in: 0.261.212
 Refs: microsoft/simplechat#1551
 
@@ -43,6 +43,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -171,6 +172,8 @@ class FloorApi:
             return
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
+            return
+        if answer_background_poll(route):
             return
         body = request.post_data_json if request.method == "POST" else None
         self.requests.append({"method": request.method, "path": path, "body": body})

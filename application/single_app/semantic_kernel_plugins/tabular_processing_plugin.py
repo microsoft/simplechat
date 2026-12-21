@@ -40,8 +40,9 @@ from content_screening.access import (
     read_available_document_bytes,
     resolve_available_blob_location,
 )
-from content_screening.contracts import SCREENING_FIELD, ScreeningConflictError, ScreeningError
+from content_screening.contracts import SCREENING_FIELD, ScreeningConflictError, ScreeningError, screening_active
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_authentication import get_current_user_id
 from functions_tabular_csv_query import (
     iter_tabular_csv_query_rows,
@@ -561,7 +562,7 @@ class TabularProcessingPlugin:
             blob_size = blob_size if blob_size is not None else blob_properties.get('size')
         if not blob_etag:
             raise ValueError('Tabular source version could not be determined')
-        if document is not None and SCREENING_FIELD in document:
+        if document is not None and screening_active() and SCREENING_FIELD in document:
             if str(blob_etag) != str(document[SCREENING_FIELD]["active_blob"]["etag"]):
                 self._evict_screened_blob_cache(container_name, blob_name)
                 raise ScreeningConflictError()
@@ -744,27 +745,27 @@ class TabularProcessingPlugin:
             },
         )
         if isinstance(error, TabularSelectionError):
-            payload = {
+            payload = failed_result({
                 'error': error.public_message, 'error_code': error.code,
                 'selection_required': True, 'table_choices': error.choices,
                 'retryable': error.retryable,
-            }
+            })
             if error.source_format:
                 payload['source_format'] = error.source_format
             if error.corrected_arguments:
                 payload['corrected_arguments'] = error.corrected_arguments
             return payload
         if isinstance(error, TabularSavedValueError):
-            return {'error': error.public_message, 'error_code': 'formula_cache_missing'}
+            return failed_result({'error': error.public_message, 'error_code': 'formula_cache_missing'})
         if isinstance(error, (PermissionError, ScreeningError)):
-            return {
+            return failed_result({
                 'error': 'This tabular source is unavailable or is no longer authorized.',
                 'error_code': 'tabular_source_unavailable',
-            }
-        return {
+            })
+        return failed_result({
             'error': 'Unable to analyze this tabular source. Check the selection, column names, and query, then try again.',
             'error_code': 'tabular_analysis_failed',
-        }
+        })
 
     def _match_workbook_sheet_name(self, requested_sheet_name: Optional[str], available_sheets: List[str]) -> Optional[str]:
         """Match a workbook sheet name while tolerating trailing whitespace and case drift."""
@@ -1265,12 +1266,12 @@ class TabularProcessingPlugin:
 
         if not sheets_searched:
             if requested_search_columns:
-                return json.dumps({
+                return json.dumps(failed_result({
                     'error': 'None of the requested search_columns were found on any worksheet during cross-sheet search.',
                     'filename': filename,
                     'selected_sheet': 'ALL (cross-sheet search)',
                     'search_columns': requested_search_columns,
-                }, indent=2, default=str)
+                }), indent=2, default=str)
             return None
 
         log_event(
@@ -1535,7 +1536,7 @@ class TabularProcessingPlugin:
                     seen_errors.add(normalized_error)
                     unique_errors.append(normalized_error)
 
-                return json.dumps({
+                return json.dumps(failed_result({
                     "error": (
                         "Query error: the expression could not be evaluated on any worksheet during cross-sheet search. "
                         "Use simple DataFrame.query() syntax with existing column names, or provide sheet_name to target a specific worksheet."
@@ -1547,7 +1548,7 @@ class TabularProcessingPlugin:
                         query_error['sheet_name'] for query_error in query_errors
                     ],
                     "details": unique_errors[:3],
-                }, indent=2, default=str)
+                }), indent=2, default=str)
             return None
 
         log_event(
@@ -1671,7 +1672,7 @@ class TabularProcessingPlugin:
                     seen_errors.add(normalized_error)
                     unique_errors.append(normalized_error)
 
-                return json.dumps({
+                return json.dumps(failed_result({
                     'error': (
                         'Query error: the expression could not be evaluated on any worksheet during cross-sheet row counting. '
                         'Use simple DataFrame.query() syntax with existing column names, or provide sheet_name to target a specific worksheet.'
@@ -1680,7 +1681,7 @@ class TabularProcessingPlugin:
                     'selected_sheet': 'ALL (cross-sheet search)',
                     'query_expression': query_expression,
                     'details': unique_errors[:3],
-                }, indent=2, default=str)
+                }), indent=2, default=str)
             return None
 
         return json.dumps({
@@ -1797,7 +1798,7 @@ class TabularProcessingPlugin:
                     seen_errors.add(normalized_error)
                     unique_errors.append(normalized_error)
 
-                return json.dumps({
+                return json.dumps(failed_result({
                     'error': (
                         'Query error: the expression could not be evaluated on any worksheet during cross-sheet distinct-value discovery. '
                         'Use simple DataFrame.query() syntax with existing column names, or provide sheet_name to target a specific worksheet.'
@@ -1806,7 +1807,7 @@ class TabularProcessingPlugin:
                     'selected_sheet': 'ALL (cross-sheet search)',
                     'query_expression': query_expression,
                     'details': unique_errors[:3],
-                }, indent=2, default=str)
+                }), indent=2, default=str)
             return None
 
         ordered_values = sorted(distinct_display_values.values(), key=lambda item: item.casefold())
@@ -3461,12 +3462,12 @@ class TabularProcessingPlugin:
     ) -> dict:
         """Build a workbook-aware missing-column payload that points retries at better candidate sheets."""
         available_columns = available_columns or []
-        payload = {
+        payload = failed_result({
             'error': f"Column '{missing_column}' not found. Available: {available_columns}",
             'filename': filename,
             'missing_column': missing_column,
             'selected_sheet': selected_sheet if workbook_metadata.get('is_workbook') else None,
-        }
+        })
         if workbook_metadata.get('workbook_manifest'):
             payload['candidate_tables'] = [
                 table for table in self._table_choices(workbook_metadata)
@@ -3633,8 +3634,7 @@ class TabularProcessingPlugin:
         )
         if cache_key in self._df_cache:
             log_event(
-                f"[TABULAR_PROCESSING_PLUGIN] Cache hit for {blob_name}"
-                + (f" [{resolved_sheet_name}]" if resolved_sheet_name else ''),
+                "[TABULAR_PROCESSING_PLUGIN] DataFrame cache hit",
                 level=logging.DEBUG,
             )
             return self._df_cache[cache_key].copy()
@@ -3687,9 +3687,7 @@ class TabularProcessingPlugin:
         self._assert_blob_screening_access(container_name, blob_name)
         self._df_cache[cache_key] = df
         log_event(
-            f"[TABULAR_PROCESSING_PLUGIN] Cached DataFrame for {blob_name}"
-            + (f" [{resolved_sheet_name}]" if resolved_sheet_name else '')
-            + f" ({len(df)} rows)",
+            "[TABULAR_PROCESSING_PLUGIN] Cached DataFrame", extra={"row_count": len(df)},
             level=logging.DEBUG,
         )
         return df.copy()
@@ -4021,7 +4019,7 @@ class TabularProcessingPlugin:
                 if blob_client.exists():
                     container, blob_path = resolve_available_blob_location(container, blob_path, user_id=user_id)
                     self._assert_blob_screening_access(container, blob_path)
-                    log_event(f"[TABULAR_PROCESSING_PLUGIN] Found blob at {container}/{blob_path}", level=logging.DEBUG)
+                    log_event("[TABULAR_PROCESSING_PLUGIN] Found blob", extra={"container": container}, level=logging.DEBUG)
                     return container, blob_path
             except (ScreeningError, PermissionError):
                 self._evict_screened_blob_cache(container, blob_path)
@@ -4873,7 +4871,7 @@ class TabularProcessingPlugin:
                         normalize_match=normalize_match_flag,
                     )
                 except ValueError:
-                    return json.dumps({"error": f"Unsupported match_operator: {match_operator}"})
+                    return json.dumps(failed_result({"error": f"Unsupported match_operator: {match_operator}"}))
 
                 start, limit = self._parse_row_page_arguments(start_row, max_rows, default_max_rows=25)
                 matched_df = df[mask]
@@ -5299,7 +5297,7 @@ class TabularProcessingPlugin:
                 elif op == 'value_counts':
                     result = self._series_to_json_dict(series.value_counts())
                 else:
-                    return json.dumps({"error": f"Unsupported operation: {operation}. Use sum, mean, count, min, max, median, std, nunique, value_counts."})
+                    return json.dumps(failed_result({"error": f"Unsupported operation: {operation}. Use sum, mean, count, min, max, median, std, nunique, value_counts."}))
 
                 return json.dumps({
                     "filename": filename,
@@ -6113,15 +6111,15 @@ class TabularProcessingPlugin:
 
                 op = operation.lower().strip()
                 if op not in {'count', 'sum', 'mean', 'min', 'max', 'median', 'std'}:
-                    return json.dumps({
+                    return json.dumps(failed_result({
                         "error": "Unsupported operation. Use count, sum, mean, min, max, median, or std."
-                    })
+                    }))
 
                 self._require_saved_values(df, [group_by_column, aggregate_column])
                 grouped = df.groupby(group_by_column)[aggregate_column].agg(op)
                 grouped = grouped.dropna()
                 if grouped.empty:
-                    return json.dumps({"error": "No grouped results were produced."})
+                    return json.dumps(failed_result({"error": "No grouped results were produced."}))
 
                 top_limit = max(1, int(top_n))
                 descending = self._parse_boolean_argument(sort_descending, default=True)
@@ -6231,12 +6229,12 @@ class TabularProcessingPlugin:
                 parsed_datetime = self._parse_datetime_like_series(df[datetime_column])
                 valid_mask = parsed_datetime.notna()
                 if not valid_mask.any():
-                    return json.dumps({
+                    return json.dumps(failed_result({
                         "error": (
                             f"Could not parse any datetime values from column '{datetime_column}'. "
                             "Try a different datetime column or inspect the file schema preview."
                         )
-                    })
+                    }))
 
                 filtered_df = df.loc[valid_mask].copy()
                 parsed_datetime = parsed_datetime.loc[valid_mask]
@@ -6247,18 +6245,18 @@ class TabularProcessingPlugin:
 
                 op = (operation or 'count').strip().lower()
                 if op not in {'count', 'sum', 'mean', 'min', 'max', 'median', 'std'}:
-                    return json.dumps({
+                    return json.dumps(failed_result({
                         "error": "Unsupported operation. Use count, sum, mean, min, max, median, or std."
-                    })
+                    }))
 
                 aggregate_column_name = (aggregate_column or '').strip()
                 if op == 'count' and not aggregate_column_name:
                     grouped = filtered_df.groupby(component_column_name).size()
                 else:
                     if not aggregate_column_name:
-                        return json.dumps({
+                        return json.dumps(failed_result({
                             "error": "aggregate_column is required unless operation='count'."
-                        })
+                        }))
                     if aggregate_column_name not in filtered_df.columns:
                         return json.dumps(
                             self._build_missing_column_error_payload(
@@ -6277,9 +6275,9 @@ class TabularProcessingPlugin:
 
                 grouped = grouped.dropna()
                 if grouped.empty:
-                    return json.dumps({
+                    return json.dumps(failed_result({
                         "error": "No grouped results were produced after filtering and datetime parsing."
-                    })
+                    }))
 
                 top_limit = max(1, int(top_n))
                 descending = self._parse_boolean_argument(sort_descending, default=True)

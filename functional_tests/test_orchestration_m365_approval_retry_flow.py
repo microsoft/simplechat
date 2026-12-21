@@ -2,17 +2,18 @@
 #!/usr/bin/env python3
 """
 Functional test for the orchestration Microsoft 365 approval and retry flow.
-Version: 0.261.304
+Version: 1.0.269
 Implemented in: 0.261.304
+Only a step that gathers is retried without confirmation from: 1.0.269
 
 A plan step that had to read more of a SharePoint or OneDrive file than a quick read covers
 stops for the user's extended-analysis approval. These tests cover the server half of letting
 the user decide that approval in the chat and continue at once:
 
 * the step failure carries the pending approval's id, and only an id the application minted;
-* an action step that stopped for Microsoft 365 retries without the "may already have acted
-  outside this chat" confirmation, enforced by the real retry route, while agent steps and
-  other action failures still need it;
+* an action step that gathers and stopped for Microsoft 365 retries without the "may already
+  have acted outside this chat" confirmation, enforced by the real retry route, while agent
+  steps, steps asked to perform an operation and other action failures still need it;
 * once a retry exists, the attempt it replaced stays saved but is left out of what the model
   reads on later turns, in both orchestration and normal chat, and out of exports.
 """
@@ -83,12 +84,12 @@ def test_approval_stops_carry_only_minted_approval_ids():
 # A Microsoft 365 stop retries without external-effect consent, through the real route
 # --------------------------------------------------------------------------------------
 
-def _stop_step_b(fixture, run_id, *, capability_id, failure):
+def _stop_step_b(fixture, run_id, *, capability_id, failure, arguments=None):
     """Record the failed step as the kind of step and stop under test, as the executor saves it."""
     record = fixture.runs.items[(fixture.conversation_id, run_id)]
     step = next(step for step in record["execution_steps"] if step["step_id"] == "b")
     assert step["status"] == "failed" and step["effects_uncertain"] is True
-    step.update(capability_id=capability_id, failure=failure)
+    step.update(capability_id=capability_id, failure=failure, arguments=arguments or {})
 
 
 def test_microsoft_365_action_stop_retries_without_external_effect_consent():
@@ -97,8 +98,8 @@ def test_microsoft_365_action_stop_retries_without_external_effect_consent():
         frames(fixture.run_attempt(plan))
         schema = fixture.modules.schema
         _stop_step_b(
-            fixture, plan["run_id"], capability_id="action_invoke",
-            failure=schema.build_failure("m365_approval_required", step_id="b", approval_id=APPROVAL_ID),
+            fixture, plan["run_id"], capability_id="action_invoke", arguments={"execution_intent": "gather"},
+            failure=schema.build_failure("m365_sign_in_required", step_id="b"),
         )
 
         recovery = fixture.detail(plan["run_id"])["recovery"]
@@ -115,25 +116,32 @@ def test_microsoft_365_action_stop_retries_without_external_effect_consent():
 
 
 def test_other_failed_effect_steps_still_require_consent():
+    gather, operate = {"execution_intent": "gather"}, {"execution_intent": "operate"}
     cases = (
         # An agent may load actions that send or change data, so its stop proves nothing.
-        ("agent_invoke", "m365_approval_required"),
+        ("agent_invoke", "m365_approval_required", gather),
         # An action step that failed for another reason may already have acted.
-        ("action_invoke", "step_timeout"),
+        ("action_invoke", "step_timeout", gather),
+        # A step asked to perform an operation may have sent something before it stopped.
+        ("action_invoke", "m365_sign_in_required", operate),
+        ("action_invoke", "m365_approval_required", operate),
+        # A step that saved neither intent is not known to have only read.
+        ("action_invoke", "m365_sign_in_required", {}),
     )
-    for capability_id, code in cases:
+    for capability_id, code, arguments in cases:
         with RecoveryFixture() as fixture:
             plan = fixture.plan_attempt()
             frames(fixture.run_attempt(plan))
             schema = fixture.modules.schema
             _stop_step_b(
-                fixture, plan["run_id"], capability_id=capability_id,
+                fixture, plan["run_id"], capability_id=capability_id, arguments=arguments,
                 failure=schema.build_failure(code, step_id="b", approval_id=APPROVAL_ID),
             )
-            assert fixture.detail(plan["run_id"])["recovery"]["requires_confirmation"] is True, capability_id
+            case = (capability_id, code, arguments)
+            assert fixture.detail(plan["run_id"])["recovery"]["requires_confirmation"] is True, case
 
             refused = fixture.retry(plan["run_id"], confirm_external_effects=False)
-            assert refused.status_code == 409, (capability_id, refused.get_data(as_text=True))
+            assert refused.status_code == 409, (case, refused.get_data(as_text=True))
             assert refused.get_json()["code"] == "confirmation_required"
             assert not [row for row in fixture.runs.items.values() if row.get("retry_of_run_id")]
 

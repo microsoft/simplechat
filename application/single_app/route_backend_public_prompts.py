@@ -1,6 +1,10 @@
 # route_backend_public_prompts.py
 
+import logging
+
+from functions_appinsights import log_event
 from config import *
+from flask import jsonify, request
 from flask import current_app
 
 from functions_authentication import *
@@ -9,6 +13,15 @@ from functions_public_workspaces import *
 from functions_public_prompt_policy import public_prompt_management_operations
 from functions_prompts import *
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+# Names other modules take from this one, through `from route_backend_public_prompts import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_public_prompts",
+]
 
 
 def _get_active_public_workspace_or_error(
@@ -147,7 +160,7 @@ def register_route_backend_public_prompts(bp):
                 return jsonify({'error':'Not found'}), 404
             return jsonify(item), 200
         except Exception as e:
-            current_app.logger.error(f"Error fetching public prompt {prompt_id}: {e}")
+            log_event("Error fetching public prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({'error':'Unexpected error'}), 500
 
     @bp.route('/api/public_prompts/<prompt_id>', methods=['PATCH'])
@@ -186,7 +199,7 @@ def register_route_backend_public_prompts(bp):
                 return jsonify({'error':'Not found'}), 404
             return jsonify(result), 200
         except Exception as e:
-            current_app.logger.error(f"Error updating public prompt {prompt_id}: {e}")
+            log_event("Error updating public prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({'error':'Unexpected error'}), 500
 
     @bp.route('/api/public_prompts/<prompt_id>', methods=['DELETE'])
@@ -218,5 +231,5 @@ def register_route_backend_public_prompts(bp):
                 return jsonify({'error':'Not found'}), 404
             return jsonify({'message':'Deleted'}), 200
         except Exception as e:
-            current_app.logger.error(f"Error deleting public prompt {prompt_id}: {e}")
+            log_event("Error deleting public prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({'error':'Unexpected error'}), 500

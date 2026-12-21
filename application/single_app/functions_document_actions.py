@@ -3,24 +3,99 @@
 
 import copy
 
-from functions_document_analysis import (
+from functions_document_action_defaults import (
     CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+    DEFAULT_DOCUMENT_ACTION_CAPABILITIES,
+    DOCUMENT_ACTION_TYPE_ANALYZE,
+    DOCUMENT_ACTION_TYPE_COMPARISON,
+    DOCUMENT_ACTION_TYPE_MERGE,
+    MERGE_CHAT_DEFAULT_MAX_DOCUMENTS,
+    MERGE_CHAT_DEFAULT_MAX_ROWS,
+    MERGE_KIND_DOCX,
+    MERGE_KIND_EXTENSIONS,
+    MERGE_KIND_PDF,
+    MERGE_KIND_PPTX,
+    MERGE_KIND_TABULAR,
+    MERGE_KIND_WORKBOOK,
+    MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS,
+    MERGE_WORKFLOW_DEFAULT_MAX_ROWS,
     WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    normalize_document_analysis_targets,
+    get_default_document_action_capabilities,
 )
+from functions_document_analysis import normalize_document_analysis_targets
 from functions_document_analysis_results import normalize_analysis_options
-# Not functions_search: functions_settings imports this module, and functions_search imports config.
 from search_scope_utils import normalize_search_id_list
 from functions_workflow_document_selection import (
     MAX_RECENT_WINDOW_MINUTES, normalize_document_selection, validate_recent_window,
 )
 
+# The names other modules import from here, including those defined in functions_document_action_defaults.
+__all__ = [
+    "CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS",
+    "DEFAULT_DOCUMENT_ACTION_CAPABILITIES",
+    "DEFAULT_RECENT_DOCUMENT_WINDOW_MINUTES",
+    "DOCUMENT_ACTION_ANALYSIS_MODE_COMBINED",
+    "DOCUMENT_ACTION_ANALYSIS_MODE_PER_DOCUMENT",
+    "DOCUMENT_ACTION_CONTEXT_CHAT",
+    "DOCUMENT_ACTION_CONTEXT_WORKFLOW",
+    "DOCUMENT_ACTION_LIMIT_BOUNDS",
+    "DOCUMENT_ACTION_TARGET_MODE_ALL",
+    "DOCUMENT_ACTION_TARGET_MODE_RECENT",
+    "DOCUMENT_ACTION_TARGET_MODE_SELECTED",
+    "DOCUMENT_ACTION_TYPES_WITH_PAYLOAD_SUPPORT",
+    "DOCUMENT_ACTION_TYPE_ANALYZE",
+    "DOCUMENT_ACTION_TYPE_CHOOSE",
+    "DOCUMENT_ACTION_TYPE_COMPARISON",
+    "DOCUMENT_ACTION_TYPE_MERGE",
+    "DOCUMENT_ACTION_TYPE_NONE",
+    "DOCUMENT_ACTION_TYPE_SEARCH",
+    "MERGE_CHAT_DEFAULT_MAX_DOCUMENTS",
+    "MERGE_CHAT_DEFAULT_MAX_ROWS",
+    "MERGE_DEFAULT_RECENT_WINDOW_MINUTES",
+    "MERGE_KINDS",
+    "MERGE_KINDS_AVAILABLE",
+    "MERGE_KIND_DOCX",
+    "MERGE_KIND_EXTENSIONS",
+    "MERGE_KIND_LABELS",
+    "MERGE_KIND_OPTION_KEYS",
+    "MERGE_KIND_OUTPUT_FORMATS",
+    "MERGE_KIND_PDF",
+    "MERGE_KIND_PPTX",
+    "MERGE_KIND_TABULAR",
+    "MERGE_KIND_WORKBOOK",
+    "MERGE_OUTPUT_FILE_NAME_MAX_CHARS",
+    "MERGE_ROW_LIMIT_BOUNDS",
+    "MERGE_TARGET_MODES",
+    "MERGE_TARGET_MODE_CHANGED",
+    "MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS",
+    "MERGE_WORKFLOW_DEFAULT_MAX_ROWS",
+    "MergeActionError",
+    "VALID_DOCUMENT_ACTION_ANALYSIS_MODES",
+    "VALID_DOCUMENT_ACTION_TARGET_MODES",
+    "VALID_DOCUMENT_ACTION_TYPES",
+    "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS",
+    "build_analyze_config",
+    "get_default_document_action_capabilities",
+    "get_document_action_capability",
+    "get_document_action_config",
+    "get_document_action_max_documents",
+    "get_document_action_max_documents_by_type",
+    "get_document_action_max_rows",
+    "get_enabled_document_action_types",
+    "get_workflow_document_selection_limit",
+    "is_document_action_enabled",
+    "normalize_document_action_analysis_mode",
+    "normalize_document_action_capabilities",
+    "normalize_document_action_config",
+    "normalize_document_action_target_mode",
+    "normalize_document_action_type",
+    "normalize_merge_output_file_name",
+    "normalize_recent_document_window_minutes",
+]
+
 
 DOCUMENT_ACTION_TYPE_NONE = 'none'
 DOCUMENT_ACTION_TYPE_SEARCH = 'search'
-DOCUMENT_ACTION_TYPE_ANALYZE = 'analyze'
-DOCUMENT_ACTION_TYPE_COMPARISON = 'comparison'
-DOCUMENT_ACTION_TYPE_MERGE = 'merge'
 DOCUMENT_ACTION_TYPE_CHOOSE = 'choose'
 DOCUMENT_ACTION_ANALYSIS_MODE_COMBINED = 'combined'
 DOCUMENT_ACTION_ANALYSIS_MODE_PER_DOCUMENT = 'per_document'
@@ -60,29 +135,6 @@ DOCUMENT_ACTION_LIMIT_BOUNDS = {
 # Merging is bounded by rows as well as files: a few very large files can cost more than
 # many small ones. CSV exports allow at most 1,000,000 records.
 MERGE_ROW_LIMIT_BOUNDS = {'min': 1000, 'max': 1_000_000}
-MERGE_CHAT_DEFAULT_MAX_DOCUMENTS = 10
-MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS = 100
-MERGE_CHAT_DEFAULT_MAX_ROWS = 250_000
-MERGE_WORKFLOW_DEFAULT_MAX_ROWS = 1_000_000
-DEFAULT_DOCUMENT_ACTION_CAPABILITIES = {
-    DOCUMENT_ACTION_TYPE_ANALYZE: {
-        'enabled': True,
-        'chat_max_documents': CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-        'workflow_max_documents': WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    },
-    DOCUMENT_ACTION_TYPE_COMPARISON: {
-        'enabled': True,
-        'chat_max_documents': CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-        'workflow_max_documents': WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    },
-    DOCUMENT_ACTION_TYPE_MERGE: {
-        'enabled': True,
-        'chat_max_documents': MERGE_CHAT_DEFAULT_MAX_DOCUMENTS,
-        'workflow_max_documents': MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS,
-        'chat_max_rows': MERGE_CHAT_DEFAULT_MAX_ROWS,
-        'workflow_max_rows': MERGE_WORKFLOW_DEFAULT_MAX_ROWS,
-    },
-}
 # Classic chat and its document-action payloads only know Analyze and Comparison. Merge is
 # reached through V2 orchestration and workflow tasks, so it is never offered to a caller
 # that does not ask for it explicitly.
@@ -91,13 +143,6 @@ DOCUMENT_ACTION_TYPES_WITH_PAYLOAD_SUPPORT = (
     DOCUMENT_ACTION_TYPE_COMPARISON,
 )
 
-# A workflow Merge task combines many files into one output file. The kind decides which
-# files it reads and what it produces; a kind missing from MERGE_KINDS_AVAILABLE is refused.
-MERGE_KIND_TABULAR = 'tabular'
-MERGE_KIND_WORKBOOK = 'workbook'
-MERGE_KIND_PDF = 'pdf'
-MERGE_KIND_DOCX = 'docx'
-MERGE_KIND_PPTX = 'pptx'
 MERGE_KINDS = (MERGE_KIND_TABULAR, MERGE_KIND_WORKBOOK, MERGE_KIND_PDF, MERGE_KIND_DOCX, MERGE_KIND_PPTX)
 MERGE_KINDS_AVAILABLE = MERGE_KINDS
 MERGE_KIND_LABELS = {
@@ -106,13 +151,6 @@ MERGE_KIND_LABELS = {
     MERGE_KIND_PDF: 'PDF',
     MERGE_KIND_DOCX: 'Word',
     MERGE_KIND_PPTX: 'PowerPoint',
-}
-MERGE_KIND_EXTENSIONS = {
-    MERGE_KIND_TABULAR: ('.csv', '.xlsx', '.xlsm', '.xls'),
-    MERGE_KIND_WORKBOOK: ('.csv', '.xlsx', '.xlsm', '.xls'),
-    MERGE_KIND_PDF: ('.pdf',),
-    MERGE_KIND_DOCX: ('.docx',),
-    MERGE_KIND_PPTX: ('.pptx',),
 }
 MERGE_KIND_OUTPUT_FORMATS = {
     MERGE_KIND_TABULAR: ('csv', 'xlsx'),
@@ -206,10 +244,6 @@ def _coerce_merge_row_limit(value, default_value):
     except (TypeError, ValueError):
         normalized_value = int(default_value)
     return max(MERGE_ROW_LIMIT_BOUNDS['min'], min(MERGE_ROW_LIMIT_BOUNDS['max'], normalized_value))
-
-
-def get_default_document_action_capabilities():
-    return copy.deepcopy(DEFAULT_DOCUMENT_ACTION_CAPABILITIES)
 
 
 def normalize_document_action_capabilities(settings_or_capabilities=None):

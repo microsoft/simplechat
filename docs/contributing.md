@@ -98,7 +98,7 @@ Before opening a pull request, run the tests that match your change.
 - Never assert an exact `config.py` VERSION in a test; use `assert_app_version_at_least` from `functional_tests/test_support/versioning.py`.
 - If you change Flask routes, keep the existing Swagger route decorator pattern intact.
 
-Pull requests are reviewed by the SimpleChat team and go through repository validation. Depending on the files changed, that can include Python syntax checks, release-note validation, Swagger route validation, and additional maintainer review. Maintainers may also run additional security or AI-assisted review before merge.
+Pull requests are reviewed by the SimpleChat team and go through repository validation. Depending on the files changed, that can include Python syntax and unbound-name checks, release-note validation, Swagger route validation, and additional maintainer review. Maintainers may also run additional security or AI-assisted review before merge.
 
 ## Documentation illustrations
 
@@ -108,6 +108,29 @@ customer-facing presentation. Follow
 to update their images, provenance, accessible captions, and generated feature
 pages together. Presentation slides complement useful task instructions and
 real application screenshots; they do not replace them.
+
+## Which band does my module go in
+
+Every module of `application/single_app` has one band in
+`functional_tests/import_layers.json`. A module imports only from its own band or a lower one,
+and the imports form no cycle, counting imports inside functions and
+`importlib.import_module("name")` calls. Lowest first:
+
+| Band | Put a module here when it |
+|---|---|
+| base | never reaches `config`, directly or through what it imports: contracts, policies, pure helpers, the settings cache |
+| platform | is one of `config`, `functions_settings`, `functions_authentication`, `functions_keyvault` or `functions_mcp_server_config` (a fixed list) |
+| services | reaches `config` and registers no routes: documents, groups, search, agents, workflows, orchestration |
+| routes | is a `route_*` module |
+| app | is `app` or `gunicorn.conf` |
+
+`python functional_tests/test_import_layering.py --update` gives a new module the lowest band its
+imports allow; review the result and commit `import_layers.json`. When the module needs
+something from a higher band, or from a module that imports it back, fix the code: move the
+definition down to a module in the lower band, pass it in as a required argument, or, for a
+platform module calling up, register it once at startup through `platform_hooks`. There is no
+allow-list. Details are in
+[IMPORT_LAYERING_GUARD.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/IMPORT_LAYERING_GUARD.md).
 
 ## Security and Repo Conventions
 

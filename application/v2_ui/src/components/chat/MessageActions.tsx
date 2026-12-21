@@ -56,6 +56,7 @@ import {
 } from '../../lib/endpoints';
 import { buildMessageVisualAssets } from '../../lib/exportVisuals';
 import { speak, stopSpeech, useSpeechState } from '../../lib/speechPlayback';
+import { SpeechCapsule } from './SpeechCapsule';
 import { suggestPromptName } from '../../lib/promptSlash';
 import { createPrompt } from '../../lib/workspaceApi';
 import {
@@ -140,40 +141,42 @@ export function IconButton({
 }
 
 /**
- * Play a message aloud via the speech endpoint.
+ * Read a message aloud.
  *
  * Playback lives in the shared reader (lib/speechPlayback), so only one message is read at a
- * time and a message auto-play started shows here as playing and can be stopped here.
+ * time and a message auto-play started shows its capsule here: Pause, Stop and the quality.
+ * The text is the same conversion the clipboard uses: citation markers and masked spans are
+ * no more spoken than they are pasted. In the touch action sheet it stays a single toggle,
+ * because the sheet closes once a control has run.
  */
 function SpeakButton({ message }: { message: ChatMessage }) {
+    const inSheet = Boolean(useContext(SheetLayoutContext));
     const state = useSpeechState(message.id);
+    const text = messageToPlainText(message);
 
-    const toggle = () => {
-        if (state !== 'idle') {
-            stopSpeech();
-            return;
-        }
-        // The message is read through the same conversion the clipboard uses: citation
-        // markers and masked spans should not be spoken aloud any more than they should be
-        // pasted. Speech is optional, so a failure just leaves the control back at rest.
-        void speak(message.id, messageToPlainText(message)).catch(() => undefined);
-    };
-
+    if (inSheet) {
+        return (
+            <IconButton
+                label={state === 'idle' ? 'Read aloud' : 'Stop reading'}
+                onClick={() => (state === 'idle'
+                    ? void speak(message.id, text).catch(() => undefined)
+                    : stopSpeech())}
+                active={state !== 'idle'}
+            >
+                {state === 'idle' ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </IconButton>
+        );
+    }
     return (
-        <IconButton
-            label={state === 'playing' ? 'Stop reading' : 'Read aloud'}
-            onClick={toggle}
-            active={state === 'playing'}
-            disabled={state === 'loading'}
-        >
-            {state === 'loading' ? (
-                <Loader2 size={15} className="animate-spin" />
-            ) : state === 'playing' ? (
-                <VolumeX size={15} />
-            ) : (
-                <Volume2 size={15} />
+        <SpeechCapsule
+            speechKey={message.id}
+            text={text}
+            renderIdle={(start, disabled) => (
+                <IconButton label="Read aloud" onClick={start} disabled={disabled}>
+                    <Volume2 size={15} />
+                </IconButton>
             )}
-        </IconButton>
+        />
     );
 }
 

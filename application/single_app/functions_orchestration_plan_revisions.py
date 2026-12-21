@@ -43,6 +43,7 @@ from functions_orchestration_approval import (
     approval_meets_floor, automatic_continuation_recorded, person_approval,
 )
 from functions_orchestration_events import merge_reasoning_adjustments
+from functions_orchestration_leases import lease_fields
 from functions_orchestration_registry import (
     required_capability_ids, resolve_admitted_export_catalog,
 )
@@ -89,11 +90,12 @@ _PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'approval', 'status',
     'steps', 'inputs', 'outputs', 'validation', 'edit_version',
     'final_response', 'model_routing', 'planner', 'deliverables', 'requires_fresh_review',
+    'person_fields_version',
 )
 _STEP_FIELDS = (
     'step_id', 'capability_id', 'title', 'rationale', 'arguments', 'depends_on',
     'optional', 'enabled', 'estimated_cost', 'status',
-    'role', 'inputs', 'outputs', 'model_task', 'model_binding', 'delivers',
+    'role', 'inputs', 'outputs', 'model_task', 'model_binding', 'delivers', 'person_fields',
 )
 _QUESTION_FIELDS = (
     'elicitation_id', 'contract_version', 'run_id', 'revision', 'message',
@@ -898,7 +900,7 @@ def _new_revision(record, document, turn_context, chat, instruction, origin):
         'error': None, 'approval': deepcopy(plan['approval']),
         'capabilities_used': list(summary['capabilities_used']),
         'documents_touched': [], 'artifacts': [], 'token_usage': {},
-        'unresolved': [], 'answered_questions': [],
+        'answered_questions': [],
         'edit_version': version, 'edit_narrowing': _normalize_edits(plan, None),
         'edit_chat': _bounded_chat(chat), 'edit_pending': None, 'edit_claim': None,
         'edit_submissions': [], 'edit_attempts': [],
@@ -1110,10 +1112,7 @@ def claim_plan_run(
         'status': 'running', 'started_at': now, 'edit_claim': None,
         'capabilities_used': list(summary['capabilities_used']),
     }
-    # Imported here to keep revision and execution state machines independent at
-    # module initialization; the lease is created in this same conditional claim.
-    from functions_orchestration_recovery import lease_fields
-
+    # The lease is created in this same conditional claim.
     updates.update({
         'execution_lease': lease_fields(), 'recovery_version': uuid.uuid4().hex,
         'attempt_index': record.get('attempt_index') or 1,

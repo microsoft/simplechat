@@ -19,7 +19,7 @@ ARG V2_UI_API_BASE=""
 # Uses the Azure Linux Node image to stay consistent with the Python stages below and to
 # avoid introducing a Docker Hub dependency, which matters for sovereign-cloud builds.
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/azurelinux/base/nodejs:24.22.3-1-azl3.0.20261116@sha256:1c87a74ac10b0ad7711bcc862fa6a2b13e6a4db96d3a026dbb7fcf8486d57ba3 AS v2uibuilder
+FROM mcr.microsoft.com/azurelinux/base/nodejs:24.23.0-1-azl3.0.20261207@sha256:71e1e7195cc8811513b5a82f8baea5af24f29ca8bfe7af4b1b8e9e4b96930a93 AS v2uibuilder
 
 ARG V2_UI_API_BASE
 ENV VITE_API_BASE=${V2_UI_API_BASE}
@@ -51,7 +51,7 @@ RUN cargo build --release --locked \
     && cp Cargo.toml Cargo.lock /onenote-source/wrapper/ \
     && cp -R src /onenote-source/wrapper/
 
-FROM mcr.microsoft.com/azurelinux/base/python:3.12.16-1-azl3.0.20261028@sha256:71a1f5a1821f4c56e45aff52e792ed6c0500631e201cfc140c4c9d22886b29f9 AS builder
+FROM mcr.microsoft.com/azurelinux/base/python:3.12.16-2-azl3.0.20261207@sha256:1c2474330800aa8e2d29a823d4efbf55100360284a5823dd5fd74a14c10d6c37 AS builder
 
 ARG UID
 ARG GID
@@ -186,7 +186,7 @@ RUN mkdir -p /playwright-launcher \
         > /playwright-launcher/simplechat-playwright-node \
     && chmod 0755 /playwright-launcher/simplechat-playwright-node
 
-FROM mcr.microsoft.com/azurelinux/distroless/python:3.12.16-1-azl3.0.20261028@sha256:10bcfa3c563fd05f9b11495551bd36bfe919b4a2f32b68388e1c393bbeea64ac
+FROM mcr.microsoft.com/azurelinux/distroless/python:3.12.16-2-azl3.0.20261207@sha256:013fde72e8189adae8ac62c70df9eda754ff4c6ee7923b98e5089f925760377e
 
 ARG UID
 ARG GID

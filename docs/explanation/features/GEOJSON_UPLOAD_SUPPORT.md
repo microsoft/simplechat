@@ -1,6 +1,9 @@
 # GeoJSON Upload Support
 
-Implemented in version: **1.0.144**
+Implemented in version: **1.0.338**
+
+Tracking issues: [#2265](https://github.com/microsoft/simplechat/issues/2265), part of
+[#2264](https://github.com/microsoft/simplechat/issues/2264)
 
 ## Overview
 
@@ -32,6 +35,7 @@ flowchart LR
     V -- invalid --> E["Document status: Error<br/>names the failing member"]
     V -- valid --> B["upload_to_blob()<br/>(Enhanced Citations on)"]
     V -- valid --> C["build_geojson_chunks()<br/>summary + feature records"]
+    V -- valid --> G["Document record<br/>geo_bbox, geo_feature_count,<br/>geo_geometry_types, geo_crs"]
     C --> S["save_chunks()<br/>Azure AI Search"]
     S --> R["Chat / orchestration retrieval"]
     R --> M["Azure Maps action<br/>or shared map server"]
@@ -54,6 +58,7 @@ geometry type (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`
 A file that fails these checks fails processing. The document status names the failing member,
 for example `features[3].geometry.coordinates[0] is a polygon ring whose first and last positions differ`.
 That covers files in a projected coordinate system, which go past the longitude range.
+A chat attachment that fails is refused with the same detail.
 Validation is structural. It does not test rings for self-intersection or winding order.
 
 ### Indexed text
@@ -84,6 +89,24 @@ Validation is structural. It does not test rings for self-intersection or windin
 
 Chunks use the **JSON** chunk size setting (`chunk_size_json`, 4000 characters by default).
 
+### Shared geospatial document metadata
+
+These fields are stored on the document record. They are the shared list for geospatial files:
+any other geospatial format writes the same fields with the same meaning, and new fields are added
+to this table.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `geo_bbox` | array of 4 numbers | `[west, south, east, north]` over every position in the file, in degrees. It is computed from the coordinates, not copied from a declared `bbox` member. The field is absent when the file holds no positions. |
+| `geo_feature_count` | integer | Number of features, including those with a null geometry. A bare geometry counts as one. |
+| `geo_geometry_types` | array of strings | The geometry types present, sorted, such as `["LineString", "Point"]`. Null geometries are left out. |
+| `geo_crs` | string | Coordinate reference system of `geo_bbox` and the indexed coordinates. Always `EPSG:4326` for GeoJSON. |
+
+A file whose shapes cross the antimeridian gets a `geo_bbox` that spans from its lowest to its
+highest longitude. `functions_geojson.geojson_document_metadata()` builds the fields and
+`process_geojson()` saves them after validation. A chat attachment with no workspace copy has no
+document record, so it has no fields.
+
 ### Upload paths
 
 | Path | Change |
@@ -92,7 +115,8 @@ Chunks use the **JSON** chunk size setting (`chunk_size_json`, 4000 characters b
 | `functions_documents.py` | `process_geojson()` and its dispatch branch serve personal, group and public workspace uploads, including chat uploads copied to a workspace and file sync. |
 | `route_frontend_chats.py` | `.geojson` is in `CHAT_WORKSPACE_UPLOAD_EXTENSIONS`. A chat attachment with no workspace copy is validated and rendered as the same summary and feature text. |
 | `functions_mixed_source_orchestration.py` | `.geojson` counts as a narrative source for orchestration source selection. |
-| `content_screening/service.py` | When content screening is on, it reads `.geojson` as JSON text, the same way it reads `.json`. |
+| `functions_workflow_document_selection.py`, `application/v2_ui/src/lib/workflowDocumentSelection.ts` | A workflow can select documents by the `geojson` file type. |
+| `content_screening/document_scans.py` | When content screening is on, it reads `.geojson` as JSON text, the same way it reads `.json`. |
 | `templates/chats.html`, `application/v2_ui/src/lib/chatUploads.ts` | The chat file pickers accept `.geojson`. Pasted or dropped `application/geo+json` files are named `.geojson`. |
 | Workspace icons (`workspace-documents.js`, `group_workspaces.html`, `public_workspace.js`, `documentPresentation.tsx`) | GeoJSON documents show a map-pin icon. |
 
@@ -120,6 +144,9 @@ file types.
   open ring;
 - the summary values, exact coordinates in the feature records, packing within the chunk
   limit, and an oversize geometry indexed without its coordinates;
+- the four metadata fields, including a file with no positions;
+- every server and browser file-type list: each one holds `geojson` or is excluded in the test with
+  a reason, so a list that is missed fails the test;
 - the allow-list, the upload category, the MIME registration, the chat allow-list and both
   chat file pickers;
 - `process_geojson` saving chunks with the workspace scope, storing the raw file only with

@@ -101,7 +101,7 @@ def test_identity_uncertainty_never_returns_stale_output_or_finalization_facts(l
         message = lifecycle.service.transport.message(record, committed=True)
         if surface == "cached_file":
             with lifecycle.app.test_request_context():
-                message = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+                message = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     original_message = deepcopy(message)
 
     def unavailable(*args, **kwargs):
@@ -119,7 +119,7 @@ def test_identity_uncertainty_never_returns_stale_output_or_finalization_facts(l
             load_orchestration_artifact_binding("owner", binding)
         else:
             with lifecycle.app.test_request_context():
-                lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+                lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     after = lifecycle.raw(completed)
     assert failure.value.code == code and failure.value.retryable is retryable
     assert record == after and message == original_message
@@ -147,7 +147,7 @@ def test_identity_failure_in_service_factory_remains_an_operational_failure(life
             load_orchestration_artifact_binding("owner", binding)
         else:
             with lifecycle.app.test_request_context():
-                lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+                lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     after = lifecycle.raw(completed)
     assert failure.value.code == code and failure.value.retryable is retryable
     assert record == after and message == original_message

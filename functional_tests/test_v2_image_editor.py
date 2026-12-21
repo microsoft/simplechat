@@ -53,6 +53,8 @@ MESSAGE_LIST_TSX = V2_SRC / "components" / "chat" / "MessageList.tsx"
 
 STORAGE_PY = APP_DIR / "functions_message_image_revisions.py"
 EDIT_PY = APP_DIR / "functions_image_edit.py"
+# The edit capability moved below the editor (1.0.308).
+EDIT_CAPABILITY_PY = APP_DIR / "functions_image_edit_capability.py"
 ROUTES_PY = APP_DIR / "route_backend_chats.py"
 COLLABORATION_PY = APP_DIR / "route_backend_collaboration.py"
 CONVERSATIONS_PY = APP_DIR / "route_backend_conversations.py"
@@ -248,7 +250,7 @@ def test_a_shared_edit_is_written_through_to_the_source():
 
 def test_capability_is_reported_rather_than_discovered_by_failing():
     """A reader should be told up front, not after selecting a region and waiting."""
-    edit = _read(EDIT_PY)
+    edit = _read(EDIT_CAPABILITY_PY)
     assert "resolve_selected_image_capability" in edit
     assert "EDIT_CAPABLE_MODEL_MARKERS" not in edit, "model names must not replace provider-qualified editing metadata"
     assert "MIN_IMAGE_EDIT_API_VERSION = '2025-04-01-preview'" in edit

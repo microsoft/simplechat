@@ -81,7 +81,8 @@ From version **0.261.246**, when you ask to merge or combine spreadsheets into o
 file, or don't name a format, and your request doesn't say which you want, chat asks
 before it plans the merge. Pick **All rows on one sheet** or **Each file on its own
 sheet**. If you choose **Decline**, chat doesn't ask again: it puts every row on one sheet
-and says so in the plan.
+and says so in the plan. From **1.0.231**, the plan always merges the way you chose: a plan
+that merges the other way is sent back and rewritten before you see it.
 
 Say which in your request to skip the question:
 
@@ -208,6 +209,11 @@ task merges the files with code and runs no model. See
 A run with nothing to merge, such as a sync that brought no spreadsheets, finishes and
 says so without creating a file. If a selected file is gone or isn't a spreadsheet, or
 more files match than the workflow limit allows, the task fails and says which.
+
+Since **1.0.213**, when you start the workflow from chat and its results are posted back
+there, the message carries a card for the merged file. Only people who can still use the
+workflow and its run can download a merged file made from that version on; files merged
+earlier keep the access they had.
 
 ## Merge PDFs, Word documents, decks or workbooks
 

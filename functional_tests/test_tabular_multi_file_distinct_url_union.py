@@ -16,11 +16,12 @@ import os
 import re
 import sys
 from typing import Mapping
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
 TARGET_FUNCTIONS = {
     'build_multi_file_tabular_distinct_value_analysis',
@@ -37,7 +38,7 @@ TARGET_FUNCTIONS = {
 
 def load_helpers():
     """Load targeted multi-file tabular helpers without importing the full app."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         source = file_handle.read()
 
     parsed = ast.parse(source, filename=ROUTE_FILE)

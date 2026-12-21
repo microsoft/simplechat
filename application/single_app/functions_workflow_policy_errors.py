@@ -35,7 +35,16 @@ WORKFLOW_FAILURE_FIELDS = (
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
+    "exception_type",
 )
+# The code of a task failure no application family names (from 1.0.207). Until then such a
+# failure was recorded with no facts at all (run 23, TRIB-10).
+WORKFLOW_TASK_EXCEPTION_CODE = "workflow_task_exception"
+WORKFLOW_TASK_EXCEPTION_MESSAGE = (
+    "The task stopped on an unexpected error before it finished. The run's activity log records it."
+)
+_CLOSED_CODE_RE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+_EXCEPTION_TYPE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,79}")
 
 
 def safe_workflow_failure_summary(value):
@@ -196,14 +205,126 @@ def _workflow_policy_failure(error):
     return None
 
 
+# What a task says when a limit stopped its model request (from 1.0.291).
+_LIMIT_MESSAGES = {
+    "provider_quota_exceeded": "The token quota for the model this task uses is used up for now.",
+    "provider_rate_limited": "The model this task uses is over its request limit for the moment.",
+}
+
+
+def _workflow_limit_failure(error):
+    """The typed facts of a model limit that ended a task, or {} (from 1.0.291).
+
+    Before, a used-up token quota was recorded as any refused request. It repeats until the quota
+    resets, so the runner does not try it again at once, but it is not terminal: a run resumed
+    after the reset makes the request again.
+    """
+    if isinstance(error, (WorkflowPolicyError, WorkflowTaskPolicyError, ModelTokenBudgetError)):
+        return {}
+    from functions_orchestration_model_failures import model_limit_failure
+
+    limit = model_limit_failure(error)
+    if limit is None:
+        return {}
+    code = limit["code"]
+    return {
+        "error_code": code, "error": _LIMIT_MESSAGES[code], "failure_phase": "provider",
+        "terminal_failure": False,
+        **({"provider_status": limit["provider_status"]} if limit.get("provider_status") else {}),
+    }
+
+
 def workflow_policy_failure(error):
     failure = _workflow_policy_failure(error)
-    if failure is None:
+    limit = _workflow_limit_failure(error)
+    if failure is None and not limit:
         return None
+    # The service answered a request it refused, so that request did nothing. What the task did
+    # before it is the error's own to say, below, or the runtime's.
+    failure = failure or {}
     failure.update(workflow_failure_diagnostics(error))
+    failure.update(limit)
     if getattr(error, "operation_effect_certainty", None) in ("possible", "committed"):
         failure.update(effect_certainty=error.operation_effect_certainty, terminal_failure=False)
     return safe_workflow_failure_summary(failure)
+
+
+def _repeats_on_same_inputs(error):
+    """Whether an exception no policy names says the same task meets it again on the same inputs.
+
+    The exception's own class states it (``repeats_on_same_inputs``): a runtime-store refusal of
+    the record itself, an unavailable analysis source. Anything else may pass.
+    """
+    return getattr(error, "repeats_on_same_inputs", None) is True
+
+
+def workflow_task_failure(error, *, task_effect, recorded_effect=None):
+    """Typed facts for any exception a task unit raised, never an empty record (from 1.0.207).
+
+    A policy or model-endpoint failure keeps its own facts. Any other exception is recorded with
+    its own closed code (``workflow_task_exception`` when it has none), its class name, the phase,
+    whether it repeats on the same inputs, and ``task_effect`` as its effect certainty: ``none``
+    for a task that cannot act outside its checkpoints, ``possible`` otherwise. Whatever the
+    failure, an effect the journal recorded (``recorded_effect`` possible or committed) wins.
+    """
+    failure = workflow_policy_failure(error) or {}
+    resolved = {**failure, **workflow_failure_diagnostics(error), **_workflow_limit_failure(error)}
+    if not resolved:
+        code = getattr(error, "code", None)
+        public_message = getattr(error, "public_message", None)
+        resolved = {
+            "error_code": code if isinstance(code, str) and _CLOSED_CODE_RE.fullmatch(code) else WORKFLOW_TASK_EXCEPTION_CODE,
+            "error": public_message if isinstance(public_message, str) and public_message.strip() else WORKFLOW_TASK_EXCEPTION_MESSAGE,
+            "failure_phase": "execution",
+            "effect_certainty": task_effect,
+            "terminal_failure": _repeats_on_same_inputs(error),
+        }
+    # A limit read from a cause says nothing of what the task did before it.
+    resolved.setdefault("effect_certainty", task_effect)
+    exception_type = type(error).__name__
+    if _EXCEPTION_TYPE_RE.fullmatch(exception_type):
+        resolved.setdefault("exception_type", exception_type)
+    if recorded_effect in ("possible", "committed") and resolved.get("effect_certainty") not in ("possible", "committed"):
+        resolved.update(effect_certainty=recorded_effect, terminal_failure=False)
+    return safe_workflow_failure_summary(resolved)
+
+
+# How many finished tasks a stopped run's message names.
+MAX_NAMED_TASKS = 5
+
+
+def workflow_run_error_text(error, settings, *, resumable=False):
+    """What a failed run says of its end. For a model limit, the administrator's message and where
+    the run stopped (from 1.0.291).
+
+    Plain text, because the run page, the workflow list and alerts show it as it is. ``resumable``
+    is for a durable run, which keeps its finished tasks' results.
+    """
+    from functions_rate_limit import LIMIT_CODES, TOKEN_QUOTA_CODE, build_limit_stop_message
+
+    failure = workflow_policy_failure(error) or {}
+    code = failure.get("error_code")
+    if code not in LIMIT_CODES:
+        return failure.get("error") or str(error)
+    stopped = getattr(error, "stopped_task", None) or {}
+    order, name = stopped.get("order"), stopped.get("name")
+    place = f" at task {order}" if order else ""
+    if place and name:
+        place = f'{place}, "{name}",'
+    extra = []
+    finished = [item for item in stopped.get("finished") or [] if item] if resumable else []
+    if finished:
+        named = ", ".join(f'"{item}"' for item in finished[:MAX_NAMED_TASKS])
+        more = len(finished) - MAX_NAMED_TASKS
+        extra.append(f"Results already saved: {named}{f' and {more} more' if more > 0 else ''}.")
+    if resumable:
+        extra.append(
+            "You can resume this run once the quota resets." if code == TOKEN_QUOTA_CODE
+            else "You can resume this run later."
+        )
+    return build_limit_stop_message(
+        settings, code, f"This workflow stopped{place}", markdown=False, extra=" ".join(extra),
+    )
 
 
 def workflow_failure_diagnostics(error):

@@ -2,7 +2,7 @@
 # test_workflow_assist_field_parity.py
 """
 Functional test for the parity of the AI workflow assistant's field lists with the V2 editor.
-Version: 0.261.315
+Version: 1.0.293
 Implemented in: 0.261.208
 
 The assistant (functions_workflow_assist_editor.py) keeps its own copy of the lists that decide
@@ -41,6 +41,7 @@ ALERTS_TS = V2_SRC / "lib" / "workflowAlerts.ts"
 SETTINGS_TS = V2_SRC / "lib" / "workflowSettings.ts"
 EDITOR_TS = V2_SRC / "lib" / "workflowEditor.ts"
 FLOW_TS = V2_SRC / "lib" / "workflowFlow.ts"
+CHANGE_TRACKING_TS = V2_SRC / "lib" / "workflowChangeTracking.ts"
 
 
 def _source(path):
@@ -144,9 +145,24 @@ def test_the_violation_messages_match_the_editor():
         "'AI assist cannot add, change, or remove a task approval. Change approvals yourself.'",
     ):
         assert message in body, f"workflowAssistViolation no longer returns {message}; update the server's port"
-    assert "return workflowIdentityChange(current, candidate);" in body, (
-        "workflowAssistViolation no longer ends with the identity check the server's stricter flow rule covers"
+    # A plain list may become a flow; otherwise every ID must keep its meaning, as on the server.
+    assert "if (field === 'definition_version' && converting) continue;" in body, (
+        "workflowAssistViolation no longer lets a plain list become a flow; update the server's port"
     )
+    assert "return converting ? '' : workflowIdentityChange(current, candidate);" in body, (
+        "workflowAssistViolation no longer ends with the identity check the server's port mirrors"
+    )
+    identity = re.search(r"export function workflowIdentityChange\(.*?\n}\n", _source(CHANGE_TRACKING_TS), re.DOTALL)
+    assert identity, "workflowIdentityChange was not found"
+    for message in (
+        "'The workflow format cannot change.'",
+        "'The flow must keep its root ID.'",
+        "`Block ${id} must keep its kind and task.`",
+        "`Block ${id} must keep its branch, body, and join IDs.`",
+        "`Task ${taskId} must stay in its block.`",
+        "`Region ${id} must keep its block.`",
+    ):
+        assert message in identity.group(0), f"workflowIdentityChange no longer returns {message}; update the server's port"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -256,6 +272,7 @@ def test_operation_limits_stay_within_the_editors():
     assert operations.ASSIST_ALERT_VALUE_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_TEXT_VALUE_MAX_LENGTH")
     assert operations.ASSIST_ALERT_REGEX_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_REGEX_MAX_LENGTH")
     assert operations.ASSIST_ALERT_PROMPT_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH")
+    assert operations.ASSIST_ALERT_FIELD_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH")
     assert operations.ASSIST_TASK_INSTRUCTIONS_MAX_LENGTH == _number(_source(EDITOR_TS), "WORKFLOW_TASK_INSTRUCTIONS_LIMIT")
 
 

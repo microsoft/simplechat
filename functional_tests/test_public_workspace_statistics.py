@@ -22,6 +22,8 @@ parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'appl
 sys.path.insert(0, parent_dir)
 
 from config import *
+import uuid
+from flask import Flask, session
 from functions_public_workspaces import (
     create_public_workspace,
     check_public_workspace_status_allows_operation

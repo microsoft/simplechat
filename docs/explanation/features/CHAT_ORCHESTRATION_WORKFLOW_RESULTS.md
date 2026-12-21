@@ -200,7 +200,7 @@ The descriptor sits after `workflow_run` in the registry, so the order is
 | Inputs | `workflow`, a catalog handle of 1 to 64 characters; `selector`, `latest` or `completed_on`; `completed_on`, a `YYYY-MM-DD` day; `status`, `completed`, `failed` or `cancelled`. `workflow` and `selector` are required, and nothing else is accepted. |
 | Output | `result` (`structured-v1`) |
 | Cost | Low |
-| Per plan | At most 2 |
+| Per plan | No count from 1.0.209 (at most 2 before); the plan's step budget bounds it, and each read is unique |
 | Retries | One automatic retry on a transient failure |
 | Effects | None. There's no approval floor, so the plan follows the user's approval mode. |
 
@@ -230,7 +230,8 @@ The planner's instructions, added only when the capability is offered, say:
   record id.
 
 The server checks every read in `prepare_workflow_results_arguments`, from
-`validate_dependency_plan`, before the generic per-plan limit. Each rule fails
+`validate_dependency_plan`, before the generic per-plan limit. From 1.0.295 the validator receives
+the preparer in the `WorkflowStepPreparers` its caller passes. Each rule fails
 with the code `workflow_results_invalid`:
 
 | Rule | Fails when |
@@ -341,11 +342,20 @@ reported without calling the reader. Any other run is read through Phase 6a's
 `read_workflow_result` with excerpts and a 24 KB excerpt budget, half the
 reader's default.
 
+From 1.0.313 a plan reads with `analysis_as_excerpts=True`. A task that saved
+an analysis, which agent and model tasks now always do, is excerpted from its
+authoritative output like any other task instead of being returned as a saved
+analysis, and the fence adds "Outputs: the saved analysis text each task wrote
+in this run." Before 1.0.313 such a run came back `analysis_only`, so a plan
+could read almost no recent run (run 26, WF-06 and WF-10). Follow up and the
+chat post-back read as before. The digest a plan stores doesn't depend on the
+mode, and a plan authorizes a stored context with the same mode.
+
 | Outcome | When |
 | --- | --- |
 | `read` | The reader authorized the run and returned its result. |
 | `status_only` | The run didn't complete with a readable result. |
-| `analysis_only` | The run saved an analysis or saved inputs, which a plan can't read yet. |
+| `analysis_only` | The run's saved analyses could not be excerpted. Since 1.0.313 a plan excerpts them, so this is rare. |
 | `unsupported` | The run is a structured (version 3) run. |
 | `in_progress` | A matching run is still running. |
 | `no_matching_run` | No finished run matched the selector and status. |

@@ -18,6 +18,13 @@ from content_screening.access import (
     strict_source_authority_enabled,
 )
 from content_screening.contracts import SCREENING_FIELD, ScreeningError, SourceAuthorityUnverifiedError
+from functions_analysis_source_contract import (
+    SOURCE_SCOPES,
+    SOURCE_SCOPE_CHAT,
+    SOURCE_SCOPE_GROUP,
+    SOURCE_SCOPE_PERSONAL,
+    SOURCE_SCOPE_PUBLIC,
+)
 from functions_document_citations import build_inline_citation_marker, resolve_citation_location
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_evidence_status import build_mixed_source_evidence_status
@@ -44,16 +51,6 @@ SOURCE_KINDS = frozenset({
     SOURCE_KIND_UNRESOLVED,
 })
 
-SOURCE_SCOPE_PERSONAL = "personal"
-SOURCE_SCOPE_GROUP = "group"
-SOURCE_SCOPE_PUBLIC = "public"
-SOURCE_SCOPE_CHAT = "chat"
-SOURCE_SCOPES = frozenset({
-    SOURCE_SCOPE_PERSONAL,
-    SOURCE_SCOPE_GROUP,
-    SOURCE_SCOPE_PUBLIC,
-    SOURCE_SCOPE_CHAT,
-})
 
 AUTHORIZATION_STATUS_AUTHORIZED = "authorized"
 AUTHORIZATION_STATUS_UNRESOLVED = "unresolved"
@@ -122,6 +119,11 @@ EVIDENCE_COVERAGE_MAX_BYTES = 4096
 EVIDENCE_JSON_MAX_DEPTH = 4
 EVIDENCE_JSON_MAX_COLLECTION_ITEMS = 20
 EVIDENCE_JSON_MAX_STRING_BYTES = 1024
+# Typed counts of what the envelope's size bounds did to this hand-off copy. They describe the
+# packet, not the read behind it: a completed search or table step whose packet was bounded is
+# still a completed read (see docs/explanation/fixes/FOLLOW_UP_SOURCE_REREAD_FIX.md).
+EVIDENCE_ENVELOPE_BOUNDS_FIELD = "envelope_bounds"
+EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS = ("values_shortened", "items_omitted")
 # Raised alongside EVIDENCE_SUMMARY_MAX_BYTES so a handful of narrative sources at the new
 # per-summary cap do not immediately fall back to the 512-byte-per-summary compaction path.
 MIXED_SOURCE_HANDOFF_MAX_BYTES = 131072
@@ -150,6 +152,7 @@ MIXED_SOURCE_TELEMETRY_METRICS = frozenset({
     "engine_call_count",
     "evidence_omitted_count",
     "failed_source_count",
+    "history_envelope_bounded_source_count",
     "history_rerun_count",
     "history_reuse_count",
     "history_source_count",
@@ -712,7 +715,7 @@ def _build_authorized_manifest_entry(document_id, user_id, document_context):
         explicit_blob_container = document_item.get("blob_container")
         explicit_blob_path = document_item.get("blob_path") or document_item.get("archived_blob_path")
         try:
-            from functions_documents import get_document_blob_storage_info
+            from functions_document_locations import get_document_blob_storage_info
 
             blob_container, blob_path = get_document_blob_storage_info(
                 document_item,
@@ -1037,31 +1040,53 @@ def _truncate_utf8(value, max_bytes):
     )
 
 
-def _make_json_safe(value, depth=0):
+def _count_envelope_bound(stats, key, amount=1):
+    """Add to one typed bound count when the caller is collecting them."""
+    if stats is not None and amount:
+        stats[key] = int(stats.get(key) or 0) + int(amount)
+
+
+def _make_json_safe(value, depth=0, stats=None):
+    """Return a JSON-safe bounded copy and whether any bound was applied.
+
+    ``stats``, when given, collects typed counts of what was bounded:
+    ``values_shortened`` (a string, key or non-JSON value clipped or replaced) and
+    ``items_omitted`` (collection members left out past the per-collection limit).
+    """
     if value is None or isinstance(value, (bool, int)):
         return value, False
     if isinstance(value, float):
-        return (value, False) if math.isfinite(value) else (None, True)
+        if math.isfinite(value):
+            return value, False
+        _count_envelope_bound(stats, "values_shortened")
+        return None, True
     if isinstance(value, str):
         bounded_value = _truncate_utf8(value, EVIDENCE_JSON_MAX_STRING_BYTES)
+        if bounded_value != value:
+            _count_envelope_bound(stats, "values_shortened")
         return bounded_value, bounded_value != value
     if depth >= EVIDENCE_JSON_MAX_DEPTH:
+        _count_envelope_bound(stats, "values_shortened")
         return _truncate_utf8(str(value), EVIDENCE_JSON_MAX_STRING_BYTES), True
     if isinstance(value, dict):
         source_items = list(value.items())
         bounded_value = {}
-        was_truncated = len(source_items) > EVIDENCE_JSON_MAX_COLLECTION_ITEMS
+        omitted_count = max(0, len(source_items) - EVIDENCE_JSON_MAX_COLLECTION_ITEMS)
+        _count_envelope_bound(stats, "items_omitted", omitted_count)
+        was_truncated = omitted_count > 0
         for key, item_value in source_items[:EVIDENCE_JSON_MAX_COLLECTION_ITEMS]:
             normalized_key = _truncate_utf8(key, 128)
             bounded_item, item_was_truncated = _make_json_safe(
                 item_value,
                 depth + 1,
+                stats,
             )
             if (
                 not isinstance(key, str)
                 or normalized_key != key
                 or normalized_key in bounded_value
             ):
+                _count_envelope_bound(stats, "values_shortened")
                 was_truncated = True
             bounded_value[normalized_key] = bounded_item
             was_truncated = was_truncated or item_was_truncated
@@ -1069,12 +1094,15 @@ def _make_json_safe(value, depth=0):
     if isinstance(value, (list, tuple, set)):
         source_items = list(value)
         bounded_value = []
-        was_truncated = len(source_items) > EVIDENCE_JSON_MAX_COLLECTION_ITEMS
+        omitted_count = max(0, len(source_items) - EVIDENCE_JSON_MAX_COLLECTION_ITEMS)
+        _count_envelope_bound(stats, "items_omitted", omitted_count)
+        was_truncated = omitted_count > 0
         for item in source_items[:EVIDENCE_JSON_MAX_COLLECTION_ITEMS]:
-            bounded_item, item_was_truncated = _make_json_safe(item, depth + 1)
+            bounded_item, item_was_truncated = _make_json_safe(item, depth + 1, stats)
             bounded_value.append(bounded_item)
             was_truncated = was_truncated or item_was_truncated
         return bounded_value, was_truncated
+    _count_envelope_bound(stats, "values_shortened")
     return _truncate_utf8(str(value), EVIDENCE_JSON_MAX_STRING_BYTES), True
 
 
@@ -1089,11 +1117,16 @@ def _json_size_bytes(value):
     )
 
 
-def _bound_json_value(value, max_bytes):
-    safe_value, safe_value_was_truncated = _make_json_safe(value)
+def _bound_json_value(value, max_bytes, stats=None):
+    value_stats = {}
+    safe_value, safe_value_was_truncated = _make_json_safe(value, stats=value_stats)
     if _json_size_bytes(safe_value) <= max_bytes:
+        for key, amount in value_stats.items():
+            _count_envelope_bound(stats, key, amount)
         return safe_value, safe_value_was_truncated
 
+    # The whole value is replaced by a clipped preview: one shortened value.
+    _count_envelope_bound(stats, "values_shortened")
     serialized_preview = json.dumps(
         safe_value,
         allow_nan=False,
@@ -1112,7 +1145,7 @@ def _bound_json_value(value, max_bytes):
     return {"truncated": True}, True
 
 
-def _bound_json_list(values):
+def _bound_json_list(values, stats=None):
     if values is None:
         return [], False
     if not isinstance(values, (list, tuple)):
@@ -1120,11 +1153,14 @@ def _bound_json_list(values):
 
     source_values = list(values)
     bounded_values = []
-    was_truncated = len(source_values) > EVIDENCE_LIST_MAX_ITEMS
+    omitted_count = max(0, len(source_values) - EVIDENCE_LIST_MAX_ITEMS)
+    _count_envelope_bound(stats, "items_omitted", omitted_count)
+    was_truncated = omitted_count > 0
     for value in source_values[:EVIDENCE_LIST_MAX_ITEMS]:
         bounded_value, value_was_truncated = _bound_json_value(
             value,
             EVIDENCE_ITEM_MAX_BYTES,
+            stats,
         )
         bounded_values.append(bounded_value)
         was_truncated = was_truncated or value_was_truncated
@@ -1205,6 +1241,26 @@ def deduplicate_mixed_source_references(references, reference_type="citation"):
     return deduplicated
 
 
+def _merge_envelope_bounds(existing_bounds, added_counts):
+    """Return the typed envelope bound counts with ``added_counts`` added.
+
+    A rebuilt envelope (for example when one is serialized) keeps the counts of the
+    first build and adds whatever the rebuild bounded on top.
+    """
+    existing_bounds = existing_bounds if isinstance(existing_bounds, dict) else {}
+    added_counts = added_counts if isinstance(added_counts, dict) else {}
+    merged_bounds = {}
+    for key in EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS:
+        existing_value = existing_bounds.get(key)
+        existing_count = (
+            existing_value
+            if isinstance(existing_value, int) and not isinstance(existing_value, bool)
+            else 0
+        )
+        merged_bounds[key] = max(0, existing_count) + int(added_counts.get(key) or 0)
+    return merged_bounds
+
+
 def _build_truncated_coverage(coverage, coverage_was_truncated=False):
     normalized_coverage = dict(coverage or {})
     normalized_coverage["evidence_envelope_truncated"] = True
@@ -1261,12 +1317,15 @@ def build_evidence_envelope(
     if coverage is not None and not isinstance(coverage, dict):
         raise ValueError("coverage must be a dictionary")
 
-    bounded_evidence, evidence_was_truncated = _bound_json_list(evidence)
+    bound_stats = {}
+    bounded_evidence, evidence_was_truncated = _bound_json_list(evidence, bound_stats)
     bounded_citations, citations_were_truncated = _bound_json_list(
-        deduplicate_mixed_source_references(citations, reference_type="citation")
+        deduplicate_mixed_source_references(citations, reference_type="citation"),
+        bound_stats,
     )
     bounded_artifacts, artifacts_were_truncated = _bound_json_list(
-        deduplicate_mixed_source_references(generated_artifacts, reference_type="artifact")
+        deduplicate_mixed_source_references(generated_artifacts, reference_type="artifact"),
+        bound_stats,
     )
     normalized_summary = _truncate_utf8(summary, EVIDENCE_SUMMARY_MAX_BYTES)
     normalized_error = (
@@ -1274,19 +1333,29 @@ def build_evidence_envelope(
         if error is not None
         else None
     )
+    summary_was_shortened = (
+        len(str(summary or "").encode("utf-8")) > EVIDENCE_SUMMARY_MAX_BYTES
+    )
+    error_was_shortened = (
+        error is not None
+        and len(str(error).encode("utf-8")) > EVIDENCE_ERROR_MAX_BYTES
+    )
+    _count_envelope_bound(bound_stats, "values_shortened", int(summary_was_shortened))
+    _count_envelope_bound(bound_stats, "values_shortened", int(error_was_shortened))
     bounds_applied = bool(
         evidence_was_truncated
         or citations_were_truncated
         or artifacts_were_truncated
-        or len(str(summary or "").encode("utf-8")) > EVIDENCE_SUMMARY_MAX_BYTES
-        or (
-            error is not None
-            and len(str(error).encode("utf-8")) > EVIDENCE_ERROR_MAX_BYTES
-        )
+        or summary_was_shortened
+        or error_was_shortened
     )
     normalized_coverage = dict(coverage or {})
     if bounds_applied:
         normalized_coverage["evidence_envelope_truncated"] = True
+        normalized_coverage[EVIDENCE_ENVELOPE_BOUNDS_FIELD] = _merge_envelope_bounds(
+            normalized_coverage.get(EVIDENCE_ENVELOPE_BOUNDS_FIELD),
+            bound_stats,
+        )
     bounded_coverage, coverage_was_truncated = _bound_json_value(
         normalized_coverage,
         EVIDENCE_COVERAGE_MAX_BYTES,
@@ -1317,9 +1386,12 @@ def build_evidence_envelope(
         )
         if envelope[candidate_field]:
             envelope[candidate_field].pop()
-            envelope["coverage"] = _build_truncated_coverage(
-                envelope["coverage"],
+            popped_coverage = dict(envelope["coverage"])
+            popped_coverage[EVIDENCE_ENVELOPE_BOUNDS_FIELD] = _merge_envelope_bounds(
+                popped_coverage.get(EVIDENCE_ENVELOPE_BOUNDS_FIELD),
+                {"items_omitted": 1},
             )
+            envelope["coverage"] = _build_truncated_coverage(popped_coverage)
             continue
         envelope["summary"] = _truncate_utf8(
             envelope["summary"],

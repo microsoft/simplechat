@@ -176,6 +176,7 @@ def run_lifecycle_scenarios(runtime):
     from flask import session
     import background_tasks
     import functions_collaboration as collaboration
+    from functions_orchestration_backing_deletion import delete_orchestration_backing
     import functions_retention_policy as retention
     from collaboration_models import build_personal_collaboration_conversation
     from functions_settings import update_settings
@@ -308,13 +309,13 @@ def run_lifecycle_scenarios(runtime):
     with runtime.web.test_request_context():
         session["user"] = {"oid": "owner", "tid": "tenant", "roles": ["User"]}
         try:
-            collaboration.delete_personal_collaboration_conversation("shared", "other")
+            collaboration.delete_personal_collaboration_conversation("shared", "other", delete_orchestration_backing=delete_orchestration_backing)
         except PermissionError:
             pass
         else:
             raise AssertionError("A non-owner could delete a shared destination.")
         require(state(shared_intent) == "scheduled" and state(source_intent) == "pending", "Unauthorized deletion cancelled shared deliveries.")
-        collaboration.delete_personal_collaboration_conversation("shared", "owner")
+        collaboration.delete_personal_collaboration_conversation("shared", "owner", delete_orchestration_backing=delete_orchestration_backing)
     require(state(shared_intent) == state(source_intent) == "cancelled", "Shared deletion missed its canonical source.")
 
     shared = build_personal_collaboration_conversation("Co-owned", owner, conversation_id="co-owned")
@@ -326,7 +327,7 @@ def run_lifecycle_scenarios(runtime):
     retained_intent = seed("retained-source", "scheduled")
     with runtime.web.test_request_context():
         session["user"] = {"oid": "other", "tid": "tenant", "roles": ["User"]}
-        collaboration.delete_personal_collaboration_conversation("co-owned", "other")
+        collaboration.delete_personal_collaboration_conversation("co-owned", "other", delete_orchestration_backing=delete_orchestration_backing)
     require("retained-source" in config.cosmos_conversations_container.items, "A co-owner deleted another user's retained source history.")
     require(state(retained_intent) == "cancelled", "A removed shared destination kept its creator's intent active.")
 
@@ -338,7 +339,7 @@ def run_lifecycle_scenarios(runtime):
     unrelated_intent = seed("unrelated-source", "scheduled")
     with runtime.web.test_request_context():
         session["user"] = {"oid": "owner", "tid": "tenant", "roles": ["User"]}
-        collaboration.delete_personal_collaboration_conversation("unrelated-link", "owner")
+        collaboration.delete_personal_collaboration_conversation("unrelated-link", "owner", delete_orchestration_backing=delete_orchestration_backing)
     require(state(unrelated_intent) == "scheduled", "A one-way source pointer cancelled an unrelated conversation.")
 
     runtime.prepare("retention-personal")
@@ -364,7 +365,9 @@ def run_lifecycle_scenarios(runtime):
     group_intent = seed("retention-group-source", "scheduled")
     with runtime.web.test_request_context():
         session["user"] = {"oid": "owner", "tid": "tenant", "roles": ["User"]}
-        collaboration.delete_collaboration_conversation_for_retention(shared, "group", False)
+        collaboration.delete_collaboration_conversation_for_retention(
+            shared, "group", False, delete_orchestration_backing=delete_orchestration_backing,
+        )
     require(state(group_intent) == "cancelled", "Collaboration retention missed its legacy group source.")
 
     runtime.prepare("retention-first-tick")

@@ -35,6 +35,7 @@ sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 
 # The shared fixture lives outside the UI test import directory.
 from test_support.orchestration_recovery import RecoveryFixture  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -75,8 +76,11 @@ def integrated_recovery(editor_browser, editor_assets, request):
                 ]})
                 return
             if not url.path.startswith("/api/v2/orchestration/"):
-                errors.append(f"Unexpected browser request: {request.method} {url.path}")
-                route.abort()
+                # Orchestration requests go to the real routes below; of the rest, only the
+                # chat's background polls are answered, by the stub every suite shares.
+                if not answer_background_poll(route):
+                    errors.append(f"Unexpected browser request: {request.method} {url.path}")
+                    route.abort()
                 return
             response = backend.client.open(
                 url.path + (f"?{url.query}" if url.query else ""),

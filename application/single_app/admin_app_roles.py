@@ -145,6 +145,20 @@ APP_ROLE_REQUIREMENTS = [
         "depends_on": "enable_source_review",
     },
     {
+        "key": "require_member_of_m365_user",
+        "role": "M365User",
+        "label": "Microsoft 365",
+        "section_id": "m365-enterprise-connection",
+        "grants": (
+            "Connecting Microsoft 365 in Profile and using its sources in chat, agents, "
+            "orchestration and workflows."
+        ),
+        "when_off": "Any signed-in user can use the Microsoft 365 sources turned on in Enterprise Connections.",
+        # The sources are global actions behind the Enterprise Connections switches, not a
+        # settings key, so there is no single capability for this to depend on.
+        "depends_on": None,
+    },
+    {
         "key": "file_sync_personal_require_app_role",
         "role": "PersonalFileSyncUser",
         "label": "Personal workspace file sync",

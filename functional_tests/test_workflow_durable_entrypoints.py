@@ -92,6 +92,9 @@ def test_inbound_mcp_reports_accepted_queue_not_completed_execution(monkeypatch)
         "get_personal_workflow": lambda owner, identifier: workflow,
         "_build_mcp_workflow_invocation_metadata": lambda auth: {"client_id": "trusted-client"},
         "_truncate_workflow_error": lambda value: value or "",
+        # The M365User run check (1.0.294) admits this caller; it is tested in
+        # test_m365_run_admission_entrypoints.py.
+        "_require_m365_workflow_admission": lambda workflow, auth: None,
     }
     load_functions(
         "functions_mcp_server_tools.py", {"execute_workflow", "_serialize_workflow_execution_result"}, namespace,

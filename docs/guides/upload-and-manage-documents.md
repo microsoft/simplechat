@@ -106,7 +106,7 @@ for attachment processing and retry controls.
 - `.html` - Web pages
 - `.json` - Structured data files
 
-**Maps and geospatial data** (from version **1.0.144**, workspace and chat uploads):
+**Maps and geospatial data** (from version **1.0.338**, workspace and chat uploads):
 - `.geojson` - GeoJSON (RFC 7946) points, lines and polygons. Each feature is indexed with its id,
   properties, geometry type, bounding box and coordinates, so chat and the Azure Maps action can use
   the shapes. The file must be valid GeoJSON in WGS 84 longitude/latitude.

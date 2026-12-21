@@ -37,6 +37,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 # Imported after the path is set up, as the other route policy tests do.
 from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.public_error_names import add_public_error_names
 
 
 PAGE_ROUTES = APP / "route_frontend_chats.py"
@@ -108,6 +109,7 @@ def one_route(path):
 
 
 def run_source(nodes, filename, namespace):
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=list(nodes), type_ignores=[]), str(filename), "exec"), namespace)
     return namespace
 

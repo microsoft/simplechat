@@ -10,6 +10,7 @@ from azure.identity import DefaultAzureCredential
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_microsoft_decision_operations import (
     MICROSOFT_DECISION_MAX_CRITERIA_ITEMS,
     MICROSOFT_DECISION_MAX_INSTRUCTIONS_LENGTH,
@@ -26,6 +27,11 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 
 class MicrosoftDecisionPlugin(BasePlugin):
     """Invoke Microsoft Decision-1 for bounded, typed decisions only."""
+
+    # Each asks a model for a decision and stores nothing.
+    READ_ONLY_FUNCTIONS = frozenset({
+        "check_condition", "choose_option", "score_state",
+    })
 
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
@@ -285,9 +291,8 @@ class MicrosoftDecisionPlugin(BasePlugin):
 
     @staticmethod
     def _error_result(message: str, error_type: str, **extra: Any) -> Dict[str, Any]:
-        result = {"success": False, "error": message, "error_type": error_type}
-        result.update(extra)
-        return result
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({"success": False, "error": message, "error_type": error_type, **extra})
 
     @plugin_function_logger("MicrosoftDecisionPlugin")
     @kernel_function(description="Evaluate a binary condition and return its probability.", name="check_condition")

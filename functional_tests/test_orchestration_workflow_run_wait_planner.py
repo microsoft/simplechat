@@ -55,6 +55,7 @@ from test_orchestration_workflow_run_wait_eligibility import _quick, _task
 from test_orchestration_workflow_setting_off_golden import IDENTITY
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 WAIT = "enable_chat_orchestration_workflow_run_wait"
@@ -104,7 +105,8 @@ def _ready(wf, **options):
 def _reader_answer(step_id="answer", producer="run_digest", **extra):
     step = {
         "step_id": step_id, "capability_id": "compose",
-        "arguments": {"instruction": "Compare the digest's totals with last week.", "knowledge_basis": "general_knowledge"},
+        "arguments": {"instruction": "Compare the digest's totals with last week.",
+                      "knowledge_basis": "general_knowledge", "saved_run_result": "work_on"},
         "inputs": {"digest": {"binding": input_binding(producer, "run")}},
         "outputs": [{"name": "answer", "kind": "markdown-v1"}],
     }
@@ -202,7 +204,7 @@ def test_normalization_records_the_server_wait_marker(schema, wf):
     plan = _normalize(schema, planning, [_run(handle), _reader_answer()])
     expected = {"run_digest": {"version": 1, "workflow": handle}}
     _require(plan.get("workflow_run_waits") == expected, f"Expected {expected!r}, got {plan.get('workflow_run_waits')!r}.")
-    stored = schema.validate_plan(deepcopy(plan), settings=deepcopy(RUN_ONLY), available_capability_ids=["compose", "workflow_run"])
+    stored = schema.validate_plan(deepcopy(plan), settings=deepcopy(RUN_ONLY), available_capability_ids=["compose", "workflow_run"], workflow_step_preparers=workflow_step_preparers())
     _require(stored.get("workflow_run_waits") == expected, "A stored plan should keep a marker that still fits.")
 
 
@@ -233,6 +235,7 @@ def test_a_marker_the_model_wrote_is_ignored(schema, wf):
         schema.normalize_plan(
             raw, "conversation-1", OWNER, settings=deepcopy(RUN_ONLY), contract_version=2,
             available_capability_ids=["compose", "workflow_run"], workflow_planning=plain,
+            workflow_step_preparers=workflow_step_preparers(),
         )
     except schema.PlanValidationError as exc:
         _require(exc.rule == "workflow_run_consumed", f"Expected the consumer rule, got {exc.rule!r}.")
@@ -244,6 +247,7 @@ def test_a_marker_the_model_wrote_is_ignored(schema, wf):
     plan = schema.normalize_plan(
         raw, "conversation-1", OWNER, settings=deepcopy(RUN_ONLY), contract_version=2,
         available_capability_ids=["compose", "workflow_run"], workflow_planning=ready,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     _require(plan.get("workflow_run_waits") == forged, "Only the server's marker should be kept.")
 
@@ -265,7 +269,7 @@ def test_a_stored_marker_must_still_fit(schema, wf):
         else:
             stored["workflow_run_waits"] = marker
         try:
-            schema.validate_plan(stored, settings=deepcopy(RUN_ONLY), available_capability_ids=["compose", "workflow_run"])
+            schema.validate_plan(stored, settings=deepcopy(RUN_ONLY), available_capability_ids=["compose", "workflow_run"], workflow_step_preparers=workflow_step_preparers())
         except schema.PlanValidationError as exc:
             _require(exc.rule == "workflow_run_consumed", f"{label}: expected the consumer rule, got {exc.rule!r}.")
         else:

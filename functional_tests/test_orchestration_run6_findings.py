@@ -116,8 +116,8 @@ def test_a_refused_tabular_requirement_names_the_sources(planner):  # noqa: F811
     error = caught.value
     assert (error.code, error.rule) == ("plan_arguments_invalid", "tabular_requirement_sources_incomplete")
     assert error.feedback["tabular_document_ids_missing_from_requirement"] == ["file-b"]
-    # The planner is asked to correct this code, and is told the names.
-    assert error.code in planner.REPAIRABLE_PLAN_CODES
+    # The planner is asked to correct this refusal, and is told the names.
+    assert planner.plan_refusal_correctable(error.code, error.rule)
     assert '"file-b"' in planner.plan_repair_message(error)
 
     # A requirement that names exactly what is read is accepted as before.

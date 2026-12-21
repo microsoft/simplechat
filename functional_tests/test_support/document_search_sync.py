@@ -1,7 +1,7 @@
 # document_search_sync.py
 """
 Test support for the durable document search metadata sync.
-Version: 0.261.400
+Version: 1.0.304
 Implemented in: 0.261.268
 
 Several suites execute the real update_document() from functions_documents.py in an isolated
@@ -31,6 +31,8 @@ from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceNotFo
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
 DOCUMENTS_PATH = APP_ROOT / "functions_documents.py"
+# DocumentMutationPropagationError moved below functions_documents (import layering part C).
+REVISIONS_PATH = APP_ROOT / "functions_document_revisions.py"
 # The section of functions_documents.py that holds the sync constants and helpers.
 SECTION_START = "DOCUMENT_SEARCH_SYNC_RECORD_TYPE"
 SECTION_END = "get_pdf_page_count"
@@ -216,8 +218,9 @@ def document_search_sync_nodes(skip_names=()):
         node.lineno for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name == SECTION_END
     )
+    revisions_tree = ast.parse(REVISIONS_PATH.read_text(encoding="utf-8"), filename=str(REVISIONS_PATH))
     nodes = [
-        node for node in tree.body
+        node for node in tree.body + revisions_tree.body
         if isinstance(node, ast.ClassDef) and node.name in DOCUMENT_SEARCH_SYNC_CLASSES
         and node.name not in skip_names
     ]

@@ -1,7 +1,7 @@
 # test_orchestration_dependency_runtime.py
 """Real Gather / Reason / Render compiler, executor, composition, retained readers and checkpoints.
 
-Version: 1.0.23
+Version: 1.0.209
 Implemented in: 0.261.127
 Pending-Gather regression implemented in: 0.261.129
 Single orchestration contract updated in: 0.261.139
@@ -10,6 +10,8 @@ Missing signed-in session failure messages implemented in: 0.261.209
 Container-only retained-result reads covered in: 0.261.232
 Prepared-deck corrective validation covered in: 0.261.356
 An invocation with no closing record retried as an unknown outcome in: 1.0.23
+The capability-limit case uses a counted capability in: 1.0.209 (searches have no count)
+Claim check calls answered by the claim check stand-in in: 1.0.201
 External model/search/storage I/O is isolated; no paid or provider calls.
 """
 
@@ -27,6 +29,7 @@ import pytest
 from test_support.app_stubs import stubbed_app_imports
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_research import document_action_policy_module
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = documents_ready_settings({
@@ -51,11 +54,15 @@ def runtime(monkeypatch):
         from functions_model_capabilities import ModelTokenBudget
         from functions_orchestration_results import NamedOutput
         from test_support.orchestration_results import ResultFixture, complete
+        from test_support.claim_check_stand_in import reply_to_completion
 
         class Model:
             def __init__(self, replies):
                 self.replies = list(replies)
                 self.calls = []
+                self.claim_calls = []
+                # What the evidence says of every claim, for a test of a finding.
+                self.claim_verdict = 'supports'
                 self.usage = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
                 self.model_metadata = ModelTokenBudget(
                     model_id='offline-composition', provider='openai', context_window=32768,
@@ -65,6 +72,12 @@ def runtime(monkeypatch):
                 self.provider = 'openai'
 
             def __call__(self, messages, **kwargs):
+                # The answer check's calls (claim by claim, from 1.0.201) are answered by the
+                # stand-in, so the queued replies are the steps' and the corrections' only.
+                checked = reply_to_completion({**kwargs, 'messages': messages}, verdict=self.claim_verdict)
+                if checked is not None:
+                    self.claim_calls.append((deepcopy(messages), deepcopy(kwargs)))
+                    return checked
                 self.calls.append((deepcopy(messages), deepcopy(kwargs)))
                 if not self.replies:
                     raise AssertionError('Unexpected additional content-generation call')
@@ -89,6 +102,7 @@ def runtime(monkeypatch):
                     'compose', 'document_search', 'document_analyze', 'document_compare',
                 ],
                 existing_results=aliases, composition_profiles=profiles,
+                workflow_step_preparers=workflow_step_preparers(),
             )
             fixture = ResultFixture(blob=True)
             fixture.runs['run-1']['plan'] = deepcopy(plan)
@@ -193,7 +207,7 @@ def test_source_free_multiple_named_outputs_and_structured_types(runtime):
             'type': 'object', 'properties': {'enabled': {'type': 'boolean'}, 'nested': {'type': 'array'}},
             'required': ['enabled', 'nested'], 'additionalProperties': False,
         }},
-        {'name': 'rows', 'kind': 'records-v1', 'columns': columns},
+        {'name': 'rows', 'kind': 'records-v1', 'columns': columns, 'enumerates': {'rows': 'authored'}},
         {'name': 'report', 'kind': 'markdown-v1'},
     ]
     values = {
@@ -291,6 +305,7 @@ def test_invalid_plans_fail_without_repair_or_dropping_work(runtime, case_name):
     with pytest.raises(runtime.schema.PlanValidationError):
         runtime.schema.validate_plan(
             raw, settings=settings, available_capability_ids=['compose', 'document_search'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
     assert raw == original
 
@@ -299,7 +314,7 @@ def test_kind_mismatch_and_unsupported_profile_are_rejected(runtime):
     case = runtime.make([compose(outputs=[{'name': 'data', 'kind': 'structured-v1'}])])
     case.plan['final_response'] = binding('draft', 'data')
     with pytest.raises(runtime.schema.PlanValidationError) as failure:
-        runtime.schema.validate_plan(case.plan, settings=SETTINGS, available_capability_ids=['compose'])
+        runtime.schema.validate_plan(case.plan, settings=SETTINGS, available_capability_ids=['compose'], workflow_step_preparers=workflow_step_preparers())
     assert failure.value.code == 'result_kind_incompatible'
     with pytest.raises(runtime.schema.PlanValidationError):
         runtime.make([compose(outputs=[{'name': 'slides', 'kind': 'structured-v1', 'profile': 'unimplemented-slides'}])])
@@ -912,12 +927,14 @@ def test_default_registry_and_plan_admission_use_the_single_contract(runtime):
     plan = runtime.schema.normalize_plan(
         {'steps': [compose()], 'final_response': binding('draft')},
         'conversation-1', 'owner', settings=SETTINGS, available_capability_ids=['compose'],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert plan['planner_contract_version'] == 2
     with pytest.raises(runtime.schema.LegacyPlanError):
         runtime.schema.normalize_plan(
             {'steps': [compose()]}, 'conversation-1', 'owner', available_capability_ids=['compose'],
             contract_version=1,
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -936,7 +953,7 @@ def test_full_record_collection_not_preview_reaches_one_call_consumer(runtime):
     columns = [{'name': 'id', 'value_type': 'string', 'nullable': False}]
     rows = [{'id': f'authoritative-record-{index:04d}'} for index in range(800)]
     case = runtime.make([
-        compose('source', outputs=[{'name': 'rows', 'kind': 'records-v1', 'columns': columns}]),
+        compose('source', outputs=[{'name': 'rows', 'kind': 'records-v1', 'columns': columns, 'enumerates': {'rows': 'authored'}}]),
         compose('answer', inputs={'rows': source_input('source', 'rows')}),
     ], ['All retained rows considered.'], final_response=binding('answer'))
     case.model.model_metadata = replace(case.model.model_metadata, context_window=250000, input_limit=200000)
@@ -1105,7 +1122,7 @@ def test_fixed_outputs_reject_nonstring_names_as_contract_errors(runtime):
         'outputs': [{'name': [], 'kind': 'structured-v1'}],
     }]}
     with pytest.raises(runtime.schema.PlanValidationError):
-        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'])
+        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'], workflow_step_preparers=workflow_step_preparers())
 
 
 @pytest.mark.parametrize('document_ids', [[''], [' document-1'], ['document-1 ']])
@@ -1116,7 +1133,7 @@ def test_declared_source_ids_are_not_trimmed_or_dropped(runtime, document_ids):
     }]}
     original = deepcopy(raw)
     with pytest.raises(runtime.schema.PlanValidationError):
-        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'])
+        runtime.schema.validate_plan(raw, settings=SETTINGS, available_capability_ids=['document_search'], workflow_step_preparers=workflow_step_preparers())
     assert raw == original
 
 
@@ -1131,7 +1148,7 @@ def test_v2_edit_cannot_disable_a_bound_producer_and_preserves_original(runtime)
 
 
 @pytest.mark.parametrize('problem', ['document_limit', 'document_access', 'capability_limit', 'source_kind'])
-def test_required_work_limits_and_input_kinds_are_strict(runtime, problem):
+def test_required_work_limits_and_input_kinds_are_strict(runtime, problem, monkeypatch):
     settings = {
         **SETTINGS,
         'document_action_capabilities': {'analyze': {'enabled': True, 'chat_max_documents': 2}},
@@ -1147,6 +1164,17 @@ def test_required_work_limits_and_input_kinds_are_strict(runtime, problem):
     elif problem == 'document_access':
         authorized = {'one'}
     elif problem == 'capability_limit':
+        # From 1.0.209 a search has no per-plan count; only steps that spend or act keep one. The
+        # limit itself stays strict, so the case gives searches a count of three and plans four.
+        get_capability = runtime.schema.get_capability
+
+        def counted(capability_id, **kwargs):
+            capability = get_capability(capability_id, **kwargs)
+            if capability_id == 'document_search':
+                capability = {**capability, 'max_per_plan': 3}
+            return capability
+
+        monkeypatch.setattr(runtime.schema, 'get_capability', counted)
         raw['steps'] = [{
             'step_id': f'search-{index}', 'capability_id': 'document_search', 'arguments': {'query': f'Query {index}'},
         } for index in range(4)]
@@ -1159,6 +1187,7 @@ def test_required_work_limits_and_input_kinds_are_strict(runtime, problem):
         runtime.schema.validate_plan(
             raw, settings=settings, authorized_document_ids=authorized,
             available_capability_ids=['compose', 'document_analyze', 'document_search'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
     assert raw == original
 

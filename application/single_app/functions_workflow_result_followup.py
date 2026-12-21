@@ -43,7 +43,7 @@ from functions_workflow_result_reader import (
     workflow_result_context_key,
     workflow_result_error_payload,
 )
-from functions_workflow_results import WorkflowResultNotReadyError
+from functions_workflow_result_sections import WorkflowResultNotReadyError
 
 
 WORKFLOW_RESULT_WARNING_TYPE = "workflow_result_unavailable"
@@ -277,6 +277,14 @@ def _neutral(value):
     )
 
 
+# Below an output whose final check did not confirm all of it (from 1.0.320). The output is the
+# answer alone; before, a chat answer read it as a confirmed result (run 26, WF-09).
+POINTS_TO_CONFIRM_NOTE = (
+    "[This output was delivered with points to confirm: the run's final check could not confirm all of it "
+    "against what the task read.]"
+)
+
+
 def fence_workflow_result(result, time_zone=None, *, nonce):
     """The run's excerpts as one untrusted-data block, with every truncation note inside it."""
     descriptor = result.get("descriptor") or {}
@@ -285,6 +293,8 @@ def fence_workflow_result(result, time_zone=None, *, nonce):
     if when:
         lines.append(f"Run completed: {when}")
     lines.append("Run status: completed partially" if result.get("partial") else "Run status: completed")
+    if result.get("analysis_excerpted"):
+        lines.append("Outputs: the saved analysis text each task wrote in this run.")
     excerpts = result.get("excerpts") or []
     for index, excerpt in enumerate(excerpts, 1):
         role = "final output" if excerpt.get("final") else "output"
@@ -295,6 +305,8 @@ def fence_workflow_result(result, time_zone=None, *, nonce):
         ])
         if excerpt.get("note"):
             lines.append(_neutral(excerpt["note"]))
+        if excerpt.get("points_to_confirm"):
+            lines.append(POINTS_TO_CONFIRM_NOTE)
     omitted = result.get("omitted_outputs") or 0
     if omitted:
         noun = "output was" if omitted == 1 else "outputs were"
@@ -458,6 +470,7 @@ def run_workflow_result_follow_up(services, data, *, publish_background_event=No
             conversation_id=conversation_id, user_message_id=user_message_id,
             current_user_thread_id=thread_id, previous_thread_id=previous_thread_id,
             retry_thread_attempt=None, is_retry=False, user_id=user_id, settings=settings,
+            stored_user_message=user_doc,
         )
         if getattr(tracker, "enabled", False):
             tracker.add_thought("generation", "Answering from the stored workflow result without re-running the workflow")

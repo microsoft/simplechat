@@ -113,6 +113,11 @@ itself:
 Both cost an extra model call per affected turn, which is why they are off by
 default.
 
+The history limit also decides what a follow-up can build on. When a user asks
+for a file such as "put the exceptions in a CSV", an agent can name what one of
+the last three replies in the history window read as the file's rows, and the
+table step that runs before the agent sees the same earlier messages.
+
 ### Default System Prompt {#default-system-prompt-section}
 
 The default system prompt is the instruction applied to conversations that do not
@@ -295,7 +300,10 @@ depend on it follow this switch rather than having switches of their own:
   documents are searched as usual, and the answer says which sources could not be used.
 - When a follow-up question with no new selection goes back to the earlier sources,
   access is checked again, and a source that changed, was revoked, or was only partly
-  covered is worked on again instead of being answered from the earlier reply.
+  covered is worked on again instead of being answered from the earlier reply. Other
+  sources are read again only when the conversation does not already hold what the
+  question asks, so a follow-up that rewords, narrows, or reformats an earlier answer is
+  answered from it.
 - Compare accepts documents and spreadsheets in the same comparison, with as many
   Targets as the Comparison document limits allow.
 
@@ -327,7 +335,7 @@ spreadsheets; turn it off where those chats must stay as fast as possible.
 | Storage Account Blob Service Endpoint | Blob endpoint used for managed identity authentication. Stored write-only. | Empty | `office_docs_storage_account_blob_endpoint` |
 | Look for relevant spreadsheets when no files are selected | When a chat searches workspace documents without specific files selected, runs a second search aimed at spreadsheet sheets and columns and keeps up to six spreadsheets that fit the question. | On | `enable_mixed_source_relevance_candidates`; shown while Enhanced Citations is on |
 | Mixed document and spreadsheet Chat and Search | Uses selected files as the sources, analyzes each selected spreadsheet with the spreadsheet engine, and reports sources that could not be used. | Follows Enhanced Citations | `enable_mixed_source_chat_search`; derived, no control |
-| Follow-up source continuity | Records which sources grounded an answer, so a follow-up rechecks access and works again on sources that changed or were only partly covered. | Follows Enhanced Citations | `enable_mixed_source_conversation_continuity`; derived, no control |
+| Follow-up source continuity | Records which sources grounded an answer, so a follow-up rechecks access, works again on sources that changed or were only partly covered, and reads the others again only when the earlier answers do not cover the question. | Follows Enhanced Citations | `enable_mixed_source_conversation_continuity`; derived, no control |
 | Compare documents with spreadsheets | Lets one comparison combine documents and spreadsheets, including more than one Target. | Follows Enhanced Citations | `enable_cross_format_compare` and `enable_cross_format_compare_one_to_many`; derived, no control |
 | Maximum File Size for Tabular Preview (MB) | CSV and XLSX files above this size are not previewed, which protects the host from loading very large spreadsheets into memory. | 200 | `tabular_preview_max_blob_size_mb` |
 | Confirm very large row-level runs before starting | When a prompt includes an explicit large row count, users are asked to continue or narrow scope before the run starts. | On | `enable_tabular_durable_run_confirmation`; capability toggle |

@@ -1,7 +1,8 @@
 # test_workflow_saved_results_container_access.py
 """
 Functional test for workflow saved results taking their access from their container.
-Version: 0.261.497
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.231
 
 This test ensures that saved and generated workflow results are never re-checked
@@ -18,6 +19,11 @@ a missing one, and forged lineage or hash mismatches are still refused.
 Real workflow modules run over the existing in-memory result, journal and Cosmos
 fixtures. Only document, group and storage boundaries are doubled.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -47,9 +53,8 @@ from functions_workflow_bindings import load_workflow_reference  # noqa: E402
 from functions_workflow_execution_history import workflow_execution_history, workflow_execution_result_page  # noqa: E402
 from functions_workflow_identity import workflow_execution_id  # noqa: E402
 from functions_workflow_inspection import workflow_flow_inspection  # noqa: E402
-from functions_workflow_iterations import (  # noqa: E402
-    load_frozen_item_value, load_frozen_loop, loop_execution_identity, read_frozen_item,
-)
+from functions_workflow_iterations import load_frozen_item_value, load_frozen_loop, loop_execution_identity
+from functions_workflow_loop_proofs import read_frozen_item
 from functions_workflow_loop_history import (  # noqa: E402
     workflow_execution_provenance_page, workflow_execution_records_page, workflow_loop_items_page,
 )

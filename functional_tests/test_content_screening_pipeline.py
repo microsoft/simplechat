@@ -1,7 +1,8 @@
 # test_content_screening_pipeline.py
 """
 Functional integration tests for workspace admission and reviewed publication.
-Version: 0.261.505
+Version: 1.0.309
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 The exec namespace carries ONENOTE_EXTENSIONS, which the upload path reads from 0.261.189: 0.261.189
 Enabled-empty upload admission implemented in: 0.261.114
@@ -12,6 +13,12 @@ Native template intake namespace updated in: 0.261.321
 Runs the real durable job, scanner, repository, private storage, TXT extraction,
 and publication services against fake Azure boundaries. No live data is used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+from test_support.screening_bindings import patch_bound
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -38,6 +45,8 @@ sys.path.insert(0, str(APP_ROOT))
 
 # Import the reusable modules, not config.py or the application bootstrap.
 from content_screening import access, engine, jobs, publication, service
+from content_screening import document_scans
+from content_screening import job_fence
 from content_screening.contracts import (
     SCREENING_FIELD,
     ContentUnit,
@@ -152,12 +161,12 @@ def pipeline(monkeypatch):
         "values": ["PRIVATE_CANARY"],
     }]})
     repository.save_policy("global", "global", policy, "administrator")
-    monkeypatch.setattr(service, "_repository", lambda value=None: value if value is not None else repository)
-    monkeypatch.setattr(service, "_storage", lambda value=None: value if value is not None else storage)
-    monkeypatch.setattr(service, "_settings", lambda value=None: value if value is not None else settings)
-    monkeypatch.setattr(service, "_log", lambda *args, **kwargs: None)
-    monkeypatch.setattr(jobs, "_log", lambda *args, **kwargs: None)
-    monkeypatch.setattr(jobs, "_assert_migration_open", lambda: None)
+    patch_bound(monkeypatch, service, "_repository", lambda value=None: value if value is not None else repository)
+    patch_bound(monkeypatch, service, "_storage", lambda value=None: value if value is not None else storage)
+    patch_bound(monkeypatch, service, "_settings", lambda value=None: value if value is not None else settings)
+    patch_bound(monkeypatch, service, "_log", lambda *args, **kwargs: None)
+    patch_bound(monkeypatch, jobs, "_log", lambda *args, **kwargs: None)
+    patch_bound(monkeypatch, job_fence, "_assert_migration_open", lambda: None)
     review_requests = []
     reviews = types.ModuleType("content_screening.reviews")
     reviews.ensure_review = lambda scan, actor_id, **kwargs: review_requests.append(scan["id"])
@@ -245,9 +254,14 @@ def pipeline(monkeypatch):
     helpers.get_document_blob_storage_info = lambda document, **kwargs: (
         document.get("blob_container"), document.get("blob_path"),
     )
-    helpers._get_screening_source_bytes = publication.source_bytes
-    helpers._get_screening_existing_chunks = publication.existing_chunks
-    helpers._publish_screened_document = publication.publish_document
+    # As functions_documents does: publication receives the document helpers it reads.
+    helpers._get_screening_source_bytes = lambda document: publication.source_bytes(document, document_helpers=helpers)
+    helpers._get_screening_existing_chunks = lambda document: publication.existing_chunks(
+        document, document_helpers=helpers,
+    )
+    helpers._publish_screened_document = lambda *args, **kwargs: publication.publish_document(
+        *args, document_helpers=helpers, **kwargs,
+    )
 
     namespace = {
         "os": os, "math": math, "logging": logging,
@@ -271,11 +285,12 @@ def pipeline(monkeypatch):
         "get_chunk_size_config": lambda value=None: {"txt": {"value": 3}},
         "get_document_metadata": get_metadata, "update_document": update_document,
         "document_requires_screening": service.document_requires_screening,
-        "process_screened_upload": service.process_screened_upload,
+        "process_screened_upload": document_scans.process_screened_upload,
         "PUBLICATION_BINDING": PUBLICATION_BINDING,
         "begin_publication_processing": begin_publication_processing,
         "finish_publication_processing": finish_publication_processing,
         "SCREENING_FIELD": SCREENING_FIELD, "DocumentHeldError": DocumentHeldError,
+        "screening_active": lambda: True,
         "is_publication": is_publication, "subject_from_document": service.subject_from_document,
         "cosmos_user_documents_container": containers["personal"],
         "cosmos_group_documents_container": containers["group"],
@@ -326,6 +341,10 @@ def pipeline(monkeypatch):
         "_update_failed_document_chunk_count",
     }
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
+    # The Search write helpers moved below functions_documents (import layering part C).
+    tree.body += ast.parse((APP_ROOT / "functions_document_revisions.py").read_text(encoding="utf-8")).body
+    # The public upload dispatcher moved to functions_document_intake (import layering part C).
+    tree.body += ast.parse((APP_ROOT / "functions_document_intake.py").read_text(encoding="utf-8")).body
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in functions]
     assert len(nodes) == len(functions)
     nodes.extend(
@@ -337,6 +356,13 @@ def pipeline(monkeypatch):
     helpers.process_document_upload_background = namespace["process_document_upload_background"]
     helpers._execute_document_search_write = namespace["_execute_document_search_write"]
     monkeypatch.setitem(sys.modules, "functions_documents", helpers)
+    # Screening hides chunks through the module that owns revision visibility (import layering part C).
+    revisions = types.ModuleType("functions_document_revisions")
+    revisions.set_document_chunk_visibility = helpers.set_document_chunk_visibility
+    monkeypatch.setitem(sys.modules, "functions_document_revisions", revisions)
+    locations = types.ModuleType("functions_document_locations")
+    locations.get_document_blob_storage_info = helpers.get_document_blob_storage_info
+    monkeypatch.setitem(sys.modules, "functions_document_locations", locations)
     config = types.ModuleType("config")
     config.cosmos_content_screening_container = metadata
     config.cosmos_user_documents_container = containers["personal"]
@@ -365,7 +391,7 @@ def seed(pipeline, *, source_name="document.txt"):
 def upload(pipeline, tmp_path, text):
     source = tmp_path / "document.txt"
     source.write_bytes(text.encode("utf-8"))
-    return service.process_screened_upload(
+    return document_scans.process_screened_upload(
         "document", "owner", str(source), "document.txt",
         pipeline.helpers._process_document_upload_background_impl,
     )
@@ -383,13 +409,13 @@ def approve(pipeline, scan_id, *, flagged=False):
         "decided_at": datetime.now(timezone.utc).isoformat(), "acknowledged_flags": flagged,
     }
     pipeline.repository.replace(scan, scan["_etag"])
-    return service.publish_scan(scan_id, "owner", repository=pipeline.repository, storage=pipeline.storage)
+    return document_scans.publish_scan(scan_id, "owner", repository=pipeline.repository, storage=pipeline.storage)
 
 
 def drain_candidate(pipeline, candidate):
     work = pipeline.repository.query("work_item", filters={"scan_id": candidate["id"]})["items"]
     assert len(work) == 1
-    jobs.run_scan_job(work[0]["job_id"], repository=pipeline.repository)
+    document_scans.run_scan_job(work[0]["job_id"], repository=pipeline.repository)
     return pipeline.repository.get_scan(candidate["id"])
 
 
@@ -425,7 +451,7 @@ def test_no_effective_checks_use_normal_uploads_without_markers_or_screening_art
         "group_id": "owner" if scope_type == "group" else None,
         "public_workspace_id": "owner" if scope_type == "public" else None,
     }
-    assert service.prepare_document_upload(**arguments) is None
+    assert document_scans.prepare_document_upload(**arguments) is None
     assert not pipeline.blobs.containers
     pipeline.helpers.process_document_upload_background(**arguments)
     persisted = pipeline.repository.read_document(Subject(scope_type, "owner", "document", "1"))
@@ -477,9 +503,9 @@ def test_clearing_policy_never_bypasses_an_existing_upload_hold_or_release(pipel
     document = pipeline.repository.read_document(subject)
     assert service.document_requires_screening(document) is True
     with pytest.raises(ScreeningChecksRequiredError):
-        service.prepare_document_upload("document", "owner", "unused-path", "document.txt")
+        document_scans.prepare_document_upload("document", "owner", "unused-path", "document.txt")
     with pytest.raises(ScreeningChecksRequiredError):
-        service.publish_scan(result["id"], "owner")
+        document_scans.publish_scan(result["id"], "owner")
     persisted = pipeline.repository.read_document(subject)
     assert persisted[SCREENING_FIELD]["scan_id"] == result["id"]
     assert not document_is_available(persisted) and not pipeline.search.documents
@@ -488,7 +514,7 @@ def test_clearing_policy_never_bypasses_an_existing_upload_hold_or_release(pipel
 def test_manual_workspace_scan_requires_checks_without_creating_a_job_or_hold(pipeline):
     save_empty_baseline(pipeline)
     with pytest.raises(ScreeningChecksRequiredError):
-        jobs.create_scan_job("owner", {"scope_type": "personal", "scope_id": "owner"}, repository=pipeline.repository)
+        document_scans.create_scan_job("owner", {"scope_type": "personal", "scope_id": "owner"}, repository=pipeline.repository)
     assert pipeline.repository.query("job")["items"] == []
     assert pipeline.repository.query("scan")["items"] == []
 
@@ -503,11 +529,11 @@ def test_all_workspace_scan_skips_empty_policies_without_holding_documents(pipel
     app.secret_key = "screening-functional-test-only"
     with app.test_request_context():
         session["user"] = {"oid": "administrator", "roles": ["Admin"]}
-        job = jobs.create_scan_job(
+        job = document_scans.create_scan_job(
             "administrator", {"all_workspaces": True}, is_admin=True, repository=pipeline.repository,
         )
     for _ in range(3):
-        result = jobs.run_scan_job(job["id"], repository=pipeline.repository)
+        result = document_scans.run_scan_job(job["id"], repository=pipeline.repository)
         if result["enumeration"]["complete"]:
             break
     assert result["counts"]["skipped"] == 3
@@ -582,7 +608,7 @@ def test_clean_candidate_is_queued_rescanned_and_never_uses_original_bytes(pipel
         ContentUnit(unit.unit_id, unit.text.replace("PRIVATE_CANARY", ""), unit.locator)
         for unit in units
     ]
-    candidate = service.create_candidate_scan(
+    candidate = document_scans.create_candidate_scan(
         result["id"], cleaned, "owner", repository=pipeline.repository, storage=pipeline.storage,
     )
     assert candidate["state"] == "pending_scan"
@@ -660,7 +686,7 @@ def test_partial_search_publication_is_held_and_retries_the_same_blob(pipeline, 
     assert failed["state"] == "publishing"
     with pytest.raises(DocumentHeldError):
         access.assert_document_available("document", "owner")
-    published = service.publish_scan(
+    published = document_scans.publish_scan(
         failed["id"], "owner", repository=pipeline.repository, storage=pipeline.storage,
     )
     assert published["state"] == "cleared"
@@ -675,7 +701,7 @@ def test_admin_inspection_uses_personal_owner_storage_without_granting_review(pi
     path.write_bytes(b"Private workspace ordinary document")
     source_ref = pipeline.storage.write_source(subject, scan["id"], str(path), "document.txt")
     scan = pipeline.repository.replace({**scan, "source_ref": source_ref}, scan["_etag"])
-    result = service._extract_and_inspect(
+    result = document_scans._extract_and_inspect(
         scan, "administrator", str(path), pipeline.helpers._process_document_upload_background_impl,
         repository=pipeline.repository, storage=pipeline.storage,
     )
@@ -695,21 +721,21 @@ def test_second_remediation_does_not_compare_clean_derivative_to_raw_original(pi
         ContentUnit(unit.unit_id, unit.text.replace("PRIVATE_CANARY", "", 1), unit.locator)
         for unit in units
     ]
-    first = drain_candidate(pipeline, service.create_candidate_scan(
+    first = drain_candidate(pipeline, document_scans.create_candidate_scan(
         initial["id"], first_units, "owner", repository=pipeline.repository, storage=pipeline.storage,
     ))
     approve(pipeline, first["id"], flagged=True)
     old_document = pipeline.repository.read_document(subject)
     old_blob = old_document["blob_path"]
-    rescan = service.begin_scan(subject, "owner", repository=pipeline.repository)
-    rescan = service.scan_existing_document(subject, "owner", repository=pipeline.repository, storage=pipeline.storage)
+    service.begin_scan(subject, "owner", repository=pipeline.repository)
+    rescan = document_scans.scan_existing_document(subject, "owner", repository=pipeline.repository, storage=pipeline.storage)
     assert rescan["state"] == "pending_review"
     units = [ContentUnit.from_dict(value) for value in pipeline.storage.read_json(rescan["units_ref"], subject)]
     second_units = [
         ContentUnit(unit.unit_id, unit.text.replace("PRIVATE_CANARY", ""), unit.locator)
         for unit in units
     ]
-    second = drain_candidate(pipeline, service.create_candidate_scan(
+    second = drain_candidate(pipeline, document_scans.create_candidate_scan(
         rescan["id"], second_units, "owner", repository=pipeline.repository, storage=pipeline.storage,
     ))
     approve(pipeline, second["id"])
@@ -727,7 +753,7 @@ def test_scanning_error_retains_known_evidence_for_a_clean_looking_retry(pipelin
         raise ScreeningError(code="screening_storage_failed")
 
     with pytest.raises(ScreeningError):
-        service.inspect_scan(
+        document_scans.inspect_scan(
             found["id"], units, "owner", repository=pipeline.repository, storage=pipeline.storage,
             engine=stopped_engine,
         )
@@ -743,12 +769,12 @@ def test_deleted_document_recovery_requires_a_real_started_deletion(pipeline, mo
     scan = service.begin_scan(subject, "owner", repository=pipeline.repository)
     pipeline.repository.document_container("personal").documents.pop(("document", "document"))
     with pytest.raises(ScreeningConflictError):
-        service.delete_screened_document(scan["id"], "owner", repository=pipeline.repository, storage=pipeline.storage)
+        document_scans.delete_screened_document(scan["id"], "owner", repository=pipeline.repository, storage=pipeline.storage)
     scan = pipeline.repository.replace({
         **scan, "state": "deleting", "deleted_by": "owner",
         "deletion_started_at": datetime.now(timezone.utc).isoformat(),
     }, scan["_etag"])
-    result = service.delete_screened_document(scan["id"], "owner", repository=pipeline.repository, storage=pipeline.storage)
+    result = document_scans.delete_screened_document(scan["id"], "owner", repository=pipeline.repository, storage=pipeline.storage)
     assert result["state"] == "deleted"
 
 
@@ -762,7 +788,7 @@ def interrupt_after_document_release(pipeline, tmp_path, monkeypatch):
         return save(repository, scan, **updates)
 
     with monkeypatch.context() as context:
-        context.setattr(service, "_save_scan", crash)
+        patch_bound(context, service, "_save_scan", crash)
         with pytest.raises(SystemExit):
             upload(pipeline, tmp_path, "Complete inspected text")
     document = pipeline.repository.read_document(Subject("personal", "owner", "document", "1"))
@@ -828,9 +854,9 @@ def test_service_model_resume_reuses_durable_validated_windows(pipeline, tmp_pat
         first_window = model_case.route_client.envelopes[0]["window_id"]
         work = pipeline.repository.query("work_item", filters={"scan_id": first["id"]})["items"]
         assert len(work) == 1
-        jobs.request_scan_job_action(work[0]["job_id"], "owner", "retry", repository=pipeline.repository)
+        document_scans.request_scan_job_action(work[0]["job_id"], "owner", "retry", repository=pipeline.repository)
         model_case.route_client.responder = lambda envelope, _number: clean_payload(envelope)
-        jobs.run_scan_job(work[0]["job_id"], repository=pipeline.repository)
+        document_scans.run_scan_job(work[0]["job_id"], repository=pipeline.repository)
         finished = pipeline.repository.get_scan(first["id"])
         assert finished["state"] == "cleared"
         assert sum(item["window_id"] == first_window for item in model_case.route_client.envelopes) == 1

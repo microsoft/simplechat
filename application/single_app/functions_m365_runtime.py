@@ -19,11 +19,9 @@ from config import (
     cosmos_m365_execution_runs_container,
 )
 from collaboration_models import is_shared_conversation_backing
-from cosmos_document_utils import normalize_cosmos_document
 from functions_appinsights import log_event
 from functions_collaboration import (
     assert_user_can_participate_in_collaboration_conversation,
-    build_conversation_participation_context,
     get_collaboration_conversation,
 )
 from functions_m365_approvals import (
@@ -52,8 +50,11 @@ from functions_m365_workflow_binding import (
     m365_revision_component,
     workflow_execution_fingerprint,
 )
-from functions_workflow_alert_safety import sanitize_workflow_alert_record
-from functions_workflow_definitions import workflow_definition_for_editor
+from functions_m365_workflow_access import (
+    _conversation_access,
+    load_current_workflow,
+    workflow_destination_access,
+)
 from m365_interaction import M365_AUTH_INTERACTION_CODES
 
 
@@ -100,22 +101,6 @@ def install_m365_context(context):
     return context
 
 
-def _conversation_access(user_id, conversation_id):
-    try:
-        conversation = cosmos_conversations_container.read_item(
-            item=conversation_id, partition_key=conversation_id,
-        )
-    except CosmosResourceNotFoundError:
-        return None, None, None
-    access = build_conversation_participation_context(user_id, conversation)
-    shared_id = access.get("collaboration_conversation_id")
-    shared = None
-    if shared_id:
-        shared = get_collaboration_conversation(shared_id)
-        assert_user_can_participate_in_collaboration_conversation(user_id, shared)
-    return conversation, access, shared
-
-
 def _audience_version(conversation, shared):
     if shared:
         return material_fingerprint({
@@ -128,46 +113,6 @@ def _audience_version(conversation, shared):
         "id": conversation.get("id"),
         "owner": conversation.get("user_id"),
     })
-
-
-def workflow_destination_access(actor, workflow, conversation_id):
-    """A workflow's output audience can be shared even when its backing chat is hidden."""
-    from functions_group import assert_group_role, find_group_by_id
-    group_id = workflow.get("group_id")
-    if group_id:
-        assert_group_role(actor, group_id, ("Owner", "Admin", "DocumentManager", "User"))
-        run_as = workflow.get("m365_run_as_user_id")
-        if run_as:
-            assert_group_role(run_as, group_id, ("Owner", "Admin", "DocumentManager", "User"))
-    elif actor != workflow["user_id"]:
-        raise PermissionError("This personal workflow is not available to this user.")
-    elif workflow.get("m365_run_as_user_id") not in (None, "", workflow["user_id"]):
-        raise PermissionError("A personal workflow must use its owner's connected account.")
-    if workflow.get("conversation_id") != conversation_id:
-        raise PermissionError("This conversation is not the workflow's approved destination.")
-    conversation, access, shared = _conversation_access(workflow["user_id"], conversation_id)
-    if conversation is None:
-        raise LookupError("The workflow conversation was not found.")
-    if shared is None and group_id:
-        group = find_group_by_id(group_id)
-        if not group:
-            raise LookupError("The workflow group was not found.")
-        shared = {
-            "id": f"workflow-{workflow['id']}",
-            "scope": {"type": "group", "group_id": group_id},
-            "participants": {
-                key: group.get(key) for key in ("owner", "admins", "documentManagers", "users")
-            },
-            "status": group.get("status", "active"),
-        }
-    elif shared is None and workflow.get("m365_run_as_user_id") != workflow["user_id"]:
-        shared = {
-            "id": f"workflow-{workflow['id']}",
-            "scope": {"type": "personal", "owner_id": workflow["user_id"]},
-            "participants": [workflow["user_id"]],
-            "status": "active",
-        }
-    return conversation, access, shared
 
 
 def _request_fingerprint(payload, conversation_id):
@@ -347,34 +292,6 @@ def resolve_m365_workflow_binding(context, manifests, policies):
     )
 
 
-def load_current_workflow(workflow):
-    """Read authoritatively: only a scoped 404 or deletion tombstone means missing."""
-    # Storage handles resolve at execution time, after workflow/runtime bootstrap.
-    # The UI getters deliberately hide storage errors and cannot establish deletion.
-    from config import cosmos_group_workflows_container, cosmos_personal_workflows_container
-
-    group_id = workflow.get("group_id")
-    container = cosmos_group_workflows_container if group_id else cosmos_personal_workflows_container
-    partition = group_id or workflow["user_id"]
-    try:
-        current = normalize_cosmos_document(container.read_item(
-            item=workflow["id"], partition_key=partition,
-        ))
-    except CosmosResourceNotFoundError as error:
-        raise M365PolicyError("m365_workflow_missing", "The workflow no longer exists.") from error
-    if (
-        current.get("id") != workflow["id"]
-        or current.get("group_id" if group_id else "user_id") != partition
-    ):
-        raise PermissionError("The workflow does not match its stored scope.")
-    if current.get("deleting") is True or current.get("status") == "deleting":
-        raise M365PolicyError("m365_workflow_missing", "The workflow no longer exists.")
-    cleaned = sanitize_workflow_alert_record({
-        key: value for key, value in current.items() if not str(key).startswith("_")
-    })
-    return workflow_definition_for_editor(cleaned)
-
-
 def workflow_task_runs_on_model(workflow, task):
     """Whether a workflow task runs on the model rather than an agent."""
     mode = ((task or {}).get("runner") or {}).get("type") or "inherit"
@@ -521,6 +438,31 @@ def workflow_m365_manifests(workflow):
     return selected_actions, fingerprint_workflow
 
 
+def require_m365_workflow_admission(workflow, user_roles, *, settings=None):
+    """Refuse a person's run of a workflow that uses Microsoft 365 when they lack M365User.
+
+    Called where a signed-in person starts, queues, resumes or continues a run, with their
+    own roles, before anything is queued. Queued, durable and group runs then execute in a
+    context with no signed-in caller, so this is where the person is checked. A scheduled
+    run has no person and is not checked here; the token check stays a second line.
+    Raises M365AccessNotGranted; returns None when the run may start.
+    """
+    from functions_m365_enterprise import M365AccessNotGranted
+    from functions_settings import get_settings, is_m365_enabled_for_user
+
+    settings = get_settings() if settings is None else settings
+    if is_m365_enabled_for_user(settings, user_roles=list(user_roles or ())):
+        return None
+    try:
+        manifests, _fingerprint_workflow = workflow_m365_manifests(load_current_workflow(workflow))
+    except M365PolicyError as error:
+        # A workflow whose Microsoft 365 use can't be resolved is refused, not let through.
+        raise M365AccessNotGranted() from error
+    if manifests:
+        raise M365AccessNotGranted()
+    return None
+
+
 @contextmanager
 def workflow_m365_context(workflow, run_id, conversation_id, *, actor_user_id=None):
     current = load_current_workflow(workflow)
@@ -648,7 +590,7 @@ def step_selected_m365_manifests(selection, actor_user_id):
 
 
 def _readable_m365_manifests(manifests):
-    """Plans only read Microsoft 365 data: send, invite and read-state functions are removed."""
+    """What a gather step may use: send, invite and read-state functions are removed."""
     readable = []
     for manifest in manifests:
         functions = [name for name in manifest.get("enabled_functions") or [] if name not in M365_WRITE_FUNCTIONS]
@@ -971,7 +913,14 @@ def configure_m365_pending_delivery_runtime(request_context_factory):
     def delivery_context(action, *, automatic=False):
         delivery = action["m365_execution"]
         context = M365ExecutionContext(**delivery["context"])
-        with nullcontext() if has_request_context() else request_context_factory("/api/internal/m365-delivery"):
+        background = not has_request_context()
+        with request_context_factory("/api/internal/m365-delivery") if background else nullcontext():
+            if background:
+                # Imported here like this module's other Enterprise Connections reads.
+                from functions_m365_enterprise import mark_m365_request_without_caller
+
+                # A delayed delivery has no signed-in caller; its owner already approved it.
+                mark_m365_request_without_caller()
             if context.tenant_id != TENANT_ID or context.data_user_id != action.get("user_id"):
                 raise M365PolicyError("m365_principal_mismatch", "The action belongs to a different tenant or data owner.")
             current_endpoint = get_m365_cloud_config().graph_base_url.rstrip("/").removesuffix("/v1.0")
@@ -1222,7 +1171,7 @@ def record_m365_auth_wait(error, *, user_message_id=None):
 def configure_m365_history_runtime():
     """Supply live ownership/storage callbacks without a collaboration import cycle."""
     from config import cosmos_group_conversations_container, cosmos_group_messages_container, cosmos_messages_container
-    from conversation_memory_runtime import get_chat_memory_blob_client
+    from functions_chat_memory_blob import get_chat_memory_blob_client
     from functions_conversation_memory import ConversationMemoryStore, MemoryContext
     from functions_group import assert_group_role, find_group_by_id
     from functions_m365_history import M365HistoryService, configure_m365_history

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for paged action rows, truncation disclosure, and carried guidance.
-Version: 1.0.90
+Version: 1.0.332
 Implemented in: 0.260.011; rows from the result the agent names in 1.0.90
 
 A deployment test produced three defects that the log confirmed:
@@ -38,6 +38,7 @@ if str(APP_DIR) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from functions_generated_file_exports import (  # noqa: E402
@@ -49,7 +50,7 @@ from functions_generated_file_exports import (  # noqa: E402
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
-    resolve_named_action_result,
+    resolve_named_action_results,
 )
 
 
@@ -85,7 +86,7 @@ def _named(function_name='list_parameter_history'):
         'success': True,
         'plugin_name': NAMED_ACTION_RESULT_PLUGIN_NAME,
         'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
-        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+        'function_result': json.dumps({'selected': True, 'results': [{'function_name': function_name}]}),
     }
 
 
@@ -96,10 +97,10 @@ def test_overlapping_pages_collapse_to_distinct_rows():
         full_page = _telemetry_rows(0, 500)
         # The agent narrowed only the stop time, so this page repeats the first 300 rows.
         overlapping_page = _telemetry_rows(0, 300)
-        rows = resolve_named_action_result([
+        rows = resolve_named_action_results([
             _history_call(full_page, True),
             _history_call(overlapping_page, False),
-        ], 'list_parameter_history')['rows']
+        ], [{'function_name': 'list_parameter_history'}])['rows']
 
         assert len(rows) == 500, f'expected 500 distinct rows, got {len(rows)}'
         signatures = {tuple(sorted(row.items())) for row in rows}
@@ -116,10 +117,10 @@ def test_non_overlapping_pages_still_combine():
     """Genuine continuation pages must still extend the dataset."""
     print("Testing non-overlapping paged action results...")
     try:
-        rows = resolve_named_action_result([
+        rows = resolve_named_action_results([
             _history_call(_telemetry_rows(0, 500), True),
             _history_call(_telemetry_rows(500, 401), False),
-        ], 'list_parameter_history')['rows']
+        ], [{'function_name': 'list_parameter_history'}])['rows']
 
         assert len(rows) == 901, f'expected 901 combined rows, got {len(rows)}'
         print("Test passed!")
@@ -134,12 +135,12 @@ def test_truncated_source_is_reported():
     """A capped action result must be recognizable as partial."""
     print("Testing truncation detection...")
     try:
-        assert resolve_named_action_result([
+        assert resolve_named_action_results([
             _history_call(_telemetry_rows(0, 500), True),
-        ], 'list_parameter_history')['rows_truncated'] is True, 'truncated result was not detected'
-        assert resolve_named_action_result([
+        ], [{'function_name': 'list_parameter_history'}])['rows_truncated'] is True, 'truncated result was not detected'
+        assert resolve_named_action_results([
             _history_call(_telemetry_rows(0, 401), False),
-        ], 'list_parameter_history')['rows_truncated'] is False, 'complete result was reported as truncated'
+        ], [{'function_name': 'list_parameter_history'}])['rows_truncated'] is False, 'complete result was reported as truncated'
         print("Test passed!")
         return True
     except Exception as e:
@@ -294,16 +295,22 @@ def test_paging_guidance_reaches_prose_formats():
 
 
 def test_route_resolves_guidance_format_from_clarification():
-    """The chat routes must resolve guidance from the pending format, not the raw message."""
+    """The chat routes take guidance from the turn's request-intent record, not the raw message.
+
+    From 1.0.332 a reply that answers the CSV clarification still owes the CSV because the
+    turn's record says so (the read is given the previous reply and its file outcome); no
+    pattern on the previous reply carries the format forward.
+    """
     print("Testing route guidance format resolution...")
     try:
-        route_source = (APP_DIR / 'route_backend_chats.py').read_text(encoding='utf-8')
+        route_source = CHAT_SOURCES.read_text(encoding='utf-8')
 
-        # The definition, the two chat paths, and (since 1.0.59) the file publication that
-        # finishes an agent reply written after the person answered the agent's form.
-        assert route_source.count('_resolve_generated_file_guidance_format(') == 4, (
-            'expected one helper definition, both chat paths and the form continuation to use it'
+        # The definition and the two chat paths.
+        assert route_source.count('chat_turn_file_guidance(') == 3, (
+            'expected one helper definition and both chat paths to use it'
         )
+        assert '_resolve_generated_file_guidance_format' not in route_source
+        assert 'resolve_pending_generated_file_format' not in route_source
         assert 'requested_format=get_tabular_generated_output_format(user_message)' not in route_source, (
             'a guidance call still resolves the format from the current message only'
         )

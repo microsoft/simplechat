@@ -4,6 +4,10 @@ Version: **0.261.241**
 
 Implemented in version: **0.261.241**, recorded in `application/single_app/config.py`.
 
+Updated in version: **1.0.213**: the merged file is published by the one workflow file
+publisher, bound to its run, and reaches the chat that asked as a card. See
+[Workflow merge file publication fix](../fixes/WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md).
+
 GitHub issue: [#1619](https://github.com/microsoft/simplechat/issues/1619). Umbrella document:
 [V2 File Merge](V2_FILE_MERGE.md). Builds on
 [Phase 1](V2_FILE_MERGE_PHASE_1_SPREADSHEETS.md) and
@@ -57,7 +61,9 @@ flowchart LR
     E --> R[resolve_analysis_source_manifest<br/>authorize again]
     R --> M[merge_tabular_sources<br/>read through access boundary]
     M --> X[build_generated_file_export<br/>csv / xlsx exact profiles]
-    X --> U[upload to the run conversation<br/>idempotency key per run, task and content]
+    X --> P[materialize_workflow_merged_file<br/>version 3 run binding, from 1.0.213]
+    P --> U[upload to the run conversation<br/>key from the binding: run, task, sources, content]
+    U --> O[file_output and deliverable_outcomes<br/>card in the chat that asked]
 ```
 
 A merge task replaces the model or agent call for that task. The dispatcher checks the
@@ -133,9 +139,14 @@ merge task and points to V2 instead, as it does for calendar schedules.
    `content_screening.access.read_available_document_bytes`, one file at a time, by the
    same engine chat uses. Progress is reported per file as `file_merge` run activity.
 5. **Render and attach.** `build_generated_file_export` renders the merged rows with the
-   `exact_tabular_records_v1` (CSV) or `exact_tabular_workbook_v1` (XLSX) profile, and the
-   file is uploaded to the run's conversation with the idempotency key
-   `workflow-merge:{run_id}:{task_id}:{content_sha256}`.
+   `exact_tabular_records_v1` (CSV) or `exact_tabular_workbook_v1` (XLSX) profile. From
+   1.0.213 the file is published by `materialize_workflow_merged_file`, the same publisher
+   file tasks use: it is uploaded to the run's conversation with a version 3
+   `workflow_saved_output` binding (the run, the task, the digest of the merged documents
+   and their versions, the file's digest and size), under the key
+   `generated-export:v1:{export_key}`, and every download and history read checks the
+   reader against it. Until 1.0.212 the key was `workflow-merge:{run_id}:{task_id}:{content_sha256}`
+   with no binding; those files keep the conversation check they had.
 6. **Reply.** The task's reply is a short summary: rows, files and columns, removed
    duplicates, files or sheets left out, skipped files, and columns some files lacked.
    Later tasks read this reply like any task output, and a CSV result is also offered as
@@ -145,6 +156,12 @@ merge task and points to V2 instead, as it does for calendar schedules.
 When nothing matches — no file in scope, nothing recent, or a sync that changed no
 spreadsheets — the task succeeds with a reply saying there was nothing to merge, and no
 file is created.
+
+From 1.0.213 the result also carries a typed `file_output`: `delivered` with the file's
+card, or `not_needed` (`nothing_to_merge`) when nothing matched. The run record lists the
+merged file in `deliverable_outcomes`, so a chat that started the run gets its card, and a
+"Not delivered" line when the merge task failed and the run went on. See
+[Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md#outcomes).
 
 #### Cancellation and recovery
 
@@ -157,15 +174,20 @@ under an idempotency key, so the runner marks the task replay-safe: a durable ru
 resumes repeats the merge from its first file instead of pausing for a review of external
 actions, and a merge failure fails the task rather than pausing the run. A repeat over the
 same files produces the same bytes and reuses the file already attached. The key includes
-the file's SHA-256, so a repeat over files that changed in between attaches its own file
-rather than colliding with the earlier one.
+the file's SHA-256 (and from 1.0.213 the digest of the merged documents' versions), so a
+repeat over files that changed in between attaches its own file rather than colliding with
+the earlier one.
 
 #### Failures
 
 A merge task's failure is shown to the workflow owner on the failed task, so the engine's
 messages, which can name the owner's own files and columns, are kept. The runner raises
 them as `WorkflowInputError`, so the task shows the message as written and isn't retried:
-the same files would fail the same way. Unexpected errors, such as a storage outage, keep
+the same files would fail the same way. From 1.0.213 each refusal also carries a closed code
+(`no_files_selected`, `too_many_files`, `files_unauthorized`, `selected_file_unavailable`,
+`wrong_file_type`, `merge_kind_unavailable`, `output_format_invalid`, or the engine's or
+renderer's own code), recorded as the failed task's `error_code`; no message text is read.
+Unexpected errors, such as a storage outage, keep
 the runner's generic task message and its retry setting. Rendering and access failures use
 fixed text:
 

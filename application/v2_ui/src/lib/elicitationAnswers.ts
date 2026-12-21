@@ -25,6 +25,8 @@ export type ElicitationFieldKind =
     | 'suggestedMultiple'
     | 'boolean'
     | 'number'
+    | 'time'
+    | 'dateTime'
     | 'arrayText'
     | 'text';
 
@@ -65,6 +67,12 @@ export function elicitationFieldKind(
     if (field.type === 'boolean') {
         return 'boolean';
     }
+    if (field.type === 'string' && field.format === 'time') {
+        return 'time';
+    }
+    if (field.type === 'string' && field.format === 'date-time') {
+        return 'dateTime';
+    }
     return field.type === 'number' || field.type === 'integer' ? 'number' : 'text';
 }
 
@@ -83,7 +91,7 @@ export function createElicitationDraft(elicitation: Elicitation): ElicitationDra
                 editor.text = Array.isArray(field.default)
                     ? field.default.join('\n')
                     : String(field.default);
-            } else if (kind === 'number' || kind === 'arrayText') {
+            } else if (kind === 'number' || kind === 'time' || kind === 'dateTime' || kind === 'arrayText') {
                 values[name] = Array.isArray(field.default)
                     ? field.default.join('\n')
                     : String(field.default);
@@ -106,6 +114,34 @@ export function createElicitationDraft(elicitation: Elicitation): ElicitationDra
         submissionId: null,
         submissionFingerprint: null,
     };
+}
+
+/** The answer a single-choice field holds in the draft, as its own value. */
+function draftChoice(elicitation: Elicitation, name: string, draft: ElicitationDraft): unknown {
+    if (elicitationFieldKind(elicitation, name) === 'suggestedSingle' && draft.customFields?.[name]) {
+        return undefined;
+    }
+    return draft.values[name];
+}
+
+/** Whether a field applies to the answers so far: it has no condition, or its condition holds. */
+export function elicitationFieldApplies(
+    elicitation: Elicitation,
+    name: string,
+    draft: ElicitationDraft,
+): boolean {
+    const condition = elicitation.ui_hints.fields?.[name]?.applies_when;
+    if (!condition) {
+        return true;
+    }
+    return condition.in.includes(draftChoice(elicitation, condition.field, draft));
+}
+
+/** The pages to show for the answers so far: a field that does not apply is left out. */
+export function elicitationVisiblePages(elicitation: Elicitation, draft: ElicitationDraft): string[][] {
+    return elicitationPages(elicitation)
+        .map((page) => page.filter((name) => elicitationFieldApplies(elicitation, name, draft)))
+        .filter((page) => page.length > 0);
 }
 
 export function elicitationPages(elicitation: Elicitation): string[][] {
@@ -181,6 +217,39 @@ function parseScalar(value: unknown, type: string): string | number | boolean | 
         : undefined;
 }
 
+const MAX_CUSTOM_ANSWER_LENGTH = 4000;
+
+/** The person's own answers to a suggested field: one per line for a list, else the whole text. */
+function customAnswers(text: string, kind: ElicitationFieldKind): string[] {
+    if (kind !== 'suggestedMultiple') {
+        return text.trim() ? [text.trim()] : [];
+    }
+    return text.split('\n').map((line) => line.trim()).filter(Boolean);
+}
+
+/** How many answers a list field takes, for the person, or null for a field with no bound. */
+export function elicitationCountHint(field: ElicitationFieldSchema, required: boolean): string | null {
+    if (field.type !== 'array') {
+        return null;
+    }
+    const minimum = Math.max(field.minItems ?? 0, required ? 1 : 0);
+    const maximum = field.maxItems;
+    const answers = (count: number) => `${count} ${count === 1 ? 'answer' : 'answers'}`;
+    if (maximum !== undefined && minimum === maximum) {
+        return `Give ${answers(minimum)}.`;
+    }
+    if (maximum !== undefined && minimum > 1) {
+        return `Give ${minimum} to ${maximum} answers.`;
+    }
+    if (minimum > 1) {
+        return `Give at least ${answers(minimum)}.`;
+    }
+    if (maximum !== undefined) {
+        return `Give up to ${answers(maximum)}.`;
+    }
+    return null;
+}
+
 export interface BuiltElicitationAnswer {
     response: ElicitationResponse;
     context: ElicitationContext;
@@ -202,6 +271,10 @@ export function buildElicitationAnswer(
 
     for (const [name, field] of Object.entries(elicitation.requested_schema.properties)) {
         const kind = elicitationFieldKind(elicitation, name);
+        const conditional = Boolean(elicitation.ui_hints.fields?.[name]?.applies_when);
+        if (!elicitationFieldApplies(elicitation, name, draft)) {
+            continue;
+        }
         const editor = draft.editors[name] ?? createComposerDraft();
         const references = elicitationFieldReferences(elicitation, name, draft);
         const submitted = buildComposerDraftSubmission(editor, {
@@ -237,11 +310,16 @@ export function buildElicitationAnswer(
             if (selected.some((value) => typeof value !== 'string' || !allowed.includes(value))) {
                 errors[name] = 'Choose from the suggestions or write your own answer.';
             } else {
-                const custom = draft.customFields?.[name] ? (draft.customValues?.[name] ?? '').trim() : '';
-                if (draft.customFields?.[name] && (!hint?.allow_custom || !custom || custom.length > 4000)) {
-                    errors[name] = 'Enter your answer (up to 4,000 characters).';
+                // A list's own answers are one per line, so it collects as many as its minimum asks
+                // (from 1.0.224); a single answer stays one text.
+                const own = draft.customFields?.[name] ? customAnswers(draft.customValues?.[name] ?? '', kind) : [];
+                if (draft.customFields?.[name] && (!hint?.allow_custom || !own.length
+                    || own.some((value) => value.length > MAX_CUSTOM_ANSWER_LENGTH))) {
+                    errors[name] = kind === 'suggestedMultiple'
+                        ? 'Enter your answers, one per line (up to 4,000 characters each).'
+                        : 'Enter your answer (up to 4,000 characters).';
                 }
-                const values = [...new Set([...selected, ...(custom ? [custom] : [])])];
+                const values = [...new Set([...selected, ...own])];
                 if (values.length) content[name] = kind === 'suggestedMultiple' ? values : values[0];
             }
         } else if (kind === 'files') {
@@ -283,10 +361,29 @@ export function buildElicitationAnswer(
                     content[name] = raw;
                 }
             }
+        } else if (kind === 'time') {
+            if (typeof raw === 'string' && raw.trim()) {
+                if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(raw.trim())) {
+                    errors[name] = 'Enter a time of day.';
+                } else {
+                    content[name] = raw.trim();
+                }
+            }
+        } else if (kind === 'dateTime') {
+            if (typeof raw === 'string' && raw.trim()) {
+                if (!/^\d{4}-\d{2}-\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/.test(raw.trim())) {
+                    errors[name] = 'Enter a date and a time.';
+                } else {
+                    content[name] = raw.trim();
+                }
+            }
         } else if (raw !== undefined && raw !== '') {
             const value = parseScalar(raw, field.type);
             if (value === undefined) {
                 errors[name] = `Enter a valid ${field.type}.`;
+            } else if (typeof value === 'number' && ((field.minimum !== undefined && value < field.minimum)
+                || (field.maximum !== undefined && value > field.maximum))) {
+                errors[name] = `Enter a number from ${field.minimum ?? ''} to ${field.maximum ?? ''}.`;
             } else {
                 content[name] = value;
             }
@@ -297,7 +394,8 @@ export function buildElicitationAnswer(
             if (values.length < (field.minItems ?? 0)) errors[name] = `Choose at least ${field.minItems} answers.`;
             if (values.length > (field.maxItems ?? 100)) errors[name] = `Choose at most ${field.maxItems ?? 100} answers.`;
         }
-        if (elicitation.requested_schema.required.includes(name) && !(name in content) && !errors[name]) {
+        const required = conditional || elicitation.requested_schema.required.includes(name);
+        if (required && !(name in content) && !errors[name]) {
             errors[name] = kind === 'files' ? 'Choose, reference, or upload a file.' : 'An answer is required.';
         }
     }

@@ -57,6 +57,7 @@ import { DocumentAccessIndexPanel } from '../components/admin/DocumentAccessInde
 import { DocumentReadinessCard, type DocumentReadiness } from '../components/admin/DocumentReadinessCard';
 import { EndpointLinks } from '../components/admin/EndpointLinks';
 import { EnhancedCitationsStorageTest } from '../components/admin/EnhancedCitationsStorageTest';
+import { LiveDictationConnectionTest } from '../components/admin/LiveDictationConnectionTest';
 import { EnhancedExtractionEngine } from '../components/admin/EnhancedExtractionEngine';
 import { EntryListEditor } from '../components/admin/EntryListEditor';
 import { ExternalLinksEditor } from '../components/admin/ExternalLinksEditor';
@@ -1821,6 +1822,17 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             help={field.help}
                         />
                     );
+                case 'text-to-speech-model-selection':
+                case 'transcription-model-selection':
+                    return (
+                        <CapabilityModelPicker
+                            key={key}
+                            capability={field.component === 'transcription-model-selection' ? 'transcription' : 'text_to_speech'}
+                            featureEnabled={asBoolean(settings[field.component === 'transcription-model-selection'
+                                ? 'enable_speech_to_text_input' : 'enable_text_to_speech'])}
+                            help={field.help}
+                        />
+                    );
                 case 'global-identities-list':
                     return <GlobalIdentitiesList key={key} help={field.help} />;
                 case 'm365-enterprise-connection':
@@ -1902,6 +1914,10 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                                 'office_docs_storage_account_blob_endpoint',
                             )}
                         />
+                    );
+                case 'live-dictation-connection-test':
+                    return (
+                        <LiveDictationConnectionTest key={key} label={field.label} help={field.help} />
                     );
                 case 'key-vault-secret-reminders':
                     return (

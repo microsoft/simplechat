@@ -281,6 +281,7 @@ class McpAuthorizationContextTests(unittest.TestCase):
         """Import both real loader modules while replacing unrelated app integrations."""
         real_modules = {
             "functions_action_manifest", "functions_mcp_operations", "functions_mcp_destinations",
+            "functions_mcp_connector",
             "functions_mcp_preconfigurations", "semantic_kernel_plugins.base_plugin",
             "semantic_kernel_plugins.mcp_plugin", "semantic_kernel_plugins.mcp_plugin_factory",
             "semantic_kernel_plugins.logged_plugin_loader",
@@ -326,7 +327,7 @@ class McpAuthorizationContextTests(unittest.TestCase):
         self._stub("app_settings_cache", get_settings_cache=_noop)
         # Chat requests consult one-shot recovery decisions (test_action_runtime_recovery.py);
         # with none recorded, every assigned action remains permitted.
-        self._stub("functions_action_recovery", apply_action_recovery=list)
+        self._stub("functions_action_recovery_decision", apply_action_recovery=list)
         keyvault = sys.modules["functions_keyvault"]
         keyvault.SecretReturnType = _SecretReturnType
         keyvault.SQL_PLUGIN_SENSITIVE_AUTH_FIELDS = ()
@@ -946,7 +947,7 @@ class McpAuthorizationContextTests(unittest.TestCase):
                 self.caller(),
                 patch("builtins.print"),
                 patch.object(
-                    sys.modules["functions_action_recovery"], "apply_action_recovery",
+                    sys.modules["functions_action_recovery_decision"], "apply_action_recovery",
                     side_effect=continue_without_retired,
                 ),
                 patch.object(loader, "_get_governed_group_plugin_manifests", return_value=[retired]),

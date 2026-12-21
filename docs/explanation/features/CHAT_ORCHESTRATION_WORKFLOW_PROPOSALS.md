@@ -8,6 +8,14 @@ Native alert authoring implemented in version: **0.261.315**.
 
 Shared schedule policy and save-error visibility implemented in version: **0.261.317**.
 
+Existing workflows' documents read by the catalog query from version: **1.0.156**.
+
+Typed schedule question, a required answer and replacing an open proposal from version:
+**1.0.179**.
+
+Tasks that read the web (`web_search`, `url_fetch`) from version: **1.0.320**. See
+[Workflow proposal web access fix](../fixes/WORKFLOW_PROPOSAL_WEB_ACCESS_FIX.md). See [Workflow proposal schedule questions and follow-ups](WORKFLOW_PROPOSAL_FOLLOW_UPS.md).
+
 Related issue: #1547, part of #1543. Builds on the
 [Workflow draft service](WORKFLOW_DRAFT_SERVICE.md) (#1545) and
 [Workflow calendar schedules](WORKFLOW_CALENDAR_SCHEDULES.md) (#1544). The
@@ -55,7 +63,9 @@ deterministic guarantee of a live model's response.
 
 The closed blueprint accepts `alerts: {mode: "rules", rules: [...]}` with up to 20 rules.
 Rules use native severities, conditions and pop-up options; a task scope uses its 1-based
-position in the blueprint, never a stored task ID. The server checks native alert validation
+position in the blueprint, never a stored task ID. From 1.0.333 a rule can be a `record_value`
+condition: when the requested threshold is on a figure a task calculates from its spreadsheets, the
+server compares the calculated records and no model judges the report's text. The server checks native alert validation
 and maps positions to deterministic saved IDs. Existing `every_run`/`failures_only` blueprint
 shapes retain their quiet, bell-only behavior. One-shot large-work hand-offs are unchanged.
 
@@ -97,6 +107,10 @@ Dependencies:
 - For tasks that run on an agent: Semantic Kernel (`enable_semantic_kernel`) and
   user agents (`allow_user_agents`). Without them no agent is offered, and every
   task runs on the default model.
+- From 1.0.318, a proposed task that reads a CSV or Excel input reads the
+  whole file with spreadsheet analysis when it runs, through chat execution,
+  so it needs chat orchestration with **Analyse spreadsheets**
+  (`tabular_analyze`) available.
 - When **Capabilities** (`chat_orchestration_enabled_capabilities`) is narrowed,
   it must include **Propose workflows** (`workflow_propose`).
 
@@ -109,7 +123,10 @@ flowchart TD
     A[V2 plan request with the browser time zone] --> B{Workflow proposals offered?}
     B -- no --> P[Plan exactly as before]
     B -- yes --> C[Workflow planning context: handles and limits, stored with the turn]
-    C --> D[Planner: preview answer + workflow_propose step + workflow deliverable]
+    C --> Q{Schedule missing?}
+    Q -- yes --> S[Schedule question: fields written by the server from the trigger schema]
+    S --> D
+    Q -- no --> D[Planner: answer selected as final_response + workflow_propose step + workflow deliverable]
     D --> E{Blueprint passes plan checks?}
     E -- after one repair, no --> F[Drop the step and its bindings; the workflow deliverable is unavailable]
     E -- yes --> G[Executor: draft service dry run, nothing written]
@@ -118,9 +135,17 @@ flowchart TD
     I --> J[Accept: create once, paused or enabled]
     I --> K[Deny]
     I --> L[Edit: the draft route seeds the V2 editor; Save accepts]
+    H --> M[A later turn's proposal that replaces this one marks it Replaced]
 ```
 
 ### When proposals are offered
+
+A turn that cannot propose still knows where scheduled work lives. From 1.0.319
+every chat turn's conversation context carries `scheduled_work`: that the reply
+runs once, whether this user can make saved workflows on **Workspace >
+Workflows**, and whether a proposal from chat is available, each with a closed
+reason when it isn't. In run 26 (WF-03) an agent asked for hourly monitoring
+said it could not schedule and named no place to do it.
 
 A request can propose a workflow only when all of these hold:
 
@@ -164,7 +189,7 @@ plan editor revision and a retry all use the same one.
 | Agents | The requester's personal agents and the global agents they may select, each with the action kinds it can use: email, calendar, OneDrive, SharePoint, directory, API calls, MCP tools and other tools. | 25 agents, 8 action kinds each |
 | File Sync sources | The sources the requester may use in a personal workflow, as in the V2 editor. | 25 |
 | Documents | Only documents the user named in this request: the documents picked in the composer and accepted `#` references. Documents the pipeline found by searching are never offered, and there is never a workspace search or listing. A personal document must be the requester's own. | 25 |
-| Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. | 20, from a scan of at most 500 |
+| Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. On the server only, each one's record also keeps the documents it reads: its shared references and its tasks' document actions. An answer that names a saved workflow must read the selected sources among them (from 1.0.133). | 20, from a scan of at most 500 |
 
 Every entry is named by a handle such as `agent-mail-helper-3f2a1c`: the kind
 (`agent`, `doc`, `source` or `workflow`), a slug of the name of up to 40
@@ -179,7 +204,16 @@ larger, the least useful entries go first: existing workflows beyond the five
 most recent, then documents, then sources, then agents. A failed read of any
 catalog makes the capability unavailable for that turn with
 `workflow_context_unavailable`. The context build is timed, and its log carries
-counts, codes and the duration only.
+counts, codes and the duration only. One count, `workflows_reading_documents`, says
+how many catalog workflows read named documents (from 1.0.156).
+
+The existing workflows are read with one query, `WORKFLOW_CATALOG_QUERY`, which
+selects only the columns the catalog uses (`WORKFLOW_CATALOG_COLUMNS`). Each
+workflow's documents come from two of those columns: the document ids of its
+shared references and its tasks' document actions. The catalog is built only
+from those columns, so it holds exactly what the query returns. Before 1.0.156 the
+query did not select these fields, so no record named a document and the check
+on answers that name a saved workflow never fired.
 
 ### Time zone
 
@@ -215,7 +249,13 @@ While a plan is validated, the blueprint must pass:
   plan still passes, and the card shows the proposal as unavailable with
   `no_suitable_agent`;
 - `run_as: self` for a task on an agent with Microsoft 365 actions
-  (`run_as_required`).
+  (`run_as_required`);
+- for a task that reads linked pages (`url_fetch`), full links in its
+  instructions, each one the user gave in this turn
+  (`workflow_linked_pages_invalid`).
+
+From 1.0.331 the server clears `run_as` when no task uses Microsoft 365, because
+a chat plan never waits for a workflow with a Run as user.
 
 The planner gets one repair. If the blueprint still fails, the step is dropped
 along with every binding, delivery and final-response reference to it, and the
@@ -287,6 +327,7 @@ without one (since 0.261.229).
 | `deleted` | The requester deleted the workflow it created. | Create again, until it expires |
 | `expired` | 14 days passed without a decision. | none |
 | `unavailable` | It can't be created, or the requester can't act on it here. | Deny, until it expires, unless access itself is the reason |
+| `replaced` | A later proposal in this conversation took its place, before it was decided (from 1.0.179). | none |
 
 The workflow, point-read by the id derived from the proposal, is the authority:
 if it exists, the proposal was accepted, whatever the stored decision says.
@@ -321,7 +362,7 @@ compare-and-swap loop as other run updates. Running out of attempts returns 409
 | `invalid_request` | 400 |
 | `run_not_found`, `proposal_not_found` | 404 |
 | `workflow_proposals_disabled`, `workflow_role_required`, `workflow_shared_conversation` | 403 |
-| `proposal_unavailable`, `proposal_expired`, `proposal_denied`, `proposal_accepted`, `proposal_busy`, `workflow_deleted` | 409 |
+| `proposal_unavailable`, `proposal_expired`, `proposal_denied`, `proposal_accepted`, `proposal_busy`, `workflow_deleted`, `proposal_replaced` | 409 |
 | `service_unavailable` | 503 |
 
 A refusal from the draft service keeps its own code: 403 for
@@ -362,12 +403,60 @@ Accepting never records a Run as approval. A revision the requester saved runs
 as them without one, as any workflow does. See
 [Run as approval for a revision you saved](M365_RUN_AS_SELF_AUTHORED_APPROVAL.md).
 
+### Tasks that read the web
+
+From 1.0.320 a task can say it reads the public web. A run sees only its task's
+instructions and inputs, so a task on the default model with no tools can only
+answer from what the model already knows. The planner says what the task needs
+as a typed kind in `task_actions`:
+
+| Kind | The task | Offered when |
+| --- | --- | --- |
+| `web_search` | Looks pages up on the web each run. | Web search is on and orchestration may use it. |
+| `url_fetch` | Reads the pages its instructions link to. | URL Access is on for this user and orchestration may use it. |
+
+The planning context lists the kinds this user's workflows may use in
+`default_model.action_kinds` (`workflow_task_web_kinds`). Whether this user has
+URL Access is decided by the chat route from the request's roles and passed in
+as `url_access_allowed`; without it `url_fetch` is not listed. Nothing is listed when
+neither is offered, and the planner's view is then unchanged. The server, not
+the planner, writes the task's `web_access` from `task_actions`, only for a task
+on the default model. A task on an agent uses its agent's own actions. The
+saved task carries `chat_execution` in `selected` mode with those capabilities
+required, so each run goes through the chat runtime, and a run whose required
+capability is unavailable or fails cannot succeed with a model-only answer.
+
+A task that reads linked pages must name each page by its full link, and every
+link must be one the user gave in the turn that proposed it. Links are found the
+way a chat message's are. The user's links stay on the server (`user_urls`) and
+never reach the planner's view.
+
+When the task needs a web kind this deployment doesn't offer, the card says
+`web_access_unavailable`: "Web search or reading linked pages is not available
+to workflows here, so this proposal cannot be created." The card lists what the
+default model will use ("Web search", "Reading linked pages").
+
+A task with no kinds keeps the earlier shape: no `web_access` and no
+`chat_execution`. Workflows already saved are not changed.
+
+A hand-off task can't use these kinds. Its blueprint has no field for them, and
+the hand-off instructions tell the planner that `default_model` describes
+proposed workflows only.
+
 ### URL Access
 
-A workflow created from chat can't turn on URL Access. The blueprint has no
-field for it, and an edited draft that turns it on is refused with
-`unsupported_field`. The draft route's note and the editor explain: "Create the
-workflow first, then turn on URL Access in the workflow editor."
+A workflow created from chat can't turn on URL Access through its fields. The
+blueprint has no field for it, and an edited draft that turns it on is refused
+with `unsupported_field`; the authorization fields of a payload are dropped.
+
+From 1.0.320, accepting a proposal whose task reads linked pages writes the URL
+Access grant (`url_access_authorized`, `_by`, `_at`) from the accepting user's
+roles, as the workflow editor's save does. A user with the URL Access role gets
+the grant, so a run restores that role. Where the role isn't required, no grant
+is needed. When URL Access isn't available to the user, the accept is refused
+with `web_access_unavailable`. From 1.0.326 the save keeps the grant; before, it
+was cleared because `url_access_enabled` stays off. A later save in the workflow
+editor grants it again from the saving user's roles.
 
 ### Logging
 
@@ -439,12 +528,14 @@ and the card's controls are listed in
 | `functional_tests/test_orchestration_workflow_propose_capability.py` | Plan checks, one repair then degrade, a proposal step the drop left behind still refused, the adapter's owner, plan-contract and cancellation checks, the sidecar kept out of the final frames, the streamed step progress and the step list, and the retained card. |
 | `functional_tests/test_orchestration_workflow_proposal_routes.py` | Every route, state, error and compare-and-swap case, including a create that fails unexpectedly and releases its claim so a retry isn't busy. |
 | `functional_tests/test_orchestration_workflow_proposal_editor_round_trip.py` | The V2 editor's own draft handling between the draft and accept routes: a proposal saved untouched isn't marked edited and creates what Create would, a real change is recorded as edited, and the payload never carries an id or turns URL Access on. |
+| `functional_tests/test_workflow_web_access_proposals.py` | Tasks that read the web: the kinds offered to the planner, the server-written `web_access`, the linked-page rule, `web_access_unavailable`, the URL Access grant at accept, a run's count of answers with points to confirm, and a content-filtered search typed as refused (1.0.320). |
 | `functional_tests/test_orchestration_workflow_week_preview.py` | The preview-plus-proposal planning pattern, offered only when proposals are, and the answer's local-time line. |
 | `functional_tests/test_orchestration_workflow_proposal_done_when.py` | The Monday email example end to end: plan, preview, status, Create & start, the stored workflow, its next run, a second accept and a refused Deny. |
 | `functional_tests/test_orchestration_workflow_proposals_admin.py`, `ui_tests/test_admin_orchestration_workflow_proposals.py` | The setting's default, guard and classic and V2 admin switches. |
 | `functional_tests/test_orchestration_workflow_proposal_imports.py` | The proposal module loads in fresh normal and optimized interpreters after the web bootstrap, the orchestration routes and the settings module, with every network socket blocked. |
 | `functional_tests/test_personal_workflow_file_sync_sources.py`, `ui_tests/test_v2_personal_workflow_file_sync.py` | Personal File Sync in V2. |
 | `ui_tests/test_v2_orchestration_workflow_proposal_card.py` | The card: its states and actions, inert instruction text, Edit, bounded polling and the Open workflow link. |
+| `functional_tests/test_workflow_schedule_question.py`, `functional_tests/test_workflow_proposal_answer_required.py`, `functional_tests/test_workflow_proposal_follow_ups.py`, `functional_tests/test_v2_workflow_schedule_question.py` | The typed schedule question, the required answer, and replacing an open proposal (1.0.179). |
 
 ### Performance
 
@@ -467,7 +558,9 @@ or for 120 seconds, and waits while the tab is hidden.
 - Proposals aren't offered in shared or collaborative conversations.
 - A proposal made before a conversation is converted to a collaboration becomes
   unavailable.
-- URL Access has to be turned on after the workflow is created.
+- A task that reads linked pages reads only the links the user gave when it
+  was proposed. To read other pages, edit the task in the workflow editor or
+  use `web_search`.
 - **A proposal reads only documents the user named in the request**: composer
   picks and accepted `#` references. A document the pipeline found by searching
   isn't offered, even when it grounded that turn's answer, so standing
