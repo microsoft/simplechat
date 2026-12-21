@@ -207,7 +207,7 @@ from functions_orchestration_result_runtime import (
 )
 from functions_orchestration_results import ResultUnavailableError
 from functions_orchestration_usage import (
-    ANSWER_COMPOSE_STAGE, answer_context_fill, log_plan_token_usage, observe_model_request,
+    ANSWER_COMPOSE_STAGE, log_plan_token_usage, observe_model_request, reply_context_fill,
     public_usage_by_model, summarize_plan_usage_by_model,
 )
 from functions_orchestration_progress import is_hold_delivery
@@ -577,16 +577,15 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 value = getattr(usage, field, None)
                 if type(value) is int and value >= 0:
                     token_usage[field] = token_usage.get(field, 0) + value
-            # Which model this request ran on and how much of its window it filled.
+            # Which model this request ran on and how much of its window it filled. A compose
+            # request wrote the answer that is saved, and the reply's context ring reads its
+            # size. It is noted in the run's observations, which every model binding of the run
+            # shares: a step bound to its own model is given its own invoke_prompt, and a size
+            # kept on that function was lost with it (before 1.0.405).
             observe_model_request(
                 observations, model.deployment, usage, limit=_request_limit(invoke_prompt),
+                answer_request=stage == ANSWER_COMPOSE_STAGE,
             )
-            if stage == ANSWER_COMPOSE_STAGE:
-                # The last compose request wrote the answer that is saved; the reply's
-                # context ring reads its size.
-                invoke_prompt.answer_context_fill = answer_context_fill(
-                    model.deployment, usage, _request_limit(invoke_prompt),
-                )
             revalidate()
             assert_current_request_sources_available()
             if not response or not response.choices:
@@ -1169,6 +1168,10 @@ class HarnessExecution:
         )
         self.context.prompt_token_usage = self.prompt_token_usage
         self.context.model_observations = self.model_observations
+        # The answer request sizes of the steps this attempt reuses from an earlier one.
+        self.context.inherited_answer_context_fills = deepcopy(
+            self.record.get("answer_context_fills"),
+        ) if isinstance(self.record.get("answer_context_fills"), dict) else {}
         if auto_routing:
             def guarded_planner_client(model):
                 client = model.as_planner_client()
@@ -2524,10 +2527,15 @@ class HarnessExecution:
         if usage_rows:
             metadata["usage_by_model"] = public_usage_by_model(usage_rows)
         # A plan's token counts are summed over many requests, so the context ring reads the
-        # size of the one request that wrote the answer instead.
-        context_fill = getattr(getattr(self.context, "invoke_prompt", None), "answer_context_fill", None)
+        # size of the one request that wrote the answer instead. The answer step's record keeps
+        # it, so it is there when the step ran under its own model binding and when this
+        # attempt used the step's saved result (from 1.0.405).
+        context_fill = reply_context_fill(
+            self.record.get("plan"), current.get("execution_steps") or [],
+            self.record.get("answer_context_fills"),
+        )
         if context_fill:
-            metadata["context_fill"] = dict(context_fill)
+            metadata["context_fill"] = context_fill
         documents, web, tools = _partition_citations([*citations, *external_citations])
         document = {
             "id": message_id, "conversation_id": self.record["conversation_id"],

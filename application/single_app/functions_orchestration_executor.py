@@ -149,7 +149,8 @@ from functions_orchestration_checkpoints import (
 )
 from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_usage import (
-    begin_step_observations, end_step_observations, step_context_fill,
+    begin_step_observations, carried_answer_context_fill, end_step_observations,
+    step_answer_context_fill, step_context_fill,
 )
 from functions_orchestration_timing import (
     OrchestrationExecutionControl, OrchestrationExecutionStopped,
@@ -2076,6 +2077,8 @@ def _execute_dependency_plan(
         ledger_place.update(step_id=step_id, capability_id=step['capability_id'])
         context.step_token_usage = {}
         context.step_model_usage = []
+        # The answer request this step made in this execution, when it made one.
+        answer_fill = None
         started_at, completed_at, elapsed = None, None, 0
         reused = None
         # Whether an adapter produced this step's result in this execution, fresh or resumed
@@ -2129,12 +2132,17 @@ def _execute_dependency_plan(
                     raise CheckpointError('result_not_ready')
                 restore_context(context, reused)
                 ran = True
+                resumed_before = begin_step_observations(getattr(context, 'model_observations', None))
                 try:
                     result = resume_waiting_dependency_step(
                         step, context, settings=settings, user_id=user_id,
                         input_fingerprint=reused['input_fingerprint'], emit=emit, cancel_requested=cancel_probe,
                         saved_result=reused['result'],
                     )
+                    # A step continued after its wait can write the answer then.
+                    answer_fill = step_answer_context_fill(end_step_observations(
+                        resumed_before, getattr(context, 'model_observations', None),
+                    ))
                 except (
                     ResultContractError, ResultUnavailableError, PermissionError, ScreeningError,
                     WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError,
@@ -2352,6 +2360,7 @@ def _execute_dependency_plan(
                 context.step_model_usage = end_step_observations(
                     observations_before, getattr(context, 'model_observations', None),
                 )
+                answer_fill = step_answer_context_fill(context.step_model_usage)
                 elapsed = int((time.monotonic() - started) * 1000)
                 completed_at = None if result['status'] == STEP_STATUS_WAITING else _now_iso()
                 task = result.get('task_result')
@@ -2431,6 +2440,13 @@ def _execute_dependency_plan(
             'model_usage': [] if reused else deepcopy(getattr(context, 'step_model_usage', None) or []),
             # The step's fullest single request against its model's limit, for the Plan tab.
             'context_fill': None if reused else step_context_fill(getattr(context, 'step_model_usage', None)),
+            # The request that wrote an answer in this step, which the reply's context ring
+            # reads. A step that made none this time keeps the one its saved result came from
+            # (from 1.0.405).
+            'answer_context_fill': answer_fill or carried_answer_context_fill(
+                step_id, getattr(checkpoints, 'records', None),
+                getattr(context, 'inherited_answer_context_fills', None),
+            ),
             'reused': bool(reused),
             'reused_from_run_id': (reused.get('provenance') or {}).get('run_id') if reused else None,
             'effects_uncertain': step['capability_id'] in _EFFECT_CAPABILITIES

@@ -67,7 +67,11 @@ context, and only the plan's answer text is carried into later chat requests.
 
 A plan is therefore reported as **spend**, not as context:
 
-- The ring ignores a plan's reply and keeps showing the last ordinary reply.
+- The ring shows a plan's reply by the size of the one request that wrote its answer, against
+  that model's limit (`metadata.context_fill`, from 0.261.536). The answer step's record keeps
+  that size, so it is there with Auto routing and when a later attempt delivers the answer
+  (from 1.0.405). A plan reply that wrote no answer has no size, and the ring keeps showing
+  the last reply that has one.
 - **By turn** lists the plan with its total and, beneath it, what each model spent, how many
   steps ran on it, and which model planned and wrote the answer.
 - The reply stores this as `metadata.usage_by_model`. Each request a step makes notes the model

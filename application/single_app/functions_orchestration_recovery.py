@@ -62,6 +62,7 @@ from functions_orchestration_plan_successor import (
     PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
     wider_scope,
 )
+from functions_orchestration_usage import inherited_answer_context_fills
 from functions_orchestration_output_store import OutputError, build_output_cleanup_intent
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
@@ -2497,6 +2498,11 @@ def _create_attempt(
             and revision.get('plan_digest') == fingerprint(effective_plan(continuation_plan))
         ):
             child['gap_round'] = deepcopy(revision['gap'])
+    # The size of the request that wrote each reused step's answer, which the reply's context
+    # ring reads: this attempt does not make that request again (from 1.0.405).
+    child['answer_context_fills'] = inherited_answer_context_fills(
+        recovery['reused_step_ids'], source, record,
+    )
     if isinstance(child.get('gap_round'), dict):
         # What each gather step of the parent returned, which a step this attempt reuses keeps.
         evidence = child['gap_round'].setdefault('evidence', {})
