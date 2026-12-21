@@ -1,7 +1,7 @@
 # test_workflow_alert_error_redaction.py
 """
 Workflow alert exception-disclosure regressions.
-Version: 0.261.030
+Version: 1.0.307
 Implemented in: 0.261.030
 
 Exercises real alert evaluation and public projections with isolated logging
@@ -157,7 +157,7 @@ def test_real_run_resume_handlers_preserve_status_and_exclude_diagnostics(scope,
     alerts, _ = load_alerts()
     saved = []
     namespace = load_functions(
-        "functions_workflow_runner.py", {"_record_workflow_alert_decision"},
+        "functions_workflow_runner.py", {"_record_workflow_alert_decision", "_saved_model_evaluation_state"},
         {
             "sanitize_workflow_alert_decision": sanitize_workflow_alert_decision,
             "summarize_alert_decision": alerts.summarize_alert_decision,

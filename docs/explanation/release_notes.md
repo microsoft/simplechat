@@ -112,6 +112,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The workflow run item ids, the saved report checks, the alert signals, and the chat image upload moved to four small modules below their users. Saved Analyze export now takes its uploader and its cleanup as required arguments, and the workflow file exports take their uploader. Every caller passes the functions the modules used to import.
     *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 18 to 12 links.
     *   (Ref: `functions_workflow_task_run_items.py`, `functions_saved_report_checks.py`, `functions_workflow_alert_signals.py`, `functions_chat_image_uploads.py`, `functions_saved_analysis.py`, `functions_workflow_artifacts.py`, `import_layers.json`, `test_saved_analysis_image_layering.py`, `IMPORT_LAYERING_SAVED_ANALYSIS_IMAGES_FIX.md`)
+
 ### **(v1.0.307)**
 
 #### Bug Fixes
@@ -120,6 +121,12 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The planner client and its base error, the checkpoint error, and the external directory and configuration errors now live in their own modules, below the model resolver, the output checks and the source review that use them.
     *   Plans are made, checked and run as before. The import layering guard's allow-list goes from 23 to 18 links.
     *   (Ref: `functions_orchestration_planner_client.py`, `functions_orchestration_checkpoint_errors.py`, `functions_orchestration_external_identity_errors.py`, `functions_orchestration_external_configuration_contracts.py`, `import_layers.json`, `test_orchestration_error_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_ERRORS_FIX.md`)
+*   **Workflow Alert Rules Read the Whole Output**
+    *   A model judged alert rule was decided on the run's output cut to 12,000 characters, pooled across every model judged rule, so a long run's last task (often its summary) was never seen, and nothing said so. Each rule's scoped output is now sent whole, and each condition is judged only on its own scope. The request is checked against the workflow model's own input budget: if the whole output does not fit, the rule is not judged, the run records why, and **If a model evaluated condition cannot be judged** decides whether that alerts.
+    *   Rules scoped to one task or to any task read no task text at all: the alert facts expected a task result shape the runner never passed. They now read each task's whole output, so a task-scoped output text or model judged rule works, a task-scoped **no output** rule no longer always fires, and a **task status** rule on one task matches.
+    *   Output text rules search the whole text instead of the first 20,000 characters. A pattern (regex) searches up to 200,000 characters; a longer text is not searched and the rule is reported as not checked.
+    *   Each run saves which rules were not checked and why, and whether model judged rules were judged, with counts only. The Workflow activity page shows an **Alerts** line under the run's figures with the decision and each rule that was not checked.
+    *   (Ref: `functions_workflow_alerts.py`, `functions_workflow_alert_safety.py`, `functions_workflow_runner.py`, `workflowActivitySnapshot.ts`, `WorkflowActivityHero.tsx`, `test_workflow_alert_evaluation_input.py`, `WORKFLOW_ALERT_PARTIAL_OUTPUT_FIX.md`)
 
 ### **(v1.0.306)**
 

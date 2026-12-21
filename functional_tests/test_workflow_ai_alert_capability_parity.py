@@ -1,7 +1,7 @@
 # test_workflow_ai_alert_capability_parity.py
 """
 Functional tests for native alert authoring through chat and AI Assist.
-Version: 0.261.315
+Version: 1.0.307
 Implemented in: 0.261.315
 
 Real draft/save and assistant operation paths run offline with scoped service doubles.
@@ -270,7 +270,10 @@ def test_domain_faults_can_alert_after_successful_telemetry_acquisition(harness,
     output = "Active fault detected" if matched else "No active alerts"
     facts = build_workflow_alert_facts(
         workflow, {"status": "completed", "success": True},
-        {"task_results": [{"task": workflow["tasks"][0], "status": "succeeded", "result": {"reply": output}}]},
+        {"alert_task_outputs": [{
+            "task_id": workflow["tasks"][0]["id"], "task_name": workflow["tasks"][0].get("name", ""),
+            "status": "succeeded", "output": output,
+        }]},
     )
     prompts = []
 

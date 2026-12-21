@@ -54,6 +54,19 @@ export interface WorkflowActivityTask {
     completeness: unknown;
 }
 
+/** An alert rule the run did not check on its whole input, with the server's reviewed sentence. */
+export interface WorkflowActivityUncheckedRule {
+    name: string;
+    reasonCode: string;
+    reason: string;
+}
+
+/** What the run's alert rules decided, as `alert_decision` was saved on the run (from 1.0.307). */
+export interface WorkflowActivityAlert {
+    summary: string;
+    unchecked: readonly WorkflowActivityUncheckedRule[];
+}
+
 export interface WorkflowActivityRun {
     id: string;
     status: string;
@@ -66,6 +79,8 @@ export interface WorkflowActivityRun {
     responsePreview: string;
     error: string;
     tasks: readonly WorkflowActivityTask[];
+    /** Null when the run saved no alert decision (alerts off, or a run from before decisions were kept). */
+    alert: WorkflowActivityAlert | null;
 }
 
 export interface WorkflowActivitySnapshot {
@@ -132,6 +147,23 @@ function normalizeActivity(value: unknown, index: number): WorkflowActivityRecor
     };
 }
 
+/** The saved alert decision, read defensively. Only its summary and its unchecked rules are drawn. */
+function normalizeAlert(value: unknown): WorkflowActivityAlert | null {
+    const decision = record(value);
+    const summary = text(decision?.summary);
+    if (!decision || !summary) {
+        return null;
+    }
+    const unchecked = (Array.isArray(decision.unevaluated_rules) ? decision.unevaluated_rules : []).flatMap((item) => {
+        const rule = record(item);
+        const reason = text(rule?.reason);
+        return rule && reason
+            ? [{ name: text(rule.rule_name) || 'Alert rule', reasonCode: text(rule.reason_code), reason }]
+            : [];
+    });
+    return { summary, unchecked };
+}
+
 function normalizeRun(value: unknown): WorkflowActivityRun | null {
     const run = record(value);
     if (!run) {
@@ -153,6 +185,7 @@ function normalizeRun(value: unknown): WorkflowActivityRun | null {
                 ? [{ name: text(task.task_name), completeness: record(task.workflow_result)?.task_completeness }]
                 : [];
         }),
+        alert: normalizeAlert(run.alert_decision),
     };
 }
 

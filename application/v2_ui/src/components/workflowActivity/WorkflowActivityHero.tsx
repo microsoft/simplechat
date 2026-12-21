@@ -7,7 +7,8 @@
 // task results in the Workflows section, which is where a notice used to take a person before it
 // opened this page. The response preview starts closed so the timeline keeps the height; what it
 // holds -- the run's error, or else a preview of its response, and any answer checks the tasks saved
-// -- is a workflow's own output and is drawn as text.
+// -- is a workflow's own output and is drawn as text. Below the figures, what the run's alert rules
+// decided, and any rule that was not checked on its whole output, with the reason (from 1.0.307).
 
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { clsx } from 'clsx';
@@ -250,6 +251,29 @@ export function WorkflowActivityHero({
                 <Stat label="Tool Calls" value={stats.toolCalls} testId="v2-workflow-activity-stat-tools" />
                 <Stat label="Started" value={stats.started} testId="v2-workflow-activity-stat-started" />
             </dl>
+
+            {run?.alert ? (
+                <div
+                    data-testid="v2-workflow-activity-alert"
+                    className="mt-4 rounded-xl border border-edge-strong bg-surface-1 px-4 py-3 text-sm text-text-2"
+                >
+                    <p className="break-words">
+                        <span className="font-semibold text-text-1">Alerts: </span>
+                        {run.alert.summary}
+                    </p>
+                    {run.alert.unchecked.length ? (
+                        <ul className="mt-2 space-y-1" data-testid="v2-workflow-activity-alert-unchecked">
+                            {run.alert.unchecked.map((rule, index) => (
+                                <li key={`${index}-${rule.name}`} className="break-words">
+                                    <span className="font-medium text-text-1">{rule.name}</span>
+                                    {': '}
+                                    {rule.reason}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                </div>
+            ) : null}
 
             {response ? (
                 <div
