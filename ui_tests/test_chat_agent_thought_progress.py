@@ -6,6 +6,7 @@ Implemented in: 0.241.073
 
 This test ensures live agent thought updates render a progress card while
 tool activity is running and finish at 100% when the agent response is ready.
+From 1.0.411 the finished call found nothing: it is counted as finished, never as failed.
 """
 
 from contextlib import contextmanager
@@ -129,6 +130,7 @@ def test_chat_agent_thought_progress(playwright):
                             title: 'DocumentSearch.search',
                             status: 'completed',
                             state: 'completed',
+                            outcome: 'not_found',
                             lane_key: 'DocumentSearch',
                             lane_label: 'DocumentSearch',
                             plugin_name: 'DocumentSearch',
@@ -161,6 +163,8 @@ def test_chat_agent_thought_progress(playwright):
         assert snapshots['completed']['percent'] == '100'
         assert snapshots['completed']['width'] == '100%'
         assert '1/1 tool' in snapshots['completed']['textContent']
+        assert '1 found nothing' in snapshots['completed']['textContent']
+        assert 'failed' not in snapshots['completed']['textContent']
         assert 'Response ready' in snapshots['completed']['textContent']
     finally:
         context.close()

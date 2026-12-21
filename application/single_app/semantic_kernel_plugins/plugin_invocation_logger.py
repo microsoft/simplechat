@@ -30,7 +30,7 @@ from functions_debug import debug_print
 from functions_m365_citations import captured_m365_records
 from functions_native_audit import sanitize_native_audit_transport
 from action_usage import report_action_usage_failure
-from functions_call_outcomes import is_failed_result, is_refused_result, result_object
+from functions_call_outcomes import call_outcome, is_failed_result, is_refused_result, result_object
 
 
 REDACTED_INVOCATION_VALUE = "***REDACTED***"
@@ -302,6 +302,9 @@ class PluginInvocation:
     # The plugin name the function was called under on the agent's kernel (the action's name),
     # beside plugin_name, the plugin's class label. None for a call no agent kernel made.
     called_plugin_name: Optional[str] = None
+    # What the call came to: returned, not_found or failed (functions_call_outcomes). Set once,
+    # by log_plugin_invocation, and copied by every record of the call (from 1.0.411).
+    outcome: Optional[str] = None
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
@@ -863,6 +866,7 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         provenance=provenance or _execution_provenance(),
         m365_items=_capture_m365_items(result) if success else None,
         called_plugin_name=called_plugin_name(function_name),
+        outcome=call_outcome(result, reported_failure=not success),
     )
     
     _plugin_logger.log_invocation(invocation)

@@ -3993,6 +3993,7 @@ def _build_plugin_invocation_agent_citation(invocation):
         'duration_ms': getattr(invocation, 'duration_ms', None),
         'timestamp': timestamp_str,
         'success': getattr(invocation, 'success', None),
+        'outcome': getattr(invocation, 'outcome', None),
         'error_message': make_json_serializable(sanitized_error),
         'user_id': getattr(invocation, 'user_id', None),
         # The name the agent called the tool under, where an agent's kernel made the call.
@@ -12840,6 +12841,7 @@ def register_route_backend_chats(bp):
                                 'duration_ms': inv.duration_ms,
                                 'timestamp': timestamp_str,
                                 'success': inv.success,
+                                'outcome': getattr(inv, 'outcome', None),
                                 'error_message': make_json_serializable(inv.error_message),
                                 'user_id': inv.user_id,
                                 'delegation': getattr(inv, 'provenance', None),
@@ -17868,6 +17870,7 @@ def register_route_backend_chats(bp):
                                 'duration_ms': inv.duration_ms,
                                 'timestamp': timestamp_str,
                                 'success': inv.success,
+                                'outcome': getattr(inv, 'outcome', None),
                                 'error_message': make_json_serializable(inv.error_message),
                                 'user_id': inv.user_id,
                                 'delegation': getattr(inv, 'provenance', None),

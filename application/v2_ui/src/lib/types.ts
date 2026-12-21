@@ -1630,6 +1630,8 @@ export interface AgentCitation {
     function_arguments?: unknown;
     function_result?: unknown;
     success?: boolean | null;
+    /** What the call came to, typed by the server; absent on records saved before 1.0.411. */
+    outcome?: string | null;
     error_message?: unknown;
     timestamp?: string;
     artifact_id?: string;

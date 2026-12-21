@@ -2737,6 +2737,7 @@ def _build_tabular_sk_citations_from_invocations(plugin_invocations):
             'duration_ms': inv.duration_ms,
             'timestamp': timestamp_str,
             'success': inv.success,
+            'outcome': getattr(inv, 'outcome', None),
             'error_message': make_json_serializable(inv.error_message),
             'user_id': inv.user_id,
             'sheet_name': sheet_name,
