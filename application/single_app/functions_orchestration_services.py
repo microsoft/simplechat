@@ -617,6 +617,9 @@ def discover_result_aliases(runs, results, *, documents_by_result=None, offered=
         ):
             continue
         steps = (run.get("plan") or {}).get("steps")
+        if (run.get("plan") or {}).get("workflow_run_waits"):
+            # The same rule for a plan that waited for a saved workflow's run (from 1.0.409).
+            continue
         if any(
             type(step) is dict and step.get("capability_id") == CAPABILITY_WORKFLOW_RESULTS
             for step in (steps if type(steps) is list else ())

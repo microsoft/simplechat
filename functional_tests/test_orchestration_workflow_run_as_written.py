@@ -112,11 +112,12 @@ def test_only_the_answer_itself_is_delivered_as_written(wait):
     assert wait.as_written_run_input({**_answer(), "capability_id": "render_file"}, "answer") is None
 
 
-def _execute(monkeypatch, wf, wr, *, result=None, outcome="consumed", answer=None):  # noqa: F811
+def _execute(monkeypatch, wf, wr, *, result=None, outcome="consumed", answer=None, more=(), authorize=None):  # noqa: F811
     """Run the waited plan to its end; the run step completes as the resume path completes it."""
     results = importlib.import_module("functions_orchestration_workflow_results")
     values = importlib.import_module("functions_orchestration_result_runtime")
     planning = _ready(wf)
+    planning["workflow_run_wait"]["headless_capability_ids"] += [step["capability_id"] for step in more]
     reads = []
 
     def read(user_id, workflow_id, run_id, **options):
@@ -124,7 +125,7 @@ def _execute(monkeypatch, wf, wr, *, result=None, outcome="consumed", answer=Non
         return deepcopy(result or _result())
 
     monkeypatch.setattr(results, "_read_result", read)
-    monkeypatch.setattr(results, "_authorize_result_context", lambda *args, **kwargs: {})
+    monkeypatch.setattr(results, "_authorize_result_context", authorize or (lambda *args, **kwargs: {}))
 
     def finished(step, context, *, settings, user_id, emit=None, cancel_requested=None):
         ended = wr._wait_record(
@@ -140,7 +141,7 @@ def _execute(monkeypatch, wf, wr, *, result=None, outcome="consumed", answer=Non
         )
 
     monkeypatch.setattr(wr, "adapter_workflow_run", finished)
-    harness = _harness(monkeypatch, planning, [_run(_handle(planning, "Weekly digest")), answer or _answer()],
+    harness = _harness(monkeypatch, planning, [_run(_handle(planning, "Weekly digest")), answer or _answer(), *more],
                        ["A shorter note without the times."])
     execution = _signed_in(harness.prepare())
     try:

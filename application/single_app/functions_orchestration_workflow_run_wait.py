@@ -354,11 +354,14 @@ def reads_run_step(steps, step, run_step_id, available):
 
 
 def waited_run_consumers_valid(steps, final_response, run_step_id):
-    """Whether a waited run's result reaches only the answer, and the answer really needs it.
+    """Whether a waited run's result reaches only the answer and its files, and the answer needs it.
 
     The same masking rule as ``workflow_results``: a step that names the run step, or names a step
-    that does, is tainted, and only ``compose`` may name a tainted step, so no export, analysis,
-    agent or action can copy the run's result out of the answer. The answer must also really need
+    that does, is tainted, and only ``compose`` may name a tainted step, so no analysis, agent or
+    action can copy the run's result out of the answer. The one other reader is a ``render_file``
+    step whose content is an answer step's text (run 26, WF-02): its file is authorized against the
+    same result on every read (``authorize_waited_run_file``), so it is masked as the answer is. It
+    never reads the run step itself, and no step names it. The answer must also really need
     the result: the final response selects an enabled ``compose`` step that binds the run's ``run``
     output through a required input, or that reaches such a step through required inputs of
     enabled ``compose`` steps only. A reader whose text never reaches the answer, or reaches it
@@ -375,17 +378,23 @@ def waited_run_consumers_valid(steps, final_response, run_step_id):
     named, bound = {}, {}
     for step in steps:
         named[id(step)], bound[id(step)] = _named_and_bound(step)
-    tainted = {run_step_id}
+    tainted, files = {run_step_id}, set()
     changed = True
     while changed:
         changed = False
         for step in steps:
             step_id = step.get('step_id')
-            if step_id not in tainted and named[id(step)] & tainted:
-                if step.get('capability_id') != 'compose' or not isinstance(step_id, str):
-                    return False
-                tainted.add(step_id)
-                changed = True
+            if step_id in tainted or step_id in files or not named[id(step)] & tainted:
+                continue
+            if not isinstance(step_id, str) or step.get('capability_id') not in ('compose', 'render_file'):
+                return False
+            (tainted if step['capability_id'] == 'compose' else files).add(step_id)
+            changed = True
+    for step in steps:
+        if named[id(step)] & files:
+            return False
+        if step.get('step_id') in files and any(producer == run_step_id for producer, *_ in bound[id(step)]):
+            return False
     readers = set()
     changed = True
     while changed:
@@ -404,6 +413,18 @@ def waited_run_consumers_valid(steps, final_response, run_step_id):
                 readers.add(step_id)
                 changed = True
     return final_step_id in readers
+
+
+def waited_run_file_sources(plan, step):
+    """The waited run steps whose result a ``render_file`` step's file holds, by the plan's own bindings."""
+    waits = plan.get('workflow_run_waits') if isinstance(plan, dict) else None
+    if not isinstance(waits, dict) or not waits or not isinstance(step, dict):
+        return []
+    if step.get('capability_id') != 'render_file':
+        return []
+    steps = [item for item in plan.get('steps') or () if isinstance(item, dict)]
+    known = {item.get('step_id') for item in steps}
+    return [step_id for step_id in waits if reads_run_step(steps, step, step_id, known)]
 
 
 # Arguments with which a plan asks its answer step for something besides the text it is given.
@@ -632,6 +653,7 @@ __all__ = [
     'stored_workflow_run_waits',
     'wait_configured',
     'waitable_projection',
+    'waited_run_file_sources',
     'waited_run_consumers_valid',
     'waited_run_dependents',
     'with_headless_capability_ids',

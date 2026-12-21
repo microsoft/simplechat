@@ -67,7 +67,9 @@ from functions_orchestration_schema import (
     build_step_result,
     failure_from_exception,
 )
+from functions_orchestration_memory import conversation_is_private
 from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
+from functions_orchestration_workflow_run_wait import waited_run_file_sources
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     clean_catalog_text,
@@ -1190,6 +1192,26 @@ def workflow_results_lineage(user_id, plan, execution_steps, *, authorize=None):
     return contexts
 
 
+def authorize_waited_run_file(user_id, plan, step, execution_steps, conversation, *, authorize=None):
+    """Authorize a file that holds a waited run's result, exactly as the answer is masked.
+
+    The file is readable only in the user's own private chat, and only while the result it was
+    written from is still readable by its digest. Every read, render, download and publication of
+    the file asks this again. A file that holds no waited run's result needs nothing here. Raises
+    ``PermissionError`` for a chat that is not private and ``WorkflowResultsComposeError`` for a
+    result that changed, is gone or can't be read now.
+    """
+    sources = waited_run_file_sources(plan, step)
+    if not sources:
+        return
+    if not conversation_is_private(conversation, user_id):
+        raise PermissionError('A saved workflow result stays in its own private chat.')
+    waited = {**plan, 'steps': [item for item in plan['steps'] if item.get('step_id') in sources]}
+    if not workflow_results_lineage(user_id, waited, execution_steps, authorize=authorize):
+        # A file is made only from a result the plan used, so a run without one is not its source.
+        raise WorkflowResultsComposeError('workflow_result_changed')
+
+
 # ---------------------------------------------------------------------------
 # The reply
 # ---------------------------------------------------------------------------
@@ -1319,6 +1341,7 @@ __all__ = [
     'prepare_workflow_results_arguments',
     'rebuild_workflow_results',
     'run_workflow_results',
+    'authorize_waited_run_file',
     'waited_run_final_text',
     'workflow_results_compose_inputs',
     'workflow_results_failure_message',

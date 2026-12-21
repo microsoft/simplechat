@@ -155,7 +155,10 @@ from functions_orchestration_timing import (
     OrchestrationExecutionControl, OrchestrationExecutionStopped,
     initial_execution_deadline, step_timeout_seconds,
 )
-from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless
+from functions_orchestration_workflow_run_outcomes import WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+from functions_orchestration_workflow_run_wait import (
+    SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless, waited_run_file_sources,
+)
 from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
@@ -1683,6 +1686,15 @@ def _log_output_wait_started(context, output_id, *, settings, user_id):
         log_output_wait(STAGE_WAIT_STARTED, facts)
 
 
+def _waits_without_result(step, plan, context):
+    """Whether a file step's text is an answer about a waited run whose result the plan never got."""
+    outcomes = getattr(context, 'workflow_run_outcomes', None) or {}
+    return any(
+        (outcomes.get(source) or {}).get('result') != WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+        for source in waited_run_file_sources(plan, step)
+    )
+
+
 def _render_dependency_step(
     step, context, *, settings, user_id, emit=None, cancel_requested=None, saved_result=None,
 ):
@@ -2110,6 +2122,11 @@ def _execute_dependency_plan(
                 status=STEP_STATUS_SKIPPED, failure=build_failure('dependency_unavailable'),
                 summary=build_failure('dependency_unavailable')['message'],
             )
+        elif _waits_without_result(step, plan, context):
+            # The wait ended without the run's result, so the answer only says where it will
+            # appear, and a file of that answer would hold nothing of the workflow (run 26).
+            failure = build_failure('workflow_run_file_not_made', repeats_on_retry=True)
+            result = build_step_result(status=STEP_STATUS_SKIPPED, failure=failure, summary=failure['message'])
         else:
             resolve_elicitation_references(
                 context.elicitation_references, user_id, context.conversation_id, settings=settings,

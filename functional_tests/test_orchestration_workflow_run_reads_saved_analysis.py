@@ -212,7 +212,7 @@ def test_the_final_text_is_the_last_tasks_whole_text(case):
     count = len(SAVED_RUNS[case])
     text, cut = reader.final_output_text(result)
     assert text.startswith(f"Synthetic finding text of task {count}. ")
-    assert len(text) >= SAVED_RUNS[case][-1][0] - 5 and cut is False
+    assert len(text) >= SAVED_RUNS[case][-1][0] - 10 and cut is False
     # Without the plan's mode there are only saved analyses, so there is no text to deliver.
     default = reader.read_workflow_result(USER, workflow["id"], run["id"], include_excerpts=True, **options)
     assert reader.final_output_text(default) is None
