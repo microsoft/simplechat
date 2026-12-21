@@ -668,7 +668,11 @@ limits:
 
 A refused Microsoft 365 call stops the step instead of becoming findings that the model
 reports as data. Ordinary Microsoft Graph outcomes, such as nothing found or throttling,
-are still findings. Since **0.261.300**, file evidence that can't be saved or read for the
+are still findings. Since **1.0.316**, a read that any action's service answers with "not
+found" is reported to the answer as nothing found, never as a failed call, in action and
+agent steps, agent chats and saved workflows. That covers an HTTP 404 or 410 to a GET or HEAD
+in an OpenAPI action, a missing blob or container, a missing Bitbucket item, and a Log
+Analytics query with no rows. Since **0.261.300**, file evidence that can't be saved or read for the
 conversation also stops the step, with "SharePoint or OneDrive file evidence couldn't be
 saved or read". An answer that used Microsoft 365 keeps the tool calls in its sources,
 so sharing the conversation later asks the user to approve Microsoft 365 history, as it

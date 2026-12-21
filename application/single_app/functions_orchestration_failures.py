@@ -21,6 +21,7 @@ import json
 import re
 
 from blob_container_readiness import STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE
+from functions_call_outcomes import CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED
 from functions_m365_operations import M365_SOURCES
 
 
@@ -615,9 +616,9 @@ def request_names_observation(kind, not_found, available, *, document_id=None, d
 # arguments and the status the service replied with. Before, the record of a failed action step
 # held a code and a fixed message (run 25, OAGT-05: one GET answered HTTP 404).
 ACTION_CALL_OUTCOMES = 'action_call_outcomes'
-# The call came back with data; the thing it asked for is not there, which is the service's
-# answer to it; or the call itself failed.
-CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED = 'returned', 'not_found', 'failed'
+# CALL_RETURNED, CALL_NOT_FOUND and CALL_FAILED: the call came back with data; the thing it
+# asked for is not there, which is the service's answer to it; or the call itself failed. They
+# are defined in functions_call_outcomes, where plugins state them (from 1.0.316).
 # The error type of a write that was sent and whose answer was lost.
 CALL_OUTCOME_UNKNOWN = 'outcome_unknown'
 ACTION_CALLS_MAX = 10
