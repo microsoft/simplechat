@@ -423,6 +423,22 @@ saved workflow never also does that workflow's own work. When the run can't be
 read in this plan, the answer says it started and where its result appears,
 and the result reaches the chat when the run finishes.
 
+#### When the only search the answer read failed
+
+From 1.0.408 a plan that started a workflow still answers when every search
+its answer read stayed unavailable. The searches are left out, and the answer is
+written from `started_workflows` and told which planned steps weren't available.
+The workflow isn't started again.
+
+| The search | What follows |
+| --- | --- |
+| Was unavailable, such as a timeout or a rate limit | The plan is tried once more. If the same search is unavailable again, the answer is written without it. |
+| Was refused by the provider | The answer is written without it straight away, because the same search would be refused again. |
+
+This needs a completed `workflow_run` step. In any other plan, an answer left
+with nothing to read isn't written this way, and a refused search goes back to
+the planner.
+
 ### The answer's note
 
 `workflow_run_note` adds a deterministic note to the reply, after the answer,

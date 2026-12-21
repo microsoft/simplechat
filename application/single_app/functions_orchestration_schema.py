@@ -968,6 +968,15 @@ UNAVAILABLE_SOURCE_ANSWER_NOTE = (
 )
 
 
+def completed_workflow_run(raw, retained):
+    """Whether a step of the plan that starts a saved workflow is among the completed steps."""
+    return any(
+        type(step) is dict and step.get('enabled', True)
+        and step.get('capability_id') == CAPABILITY_WORKFLOW_RUN and step.get('step_id') in retained
+        for step in raw.get('steps') or ()
+    )
+
+
 def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     """The approved plan answered without steps that stayed unavailable, or None.
 
@@ -983,8 +992,11 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     only, answers from what is available, and is told which planned steps were not available
     (by their capabilities' labels), so the answer says so. It adds no capability and no
     source. Every other step that did not complete must be a compose step or a file made
-    from one; anything else gives None, and so does a compose step that read nothing but the
-    unavailable steps.
+    from one; anything else gives None. A compose step that read nothing but the unavailable
+    steps gives None too, unless a completed step started a saved workflow (from 1.0.408): each
+    answer is told what became of that run (``workflow_run_answer_fact``), so it still has
+    something to say. In run 26 "Run it now" started the workflow and ended with no answer,
+    because the one search its answer read failed on every attempt (WF-09).
     """
     if type(raw) is not dict or type(raw.get('steps')) is not list:
         return None
@@ -1007,6 +1019,7 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
         elif step.get('capability_id') not in (CAPABILITY_COMPOSE, 'render_file'):
             return None
     note = UNAVAILABLE_SOURCE_ANSWER_NOTE.format(labels='; '.join(labels))
+    started_workflow = completed_workflow_run(raw, retained)
     plan = deepcopy(raw)
     plan['steps'] = [
         step for step in plan['steps'] if not (type(step) is dict and step.get('step_id') in unavailable)
@@ -1024,7 +1037,7 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
             return None
         if dropped:
             kept = {name: value for name, value in inputs.items() if name not in dropped}
-            if not kept:
+            if not kept and not started_workflow:
                 return None
             step['inputs'] = kept
             arguments = step.get('arguments') if type(step.get('arguments')) is dict else {}
