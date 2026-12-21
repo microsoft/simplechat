@@ -135,6 +135,13 @@ flowchart TD
 
 ### When proposals are offered
 
+A turn that cannot propose still knows where scheduled work lives. From 1.0.319
+every chat turn's conversation context carries `scheduled_work`: that the reply
+runs once, whether this user can make saved workflows on **Workspace >
+Workflows**, and whether a proposal from chat is available, each with a closed
+reason when it isn't. In run 26 (WF-03) an agent asked for hourly monitoring
+said it could not schedule and named no place to do it.
+
 A request can propose a workflow only when all of these hold:
 
 - `enable_chat_orchestration` is on and `enable_chat_orchestration_workflows` is
