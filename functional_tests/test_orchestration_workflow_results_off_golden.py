@@ -21,6 +21,11 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
+
 Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
 contract's description of request_resolution.acts_on and acts_on_not_offered.
 
@@ -166,6 +171,14 @@ line by line against the fixture, and every difference is one of these deliberat
 - planner prompt: the workflow run instructions say every compose step is given started_workflows,
   and that a plan starting a saved workflow never also does that workflow's own work;
 - plans: a workflow_run step is ordered before the compose step.
+
+Recaptured in 1.0.320 (workflow tasks that read the web). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
+  the user gave, in task_actions and runs on the default model.
+- workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
+- workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
+  web_search where the deployment offers it to orchestration.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):

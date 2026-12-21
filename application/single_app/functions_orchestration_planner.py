@@ -58,6 +58,7 @@ from functions_orchestration_acts_on import (
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_person_fields import (
     PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    agent_send_entries,
     answer_texts, clarification_values, person_field_findings, settle_person_fields,
 )
 from functions_orchestration_context import (
@@ -519,6 +520,11 @@ model ({"type":"model"}) when workflow_planning.default_model.action_kinds inclu
 the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as
 "self" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with
 the user's access.
+A run sees only its task's instructions and inputs, so a task whose work is on the public web says
+so in task_actions: "web_search" to look pages up, "url_fetch" to read pages by the full links its
+instructions name, which must be links the user gave in this turn. Run such a task on the default
+model when workflow_planning.default_model.action_kinds include the kind; each run then searches or
+reads for itself. A model task with no kinds and no inputs works from its instructions alone.
 
 catalog.workflows are the user's existing workflows. When one already does what the user asks and
 the user has not said whether to use it or to create another, ask before planning with the workflow
@@ -647,7 +653,9 @@ a "loop" and exactly two "tasks":
   each document and reviews it; the second runs once, after every review, and writes the report from
   them. Instructions must stand alone: a run sees no part of this conversation. runner is
   {"type":"agent","agent_ref":<agent handle>} only for a catalog agent whose "local" is true, or
-  {"type":"model"}; leave it out to use the default model.
+  {"type":"model"}; leave it out to use the default model. A hand-off task has no "task_actions":
+  workflow_planning.default_model, when present, describes workflow_propose tasks only, so a
+  hand-off task on the default model cannot search the web, read links or read Microsoft 365.
 - "outputs" is optional: one entry for each file the request asks the run to make. Declare each file
   as a file deliverable of the plan, list it in the workflow_handoff step's "delivers", and give it
   an output {"deliverable":<its id>,"output_format","profile"}, with "title", "sheet_name" or
@@ -804,7 +812,7 @@ Gather placement describes planning purpose, not a read-only promise; charting r
 rows remains part of that knowledge step.
 
 """),
-    (('action_invoke',), PERSON_FIELD_INSTRUCTIONS),
+    (('action_invoke', 'agent_invoke'), PERSON_FIELD_INSTRUCTIONS),
     (('action_invoke',), """An action whose catalog says document_binding_supported can read selected workspace
 documents directly, including their available native metadata. Bind its exact source IDs
 in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly
@@ -2362,7 +2370,9 @@ def plan_request(
     person_fields = {
         'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
         'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
-        'actions': context.get('actions') or (), 'kept': frozenset(getattr(successor, 'kept', None) or ()),
+        # An agent's steps are held to the same fields as an action's (from 1.0.325).
+        'actions': [*(context.get('actions') or ()), *agent_send_entries(context.get('agents'))],
+        'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }
     # The person's own words, which an address in an item nobody sees first is compared with. Never
     # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.

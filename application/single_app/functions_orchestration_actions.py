@@ -36,6 +36,7 @@ from functions_action_manifest import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_argument_refusal import ARGUMENT_REFUSED
+from functions_call_outcomes import result_object
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
     CORE_CHART_PLUGIN_NAME,
@@ -89,18 +90,8 @@ _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
 FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 
 
-# The HTTP statuses that answer the thing asked: it is not there, or no longer there.
-NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
-
-
-def _result_object(value):
-    """A function's result as an object, when it is one or is the JSON text of one."""
-    if isinstance(value, str):
-        try:
-            value = json.loads(value)
-        except (TypeError, ValueError):
-            return {}
-    return value if isinstance(value, dict) else {}
+# A function's result as an object, when it is one or is the JSON text of one (shared from 1.0.316).
+_result_object = result_object
 
 
 # The HTTP statuses that refuse a request for what it says: nothing was done, and the same
@@ -140,22 +131,22 @@ def _call_only_reads(value, function_name=None, manifest=None, plugins=(), argum
 def _function_result_outcome(value, function_name=None, manifest=None, plugins=(), arguments=None):
     """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
-    A service that says the thing a read asked for is not there has answered it. That is read
-    from the result's typed parts only, in the three ways plugins state it: an HTTP status,
-    the ``not_found`` error type, and Microsoft 365's closed ``error`` code. A write whose
-    target is not there was not done, so it failed, as does any other error a plugin reports.
-    Nothing is read from a message or a reply's words.
+    A service that says the thing a read asked for is not there has answered it. From 1.0.316
+    the plugin states that at the source, as a result typed ``outcome: not_found`` that is not
+    an error (``functions_call_outcomes.not_found_result``); Microsoft 365 states it by its
+    closed ``error`` code, which its own functions read. Either is a result only for a call
+    known to have only read: a write whose target is not there was not done, so it failed, as
+    does any error a plugin reports. Nothing is read from a message or a reply's words.
     """
     value = _result_object(value)
+    reads = lambda: _call_only_reads(value, function_name, manifest, plugins, arguments)
+    if value.get('outcome') == CALL_NOT_FOUND:
+        return CALL_NOT_FOUND if reads() else CALL_FAILED
     error = value.get('error')
     if value.get('success') is not False and not error:
         return CALL_RETURNED
-    error_type = value.get('error_type')
     code = error.get('code') if isinstance(error, dict) else error
-    if (
-        (error_type == 'http_status' and value.get('status_code') in NOT_FOUND_HTTP_STATUSES)
-        or error_type == 'not_found' or code == 'not_found'
-    ) and _call_only_reads(value, function_name, manifest, plugins, arguments):
+    if is_m365_action_manifest(manifest) and code == 'not_found' and reads():
         return CALL_NOT_FOUND
     return CALL_FAILED
 

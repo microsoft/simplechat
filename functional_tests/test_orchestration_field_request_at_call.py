@@ -2,7 +2,7 @@
 # test_orchestration_field_request_at_call.py
 """
 Functional test for a form a running step raises at a call.
-Version: 1.0.269
+Version: 1.0.325
 Implemented in: 1.0.269
 
 This test ensures that a step which finds at a call that it lacks something only the person can
@@ -12,7 +12,8 @@ offered and never chosen between; that an action that sends without review still
 an address the person gave, a picked match included; that no form is raised after a call that can
 write, or where what the step did cannot be read back; that answered values stay out of the
 operation's fingerprint and the thread's key; that an answer is put into the one call it was asked
-for and into no other email, invite or action; and that an agent's step keeps the same rules.
+for and into no other email, invite or action; and that a local agent's step is held by the same
+gate and items as an action step (from 1.0.325).
 
 The action runner, the agent runtime, Semantic Kernel, the saved thread, the question store's
 logic, the form's rules and the Microsoft 365 plugin are real. Storage, tokens, Microsoft Graph
@@ -99,7 +100,6 @@ class Run:
         }
         self.can_ask, self.waits, self.items, self.mode = True, None, [], "draft_manual"
         self.intent, self.now = "operate", time.time
-        self.typed = lambda ids: []
         self.sent = []
         self.directory = {}
         world.action["additionalFields"]["m365_capabilities"].update(search_users=True, mark_message_as_read=True)
@@ -197,6 +197,7 @@ class Run:
         context = self.build()
         calls = self.scope(context, self.fields.PersonFieldGate(
             self.items, modes={"send_mail": self.mode, "create_calendar_invite": self.mode},
+            self_address="user@example.test",
         ))
         with (
             self.credentials.credential_continuation(self.descriptor()),
@@ -710,10 +711,25 @@ def test_a_second_email_the_model_never_comes_back_to_is_stated(request, kind):
     ]
 
 
+@pytest.mark.parametrize("mode", ["auto_send", "draft_delayed"])
 @pytest.mark.parametrize("kind", ["run", "agent_run"])
-def test_a_second_email_may_be_written_to_the_address_the_person_gave(request, kind):
+def test_a_second_email_to_the_address_the_person_gave_is_an_email_of_its_own(request, kind, mode):
+    """Tracker #3: the answer was for "For Bob". Another email to Bob that nobody sees first is a new
+    email, and after a write no form can ask for it, so it is not made (from 1.0.325)."""
     run = request.getfixturevalue(kind)
-    run.send_without_review()
+    run.send_without_review(mode)
+    run.waits_on(bob())
+    run.answer(to_recipients=[BOB])
+    run.go(bob("send-2", subject="Also for Bob", to_recipients=BOB))
+    assert run.recipients() == [[BOB]]
+    (text,) = told(run)
+    assert text.startswith('The email "Also for Bob" was not made')
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_second_email_on_a_card_may_be_written_to_the_address_the_person_gave(request, kind):
+    run = request.getfixturevalue(kind)
+    run.send_without_review("draft_manual")
     run.waits_on(bob())
     run.answer(to_recipients=[BOB])
     run.go(bob("send-2", subject="Also for Bob", to_recipients=BOB))
@@ -1057,8 +1073,10 @@ def agent_run(run, monkeypatch):
     def go(*replies):
         run.world.replies = list(replies)
         context = run.build()
-        calls = run.scope(context, run.fields.WrittenAddressGate(
-            lambda: run.forms.run_person_words(deepcopy(run.record), run.typed), self_address="user@example.test",
+        # The same gate as an action step's (from 1.0.325): the plan's items, or none for an old plan.
+        calls = run.scope(context, run.fields.PersonFieldGate(
+            run.items, modes={"send_mail": run.mode, "create_calendar_invite": run.mode},
+            self_address="user@example.test",
         ))
         frame = run.env.contexts.AgentExecutionFrame(
             context.agent_execution_identity, {"id": "mail-agent", "name": "mail_agent"}, context.delegation_budget,
@@ -1092,52 +1110,50 @@ def test_an_agent_asks_for_an_address_the_person_never_gave_and_sends_to_the_ans
     assert type(agent_run.built[0]).__name__ == "StepKernel"
 
 
-@pytest.mark.parametrize("words", [
-    {"user_message": f"Email the update to {PERSON}."},
-    {"user_message": "Email it.", "edit_chat": [{"role": "user", "content": f"Use {PERSON}"}]},
-    {"user_message": "Email it to them.", "conversation_context": {"messages": [{"id": "m1", "role": "user"}]}},
-    {"user_message": "Run the task.", "workflow_execution": True, "web_search_request": f"Email {PERSON} the update."},
-])
-def test_an_agent_sends_to_an_address_the_person_wrote(agent_run, words):
-    agent_run.record.update(words)
-    agent_run.typed = lambda ids: [f"Their address is {PERSON}"] if ids == ["m1"] else []
+def test_an_agent_sends_to_the_address_its_plan_stated_without_asking(agent_run):
+    agent_run.plan(stated={"to_recipients": [PERSON]})
     agent_run.go(mail(to_recipients=PERSON))
     assert agent_run.recipients() == [[PERSON]] and agent_run.record["step_field_requests"] == []
 
 
-@pytest.mark.parametrize("words", [
-    {"user_message": f"[Server] Earlier output named {PERSON}.", "workflow_execution": True, "web_search_request": "Email it."},
-    {"user_message": f"Email {PERSON} the update.", "workflow_replay": True},
-    {"user_message": "Email it.", "conversation_context": {"messages": [{"id": "m1", "role": "assistant"}]}},
-])
-def test_words_that_are_not_the_persons_give_no_address(agent_run, words):
-    agent_run.record.update(words)
-    agent_run.typed = lambda ids: [PERSON] if ids else []
+def test_an_agents_email_to_another_address_than_its_plan_stated_is_refused(agent_run):
+    agent_run.plan(stated={"to_recipients": [PERSON]})
+    agent_run.go(mail(to_recipients="invented@example.test"), mail("send-2", to_recipients=PERSON))
+    assert agent_run.recipients() == [[PERSON]]
+
+
+def test_an_agent_with_nobody_to_ask_makes_no_email_nobody_gave(agent_run):
     agent_run.can_ask = False
     agent_run.go(mail(to_recipients=PERSON))
     assert agent_run.sent == []
     assert [entry["reason"] for entry in agent_run.step_calls.not_made()] == [agent_run.fields.NO_ONE_TO_ASK]
 
 
-def test_an_agents_optional_recipient_nobody_gave_is_left_off_and_named(agent_run):
-    agent_run.record["user_message"] = f"Email {PERSON} the update."
-    agent_run.go(mail(to_recipients=PERSON, cc_recipients="invented@example.test"))
+def test_an_agents_copied_person_its_plan_did_not_state_is_refused(agent_run):
+    agent_run.plan(stated={"to_recipients": [PERSON]})
+    agent_run.go(mail(to_recipients=PERSON, cc_recipients="invented@example.test"), mail("send-2", to_recipients=PERSON))
     assert agent_run.recipients() == [[PERSON]]
     assert not (agent_run.sent[0].get("message") or agent_run.sent[0]).get("ccRecipients")
-    (text,) = agent_run.fields.left_out_texts({"person_fields": agent_run.step_calls.left_out()})
-    assert text.startswith("invented@example.test is not copied on the email")
 
 
-def test_an_agents_email_that_is_not_made_names_nobody_as_left_off(agent_run):
-    agent_run.can_ask = False
-    agent_run.go(mail(to_recipients="invented@example.test", cc_recipients="other@example.test"))
-    assert agent_run.sent == [] and agent_run.step_calls.left_out() == []
+def test_an_unplanned_agent_emails_written_people_are_offered_and_the_choice_is_used(agent_run):
+    """An old plan's agent step: who the call wrote is offered, never taken as given."""
+    agent_run.waits_on(mail(to_recipients=PERSON, cc_recipients="invented@example.test"))
+    assert agent_run.sent == [] and set(agent_run.points()) == {"to_recipients", "cc_recipients"}
+    offered = {
+        field: [choice["value"] for choice in point.get("choices") or ()] for field, point in agent_run.points().items()
+    }
+    assert offered == {"to_recipients": [PERSON], "cc_recipients": ["invented@example.test"]}
+    agent_run.answer(to_recipients=[PERSON], cc_recipients=[])
+    agent_run.go()
+    assert agent_run.recipients() == [[PERSON]]
+    assert not (agent_run.sent[0].get("message") or agent_run.sent[0]).get("ccRecipients")
 
 
-def test_an_agent_that_shows_a_card_sends_as_it_did(agent_run):
+def test_an_agent_that_shows_a_card_is_held_as_an_action_step_is(agent_run):
     agent_run.send_without_review("draft_manual")
-    agent_run.go(mail(to_recipients="invented@example.test"))
-    assert len(agent_run.sent) == 1 and agent_run.record["step_field_requests"] == []
+    agent_run.waits_on(mail(to_recipients="invented@example.test"))
+    assert agent_run.sent == [] and list(agent_run.points()) == ["to_recipients"]
 
 
 def test_an_agents_email_declined_is_never_sent_to_the_address_it_chose(agent_run):
@@ -1150,11 +1166,12 @@ def test_an_agents_email_declined_is_never_sent_to_the_address_it_chose(agent_ru
     }
 
 
-def test_an_agent_that_has_sent_one_email_is_not_stopped_for_another(agent_run):
-    agent_run.record["user_message"] = f"Email {PERSON} the update."
+def test_an_agent_that_made_its_planned_email_makes_no_second_one(agent_run):
+    agent_run.plan(stated={"to_recipients": [PERSON]})
     agent_run.go(mail(to_recipients=PERSON), mail("send-2", to_recipients="invented@example.test", subject="Second"))
     assert agent_run.recipients() == [[PERSON]] and agent_run.record["step_field_requests"] == []
-    assert [entry["reason"] for entry in agent_run.step_calls.not_made()] == [agent_run.fields.AFTER_WRITE]
+    # Its only planned email was made, and nobody sees a second one first (tracker #3, from 1.0.325).
+    assert [entry["reason"] for entry in agent_run.step_calls.not_made()] == [agent_run.fields.ALREADY_MADE]
 
 
 def test_an_agents_thread_is_found_again_under_the_same_key(agent_run):
@@ -1173,13 +1190,109 @@ def test_an_agent_steps_thread_filter_runs_before_the_journals_filter(agent_run)
     assert sorted(names) == ["_function_boundary", "function_filter", "function_filter"]
 
 
-def test_what_the_person_answers_an_agents_own_question_is_their_words(agent_run):
-    gate = agent_run.fields.WrittenAddressGate(lambda: agent_run.fields.PersonWords(["Email it."]))
-    calls = agent_run.scope(agent_run.build(), gate)
-    before, _call, _left = gate.review("send_mail", {"to_recipients": PERSON, "subject": "Update"}, "auto_send")
+def test_what_the_person_answers_an_agents_own_question_is_no_address(agent_run):
+    """An answer is given for its own item only: a reply to the agent's question is not one."""
+    agent_run.can_ask = False
+    calls = agent_run.scope(agent_run.build(), agent_run.fields.PersonFieldGate([], modes={"send_mail": "auto_send"}))
     calls.note_answer({"who": f"Send it to {PERSON}"})
-    after, _call, _left = gate.review("send_mail", {"to_recipients": PERSON, "subject": "Update"}, "auto_send")
-    assert [point["field"] for point in before] == ["to_recipients"] and after == []
+    points, names = calls.gate.open_points("send_mail", {"to_recipients": PERSON, "subject": "Update"})
+    assert [point["field"] for point in points] == ["to_recipients"] and names == []
+
+
+# --- A group invite that goes out by itself (from 1.0.325) ---------------------------------------
+
+ADA, BEN = "ada@example.test", "ben@example.test"
+TIMES = {"start_datetime": "2030-01-07T10:00", "end_datetime": "2030-01-07T11:00"}
+
+
+def with_group(run, monkeypatch, members=(ADA, BEN), readable=True):
+    plugin = importlib.import_module("semantic_kernel_plugins.msgraph_plugin")
+
+    def role(user_id, group_id, allowed_roles=()):
+        if not readable:
+            raise PermissionError("User is not a member of this group")
+        return "User"
+
+    monkeypatch.setattr(plugin, "assert_group_role", role)
+    monkeypatch.setattr(plugin, "find_group_by_id", lambda group_id: {
+        "id": group_id, "owner": {"email": "user@example.test", "displayName": "Me"},
+        "users": [{"email": address, "displayName": address.split("@")[0]} for address in members],
+    })
+
+
+def group_invite(call_id="make-1", **extra):
+    return invite(call_id, "Review", include_group_members=True, group_id="group-1", **{**TIMES, **extra})
+
+
+def attendees(run):
+    return [sorted(
+        person["emailAddress"]["address"] for person in (payload.get("event") or payload).get("attendees") or ()
+    ) for payload in run.sent]
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_group_invite_nobody_sees_first_goes_only_to_the_members_the_person_chose(request, monkeypatch, kind):
+    run = request.getfixturevalue(kind)
+    run.use_calendar()
+    with_group(run, monkeypatch)
+    run.waits_on(group_invite())
+    points = run.points()
+    assert run.sent == [] and set(points) == {"start_datetime", "end_datetime", "attendee_emails"}
+    assert [choice["value"] for choice in points["attendee_emails"]["choices"]] == [ADA, BEN]
+    assert points["start_datetime"]["proposed"] == TIMES["start_datetime"]
+    (field,) = [item for item in run.row()["question"]["requested_schema"]["properties"].values()
+                if item["title"] == "Who should the invite go to?"]
+    assert "These are the members of the group" in field["description"]
+    run.answer(attendee_emails=[ADA], **TIMES)
+    run.go()
+    assert attendees(run) == [[ADA]]
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_group_whose_members_cannot_be_listed_is_not_invited(request, monkeypatch, kind):
+    run = request.getfixturevalue(kind)
+    run.use_calendar()
+    with_group(run, monkeypatch, readable=False)
+    run.go(group_invite())
+    assert run.sent == [] and run.record["step_field_requests"] == []
+    (entry,) = run.step_calls.not_made()
+    assert entry["reason"] == run.fields.GROUP_UNREADABLE
+    assert "could not be read for you to choose from" in run.fields.not_made_text(entry)
+
+
+def test_a_group_larger_than_one_form_can_list_is_not_invited(run, monkeypatch):
+    run.use_calendar()
+    with_group(run, monkeypatch, members=[f"person{number}@example.test" for number in range(41)])
+    run.go(group_invite())
+    assert run.sent == []
+    assert [entry["reason"] for entry in run.step_calls.not_made()] == [run.fields.GROUP_TOO_LARGE]
+
+
+def test_a_planned_group_invite_asks_only_who_of_the_group_it_is_for(run, monkeypatch):
+    run.use_calendar()
+    with_group(run, monkeypatch)
+    run.items = [{
+        "function": "create_calendar_invite", "item": 1, "subject": "Review", "found": [], "reason": None,
+        "missing": [], "fields": {**TIMES, "include_group_members": True, "group_id": "group-1"},
+    }]
+    run.waits_on(group_invite())
+    assert list(run.points()) == ["attendee_emails"]
+    run.answer(attendee_emails=[BEN])
+    run.go()
+    assert attendees(run) == [[BEN]]
+
+
+def test_a_group_invite_on_a_card_is_not_asked_about(run, monkeypatch):
+    run.use_calendar()
+    run.mode = "draft_manual"
+    with_group(run, monkeypatch)
+    gate = run.fields.PersonFieldGate([], modes={"create_calendar_invite": "draft_manual"})
+    gate.group_reader = lambda group_id: [{"address": ADA, "name": "Ada"}]
+    gate.call = {}
+    parameters = {"subject": "Review", "include_group_members": True, "group_id": "group-1", **TIMES}
+    points, _names = gate.open_points("create_calendar_invite", parameters)
+    assert {point["field"] for point in points} == {"start_datetime", "end_datetime"}
+    assert gate.call_parameters("create_calendar_invite", parameters) == parameters
 
 
 if __name__ == "__main__":

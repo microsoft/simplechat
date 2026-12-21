@@ -1,8 +1,8 @@
 # "Run It Now" Answer Without an Unavailable Search Fix
 
-**Version: 1.0.408**
+**Version: 1.0.328**
 
-Fixed in version: **1.0.408**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.328**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

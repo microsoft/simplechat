@@ -2,8 +2,8 @@
 # test_orchestration_run_now_answer_without_search.py
 """
 Functional test for a "run it now" answer whose only search stayed unavailable (run 26, WF-09).
-Version: 1.0.408
-Implemented in: 1.0.408
+Version: 1.0.328
+Implemented in: 1.0.328
 
 This test ensures that:
 - a plan that started a saved workflow still answers when the web search its answer read failed on
@@ -55,7 +55,7 @@ def _require(condition, message):
 
 
 def test_version_is_at_least_the_implementation():
-    assert_app_version_at_least("1.0.408")
+    assert_app_version_at_least("1.0.328")
 
 
 def _failure(code):

@@ -425,7 +425,7 @@ and the result reaches the chat when the run finishes.
 
 #### When the only search the answer read failed
 
-From 1.0.408 a plan that started a workflow still answers when every search
+From 1.0.328 a plan that started a workflow still answers when every search
 its answer read stayed unavailable. The searches are left out, and the answer is
 written from `started_workflows` and told which planned steps weren't available.
 The workflow isn't started again.

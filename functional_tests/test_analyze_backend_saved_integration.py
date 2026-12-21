@@ -497,6 +497,7 @@ def chat(saved_chat, monkeypatch):
         "sort_messages_by_thread": lambda values: values,
         "resolve_block_sources_in_content": lambda message, content: content,
         "build_assistant_history_content_with_citations": lambda message, content: content,
+        "assistant_history_citation_retention": lambda message: {},
         "remove_masked_content": lambda content, ranges: content,
         "_set_initial_conversation_title": lambda *args: False,
         "invalidate_conversation_cache_for_item": lambda *args, **kwargs: None,

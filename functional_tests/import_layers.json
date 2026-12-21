@@ -1,14 +1,10 @@
 {
-  "description": "Import bands of application/single_app, lowest first. A module imports only from its own band or a lower one, with no cycle. allowed_links and star_targets_without_all may only shrink. See functional_tests/test_import_layering.py and docs/explanation/features/IMPORT_LAYERING_GUARD.md.",
+  "description": "Import bands of application/single_app, lowest first. A module imports only from its own band or a lower one, with no cycle; there is no allow-list. loaders may only shrink. See functional_tests/test_import_layering.py and docs/explanation/features/IMPORT_LAYERING_GUARD.md.",
   "bands": ["base", "platform", "services", "routes", "app"],
   "named_bands": {"config": "platform", "functions_authentication": "platform", "functions_keyvault": "platform", "functions_mcp_server_config": "platform", "functions_settings": "platform", "app": "app", "gunicorn.conf": "app"},
   "prefix_bands": {"route_": "routes"},
   "floor_above": {"platform": "services"},
   "loaders": {"functions_document_transform": "the document format adapter registered for an output format (functions_document_transform_docx, functions_document_transform_pptx)", "semantic_kernel_plugins.logged_plugin_loader": "the plugin module a manifest names, from semantic_kernel_plugins", "semantic_kernel_plugins.plugin_loader": "every plugin module in semantic_kernel_plugins, found by file name"},
-  "allowed_links": [
-  ],
-  "star_targets_without_all": [
-  ],
   "modules": {
     "action_bound_registry": "base",
     "action_credential_contracts": "base",
@@ -131,6 +127,7 @@
     "functions_block_revision_assist": "services",
     "functions_branding_images": "base",
     "functions_branding_urls": "base",
+    "functions_call_outcomes": "base",
     "functions_chart_export": "base",
     "functions_chart_operations": "base",
     "functions_chat": "base",
@@ -569,6 +566,7 @@
     "functions_saved_analysis": "services",
     "functions_saved_analysis_input": "services",
     "functions_saved_report_checks": "services",
+    "functions_scheduled_work_facts": "services",
     "functions_schema_diagnostics": "base",
     "functions_search": "services",
     "functions_search_service": "services",

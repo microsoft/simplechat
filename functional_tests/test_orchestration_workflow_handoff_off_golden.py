@@ -30,6 +30,11 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
+
 Recaptured in 1.0.270 (an email or meeting for approval is a deliverable, run 25). Every
 difference is the planner contract's text on approval_item, its entry in the deliverable
 availability, and its name in the message that lists the kinds.
@@ -258,6 +263,14 @@ Recaptured in 1.0.313 (run 26: a "run it now" answer reflects the run). The capt
 line by line against the fixture, and every difference is the deliberate planner prompt change: the
 workflow run instructions say every compose step is given started_workflows, and that a plan
 starting a saved workflow never also does that workflow's own work.
+
+Recaptured in 1.0.320 (workflow tasks that read the web). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
+  the user gave, in task_actions and runs on the default model.
+- workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
+- workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
+  web_search where the deployment offers it to orchestration.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner or route
 change, regenerate it from the upstream commit itself (without this feature):
