@@ -401,7 +401,7 @@ def _load_routes(service, roles):
     module.register_route_backend_knowledge_graph_measure(blueprint, lambda: service)
     app = Flask(__name__)
     app.register_blueprint(blueprint)
-    return app.test_client(), module.ROOT
+    return app.test_client(), "/api/admin/knowledge-graph/measure"
 
 
 def test_the_routes_start_show_and_download_a_run():

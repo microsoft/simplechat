@@ -14,9 +14,6 @@ from functions_knowledge_graph_measure import MeasureRequestError, get_measure_s
 from swagger_wrapper import get_auth_security, swagger_route
 
 
-ROOT = "/api/admin/knowledge-graph/measure"
-
-
 def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measure_service):
 
     def answer(action, *, status=200, download_name=None):
@@ -39,7 +36,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    @bp.route(f"{ROOT}/options", methods=["GET"])
+    @bp.route("/api/admin/knowledge-graph/measure/options", methods=["GET"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
@@ -47,7 +44,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
         """The available models, the defaults and the limits of a run."""
         return answer(lambda service, _user_id: service.options())
 
-    @bp.route(f"{ROOT}/runs", methods=["GET"])
+    @bp.route("/api/admin/knowledge-graph/measure/runs", methods=["GET"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
@@ -55,7 +52,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
         """Runs over workspaces this admin can read, newest first."""
         return answer(lambda service, user_id: {"runs": service.list_runs(user_id)})
 
-    @bp.route(f"{ROOT}/runs", methods=["POST"])
+    @bp.route("/api/admin/knowledge-graph/measure/runs", methods=["POST"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
@@ -64,7 +61,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
         data = request.get_json(silent=True)
         return answer(lambda service, user_id: service.start_run(data, user_id), status=202)
 
-    @bp.route(f"{ROOT}/runs/<run_id>", methods=["GET"])
+    @bp.route("/api/admin/knowledge-graph/measure/runs/<run_id>", methods=["GET"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
@@ -75,7 +72,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
             download_name="knowledge-graph-measure-report.json",
         )
 
-    @bp.route(f"{ROOT}/runs/<run_id>", methods=["DELETE"])
+    @bp.route("/api/admin/knowledge-graph/measure/runs/<run_id>", methods=["DELETE"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
@@ -88,7 +85,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
 
         return answer(delete)
 
-    @bp.route(f"{ROOT}/runs/<run_id>/cancel", methods=["POST"])
+    @bp.route("/api/admin/knowledge-graph/measure/runs/<run_id>/cancel", methods=["POST"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
@@ -101,7 +98,7 @@ def register_route_backend_knowledge_graph_measure(bp, service_factory=get_measu
 
         return answer(cancel, status=202)
 
-    @bp.route(f"{ROOT}/runs/<run_id>/extractions/<document_id>", methods=["GET"])
+    @bp.route("/api/admin/knowledge-graph/measure/runs/<run_id>/extractions/<document_id>", methods=["GET"])
     @swagger_route(security=get_auth_security())
     @login_required
     @admin_required
