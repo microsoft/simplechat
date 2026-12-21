@@ -432,15 +432,15 @@ _ANSWER_ADDING_ARGUMENTS = ('visuals', 'workflows', 'tabular_requirement', 'anno
 _ANSWER_TEXT_KINDS = frozenset({'text-v1', 'markdown-v1'})
 
 
-def as_written_run_input(step, final_step_id):
-    """The input holding the run whose text is this plan's whole answer, or None.
+def run_only_answer_input(step, final_step_id):
+    """The input holding the run an answer step is given and nothing else, or None.
 
-    The plan adds nothing of its own to a run's result when its answer step is given that result
-    and nothing else, writes one plain text or Markdown output, asks for no visual, saved workflow,
-    calculation or annotation beside it, and answers only from its sources. Such an answer is the
-    run's own final text, delivered as the workflow wrote it: written again by a model, it lost
-    details the workflow had stated (run 26, WF-04). Only typed plan facts are read, never the
-    step's instruction. The caller checks that the input is a waited run whose result was used.
+    The plan adds nothing beside a run's result when its answer step is given that result and
+    nothing else, writes one plain text or Markdown output, and asks for no visual, saved workflow,
+    calculation or annotation. Whether such an answer shows the result or works on it can't be
+    told from its shape, so the planner states it (``saved_run_result``; from 1.0.409). Only typed
+    plan facts are read, never the step's instruction. The caller checks that the input is a
+    waited run.
     """
     if (
         not isinstance(step, dict) or step.get('capability_id') != 'compose' or not _enabled(step)
@@ -454,12 +454,55 @@ def as_written_run_input(step, final_step_id):
     if output.get('kind') not in _ANSWER_TEXT_KINDS or output.get('profile'):
         return None
     arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
-    if arguments.get('knowledge_basis') != 'sources' or any(arguments.get(name) for name in _ANSWER_ADDING_ARGUMENTS):
+    if any(arguments.get(name) for name in _ANSWER_ADDING_ARGUMENTS):
         return None
     bindings = _named_and_bound(step)[1]
     if len(bindings) != 1 or bindings[0][1] != 'run' or bindings[0][2]:
         return None
     return next(iter(inputs))
+
+
+def as_written_run_input(step, final_step_id):
+    """The input whose run's text the plan states is the whole answer as it is, or None.
+
+    Such an answer is the run's own final text, delivered as the workflow wrote it: written again
+    by a model, it lost details the workflow had stated (run 26, WF-04). A step that states
+    nothing, as every plan saved before 1.0.409, is written by the answer step.
+    """
+    name = run_only_answer_input(step, final_step_id)
+    arguments = step.get('arguments') if name is not None else None
+    return name if isinstance(arguments, dict) and arguments.get('saved_run_result') == 'as_is' else None
+
+
+def run_result_choice_problem(steps, final_response, waits):
+    """Which compose step's ``saved_run_result`` choice a new plan has to correct: ``(step, rule)`` or None.
+
+    An answer step given only a waited run states the choice (``run_result_choice_missing``); its
+    values are the closed set the argument's schema checks. ``as_is`` on any other step would be a
+    promise the plan can't keep, so it is refused (``run_result_as_is_not_applicable``).
+    ``work_on`` there says what the step does anyway and is accepted.
+    """
+    final_step_id = final_response.get('step_id') if isinstance(final_response, dict) else None
+    for step in steps or ():
+        if not isinstance(step, dict) or step.get('capability_id') != 'compose' or not _enabled(step):
+            continue
+        choice = (step.get('arguments') or {}).get('saved_run_result')
+        applies = run_only_answer_input(step, final_step_id) is not None and any(
+            producer in (waits or {}) for producer, _output, _optional in _named_and_bound(step)[1]
+        )
+        if applies and choice is None:
+            return step, 'run_result_choice_missing'
+        if not applies and choice == 'as_is':
+            return step, 'run_result_as_is_not_applicable'
+    return None
+
+
+def with_standing_plan(workflow_planning):
+    """The planning context for a saved plan checked again, with no planner to ask for a choice."""
+    marker = workflow_planning.get('workflow_run_wait') if isinstance(workflow_planning, dict) else None
+    if not isinstance(marker, dict):
+        return workflow_planning
+    return {**workflow_planning, 'workflow_run_wait': {**marker, 'standing_plan': True}}
 
 
 def _single_run_step(steps):
@@ -650,6 +693,8 @@ __all__ = [
     'quick_run_eligibility',
     'quick_run_reason_text',
     'reads_run_step',
+    'run_only_answer_input',
+    'run_result_choice_problem',
     'stored_workflow_run_waits',
     'wait_configured',
     'waitable_projection',
@@ -657,6 +702,7 @@ __all__ = [
     'waited_run_consumers_valid',
     'waited_run_dependents',
     'with_headless_capability_ids',
+    'with_standing_plan',
     'workflow_run_hold_until',
     'workflow_run_wait_deadline',
     'workflow_run_wait_possible',

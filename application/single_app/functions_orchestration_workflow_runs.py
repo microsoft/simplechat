@@ -494,6 +494,9 @@ def drop_workflow_runs(plan, *, workflow_planning=None, drop_all=False):
                 step['inputs'] = {
                     name: value for name, value in step['inputs'].items() if not _bound_to(value, dropped_ids)
                 }
+            if dropped_ids and isinstance(step.get('arguments'), dict):
+                # What an answer does with a run's result means nothing without the run.
+                step['arguments'].pop('saved_run_result', None)
         kept.append(step)
     plan['steps'] = kept
     final = plan.get('final_response')

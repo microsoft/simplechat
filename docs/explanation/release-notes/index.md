@@ -632,7 +632,7 @@ This page includes the latest release notes inline. Older release sections are s
 #### Bug Fixes
 
 *   **More Saved Workflows Answer in Chat, in Their Own Words**
-    *   A chat plan that waits for a saved workflow and only shows its result now delivers the workflow's final text as written. Before, a model wrote it again and could drop details such as observation times.
+    *   A chat plan that waits for a saved workflow now states whether its answer shows the result or works on it. A shown result is the workflow's final text, unchanged. Before, a model wrote it again and could drop details such as observation times. A request to translate, shorten or otherwise change the result is still written by the answer step.
     *   A result that is posted to the chat later now holds the workflow's final text, instead of saying only that it finished with a saved analysis.
     *   "Run it now and give me a file" can wait for the workflow and make the file from its result. The file stays available only while the result does, and only in your own private chat. When the wait ends without the result, no file is made and the answer says so.
     *   A workflow proposed in chat is saved with a Microsoft 365 Run as user only when one of its tasks uses Microsoft 365. An unused one kept chat from ever waiting for the workflow.

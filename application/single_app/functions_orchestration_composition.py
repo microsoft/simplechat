@@ -1664,7 +1664,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
 
 
 def _as_written_result(step, context, *, service, producer, reader, text, guard_token, input_fingerprint):
-    """Retain a waited run's final text, unchanged, as the answer of a plan that adds nothing to it.
+    """Retain a waited run's final text, unchanged, as the answer of a plan that only shows it.
 
     No model writes or checks it: it holds no claim of this step's. The run's result was just
     authorized again and read by its digest, and the content check, lineage and masking of the

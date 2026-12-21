@@ -586,7 +586,8 @@ step may read its workflow_run step, as the only exception to the rule above: bi
 step's "run" output to a required input of a compose step, and select a compose step, never the
 workflow_run step, as final_response. Only compose steps may read it, directly or through another
 compose step. When the user also wants that result as a file, bind a render_file step to such a
-compose step's text; it is the only other step that may use it, and no step reads the file. Such a plan starts exactly one workflow and uses no web_search, url_fetch,
+compose step's text; it is the only other step that may use it, and no step reads the file. A final_response compose
+step whose only input is the run states arguments.saved_run_result. Such a plan starts exactly one workflow and uses no web_search, url_fetch,
 deep_research, agent_invoke, action_invoke, workflow_propose or workflow_handoff step. The server
 alone decides whether the plan waits, and for how long; if the run hasn't finished by then, the
 answer says its result will be posted to this chat later. Never say that the workflow finished and

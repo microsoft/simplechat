@@ -499,7 +499,7 @@ than a minute would be left, it doesn't wait. While it waits, the plan card
 names the workflow and how long the plan waits for it.
 
 - **The run finishes in time.** The answer uses its result, or is the
-  workflow's own text when the plan adds nothing to it. The run's chat
+  workflow's own text when the plan only shows it. The run's chat
   post-back is marked as used in the answer, so it never posts and sends no
   bell notification.
 - **The run fails or is cancelled.** The answer says so, and the steps that

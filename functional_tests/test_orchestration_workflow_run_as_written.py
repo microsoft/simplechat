@@ -10,8 +10,9 @@ delivers the run's final text as the workflow wrote it, with no model call.
 
 Run 26 (WF-04): the plan was ``workflow_run`` and ``compose``. The run's final note held each
 airport's observation time; the answer step had a model write the note again, and the times were
-gone. "Adds nothing" is decided from typed plan facts only: the answer step's inputs, outputs and
-arguments. The step's instruction is never read.
+gone. Which answers may be the run's text is decided from typed plan facts (the answer step's
+inputs, outputs and arguments), and whether this one is, from the planner's ``saved_run_result``
+choice. The step's instruction is never read.
 """
 
 import importlib
@@ -63,7 +64,8 @@ def _result(**changes):
 
 def _answer(**changes):
     step = compose_step("answer", inputs={"digest": {"binding": input_binding("run_digest", "run")}})
-    step["arguments"] = {"instruction": "Present the briefing.", "knowledge_basis": "sources"}
+    step["arguments"] = {"instruction": "Present the briefing.", "knowledge_basis": "sources",
+                         "saved_run_result": "as_is"}
     step.update(deepcopy(changes))
     return step
 
@@ -78,7 +80,7 @@ def test_the_run_alone_is_the_answer(wait):
     text = _answer(outputs=[{"name": "answer", "kind": "text-v1"}])
     assert wait.as_written_run_input(text, "answer") == "digest"
     # What the instruction says is a model's text and decides nothing.
-    other = _answer(arguments={"instruction": "Anything else.", "knowledge_basis": "sources"})
+    other = _answer(arguments={"instruction": "Anything else.", "saved_run_result": "as_is"})
     assert wait.as_written_run_input(other, "answer") == "digest"
 
 
@@ -91,19 +93,77 @@ ADDS = {
     "two outputs": {"outputs": [{"name": "answer", "kind": "markdown-v1"}, {"name": "rows", "kind": "records-v1"}]},
     "records": {"outputs": [{"name": "rows", "kind": "records-v1"}]},
     "a profile": {"outputs": [{"name": "answer", "kind": "markdown-v1", "profile": "deck"}]},
-    "general knowledge": {"arguments": {"instruction": "x", "knowledge_basis": "sources_and_general_knowledge"}},
-    "no stated basis": {"arguments": {"instruction": "x"}},
-    "a visual": {"arguments": {"instruction": "x", "knowledge_basis": "sources", "visuals": ["chart"]}},
-    "a saved workflow": {"arguments": {"instruction": "x", "knowledge_basis": "sources", "workflows": ["w"]}},
+    "a visual": {"arguments": {"instruction": "x", "saved_run_result": "as_is", "visuals": ["chart"]}},
+    "a saved workflow": {"arguments": {"instruction": "x", "saved_run_result": "as_is", "workflows": ["w"]}},
     "a calculation": {"arguments": {
-        "instruction": "x", "knowledge_basis": "sources", "tabular_requirement": {"mode": "overview"},
+        "instruction": "x", "saved_run_result": "as_is", "tabular_requirement": {"mode": "overview"},
     }},
 }
 
 
 @pytest.mark.parametrize("adds", sorted(ADDS))
 def test_a_plan_that_adds_something_is_written_by_its_answer_step(wait, adds):
-    assert wait.as_written_run_input(_answer(**ADDS[adds]), "answer") is None
+    step = _answer(**ADDS[adds])
+    assert wait.as_written_run_input(step, "answer") is None
+    # A new plan may not promise as_is there; work_on says what the step does anyway.
+    waits, final = {"run_digest": {}}, {"step_id": "answer"}
+    assert wait.run_result_choice_problem([step], final, waits) == (step, "run_result_as_is_not_applicable")
+    step["arguments"]["saved_run_result"] = "work_on"
+    assert wait.run_result_choice_problem([step], final, waits) is None
+
+
+def _choice(value, **arguments):
+    """The answer step with this ``saved_run_result``; None leaves it out."""
+    stated = {} if value is None else {"saved_run_result": value}
+    return _answer(arguments={"instruction": "Translate it.", "knowledge_basis": "sources", **stated, **arguments})
+
+
+def test_the_knowledge_basis_does_not_decide(wait):
+    """No model writes an as_is answer, so what it could have written from is not asked."""
+    assert wait.as_written_run_input(_choice("as_is", knowledge_basis="general_knowledge"), "answer") == "digest"
+
+
+@pytest.mark.parametrize("value, rule", [
+    (None, "run_result_choice_missing"), ("translate", "argument_schema_invalid"), ("", "argument_schema_invalid"),
+])
+def test_a_new_plan_without_a_valid_choice_is_returned_to_the_planner(world, wf, wr, monkeypatch, value, rule):  # noqa: F811
+    schema = importlib.import_module("functions_orchestration_schema")
+    planner = importlib.import_module("functions_orchestration_planner")
+    with pytest.raises(schema.PlanValidationError) as refused:
+        _execute(monkeypatch, wf, wr, answer=_choice(value))
+    assert (refused.value.code, refused.value.rule) == ("plan_arguments_invalid", rule)
+    assert planner.plan_refusal_correctable(refused.value.code, refused.value.rule)
+    if value is None:
+        assert "saved_run_result" in refused.value.feedback["correction"]
+
+
+def test_a_saved_plan_without_the_choice_is_written_by_its_answer_step(wait, modules, wf):  # noqa: F811
+    """A plan saved before the choice existed stands, also when it is checked again for a revision."""
+    schema = importlib.import_module("functions_orchestration_schema")
+    old = _choice(None)
+    assert wait.as_written_run_input(old, "answer") is None
+    planning = _ready(wf)
+    steps = [{**_run(_handle(planning, "Weekly digest")), "enabled": True}, old]
+    final = {"step_id": "answer", "output_name": "answer"}
+    waits = schema._new_plan_run_waits(steps, final, wait.with_standing_plan(planning))
+    assert set(waits) == {"run_digest"}
+    with pytest.raises(schema.PlanValidationError):
+        schema._new_plan_run_waits(steps, final, planning)
+
+
+def test_the_planner_sees_the_choice_only_when_it_could_wait(modules):  # noqa: F811
+    registry = importlib.import_module("functions_orchestration_registry")
+    compose = next(item for item in registry.build_planner_capability_projection(
+        [registry.get_capability("compose", contract_version=2)],
+    ) if item["id"] == "compose")
+
+    def shown(workflows):
+        given = registry.planner_capabilities_for_workflows([compose], {"catalog": {"workflows": workflows}})
+        return {"workflows", "saved_run_result"} & set(given[0]["inputs"]["properties"])
+
+    assert shown([]) == set()
+    assert shown([{"handle": "w"}]) == {"workflows"}
+    assert shown([{"handle": "w", "waitable": True}]) == {"workflows", "saved_run_result"}
 
 
 def test_only_the_answer_itself_is_delivered_as_written(wait):
@@ -163,6 +223,14 @@ def test_the_runs_note_is_the_answer_word_for_word(world, wf, wr, monkeypatch): 
     assert harness.model_calls == [], "no model writes the run's text again"
     assert reads and all(call[3]["expected_sha256"] == POINTER["result_sha256"] for call in reads)
     assert [item["run_id"] for item in message["metadata"]["workflow_result_contexts"]] == [POINTER["run_id"]]
+
+
+def test_a_result_to_work_on_is_written_by_the_answer_step(world, wf, wr, monkeypatch):  # noqa: F811
+    harness, _reads = _execute(monkeypatch, wf, wr, answer=_choice("work_on"))
+    content = _message(harness)["content"]
+    assert len(harness.model_calls) >= 1
+    assert "A shorter note without the times." in content and "Observed 18:53 UTC" not in content
+    assert "Its results were used in this answer." in content
 
 
 @pytest.mark.parametrize("result", [

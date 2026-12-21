@@ -39,29 +39,50 @@ from test run 26:
 | `functions_orchestration_workflows.py` | `_run_as_need` decides from the typed task and agent facts whether a run needs a Run as user. The preparer clears `run_as` when it is certain that none does. An agent whose actions are unknown keeps it. |
 | `functions_workflow_result_reader.py` | `final_output_text`: the run's final output as text, and whether it was cut. |
 | `functions_workflow_chat_delivery.py`, `functions_workflow_chat_delivery_worker.py` | A saved-analysis run's final text is posted as the workflow wrote it. |
-| `functions_orchestration_workflow_run_wait.py` | `as_written_run_input` decides whether the plan adds nothing. `waited_run_consumers_valid` admits a `render_file` step of the answer's text. `waited_run_file_sources` names the runs a file holds. |
+| `functions_orchestration_workflow_run_wait.py` | `run_only_answer_input` finds an answer given only a waited run, and `as_written_run_input` reads the planner's choice for it. `run_result_choice_problem` finds a missing or misplaced choice. `waited_run_consumers_valid` admits a `render_file` step of the answer's text. `waited_run_file_sources` names the runs a file holds. |
 | `functions_orchestration_workflow_results.py` | `waited_run_final_text` reads the text to deliver; `authorize_waited_run_file` authorizes a file. |
 | `functions_orchestration_composition.py` | Delivers the text as written, with no model call. |
 | `functions_orchestration_bootstrap.py` | Every render, read, download and publication of a file asks `authorize_waited_run_file`. |
 | `functions_orchestration_executor.py`, `functions_orchestration_failures.py`, `functions_orchestration_schema.py` | A file of an answer that never got the result is skipped with `workflow_run_file_not_made`, and the reply says so. |
 | `functions_orchestration_execution.py`, `functions_orchestration_rendering.py` | Files are removed with an answer whose result changed. |
 | `functions_orchestration_services.py` | A later turn gets no reference to a result of a plan that waited for a run. |
-| `functions_orchestration_workflow_runs.py` | The reply's note for an answer delivered as written. |
-| `functions_orchestration_planner.py` | Tells the planner that a file of the answer may use a waited run. |
+| `functions_orchestration_workflow_runs.py` | The reply's note for an answer delivered as written. A plan whose run step is dropped loses the choice with it. |
+| `functions_orchestration_registry.py`, `functions_orchestration_checkpoints.py`, `functions_orchestration_plan_editing.py`, `OrchestrationRunView.tsx` | The `saved_run_result` argument, the unchanged fingerprint of a step without it, revisions of saved plans, and its row in the run view. |
+| `functions_orchestration_planner.py` | Tells the planner that a file of the answer may use a waited run, and that the answer step states its choice. |
 
-### When the plan adds nothing
+### When the answer is the run's own text
 
-The answer is the run's own text when the step the final response selects:
+The answer step the final response selects can only show or work on the result when it:
 
 1. is a `compose` step whose only input is a required binding to the waited run's `run` output;
 2. declares one `text-v1` or `markdown-v1` output with no profile;
-3. has no `visuals`, `workflows`, `tabular_requirement` or `annotation_provenance_input`;
-4. has `knowledge_basis: sources`.
+3. has no `visuals`, `workflows`, `tabular_requirement` or `annotation_provenance_input`.
 
-The wait must also have ended with the result used, the run must have completed in full, and its final output
-must be text that was read whole. Otherwise the answer step writes as before. The step's instruction is a
-model's text and is never read, so a request to change the result ("run it and translate it") that a plan
-expresses only in the instruction also gets the text as written.
+"Run it and show me" and "run it and translate it" have this same shape, so the shape alone can't tell them
+apart. The planner states which it is in the step's `saved_run_result` argument:
+
+| Value | What the step does |
+| --- | --- |
+| `as_is` | Delivers the run's final text unchanged. No model reads the instruction. |
+| `work_on` | Writes the answer from the result by following its instruction, as before. |
+
+The argument is shown to the planner only when its catalog marks a workflow `waitable`. A new plan is checked
+where it is validated, and a refusal goes back to the planner through the usual correction round:
+
+| Refusal | When |
+| --- | --- |
+| `run_result_choice_missing` | A step that meets rules 1-3 states no choice. No default is assumed. |
+| `argument_schema_invalid` | The value is not one of the two. |
+| `run_result_as_is_not_applicable` | `as_is` on any other compose step. `work_on` there says what the step does anyway and is accepted. |
+
+A plan saved before 1.0.409 has no choice and is written by its answer step, also when it is checked again for a
+revision, where there is no planner to ask.
+
+`as_is` also needs the wait to have ended with the result used, a run that completed in full, and a final text
+output that was read whole. Otherwise the answer step writes as before.
+
+`knowledge_basis` is not part of the rule. It says what a model may write from, and no model writes an `as_is`
+answer. Requiring `sources` as well would have the step quietly rewrite a result the plan said to show.
 
 ### Access
 
@@ -78,7 +99,7 @@ stays a fault and can be tried again.
 - `test_workflow_chat_delivery_worker.py`: the post holds the final text; a long text is cut outside code
   blocks; a blocked text posts the blocked note; a run with no text output posts the old note.
 - `test_orchestration_workflow_run_reads_saved_analysis.py`: the final text of the scrubbed WF-06 and WF-10 runs.
-- `test_orchestration_workflow_run_as_written.py`: each condition above, and whole plans run to their reply.
+- `test_orchestration_workflow_run_as_written.py`: each rule and refusal above, `work_on`, an older saved plan, and whole plans run to their reply.
 - `test_orchestration_workflow_run_wait_render_file.py`: which plans wait, and the file's access, removal and
   skip, through whole plans.
 
@@ -92,7 +113,7 @@ of those runs, not the saved records themselves.
 | WF-05 | Saved with an unused Run as; never waited for | Saved without it; can be waited for |
 | WF-02 | A file request kept the plan from waiting | The plan waits, answers and makes the file |
 | Post after a wait that ran out | "finished with a saved analysis" | The run's final text |
-| WF-04 | A model rewrote the note and dropped the times | The note, word for word |
+| WF-04 | A model rewrote the note and dropped the times | The note, word for word, when the plan states `as_is` |
 
 A workflow already saved with an unused Run as keeps it, and is still not waited for. Clear **Run as** in the
 workflow editor.

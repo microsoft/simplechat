@@ -250,14 +250,18 @@ A timeout, a post and an end never fail the plan.
 
 ### An answer that is the run's own text
 
-From 1.0.409, when the plan adds nothing of its own to the result, the answer
-is the run's final text as the workflow wrote it, and no model writes it again
-(`as_written_run_input`). That holds when the answer step's only input is the
-waited run, it writes one plain text or Markdown output, it asks for no visual,
-saved workflow, calculation or annotation, and its `knowledge_basis` is
-`sources`. The run must have completed in full, with a final text output that
-was read whole. The note says "Ran `X`. This is its result as the workflow
-wrote it." Only these typed plan facts decide, never the step's instruction.
+From 1.0.409, an answer step whose only input is the waited run states what it
+does with the result in its `saved_run_result` argument. `as_is` delivers the
+run's final text as the workflow wrote it, and no model writes it again.
+`work_on` writes the answer from the result. The rule covers a step with one
+plain text or Markdown output that asks for no visual, saved workflow,
+calculation or annotation. A new plan that leaves the choice out, or states
+`as_is` on another step, goes back to the planner. A plan saved earlier has no
+choice and is written by its answer step.
+
+`as_is` needs a run that completed in full, with a final text output that was
+read whole; otherwise the step writes the answer. The note says "Ran `X`. This
+is its result as the workflow wrote it." The step's instruction never decides.
 
 ### Files of a waited result
 
