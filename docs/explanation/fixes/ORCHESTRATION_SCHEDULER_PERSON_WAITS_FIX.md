@@ -83,13 +83,18 @@ bound is reached it stands still. The moment is therefore:
 A test holds this to `execution_deadline` itself: passed at the moment, not one second before,
 and at every later time.
 
-**Written at every pause.** Before, the field was written only when it had a value. The claim the
-scheduler makes for a calculation or a quick run (`claim_waiting_continuation`) does not clear it.
-Now each pause writes the value it computes, None included, whenever the run holds one. An earlier
-pause's moment cannot outlive the pause that set it.
+**Written at every pause.** Before, the field was written only when it had a value. Now each pause
+writes the value it computes, None included, whenever the run holds one. An earlier pause's moment
+cannot outlive the pause that set it.
+
+**Cleared by every claim.** The moment belongs to the wait, and a claim ends the wait. The claim for
+a calculation or a quick run (`claim_waiting_continuation`) did not clear it; now it does, as
+`claim_run_continuation` already did. The signed-in request continues a session-only run through
+that claim. If its worker is lost, for example in a deployment, the scan selects the run as soon as
+its lease ends, as it did before this change, and not only at its deadline.
 
 **What stays the same.** The query is unchanged. A run the person stopped is still looked at
-whatever its moment. Any claim still clears the field. The scheduler does no less than before for
+whatever its moment. The scheduler does no less than before for
 the excluded runs: before their deadline it could only defer them.
 
 **A record for each deferral.** Every run the scheduler selects and cannot move now sends
@@ -110,12 +115,13 @@ It is short-lived, and the new record now shows how often it happens.
 | `application/single_app/action_credential_deadline.py` | `PERSON_WAIT_KINDS`, `person_waits`, `execution_timeout_at` |
 | `application/single_app/functions_orchestration_field_requests.py` | `scheduler_not_before` gives person waits and session-only runs their moment |
 | `application/single_app/functions_orchestration_execution.py` | The pause writes the moment it computes at every pause |
+| `application/single_app/functions_orchestration_recovery.py` | `claim_waiting_continuation` clears the moment |
 | `application/single_app/functions_orchestration_scheduler.py` | `_Tick.deferred` sends the deferral record; query comment |
 | `application/single_app/functions_appinsights.py` | The deferral record is a harness summary record |
 | `functional_tests/test_orchestration_scheduler_person_waits.py` | New |
 | `functional_tests/test_orchestration_harness_routes.py`, `test_orchestration_run14_findings.py` | Read the deferral through its helper |
 | `functional_tests/test_workflow_plan_replay_boundaries.py` | A deferred replay sends the deferral record and nothing else |
-| `functional_tests/cosmos_response_boundaries.json` | Module digests; `HarnessExecution._finalize` reviewed |
+| `functional_tests/cosmos_response_boundaries.json` | Module digests; `HarnessExecution._finalize` and `claim_waiting_continuation` reviewed |
 
 ## Measurements
 
@@ -192,6 +198,9 @@ these runs takes nothing from it.
   - a real pause on credentials through the production executor: its moment is written, a pass
     before it selects nothing and writes nothing, the scan takes it one second after;
   - a stop is looked at whatever the moment, and its close keeps no moment;
+  - a real calculation pause that needs the session, claimed by the signed-in request and then lost:
+    the scan selects the run when its lease ends and the scheduler continues it (without the clear,
+    it is not selected);
   - 4 and 40 older runs waiting on an agent question, on credentials, or needing the session, with
     the due run selected on the first pass;
   - the state before this change: the same runs fill three passes, each deferred, unwritten and

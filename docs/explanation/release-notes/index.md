@@ -639,10 +639,10 @@ This page includes the latest release notes inline. Older release sections are s
 
 *   **Runs Waiting on Their Person No Longer Hold the Scheduler**
     *   The orchestration scheduler reads the four oldest due runs every 30 seconds. A run waiting on an agent's own question or on an action's credentials was selected by every pass and left unwritten, so four of them kept every later due run out for up to about 25 hours. That included a calculation or quick workflow run whose page was closed, an expired form, an unsaved answer and a run at its deadline.
-    *   Each pause now records when the scheduler can next act for the run, from the run's typed waits: when its own forms end (as before), its deadline for anything only the person or their session can move, or at once. The moment is held to the deadline function by a test. A stopped run is still looked at at once.
+    *   Each pause now records when the scheduler can next act for the run, from the run's typed waits: when its own forms end (as before), its deadline for anything only the person or their session can move, or at once. The moment is held to the deadline function by a test. Every claim of the run clears it, so a run whose worker is lost is picked up when its lease ends. A stopped run is still looked at at once.
     *   Measured over the production scan: with 4, 40 and 4,000 older waiting runs, a due run was selected after 1.0, 22.6 and 25.0 hours before, and on the first pass after.
     *   Every run the scheduler selects and cannot continue now sends `[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.`, always on.
-    *   (Ref: `action_credential_deadline.py`, `functions_orchestration_field_requests.py`, `functions_orchestration_execution.py`, `functions_orchestration_scheduler.py`, `functions_appinsights.py`, `test_orchestration_scheduler_person_waits.py`, `ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md`)
+    *   (Ref: `action_credential_deadline.py`, `functions_orchestration_field_requests.py`, `functions_orchestration_execution.py`, `functions_orchestration_recovery.py`, `functions_orchestration_scheduler.py`, `functions_appinsights.py`, `test_orchestration_scheduler_person_waits.py`, `ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md`)
 
 ### **(v1.0.323)**
 

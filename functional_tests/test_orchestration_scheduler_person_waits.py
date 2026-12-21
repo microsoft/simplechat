@@ -272,6 +272,72 @@ def test_a_stopped_run_is_looked_at_whatever_its_moment(harness, monkeypatch):
     assert waiting["scheduler_not_before"] > now.isoformat()
 
 
+def _native_pause_that_needs_the_session(harness, monkeypatch, native):
+    """Pause the harness's run on a real calculation whose results need the person's session."""
+    harness.settings.update({
+        "enable_tabular_generation_plan": False,
+        "enable_tabular_completion_driven_checkpointing": False,
+        "tabular_generated_output_inline_max_rows": 1,
+    })
+    # The one fact doubled: the fixture's results name no external source.
+    monkeypatch.setattr(
+        harness.execution.HarnessExecution, "_continuation_requires_session", lambda self, *args: True,
+    )
+    harness.create(
+        [harness.helpers.native_step()],
+        seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
+        original_seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
+    )
+    list(harness.prepare().execute())
+    waiting = harness.read()
+    assert waiting["status"] == "waiting" and waiting["continuation_requires_session"] is True
+    assert waiting["scheduler_not_before"] == waiting["execution_deadline_at"]
+    return waiting
+
+
+def _signed_in_claim(harness):
+    """The claim the signed-in request makes, which goes through claim_waiting_continuation."""
+    owned = harness.continuation.claim_run_continuation(
+        "run-1", "owner", "conversation-1",
+        authorize=lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1"),
+        message_container=harness.messages,
+    )
+    assert owned is not None
+    record, lease = owned
+    assert record["continuation_submission"]["waiting_step_ids"] == ["compute"]
+    return record, lease
+
+
+def test_a_run_whose_signed_in_worker_is_lost_is_selected_when_its_lease_ends(harness, monkeypatch):
+    """The claim takes the run out of its wait, so the wait's moment must not outlive the claim."""
+    from test_orchestration_continuation import replace_record
+
+    with harness.native_io() as native:
+        waiting = _native_pause_that_needs_the_session(harness, monkeypatch, native)
+        assert _selected(harness, datetime.now(UTC)) == []
+        record, _lease = _signed_in_claim(harness)
+        assert record["status"] == "running"
+        lease_end = datetime.fromisoformat(record["execution_lease"]["expires_at"])
+        assert lease_end < datetime.fromisoformat(waiting["execution_deadline_at"])
+        # The worker is lost here: nothing writes the run again.
+        assert _selected(harness, lease_end - timedelta(seconds=1)) == []
+        assert _selected(harness, lease_end + timedelta(seconds=1)) == ["run-1"]
+
+        # The scheduler then claims it, rather than deferring it as it does a waiting one.
+        now = datetime.now(UTC)
+        replace_record(harness.runs, "run-1", "conversation-1", execution_lease={
+            **harness.read()["execution_lease"], "expires_at": (now - timedelta(seconds=1)).isoformat(),
+        })
+        result, _queries, logs = tick(harness, max_outputs=0)
+        assert result["errors"] == [], result["errors"]
+        assert result["counts"]["runs_executed"] == 1
+        assert not [message for message, _ in logs if message == DEFERRED]
+        # The calculation is still pending, so it paused again, with that pause's own moment.
+        paused = harness.read()
+        assert paused["status"] == "waiting"
+        assert paused["scheduler_not_before"] == paused["execution_deadline_at"]
+
+
 @pytest.mark.parametrize("blocking", [4, 40])
 @pytest.mark.parametrize("wait_kind", ["agent_question", "credentials", "session"])
 def test_older_runs_waiting_on_their_person_no_longer_hold_a_due_run(harness, monkeypatch, blocking, wait_kind):

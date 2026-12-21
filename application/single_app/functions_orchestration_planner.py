@@ -652,7 +652,9 @@ a "loop" and exactly two "tasks":
   each document and reviews it; the second runs once, after every review, and writes the report from
   them. Instructions must stand alone: a run sees no part of this conversation. runner is
   {"type":"agent","agent_ref":<agent handle>} only for a catalog agent whose "local" is true, or
-  {"type":"model"}; leave it out to use the default model.
+  {"type":"model"}; leave it out to use the default model. A hand-off task has no "task_actions":
+  workflow_planning.default_model, when present, describes workflow_propose tasks only, so a
+  hand-off task on the default model cannot search the web, read links or read Microsoft 365.
 - "outputs" is optional: one entry for each file the request asks the run to make. Declare each file
   as a file deliverable of the plan, list it in the workflow_handoff step's "delivers", and give it
   an output {"deliverable":<its id>,"output_format","profile"}, with "title", "sheet_name" or
