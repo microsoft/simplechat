@@ -72,8 +72,8 @@ ORIGIN = {
 }
 USER_INFO = {"roles": ["User"]}
 DRAFT_MODULES = (
-    "content_screening", "content_screening.contracts", "functions_workflow_handoff_builder",
-    "functions_workflow_drafts",
+    "content_screening", "content_screening.contracts", "functions_mixed_source_orchestration",
+    "functions_workflow_handoff_builder", "functions_workflow_drafts",
 )
 WRITE_METHODS = frozenset({
     "create_item", "replace_item", "upsert_item", "delete_item", "patch_item", "execute_item_batch",
@@ -173,8 +173,9 @@ class DraftHarness(SaveParityHarness):
             sys.modules["functions_analysis_access"] = _module(
                 "functions_analysis_access", build_analysis_access=lambda *args, **kwargs: {},
             )
-            _load("functions_workflow_bindings", APP_ROOT / "functions_workflow_bindings.py")
+            # The bindings read source kinds from the mixed source module, which imports the contracts.
             contracts = _load("content_screening.contracts", APP_ROOT / "content_screening" / "contracts.py")
+            _load("functions_workflow_bindings", APP_ROOT / "functions_workflow_bindings.py")
             builder = _load("functions_workflow_handoff_builder", APP_ROOT / "functions_workflow_handoff_builder.py")
             drafts = _load("functions_workflow_drafts", APP_ROOT / "functions_workflow_drafts.py")
         self.draft_modules = {
@@ -229,7 +230,12 @@ class DraftHarness(SaveParityHarness):
         stubs["functions_file_sync"].is_file_sync_enabled_for_public_workspace = (
             is_file_sync_enabled_for_public_workspace
         )
-        stubs["content_screening"] = _module("content_screening")
+        # A package, so its submodules import: the contracts are real, and document access is a
+        # stand-in whose functions refuse to be called.
+        stubs["content_screening"] = _module("content_screening", __path__=[])
+        stubs["content_screening.access"] = _module(
+            "content_screening.access", PROVENANCE_FIELD="screening_provenance",
+        )
         stubs["functions_search_service"] = _module(
             "functions_search_service", resolve_document_context=resolve_document_context,
         )
