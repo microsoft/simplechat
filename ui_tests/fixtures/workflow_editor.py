@@ -48,9 +48,12 @@ import ast
 import copy
 import json
 import logging
+import math
+import operator
 import re
 import sys
 import uuid
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -179,7 +182,8 @@ ALERT_SAVE_CODE = compile(
     str(APP_ROOT / "functions_workflow_alerts.py"), "exec",
 )
 ALERT_RULES = {
-    "json": json, "logging": logging, "re": re, "uuid": uuid,
+    "json": json, "logging": logging, "math": math, "operator": operator, "re": re, "uuid": uuid,
+    "Decimal": Decimal,
     "log_event": lambda *args, **kwargs: None,
     "WorkflowAlertValidationError": WorkflowAlertValidationError,
     "WorkflowPublicValidationError": WorkflowPublicValidationError,

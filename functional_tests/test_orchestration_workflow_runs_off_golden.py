@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.262
+Version: 1.0.412
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -160,6 +160,10 @@ Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was di
 line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
   and states that a step using an earlier output's maker reads it or what it was made from.
+
+Recaptured in 1.0.412 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):

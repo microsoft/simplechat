@@ -25,7 +25,7 @@ A workflow stores four alert fields, normalized by
 | `alert_mode` | `off`, `every_run`, `rules` |
 | `alert_priority` | `none`, `low`, `medium`, `high`, used by `every_run` |
 | `alert_rules` | Up to 20 rules |
-| `alert_evaluation.on_error` | `skip` or `alert`, for model-evaluated rules that can't be judged |
+| `alert_evaluation.on_error` | `skip` or `alert`, for model-evaluated and record value rules that can't be checked |
 
 Each rule has:
 - an optional name, up to 120 characters. An empty name is replaced by a
@@ -69,8 +69,14 @@ for anyone who can manage the workflow:
 - the rules: add, remove, reorder and enable, each with its condition fields,
   scope, severity and delivery. The scope picker keeps a task that was removed
   visible, as "Removed task (review)", so the problem can't hide;
-- **If a model evaluated condition cannot be judged**, shown when a rule uses a
-  model.
+- **If a condition cannot be checked**, shown when a rule uses a model or
+  compares a record value. Before 1.0.412 it was labelled "If a model evaluated
+  condition cannot be judged".
+
+From 1.0.412 a rule can use **A record value passes a threshold**: the record
+field, the comparison and the number (or true or false) to compare with. Its
+scope is always one task, the one that calculates the records. See
+[Workflow alert rules](WORKFLOW_ALERT_RULES.md#record-value-conditions).
 
 Viewers who can't manage the workflow see `WorkflowAlertSummary.tsx`, a
 read-only summary resolved the way the server's `resolve_workflow_alert_config`
@@ -118,11 +124,11 @@ They never echo text you entered:
 
 | Area | Messages |
 |---|---|
-| Settings | "Alert priority must be none, low, medium or high." · "Alert mode must be off, every_run or rules." · "Add at least one alert rule, or choose a different alert mode." · "Choose a pop-up priority for alerts on every run, or choose a different alert mode." · "Choose skip or alert for model-evaluated conditions that cannot be judged." · "Alert rules must be a list." · "A workflow can have up to 20 alert rules." |
+| Settings | "Alert priority must be none, low, medium or high." · "Alert mode must be off, every_run or rules." · "Add at least one alert rule, or choose a different alert mode." · "Choose a pop-up priority for alerts on every run, or choose a different alert mode." · "Choose skip or alert for conditions that cannot be checked." · "Alert rules must be a list." · "A workflow can have up to 20 alert rules." |
 | Rule | "Alert rule {n} is invalid." · "… name must be 120 characters or fewer." · "… delivery must be default, notify_only or popup." · "… severity must be info, low, medium, high or critical." |
 | Pop-up options (0.261.235) | "… sound must be off, once or repeat." · "… size must be small, medium or large." · "… audience must be owner or group." · "… can alert the whole group only in a group workflow." · "… must pop up to require acknowledgment, play a sound or change its size." · "… can repeat its sound only when it requires acknowledgment." |
-| Scope | "Alert rule {n} must look at the final output, any task output, or a specific task." · "… needs a task to watch." · "… watches a task that is no longer in this workflow." |
-| Condition | "… has an unsupported condition type." · "… run statuses must be a list." · "… has an unsupported run status." · "… needs at least one run status." · the same three for task statuses · "… text match must be contains_any, contains_all, not_contains or regex." · "… needs a regex pattern." · "… regex pattern must be 200 characters or fewer." · "… regex pattern uses nested quantifiers, which are not allowed." · "… regex pattern is not a valid regular expression." · "… match values must be a list of text." · "… match values must each be 400 characters or fewer." · "… needs at least one match value." · "… can match up to 25 values." · "… File Sync result must be changes_found, no_changes or sync_failed." · "… needs a condition for the model to judge." · "… model condition must be 2000 characters or fewer." · "… signal name must be 120 characters or fewer." |
+| Scope | "Alert rule {n} must look at the final output, any task output, or a specific task." · "… needs a task to watch." · "… watches a task that is no longer in this workflow." · "… must look at the task that calculates the records." |
+| Condition | "… has an unsupported condition type." · "… run statuses must be a list." · "… has an unsupported run status." · "… needs at least one run status." · the same three for task statuses · "… text match must be contains_any, contains_all, not_contains or regex." · "… needs a regex pattern." · "… regex pattern must be 200 characters or fewer." · "… regex pattern uses nested quantifiers, which are not allowed." · "… regex pattern is not a valid regular expression." · "… match values must be a list of text." · "… match values must each be 400 characters or fewer." · "… needs at least one match value." · "… can match up to 25 values." · "… File Sync result must be changes_found, no_changes or sync_failed." · "… needs a condition for the model to judge." · "… model condition must be 2000 characters or fewer." · "… signal name must be 120 characters or fewer." · "… needs the name of the record field to compare." · "… record field must be 256 characters or fewer." · "… record comparison must be gt, gte, lt, lte, eq or ne." · "… can only compare true or false with equal to or not equal to." · "… needs a number, true or false to compare with." |
 
 The classic editor shows the same messages, because it displays the server's
 `error`.

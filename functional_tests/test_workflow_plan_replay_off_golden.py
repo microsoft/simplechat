@@ -1,7 +1,7 @@
 # test_workflow_plan_replay_off_golden.py
 """
 Functional test for the plan replay setting-off golden.
-Version: 0.261.520
+Version: 1.0.412
 Implemented in: 0.261.308
 Configuration compatibility assertions added in: 0.261.343
 
@@ -360,6 +360,11 @@ def _historical_projection(section, value):
                 document = call["execution_workflow"]
                 snapshots = document.pop("_task_document_selection_snapshots", {})
                 require(snapshots == {}, f"Only empty historical snapshot metadata may be projected: {snapshots}")
+            # What alert rules read, for this run only and never saved (from 1.0.307): each task's
+            # output, error and retained record references. A sequence without a chat calculation
+            # has no references.
+            for item in (case["result"].get("ok") or {}).pop("alert_task_outputs", []):
+                require(item["record_sets"] == [], f"Only a run without calculated records may be projected: {item}")
     return projected
 
 

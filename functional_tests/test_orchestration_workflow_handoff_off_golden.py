@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.262
+Version: 1.0.412
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -258,6 +258,10 @@ Recaptured in 1.0.313 (run 26: a "run it now" answer reflects the run). The capt
 line by line against the fixture, and every difference is the deliberate planner prompt change: the
 workflow run instructions say every compose step is given started_workflows, and that a plan
 starting a saved workflow never also does that workflow's own work.
+
+Recaptured in 1.0.412 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner or route
 change, regenerate it from the upstream commit itself (without this feature):

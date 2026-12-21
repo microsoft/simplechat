@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.412)**
+
+#### New Features
+
+*   **Workflow Alerts on a Calculated Number**
+    *   A workflow alert rule can compare one field of the records a task calculates from its spreadsheets with a number, or with true or false: **A record value passes a threshold**. The server reads the calculated records and compares them exactly. No model is asked, and the task's written reply is never what decides.
+    *   A shelter check asking for an alert over 90% full had to ask a model to judge the report's text. It can now compare `occupancy_percentage` with 90 on the task that calculates it. Chat proposals and the workflow assistant can write these rules, and the approval card shows each one in words.
+    *   A rule whose task calculated no complete records with that field is listed on the run's activity page as not checked, with the reason, never as "not matched". **If a condition cannot be checked** (before: "If a model evaluated condition cannot be judged") decides whether that alerts. Saved workflows and their rules are unchanged.
+    *   (Ref: `functions_workflow_alerts.py`, `functions_workflow_alert_records.py`, `functions_workflow_alert_safety.py`, `functions_workflow_chat_execution.py`, `functions_workflow_runner.py`, `functions_workflow_alert_authoring.py`, `functions_workflow_assist_operations.py`, `WorkflowAlertEditor.tsx`, `workspace_workflows.js`, `test_workflow_alert_record_value.py`, `WORKFLOW_ALERT_RULES.md`)
+
 ### **(v1.0.319)**
 
 #### Bug Fixes

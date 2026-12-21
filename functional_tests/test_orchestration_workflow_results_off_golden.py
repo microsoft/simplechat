@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.262
+Version: 1.0.412
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -166,6 +166,10 @@ line by line against the fixture, and every difference is one of these deliberat
 - planner prompt: the workflow run instructions say every compose step is given started_workflows,
   and that a plan starting a saved workflow never also does that workflow's own work;
 - plans: a workflow_run step is ordered before the compose step.
+
+Recaptured in 1.0.412 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):
