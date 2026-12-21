@@ -1,11 +1,11 @@
 # test_orchestration_catalog_auto_execution.py
 """Exercise catalog-selected agent/action execution and Auto routing.
 
-Version: 1.0.XXX
+Version: 1.0.406
 Implemented in: 0.261.126
 Single orchestration contract updated in: 0.261.139
 Agent and action engines run without an invocation capture in: 0.261.270
-Agent operate steps are told their planned items, and remote ones say they were not checked, in: 1.0.XXX
+Agent operate steps are told their planned items, and remote ones say they were not checked, in: 1.0.406
 
 Uses production adapters, model routing, and dependency-plan validation with offline
 provider responses and explicitly authorized candidate inventories.
@@ -242,7 +242,7 @@ def _agent_step_run(modules, agent, step, *, stated=False):
 
 
 def test_a_remote_agents_operate_step_says_its_effects_were_not_checked(modules):
-    """Tracker #4: a remote agent's sends happen on its own service; the step says so (from 1.0.XXX)."""
+    """Tracker #4: a remote agent's sends happen on its own service; the step says so (from 1.0.406)."""
     fields = importlib.import_module("functions_orchestration_person_fields")
     agent = {
         "id": "agent2", "name": "RemoteAgent", "agent_type": "aifoundry", "catalog_key": "global:global:agent2",

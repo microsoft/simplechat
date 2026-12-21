@@ -616,7 +616,7 @@ limits:
   delivery, only an address the user wrote is used: in the request, an earlier message, an answer, the
   plan editor, or a workflow task's saved instructions. Anyone else the plan would copy or invite is
   left out, and the reply says so. The form says that submitting it lets the item go out without a
-  card. Since **1.0.XXX**, an invite that goes to other people this way has its start and end
+  card. Since **1.0.406**, an invite that goes to other people this way has its start and end
   confirmed in the form, filled in with the time the plan read, and an invite to a group's members
   lists the members for the user to choose from. A group of more than 40 members can't be listed, so
   such an invite isn't made without a card. There is no setting to turn on.
@@ -635,11 +635,11 @@ limits:
   - An action that doesn't state which of its functions only read counts as able to change things, so
     its steps can ask only before their first call. For an MCP server, set `readOnlyHint` on the
     tools that only read. For OpenAPI, `GET` and `HEAD` operations count as reads.
-  - Since **1.0.XXX**, a local agent that works as a step is checked the same way as an action step:
+  - Since **1.0.406**, a local agent that works as a step is checked the same way as an action step:
     the plan states the emails and invites it makes, and any other one is asked for. With automatic
     or delayed delivery, an email that was made doesn't cover a second one to the same person.
   - Remote agents, such as Foundry agents, send outside SimpleChat, so nothing here can check what
-    they send. Since **1.0.XXX**, the reply says so after each such step that could change things.
+    they send. Since **1.0.406**, the reply says so after each such step that could change things.
     Give a remote agent only connections you would let it use unchecked.
   - Actions used directly in chat, outside orchestration, aren't checked against what the user gave.
     Use manual delivery where users chat with Microsoft 365 actions directly.

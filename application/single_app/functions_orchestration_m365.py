@@ -14,12 +14,12 @@ SharePoint and OneDrive file functions also need the model's token budget, and d
 analysis needs a model. Chat supplies both through the selected agent. An action step has no
 agent, so ``file_step_filter`` binds the step's own model around each of its function calls.
 
-Version: 1.0.XXX
+Version: 1.0.406
 Implemented in: 0.261.238
 Agent steps get their own Microsoft 365 scope in: 0.261.270
 File action steps get their model's token budget and analysis model in: 0.261.300
 Explicit operation intent preserves configured write policies in: 0.261.321
-An agent step's send functions and delivery modes are read for its person fields in: 1.0.XXX
+An agent step's send functions and delivery modes are read for its person fields in: 1.0.406
 """
 
 import hashlib
@@ -295,7 +295,7 @@ def agent_operation_capabilities(agent, user_id):
 
     The same resolution an operate step of the agent runs under (``step_selected_m365_manifests``).
     None where it cannot be read: the step then holds each email and invite it makes as one that
-    goes out without a card (from 1.0.XXX).
+    goes out without a card (from 1.0.406).
     """
     from functions_m365_operations import orchestration_m365_capabilities
     from functions_m365_runtime import step_selected_m365_manifests

@@ -2205,7 +2205,7 @@ class HarnessExecution:
             left_out = left_out_note(self.record["plan"], current.get("execution_steps"))
             if left_out:
                 content.append(left_out)
-            # And each remote agent step, whose effects nothing here could see (from 1.0.XXX).
+            # And each remote agent step, whose effects nothing here could see (from 1.0.406).
             unchecked = unchecked_note(current.get("execution_steps"))
             if unchecked:
                 content.append(unchecked)

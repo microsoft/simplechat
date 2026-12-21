@@ -1,7 +1,7 @@
 # functions_orchestration_person_fields.py
 """The fields of an outward item that only a person gives: who it goes to, and when it is.
 
-Version: 1.0.XXX
+Version: 1.0.406
 Implemented in: 1.0.268
 
 An email needs a recipient and an invite needs a start and an end. Before 1.0.268 a plan that had
@@ -22,11 +22,11 @@ application, so the action catalog, the plan rules, the form and the write gate 
   plan states for it.
 - ``PersonFieldGate`` holds each call to what was stated for its own item, before anything is sent.
   It is the one gate for every step that sends: an action step and a local agent step alike
-  (from 1.0.XXX; before, an agent step had a gate of its own that knew no items, so a second
+  (from 1.0.406; before, an agent step had a gate of its own that knew no items, so a second
   email with a new subject could go to an address given once).
 - Where an item goes out without a card, its start and end are confirmed by the person when it
   invites anybody else, and a group's members are chosen from the group in a form: nothing the
-  plan read from the request, or the app looked up, is a time or an attendee by itself (1.0.XXX).
+  plan read from the request, or the app looked up, is a time or an attendee by itself (1.0.406).
 
 The gate also says what a call lacks that only the person can give (``open_points``). The step
 then asks for it at that call (functions_orchestration_call_requests). Where the directory found
@@ -151,7 +151,7 @@ NOT_TOLD_APART = 'item_not_told_apart'
 NOT_TIED = 'call_not_matched_to_item'
 ALREADY_MADE = 'item_already_made'
 NOT_HELD = 'item_not_held_for_approval'
-# A group invite that goes out without a card, whose members could not be listed (from 1.0.XXX).
+# A group invite that goes out without a card, whose members could not be listed (from 1.0.406).
 GROUP_UNREADABLE = 'group_members_unreadable'
 GROUP_TOO_LARGE = 'group_too_large'
 NOT_MADE_REASONS = {
@@ -195,7 +195,7 @@ _FIELD_WORDS = {
 }
 
 # On a remote agent's operate step: what it sent or changed happened on its own service, where
-# nothing here sees it, so none of it was checked against what the person gave (from 1.0.XXX).
+# nothing here sees it, so none of it was checked against what the person gave (from 1.0.406).
 REMOTE_UNCHECKED = 'effects_not_checked'
 REMOTE_UNCHECKED_NOTE = (
     'Recorded by the server: this agent runs on its own service, so what it sent or changed was not '
@@ -246,7 +246,7 @@ asked for when the agent makes it, or not made.
 
 """
 
-# What the planner is told an agent may send, where the agent loads actions (from 1.0.XXX).
+# What the planner is told an agent may send, where the agent loads actions (from 1.0.406).
 AGENT_SENDS = ('send_mail', 'create_calendar_invite')
 
 GATE_INSTRUCTIONS = (
@@ -602,7 +602,7 @@ def normalize_person_fields(value):
             # Set again by every settlement, so a planner's own word for it never stands.
             clean[REVIEWED_ONLY] = True
         if clean['origin'] == ORIGIN_ASK and definition['type'] == FIELD_MOMENT and form_moment(entry.get('proposed')):
-            # The time an invite's form is filled in with (from 1.0.XXX). Settlement writes every
+            # The time an invite's form is filled in with (from 1.0.406). Settlement writes every
             # ask entry anew, so a planner's own proposal never stands either.
             clean['proposed'] = form_moment(entry['proposed'])
         if clean['origin'] == ORIGIN_LEFT_OUT and (
@@ -618,7 +618,7 @@ def step_functions(step, actions):
 
     Also whether the step's action offers a directory function, under ``SOURCE_DIRECTORY``. An
     action step is found in ``actions`` by its action_ref, and a local agent's step by an entry
-    ``agent_send_entry`` made for its agent (from 1.0.XXX). Where an agent's actions offer one
+    ``agent_send_entry`` made for its agent (from 1.0.406). Where an agent's actions offer one
     function in several modes, the one that does not hold it on a card is the one it has.
     """
     arguments = step.get('arguments') or {}
@@ -959,7 +959,7 @@ def _confirmed_times(entries, mode, answers, identity):
     """An invite's entries, with its start and end confirmed by the person where that is needed.
 
     Where an invite goes out without a card to anybody else, a start or end that the plan read
-    from the request is a reading, not a value the person gave (from 1.0.XXX). It is asked for,
+    from the request is a reading, not a value the person gave (from 1.0.406). It is asked for,
     filled in with what the plan read, unless the person already answered for this very item.
     """
     if mode == REVIEWED_MODE or not entries or entries[0]['function'] != 'create_calendar_invite':
@@ -1147,7 +1147,7 @@ def _point_item(point):
 
 def _point_property(point, definition, alone):
     if definition['type'] in (FIELD_PEOPLE, FIELD_LIST):
-        # Nobody is a valid answer for a field an email or invite can go without (from 1.0.XXX).
+        # Nobody is a valid answer for a field an email or invite can go without (from 1.0.406).
         return {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1 if alone and definition['needed'] else 0}
     proposed = form_moment(point.get('proposed')) if definition['type'] == FIELD_MOMENT else None
     return {
@@ -1213,7 +1213,7 @@ def form_values(points, content):
 
     ``problem`` is the server's own sentence for the person when a value is not one its field can
     hold. A point left empty has no value, except a list of people the item can go without: left
-    empty, it is nobody (from 1.0.XXX).
+    empty, it is nobody (from 1.0.406).
     """
     values, items, nobody = {}, {}, {}
     for point in points:
@@ -1331,7 +1331,7 @@ def left_out_note(plan, execution_steps):
         f'- {text}' for step in (plan or {}).get('steps') or () if step.get('step_id') in ran
         for text in left_out_texts(step, ran[step['step_id']])
     ] + [
-        # Whom an agent's email went without, which only its step knew (1.0.269 to 1.0.XXX). Kept
+        # Whom an agent's email went without, which only its step knew (1.0.269 to 1.0.406). Kept
         # for the records of runs made before agent steps had planned items.
         f'- {text}' for step in execution_steps or () if isinstance(step, dict)
         for text in left_out_texts({'person_fields': step.get('person_fields_left_out')})
@@ -1614,7 +1614,7 @@ class PersonFieldGate(DirectoryRecord):
     def _group_point(self, function, number, wanted, group_id, keep=(), written=()):
         """The point that lists a group's members, where an invite would add all of them unseen.
 
-        None where none is needed (from 1.0.XXX). Where the members cannot be listed, the item
+        None where none is needed (from 1.0.406). Where the members cannot be listed, the item
         is given its closed reason instead, and is not made. ``written`` are other addresses the
         call named, offered beside the members.
         """
@@ -1653,7 +1653,7 @@ class PersonFieldGate(DirectoryRecord):
     def call_parameters(self, function, parameters):
         """The call to make, where the person chose who of a group it invites; else the call as written.
 
-        The group's own flag is then off, so the action adds nobody else (from 1.0.XXX).
+        The group's own flag is then off, so the action adds nobody else (from 1.0.406).
         """
         if function != 'create_calendar_invite' or not self.group_chosen or _flag(
             parameters.get('include_group_members'),
@@ -1760,7 +1760,7 @@ class PersonFieldGate(DirectoryRecord):
         Every person it names is chosen by the person: from those the directory found and the
         addresses the call wrote, and, for an invite of a group that goes out without a card, from
         the group's members. A time the call wrote is filled in for the person to confirm. Nothing
-        the call wrote stands by itself (from 1.0.XXX; before, only the needed fields were asked
+        the call wrote stands by itself (from 1.0.406; before, only the needed fields were asked
         for, and the others had to be left out).
         """
         points = []
@@ -1881,7 +1881,7 @@ class PersonFieldGate(DirectoryRecord):
         # The plan foresaw none. A call that does not carry what was given for another is a new one.
         same = None
         # An unforeseen item that was made, where nobody sees a second one, covers no other call: a
-        # further email or invite is an item of its own, asked for by itself (from 1.0.XXX).
+        # further email or invite is an item of its own, asked for by itself (from 1.0.406).
         for item in (self._view(item) for item in self.added if item['function'] == function and not self._closed(item)):
             if item['reason']:
                 asked = self.asked_for.get((function, item['item'])) or {}

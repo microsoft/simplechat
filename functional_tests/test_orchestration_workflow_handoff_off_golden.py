@@ -30,7 +30,7 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
-Recaptured in 1.0.XXX (one check for every route that sends email or invites). The capture was
+Recaptured in 1.0.406 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
 prompt tells an agent step that may send to state person_fields, and the person-field instructions
 are shown wherever an agent step is offered.

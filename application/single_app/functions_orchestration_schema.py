@@ -5243,7 +5243,7 @@ def step_value_feedback(raw):
 def _person_fields(raw, capability_id):
     """A step's readable ``person_fields``, for the kinds of step that state them.
 
-    An action step, and from 1.0.XXX an agent step: both may send email or create invites.
+    An action step, and from 1.0.406 an agent step: both may send email or create invites.
     """
     entries = normalize_person_fields(raw.get('person_fields')) if capability_id in (
         'action_invoke', 'agent_invoke',

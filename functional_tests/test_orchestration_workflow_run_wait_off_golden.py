@@ -27,7 +27,7 @@ and a real ``True`` without Use Workflow Results In Chat, which the wait require
 
 The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
 
-Recaptured in 1.0.XXX (one check for every route that sends email or invites). The capture was
+Recaptured in 1.0.406 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
 prompt tells an agent step that may send to state person_fields, and the person-field instructions
 are shown wherever an agent step is offered.

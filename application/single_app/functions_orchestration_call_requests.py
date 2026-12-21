@@ -114,7 +114,7 @@ class StepCalls:
     """One running step: what it lacks at a call, what was answered, and what it did not make.
 
     ``gate`` holds its emails and invites to what its plan states (``PersonFieldGate``), for an
-    action step and a local agent step alike (from 1.0.XXX). ``requests`` is the run's
+    action step and a local agent step alike (from 1.0.406). ``requests`` is the run's
     ``FieldRequests``, which writes the form and keeps its outcome.
     """
 
@@ -255,7 +255,7 @@ class StepCalls:
     def note_answer(self, content):
         """Keep what the person answered to an agent's own question, with the step's state.
 
-        It is no value for an email or invite: those are given for their own item (from 1.0.XXX).
+        It is no value for an email or invite: those are given for their own item (from 1.0.406).
         """
         self._keep_answers(answer_texts([{'value': value} for value in (content or {}).values()]))
 
@@ -353,7 +353,7 @@ class StepCalls:
         """``(parameters, refusal)`` for one email or invite, before it is claimed or leaves.
 
         ``parameters`` are the call to make: the call as written, or, where the person chose who of
-        a group an invite goes to, with those people and without the group (from 1.0.XXX).
+        a group an invite goes to, with those people and without the group (from 1.0.406).
         """
         facts = self.gate.call = self._call()
         self._came_again(function, facts)

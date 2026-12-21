@@ -66,7 +66,7 @@ the step's own call made the card. See
 From **1.0.268**, a step that sends mail or creates an invite also states where each recipient,
 attendee and time comes from (`person_fields`). What nobody gave is asked for in one form before the
 step runs, and the write is held to the stated values. See
-[a form before a step](ORCHESTRATION_STEP_FIELD_FORM.md). From **1.0.XXX** a local agent's step is
+[a form before a step](ORCHESTRATION_STEP_FIELD_FORM.md). From **1.0.406** a local agent's step is
 held the same way, and a remote agent's step says that what it sent or changed was not checked. See
 [one check for every route](ORCHESTRATION_STEP_FIELD_FORM.md#one-check-for-every-route).
 
@@ -120,7 +120,7 @@ Limits:
 - **The definition is trusted.** A service that changes something on a `GET`, or an MCP tool marked
   read-only that isn't, is taken as having only read.
 - **An action that doesn't list its reads counts as able to write**, whatever the call did.
-- **Remote agents count as able to write.** Their tool calls can't be seen. From **1.0.XXX** the
+- **Remote agents count as able to write.** Their tool calls can't be seen. From **1.0.406** the
   reply says that what such a step sent or changed was not checked.
 
 ## Dependencies

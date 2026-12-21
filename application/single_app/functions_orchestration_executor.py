@@ -1004,7 +1004,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # states each. Server-only: public_step_record does not name it.
         record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
     if result.get(REMOTE_UNCHECKED) is True:
-        # A remote agent's step: what it sent or changed was not checked (from 1.0.XXX). The reply
+        # A remote agent's step: what it sent or changed was not checked (from 1.0.406). The reply
         # says so. Server-only, as above.
         record[REMOTE_UNCHECKED] = True
     if result.get('model_binding'):

@@ -14,7 +14,7 @@ person gave. Three routes did not hold to that:
   invite to a group's members added every member inside the plugin, where nothing saw them.
 - **Remote agents.** A Foundry agent's emails and invites are made on its own service. Nothing said so.
 
-**Version:** fixed in 1.0.XXX.
+**Version:** fixed in 1.0.406.
 
 ## Root cause
 

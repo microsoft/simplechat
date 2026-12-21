@@ -2415,7 +2415,7 @@ def plan_request(
     person_fields = {
         'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
         'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
-        # An agent's steps are held to the same fields as an action's (from 1.0.XXX).
+        # An agent's steps are held to the same fields as an action's (from 1.0.406).
         'actions': [*(context.get('actions') or ()), *agent_send_entries(context.get('agents'))],
         'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }

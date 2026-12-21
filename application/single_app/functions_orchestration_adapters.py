@@ -2520,7 +2520,7 @@ def _person_field_gate(step, context, emit, catalog=None):
     """``(gate, result)``: what this step may send or create, or the result to end it with now.
 
     For a step whose plan states its person fields (from 1.0.268), an action step's or, from
-    1.0.XXX, a local agent step's. ``catalog`` is the agent's own entry (``agent_send_entry``);
+    1.0.406, a local agent step's. ``catalog`` is the agent's own entry (``agent_send_entry``);
     an agent step whose plan was made before agent steps stated them has a gate with no items, so
     each email or invite it makes is asked for. The result is the wait on the form, or the step's
     finished result when none of its emails or invites is to be made.
@@ -2563,7 +2563,7 @@ def _person_field_gate(step, context, emit, catalog=None):
 def _agent_send_catalog(agent, context, user_id):
     """The entry ``step_functions`` reads for a local agent's operate step, as its actions now are.
 
-    An agent that loads no action sends nothing, and has none (from 1.0.XXX).
+    An agent that loads no action sends nothing, and has none (from 1.0.406).
     """
     from functions_orchestration_m365 import agent_loads_actions, agent_operation_capabilities
 
@@ -2972,7 +2972,7 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
     from functions_operation_journal_context import step_calls_scope
 
     # A local agent's emails and invites are held to what its plan step states, as an action
-    # step's are (from 1.0.XXX). A remote agent's calls are not made here: nothing of this can see
+    # step's are (from 1.0.406). A remote agent's calls are not made here: nothing of this can see
     # or hold them, so its step says that what it did was not checked.
     local = agent_cfg.get('agent_type', 'local') == 'local'
     intent = arguments.get('execution_intent', 'gather')
@@ -3115,7 +3115,7 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
         operation_receipts=operation_receipts,
     ), calls)
     if not local and intent == 'operate':
-        # What a remote agent sent or changed happened on its own service, unseen here (from 1.0.XXX).
+        # What a remote agent sent or changed happened on its own service, unseen here (from 1.0.406).
         result_record[REMOTE_UNCHECKED] = True
     return result_record
 

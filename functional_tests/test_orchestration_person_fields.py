@@ -2,7 +2,7 @@
 # test_orchestration_person_fields.py
 """
 Functional test for the fields of an email or invite that only a person gives, as a plan states them.
-Version: 1.0.XXX
+Version: 1.0.406
 Implemented in: 1.0.268
 
 This test ensures, through the real planner loop on the scrubbed turns of TRE-15 and OIG-10 in
@@ -10,7 +10,7 @@ run 25 (run25_person_fields.json), that the planner is told which fields a perso
 plan which names an email or an invite and does not say where its fields come from is returned
 with every one of them; that a plan which states ``ask`` is accepted; that no answer of the
 planner ends the turn, whatever it states; and that the values, forms and notes built from the
-statement are exact. Also, from 1.0.XXX, that an invite to others which goes out by itself has
+statement are exact. Also, from 1.0.406, that an invite to others which goes out by itself has
 its times confirmed in the form, filled in with what the plan read; and that a local agent's
 operate step states the emails and invites it makes, held as ones nobody sees first. The model is
 the only stub.
@@ -587,7 +587,7 @@ def test_steps_that_ask_run_after_the_others_and_keep_their_place():
     assert none_wait == list(enumerate(steps))
 
 
-# --- an invite's times, where nobody sees it first (from 1.0.XXX) -------------------------------
+# --- an invite's times, where nobody sees it first (from 1.0.406) -------------------------------
 
 START, END = "2026-12-18T10:00", "2026-12-18T10:30"
 WORDS = fields.PersonWords([f"Book a review with {BOB} on 2026-12-18 from 10:00 to 10:30."])
@@ -670,7 +670,7 @@ def test_only_a_time_the_form_shows_as_it_is_is_filled_in(value, proposed):
     assert fields.form_moment(value) == proposed
 
 
-# --- an agent's step states what it sends (from 1.0.XXX) ----------------------------------------
+# --- an agent's step states what it sends (from 1.0.406) ----------------------------------------
 
 def agent_step(entries=None, intent="operate"):
     step = {
