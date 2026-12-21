@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for workflow tasks that read spreadsheet shared references.
-Version: 1.0.389
-Implemented in: 1.0.389
+Version: 1.0.318
+Implemented in: 1.0.318
 
 This test ensures that a workflow task with a spreadsheet (CSV or Excel) shared reference reads
 the complete file the way chat does, instead of answering from the index's schema summary (its

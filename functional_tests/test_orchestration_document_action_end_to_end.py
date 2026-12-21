@@ -30,7 +30,6 @@ from azure.cosmos._cosmos_responses import CosmosDict
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
-from functions_native_audit import render_native_audit
 from test_orchestration_harness_routes import modules, real_http_harness
 from test_orchestration_planner_contract_recovery import ACTION, action_proposal
 from test_orchestration_source_kind_planning import LEFT, source_runtime

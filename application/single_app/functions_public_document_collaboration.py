@@ -168,7 +168,7 @@ def _operation_receipt(public_workspace_id, document, action, status, state, err
 def _publication_view(document, user_id, public_workspace_id, context):
     # Deferred import keeps the operation lifecycle and the publication adapter
     # acyclic, matching the group collaboration/publication split.
-    from functions_public_document_publication import public_publication_view
+    from functions_public_document_publication_view import public_publication_view
 
     return public_publication_view(document, user_id, public_workspace_id, context=context)
 

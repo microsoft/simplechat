@@ -100,7 +100,7 @@ def build_workflow_chat_seeds(workflow, configuration):
     document_labels = {}
     active_group_ids = list(action.get("active_group_ids") or ([group_id] if group_id and scope in {"all", "group"} else []))
     active_public_workspace_ids = list(action.get("active_public_workspace_id") or [])
-    # Spreadsheet references the task reads in full (from 1.0.389): selected documents, as a person
+    # Spreadsheet references the task reads in full (from 1.0.318): selected documents, as a person
     # picks files in the composer, each in its own authorized workspace.
     for spreadsheet in workflow.get("workflow_spreadsheet_documents") or []:
         document_id = spreadsheet["document_id"]

@@ -89,6 +89,7 @@ from functions_thoughts import (
     get_thoughts_for_message,
 )
 from functions_workflow_result_masking import message_uses_workflow_result, withhold_workflow_result_message
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
 __all__ = [
@@ -300,7 +301,7 @@ def _normalize_group_conversation_participants(group_doc, participants_to_add):
 
     if missing_participant_labels:
         missing_labels = ', '.join(sorted(set(missing_participant_labels)))
-        raise ValueError(
+        raise PublicValueError(
             f'Only current group members can be added to this shared conversation: {missing_labels}'
         )
 
@@ -976,13 +977,13 @@ def ensure_personal_collaboration_for_legacy_conversation(source_conversation_id
     owner_summary = owner_user or {}
     owner_user_id = str(owner_summary.get('user_id') or '').strip()
     if not owner_user_id:
-        raise PermissionError('User not authenticated')
+        raise PublicPermissionError('User not authenticated')
 
     if str(source_conversation_doc.get('user_id') or '').strip() != owner_user_id:
-        raise PermissionError('Only the conversation owner can convert this conversation')
+        raise PublicPermissionError('Only the conversation owner can convert this conversation')
 
     if not _is_eligible_legacy_personal_conversation(source_conversation_doc):
-        raise PermissionError('Only personal single-user conversations can be converted into personal collaborative conversations')
+        raise PublicPermissionError('Only personal single-user conversations can be converted into personal collaborative conversations')
 
     collaboration_conversation_doc = None
     linked_collaboration_id = str(source_conversation_doc.get('collaboration_conversation_id') or '').strip()
@@ -1171,13 +1172,13 @@ def ensure_group_collaboration_for_legacy_conversation(source_conversation_id, o
     owner_summary = owner_user or {}
     owner_user_id = str(owner_summary.get('user_id') or '').strip()
     if not owner_user_id:
-        raise PermissionError('User not authenticated')
+        raise PublicPermissionError('User not authenticated')
 
     if str(source_conversation_doc.get('user_id') or '').strip() != owner_user_id:
-        raise PermissionError('Only the conversation owner can convert this group conversation')
+        raise PublicPermissionError('Only the conversation owner can convert this group conversation')
 
     if not _is_eligible_legacy_group_conversation(source_conversation_doc):
-        raise PermissionError('Only group single-user conversations can be converted into group multi-user conversations')
+        raise PublicPermissionError('Only group single-user conversations can be converted into group multi-user conversations')
 
     primary_group_context = next(
         (
@@ -1193,11 +1194,11 @@ def ensure_group_collaboration_for_legacy_conversation(source_conversation_id, o
         or ''
     ).strip()
     if not group_id:
-        raise LookupError('Group conversation is missing group context')
+        raise PublicLookupError('Group conversation is missing group context')
 
     group_doc = find_group_by_id(group_id)
     if not group_doc:
-        raise LookupError('Group not found')
+        raise PublicLookupError('Group not found')
 
     assert_group_role(
         owner_user_id,
@@ -1206,7 +1207,7 @@ def ensure_group_collaboration_for_legacy_conversation(source_conversation_id, o
     )
     allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
     if not allowed:
-        raise PermissionError(reason)
+        raise PublicPermissionError(reason)
 
     invited_participants = (
         _normalize_group_conversation_participants(group_doc, invited_participants)
@@ -1338,7 +1339,7 @@ def _persist_created_collaboration_conversation(conversation_doc, *, retry_id=No
             or (existing.get('scope') or {}).get('group_id') != (conversation_doc.get('scope') or {}).get('group_id')
             or existing.get('workflow_provenance') != conversation_doc.get('workflow_provenance')
         ):
-            raise PermissionError('The result conversation does not belong to this workflow run.')
+            raise PublicPermissionError('The result conversation does not belong to this workflow run.')
         return existing
 
 
@@ -1589,7 +1590,7 @@ def list_group_collaboration_conversations_for_user(user_id):
 def record_personal_invite_response(conversation_id, user_id, action):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
-        raise PermissionError('Invite responses are only supported for invite-managed collaborative conversations')
+        raise PublicPermissionError('Invite responses are only supported for invite-managed collaborative conversations')
 
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
@@ -1625,7 +1626,7 @@ def record_personal_invite_response(conversation_id, user_id, action):
 def invite_personal_collaboration_participants(conversation_id, owner_user_id, participants_to_add):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
-        raise LookupError('Conversation not found or access denied')
+        raise PublicLookupError('Conversation not found or access denied')
 
     try:
         access_context = assert_user_can_view_collaboration_conversation(
@@ -1634,7 +1635,7 @@ def invite_personal_collaboration_participants(conversation_id, owner_user_id, p
             allow_pending=False,
         )
     except (LookupError, PermissionError) as exc:
-        raise LookupError('Conversation not found or access denied') from exc
+        raise PublicLookupError('Conversation not found or access denied') from exc
 
     actor_user_state = access_context.get('user_state') or get_collaboration_user_state_or_none(owner_user_id, conversation_id)
 
@@ -1647,10 +1648,10 @@ def invite_personal_collaboration_participants(conversation_id, owner_user_id, p
         )
         group_doc = find_group_by_id(group_id)
         if not group_doc:
-            raise LookupError('Group not found')
+            raise PublicLookupError('Group not found')
         allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
         if not allowed:
-            raise PermissionError(reason)
+            raise PublicPermissionError(reason)
         participants_to_add = _normalize_group_conversation_participants(group_doc, participants_to_add)
 
     actor_role = get_personal_collaboration_role(
@@ -1659,7 +1660,7 @@ def invite_personal_collaboration_participants(conversation_id, owner_user_id, p
         user_state=actor_user_state,
     )
     if actor_role not in PERSONAL_COLLABORATION_MANAGER_ROLES:
-        raise PermissionError('Only conversation owners or admins can invite members')
+        raise PublicPermissionError('Only conversation owners or admins can invite members')
 
     invite_timestamp = utc_now_iso()
     added_participants = add_personal_pending_participants(
@@ -1692,7 +1693,7 @@ def invite_personal_collaboration_participants(conversation_id, owner_user_id, p
 def remove_personal_collaboration_member(conversation_id, owner_user_id, member_user_id):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
-        raise PermissionError('Member removal is only supported for invite-managed collaborative conversations')
+        raise PublicPermissionError('Member removal is only supported for invite-managed collaborative conversations')
 
     actor_user_state = get_collaboration_user_state_or_none(owner_user_id, conversation_id)
 
@@ -1705,10 +1706,10 @@ def remove_personal_collaboration_member(conversation_id, owner_user_id, member_
         )
         group_doc = find_group_by_id(group_id)
         if not group_doc:
-            raise LookupError('Group not found')
+            raise PublicLookupError('Group not found')
         allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
         if not allowed:
-            raise PermissionError(reason)
+            raise PublicPermissionError(reason)
 
     actor_role = get_personal_collaboration_role(
         conversation_doc,
@@ -1716,14 +1717,14 @@ def remove_personal_collaboration_member(conversation_id, owner_user_id, member_
         user_state=actor_user_state,
     )
     if actor_role not in PERSONAL_COLLABORATION_MANAGER_ROLES:
-        raise PermissionError('Only conversation owners or admins can remove members')
+        raise PublicPermissionError('Only conversation owners or admins can remove members')
 
     member_participant = get_personal_collaboration_participant(conversation_doc, member_user_id)
     if member_participant is None:
-        raise LookupError('participant not found')
+        raise PublicLookupError('participant not found')
     member_role = str(member_participant.get('role') or '').strip()
     if actor_role != MEMBERSHIP_ROLE_OWNER and member_role != MEMBERSHIP_ROLE_MEMBER:
-        raise PermissionError('Only conversation owners can remove admins')
+        raise PublicPermissionError('Only conversation owners can remove admins')
 
     removed_participant = remove_personal_participant(
         conversation_doc,
@@ -1922,11 +1923,11 @@ def sync_collaboration_conversation_metadata_from_source(conversation_doc, sourc
 def ensure_collaboration_source_conversation(conversation_doc, current_user, *, source_conversation_id=None):
     normalized_current_user = normalize_collaboration_user(current_user)
     if not normalized_current_user:
-        raise PermissionError('User not authenticated')
+        raise PublicPermissionError('User not authenticated')
 
     retry_source_id = source_conversation_id
     if retry_source_id and conversation_doc.get('created_by_user_id') != normalized_current_user['user_id']:
-        raise PermissionError('Only the conversation owner can create its result backing.')
+        raise PublicPermissionError('Only the conversation owner can create its result backing.')
     source_conversation_id = str((conversation_doc or {}).get('source_conversation_id') or retry_source_id or '').strip()
     source_chat_type = 'group' if is_group_collaboration_conversation(conversation_doc) else 'personal_single_user'
     source_conversation_doc = None
@@ -1942,7 +1943,7 @@ def ensure_collaboration_source_conversation(conversation_doc, current_user, *, 
                 source_conversation_doc.get('collaboration_conversation_id') != conversation_doc.get('id')
                 or source_conversation_doc.get('user_id') != normalized_current_user['user_id']
             ):
-                raise PermissionError('The result backing does not belong to this conversation.')
+                raise PublicPermissionError('The result backing does not belong to this conversation.')
         except CosmosResourceNotFoundError:
             source_conversation_doc = None
             source_conversation_id = ''
@@ -2010,7 +2011,7 @@ def ensure_collaboration_source_conversation(conversation_doc, current_user, *, 
                     existing.get('collaboration_conversation_id') != conversation_doc.get('id')
                     or existing.get('user_id') != normalized_current_user['user_id']
                 ):
-                    raise PermissionError('The result backing does not belong to this conversation.')
+                    raise PublicPermissionError('The result backing does not belong to this conversation.')
                 source_conversation_doc = existing
         else:
             cosmos_conversations_container.upsert_item(source_conversation_doc)
@@ -2034,7 +2035,7 @@ def mirror_source_message_to_collaboration(
 ):
     source_message_id = str((source_message_doc or {}).get('id') or '').strip()
     if not source_message_id:
-        raise ValueError('source_message_doc.id is required')
+        raise PublicValueError('source_message_doc.id is required')
 
     if message_id:
         try:
@@ -2045,7 +2046,7 @@ def mirror_source_message_to_collaboration(
             existing_message = None
         if existing_message is not None:
             if (existing_message.get('metadata') or {}).get('source_message_id') != source_message_id:
-                raise PermissionError('The result message does not belong to this delivery.')
+                raise PublicPermissionError('The result message does not belong to this delivery.')
             conversation_doc = _refresh_collaboration_conversation_message_summary(conversation_doc)
             return existing_message, conversation_doc, False
 
@@ -2095,7 +2096,7 @@ def mirror_source_message_to_collaboration(
 def _refresh_collaboration_conversation_message_summary(conversation_doc):
     conversation_id = str((conversation_doc or {}).get('id') or '').strip()
     if not conversation_id:
-        raise ValueError('conversation_id is required')
+        raise PublicValueError('conversation_id is required')
 
     remaining_messages = list_collaboration_messages(conversation_id)
     rebuild_conversation_used_documents(conversation_doc, remaining_messages)
@@ -2128,7 +2129,7 @@ def delete_collaboration_message(conversation_id, message_id, current_user_id):
     message_doc = get_collaboration_message(message_id)
 
     if str(message_doc.get('conversation_id') or '').strip() != str(conversation_id or '').strip():
-        raise LookupError('Collaborative message not found in this conversation')
+        raise PublicLookupError('Collaborative message not found in this conversation')
 
     metadata = message_doc.get('metadata', {}) if isinstance(message_doc, dict) else {}
     sender_user_id = str(
@@ -2150,7 +2151,7 @@ def delete_collaboration_message(conversation_id, message_id, current_user_id):
         can_delete_message = access_context.get('group_role') in ('Owner', 'Admin', 'DocumentManager')
 
     if not can_delete_message:
-        raise PermissionError('You can only delete your own shared messages')
+        raise PublicPermissionError('You can only delete your own shared messages')
 
     # Load Analyze cleanup only on deletion; a mirrored message never deletes its origin.
     from functions_chat_analysis_cleanup import cleanup_chat_analysis_messages
@@ -2168,7 +2169,7 @@ def delete_collaboration_message(conversation_id, message_id, current_user_id):
 def update_personal_collaboration_title(conversation_id, current_user_id, new_title):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_collaboration_conversation(conversation_doc):
-        raise PermissionError('Title updates are only supported for collaborative conversations')
+        raise PublicPermissionError('Title updates are only supported for collaborative conversations')
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
         assert_group_role(
@@ -2177,11 +2178,11 @@ def update_personal_collaboration_title(conversation_id, current_user_id, new_ti
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
         )
     if current_user_id not in set(conversation_doc.get('owner_user_ids', []) or []):
-        raise PermissionError('Only conversation owners can rename collaborative conversations')
+        raise PublicPermissionError('Only conversation owners can rename collaborative conversations')
 
     normalized_title = str(new_title or '').strip()
     if not normalized_title:
-        raise ValueError('Title is required')
+        raise PublicValueError('Title is required')
 
     conversation_doc['title'] = normalized_title
     conversation_doc['updated_at'] = utc_now_iso()
@@ -2193,7 +2194,7 @@ def update_personal_collaboration_title(conversation_id, current_user_id, new_ti
 def toggle_personal_collaboration_pin(conversation_id, current_user_id):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_collaboration_conversation(conversation_doc):
-        raise PermissionError('Pin is only supported for collaborative conversations')
+        raise PublicPermissionError('Pin is only supported for collaborative conversations')
 
     access_context = assert_user_can_view_collaboration_conversation(
         current_user_id,
@@ -2229,7 +2230,7 @@ def toggle_personal_collaboration_pin(conversation_id, current_user_id):
 def toggle_personal_collaboration_hide(conversation_id, current_user_id):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_collaboration_conversation(conversation_doc):
-        raise PermissionError('Hide is only supported for collaborative conversations')
+        raise PublicPermissionError('Hide is only supported for collaborative conversations')
 
     access_context = assert_user_can_view_collaboration_conversation(
         current_user_id,
@@ -2265,31 +2266,31 @@ def toggle_personal_collaboration_hide(conversation_id, current_user_id):
 def update_personal_collaboration_member_role(conversation_id, current_user_id, member_user_id, new_role):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
-        raise PermissionError('Role updates are only supported for invite-managed collaborative conversations')
+        raise PublicPermissionError('Role updates are only supported for invite-managed collaborative conversations')
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
         group_doc = find_group_by_id(group_id)
         if not group_doc:
-            raise LookupError('Group not found')
+            raise PublicLookupError('Group not found')
         assert_group_role(
             current_user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
         )
     if current_user_id not in set(conversation_doc.get('owner_user_ids', []) or []):
-        raise PermissionError('Only conversation owners can change participant roles')
+        raise PublicPermissionError('Only conversation owners can change participant roles')
 
     normalized_role = str(new_role or '').strip().lower()
     if normalized_role not in (MEMBERSHIP_ROLE_ADMIN, MEMBERSHIP_ROLE_MEMBER):
-        raise ValueError('role must be admin or member')
+        raise PublicValueError('role must be admin or member')
 
     participant = get_personal_collaboration_participant(conversation_doc, member_user_id)
     if participant is None:
-        raise LookupError('participant not found')
+        raise PublicLookupError('participant not found')
     if str(participant.get('status') or '').strip() != MEMBERSHIP_STATUS_ACCEPTED:
-        raise ValueError('Only active participants can have admin access')
+        raise PublicValueError('Only active participants can have admin access')
     if str(participant.get('role') or '').strip() == MEMBERSHIP_ROLE_OWNER:
-        raise ValueError('Use owner transfer to change owner access')
+        raise PublicValueError('Use owner transfer to change owner access')
 
     if str(participant.get('role') or '').strip() == normalized_role:
         return conversation_doc, participant
@@ -2314,12 +2315,12 @@ def update_personal_collaboration_member_role(conversation_id, current_user_id, 
 def leave_personal_collaboration_conversation(conversation_id, current_user_id, new_owner_user_id=None):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
-        raise PermissionError('Leave is only supported for invite-managed collaborative conversations')
+        raise PublicPermissionError('Leave is only supported for invite-managed collaborative conversations')
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
         group_doc = find_group_by_id(group_id)
         if not group_doc:
-            raise LookupError('Group not found')
+            raise PublicLookupError('Group not found')
         assert_group_role(
             current_user_id,
             group_id,
@@ -2327,13 +2328,13 @@ def leave_personal_collaboration_conversation(conversation_id, current_user_id, 
         )
         allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
         if not allowed:
-            raise PermissionError(reason)
+            raise PublicPermissionError(reason)
 
     participant = get_personal_collaboration_participant(conversation_doc, current_user_id)
     if participant is None:
-        raise PermissionError('You are not a participant in this collaborative conversation')
+        raise PublicPermissionError('You are not a participant in this collaborative conversation')
     if str(participant.get('status') or '').strip() != MEMBERSHIP_STATUS_ACCEPTED:
-        raise PermissionError('Only active participants can leave this collaborative conversation')
+        raise PublicPermissionError('Only active participants can leave this collaborative conversation')
 
     normalized_new_owner_user_id = str(new_owner_user_id or '').strip()
     current_role = str(participant.get('role') or '').strip()
@@ -2344,20 +2345,20 @@ def leave_personal_collaboration_conversation(conversation_id, current_user_id, 
         owner_user_ids = list(conversation_doc.get('owner_user_ids', []) or [])
         other_owner_ids = [owner_user_id for owner_user_id in owner_user_ids if owner_user_id != current_user_id]
         if not other_owner_ids and not normalized_new_owner_user_id:
-            raise ValueError('Assign a new owner before leaving this shared conversation')
+            raise PublicValueError('Assign a new owner before leaving this shared conversation')
 
         if normalized_new_owner_user_id:
             if normalized_new_owner_user_id == current_user_id:
-                raise ValueError('Choose another participant as the new owner')
+                raise PublicValueError('Choose another participant as the new owner')
 
             promoted_participant = get_personal_collaboration_participant(
                 conversation_doc,
                 normalized_new_owner_user_id,
             )
             if promoted_participant is None:
-                raise LookupError('The selected new owner is not a participant in this conversation')
+                raise PublicLookupError('The selected new owner is not a participant in this conversation')
             if str(promoted_participant.get('status') or '').strip() != MEMBERSHIP_STATUS_ACCEPTED:
-                raise ValueError('The selected new owner must already be an active participant')
+                raise PublicValueError('The selected new owner must already be an active participant')
             promoted_participant['role'] = MEMBERSHIP_ROLE_OWNER
 
             try:
@@ -2650,7 +2651,7 @@ def _delete_collaboration_conversation_records(
     """
     conversation_id = str((conversation_doc or {}).get('id') or '').strip()
     if not conversation_id:
-        raise ValueError('conversation_id is required')
+        raise PublicValueError('conversation_id is required')
 
     if retention_deletion:
         live_conversation_doc = _read_collaboration_conversation_for_retention(
@@ -2667,7 +2668,7 @@ def _delete_collaboration_conversation_records(
             expected_source_user_id not in set(live_conversation_doc.get('owner_user_ids', []) or [])
             or _collaboration_retention_identity(live_conversation_doc) != _collaboration_retention_identity(conversation_doc)
         ):
-            raise PermissionError('The shared conversation changed before it could be deleted.')
+            raise PublicPermissionError('The shared conversation changed before it could be deleted.')
         conversation_doc = live_conversation_doc
 
     _cancel_collaboration_pending_deliveries(conversation_doc)
@@ -2848,19 +2849,19 @@ def delete_collaboration_conversation_for_retention(
 def delete_personal_collaboration_conversation(conversation_id, current_user_id, *, delete_orchestration_backing):
     conversation_doc = get_collaboration_conversation(conversation_id)
     if not is_explicit_membership_collaboration(conversation_doc):
-        raise PermissionError('Delete is only supported for invite-managed collaborative conversations')
+        raise PublicPermissionError('Delete is only supported for invite-managed collaborative conversations')
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
         group_doc = find_group_by_id(group_id)
         if not group_doc:
-            raise LookupError('Group not found')
+            raise PublicLookupError('Group not found')
         assert_group_role(
             current_user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
         )
     if current_user_id not in set(conversation_doc.get('owner_user_ids', []) or []):
-        raise PermissionError('Only conversation owners can delete this shared conversation')
+        raise PublicPermissionError('Only conversation owners can delete this shared conversation')
 
     _delete_collaboration_conversation_records(
         conversation_doc,

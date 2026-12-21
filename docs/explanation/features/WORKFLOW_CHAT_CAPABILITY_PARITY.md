@@ -62,7 +62,7 @@ Additional requested chat work consumes that completed outcome without
 repeating the document operation. Saved-analysis-only and runtime-choice
 restrictions remain intact.
 
-From **1.0.389**, a task with a spreadsheet shared reference always uses chat
+From **1.0.318**, a task with a spreadsheet shared reference always uses chat
 execution: its effective configuration becomes **Selected capabilities** with
 `tabular_analyze` added to any capabilities and visuals it already required,
 and `build_workflow_chat_seeds` adds the spreadsheets to the child's selected

@@ -30,8 +30,8 @@ from test_support.orchestration_harness_execution import compose_step  # noqa: E
 sys.path.insert(0, str(APP_ROOT))
 
 failures = importlib.import_module("functions_orchestration_failures")
-configuration = importlib.import_module("functions_orchestration_external_configuration")
-identity = importlib.import_module("functions_orchestration_external_identity")
+configuration = importlib.import_module("functions_orchestration_external_configuration_contracts")
+identity = importlib.import_module("functions_orchestration_external_identity_errors")
 CODE = "source_verification_unavailable"
 
 

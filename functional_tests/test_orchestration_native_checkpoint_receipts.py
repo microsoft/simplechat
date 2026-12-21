@@ -136,7 +136,7 @@ def test_native_receipt_equals_saved_input_and_completion_checkpoints(
 
             monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
             monkeypatch.setattr(bridge_module.NativeOrchestrationBridge, "execute", forbidden)
-            monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+            monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
             monkeypatch.setattr(native.results, "open_native_tabular_result", open_once)
             pending = continue_observed(harness, checkpoint_factory)
             pending_frames = pending.execute()

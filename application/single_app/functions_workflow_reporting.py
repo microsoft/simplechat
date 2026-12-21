@@ -14,7 +14,7 @@ import json
 import re
 
 from functions_analysis_access import AnalysisResultUnavailable
-from functions_saved_analysis import _report_json, _report_numbers_supported, _report_ref_key
+from functions_saved_report_checks import _report_json, _report_numbers_supported, _report_ref_key
 from functions_workflow_context import calculate_workflow_context_budget
 from functions_workflow_execution import current_workflow_execution, execution_fingerprint
 from functions_workflow_result_sections import (
