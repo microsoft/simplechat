@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_harness_routes import modules  # noqa: F401,E402
 from test_orchestration_workflow_run_adapter import world, wr  # noqa: F401,E402
-from test_orchestration_workflow_run_as_written import POINTER, _answer, _execute, _message  # noqa: E402
+from test_orchestration_workflow_run_as_written import _answer, _execute, _message  # noqa: E402
 from test_orchestration_workflow_run_planning_context import wf  # noqa: F401,E402
 from test_support.orchestration_harness_execution import render_step  # noqa: E402
 
