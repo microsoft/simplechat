@@ -1113,7 +1113,8 @@ def _blueprint_alert_errors(blueprint):
     except WorkflowAlertValidationError:
         return [draft_error(
             'blueprint_invalid', ('alerts', 'rules'),
-            'Check alert task scopes and conditions. Acknowledgment, sound and size require pop-up delivery; '
+            'Check alert task scopes and conditions. A record_value condition needs the scope of the task that '
+            'calculates the records. Acknowledgment, sound and size require pop-up delivery; '
             'repeating sound also requires acknowledgment.',
         )]
     return []

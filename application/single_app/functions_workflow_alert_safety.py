@@ -20,12 +20,43 @@ WORKFLOW_ALERT_REGEX_TEXT_LIMIT_CODE = "workflow_alert_text_exceeds_regex_limit"
 WORKFLOW_ALERT_REGEX_TEXT_LIMIT_MESSAGE = (
     "The output is longer than an output text pattern can search, so this condition was not checked."
 )
+# A record value condition is checked on every retained record of its task or not at all (from 1.0.412).
+WORKFLOW_ALERT_RECORDS_NONE_CODE = "workflow_alert_records_none"
+WORKFLOW_ALERT_RECORDS_NONE_MESSAGE = (
+    "The task did not calculate records from a spreadsheet in this run, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORDS_INCOMPLETE_CODE = "workflow_alert_records_incomplete"
+WORKFLOW_ALERT_RECORDS_INCOMPLETE_MESSAGE = (
+    "The task's calculated records are incomplete, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORD_FIELD_MISSING_CODE = "workflow_alert_record_field_missing"
+WORKFLOW_ALERT_RECORD_FIELD_MISSING_MESSAGE = (
+    "The task's calculated records have no field with this name, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_CODE = "workflow_alert_record_field_ambiguous"
+WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_MESSAGE = (
+    "The task calculated more than one set of records with this field, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_CODE = "workflow_alert_record_value_not_comparable"
+WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_MESSAGE = (
+    "The field's values cannot be compared with the rule's value, so this condition was not checked."
+)
+WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE = "workflow_alert_records_unavailable"
+WORKFLOW_ALERT_RECORDS_UNAVAILABLE_MESSAGE = (
+    "The task's calculated records could not be opened, so this condition was not checked."
+)
 # Why a rule was not evaluated, as a closed list, with the reviewed sentence shown for each.
 WORKFLOW_ALERT_UNEVALUATED_MESSAGES = {
     WORKFLOW_ALERT_EVALUATION_ERROR_CODE: WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE,
     WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE: WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE,
     WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE: WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE,
     WORKFLOW_ALERT_REGEX_TEXT_LIMIT_CODE: WORKFLOW_ALERT_REGEX_TEXT_LIMIT_MESSAGE,
+    WORKFLOW_ALERT_RECORDS_NONE_CODE: WORKFLOW_ALERT_RECORDS_NONE_MESSAGE,
+    WORKFLOW_ALERT_RECORDS_INCOMPLETE_CODE: WORKFLOW_ALERT_RECORDS_INCOMPLETE_MESSAGE,
+    WORKFLOW_ALERT_RECORD_FIELD_MISSING_CODE: WORKFLOW_ALERT_RECORD_FIELD_MISSING_MESSAGE,
+    WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_CODE: WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_MESSAGE,
+    WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_CODE: WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_MESSAGE,
+    WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE: WORKFLOW_ALERT_RECORDS_UNAVAILABLE_MESSAGE,
 }
 _REVIEWED_EVALUATION_ERRORS = {
     WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE: WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE,

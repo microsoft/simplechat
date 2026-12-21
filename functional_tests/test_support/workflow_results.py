@@ -52,6 +52,7 @@ from functions_workflow_bindings import (
     load_workflow_reference,
     resolve_workflow_task_inputs,
 )
+from functions_workflow_alerts import describe_required_record_fields
 import functions_workflow_answer_check
 from functions_claim_check import TURN_PIECE
 from functions_workflow_validation import (
@@ -113,6 +114,7 @@ def workflow_result_helpers():
         return json.loads(stored[(workflow["id"], run_id, task_id, reference["sha256"])])
 
     return {
+        "describe_required_record_fields": describe_required_record_fields,
         # The runner's own log context, as it imports it: runs carry a hashed run id (from 1.0.282).
         "workflow_log_context": workflow_log_context,
         "M365ApprovalRequired": M365ApprovalRequired,

@@ -419,6 +419,34 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
     assert current_metadata.requests
 
 
+def test_a_finished_child_hands_over_references_to_its_calculated_records_only():
+    """An alert rule reads the records later, so the result carries their references (from 1.0.412)."""
+    from functions_orchestration_result_contracts import (
+        Completeness, Coverage, ProducerIdentity, RecordColumn, ResultRef, TaskResult,
+    )
+    from functions_workflow_chat_execution import workflow_chat_result
+
+    def task(step_id, capability_id, name, kind, columns=()):
+        producer = ProducerIdentity("owner", "conversation", "child", 1, step_id, capability_id, "v1")
+        complete = Completeness("complete", 1, 1, Coverage(1, 1, "records"), "valid", ("fixture",), ())
+        reference = ResultRef(producer, name, kind, "a" * 64, "b" * 64, 2, 1, complete, columns)
+        return TaskResult(producer, "reason", "complete", (reference,)).to_dict()
+
+    column = (RecordColumn("occupancy_percentage", "number", True),)
+    runtime = ChildRuntime()
+    record = runtime.finish({
+        "id": "child", "conversation_id": "conversation", "task_results": {
+            "calculate": task("calculate", "tabular_analyze", "records", "records-v1", column),
+            "structured": task("structured", "tabular_analyze", "coverage", "structured-v1"),
+            "read": task("read", "document_analyze", "records", "records-v1", column),
+        },
+    })
+    [retained] = workflow_chat_result(record, runtime.answer)["retained_records"]
+    assert retained["step_id"] == "calculate"
+    assert retained["reference"]["columns"][0]["name"] == "occupancy_percentage"
+    assert execute(ChildRuntime())["retained_records"] == []
+
+
 def test_partial_execution_cannot_report_required_output_success():
     runtime = ChildRuntime()
     execute(runtime)

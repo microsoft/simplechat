@@ -16,6 +16,8 @@ from dataclasses import dataclass, replace
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
+from functions_orchestration_result_contracts import ResultRef
+from functions_workflow_alert_records import retained_record_sets
 from functions_workflow_chat_cancellation import WorkflowChatExecutionError
 from public_source_policy import current_public_source_policy
 
@@ -235,9 +237,40 @@ def workflow_chat_result(record, answer):
         "orchestration_run_id": record["id"],
         "orchestration_message_id": answer["id"],
         "token_usage": deepcopy(record.get("token_usage") or {}),
+        # References to the records its calculations retained, for this run's alert rules (from 1.0.412).
+        "retained_records": retained_record_sets(record),
         "execution_status": "succeeded",
         "chat_execution_enabled": True,
     }
+
+
+def build_workflow_alert_records_reader(workflow, settings):
+    """Return ``read(reference, field) -> values`` for a finished run's retained records.
+
+    Opening a result authorizes its producer and every source it was made from now. The records
+    are read whole: their count, digest and access are verified before any value is returned.
+    """
+    # Resolved only when a rule reads records, after application bootstrap.
+    from functions_orchestration_bootstrap import build_orchestration_services
+
+    owner_id = workflow['user_id']
+    columns_read = {}
+
+    def read(reference, field):
+        if type(reference) is not ResultRef or reference.producer.user_id != owner_id:
+            raise PermissionError('The records do not belong to this workflow.')
+        key = (reference.manifest_sha256, reference.output_name, field)
+        if key not in columns_read:
+            conversation_id = reference.producer.conversation_id
+            with workflow_chat_identity(workflow, conversation_id):
+                results = build_orchestration_services(owner_id, conversation_id, settings=settings).results
+                with results.read_operation():
+                    reader = results.open_result(reference, require_current_sources=True)
+                    values = [record[field] for record in reader.iter_records()]
+            columns_read[key] = values
+        return columns_read[key]
+
+    return read
 
 
 def execute_workflow_chat_task(

@@ -390,10 +390,13 @@ def _snapshots():
             "success": True, "started_at": "2025-01-05T00:00:00+00:00", "conversation_id": conversation_id,
             "alert_decision": {
                 "should_alert": False, "mode": "rules", "matched_rules": [],
-                "summary": "No alert rule matched this run; 1 rule was not checked.",
+                "summary": "No alert rule matched this run; 2 rules were not checked.",
                 "unevaluated_rules": [{
                     "rule_id": "m1", "rule_name": "Occupancy over 90 percent", "condition_type": "model_evaluation",
                     "reason_code": "workflow_alert_input_exceeds_model",
+                }, {
+                    "rule_id": "r1", "rule_name": "Occupancy field", "condition_type": "record_value",
+                    "reason_code": "workflow_alert_record_field_missing",
                 }],
                 "model_evaluation": {"state": "not_judged", "rule_ids": ["m1"], "skipped_rule_ids": [],
                                      "error_code": "workflow_alert_input_exceeds_model"},

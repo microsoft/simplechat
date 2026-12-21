@@ -276,6 +276,7 @@ def load_alert_creator(captured):
         "get_workflow_alert_signals": lambda: [],
         "resolve_workflow_alert_config": lambda workflow: {"alert_mode": "rules"},
         "build_workflow_alert_facts": lambda *args: {},
+        "enabled_record_value_rules": lambda workflow: [],
         "_workflow_alert_rules_need_model_evaluation": lambda *args: False,
         # The evaluator is built and called in a budget scope of its own (from 1.0.307).
         "workflow_context_budget_scope": lambda record: contextlib.nullcontext(),

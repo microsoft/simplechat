@@ -484,11 +484,13 @@ test('the run says what its alert rules decided, and names each rule that was no
     });
     // Built by the server: the saved decision, projected with its reviewed sentence per reason code.
     const alerted = snapshots.normalizeWorkflowActivitySnapshot(serverSnapshots().alertNotChecked).run.alert;
-    assert.equal(alerted.summary, 'No alert rule matched this run; 1 rule was not checked.');
+    assert.equal(alerted.summary, 'No alert rule matched this run; 2 rules were not checked.');
     assert.deepEqual(alerted.unchecked.map((rule) => [rule.name, rule.reasonCode]), [
         ['Occupancy over 90 percent', 'workflow_alert_input_exceeds_model'],
+        ['Occupancy field', 'workflow_alert_record_field_missing'],
     ]);
     assert.match(alerted.unchecked[0].reason, /not judged/);
+    assert.match(alerted.unchecked[1].reason, /so this condition was not checked\.$/);
     // A rule with no reviewed sentence is not drawn.
     assert.deepEqual(run({ alert_decision: { summary: 'S', unevaluated_rules: [{ rule_name: 'X' }, 'bad'] } }).alert.unchecked, []);
 });
