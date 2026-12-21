@@ -2,8 +2,8 @@
 # test_workflow_revise_from_chat.py
 """
 Functional test for changing, from chat, a workflow this conversation created.
-Version: 1.0.387
-Implemented in: 1.0.387
+Version: 1.0.326
+Implemented in: 1.0.326
 
 This test ensures that a follow-up turn can change the workflow a proposal of this conversation
 created, while nobody has edited it in the workflow editor since (run 26, WF-10 turn 2 was told
@@ -36,6 +36,12 @@ from test_orchestration_workflow_proposal_routes import (  # noqa: F401
     BLUEPRINT, CONVERSATION, EMAIL, OWNER, READY_PLANNING, SECOND, STEP, ZONE, accept, code, decision, deny,
     h, listed, login, seed_run, stored_workflow, writes,
 )
+from test_orchestration_workflow_propose_capability import (  # noqa: F401
+    ANSWER, _normalize, _propose, _step, schema, wf,
+)
+from test_workflow_web_access_proposals import (  # noqa: F401
+    FEED, OTHER, WEB_SETTINGS, _planning as _web_planning, _web_blueprint, _web_task, web_kinds,
+)
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
 
@@ -48,7 +54,7 @@ FIRST_TASK = {"title": "Read the readings", "instructions": "Read the latest sen
 
 
 def test_version_includes_chat_revisions():
-    assert_app_version_at_least("1.0.387")
+    assert_app_version_at_least("1.0.326")
 
 
 def _facts(h, turn_id):
@@ -365,6 +371,90 @@ def test_the_proposal_workflow_read_accepts_an_sdk_point(modules, monkeypatch): 
             "id": workflow_id, "user_id": OWNER, "name": "Orbit review",
             "origin": {"source": "orchestration", "proposal_id": proposal_id, "edited": False},
         })
+
+
+# ---------------------------------------------------------------------------
+# Tasks that read the web
+# ---------------------------------------------------------------------------
+
+def test_the_change_marks_cover_what_a_task_reads(modules):  # noqa: F811
+    ow = importlib.import_module("functions_orchestration_workflows")
+    task = {"title": "Check notices", "instructions": "List what changed.", "runner": {"type": "model"},
+            "inputs": ["doc-a"]}
+    handles = {"documents": {"doc-a": {"document_id": "1"}, "doc-b": {"document_id": "2"}}}
+    base = ow.revision_task_key(task, handles)
+    for change in ({"web_access": ["web_search"]}, {"m365_sources": ["mail"]}, {"inputs": ["doc-b"]}, {"inputs": []}):
+        assert ow.revision_task_key({**task, **change}, handles) != base, change
+    # The same document under another turn's handle is not a change.
+    renamed = {"documents": {"doc-z": {"document_id": "1"}}}
+    assert ow.revision_task_key({**task, "inputs": ["doc-z"]}, renamed) == base
+
+
+def test_a_revision_keeps_the_links_the_workflow_already_reads(wf, web_kinds, schema):  # noqa: F811
+    ow = importlib.import_module("functions_orchestration_workflows")
+    reads = _web_task(f"Read {FEED} and list what changed.")
+    base = _web_blueprint({**reads, "web_access": ["url_fetch"]})
+    linked = ow.revision_linked_urls(base)
+    assert linked == [FEED]
+    # A link in a task that does not read linked pages was never checked, so it is not kept.
+    assert ow.revision_linked_urls(_web_blueprint(reads)) == []
+
+    handle = "proposal-notices-1a2b3c"
+    target = {
+        "workflow_id": "workflow-1", "root_proposal_id": "p1", "base_proposal_id": "p1", "definition_revision": "r",
+        "task_keys": [], "trigger_key": "", "linked_urls": linked,
+    }
+    record = {"run_id": "run-1", "proposal_id": "p1", "state": "created_enabled", "revisable": True,
+              "revision_target": target}
+    # The follow-up turn gave no link of its own.
+    planning = {**_web_planning(wf), "conversation_proposals": {"entries": [], "handles": {handle: record}}}
+
+    def step(url, relation):
+        blueprint = _web_blueprint(_web_task(f"Read {url} and list what changed."), name="Notices, daily")
+        proposed = _propose(blueprint, task_actions=[["url_fetch"]])
+        proposed["arguments"]["relation"] = relation
+        return proposed
+
+    revises = {"kind": "revises", "proposal": handle}
+    plan = _normalize(schema, planning, [ANSWER, step(FEED, revises)], settings=WEB_SETTINGS)
+    assert _step(plan, "propose")["arguments"]["blueprint"]["tasks"][0]["web_access"] == ["url_fetch"]
+    for refused in (step(OTHER, revises), step(FEED, {"kind": "new"})):
+        with pytest.raises(schema.PlanValidationError) as caught:
+            _normalize(schema, planning, [ANSWER, refused], settings=WEB_SETTINGS)
+        assert "did not give" in str(caught.value)
+
+
+def test_url_access_on_apply_comes_from_the_applying_users_roles(h, monkeypatch):
+    workflow = _accepted(h)
+    settings = {**h.settings, "enable_url_access": True, "require_member_of_url_access_user": True}
+    saved = []
+
+    def save(user_id, payload, **kwargs):
+        saved.append(deepcopy(payload))
+        return deepcopy(workflow)
+
+    monkeypatch.setattr(h.drafts, "revise_personal_workflow", save)
+    definitions = importlib.import_module("functions_workflow_definitions")
+    # A stored grant must not outlive the applying user's own roles.
+    stored = {**deepcopy(workflow), "url_access_enabled": True, "url_access_authorized": True}
+    revision = {"proposal_id": "p2", "revised_at": "2026-12-21T00:00:00+00:00",
+                "definition_revision": definitions.workflow_definition_revision(stored)}
+
+    def apply(web_access, roles):
+        blueprint = _revised()
+        blueprint["tasks"][0]["web_access"] = web_access
+        return h.drafts.revise_personal_workflow_from_blueprint(
+            OWNER, blueprint, {}, workflow=stored, revision=revision, settings=settings,
+            user_info={"userId": OWNER, "roles": roles},
+        )
+
+    assert apply(["web_search"], ["User", "UrlAccessUser"])["ok"] is True
+    assert saved[-1]["url_access_authorized"] is False, "Searching needs no grant, so none is kept."
+    assert apply(["url_fetch"], ["User", "UrlAccessUser"])["ok"] is True
+    assert (saved[-1]["url_access_authorized"], saved[-1]["url_access_authorized_by"]) == (True, OWNER)
+    refused = apply(["url_fetch"], ["User"])
+    assert refused["ok"] is False and [error["code"] for error in refused["errors"]] == ["web_access_unavailable"]
+    assert len(saved) == 2
 
 
 if __name__ == "__main__":

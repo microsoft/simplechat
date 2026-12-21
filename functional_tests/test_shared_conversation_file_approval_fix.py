@@ -133,7 +133,7 @@ def test_participation_context_allows_shared_conversation_participants():
     assert 'get_collaboration_conversation_for_source' in function_source, (
         'The helper must resolve the shared conversation from the source conversation'
     )
-    assert "raise PermissionError('You can only access your own conversations')" in function_source, (
+    assert "raise PublicPermissionError('You can only access your own conversations')" in function_source, (
         'Unlinked personal conversations must stay owner-only'
     )
     assert "'is_owner': True" in function_source and "'is_owner': False" in function_source, (

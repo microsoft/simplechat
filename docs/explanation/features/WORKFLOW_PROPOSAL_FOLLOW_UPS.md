@@ -32,7 +32,7 @@ step, and the follow-up turn made a second proposal, so accepting both saved two
 workflows.
 
 Revising a workflow the user already accepted was not part of this change. From
-1.0.387 a proposal can change a workflow this conversation created, until someone
+1.0.326 a proposal can change a workflow this conversation created, until someone
 edits it in the workflow editor; see
 [Changing a workflow from chat](CHAT_WORKFLOW_REVISIONS.md). Any other saved
 workflow is still changed in the workflow editor.
@@ -160,7 +160,7 @@ when there are any.
 | Value | Meaning |
 | --- | --- |
 | `{"kind": "replaces", "proposal": "<handle>"}` | This proposal takes the place of an open one. |
-| `{"kind": "revises", "proposal": "<handle>"}` | Changes the workflow an accepted proposal created (from 1.0.387; see [Changing a workflow from chat](CHAT_WORKFLOW_REVISIONS.md)). |
+| `{"kind": "revises", "proposal": "<handle>"}` | Changes the workflow an accepted proposal created (from 1.0.326; see [Changing a workflow from chat](CHAT_WORKFLOW_REVISIONS.md)). |
 | `{"kind": "new"}` | A separate workflow. |
 
 While a listed proposal is `pending`, `created_enabled` or `created_paused`, the
@@ -234,6 +234,6 @@ question adds no model call.
 Known limitations:
 
 - A proposal can revise only a workflow this conversation created and nobody has
-  edited since (from 1.0.387). Other saved workflows are changed in the workflow
+  edited since (from 1.0.326). Other saved workflows are changed in the workflow
   editor.
 - The conversation fact covers the latest three proposals of the 50 retained runs.

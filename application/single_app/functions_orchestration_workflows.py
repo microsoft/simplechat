@@ -72,7 +72,9 @@ from functions_orchestration_workflow_proposal_decisions import (
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     WORKFLOW_DEFAULT_TIME_ZONE,
+    WORKFLOW_WEB_TASK_KINDS,
     clean_catalog_text,
+    request_urls,
     workflow_draft_handles,
 )
 from functions_orchestration_workflow_availability import workflow_planning_ready
@@ -107,6 +109,7 @@ WORKFLOW_PROPOSAL_REASONS = (
     'workflows_unavailable',
     'quota_reached',
     'model_unavailable',
+    'web_access_unavailable',
     'no_suitable_agent',
     'agent_unavailable',
     'file_sync_source_unavailable',
@@ -122,6 +125,9 @@ WORKFLOW_PROPOSAL_REASON_TEXT = {
         'You have reached the limit on workflows created from chat. Delete one in Workflows to make room.'
     ),
     'model_unavailable': 'The default model is not available for workflows, so this proposal cannot be created.',
+    'web_access_unavailable': (
+        'Web search or reading linked pages is not available to workflows here, so this proposal cannot be created.'
+    ),
     'no_suitable_agent': 'None of your agents can do everything this workflow needs.',
     'agent_unavailable': 'The agent this workflow uses is no longer available to you.',
     'file_sync_source_unavailable': 'A File Sync source this workflow uses is no longer available to you.',
@@ -145,6 +151,10 @@ RULE_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
 RULE_TASK_ACTIONS = 'task_actions_invalid'
 RULE_CAPABILITY_MISMATCH = 'agent_capability_mismatch'
 RULE_RUN_AS_REQUIRED = 'run_as_required'
+# From 1.0.320: a task that reads linked pages names them in its instructions, and only links the
+# user gave this turn.
+RULE_LINKED_PAGES = 'workflow_linked_pages_invalid'
+WORKFLOW_URL_FETCH_KIND = 'url_fetch'
 # From 1.0.179: a proposal that follows one of this conversation's open or accepted proposals says
 # how it relates to it, and a proposal keeps the schedule the user chose in this turn's question.
 RULE_RELATION_REQUIRED = 'workflow_relation_required'
@@ -259,8 +269,8 @@ def _check_relation(arguments, workflow_planning):
     raise PlanValidationError(
         'The relation of the workflow_propose step must be {"kind":"new"}, {"kind":"replaces","proposal":'
         '"<handle>"} naming a proposal in workflow_planning.conversation_proposals whose state is pending '
-        'and whose kind is not revision, or {"kind":"revises","proposal":"<handle>"} naming an entry whose "revisable" is true. A workflow '
-        'whose entry is not revisable is changed in the workflow editor, not by a proposal.',
+        'and whose kind is not revision, or {"kind":"revises","proposal":"<handle>"} naming an entry whose '
+        '"revisable" is true. A workflow whose entry is not revisable is changed in the workflow editor, not by a proposal.',
         code=WORKFLOW_BLUEPRINT_INVALID_CODE, rule=RULE_RELATION_INVALID,
     )
 
@@ -283,25 +293,44 @@ def _revision_target(arguments, planning):
     return target if isinstance(target, dict) and target.get('workflow_id') else None
 
 
-def revision_task_key(task, agents):
-    """What identifies a blueprint task for the change marks: title, instructions and runner (run 26).
+def revision_task_key(task, handles):
+    """What identifies a blueprint task for the change marks: everything the card discloses of it (run 26).
 
-    ``agents`` maps the blueprint's agent handles to the agents they named, so the same agent
-    under another turn's handle is the same runner.
+    That is its title, instructions, runner, merge, input documents, and the web and Microsoft 365
+    sources it reads. ``handles`` is the blueprint's handle map, so the same agent or document
+    under another turn's handle is the same one.
     """
     task = task if isinstance(task, dict) else {}
+    handles = handles if isinstance(handles, dict) else {}
     agent_ref = _runner_agent(task)
-    runner = (agents or {}).get(agent_ref) if agent_ref else 'model'
+    documents = handles.get('documents') or {}
     return canonical_digest({
-        'title': task.get('title'), 'instructions': task.get('instructions'), 'runner': runner,
+        'title': task.get('title'), 'instructions': task.get('instructions'),
+        'runner': (handles.get('agents') or {}).get(agent_ref) if agent_ref else 'model',
         'merge': task.get('merge'),
+        'inputs': [documents.get(handle, handle) for handle in task.get('inputs') or ()],
+        'web_access': sorted(task.get('web_access') or ()),
+        'm365_sources': sorted(task.get('m365_sources') or ()),
+    })
+
+
+def revision_linked_urls(blueprint):
+    """The links a workflow's own tasks already read, which a revision of it may keep (run 26).
+
+    Only from tasks the server marked as reading linked pages: their links were checked against
+    what the user gave when the task was proposed.
+    """
+    return sorted({
+        url for task in blueprint.get('tasks') or ()
+        if isinstance(task, dict) and WORKFLOW_URL_FETCH_KIND in (task.get('web_access') or ())
+        for url in _task_urls(task)
     })
 
 
 def _mark_revision(summary, blueprint, used, target):
     """Mark what a revision changes against the workflow as it is: each task, the trigger, removals."""
     base_tasks = [key for key in target.get('task_keys') or () if isinstance(key, str)]
-    keys = [revision_task_key(task, used.get('agents')) for task in blueprint.get('tasks') or ()]
+    keys = [revision_task_key(task, used) for task in blueprint.get('tasks') or ()]
     for index, task in enumerate(summary.get('tasks') or ()):
         if isinstance(task, dict):
             task['changed'] = index >= len(keys) or keys[index] not in base_tasks
@@ -384,6 +413,46 @@ def _runner_kinds(planning, task):
     if task.get('merge'):
         return set()
     return set(_model_capabilities(planning).get('action_kinds') or ())
+
+
+def _model_task_web_kinds(task, kinds):
+    """The web kinds a task on the default model requires, from its task_actions (from 1.0.320)."""
+    if not isinstance(task, dict) or _runner_agent(task) or task.get('merge'):
+        return []
+    return [kind for kind in WORKFLOW_WEB_TASK_KINDS if kind in kinds]
+
+
+def _task_urls(task):
+    """The links a task's instructions name, found as a chat message's are."""
+    return request_urls(task.get('instructions'))
+
+
+def _linked_page_errors(blueprint, task_actions, planning, kept_urls=()):
+    """Tasks that read linked pages but name none, or name a link the user did not give this turn.
+
+    A run reads only the links its task names, as a chat turn reads only the links its message
+    has. The planner writes the task, so each link must be one the user gave (``user_urls``), or one
+    the workflow a revision changes already reads (``kept_urls``).
+    """
+    given = {*(planning.get('user_urls') or ()), *kept_urls}
+    errors = []
+    for index, task in enumerate(blueprint['tasks']):
+        if WORKFLOW_URL_FETCH_KIND not in _model_task_web_kinds(task, task_actions[index]):
+            continue
+        urls = _task_urls(task)
+        if not urls:
+            errors.append(_plan_error(
+                RULE_LINKED_PAGES, f'/tasks/{index}/instructions',
+                'This task reads linked pages, so its instructions must name each page it reads by its '
+                'full link. Name the links the user gave, or list web_search instead of url_fetch.',
+            ))
+        elif any(url not in given for url in urls):
+            errors.append(_plan_error(
+                RULE_LINKED_PAGES, f'/tasks/{index}/instructions',
+                'This task names a link the user did not give in this conversation turn. A task that '
+                'reads linked pages may name only links the user gave; list web_search to find pages.',
+            ))
+    return errors
 
 
 def _model_task_sources(task, kinds):
@@ -479,10 +548,11 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     _check_relation(arguments, workflow_planning)
     if isinstance(candidate, dict):
         _check_schedule_answer(candidate, workflow_planning)
-    # The server derives each model task's Microsoft 365 sources from task_actions below.
+    # The server derives each model task's Microsoft 365 sources and web kinds from task_actions below.
     for task in candidate.get('tasks') or () if isinstance(candidate, dict) else ():
         if isinstance(task, dict):
             task.pop('m365_sources', None)
+            task.pop('web_access', None)
     handles = workflow_draft_handles(workflow_planning)
     try:
         prepared, errors = check_workflow_blueprint(
@@ -499,12 +569,20 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
         raise _blueprint_error(errors)
     task_actions = _task_actions(arguments, len(prepared['tasks']))
     errors = _capability_errors(prepared, task_actions, workflow_planning)
+    errors = errors or _linked_page_errors(
+        prepared, task_actions, workflow_planning,
+        kept_urls=(_revision_target(arguments, workflow_planning) or {}).get('linked_urls') or (),
+    )
     if errors:
         raise _blueprint_error(errors)
     for index, task in enumerate(prepared['tasks']):
         sources = _model_task_sources(task, task_actions[index])
         if sources:
             task['m365_sources'] = sources
+        web_kinds = _model_task_web_kinds(task, task_actions[index])
+        if web_kinds and set(web_kinds) <= _runner_kinds(workflow_planning, task):
+            # Written by the server: the task runs through the chat runtime with these required.
+            task['web_access'] = web_kinds
     return {**arguments, 'blueprint': prepared}
 
 
@@ -683,9 +761,10 @@ def _proposal_summary(blueprint, task_actions, planning, used, request_time_zone
         entry = capabilities.get(agent_ref) if agent_ref else None
         task_sources = set(task.get('m365_sources') or ()) if not agent_ref else set()
         model_sources.update(task_sources)
+        task_web = set(task.get('web_access') or ()) if not agent_ref else set()
         model_kinds = [
             kind for kind in model.get('action_kinds') or ()
-            if M365_WORKFLOW_KIND_SOURCES.get(kind) in task_sources
+            if M365_WORKFLOW_KIND_SOURCES.get(kind) in task_sources or kind in task_web
         ]
         tasks.append({
             'title': clean_catalog_text(task.get('title'), BLUEPRINT_TASK_TITLE_MAX_LENGTH),
@@ -737,12 +816,13 @@ def _proposal_summary(blueprint, task_actions, planning, used, request_time_zone
     }, stored_type, normalized
 
 
-def _uncovered_task(blueprint, task_actions, planning):
+def _uncovered_kinds(blueprint, task_actions, planning):
+    """The action kinds some task needs and its runner lacks, across the blueprint."""
+    missing = set()
     for index, task in enumerate(blueprint.get('tasks') or ()):
         needed = set(task_actions[index]) if index < len(task_actions) else set()
-        if needed and not needed <= _runner_kinds(planning, task):
-            return True
-    return False
+        missing |= needed - _runner_kinds(planning, task)
+    return missing
 
 
 def _merge_summary(merge):
@@ -769,7 +849,11 @@ def workflow_proposal_reason(codes, *, blueprint, task_actions, planning):
     candidates = {_REASON_FOR_CODE[code] for code in codes if code in _REASON_FOR_CODE}
     if _uses_default_model(blueprint) and planning.get('default_model_valid') is False:
         candidates.add('model_unavailable')
-    if _uncovered_task(blueprint, task_actions, planning):
+    uncovered = _uncovered_kinds(blueprint, task_actions, planning)
+    if uncovered and uncovered <= set(WORKFLOW_WEB_TASK_KINDS):
+        # Only the web is missing, and no agent offers it: the deployment does not allow it here.
+        candidates.add('web_access_unavailable')
+    elif uncovered:
         candidates.add('no_suitable_agent')
     if codes and not candidates:
         candidates.add('proposal_unavailable')

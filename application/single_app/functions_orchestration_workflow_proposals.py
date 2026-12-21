@@ -77,6 +77,7 @@ from functions_orchestration_workflow_availability import (
 from functions_orchestration_workflows import (
     WORKFLOW_PROPOSAL_STATUS_READY,
     WORKFLOW_PROPOSAL_VERSION,
+    revision_linked_urls,
     revision_task_key,
     workflow_proposal_id,
 )
@@ -1288,14 +1289,15 @@ def _revision_target(proposal, assessment):
         return None
     revises = _revision(proposal)
     root_proposal_id = revises['root_proposal_id'] if revises is not None else proposal.proposal_id
-    agents = (_handles(proposal).get('agents') or {})
+    handles = _handles(proposal)
     return {
         'workflow_id': workflow.get('id'),
         'root_proposal_id': root_proposal_id,
         'base_proposal_id': proposal.proposal_id,
         'definition_revision': workflow_definition_revision(workflow),
-        'task_keys': [revision_task_key(task, agents) for task in proposal.blueprint.get('tasks') or ()],
+        'task_keys': [revision_task_key(task, handles) for task in proposal.blueprint.get('tasks') or ()],
         'trigger_key': canonical_digest(proposal.blueprint.get('trigger')),
+        'linked_urls': revision_linked_urls(proposal.blueprint),
     }
 
 

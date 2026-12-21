@@ -1,6 +1,6 @@
 // test_v2_workflow_revision_card.mjs
-// Version: 1.0.387
-// Implemented in: 1.0.387
+// Version: 1.0.326
+// Implemented in: 1.0.326
 // Checks that the workflow proposal card's response parser reads a revision of a workflow this
 // conversation created (run 26): its kind, the applied and applying states, the per-task change
 // marks and what else changes; that it fails closed on a revision that claims to create a

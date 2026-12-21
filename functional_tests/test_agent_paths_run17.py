@@ -2,7 +2,7 @@
 # test_agent_paths_run17.py
 """
 Functional test for the run 17 agent-path fixes.
-Version: 1.0.194
+Version: 1.0.319
 Implemented in: 1.0.59
 The continued reply reads the turn's earlier outputs from: 1.0.194
 
@@ -211,7 +211,12 @@ def test_a_continued_csv_request_ends_with_the_file():
                         user_id="owner", agent_citations=citations)
     # The same publication as a first reply, with the turn's own request and citations.
     assert calls[0][0] == "file" and calls[0][1]["user_question"] == "Put the exceptions in a CSV."
-    assert calls[0][1]["function_results"] is citations
+    assert calls[0][1]["function_results"] == citations
+    # The earlier turns' results the first part of the turn kept follow this turn's (1.0.319).
+    earlier = [{"function_name": "list_alarms", "earlier_turn": 2}]
+    finalize(user_message="Put the exceptions in a CSV.", reply="", conversation_id="c1",
+             user_id="owner", agent_citations=citations, earlier_turn_results=earlier)
+    assert calls[-1][1]["function_results"] == [*citations, *earlier]
     assert '"exceptions.csv"' in finished["content"] and "CSV" in finished["content"]
     assert finished["metadata"]["generated_tabular_outputs"] == [csv_file]
     assert finished["metadata"]["agent_reply_outcome"] == {

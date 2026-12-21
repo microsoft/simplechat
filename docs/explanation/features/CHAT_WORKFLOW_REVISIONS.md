@@ -1,6 +1,6 @@
 # Changing a workflow from chat
 
-Implemented in version: **1.0.387**.
+Implemented in version: **1.0.326**.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -85,7 +85,12 @@ new workflow.
 
 The server-side `handles` map adds, for a revisable entry, `revision_target`:
 the workflow id, the root and base proposal ids, the workflow's definition
-revision, a key per saved task and the trigger key. The planner never sees it.
+revision, a key per saved task, the trigger key and the links its tasks already
+read. The planner never sees it.
+
+A task that reads linked pages may name only links the user gave this turn. A
+revision may also keep the links the workflow's own link-reading tasks already
+name, so changing another part doesn't need the links pasted again.
 
 ### The proposal step
 
@@ -94,7 +99,8 @@ When the relation is `revises`, `build_workflow_proposal`:
 - skips the per-user cap on workflows created from chat (nothing new is created)
   and lists no similar workflows;
 - marks each task `changed` against the saved tasks' keys (title, instructions,
-  runner, merge), and adds `summary.revision: {trigger_changed, removed_tasks}`;
+  runner, merge, input documents, and the web and Microsoft 365 sources it
+  reads), and adds `summary.revision: {trigger_changed, removed_tasks}`;
 - stores `revises: {workflow_id, root_proposal_id, base_proposal_id,
   definition_revision}` on the step's proposal.
 
@@ -128,7 +134,8 @@ route:
    instructions, then by title), gives new tasks fresh ids, remaps task-scoped
    alert rules, and saves through `save_workflow_definition_record` with the
    expected definition revision. The save refuses a stale revision, a deleted
-   workflow and a workflow with an active run.
+   workflow and a workflow with an active run. URL Access authorization is worked
+   out again from the applying user's roles; a stored one is never carried over.
 4. On success records `applied` and logs a workflow update activity. On failure
    releases the claim and returns the error; nothing is saved.
 
@@ -173,7 +180,7 @@ made elsewhere, chat points you to the editor.
 
 | Test | What it covers |
 | --- | --- |
-| `functional_tests/test_workflow_revise_from_chat.py` | Revisable facts, the relation rules, editor edits ending revisions, change marks, apply keeping state and task ids, idempotent apply, refusals for a changed, running or deleted workflow, replacing a pending revision, and the planner text. |
+| `functional_tests/test_workflow_revise_from_chat.py` | Revisable facts, the relation rules, editor edits ending revisions, change marks, apply keeping state and task ids, idempotent apply, refusals for a changed, running or deleted workflow, replacing a pending revision, tasks that read the web (change marks, kept links and URL Access from the applying user's roles), and the planner text. |
 | `functional_tests/test_workflow_revise_saved_turns.py` | Run 26's two cases, scrubbed: WF-10's second turn revises the workflow its first turn created; FAA-10's long-standing workflow can't be revised and keeps the editor pointer. |
 | `functional_tests/test_v2_workflow_revision_card.mjs` | The V2 parser: kind, applied and applying, change marks, fail-closed shapes, and older responses without a kind. |
 | `functional_tests/test_workflow_proposal_follow_ups.py` | The relation enum includes `revises`. |

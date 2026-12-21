@@ -103,6 +103,8 @@ from functions_model_endpoint_types import (
 from functions_model_endpoint_urls import routing_schema_version
 from functions_model_endpoint_validation import validate_custom_model_endpoint, validate_model_endpoint_routing
 from functions_mixed_source_orchestration import (
+    EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS,
+    EVIDENCE_ENVELOPE_BOUNDS_FIELD,
     MixedSourceCancellationError,
     MixedSourceFinalizationError,
     build_failed_narrative_evidence_envelopes,
@@ -474,6 +476,8 @@ from functions_generated_file_exports import (
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
+    describe_nameable_results,
+    earlier_turn_action_results,
     find_named_action_result,
     get_analysis_export_rows,
     get_assistant_presentation_content,
@@ -497,6 +501,7 @@ from functions_chart_operations import (
 )
 from functions_conversation_cache import invalidate_conversation_cache_for_item
 from functions_agent_turn_scope import describe_agent_scope
+from functions_scheduled_work_facts import build_scheduled_work_facts
 from functions_conversation_context import (
     CONVERSATION_CONTEXT_FUNCTION_NAME,
     CONVERSATION_CONTEXT_METADATA_TYPE,
@@ -978,6 +983,14 @@ def _record_context_usage(history_debug_info, prepared_history, model_name, cont
         )
 
 
+def _current_scheduled_work_facts():
+    """Where this user can set up work that runs later (run 26, WF-03), or None outside a request."""
+    if not has_request_context():
+        return None
+    roles = (session.get('user') or {}).get('roles', [])
+    return build_scheduled_work_facts(get_settings(), roles)
+
+
 def _prepare_conversation_context_for_invocation(
     conversation_history,
     agent_citations,
@@ -989,6 +1002,7 @@ def _prepare_conversation_context_for_invocation(
     selected_agent=None,
     history_debug_info=None,
     context_limits=None,
+    owed_file=None,
 ):
     # Current-turn tool citations were read in this request; earlier history is
     # conversation content and is not rechecked against its sources.
@@ -1007,6 +1021,8 @@ def _prepare_conversation_context_for_invocation(
         model_name=model_name,
         model_provider=model_provider,
         model_endpoint_id=model_endpoint_id,
+        scheduled_work=_current_scheduled_work_facts(),
+        owed_file=owed_file,
         **agent_fields,
     )
     context_json = serialize_conversation_context_snapshot(context_snapshot)
@@ -1604,6 +1620,37 @@ def _load_explicit_xsd_contract_without_mixed_source_search(
     return load_xsd_generation_contract(schema_sources, user_id)
 
 
+def _continuity_count(value):
+    """Return a non-negative int from a saved count, or None when it is not one."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return max(0, value)
+
+
+def _build_continuity_read_facts(coverage):
+    """Typed facts about an earlier source read that a follow-up may weigh.
+
+    Only counts the read itself produced, plus the envelope's bound counts, are kept: no
+    text, ids or arguments.
+    """
+    coverage = coverage if isinstance(coverage, dict) else {}
+    read_facts = {}
+    for key in ('result_count', 'tool_call_count'):
+        count = _continuity_count(coverage.get(key))
+        if count is not None:
+            read_facts[key] = count
+    raw_bounds = coverage.get(EVIDENCE_ENVELOPE_BOUNDS_FIELD)
+    if isinstance(raw_bounds, dict):
+        bounds = {}
+        for key in EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS:
+            count = _continuity_count(raw_bounds.get(key))
+            if count is not None:
+                bounds[key] = count
+        if bounds:
+            read_facts[EVIDENCE_ENVELOPE_BOUNDS_FIELD] = bounds
+    return read_facts
+
+
 def _build_mixed_source_continuity_refs(manifest, evidence_envelopes, selection_origin):
     """Persist only compact source identity and terminal state for later reauthorization."""
     evidence_by_document_id = {
@@ -1634,8 +1681,11 @@ def _build_mixed_source_continuity_refs(manifest, evidence_envelopes, selection_
             'status': envelope.get('status') or 'unavailable',
             'coverage': {
                 'partial_coverage': bool(coverage.get('partial_coverage')),
+                # The hand-off packet was size-bounded. Kept for telemetry and older readers;
+                # it does not describe the read and does not force a later re-read.
                 'evidence_envelope_truncated': bool(coverage.get('evidence_envelope_truncated')),
                 'failed': str(envelope.get('status') or '').strip().lower() in {'failed', 'unavailable'},
+                **_build_continuity_read_facts(coverage),
             },
             'selection_origin': selection_origin,
             'action_mode': 'chat',
@@ -1788,6 +1838,7 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
     unavailable_source_count = 0
     source_version_changed_count = 0
     incomplete_prior_source_count = 0
+    envelope_bounded_source_count = 0
     reauthorized_source_count = 0
     for source in list(manifest or []):
         document_id = str((source or {}).get('document_id') or '').strip()
@@ -1804,13 +1855,18 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
             if isinstance(prior_ref.get('coverage'), dict)
             else {}
         )
+        # A prior read is incomplete when the read itself was: not completed, partial or
+        # failed. A size-bounded hand-off packet is not a fact about the read (the packet is
+        # never kept, and a new read is bounded the same way), so it is counted apart and
+        # left to the history check, which is told what the conversation kept.
         if (
             prior_status not in {'completed'}
             or prior_coverage.get('partial_coverage')
             or prior_coverage.get('failed')
-            or prior_coverage.get('evidence_envelope_truncated')
         ):
             incomplete_prior_source_count += 1
+        elif prior_coverage.get('evidence_envelope_truncated'):
+            envelope_bounded_source_count += 1
         prior_version = prior_ref.get('source_version')
         current_version = source.get('source_version')
         if prior_version is not None and current_version is not None and str(prior_version) != str(current_version):
@@ -1823,6 +1879,7 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
         'unavailable_source_count': unavailable_source_count,
         'source_version_changed_count': source_version_changed_count,
         'incomplete_prior_source_count': incomplete_prior_source_count,
+        'envelope_bounded_source_count': envelope_bounded_source_count,
         'requires_native_execution': bool(
             unavailable_source_count
             or source_version_changed_count
@@ -3825,7 +3882,7 @@ def _current_turn_outputs(turn_outputs, user_id):
 
 
 def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations,
-                                 turn_outputs=None):
+                                 turn_outputs=None, earlier_turn_results=None):
     """Finish an agent reply written after the person answered the agent's form.
 
     The first part of the turn ran through the streaming chat route, which tells an agent that
@@ -3840,10 +3897,14 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     own: in run 23 (NASA-02 turn 3) a CSV export queued before the question finished, and the
     reply after the answer said no CSV was made.
 
+    ``earlier_turn_results`` are the earlier turns' action results the first part of the turn
+    kept with the question (from 1.0.319); a file may be built from one the agent named.
+
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
     ``agent_reply_outcome``) and nothing else; the caller saves the message.
     """
     user_message = str(user_message or '')
+    file_function_results = [*(agent_citations or []), *(earlier_turn_results or [])]
     reply = str(reply or '')
     owed_format = (
         _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
@@ -3860,7 +3921,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             user_question=user_message,
             assistant_content=reply,
             conversation_id=conversation_id,
-            function_results=agent_citations,
+            function_results=file_function_results,
             existing_outputs=analysis_artifacts + tabular_outputs,
         )
         if generated:
@@ -3873,7 +3934,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
                 assistant_content=reply,
                 conversation_id=conversation_id,
                 existing_outputs=analysis_artifacts + tabular_outputs,
-                function_results=agent_citations,
+                function_results=file_function_results,
                 user_id=user_id,
             )
         except XsdGeneratedOutputValidationError:
@@ -9612,6 +9673,7 @@ def register_route_backend_chats(bp):
 
             history_grounded_search_used = False
             history_only_answerability = None
+            preflight_history_segments = None
             prior_grounded_document_refs = []
             prior_grounded_source_merge = None
             continuity_decision = None
@@ -10679,6 +10741,9 @@ def register_route_backend_chats(bp):
                             build_history_only_assessment_messages(
                                 preflight_history_segments,
                                 settings.get('default_system_prompt', '').strip(),
+                                prior_source_facts=build_prior_source_read_facts(
+                                    prior_grounded_document_refs
+                                ),
                             ),
                             model_name=gpt_reasoning_model_name,
                         )
@@ -11688,6 +11753,10 @@ def register_route_backend_chats(bp):
                     selection_mode=effective_mixed_source_selection_mode,
                     has_narrative_sources=bool(mixed_source_narrative_document_ids),
                     user_question=user_message,
+                    earlier_turns=_earlier_turns_for_table_step(
+                        preflight_history_segments, conversation_id=conversation_id,
+                        user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                    ),
                     user_id=user_id,
                     conversation_id=conversation_id,
                     gpt_model=gpt_model,
@@ -11744,6 +11813,7 @@ def register_route_backend_chats(bp):
                             'history_source_count': continuity_decision.get('prior_source_count', 0),
                             'history_rerun_count': int(bool(continuity_decision.get('requires_native_execution'))),
                             'history_reuse_count': int(not continuity_decision.get('requires_native_execution')),
+                            'history_envelope_bounded_source_count': continuity_decision.get('envelope_bounded_source_count', 0),
                         },
                         dimensions={
                             'selection_mode': effective_mixed_source_selection_mode,
@@ -11836,6 +11906,10 @@ def register_route_backend_chats(bp):
                 if not tabular_generated_output:
                     tabular_analysis, streamed_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                         user_question=user_message,
+                        earlier_turns=_earlier_turns_for_table_step(
+                            preflight_history_segments, conversation_id=conversation_id,
+                            user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                        ),
                         tabular_filenames=workspace_tabular_files,
                         tabular_file_contexts=workspace_tabular_file_contexts,
                         user_id=user_id,
@@ -12237,6 +12311,7 @@ def register_route_backend_chats(bp):
                     if not chat_tabular_generated_output:
                         chat_tabular_analysis, streamed_chat_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                             user_question=user_message,
+                            earlier_turns=earlier_turns_from_history_segments(history_segments),
                             tabular_filenames=chat_tabular_files,
                             user_id=user_id,
                             conversation_id=conversation_id,
@@ -14552,6 +14627,7 @@ def register_route_backend_chats(bp):
                 original_hybrid_search_enabled = bool(hybrid_search_enabled)
                 history_grounded_search_used = False
                 history_only_answerability = None
+                preflight_history_segments = None
                 prior_grounded_document_refs = []
                 prior_grounded_source_merge = None
                 continuity_decision = None
@@ -15669,6 +15745,9 @@ def register_route_backend_chats(bp):
                                 build_history_only_assessment_messages(
                                     preflight_history_segments,
                                     settings.get('default_system_prompt', '').strip(),
+                                    prior_source_facts=build_prior_source_read_facts(
+                                        prior_grounded_document_refs
+                                    ),
                                 ),
                                 model_name=gpt_reasoning_model_name,
                             )
@@ -16341,6 +16420,10 @@ def register_route_backend_chats(bp):
                         selection_mode=effective_mixed_source_selection_mode,
                         has_narrative_sources=bool(mixed_source_narrative_document_ids),
                         user_question=user_message,
+                        earlier_turns=_earlier_turns_for_table_step(
+                            preflight_history_segments, conversation_id=conversation_id,
+                            user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                        ),
                         user_id=user_id,
                         conversation_id=conversation_id,
                         gpt_model=gpt_model,
@@ -16407,6 +16490,7 @@ def register_route_backend_chats(bp):
                                 'history_source_count': continuity_decision.get('prior_source_count', 0),
                                 'history_rerun_count': int(bool(continuity_decision.get('requires_native_execution'))),
                                 'history_reuse_count': int(not continuity_decision.get('requires_native_execution')),
+                                'history_envelope_bounded_source_count': continuity_decision.get('envelope_bounded_source_count', 0),
                             },
                             dimensions={
                                 'selection_mode': effective_mixed_source_selection_mode,
@@ -16505,6 +16589,10 @@ def register_route_backend_chats(bp):
                     if not tabular_generated_output:
                         tabular_analysis, streamed_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                             user_question=user_message,
+                            earlier_turns=_earlier_turns_for_table_step(
+                                preflight_history_segments, conversation_id=conversation_id,
+                                user_message_id=user_message_id, conversation_history_limit=conversation_history_limit,
+                            ),
                             tabular_filenames=workspace_tabular_files,
                             tabular_file_contexts=workspace_tabular_file_contexts,
                             user_id=user_id,
@@ -16820,6 +16908,7 @@ def register_route_backend_chats(bp):
                 # Prepare conversation history
                 conversation_history_for_api = []
                 history_debug_info = {}
+                earlier_turn_results = []
                 final_api_source_refs = []
 
                 try:
@@ -16851,6 +16940,9 @@ def register_route_backend_chats(bp):
                     summary_of_older = history_segments['summary_of_older']
                     chat_tabular_files = history_segments['chat_tabular_files']
                     history_debug_info = history_segments.get('debug_info', {})
+                    earlier_turn_results = earlier_turn_action_results(
+                        history_segments.get('earlier_action_results')
+                    )
 
                     if summary_of_older:
                         conversation_history_for_api.append({
@@ -16926,6 +17018,7 @@ def register_route_backend_chats(bp):
                         if not chat_tabular_generated_output:
                             chat_tabular_analysis, streamed_chat_tabular_tool_thoughts = asyncio.run(run_tabular_analysis_with_thought_tracking(
                                 user_question=user_message,
+                                earlier_turns=earlier_turns_from_history_segments(history_segments),
                                 tabular_filenames=chat_tabular_files,
                                 user_id=user_id,
                                 conversation_id=conversation_id,
@@ -17243,6 +17336,16 @@ def register_route_backend_chats(bp):
                     model_endpoint_id=gpt_endpoint_id,
                     selected_agent=selected_agent,
                     history_debug_info=history_debug_info,
+                    # What the agent may name for the file this reply owes (from 1.0.319).
+                    owed_file=(
+                        {
+                            'format': requested_streamed_file_format,
+                            'nameable_results': describe_nameable_results(
+                                [*agent_citations_list, *earlier_turn_results]
+                            ),
+                        }
+                        if selected_agent and requested_streamed_file_format else None
+                    ),
                     context_limits=lambda: _resolve_chat_context_limits(
                         settings, gpt_model, gpt_provider, gpt_response_length, chat_context_limits,
                     ),
@@ -17512,6 +17615,9 @@ def register_route_backend_chats(bp):
                                 len(web_search_citations_list or []) if web_search_enabled else None
                             ),
                             owed_file_format=requested_streamed_file_format or None,
+                            # The earlier turns' action results the agent may name for that file
+                            # (from 1.0.319; run 26, NASA-02 turn 3).
+                            earlier_turn_results=earlier_turn_results,
                             knowledge_result_count=len(search_results or []),
                             # The turn's request, for the agent's own document search when the
                             # chat's search gave it no documents, and what the turn gathered
@@ -18280,7 +18386,8 @@ def register_route_backend_chats(bp):
                             user_question=user_message,
                             assistant_content=accumulated_content,
                             conversation_id=conversation_id,
-                            function_results=agent_citations_list,
+                            # This turn's calls and the earlier turns' the agent may have named.
+                            function_results=[*agent_citations_list, *earlier_turn_results],
                             existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                             cancel_requested=stream_cancel_requested,
                             request_correlation_id=mixed_source_request_correlation_id,
@@ -18295,7 +18402,7 @@ def register_route_backend_chats(bp):
                             assistant_content=accumulated_content,
                             conversation_id=conversation_id,
                             existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                            function_results=agent_citations_list,
+                            function_results=[*agent_citations_list, *earlier_turn_results],
                             xsd_generation_contract=xsd_generation_contract,
                             user_id=user_id,
                         )
@@ -20402,7 +20509,7 @@ def _serialize_history_citation_value(value, max_chars=1200):
     return _truncate_history_citation_text(compact_serialized, max_chars=max_chars)
 
 
-def _build_agent_citation_history_lines(agent_citations, max_citations=4):
+def _build_agent_citation_history_lines(agent_citations, max_citations=4, counts=None):
     fact_memory_tool_names = {'instruction memory', 'fact memory recall'}
     fact_memory_plugin_names = {'fact_memory', 'factmemoryplugin', 'factmemory'}
 
@@ -20586,6 +20693,9 @@ def _build_agent_citation_history_lines(agent_citations, max_citations=4):
     if remaining > 0:
         lines.append(f"- ... (+{remaining} more prior tool results)")
 
+    if isinstance(counts, dict):
+        counts['tool_results'] = len(eligible_citations)
+        counts['tool_results_kept'] = min(len(eligible_citations), max_citations)
     return lines
 
 
@@ -20935,8 +21045,57 @@ def _merge_prior_grounded_sources_with_current_context(
     }
 
 
-def build_history_only_assessment_messages(history_segments, default_system_prompt=''):
-    """Construct the prompt context used to decide whether history alone is sufficient."""
+# What each saved source read was, by its kind and engine: the facts a follow-up needs to judge
+# whether the conversation already holds what the question asks. Typed, never inferred from text.
+PRIOR_SOURCE_READ_SCOPES = {
+    ('narrative', 'hybrid_search'): 'search_excerpts',
+    ('xml_schema', 'hybrid_search'): 'schema_summary_excerpts',
+    ('tabular', 'tabular_tools'): 'computed_tool_results',
+    ('narrative', 'document_analysis'): 'document_analysis',
+    ('tabular', 'document_analysis'): 'document_analysis',
+}
+PRIOR_SOURCE_READ_FACTS_MAX_SOURCES = 20
+
+
+def build_prior_source_read_facts(prior_refs):
+    """Return typed facts about the earlier source reads a follow-up's history check weighs.
+
+    One entry per prior source, in saved order: its kind, what the read was, the read's
+    status and counts, and the bound counts of the hand-off packet. No ids, names or text.
+    Sources saved before continuity facts existed carry only what was saved.
+    """
+    facts = []
+    for position, ref in enumerate(
+        [ref for ref in list(prior_refs or []) if isinstance(ref, dict)][:PRIOR_SOURCE_READ_FACTS_MAX_SOURCES],
+        start=1,
+    ):
+        coverage = ref.get('coverage') if isinstance(ref.get('coverage'), dict) else {}
+        source_kind = str(ref.get('source_kind') or '').strip().lower() or None
+        engine = str(ref.get('engine') or '').strip().lower() or None
+        entry = {
+            'source': position,
+            'source_kind': source_kind,
+            'read': PRIOR_SOURCE_READ_SCOPES.get((source_kind, engine)),
+            'status': str(ref.get('status') or '').strip().lower() or None,
+            'partial_coverage': bool(coverage.get('partial_coverage')),
+            'citation_count': _safe_metadata_int(ref.get('citation_count')),
+        }
+        entry.update(_build_continuity_read_facts(coverage))
+        facts.append(entry)
+    return facts
+
+
+def build_history_only_assessment_messages(
+    history_segments,
+    default_system_prompt='',
+    prior_source_facts=None,
+):
+    """Construct the prompt context used to decide whether history alone is sufficient.
+
+    ``prior_source_facts`` (from ``build_prior_source_read_facts``) and the segments'
+    ``citation_retention`` are given to the check as one typed block: what each earlier
+    source read was, and what this history kept of the earlier turns' citations.
+    """
     assessment_messages = []
     summary_of_older = str((history_segments or {}).get('summary_of_older') or '').strip()
     if summary_of_older:
@@ -20955,8 +21114,48 @@ def build_history_only_assessment_messages(history_segments, default_system_prom
             'content': normalized_default_system_prompt,
         })
 
+    read_facts_message = _build_prior_source_read_facts_message(
+        prior_source_facts,
+        (history_segments or {}).get('citation_retention'),
+    )
+    if read_facts_message:
+        assessment_messages.append(read_facts_message)
+
     assessment_messages.extend((history_segments or {}).get('history_messages', []))
     return assessment_messages
+
+
+def _build_prior_source_read_facts_message(prior_source_facts, citation_retention):
+    """Return the typed read-facts block for the history check, or None with nothing to say."""
+    prior_source_facts = [
+        fact for fact in list(prior_source_facts or []) if isinstance(fact, dict)
+    ]
+    if not prior_source_facts:
+        return None
+    citation_retention = citation_retention if isinstance(citation_retention, dict) else {}
+    payload = {
+        'prior_sources': prior_source_facts,
+        'history_retains': {
+            'earlier_answers': True,
+            'document_text': False,
+            'document_citation_labels_per_turn': HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN,
+            'tool_results_per_turn': HISTORY_TOOL_RESULTS_PER_TURN,
+            'citation_context_max_chars': HISTORY_CITATION_CONTEXT_MAX_CHARS,
+            'recent_assistant_turns': list(
+                citation_retention.get('recent_assistant_turns') or []
+            )[-10:],
+            'older_assistant_turns': int(citation_retention.get('older_assistant_turns') or 0),
+            'older_summary_used': bool(citation_retention.get('older_summary_used')),
+        },
+    }
+    return {
+        'role': 'system',
+        'content': (
+            "<Prior source read facts>\n"
+            + json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+            + "\n</Prior source read facts>"
+        ),
+    }
 
 
 # Hidden reasoning is spent from max_completion_tokens before any visible text, so a
@@ -21005,6 +21204,13 @@ def assess_history_only_answerability(gpt_client, gpt_model, conversation_histor
         "{\"can_answer_from_history\": true|false, \"search_query\": \"...\", \"reason\": \"...\"}\n\n"
         "Set can_answer_from_history to true only if the conversation already contains enough "
         "grounded information to answer confidently without retrieving any new document excerpts. "
+        "When a <Prior source read facts> block is present, it states as typed data what each "
+        "earlier source read was (read, status, result and tool call counts; envelope_bounds "
+        "counts only describe a bounded hand-off copy, not the read) and what this conversation "
+        "history kept of the earlier turns (history_retains: document text is not kept, only "
+        "the earlier answers, a limited number of citation labels and tool results per turn, "
+        "and per-turn counts of what was kept). Use it with the conversation to judge whether "
+        "what was kept covers the latest question. "
         "If false, produce a concise standalone search_query that resolves pronouns and omitted "
         "references from the conversation for use against the previously grounded documents. "
         "Keep reason short."
@@ -21074,6 +21280,52 @@ def should_apply_history_grounding_message(
         and not bool(current_document_context_requested)
         and bool(prior_grounded_document_refs)
     )
+
+
+HISTORY_CITATION_CONTEXT_MAX_CHARS = 5200
+HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN = 5
+HISTORY_TOOL_RESULTS_PER_TURN = 4
+
+
+def assistant_history_citation_retention(
+    message,
+    tool_results_per_turn=4,
+    document_labels_per_turn=5,
+    context_max_chars=5200,
+):
+    """Typed counts of what an earlier reply's citation context keeps.
+
+    Tool results and document citations made vs. kept, and whether the context was clipped
+    to its character limit. Document citations are kept as labels (file, page, chunk),
+    never as document text. The counts follow ``build_assistant_history_content_with_citations``,
+    which builds the context itself; the defaults are its limits
+    (``HISTORY_TOOL_RESULTS_PER_TURN``, ``HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN``,
+    ``HISTORY_CITATION_CONTEXT_MAX_CHARS``), written as literals so the function stands alone.
+    """
+    message = message if isinstance(message, dict) else {}
+    agent_counts = {}
+    _build_agent_citation_history_lines(
+        message.get('agent_citations', []),
+        max_citations=tool_results_per_turn,
+        counts=agent_counts,
+    )
+    hybrid_citations = [
+        citation for citation in (message.get('hybrid_citations') or [])
+        if isinstance(citation, dict)
+    ]
+    # With no reply text the builder returns the citation context alone; a clipped context
+    # is the limit plus the clipping note, so its length alone says whether it was clipped.
+    citation_context = build_assistant_history_content_with_citations(message, '')
+    return {
+        'tool_results': int(agent_counts.get('tool_results') or 0),
+        'tool_results_kept': int(agent_counts.get('tool_results_kept') or 0),
+        'document_citations': len(hybrid_citations),
+        'document_citations_kept': min(
+            len(hybrid_citations),
+            document_labels_per_turn,
+        ),
+        'citation_context_clipped': len(str(citation_context or '')) > context_max_chars,
+    }
 
 
 def build_assistant_history_content_with_citations(message, content):
@@ -21296,6 +21548,59 @@ def log_history_summary_usage(
         return False
 
 
+def earlier_turns_from_history_segments(history_segments):
+    """The earlier user and assistant messages of built history segments, without the current one.
+
+    Segments always end with the current user message (``build_conversation_history_segments``);
+    the table step is given that message as its question, so it is left out here.
+    """
+    messages = list((history_segments or {}).get('history_messages') or []) if isinstance(history_segments, dict) else []
+    if messages and messages[-1].get('role') == 'user':
+        messages = messages[:-1]
+    return [message for message in messages if message.get('role') in ('user', 'assistant')]
+
+
+def _earlier_turns_for_table_step(
+    preflight_history_segments, *, conversation_id, user_message_id, conversation_history_limit,
+):
+    """Earlier turns of this conversation for the chat's table step, before it runs.
+
+    The table step runs before the answer's history is built. The history check's segments are
+    used when that check ran; otherwise the conversation's messages are read once, with no older-
+    history summary (no model call). A conversation with no earlier message gives none. In run 26
+    (NASA-02 turn 3) the step was asked "put the exceptions in a CSV" with no conversation and
+    returned a contact-register row instead of the battery exceptions the conversation was about.
+    """
+    if isinstance(preflight_history_segments, dict):
+        return earlier_turns_from_history_segments(preflight_history_segments)
+    if not conversation_id:
+        return []
+    try:
+        messages = list(cosmos_messages_container.query_items(
+            query="SELECT * FROM c WHERE c.conversation_id = @conv_id ORDER BY c.timestamp ASC",
+            parameters=[{"name": "@conv_id", "value": conversation_id}],
+            partition_key=conversation_id,
+            enable_cross_partition_query=True,
+        ))
+    except Exception as exc:
+        log_event(
+            '[TABULAR] Earlier turns for the table step could not be read.',
+            extra={'conversation_id': conversation_id, 'error_type': type(exc).__name__},
+            level=logging.WARNING,
+        )
+        return []
+    if not any(message.get('id') != user_message_id and message.get('role') in ('user', 'assistant')
+               for message in messages):
+        return []
+    segments = build_conversation_history_segments(
+        all_messages=messages,
+        conversation_history_limit=conversation_history_limit,
+        enable_summarize_older_messages=False,
+        user_message_id=user_message_id,
+    )
+    return earlier_turns_from_history_segments(segments)
+
+
 def build_conversation_history_segments(
     all_messages,
     conversation_history_limit,
@@ -21320,6 +21625,9 @@ def build_conversation_history_segments(
     all_messages = checked_history_messages(all_messages, for_model=True)
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
+    recent_assistant_citation_retention = []
+    # Each earlier reply's action results in the history window, hydrated (from 1.0.319).
+    earlier_action_results = []
     summary_of_older = ""
     summary_usage = None
     chat_tabular_files = set()
@@ -21475,8 +21783,13 @@ def build_conversation_history_segments(
             content = resolve_block_sources_in_content(message, content)
 
         if role in allowed_roles_in_history:
+            if role == 'assistant':
+                earlier_action_results.append(list(message.get('agent_citations') or []))
             if role == 'assistant' and include_assistant_citation_context:
                 content = build_assistant_history_content_with_citations(message, content)
+                recent_assistant_citation_retention.append(
+                    assistant_history_citation_retention(message)
+                )
             conversation_history_messages.append({"role": role, "content": content})
             last_history_user_message_id = message.get('id') if role == 'user' else None
             history_message_source_refs.append(_format_history_message_ref(message))
@@ -21645,7 +21958,21 @@ def build_conversation_history_segments(
         'summary_usage': summary_usage,
         'history_messages': conversation_history_messages,
         'chat_tabular_files': chat_tabular_files,
+        # The earlier replies' saved action results, the most recent reply first, for a file
+        # the agent may build from an earlier turn's result (earlier_turn_action_results).
+        'earlier_action_results': list(reversed(earlier_action_results)),
         'debug_info': debug_info,
+        # Typed counts of what earlier assistant turns' citation context kept, oldest first,
+        # and how many earlier assistant turns are outside the recent window (they reach the
+        # model only through the older-history summary, when one was made).
+        'citation_retention': {
+            'recent_assistant_turns': recent_assistant_citation_retention,
+            'older_assistant_turns': sum(
+                1 for message in older_messages_to_summarize
+                if message.get('role') == 'assistant'
+            ),
+            'older_summary_used': bool(summary_of_older),
+        },
     }
 
 

@@ -52,6 +52,7 @@ from functions_workflow_result_masking import (  # noqa: E402
     message_uses_workflow_result,
     withhold_workflow_result_message,
 )
+from test_support.public_error_names import add_public_error_names
 
 COLLABORATION_FILE = APP_ROOT / 'functions_collaboration.py'
 PARTICIPATION_FILE = APP_ROOT / 'functions_collaboration_participation.py'
@@ -276,6 +277,7 @@ def load_history_runtime_callbacks(namespace):
         )
     loaded_namespace = dict(namespace)
     loaded_namespace.setdefault('__builtins__', __builtins__)
+    add_public_error_names(loaded_namespace)
     exec(compile(ast.Module(body=callbacks, type_ignores=[]), str(RUNTIME_FILE), 'exec'), loaded_namespace)
     return loaded_namespace
 
@@ -497,6 +499,7 @@ class ConversionHarness:
             and node.name in handler_names
         ]
         assert len(handlers) == len(handler_names)
+        add_public_error_names(namespace)
         exec(compile(ast.Module(body=handlers, type_ignores=[]), str(ROUTE_FILE), 'exec'), namespace)
         self.route_namespace = namespace
         app = Flask(__name__)

@@ -23,7 +23,8 @@ from functions_workspace_identities import (
 )
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_agent_delegation import validate_agent_action_for_scope
-from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload, validate_legacy_action_update
+from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload
+from legacy_action_validation import validate_legacy_action_update
 from functions_legacy_action_management import (
     authorize_scoped_mcp_secret_read,
     prepare_scoped_action,

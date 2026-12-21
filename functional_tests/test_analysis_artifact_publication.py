@@ -34,12 +34,14 @@ import pytest
 import werkzeug
 
 from test_support.app_stubs import import_app_module
+from test_support.public_error_names import add_public_error_names
 
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 saved_analysis = import_app_module("functions_saved_analysis")
 definitions = import_app_module("functions_workflow_definitions")
 artifact_sources = import_app_module("functions_generated_artifact_sources")
+generated_chat_artifact_address = import_app_module("functions_generated_artifact_address").generated_chat_artifact_address
 file_policy = import_app_module("functions_orchestration_execution_policy")
 
 
@@ -54,6 +56,7 @@ def load_functions(filename, names, namespace):
     assert len(selected) == len(names)
     for node in selected:
         node.decorator_list = []
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), filename, "exec"), namespace)
     return namespace
 
@@ -664,7 +667,7 @@ def test_upload_digest_binds_idempotent_streams_to_actual_bytes_and_producer():
         "build_conversation_participation_context": lambda *args: {"is_owner": True},
         "analysis_artifact_metadata": saved_analysis.analysis_artifact_metadata,
         "has_generated_artifact_source": artifact_sources.has_generated_artifact_source,
-        "generated_chat_artifact_address": artifact_sources.generated_chat_artifact_address,
+        "generated_chat_artifact_address": generated_chat_artifact_address,
         "requires_generated_file_approval": lambda *args, **kwargs: False,
         "CLIENTS": {"storage_account_office_docs_client": types.SimpleNamespace(get_blob_client=lambda **kwargs: blob)},
         "storage_account_personal_chat_container_name": "chat",

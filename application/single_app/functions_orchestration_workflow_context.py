@@ -50,7 +50,9 @@ from functions_orchestration_memory import conversation_is_private
 from functions_orchestration_registry import (
     WORKFLOW_PROPOSAL_MAX_TASKS as WORKFLOW_BLUEPRINT_MAX_TASKS,
     WORKFLOW_TASK_ACTION_KINDS as WORKFLOW_ACTION_KINDS,
+    WORKFLOW_WEB_TASK_KINDS,
     WORKSPACE_SCOPE_SETTINGS,
+    workflow_task_web_kinds,
 )
 from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
@@ -337,6 +339,9 @@ WORKFLOW_CATALOG_COLUMNS = (
     ('created_at', 'c.created_at'),
     ('file_sync', 'c.file_sync'),
     ('one_time', 'c.origin.one_time AS one_time'),
+    # The conversation a proposal saved the workflow from (run 26), so the planner knows which
+    # workflow "run it now" means. Server-side: the catalog shows only a flag, never the id.
+    ('origin_conversation_id', 'c.origin.conversation_id AS origin_conversation_id'),
     (
         'reference_document_ids',
         'ARRAY(SELECT VALUE r.document_id FROM r IN c.reference_inputs) AS reference_document_ids',
@@ -447,6 +452,19 @@ _DEFAULT_READERS = {
     'default_model': _default_model_valid,
     'scope': _read_scope,
 }
+
+
+# The most user links kept for a proposal's linked-page check, the most a chat turn reads.
+WORKFLOW_USER_URLS_MAX = 10
+# How a link is found in text: the pattern a chat message's links are found with
+# (functions_orchestration_context._extract_urls), so a task's links compare with the user's.
+_LINK_PATTERN = re.compile(r'https?://[^\s<>\'"]+')
+
+
+def request_urls(text):
+    """The links in ``text``, in order and once each, found as a chat message's are."""
+    found = _LINK_PATTERN.findall(text) if isinstance(text, str) else []
+    return list(dict.fromkeys(found))
 
 
 def _readers(overrides):
@@ -580,13 +598,26 @@ def _agent_profile(agent, runtime_pool, governed_keys):
     }
 
 
-def _model_capabilities(user_id, readers):
-    """What a task that runs on the default model can use: the organization's Microsoft 365.
+def _model_capabilities(user_id, readers, settings=None, url_access_allowed=False):
+    """What a task that runs on the default model can use: the organization's Microsoft 365 and the web.
 
     Each source an administrator turned on in Enterprise Connections serves a model task
-    through the global action behind its switch, when this user may use that action. Returns
-    None when there is none, so the planning context is then exactly what it was before.
+    through the global action behind its switch, when this user may use that action. From
+    1.0.320 the web kinds this user's workflow task may use come after them
+    (``workflow_task_web_kinds``); a task that names one runs through the chat runtime with that
+    capability required. Returns None when there is none, so the planning context is then
+    exactly what it was before.
     """
+    web_kinds = workflow_task_web_kinds(settings, url_access_allowed=url_access_allowed)
+    m365 = _m365_model_capabilities(user_id, readers)
+    if not web_kinds:
+        return m365
+    m365 = m365 or {'action_kinds': [], 'm365_sources': [], 'can_send': False, 'needs_run_as': False}
+    return {**m365, 'action_kinds': _ordered_kinds({*m365['action_kinds'], *web_kinds})}
+
+
+def _m365_model_capabilities(user_id, readers):
+    """The organization's Microsoft 365 a task on the default model reads, or None."""
     policy = get_m365_source_policy()
     kinds, can_send = set(), False
     for action in readers['organization_m365'](user_id, policy) or ():
@@ -868,7 +899,13 @@ def _named_by(request_text):
     return named
 
 
-def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None):
+def _saved_here(workflow, conversation_id):
+    """Whether a proposal in this conversation saved the workflow (run 26)."""
+    origin = workflow.get('origin_conversation_id')
+    return isinstance(conversation_id, str) and bool(conversation_id) and origin == conversation_id
+
+
+def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None, conversation_id=None):
     workflows = [
         _workflow_catalog_row(workflow) for workflow in readers['workflows'](user_id) or ()
         if isinstance(workflow, dict) and _record_id(workflow.get('id')) and workflow.get('deleting') is not True
@@ -878,9 +915,13 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
     )
     if rank_for_runs:
         # Only the first CATALOG_MAX_WORKFLOWS can be started, so a workflow the request names comes
-        # first, then durable ones; the sort is stable, so each group stays newest first.
+        # first, then one saved from this conversation (run 26), then durable ones; the sort is
+        # stable, so each group stays newest first.
         named = _named_by(request_text)
-        workflows.sort(key=lambda workflow: (not named(workflow), workflow.get('durable_execution') is not True))
+        workflows.sort(key=lambda workflow: (
+            not named(workflow), not _saved_here(workflow, conversation_id),
+            workflow.get('durable_execution') is not True,
+        ))
     entries = []
     for workflow in workflows[:CATALOG_MAX_WORKFLOWS]:
         workflow_id = _record_id(workflow.get('id'))
@@ -898,6 +939,10 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
         # workflow, so the catalog of a user with no hand-offs is unchanged.
         if workflow.get('one_time') is True:
             entry['one_time'] = True
+        # A workflow a proposal in this conversation saved. Absent for every other workflow, so a
+        # catalog with none is unchanged (run 26).
+        if _saved_here(workflow, conversation_id):
+            entry['saved_in_this_conversation'] = True
         entries.append({
             'entry': entry,
             'record': {'id': workflow_id, 'document_ids': _workflow_document_ids(workflow)},
@@ -942,7 +987,8 @@ def _log_context(message, level, **fields):
 
 
 def build_workflow_planning_context(settings, *, user_id, user_info, conversation, time_zone=None, now=None,
-                                    documents=(), readers=None, request_text=None, scope_seeds=None):
+                                    documents=(), readers=None, request_text=None, scope_seeds=None,
+                                    user_urls=None, url_access_allowed=False):
     """Build the server-only context the planner needs to propose or start a workflow this turn.
 
     Returns ``{'conversation_private', 'quota_reached'}`` and nothing else when neither workflow
@@ -985,6 +1031,12 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     may run as, plus its limits. It does not depend on the proposal cap or catalogs, and a failed
     read leaves it off. With hand-offs off, the context is exactly what it was before them.
 
+    ``user_urls`` are the links the user gave this turn (``conversation_user_urls``). When proposals
+    are ready they are kept server-only as ``user_urls``: a proposed task that reads linked pages
+    may name only these. ``url_access_allowed`` is the caller's URL Access decision for this user
+    (``is_url_access_enabled_for_user`` with the request's roles); without it a proposed task may
+    not read linked pages.
+
     ``readers`` replaces the storage reads, for tests.
     """
     settings = settings if isinstance(settings, dict) else {}
@@ -1000,7 +1052,12 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     context = _planning_context(
         settings, user_id=user_id, user_info=user_info, conversation=conversation, time_zone=time_zone,
         now=now, documents=documents, readers=readers, request_text=request_text,
+        url_access_allowed=url_access_allowed,
     )
+    if workflow_planning_ready(context) and user_urls:
+        # Server-only (from 1.0.320): the links the user gave this turn. A proposed task that
+        # reads linked pages may name only these; the planner never sees this list.
+        context['user_urls'] = [url for url in user_urls if isinstance(url, str) and url][:WORKFLOW_USER_URLS_MAX]
     context = _with_run_wait(context, settings=settings, user_id=user_id, readers=readers)
     if not handoff or context.get('conversation_private') is not True:
         return context
@@ -1012,7 +1069,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
 
 
 def _planning_context(settings, *, user_id, user_info, conversation, time_zone, now, documents, readers,
-                      request_text):
+                      request_text, url_access_allowed=False):
     """The proposal, run and results planning context: exactly what it was before hand-offs existed."""
     private = conversation_is_private(conversation, user_id)
     context = {'conversation_private': private, 'quota_reached': None}
@@ -1026,10 +1083,13 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
 
     # Starting a workflow and reading its results both name a workflow the user already has.
     names_workflows = runs or results
+    conversation_id = conversation.get('id') if isinstance(conversation, dict) else None
     if proposals:
         context = _proposal_planning_context(
             settings, context, user_id=user_id, user_info=user_info, time_zone=time_zone, now=now,
             documents=documents, readers=readers, rank_for_runs=names_workflows, request_text=request_text,
+            conversation_id=conversation_id,
+            url_access_allowed=url_access_allowed,
         )
         if not names_workflows:
             return context
@@ -1037,7 +1097,7 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
             return _with_workflow_markers(context, runs=runs, results=results, time_zone=time_zone, now=now)
     return _with_run_catalog(
         context, user_id=user_id, readers=readers, request_text=request_text,
-        runs=runs, results=results, time_zone=time_zone, now=now,
+        runs=runs, results=results, time_zone=time_zone, now=now, conversation_id=conversation_id,
     )
 
 
@@ -1109,7 +1169,7 @@ def _with_workflow_markers(context, *, runs, results, time_zone=None, now=None):
 
 
 def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, results=False, time_zone=None,
-                      now=None):
+                      now=None, conversation_id=None):
     """Add the saved workflows a plan may start or read to a context that has no ready proposal catalog.
 
     Proposals may be off, unavailable to this user, at the per-user cap or unreadable; starting an
@@ -1119,7 +1179,10 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
     """
     started = time.monotonic()
     try:
-        entries = _workflow_entries(user_id, readers, set(), rank_for_runs=True, request_text=request_text)
+        entries = _workflow_entries(
+            user_id, readers, set(), rank_for_runs=True, request_text=request_text,
+            conversation_id=conversation_id,
+        )
     except Exception as exc:
         _log_context(
             'The workflows could not be read; starting a workflow is unavailable for this turn.',
@@ -1141,7 +1204,7 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
 
 
 def _proposal_planning_context(settings, context, *, user_id, user_info, time_zone, now, documents, readers,
-                               rank_for_runs, request_text):
+                               rank_for_runs, request_text, conversation_id=None, url_access_allowed=False):
     """The proposal planning context: exactly what it was before workflow runs existed.
 
     ``rank_for_runs`` orders the workflows catalog for starting a workflow, and is only set when
@@ -1170,7 +1233,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'quota_limit': quota_limit,
         }
         default_model_valid = bool(readers['default_model'](settings))
-        model_capabilities = _model_capabilities(user_id, readers)
+        model_capabilities = _model_capabilities(user_id, readers, settings, url_access_allowed)
         groups = {
             'agents': _agent_entries(user_id, settings, readers, taken, request_text=request_text),
             'sources': _source_entries(
@@ -1179,6 +1242,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'documents': _document_entries(user_id, documents, taken),
             'workflows': _workflow_entries(
                 user_id, readers, taken, rank_for_runs=rank_for_runs, request_text=request_text,
+                conversation_id=conversation_id,
             ),
         }
     except Exception as exc:
@@ -1408,7 +1472,8 @@ def workflow_planner_projection(context):
     }
     model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
     if model_kinds:
-        # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
+        # The Microsoft 365 a task on the default model can read, from Enterprise Connections, and
+        # the web kinds it may use (from 1.0.320).
         projection['default_model'] = {'action_kinds': list(model_kinds)}
     # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
     # none, so a conversation without proposals plans exactly as before.

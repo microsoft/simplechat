@@ -332,6 +332,27 @@ def _named_and_bound(step):
     return names, bindings
 
 
+def reads_run_step(steps, step, run_step_id, available):
+    """Whether a step is given a run step's result, directly or in an answer written from it.
+
+    ``available`` holds the step ids whose results exist: an optional input whose producer did not
+    complete gives a step nothing. Only input bindings count, since a dependency alone carries no
+    content.
+    """
+    by_id = {item.get('step_id'): item for item in steps or () if isinstance(item, dict)}
+    pending, seen = [step], set()
+    while pending:
+        for producer, _output, _optional in _named_and_bound(pending.pop())[1]:
+            if producer not in available or producer in seen:
+                continue
+            if producer == run_step_id:
+                return True
+            seen.add(producer)
+            if isinstance(by_id.get(producer), dict):
+                pending.append(by_id[producer])
+    return False
+
+
 def waited_run_consumers_valid(steps, final_response, run_step_id):
     """Whether a waited run's result reaches only the answer, and the answer really needs it.
 
@@ -571,6 +592,7 @@ __all__ = [
     'projection_offers_wait',
     'quick_run_eligibility',
     'quick_run_reason_text',
+    'reads_run_step',
     'stored_workflow_run_waits',
     'wait_configured',
     'waitable_projection',

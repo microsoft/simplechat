@@ -44,10 +44,6 @@ from functions_rate_limit import TOKEN_QUOTA_CODE
 QUOTA_WINDOW_ERROR = 'The token quota is used up, so this document window was not analyzed.'
 from search_scope_utils import normalize_search_id_list, normalize_search_scope
 from functions_workflow_result_store import AnalysisWorkUnitConflictError
-from functions_document_action_defaults import (
-    CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-)
 
 
 DEFAULT_WINDOW_UNIT = 'pages'

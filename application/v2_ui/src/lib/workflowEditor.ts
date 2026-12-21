@@ -858,6 +858,8 @@ export interface WorkflowRunSummary {
     started_at?: string;
     completed_at?: string;
     workflow_validation?: WorkflowValidationResult;
+    /** How many of the run's answers were delivered with points to confirm; left out when none (from 1.0.320). */
+    points_to_confirm?: number;
     [key: string]: unknown;
 }
 

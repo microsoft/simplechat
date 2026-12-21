@@ -2873,7 +2873,7 @@ def test_native_waiting_resumes_the_same_headless_attempt_without_resubmission(h
             return open_result(**kwargs)
 
         monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", read_once)
         pending = harness.continue_waiting("pending-native-event")
         pending_store = pending.services.results.store
@@ -3847,7 +3847,7 @@ def test_delivery_refresh_reuses_real_saved_results_without_any_execution(harnes
     harness.create(replies=["Previously prepared content."], final_response=input_binding("prepare"))
     execution = harness.prepare()
     result = harness.run_engine(execution)
-    message_id = f"assistant_orchestration_{harness.execution.fingerprint('run-1')[:40]}"
+    message_id = f"assistant_orchestration_{fingerprint('run-1')[:40]}"
     original_timestamp = "2026-09-21T20:00:00+00:00"
     previous = {
         "id": message_id, "conversation_id": "conversation-1", "role": "assistant",
@@ -3905,7 +3905,7 @@ def test_selected_result_citations_reach_headless_message_cache_and_delivery(
     else:
         result = harness.run_engine(execution)
         assert result["status"] == "completed"
-        message_id = f"assistant_orchestration_{harness.execution.fingerprint('run-1')[:40]}"
+        message_id = f"assistant_orchestration_{fingerprint('run-1')[:40]}"
         original_timestamp = "2026-09-21T20:00:00+00:00"
         execution.lease.publish_message({
             "id": message_id, "conversation_id": "conversation-1", "role": "assistant",

@@ -2,8 +2,8 @@
 # test_workflow_revise_saved_turns.py
 """
 Functional test: run 26's saved turns, replayed through plan validation and the proposal step.
-Version: 1.0.387
-Implemented in: 1.0.387
+Version: 1.0.326
+Implemented in: 1.0.326
 
 This test ensures that the two run 26 cases that ask to change a workflow get the outcome each
 should, from the typed facts alone. The fixtures keep the saved turns' shape with their ids,
@@ -52,7 +52,7 @@ CURRENT = "Read the current readings before anything else."
 
 
 def test_version_includes_chat_revisions():
-    assert_app_version_at_least("1.0.387")
+    assert_app_version_at_least("1.0.326")
 
 
 def _turn_one(planning):
@@ -87,7 +87,7 @@ def _facts(ow, planning, blueprint, *, revisable):
         record.update({"revisable": True, "revision_target": {
             "workflow_id": WORKFLOW_ID, "root_proposal_id": ROOT_PROPOSAL, "base_proposal_id": ROOT_PROPOSAL,
             "definition_revision": REVISION,
-            "task_keys": [ow.revision_task_key(task, agents) for task in blueprint["tasks"]],
+            "task_keys": [ow.revision_task_key(task, {"agents": agents}) for task in blueprint["tasks"]],
             "trigger_key": ow.canonical_digest(blueprint["trigger"]),
         }})
     entry = {

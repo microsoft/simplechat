@@ -27,7 +27,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from test_orchestration_contradictions_delivered import TURN_REQUEST, _ask, _format, _turn_models  # noqa: E402
+from test_orchestration_contradictions_delivered import TURN_REQUEST, _ask, _turn_models  # noqa: E402
 from test_orchestration_deliverables import _claim_retry  # noqa: E402
 from test_orchestration_gather_again import ON, _admit_as_if_the_plan_gathered  # noqa: E402
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401 (fixtures)

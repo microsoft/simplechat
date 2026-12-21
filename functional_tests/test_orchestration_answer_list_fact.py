@@ -19,7 +19,6 @@ from types import SimpleNamespace
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from test_support.app_stubs import APP_ROOT  # noqa: E402,F401
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
