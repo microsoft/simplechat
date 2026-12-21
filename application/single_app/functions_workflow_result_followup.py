@@ -285,6 +285,8 @@ def fence_workflow_result(result, time_zone=None, *, nonce):
     if when:
         lines.append(f"Run completed: {when}")
     lines.append("Run status: completed partially" if result.get("partial") else "Run status: completed")
+    if result.get("analysis_excerpted"):
+        lines.append("Outputs: the saved analysis text each task wrote in this run.")
     excerpts = result.get("excerpts") or []
     for index, excerpt in enumerate(excerpts, 1):
         role = "final output" if excerpt.get("final") else "output"

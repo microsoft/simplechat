@@ -44,7 +44,7 @@ Version **0.250.070** preserves source version, terminal status, bounded coverag
 ## Settings Update (0.261.266)
 
 `enable_mixed_source_conversation_continuity` now follows `enable_enhanced_citations` on every settings load and save, together with `enable_mixed_source_chat_search`, instead of being a default-off stored switch. `SIMPLECHAT_DISABLE_MIXED_SOURCE` turns both off at read time. See `docs/explanation/fixes/MIXED_SOURCE_ADMIN_SETTINGS_FIX.md`.
-## The Table Step Reads The Conversation (1.0.307)
+## The Table Step Reads The Conversation (1.0.319)
 
 The chat's table step (`run_tabular_sk_analysis`), run before the agent or model answers, now
 receives the earlier messages of the conversation as well as the current question. A follow-up

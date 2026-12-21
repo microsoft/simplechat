@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for an agent's named CSV rows reaching the saved reply.
-Version: 1.0.388
-Implemented in: 1.0.130; request-intent record from 1.0.388
+Version: 1.0.413
+Implemented in: 1.0.130; request-intent record from 1.0.413
 
 In run 20 (NASA-02 turn 3) a person asked an agent to "put the exceptions in a CSV". The agent
 filtered one 1 x 5 row and named it with GeneratedFile.use_action_result, and the server attached
@@ -18,7 +18,7 @@ This test ensures that:
 - when publishing the CSV fails, nothing counts as made and the reply says no file was made;
 - the owed-file outcome counts only files attached to the reply: a payload or a selection
   without an artifact never counts, and a queued run is pending, not made;
-- from 1.0.388 the file owed is the turn's request-intent record's, not the keyword
+- from 1.0.413 the file owed is the turn's request-intent record's, not the keyword
   nomination's, and no reply carries a note about a background run held back.
 """
 
@@ -91,7 +91,7 @@ class _Response:
 
 
 def _decide(user_message=REQUEST):
-    """The turn's request-intent record (from 1.0.388): one CSV owed, no background run."""
+    """The turn's request-intent record (from 1.0.413): one CSV owed, no background run."""
     answer = {
         "file_request": {
             "files": [{"format": "csv", "format_named": True}],
@@ -188,7 +188,7 @@ def test_a_csv_that_fails_to_publish_is_not_made_and_the_reply_says_so():
     content, outcome, artifacts = _finish_streamed_turn(route)
     assert artifacts == [] and outcome["file_created"] is False and outcome["file_pending"] is False
     assert content.endswith(REPLY_NO_FILE_NOTE.format(output_format="CSV"))
-    # No background run was asked for, so none is reported as held back (from 1.0.388).
+    # No background run was asked for, so none is reported as held back (from 1.0.413).
     assert "did not start background processing" not in content
     assert any("Failed to save generated file artifact" in message for message, _extra in logged)
 
@@ -211,7 +211,7 @@ def test_only_a_file_on_the_message_counts_as_made():
 
 
 def test_several_owed_files_are_each_counted_and_noted():
-    """From 1.0.388 a turn may owe several files; each one not made gets its own note."""
+    """From 1.0.413 a turn may owe several files; each one not made gets its own note."""
     route, _uploads, _logged = _route()
     made = {"output_format": "pdf", "artifact_message_id": "m-1"}
     outcome = route["resolve_owed_file_outcome"](["pdf", "csv", "pdf"], [made])

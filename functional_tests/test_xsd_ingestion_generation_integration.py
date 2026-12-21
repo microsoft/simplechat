@@ -1,7 +1,7 @@
 # test_xsd_ingestion_generation_integration.py
 """
 Functional tests for XSD ingestion and schema-bound XML publication.
-Version: 1.0.388
+Version: 1.0.413
 Implemented in: 0.261.023
 
 These tests exercise the application integration boundaries without loading

@@ -1,7 +1,7 @@
 # functions_request_intent.py
 """What a chat turn asks the server to make on its own, read once as a typed record.
 
-From 1.0.388 (request-intent-v2) one strict-schema model call reads each chat-route text turn and
+From 1.0.413 (request-intent-v2) one strict-schema model call reads each chat-route text turn and
 returns the files the request asks for, in order and by format, and the background run, if any,
 it asks for. The answer becomes the turn's record:
 
@@ -15,7 +15,7 @@ it asks for. The answer becomes the turn's record:
 * a read that fails, after one repeat, leaves the record ``unavailable``: no file is owed and
   no run starts.
 
-Nothing in this module reads the request's wording. Before 1.0.388 keyword patterns nominated
+Nothing in this module reads the request's wording. Before 1.0.413 keyword patterns nominated
 the files and runs, and a model check could only veto them, so a file the patterns missed was
 never owed and two different "first formats" could be told and written in one turn.
 

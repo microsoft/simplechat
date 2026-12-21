@@ -24,8 +24,8 @@ from azure.core import MatchConditions
 from azure.cosmos import exceptions
 
 from functions_control_center_dashboard import CONTROL_CENTER_ACTION_TYPE
-from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
-from functions_orchestration_schema import build_failure, step_input_specs
+from functions_orchestration_checkpoint_errors import CheckpointError
+from functions_orchestration_schema import step_input_specs
 from functions_orchestration_registry import (
     COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
 )
@@ -64,18 +64,6 @@ INPUT_FIELDS = (
 # Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS. It bounds what one
 # saved state may hold; how many calls a step's author gets is the turn's budget (0.261.514).
 LOWERING_STATE_MAX_CALLS = 24
-
-
-class CheckpointError(OrchestrationInvocationControlError):
-    def __init__(
-        self, code='checkpoint_unavailable', *, rule=None, stage=None, producer_capability_id=None,
-    ):
-        self.failure = build_failure(code)
-        self.code = self.failure['code']
-        self.validation_rule = rule
-        self.stage = stage
-        self.producer_capability_id = producer_capability_id
-        super().__init__(self.failure['message'])
 
 
 def _check_json(value, depth=0):

@@ -102,6 +102,10 @@ Dependencies:
 - For tasks that run on an agent: Semantic Kernel (`enable_semantic_kernel`) and
   user agents (`allow_user_agents`). Without them no agent is offered, and every
   task runs on the default model.
+- From 1.0.318, a proposed task that reads a CSV or Excel input reads the
+  whole file with spreadsheet analysis when it runs, through chat execution,
+  so it needs chat orchestration with **Analyse spreadsheets**
+  (`tabular_analyze`) available.
 - When **Capabilities** (`chat_orchestration_enabled_capabilities`) is narrowed,
   it must include **Propose workflows** (`workflow_propose`).
 
@@ -131,7 +135,7 @@ flowchart TD
 
 ### When proposals are offered
 
-A turn that cannot propose still knows where scheduled work lives. From 1.0.307
+A turn that cannot propose still knows where scheduled work lives. From 1.0.319
 every chat turn's conversation context carries `scheduled_work`: that the reply
 runs once, whether this user can make saved workflows on **Workspace >
 Workflows**, and whether a proposal from chat is available, each with a closed

@@ -20,6 +20,7 @@ from functions_assistant_table_exports import (
     build_csv_output_clarification_guidance,
     extract_assistant_table_entries,
 )
+from functions_call_outcomes import is_not_found_result
 from functions_generated_export_contracts import (
     GeneratedFileExportError,
     GeneratedFileExportLimits,
@@ -33,8 +34,6 @@ from functions_generated_export_contracts import (
 )
 from functions_generated_export_registry import (
     PREPARED_SLIDE_DECK_VERSION,
-    get_generated_file_export_catalog,
-    get_prepared_slide_deck_schema,
     prepared_content_schema,
     resolve_generated_file_export_format,
 )
@@ -218,7 +217,7 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
 # reply, or the action results the agent named by calling GeneratedFile.use_action_result (one
 # result before 1.0.261, one or more since).
 # The server no longer picks action rows itself or reads the request's wording to decide whether
-# action rows may stand in for the reply. From 1.0.307 the agent may name a result of an earlier
+# action rows may stand in for the reply. From 1.0.319 the agent may name a result of an earlier
 # turn of the conversation by how many turns back it is; the server never picks one.
 NAMED_ACTION_RESULT_PLUGIN_NAME = 'GeneratedFile'
 NAMED_ACTION_RESULT_FUNCTION_NAME = 'use_action_result'
@@ -239,11 +238,11 @@ NAMED_ACTION_RESULT_MAX_EARLIER_TURNS = 3
 NAMED_ACTION_RESULT_MAX_EARLIER_CALLS = 60
 NAMED_ACTION_RESULT_EARLIER_TURN_FIELD = 'earlier_turn'
 # Records a turn keeps that are context, not action results: the turn's memory and the
-# conversation context snapshot. They are never nameable (from 1.0.307).
+# conversation context snapshot. They are never nameable (from 1.0.319).
 NAMED_ACTION_RESULT_CONTEXT_PLUGINS = {'fact_memory'}
 NAMED_ACTION_RESULT_CONTEXT_FUNCTIONS = {'conversation_context'}
 
-# The CSV guidance for a file a chat turn owes (from 1.0.388): one clarification only when the
+# The CSV guidance for a file a chat turn owes (from 1.0.413): one clarification only when the
 # evidence and request leave the row unit or columns open.
 CSV_SCHEMA_CLARIFICATION_GUIDANCE = (
     'The user requested a CSV artifact. If the authorized evidence and request do not establish '
@@ -388,7 +387,7 @@ def _collect_structured_artifact_format_matches(normalized_question: str) -> Lis
 def get_requested_artifact_formats(user_question: str) -> List[str]:
     """Return explicitly requested artifact formats in user-request order.
 
-    A chat turn's request-intent record answers for its own message (from 1.0.388); the
+    A chat turn's request-intent record answers for its own message (from 1.0.413); the
     patterns below serve callers with no chat turn, such as the workflow runner.
     """
     recorded = recorded_request_formats(user_question)
@@ -541,7 +540,7 @@ def build_generated_file_output_guidance(
         or get_requested_structured_artifact_format(user_question)
     )
     if output_format == GENERATED_FILE_FORMAT_CSV:
-        # A format the caller owes is typed state (a chat turn's record, from 1.0.388): the
+        # A format the caller owes is typed state (a chat turn's record, from 1.0.413): the
         # request's wording does not choose the guidance.
         clarification_guidance = (
             CSV_SCHEMA_CLARIFICATION_GUIDANCE if typed_format
@@ -916,7 +915,7 @@ def resolve_named_action_results(
       rows, for calls whose rows do not say which call they came from;
     - ``rows_where`` (optional): ``{column, values}``; only the rows whose cell in that column
       equals one of the values are kept;
-    - ``turn`` (optional, from 1.0.307): 0 for this turn, or how many turns back an earlier
+    - ``turn`` (optional, from 1.0.319): 0 for this turn, or how many turns back an earlier
       turn's result is. Earlier turns' calls are in ``function_results`` with their turn on the
       record (``earlier_turn_action_results``).
 
@@ -985,7 +984,7 @@ def _is_context_record(citation):
 def _nameable_calls(function_results):
     """The calls whose rows a file may hold: successful action calls, not selections or context.
 
-    Before 1.0.307 a turn's memory and context records were nameable because they hold lists;
+    Before 1.0.319 a turn's memory and context records were nameable because they hold lists;
     naming one would have written memory records to a file.
     """
     return [
@@ -1168,13 +1167,17 @@ def _resolve_named_entry(calls, entry):
     }
 
 
-def _payload_is_returned_error(payload):
-    """Whether a call returned an error object, which is no row of a file.
+def _payload_holds_no_result(payload):
+    """Whether a call returned an error or "not there" object, which is no row of a file.
 
     Several plugins return their error as an ordinary result, so the call's record says it
-    succeeded. This is the definition orchestration uses for an action's calls.
+    succeeded. This is the definition orchestration uses for an action's calls. A read answered
+    "not there" (``functions_call_outcomes``, from 1.0.316) is no error, and holds no row either:
+    its fields are the call's status, not data (from 1.0.319).
     """
-    return isinstance(payload, dict) and (payload.get('success') is False or bool(payload.get('error')))
+    return isinstance(payload, dict) and (
+        payload.get('success') is False or bool(payload.get('error')) or is_not_found_result(payload)
+    )
 
 
 def _gather_call_rows(candidates, argument_columns):
@@ -1182,7 +1185,7 @@ def _gather_call_rows(candidates, argument_columns):
     pages = []
     for call in candidates:
         payload = _parse_function_result_payload(call.get('function_result'))
-        page_rows = [] if _payload_is_returned_error(payload) else _extract_function_result_rows(payload)
+        page_rows = [] if _payload_holds_no_result(payload) else _extract_function_result_rows(payload)
         if page_rows:
             pages.append((_call_arguments(call), payload, page_rows))
     arguments = _distinct(argument for call_arguments, _payload, _rows in pages for argument in call_arguments)
@@ -1613,7 +1616,7 @@ def _extract_function_result_rows(
             return rows
         holds_empty_row_list = holds_empty_row_list or payload.get(matching_key) == []
     if holds_empty_row_list:
-        # A result whose row list is empty has no rows (from 1.0.388): its own fields, such
+        # A result whose row list is empty has no rows (from 1.0.413): its own fields, such
         # as the file name and a zero match count, are not a row.
         return []
 

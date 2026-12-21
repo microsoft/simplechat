@@ -367,7 +367,7 @@ def test_action_api_cannot_remove_receipt_to_recreate_deleted_legacy(lifecycle):
 
 @pytest.mark.parametrize("prefix,marker", [(True, False), (False, True)])
 def test_internal_receipts_are_excluded_from_every_action_lookup(lifecycle, prefix, marker):
-    import json_schema_validation as validation
+    import legacy_action_validation as validation
 
     action_id = f"{validation.ACTION_MIGRATION_ID_PREFIX}test" if prefix else "internal-receipt"
     receipt = {
@@ -389,7 +389,7 @@ def test_internal_receipts_are_excluded_from_every_action_lookup(lifecycle, pref
 
 
 def test_regular_action_name_is_not_treated_as_a_reserved_record_id(lifecycle):
-    import json_schema_validation as validation
+    import legacy_action_validation as validation
 
     payload = manifest("m365_email")
     payload["name"] = f"{validation.ACTION_MIGRATION_ID_PREFIX}named_action"
@@ -437,7 +437,7 @@ def test_migration_does_not_overwrite_a_concurrent_settings_edit(lifecycle):
 
 
 def test_settings_ingress_cannot_introduce_legacy_or_forge_receipts(lifecycle):
-    import json_schema_validation as validation
+    import legacy_action_validation as validation
 
     existing = manifest(action_id="original")
     validation.validate_legacy_plugin_settings_update({"plugins": [existing]}, {"plugins": [copy.deepcopy(existing)]})

@@ -2,10 +2,10 @@
 # test_agent_paths_run17.py
 """
 Functional test for the run 17 agent-path fixes.
-Version: 1.0.388
+Version: 1.0.413
 Implemented in: 1.0.59
 The continued reply reads the turn's earlier outputs from: 1.0.194
-The continued reply owes the files of the turn's request-intent record from: 1.0.388
+The continued reply owes the files of the turn's request-intent record from: 1.0.413
 
 This test ensures that:
 - an agent's turn context states its scope as typed data: its description, the actions
@@ -204,7 +204,7 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
     )]
     assert len(nodes) == 11
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
-    # The turn's request-intent record as the question kept it (from 1.0.388): the files owed.
+    # The turn's request-intent record as the question kept it (from 1.0.413): the files owed.
     saved = {
         "contract_version": request_intent.REQUEST_INTENT_CONTRACT_VERSION, "status": "answered",
         "files": [{"format": owed, "format_named": True}] if owed else [],
@@ -226,7 +226,7 @@ def test_a_continued_csv_request_ends_with_the_file():
     assert calls[0][0] == "file" and calls[0][1]["user_question"] == "Put the exceptions in a CSV."
     assert calls[0][1]["output_format"] == "csv"
     assert calls[0][1]["function_results"] == citations
-    # The earlier turns' results the first part of the turn kept follow this turn's (1.0.307).
+    # The earlier turns' results the first part of the turn kept follow this turn's (1.0.319).
     earlier = [{"function_name": "list_alarms", "earlier_turn": 2}]
     finalize(user_message="Put the exceptions in a CSV.", reply="", conversation_id="c1",
              user_id="owner", agent_citations=citations, earlier_turn_results=earlier)

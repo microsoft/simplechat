@@ -2,7 +2,7 @@
 
 Implemented in version: **0.250.072**
 
-Updated through version: **1.0.388**
+Updated through version: **1.0.413**
 
 GitHub issue: [#1071](https://github.com/microsoft/simplechat/issues/1071)
 
@@ -102,7 +102,7 @@ The response request selects the format through natural language such as `create
 
 ### Function Result Source Contract
 
-The rows of a response file are the rows the reply names: the table in the reply, or action results that the agent named with `GeneratedFile.use_action_result`, from the current turn or, from 1.0.307, an earlier turn of the conversation. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
+The rows of a response file are the rows the reply names: the table in the reply, or action results that the agent named with `GeneratedFile.use_action_result`, from the current turn or, from 1.0.319, an earlier turn of the conversation. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
 
 The tool is given to the agent a chat turn was sent to when its reply owes a file. From 1.0.261 it takes a list of one to ten results:
 
@@ -139,7 +139,7 @@ The file then holds rows of both results:
 
 The tool states the rows kept, left out and dropped, and the arguments the calls differ by. A result it cannot resolve selects nothing and returns a closed code with the results that can be named, their row counts and columns.
 
-#### Earlier turns' results (1.0.307)
+#### Earlier turns' results (1.0.319)
 
 A result may also be one an earlier reply's actions returned. The entry gives `turn`: how many replies back it is (1 is the reply before this one). Without it, or with 0, the result is one of this turn's.
 
@@ -153,6 +153,7 @@ A result may also be one an earlier reply's actions returned. The entry gives `t
 - A turn outside 0 to 3 is refused with `turn_not_available`. A name with the wrong turn is `function_not_called` for that turn, and the reply lists what can be named. When one function is named from two turns, the earlier one's `source_result` says which turn, as in `TabularProcessingPlugin.filter_rows (turn -1)`.
 - A successful selection lists `other_nameable_results`: what could be named and was not.
 - A memory or conversation context record is never nameable, this turn or earlier.
+- A read the service answered "not there" (a typed `outcome: not_found` result) holds no row, as a returned error holds none.
 
 In run 26 the request "Put the exceptions in a CSV so the engineer can review them." followed a reply that had read three battery parameter histories, the alarms and the events. The third turn's only row result was a contact-register row, and the file held that row. With earlier results nameable, the same saved calls give a 17-row file of the first turn's warning samples, alarms and events.
 
@@ -536,7 +537,7 @@ The same finalizer is invoked after:
 
 Each response path supplies the final assistant content plus its current-turn function citations. The framework does not read arbitrary historical citations or externally supplied action identifiers.
 
-#### Which files a chat turn owes (1.0.388)
+#### Which files a chat turn owes (1.0.413)
 
 A chat turn's files come from its request-intent record, a typed model read of the request (see [Request Intent Check](REQUEST_INTENT_CHECK.md)). The record lists every file the request asks for, in order and by format; when the request asks for a file without naming a format, the read picks one. After the reply, `publish_owed_files` writes each owed file, and the saved outcome has one entry per file. A request for "a PDF and an exception CSV" makes both files. The export helpers receive the format as an argument and do not read the request text. A read that fails owes no file.
 

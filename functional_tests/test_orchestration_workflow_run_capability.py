@@ -420,7 +420,8 @@ def test_a_paused_workflow_may_be_started(schema, planning):
     entry = next(entry for entry in planning["catalog"]["workflows"] if entry["name"] == "Weekly digest")
     plan = _normalize(schema, planning, [ANSWER, _run(entry["handle"])])
     assert entry["enabled"] is False
-    assert [step["capability_id"] for step in plan["steps"]] == ["compose", WORKFLOW_RUN]
+    # A plan starts its workflows before writing its answer (1.0.313).
+    assert [step["capability_id"] for step in plan["steps"]] == [WORKFLOW_RUN, "compose"]
 
 
 def test_a_plan_that_only_starts_a_workflow_needs_no_deliverable_and_no_answer(schema, planning):
@@ -562,7 +563,8 @@ def test_a_run_step_is_checked_against_the_context_even_at_the_proposal_cap(sche
     plan = _normalize(schema, at_cap, [ANSWER, _run(_handle(at_cap, "Weekly digest"))])
     error = _rejection(schema, at_cap, [ANSWER, _run(_handle(at_cap, "Contract watcher"))])
     assert at_cap["quota_reached"] is True
-    assert [step["capability_id"] for step in plan["steps"]] == ["compose", WORKFLOW_RUN]
+    # A plan starts its workflows before writing its answer (1.0.313).
+    assert [step["capability_id"] for step in plan["steps"]] == [WORKFLOW_RUN, "compose"]
     assert error.rule == "workflow_not_durable"
 
 
@@ -670,7 +672,8 @@ def test_the_planner_is_offered_the_capability_and_only_the_workflows_catalog(mo
     record = _record()
     kind, plan = _plan_request(monkeypatch, planning, [_raw_plan([ANSWER, _run(digest)])], record)
     assert kind == "plan"
-    assert [step["capability_id"] for step in plan["steps"]] == ["compose", WORKFLOW_RUN]
+    # A plan starts its workflows before writing its answer (1.0.313).
+    assert [step["capability_id"] for step in plan["steps"]] == [WORKFLOW_RUN, "compose"]
     assert len(record.calls) == 1
     system, user = record.calls[0][0]["content"], record.calls[0][1]["content"]
     payload = json.loads(user)
@@ -727,7 +730,7 @@ def test_an_unrepaired_run_step_is_dropped_and_the_rest_of_the_plan_runs(monkeyp
     record = _record()
     kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record)
     assert kind == "plan" and len(record.calls) == _planner_calls()
-    assert [step["step_id"] for step in plan["steps"]] == ["answer", "run_digest"]
+    assert [step["step_id"] for step in plan["steps"]] == ["run_digest", "answer"]
     assert plan["final_response"]["step_id"] == "answer"
     assert plan["workflow_run_notes"] == [{"reason": "workflow_not_durable", "name": "Contract watcher"}]
     assert runs.workflow_run_repair_text(plan["workflow_run_notes"][0]) in plan["validation"]["repairs"]

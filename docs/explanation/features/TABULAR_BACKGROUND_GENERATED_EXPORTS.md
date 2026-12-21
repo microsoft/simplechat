@@ -58,7 +58,7 @@ orchestration work in [#1509](https://github.com/microsoft/simplechat/issues/150
 It does not by itself enable orchestration routing or change existing chat and
 workflow publication.
 
-`functions_tabular_analysis.build_native_tabular_compute_callback(...)` binds an
+`functions_native_tabular_compute_callback.build_native_tabular_compute_callback(...)` binds an
 initialized native engine to a server-owned user, conversation, producer, source
 manifest, and selected model. It does not import a Flask route or construct an
 application to execute a query. The producer contains `user_id`,

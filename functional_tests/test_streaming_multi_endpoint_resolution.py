@@ -17,7 +17,6 @@ that agent requests can use only the endpoint/model pair in the stored agent.
 
 import ast
 import copy
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,7 +38,6 @@ def read_file_text(file_path):
 
 def test_streaming_multi_endpoint_resolution_wiring():
     """Verify the streaming route resolves selected models from endpoint metadata."""
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
     chat_path = CHAT_SOURCES
 
     content = chat_path.read_text(encoding="utf-8")

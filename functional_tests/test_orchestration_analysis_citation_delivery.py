@@ -16,6 +16,7 @@ import re
 import pytest
 
 from functions_citation_tracking import build_cited_source_subsets
+from functions_orchestration_checkpoints import fingerprint
 from functions_orchestration_execution import refresh_harness_delivery
 from test_orchestration_harness_execution import harness, initialized_application
 from test_orchestration_internal_analysis import findings_from_original_source
@@ -76,7 +77,7 @@ def test_native_citations_reach_model_saved_answer_and_done_frame(harness, narra
     else:
         result = harness.run_engine(execution)
         assert result['status'] == 'completed', result
-        message_id = f'assistant_orchestration_{harness.execution.fingerprint("run-1")[:40]}'
+        message_id = f'assistant_orchestration_{fingerprint("run-1")[:40]}'
         execution.lease.publish_message({
             'id': message_id, 'conversation_id': 'conversation-1', 'role': 'assistant',
             'content': 'Saved answer pending delivery.', 'timestamp': '2026-10-20T00:00:00+00:00',

@@ -371,7 +371,7 @@ EXTERNAL_LINK_ALLOWED_SCHEMES = ("http", "https")
 
 # Placeholder a stored secret is replaced with before it is sent to a browser.
 #
-# This mirrors ``functions_settings.ADMIN_SETTINGS_SECRET_REDACTED_VALUE`` rather
+# This mirrors ``admin_settings_secret_utils.ADMIN_SETTINGS_SECRET_REDACTED_VALUE`` rather
 # than importing it. This module is a pure declaration that several functional
 # tests import directly, and ``functions_settings`` reaches ``config``, which
 # builds a Cosmos client at import time. The schema test pins the two values

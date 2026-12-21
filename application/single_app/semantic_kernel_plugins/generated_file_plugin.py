@@ -22,7 +22,7 @@ call's record carried the plugin's class label only. Each named result now match
 name, may keep arguments of its calls as columns, and may keep only the rows that meet one
 typed condition. What was kept, left out and dropped as a repeat is stated in the result.
 
-From 1.0.307 a named result may be one of an earlier turn's, by how many turns back it is. In
+From 1.0.319 a named result may be one of an earlier turn's, by how many turns back it is. In
 run 26 (NASA-02 turn 3) the battery exceptions were rows of the first turn's calls, and the third
 turn could name only its own; its one row result was a contact-register row, which became the
 file. The earlier turns' calls come from the conversation's saved replies, read by the chat route
@@ -133,7 +133,7 @@ def turn_action_results():
     asked dropped them: in run 21 (NASA-02 turn 3) a form's continuation held none of the rows
     the chat had filtered for the turn.
 
-    From 1.0.307 the earlier turns' action results follow, each marked with its turn
+    From 1.0.319 the earlier turns' action results follow, each marked with its turn
     (``earlier_turn_action_results``), as the chat route kept them on the invocation.
     """
     frame = current_agent_execution()

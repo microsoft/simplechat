@@ -16,9 +16,12 @@ from unittest.mock import Mock
 import pytest
 
 from test_v2_public_chat_scope import APP, USER
-from test_v2_public_chat_scope import world as world
+from test_v2_public_chat_scope import world
 from test_support.chat_sources import CHAT_SOURCES
 from test_support.agent_delegation import execute_functions
+
+# The tests below take this fixture by name.
+IMPORTED_FIXTURES = (world,)
 
 
 @pytest.mark.parametrize("preferences", [

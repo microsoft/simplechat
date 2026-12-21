@@ -2,9 +2,9 @@
 # test_agent_paths_run18.py
 """
 Functional test for the run 18 agent-path fixes.
-Version: 1.0.388
+Version: 1.0.413
 Implemented in: 1.0.90
-The owed-file outcome holds one entry per owed file from: 1.0.388
+The owed-file outcome holds one entry per owed file from: 1.0.413
 The knowledge_not_consulted finding replaced by the agent's own document search: 1.0.160
 
 This test ensures that:
@@ -348,7 +348,7 @@ def test_the_turn_gives_its_agent_the_web_result_count_and_the_owed_file(monkeyp
         agent, descriptor = run(owed_file_format=" CSV ")
         assert agent is built and descriptor["owed_file_format"] == "csv" and "web_result_count" not in descriptor
         assert "web_result_count" not in run(web_result_count="3")[1]
-        # A Word document owed is a file owed too (from 1.0.388): the record's first file, and the
+        # A Word document owed is a file owed too (from 1.0.413): the record's first file, and the
         # record itself, kept for the form's continuation.
         record = {"contract_version": "request-intent-v2", "files": [{"format": "docx", "format_named": True}]}
         agent, descriptor = run(owed_file_format="docx", request_intent=record)
@@ -452,7 +452,7 @@ def test_a_reply_that_owed_a_file_and_got_none_says_so():
                                   "file_failure_reported": False}]}
     assert note(claim, outcome) == f"{claim}\n\n{REPLY_NO_FILE_NOTE.format(output_format='CSV')}"
     # Made, failed visibly, not owed, or empty: the reply is left as it is. A file the turn's
-    # record does not owe (from 1.0.388) is never passed in, so there is no withheld case.
+    # record does not owe (from 1.0.413) is never passed in, so there is no withheld case.
     made = resolve(["csv"], [{"output_format": "csv", "file_name": "exceptions.csv",
                               "artifact_message_id": "c1_generated_file_1"}])
     assert made["file_created"] is True and note(claim, made) == claim

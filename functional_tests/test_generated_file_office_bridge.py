@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = ROOT / 'application' / 'single_app'
 with patch.object(sys, 'path', [str(APP_ROOT), *sys.path]):
     exports = importlib.import_module('functions_generated_file_exports')
+    registry = importlib.import_module('functions_generated_export_registry')
     adapters = importlib.import_module('functions_generated_office_adapters')
     office = importlib.import_module('functions_office_file_renderers')
 
@@ -170,9 +171,9 @@ def test_every_advertised_office_format_reopens_with_correct_stream_metadata(out
 
 
 def test_catalog_and_preparation_use_the_same_strict_json_schema():
-    catalog = exports.get_generated_file_export_catalog()
+    catalog = registry.get_generated_file_export_catalog()
     catalog_by_format = {item['format_id']: item for item in catalog}
-    schema = exports.get_prepared_slide_deck_schema()
+    schema = registry.get_prepared_slide_deck_schema()
     Draft202012Validator.check_schema(schema)
     restored = json.loads(json.dumps(catalog))
     assert len(restored) == 10
@@ -188,7 +189,7 @@ def test_catalog_and_preparation_use_the_same_strict_json_schema():
     assert type(prepared.slides[0].shapes[0]) is office.SlideTextBox
     assert type(prepared.slides[0].shapes[1]) is office.SlideTable
     schema['properties']['schema_version']['const'] = 'invalid'
-    unchanged = exports.get_prepared_slide_deck_schema()
+    unchanged = registry.get_prepared_slide_deck_schema()
     assert unchanged['properties']['schema_version']['const'] == 'prepared_slide_deck_v1'
 
 

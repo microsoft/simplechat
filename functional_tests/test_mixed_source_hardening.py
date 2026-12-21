@@ -2,7 +2,7 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 1.0.388
+Version: 1.0.413
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
 1.0.228: the analyze, comparison and merge action types are read from functions_document_action_defaults.py.
 
@@ -684,7 +684,7 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
             "| name | value |\n| --- | --- |\n| alpha | 1 |",
             "conversation-1",
             cancel_requested=lambda: next(queued_checks),
-            # The file the turn owes, from its request-intent record (from 1.0.388).
+            # The file the turn owes, from its request-intent record (from 1.0.413).
             output_format="csv",
         )
     except orchestration.MixedSourceCancellationError as exc:

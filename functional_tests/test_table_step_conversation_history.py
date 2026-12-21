@@ -2,8 +2,8 @@
 # test_table_step_conversation_history.py
 """
 Functional test for the chat table step reading the conversation.
-Version: 1.0.307
-Implemented in: 1.0.307
+Version: 1.0.319
+Implemented in: 1.0.319
 
 This test ensures that the chat's table step, which runs before the answer, is given the
 conversation's earlier user and assistant messages before the current question, on every chat
@@ -64,7 +64,7 @@ def _route_function(name):
 
 
 def test_version():
-    assert_app_version_at_least('1.0.307')
+    assert_app_version_at_least('1.0.319')
 
 
 def test_bound_keeps_recent_user_and_assistant_messages():

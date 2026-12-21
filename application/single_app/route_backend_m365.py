@@ -369,7 +369,7 @@ def _pending_chat_flow(state):
 def _complete_chat_connection(user_id, tenant_id, auth_response):
     # These owners are initialized before an authenticated OAuth callback.
     from functions_m365_request_resume import get_m365_chat_request
-    from functions_m365_runtime import _conversation_access
+    from functions_m365_workflow_access import _conversation_access
     completed = get_m365_connection_service().complete_chat_connection(user_id, tenant_id, auth_response)
     if completed.get("return_to") == "profile":
         if completed.get("completion") == "popup":

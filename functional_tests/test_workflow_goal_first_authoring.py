@@ -32,7 +32,6 @@ from functions_workflow_execution import workflow_execution_scope
 from functions_workflow_runtime_store import WorkflowRuntimeLease
 from functions_workflow_structured_execution import StructuredWorkflowExecution
 from test_support import workflow_assist as wa
-from test_workflow_document_selection import action, extracted_runner, resolve
 from test_workflow_document_picker_recent_targets import document_actions_over_stubs
 from test_workflow_structured_flow import create_structured_runtime, task as structured_task
 from test_workflow_task_sequence import load_runner_helpers
@@ -118,7 +117,7 @@ def test_missing_time_does_not_hide_other_invalid_calendar_fields_or_guess_time(
     ('2025-01-01T00:00:00Z', False), ('bad', False), (None, False), (123, False),
 ])
 def test_added_uses_upload_time_without_metadata_modification_fallback(uploaded, expected):
-    config = action()['document_selection']
+    config = selection_tests.action()['document_selection']
     now = int(datetime(2026, 10, 14, 12, tzinfo=timezone.utc).timestamp())
     document = {'_ts': now, 'upload_date': uploaded, 'file_name': 'revision.pdf'}
     added = selection.DocumentSelectionMatcher({**config, 'time_basis': 'added'}, 1440, now=now)
@@ -132,10 +131,10 @@ def test_added_preview_and_runtime_share_revision_boundaries_and_upload_order(ca
     for identity, age, modified in [('new-revision', 10, 200), ('older-upload', 100, 1), ('metadata-only', 900000, 0)]:
         catalog.add_document(identity, _ts=int(now - modified),
             upload_date=datetime.fromtimestamp(now - age, timezone.utc).isoformat(), version=2)
-    config = action()
+    config = selection_tests.action()
     config['document_selection']['time_basis'] = 'added'
-    preview = resolve(catalog, config)
-    namespace = extracted_runner('_resolve_task_document_selection',
+    preview = selection_tests.resolve(catalog, config)
+    namespace = selection_tests.extracted_runner('_resolve_task_document_selection',
         current_workflow_execution=lambda: None, _get_recent_workflow_document_limit=lambda *_args: 10,
         DOCUMENT_ACTION_TYPE_MERGE='merge', DOCUMENT_ACTION_TYPE_COMPARISON='comparison', WorkflowInputError=ValueError)
     runtime = namespace['_resolve_task_document_selection'](
@@ -152,7 +151,7 @@ def entries(count=2):
 
 @pytest.mark.parametrize('kind', ['analyze', 'search', 'comparison', 'merge'])
 def test_closed_choice_cannot_drop_or_expand_captured_inputs(kind):
-    config = {**action(kind='choose'), 'merge_kind': 'pdf', 'output_format': 'pdf'}
+    config = {**selection_tests.action(kind='choose'), 'merge_kind': 'pdf', 'output_format': 'pdf'}
     decision = {'action': kind, 'summary': 'One grounded document action.'}
     if kind == 'comparison':
         decision.update(left='document_2', right=['document_1'])
@@ -177,7 +176,7 @@ def test_closed_choice_cannot_drop_or_expand_captured_inputs(kind):
 ])
 def test_invalid_decisions_never_dispatch(decision):
     with document_actions_over_stubs(), pytest.raises(choice.WorkflowActionChoiceError):
-        choice.apply_choice(action(kind='choose'), entries(), decision, {'search', 'analyze', 'comparison'}, {
+        choice.apply_choice(selection_tests.action(kind='choose'), entries(), decision, {'search', 'analyze', 'comparison'}, {
             'search': 10, 'analyze': 10, 'comparison': 10,
         })
 
@@ -231,7 +230,7 @@ def runtime(catalog, decision, *, durable=False):
     client = Client()
     client.chat = SimpleNamespace(completions=client)
     execution = Execution() if durable else None
-    namespace = extracted_runner('_resolve_workflow_runtime_choice', '_resolve_task_document_selection',
+    namespace = selection_tests.extracted_runner('_resolve_workflow_runtime_choice', '_resolve_task_document_selection',
         deepcopy=copy.deepcopy, current_workflow_execution=lambda: execution,
         _get_recent_workflow_document_limit=lambda *_args: 10,
         _raise_if_workflow_run_cancelled=lambda *_args: check(), get_settings=lambda: catalog.settings,
@@ -253,11 +252,11 @@ def test_runtime_captures_once_and_reuses_decision_after_catalog_growth(catalog,
     namespace, workflow, state = runtime(catalog, {'action': 'analyze', 'summary': 'Read the complete input.'}, durable=durable)
     run = namespace['_resolve_workflow_runtime_choice']
     with document_actions_over_stubs():
-        first, summary = run(workflow, action(kind='choose'), catalog.settings, 'run')
+        first, summary = run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
         catalog.add_document('later', _ts=int(time.time()))
-        resumed, again = run(workflow, action(kind='choose'), catalog.settings, 'run')
+        resumed, again = run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
         other, _ = run({**workflow, 'active_task': {'id': 'two', 'instructions': workflow['active_task']['instructions']}},
-                       action(kind='choose'), catalog.settings, 'run')
+                       selection_tests.action(kind='choose'), catalog.settings, 'run')
     assert first['document_ids'] == resumed['document_ids'] == ['first']
     assert len(other['document_ids']) == 2 and len(state['calls']) == 2
     assert summary == again and summary['selection_token_usage']['total_tokens'] == 15
@@ -275,7 +274,7 @@ def test_refused_or_invalid_choice_is_retained_not_replanned(catalog, failure):
     with document_actions_over_stubs():
         for _attempt in range(2):
             with pytest.raises(choice.WorkflowActionChoiceError):
-                namespace['_resolve_workflow_runtime_choice'](workflow, action(kind='choose'), catalog.settings, 'run')
+                namespace['_resolve_workflow_runtime_choice'](workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
     assert len(state['calls']) == 1
     assert workflow['_document_action_choice']['action'] == 'refuse'
 
@@ -285,7 +284,7 @@ def test_resume_rechecks_sources_gates_cancellation_and_integrity(catalog, chang
     catalog.add_document('first', scope='group', scope_id='group-1', _ts=int(time.time()))
     namespace, workflow, state = runtime(catalog, {'action': 'analyze', 'summary': 'Read captured files.'})
     run = namespace['_resolve_workflow_runtime_choice']
-    config = action(kind='choose', scopes=[{'scope_type': 'group', 'scope_id': 'group-1'}])
+    config = selection_tests.action(kind='choose', scopes=[{'scope_type': 'group', 'scope_id': 'group-1'}])
     with document_actions_over_stubs():
         run(workflow, config, catalog.settings, 'run')
         if change == 'permission':
@@ -310,7 +309,7 @@ def test_resume_rechecks_sources_gates_cancellation_and_integrity(catalog, chang
 def test_empty_dynamic_selection_never_calls_a_selection_or_processing_model(catalog):
     namespace, workflow, state = runtime(catalog, {})
     selected, summary = namespace['_resolve_workflow_runtime_choice'](
-        workflow, action(kind='choose'), catalog.settings, 'run')
+        workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
     assert selected['selection_summary']['count'] == 0 and summary is None
     assert state['calls'] == []
 
@@ -352,7 +351,7 @@ def test_real_dispatch_runs_exactly_one_chosen_action_without_agents_or_tools(ca
     if kind == 'comparison':
         decision.update(left='document_1', right=['document_2'])
     namespace, workflow, state = runtime(catalog, decision)
-    config = {**action(kind='choose'), 'merge_kind': 'pdf', 'output_format': 'pdf'}
+    config = {**selection_tests.action(kind='choose'), 'merge_kind': 'pdf', 'output_format': 'pdf'}
     workflow.update(document_action=config, runner_type='agent', chat_capabilities_enabled=True, allow_url_access=True)
     processed = []
     checkpoint = object()
@@ -391,7 +390,7 @@ def test_real_dispatch_runs_exactly_one_chosen_action_without_agents_or_tools(ca
                 'total_tokens': sum(value.get('token_usage', {}).get('total_tokens', 0) for value in values),
             },
         })
-        dispatch_namespace = extracted_runner('_execute_workflow_dispatch', '_create_token_usage_aggregate',
+        dispatch_namespace = selection_tests.extracted_runner('_execute_workflow_dispatch', '_create_token_usage_aggregate',
             '_accumulate_token_usage_summary', '_finalize_token_usage', '_coerce_token_count', **namespace)
         dispatch = dispatch_namespace['_execute_workflow_dispatch']
         result = dispatch(workflow, catalog.settings, '', 'run', None, {'unrelated_url': 'not allowed'})
@@ -429,7 +428,7 @@ def test_scoped_broad_search_never_adds_personal_or_other_workspaces(catalog):
         calls.append(kwargs)
         return {'results': []}
 
-    namespace = extracted_runner('_prepare_workflow_search_context',
+    namespace = selection_tests.extracted_runner('_prepare_workflow_search_context',
         normalize_mixed_source_correlation_id=lambda value: value,
         _is_document_search_workflow=lambda _action: True,
         _resolve_recent_document_action_targets=lambda _workflow, value, _settings: value,
@@ -462,11 +461,11 @@ def test_completed_task_recheck_cannot_replan_if_a_saved_decision_is_missing(cat
     namespace, workflow, state = runtime(catalog, {'action': 'analyze', 'summary': 'Read all files.'}, durable=True)
     run = namespace['_resolve_workflow_runtime_choice']
     with document_actions_over_stubs():
-        run(workflow, action(kind='choose'), catalog.settings, 'run')
-        run(workflow, action(kind='choose'), catalog.settings, 'run', allow_model=False)
+        run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
+        run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run', allow_model=False)
         del state['units']['document-choice:one']
         with pytest.raises(choice.WorkflowActionChoiceError, match='will not be replanned'):
-            run(workflow, action(kind='choose'), catalog.settings, 'run', allow_model=False)
+            run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run', allow_model=False)
     assert len(state['calls']) == 1
 
 
@@ -474,7 +473,7 @@ def test_completed_task_recheck_cannot_replan_if_a_saved_decision_is_missing(cat
 @pytest.mark.parametrize('recent', [False, True])
 def test_completed_task_without_its_capture_never_enumerates_or_calls_model(catalog, durable, recent):
     namespace, workflow, state = runtime(catalog, {'action': 'analyze', 'summary': 'Read all files.'}, durable=durable)
-    config = action(kind='choose') if recent else {
+    config = selection_tests.action(kind='choose') if recent else {
         'type': 'choose', 'target_mode': 'selected', 'document_ids': ['one'],
         'document_sources': [{'scope_type': 'personal', 'document_id': 'one'}],
     }
@@ -493,7 +492,7 @@ def test_processing_reader_fences_are_scoped_and_reset_after_failure(scoped_sear
         'type': 'search', 'selection_entries': entries(), 'runtime_choice_resolved': True,
     }
     workflow = {'user_id': 'owner', 'document_action': config}
-    namespace = extracted_runner('_execute_cancelable_workflow_step',
+    namespace = selection_tests.extracted_runner('_execute_cancelable_workflow_step',
         _raise_if_workflow_run_cancelled=lambda *_args: None, AgentExecutionCancelled=InterruptedError)
 
     def operation():
@@ -525,7 +524,7 @@ def test_provider_failure_is_retained_and_cannot_silently_choose_again(catalog, 
     with document_actions_over_stubs():
         for _attempt in range(2):
             with pytest.raises(choice.WorkflowActionChoiceError, match='model was unavailable'):
-                namespace['_resolve_workflow_runtime_choice'](workflow, action(kind='choose'), catalog.settings, 'run')
+                namespace['_resolve_workflow_runtime_choice'](workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
     assert len(state['calls']) == 1
 
 
@@ -542,10 +541,10 @@ def test_interrupted_decision_with_unknown_outcome_never_replans(catalog, durabl
 
         state['on_model'] = interrupted
         with document_actions_over_stubs(), pytest.raises(SystemExit):
-            run(workflow, action(kind='choose'), catalog.settings, 'run')
+            run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
         state['on_model'] = None
     with document_actions_over_stubs(), pytest.raises(choice.WorkflowActionChoiceError, match='new run'):
-        run(workflow, action(kind='choose'), catalog.settings, 'run')
+        run(workflow, selection_tests.action(kind='choose'), catalog.settings, 'run')
     assert len(state['calls']) == (0 if durable else 1)
 
 
@@ -574,7 +573,7 @@ def test_refusal_summary_reaches_structured_execution_and_attempt_history(monkey
     summary = {'action': 'refuse', 'summary': 'Specify the Merge output format.', 'input_count': 2,
                'selection_token_usage': {'total_tokens': 15}}
     task = structured_task('review')
-    task['document_action'] = action(kind='choose')
+    task['document_action'] = selection_tests.action(kind='choose')
     workflow, store, _, _ = create_structured_runtime({
         'id': 'workflow', 'user_id': 'owner', 'definition_version': 3, 'durable_execution': True,
         'runner_type': 'model', 'chat_capabilities_enabled': False, 'tasks': [task],
