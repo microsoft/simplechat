@@ -32,6 +32,7 @@ RULE = {
         "prompt": "An actual active fault or unhealthy state was reported. Exclude healthy results and no active alerts.",
     },
 }
+RECORD_CONDITION = {"type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90}
 BLUEPRINT = {
     "name": "Telemetry monitor", "trigger": {"type": "interval", "unit": "hours", "value": 1},
     "tasks": [{"title": "Read telemetry", "instructions": "Read current telemetry and report actual active faults."}],
@@ -176,6 +177,26 @@ def test_invalid_assist_edits_are_corrected_then_refused_without_a_write(operati
     assert services.recorder.named("dry_run") == []
 
 
+def test_assist_adds_a_record_value_rule_scoped_to_the_task_that_calculates():
+    body, _model, services = _assist([{
+        "op": "add_alert_rule", "severity": "high", "scope": {"type": "task", "task": "task_1"},
+        "condition": RECORD_CONDITION,
+    }])
+    added = wa.run(body, services)["candidate"]["alert_rules"][-1]
+    assert added["condition"] == RECORD_CONDITION
+    assert added["scope"]["type"] == "task" and added["scope"]["task_id"]
+
+
+@pytest.mark.parametrize("operation", [
+    {"op": "add_alert_rule", "severity": "high", "condition": RECORD_CONDITION},
+    {"op": "update_alert_rule", "rule": "alert_1", "condition": RECORD_CONDITION},
+])
+def test_assist_refuses_a_record_value_rule_that_names_no_task(operation):
+    body, model, services = _assist([operation])
+    assert wa.refusal(body, services).code == "assistant_output_invalid"
+    assert "scoped to the task that calculates the records" in str(model.envelope(1)["previous_attempt_errors"])
+
+
 def test_an_update_cannot_target_a_rule_removed_earlier_in_the_reply():
     body, _model, services = _assist([
         {"op": "remove_alert_rule", "rule": "alert_2"},
@@ -211,6 +232,9 @@ def test_rules_survive_real_dry_run_create_and_review_summary(harness):
     ({"type": "text_match", "mode": "contains_all", "values": ["ACTIVE", "FAULT"], "case_sensitive": True},
      {"type": "any_task"}),
     ({"type": "text_match", "mode": "regex", "pattern": "^FAULT:"}, {"type": "final"}),
+    ({"type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90},
+     {"type": "task", "task": 1}),
+    ({"type": "record_value", "field": "missing", "operator": "eq", "value": True}, {"type": "task", "task": 1}),
     ({"type": "file_sync", "outcome": "sync_failed"}, {"type": "final"}),
     ({"type": "no_output"}, {"type": "any_task"}),
     ({"type": "agent_signal", "signal_name": "fault", "min_severity": "high"}, {"type": "final"}),
@@ -226,6 +250,9 @@ def test_native_condition_variants_share_validation_and_accurate_disclosure(harn
         assert "case-sensitive" in text
     if condition["type"] == "agent_signal":
         assert "minimum severity: high" in text
+    if condition["type"] == "record_value":
+        assert text in ("Record value: occupancy_percentage is greater than 90", "Record value: missing is equal to true")
+        assert summary["rules"][0]["scope"] == "Read telemetry"
 
 
 @pytest.mark.parametrize("change", [
@@ -238,6 +265,11 @@ def test_native_condition_variants_share_validation_and_accurate_disclosure(harn
     {"id": "raw-rule-id"},
     {"sound": "louder"},
     {"condition": {"type": "text_match", "mode": "regex", "pattern": "["}},
+    # A record value rule names one calculated field, a number or a boolean, and the task it reads.
+    {"condition": {**RECORD_CONDITION}, "scope": {"type": "final"}},
+    {"condition": {**RECORD_CONDITION, "value": "90"}},
+    {"condition": {**RECORD_CONDITION, "value": True}},
+    {"condition": {key: value for key, value in RECORD_CONDITION.items() if key != "field"}},
 ])
 def test_invalid_blueprint_rules_fail_before_any_write(harness, change):
     blueprint = copy.deepcopy(BLUEPRINT)

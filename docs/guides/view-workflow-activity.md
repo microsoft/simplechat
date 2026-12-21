@@ -86,7 +86,7 @@ The page shows the run's name and a status that matches the Workflows run histor
 | "No activity yet" | The conversation has no run on record, or the run finished before activity was tracked. | Start the workflow. The page picks the run up when it begins. |
 | There is no **Cancel run** | The run is not live. | None needed. A finished run cannot be cancelled. |
 | The timeline stopped moving | The run settled, or is waiting on you. | Check the status. A run waiting for an approval or a sign-in needs you to act in Approvals or Settings. |
-| **Alerts** says a rule was not checked | The run's output is longer than the alert model can read in one request, or the model could not be reached. The rule is never judged on part of the output. | Use a model with a larger input limit for the workflow, scope the rule to the task whose output it needs, or set **If a model evaluated condition cannot be judged** to alert so you hear about it. |
+| **Alerts** says a rule was not checked | The run's output is longer than the alert model can read in one request, or the model could not be reached. The rule is never judged on part of the output. For a record value rule, the task calculated no complete records with that field, or its values are not numbers. | Use a model with a larger input limit for the workflow, scope the rule to the task whose output it needs, or set **If a condition cannot be checked** to alert so you hear about it. For a record value rule, name the field in the task's instructions exactly as the rule does. |
 | A message about activity "no longer available" | The server stopped sharing the run, for example when access changed. | Choose **Refresh**. If it persists, reopen the page from the workflow. |
 
 ## Related

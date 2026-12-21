@@ -2,10 +2,13 @@
 """Closed, ID-free alert schemas shared by workflow AI authoring surfaces."""
 
 from functions_workflow_alerts import (
+    WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS,
     WORKFLOW_ALERT_DELIVERIES,
     WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH,
     WORKFLOW_ALERT_FILE_SYNC_OUTCOMES,
     WORKFLOW_ALERT_MAX_TEXT_VALUES,
+    WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH,
+    WORKFLOW_ALERT_RECORD_OPERATORS,
     WORKFLOW_ALERT_REGEX_MAX_LENGTH,
     WORKFLOW_ALERT_RULE_NAME_MAX_LENGTH,
     WORKFLOW_ALERT_RUN_STATUSES,
@@ -46,6 +49,17 @@ def alert_condition_schema(*, file_sync=True):
         variants.append({
             'type': 'object', 'additionalProperties': False, 'required': ['type', *required],
             'properties': {'type': {'const': kind}, **properties},
+        })
+    for operators, value in (
+        (list(WORKFLOW_ALERT_RECORD_OPERATORS), {'type': 'number'}),
+        (sorted(WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS), {'type': 'boolean'}),
+    ):
+        variants.append({
+            'type': 'object', 'additionalProperties': False, 'required': ['type', 'field', 'operator', 'value'],
+            'properties': {
+                'type': {'const': 'record_value'}, 'field': _text(WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH),
+                'operator': {'enum': operators}, 'value': value,
+            },
         })
     for mode in sorted(WORKFLOW_ALERT_TEXT_MATCH_MODES):
         properties = (

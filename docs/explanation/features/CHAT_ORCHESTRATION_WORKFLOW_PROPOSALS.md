@@ -63,7 +63,9 @@ deterministic guarantee of a live model's response.
 
 The closed blueprint accepts `alerts: {mode: "rules", rules: [...]}` with up to 20 rules.
 Rules use native severities, conditions and pop-up options; a task scope uses its 1-based
-position in the blueprint, never a stored task ID. The server checks native alert validation
+position in the blueprint, never a stored task ID. From 1.0.333 a rule can be a `record_value`
+condition: when the requested threshold is on a figure a task calculates from its spreadsheets, the
+server compares the calculated records and no model judges the report's text. The server checks native alert validation
 and maps positions to deterministic saved IDs. Existing `every_run`/`failures_only` blueprint
 shapes retain their quiet, bell-only behavior. One-shot large-work hand-offs are unchanged.
 
