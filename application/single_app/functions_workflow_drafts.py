@@ -69,6 +69,7 @@ from functions_personal_workflows import (
     get_workflow_max_tasks,
     normalize_personal_workflow_task_runner,
     resolve_personal_workflow_agent_type,
+    revise_personal_workflow,
 )
 from functions_settings import is_user_workflows_enabled_for_user, read_user_settings_snapshot
 from functions_source_review import has_url_access_app_role, is_url_access_enabled_for_user
@@ -90,6 +91,7 @@ from functions_workflow_definitions import (
     existing_server_created_workflow,
     normalize_workflow_origin,
     workflow_definition_for_editor,
+    workflow_definition_revision,
 )
 from functions_workflow_handoff_builder import (
     HANDOFF_CONTENT_MAX_LENGTH,
@@ -1905,6 +1907,100 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
     return _log_draft_outcome(
         'create_from_payload', user_id, _success(workflow_definition_for_editor(workflow), created=created),
     )
+
+
+# ---------------------------------------------------------------------------
+# Revising a workflow chat created (from 1.0.326)
+# ---------------------------------------------------------------------------
+
+def _task_key(task):
+    return (str(task.get('name') or ''), str(task.get('instructions') or ''))
+
+
+def keep_revised_task_ids(payload, stored_tasks, *, workflow_id, revision_proposal_id):
+    """Give each revised task the stored id of the task it continues, and remap alert scopes to match.
+
+    Past run step views, task-scoped alert rules and resume-failed retries join on task id, so a
+    task the revision keeps must keep its id. A revised task continues the stored task with the
+    same name and instructions, else the one with the same name, each stored task at most once.
+    Any other task is new: its id derives from the revision proposal, so it never collides with a
+    stored id. Changes ``payload`` in place and returns it.
+    """
+    stored = [task for task in stored_tasks or () if isinstance(task, dict) and task.get('id')]
+    used = set()
+    chosen = {}
+    tasks = payload.get('tasks') or []
+    for match in (_task_key, lambda task: _task_key(task)[0]):
+        for index, task in enumerate(tasks):
+            if index in chosen:
+                continue
+            found = next(
+                (item for item in stored if item['id'] not in used and match(item) == match(task)), None,
+            )
+            if found is not None:
+                chosen[index] = found['id']
+                used.add(found['id'])
+    id_map = {}
+    for index, task in enumerate(tasks):
+        new_id = chosen.get(index) or _derived_id(workflow_id, 'task', revision_proposal_id, index)
+        id_map[task['id']] = new_id
+        task['id'] = new_id
+    for rule in payload.get('alert_rules') or ():
+        scope = rule.get('scope') if isinstance(rule, dict) else None
+        if isinstance(scope, dict) and scope.get('task_id') in id_map:
+            scope['task_id'] = id_map[scope['task_id']]
+    return payload
+
+
+def revise_personal_workflow_from_blueprint(user_id, blueprint, handles, *, workflow, revision, settings,
+                                            user_info=None, resolve_document=None, user_settings_reader=None):
+    """Apply a revision proposal's blueprint to the stored workflow chat created. Returns a draft outcome.
+
+    ``workflow`` is the stored record the revision was proposed against and ``revision`` the
+    ``{'proposal_id', 'revised_at', 'definition_revision'}`` of the proposal. The blueprint gets
+    every draft check except the per-user cap (nothing is created) and becomes the workflow's
+    authored definition under its own id; the save refuses a workflow that changed since the
+    revision was proposed, was deleted or has an active run. The enabled state stays as
+    stored, URL Access is granted again from ``user_info``'s roles, and tasks the revision keeps keep their ids. Returns
+    ``{'ok', 'workflow', 'errors'}``.
+    """
+    user_id = _required_id(user_id, 'user id')
+    settings = _required_settings(settings)
+    workflow_id = str(uuid.UUID(str((workflow or {}).get('id'))))
+    if not _workflows_available(settings, user_info):
+        return _log_draft_outcome('revise', user_id, _failure([draft_error('workflows_unavailable')]))
+    if workflow_definition_revision(workflow) != (revision or {}).get('definition_revision'):
+        return _log_draft_outcome('revise', user_id, _failure([draft_error(
+            'workflow_definition_conflict', '', 'This workflow changed since the change was proposed.',
+        )]))
+    reader, resolver = _draft_seams(user_settings_reader, resolve_document)
+    payload, errors = _checked_blueprint(
+        user_id, blueprint, handles, workflow_id=workflow_id, settings=settings, user_info=user_info,
+        enabled=workflow.get('is_enabled') is True, check_quota=False, reader=reader, resolver=resolver,
+    )
+    if errors:
+        return _log_draft_outcome('revise', user_id, _failure(errors))
+    keep_revised_task_ids(
+        payload, workflow.get('tasks'), workflow_id=workflow_id, revision_proposal_id=revision['proposal_id'],
+    )
+    payload.update({'id': workflow_id, 'definition_revision': revision['definition_revision']})
+    # The grant is the applying user's now, or none: never the stored one, which a save would keep.
+    payload.setdefault('url_access_authorized', False)
+    try:
+        saved = revise_personal_workflow(
+            user_id, payload, actor_user_id=user_id, settings=settings,
+            revision={'proposal_id': revision['proposal_id'], 'revised_at': revision['revised_at']},
+            user_settings_reader=reader, resolve_document=resolver, sanitize_source=_project_source,
+        )
+    except WorkflowLoopLimitError:
+        raise
+    except WorkflowDefinitionConflict as exc:
+        return _log_draft_outcome('revise', user_id, _failure(
+            [draft_error(exc.code, '', exc.public_message)],
+        ))
+    except (ValueError, PermissionError, LookupError, DocumentHeldError) as exc:
+        return _log_draft_outcome('revise', user_id, _failure(_blueprint_build_errors(exc)))
+    return _log_draft_outcome('revise', user_id, _success(workflow_definition_for_editor(saved)))
 
 
 # ---------------------------------------------------------------------------
