@@ -23,6 +23,8 @@ the model never sees one of this request's IDs, so to the model the label is the
 
 ``source_coverage`` and ``source_coverage_note`` say which selected sources a plan does not
 read: once to the planner as an observation, to the person on the plan, and after the answer.
+A selected source a step gives a workflow to read when it runs is accounted for, not unused: the
+workflow's proposal or run lists it, and nothing says it was left out (from 1.0.315).
 
 Design: section 7.4 of docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 """
@@ -204,25 +206,40 @@ def scope_continued(seeds):
     return isinstance(scope, dict) and scope.get('origin') == 'continued'
 
 
-def source_coverage(selected_document_ids, used_document_ids, file_names=None, *, continued=False):
-    """Which selected sources a plan does not read, for the plan to carry. ``None`` when it reads all."""
+def source_coverage(
+    selected_document_ids, used_document_ids, file_names=None, *, continued=False, workflow_input_ids=None,
+):
+    """Which selected sources a plan does not read, for the plan to carry. ``None`` when it reads all.
+
+    ``workflow_input_ids`` are the documents a step of the plan gives a workflow to read when it
+    runs (``workflow_input_document_ids``). A selected one the plan does not read now is not unused:
+    it is recorded in ``workflow_inputs``, where nothing tells the person it was left out (from
+    1.0.315; run 26, WF-06 and WF-10 proposed a workflow that reads both selected sources and the
+    reply said the answer "did not read any of the 2 selected sources"). It is still not counted as
+    read: the answer did not read it.
+    """
     used = set(used_document_ids or ())
+    handed = set(workflow_input_ids or ())
     selected = [value for value in dict.fromkeys(selected_document_ids or ()) if isinstance(value, str) and value]
-    unused = [value for value in selected if value not in used]
-    if not unused:
+    not_read = [value for value in selected if value not in used]
+    unused = [value for value in not_read if value not in handed]
+    to_workflow = [value for value in not_read if value in handed]
+    if not not_read:
         return None
     names = file_names if isinstance(file_names, dict) else {}
+
+    def row(value):
+        return {
+            'document_id': value,
+            **({'file_name': names[value]} if isinstance(names.get(value), str) and names[value] else {}),
+        }
+
     return {
         # The person selected nothing this turn: its sources are the chat's (from 1.0.200).
         **({'scope': 'continued'} if continued is True else {}),
         'selected_count': len(selected),
-        'unused': [
-            {
-                'document_id': value,
-                **({'file_name': names[value]} if isinstance(names.get(value), str) and names[value] else {}),
-            }
-            for value in unused
-        ],
+        'unused': [row(value) for value in unused],
+        **({'workflow_inputs': [row(value) for value in to_workflow]} if to_workflow else {}),
     }
 
 
