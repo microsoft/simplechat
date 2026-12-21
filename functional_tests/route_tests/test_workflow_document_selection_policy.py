@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / 'functional_tests'))
 from functions_workflow_runtime_store import RuntimeUnavailable
 from test_workflow_document_selection import action, catalog, predicate
 from test_workflow_document_picker_recent_targets import document_actions_over_stubs
+from test_support.public_error_names import add_public_error_names
 
 ROUTES = ROOT / 'application' / 'single_app' / 'route_backend_workflows.py'
 
@@ -76,6 +77,7 @@ def preview_api(catalog):
     }
     node = next(node for node in ast.parse(ROUTES.read_text(encoding='utf-8')).body
                 if isinstance(node, ast.FunctionDef) and node.name == '_workflow_document_selection_preview_response')
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(ROUTES), 'exec'), namespace)
     app = Flask('document-selection-preview')
     app.add_url_rule('/user', endpoint='personal', view_func=lambda: namespace[node.name](), methods=['POST'])

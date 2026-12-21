@@ -34,6 +34,7 @@ import pytest
 import werkzeug
 
 from test_support.app_stubs import import_app_module
+from test_support.public_error_names import add_public_error_names
 
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -55,6 +56,7 @@ def load_functions(filename, names, namespace):
     assert len(selected) == len(names)
     for node in selected:
         node.decorator_list = []
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), filename, "exec"), namespace)
     return namespace
 
