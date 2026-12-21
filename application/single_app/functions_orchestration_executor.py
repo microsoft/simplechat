@@ -2380,6 +2380,9 @@ def _execute_dependency_plan(
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
             observation = result.get('observation')
+            # A waited run that failed, was cancelled or was left running when the user stopped the
+            # plan was started: its step keeps saying so, for the answer's facts and the reply's note.
+            run_sidecar = result.get('workflow_run') if step['capability_id'] == CAPABILITY_WORKFLOW_RUN else None
             delivery = {
                 field: deepcopy(result[field]) for field in ('outputs', 'output_error')
                 if step['role'] == 'render' and field in result
@@ -2394,6 +2397,8 @@ def _execute_dependency_plan(
                 replan_hint=result.get('replan_hint'),
             )
             result.update(delivery)
+            if isinstance(run_sidecar, dict):
+                result['workflow_run'] = deepcopy(run_sidecar)
             if completeness:
                 result['task_completeness'] = completeness
             if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
@@ -2417,8 +2422,9 @@ def _execute_dependency_plan(
 
             context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
-        if step['capability_id'] == CAPABILITY_WORKFLOW_RUN and status != STEP_STATUS_WAITING:
-            # Run steps run before every answer step, so each answer is told what became of them.
+        if step['capability_id'] == CAPABILITY_WORKFLOW_RUN:
+            # Run steps run before every answer step, so each answer is told what became of them. An
+            # answer that doesn't read a run the plan still waits for runs now, and is told as well.
             from functions_orchestration_workflow_runs import workflow_run_answer_fact
 
             fact = workflow_run_answer_fact(

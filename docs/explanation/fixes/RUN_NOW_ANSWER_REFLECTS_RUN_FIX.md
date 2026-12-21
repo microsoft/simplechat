@@ -46,10 +46,12 @@ One failure class, three gaps.
 | `functions_workflow_result_reader.py` | `read_workflow_result(..., analysis_as_excerpts=False)`. With it, a saved-analysis task is excerpted from its authoritative output like any other task, counted in `analysis_excerpted`; the all-multi-parent-report refusal applies only without it. |
 | `functions_orchestration_workflow_results.py` | The plan's reads and its authorization of stored result contexts use `analysis_as_excerpts=True`. |
 | `functions_workflow_result_followup.py` | The result fence adds "Outputs: the saved analysis text each task wrote in this run." when `analysis_excerpted`. |
-| `functions_orchestration_workflow_runs.py` | `workflow_run_answer_fact`: per run step, `workflow`, `saved`, `enabled`, `schedule`, `started`, `result` (where the result is) and `not_started`. No id or handle. |
-| `functions_orchestration_executor.py` | Records each ended run step's fact in `context.workflow_run_outcomes`. |
+| `functions_orchestration_workflow_runs.py` | `workflow_run_answer_fact`: per run step, `workflow`, `saved`, `enabled`, `schedule`, `started`, `result` (where the result is), and `not_started` or `not_confirmed`. `started` comes from the step's recorded run, not its status; `null` means it can't be confirmed. No id or handle. |
+| `functions_orchestration_workflow_run_outcomes.py` | The `result` codes. |
+| `functions_orchestration_workflow_run_wait.py` | `reads_run_step`: whether a step is given a run's result, directly or in an answer written from it. |
+| `functions_orchestration_executor.py` | Records each run step's fact in `context.workflow_run_outcomes`, also while the plan waits. A failed or stopped run step keeps its recorded run, which was dropped before, so the reply's note for a failed, cancelled or stopped waited run now appears. |
 | `functions_orchestration_schema.py` | Plans run `workflow_run` steps right after workflow proposals, before every other step. A run step depends on nothing, so no edge moves. |
-| `functions_orchestration_composition.py` | Each `compose` step gets `started_workflows` and `STARTED_WORKFLOWS_POLICY`; the claim check reads the facts as a source. |
+| `functions_orchestration_composition.py` | Each `compose` step gets `started_workflows` and `STARTED_WORKFLOWS_POLICY`; `in_this_answer` only for a step that reads the run; the claim check reads the facts as a source. |
 | `functions_orchestration_workflow_context.py` | The catalog query reads `origin.conversation_id`; an entry a proposal in this conversation saved gets `"saved_in_this_conversation": true` and ranks after named workflows. The id never reaches the planner. |
 | `functions_orchestration_planner.py` | The run instructions say a plan starting a workflow never also does its work, and that every compose step is given `started_workflows`. `WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS` is appended only when an entry has the flag. |
 | `functional_tests/test_support/workflow_catalog_query.py` | Mirrors the new catalog column. |
@@ -66,8 +68,18 @@ from the step's sidecar and the turn's catalog, and the catalog flag from the st
 ]
 ```
 
-`result` is `in_this_answer`, `posted_to_this_chat`, `posted_to_this_chat_when_it_finishes`,
-`on_its_run_page_in_workflows`, `run_failed`, `run_cancelled` or `none`.
+`result` is `in_this_answer`, `not_given_to_this_step`, `posted_to_this_chat`,
+`posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`, `run_failed`, `run_cancelled`,
+`unknown` or `none`.
+
+| What happened | `started` | `result` |
+| --- | --- | --- |
+| Waited run finished; this step reads it | `true` | `in_this_answer` |
+| Waited run finished, or is still running; this step doesn't read it | `true` | `not_given_to_this_step` |
+| Waited run failed or was cancelled | `true` | `run_failed`, `run_cancelled` |
+| Wait timed out, or the user stopped the plan | `true` | `posted_to_this_chat_when_it_finishes` |
+| The step failed, or completed, with no readable record of its run | `null` | `unknown` |
+| Refused with a reason, skipped, or no signed-in session | `false` | `none` |
 
 ### Tests
 
@@ -75,9 +87,11 @@ from the step's sidecar and the turn's catalog, and the catalog flag from the st
   tasks) and WF-10 (two tasks) run shapes, scrubbed. Without the plan mode the reader returns only saved
   analyses (the run 26 cause); with it, every task's text is excerpted, final output first, with the
   same digest; `_reader_outcome` returns `read`; Follow up's fence is unchanged.
-- `functional_tests/test_orchestration_workflow_run_answer_facts.py`: the facts for every wait outcome,
-  not-started and failed steps, no ids; run steps ordered first; only compose steps get the facts; the
-  catalog flag only for this conversation, ranking, no id; the planner instructions only with a flag.
+- `functional_tests/test_orchestration_workflow_run_answer_facts.py`: the facts from
+  results of the real resume path (completed, failed, cancelled, stopped, timed out, still running,
+  storage error); plans executed end to end whose answer doesn't read a failed or cancelled run, whose
+  start was never confirmed, or that had no signed-in session; `in_this_answer` only for a step given
+  the run; no ids; run steps ordered first; only compose steps get the facts; the catalog flag only for this conversation, ranking, no id; the planner instructions only with a flag.
 - The existing wait, results, Follow up, planning-context and off-golden suites, run one file at a time.
 
 ### Impact

@@ -113,6 +113,11 @@ from functions_orchestration_visuals import (
 from functions_orchestration_workflow_context import (
     existing_workflow_reports, resolve_turn_time_zone, workflow_answer_time_line,
 )
+from functions_orchestration_workflow_run_outcomes import (
+    WORKFLOW_RUN_RESULT_IN_THIS_ANSWER,
+    WORKFLOW_RUN_RESULT_NOT_GIVEN,
+)
+from functions_orchestration_workflow_run_wait import reads_run_step
 from functions_task_completeness import (
     ANSWER_CHECK_LIMITATION, CANDIDATE_REPLY_POLICY, CANDIDATE_RESPONSE_FORMAT,
     answer_deliverable_with_gaps, ask_for_candidate,
@@ -219,16 +224,20 @@ EXISTING_WORKFLOWS_POLICY = (
 )
 # Given with started_workflows, what became of each saved workflow this plan started (run 26).
 STARTED_WORKFLOWS_POLICY = (
-    'started_workflows are the saved workflows this plan started, as the application recorded '
+    'started_workflows are the saved workflows this plan was to start, as the application recorded '
     'them: each one\'s name, that it is saved, whether it is turned on ("enabled") and its '
     'schedule, whether this request started it ("started"), and where its result is ("result"). '
-    'State a started workflow\'s status only from there. "in_this_answer": its result is among '
-    'the named inputs; answer from it. "posted_to_this_chat" or '
+    'State a started workflow\'s status only from there. "in_this_answer": its result, or an answer '
+    'written from it, is among the named inputs; answer from it. "not_given_to_this_step": its '
+    'result is reported separately from this step; do not state what it found, and do not say its '
+    'result, findings or data are missing. "posted_to_this_chat" or '
     '"posted_to_this_chat_when_it_finishes": its result is posted to this chat separately; say so, '
     'and do not say its result, findings or data are missing, and do not state what it found. '
     '"on_its_run_page_in_workflows": its result is on its run page in Workflows. "run_failed" or '
-    '"run_cancelled": it ended without a result. A workflow with "started": false was not started, '
-    'for the reason given. Never say a workflow listed here is only proposed or not yet created.'
+    '"run_cancelled": it was started and ended without a result. A workflow with "started": false '
+    'was not started, for the reason given. "started": null, with "result": "unknown": the '
+    'application could not confirm whether it started; say that, and never say that it did or did '
+    'not start. Never say a workflow listed here is only proposed or not yet created.'
 )
 MISSING_IMAGE_POLICY = (
     'Some requested images could not be generated; they are listed as unavailable_images. Do not '
@@ -582,14 +591,26 @@ def _started_workflows(step, context):
     """What a compose step is told of the saved workflows its plan started (run 26).
 
     The plan runs every workflow_run step before any answer step, so each fact is recorded by
-    then. ``[]`` for any other step or a plan that starts none.
+    then. A run's result is ``in_this_answer`` only for a step that is given it; any other step is
+    told it is reported separately. ``[]`` for any other step or a plan that starts none.
     """
     if step.get('capability_id') != CAPABILITY_COMPOSE:
         return []
     outcomes = getattr(context, 'workflow_run_outcomes', None)
     if not isinstance(outcomes, dict):
         return []
-    return [deepcopy(fact) for fact in outcomes.values() if isinstance(fact, dict)]
+    available = getattr(context, 'task_results', None) or {}
+    facts = []
+    for run_step_id, outcome in outcomes.items():
+        if not isinstance(outcome, dict):
+            continue
+        fact = deepcopy(outcome)
+        if fact.get('result') == WORKFLOW_RUN_RESULT_IN_THIS_ANSWER and not reads_run_step(
+            getattr(context, 'plan_steps', None), step, run_step_id, available,
+        ):
+            fact['result'] = WORKFLOW_RUN_RESULT_NOT_GIVEN
+        facts.append(fact)
+    return facts
 
 
 def _missing_optional_inputs(step, context):

@@ -23220,7 +23220,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9233824d86795802c34ecc35166bc404135606d37ae744b7fc6f621a7e7a7360"
+        "module_sha256": "a79a394d5558c17b7f83aa2e1207e066cef1bc1af74dd42421dd1c6ad7fe70e4"
       },
       "classification": "sdk-compatible",
       "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.306: the boundary's own AST is unchanged; the module's imports changed when part A of the import layering work moved definitions it uses (or that sat beside it) into lower modules, which changed only the module fingerprint. Review 1.0.313: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",
@@ -23248,7 +23248,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9233824d86795802c34ecc35166bc404135606d37ae744b7fc6f621a7e7a7360"
+        "module_sha256": "a79a394d5558c17b7f83aa2e1207e066cef1bc1af74dd42421dd1c6ad7fe70e4"
       },
       "classification": "sdk-compatible",
       "contract": "_write_plan_wait: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.306: the boundary's own AST is unchanged; the module's imports changed when part A of the import layering work moved definitions it uses (or that sat beside it) into lower modules, which changed only the module fingerprint. Review 1.0.313: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged.",

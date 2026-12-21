@@ -251,7 +251,11 @@ given `started_workflows`: what became of each workflow the plan started (see
 [Chat orchestration workflow runs](CHAT_ORCHESTRATION_WORKFLOW_RUNS.md#what-the-answer-is-told)).
 For a waited run its `result` is `in_this_answer`, `posted_to_this_chat`,
 `posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`,
-`run_failed` or `run_cancelled`, matching the outcomes above.
+`run_failed` or `run_cancelled`, matching the outcomes above. A step that
+doesn't read the run gets `not_given_to_this_step` in place of
+`in_this_answer`, and also while the plan still waits. If the step failed
+without recording how the wait ended, `started` is `null` and `result` is
+`unknown`.
 
 ### Turning the setting off mid-wait
 

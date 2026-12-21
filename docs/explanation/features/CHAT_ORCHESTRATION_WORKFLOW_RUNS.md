@@ -386,16 +386,29 @@ roles, so the role check never runs against an empty role list.
 
 From 1.0.313 the plan runs its `workflow_run` steps right after its workflow
 proposals and before every other step, and each `compose` step is given
-`started_workflows`, one entry per run step that ended
-(`workflow_run_answer_fact`):
+`started_workflows`, one entry per run step (`workflow_run_answer_fact`):
 
 | Field | Value |
 | --- | --- |
 | `workflow` | The saved name. |
 | `saved`, `enabled`, `schedule` | From the turn's catalog: the workflow exists, whether it's on, and its schedule. |
-| `started` | Whether this request started the run, or found it already started. |
-| `result` | `in_this_answer`, `posted_to_this_chat`, `posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`, `run_failed`, `run_cancelled` or `none`. |
+| `started` | `true` when this request started the run, or found it already started; `false` when it didn't; `null` when that can't be confirmed. |
+| `result` | `in_this_answer`, `not_given_to_this_step`, `posted_to_this_chat`, `posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`, `run_failed`, `run_cancelled`, `unknown` or `none`. |
 | `not_started` | When it didn't start, the application-owned reason. |
+| `not_confirmed` | When `started` is `null`, application-owned text saying so. |
+
+`started` comes from what the step recorded about its run, never from the
+step's status. A waited run that failed or was cancelled fails its step, but it
+was started, and the executor keeps the run on the failed or stopped step so
+the answer, the reply's note and the run link agree. A step that ran and
+recorded nothing, for example because storage failed after the run was queued,
+gives `null`. A skipped step, or one stopped at the sign-in check, started
+nothing.
+
+`in_this_answer` is decided per `compose` step: only a step that reads the run,
+or an answer written from it, gets it. Any other step, and a step written while
+the plan still waits, gets `not_given_to_this_step`: the result is reported
+separately, so the step neither states it nor calls it missing.
 
 No id or handle is included. The answer states the workflow's status only from
 there and never says a listed workflow is only proposed or not yet created, or
