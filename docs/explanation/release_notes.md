@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.335)**
+
+#### User Interface Enhancements
+
+*   **Latest Features Brought Up to Date Through 1.0.334**
+    *   The 1.0 list has three new cards for people: See a Workflow Run, Step by Step; Emails and Invites Ask for the Details Only You Can Give; and Dictate Live and Listen Along. The new cards are shown by default, and saved visibility choices are kept.
+    *   Admins have two new cards: per-person token limits with API Management, and the voice settings. Enterprise Connections for Microsoft 365 now has a screenshot.
+    *   Cards already on the list describe what they do today, including Ask AI building decisions and loops in the task builder and the app roles that narrow Orchestrate and Microsoft 365. The context card now covers the context ring only, because voice has its own card.
+    *   Cards also name what came in 1.0.313 to 1.0.334: changing a workflow from the chat that created it, run-now results shown as they are or worked on, files made from a run, every file a request asks for, Nothing found on tool calls, alerts on a calculated number and choosing group members for an invite.
+    *   The Latest Release pages on the documentation site match the app.
+    *   (Ref: `support_menu_config.py`, `static/images/features/`, `docs/latest-release/`, `latest_release_features.yml`, `media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
+
 ### **(v1.0.334)**
 
 #### Bug Fixes
