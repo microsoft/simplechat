@@ -12,10 +12,10 @@ from functions_analysis_access import AnalysisResultUnavailable
 from functions_appinsights import log_event
 from functions_chat_artifact_access import _get_authorized_chat_artifact_message
 from functions_generated_artifact_sources import has_generated_artifact_source
-from functions_orchestration_artifacts import (
+from functions_orchestration_artifacts import load_orchestration_output_history
+from functions_orchestration_artifact_binding import (
     ORCHESTRATION_ARTIFACT_KIND,
     is_orchestration_artifact_source,
-    load_orchestration_output_history,
 )
 from functions_orchestration_output_store import (
     OutputConflictError,

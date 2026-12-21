@@ -489,8 +489,9 @@ def _captured_foundry_definition(definition, agent_id, endpoint, api_version, ca
     # Server projections initialize application dependencies; discovery and legacy
     # calls must not import them before the owning invocation is initialized.
     from functions_orchestration_external_configuration import (
-        EXTERNAL_ACQUISITION_VERSION, FOUNDRY_OBSERVED_RUN, _pinned_tools, foundry_definition_snapshot,
+        FOUNDRY_OBSERVED_RUN, _pinned_tools, foundry_definition_snapshot,
     )
+    from functions_orchestration_external_configuration_contracts import EXTERNAL_ACQUISITION_VERSION
 
     try:
         value = foundry_definition_snapshot(definition)

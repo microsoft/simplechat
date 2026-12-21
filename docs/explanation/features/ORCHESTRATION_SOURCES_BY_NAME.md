@@ -1,8 +1,8 @@
 # Orchestration Sources by Name
 
-Version: 1.0.306
+Version: 1.0.315
 Implemented in: 0.261.502
-Workflow inputs accounted for from: 1.0.306
+Workflow inputs accounted for from: 1.0.315
 
 ## Overview
 
@@ -103,7 +103,7 @@ A selected operation the plan does not use is still a refusal.
 A model cannot write `source_coverage`. The server removes it from a reply and states it
 again each time the plan is checked, including after a plan edit.
 
-### A selected source the plan gives a workflow to read (from 1.0.306)
+### A selected source the plan gives a workflow to read (from 1.0.315)
 
 A selected source a step hands to a workflow is accounted for, not unused:
 

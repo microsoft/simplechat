@@ -433,7 +433,7 @@ def resolve_image_reference_candidates(seeds, user_id, conversation_id, candidat
     """
     seeds = deepcopy(seeds or {})
     if settings is not None:
-        from functions_orchestration_images import image_generation_readiness
+        from functions_orchestration_image_readiness import image_generation_readiness
 
         readiness = image_generation_readiness(settings)
         if readiness.get('status') != 'available' or not readiness.get('max_reference_images'):
@@ -2211,7 +2211,7 @@ def _outcome_sources(run):
     plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
     coverage = plan.get('source_coverage') if isinstance(plan.get('source_coverage'), dict) else None
     if coverage and type(coverage.get('selected_count')) is int:
-        # A source given to a workflow to read later was not read by that turn (from 1.0.306).
+        # A source given to a workflow to read later was not read by that turn (from 1.0.315).
         not_read = [
             row for key in ('unused', 'workflow_inputs') for row in coverage.get(key) or () if isinstance(row, dict)
         ]

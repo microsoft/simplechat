@@ -797,7 +797,6 @@ class OpenApiPlugin(BasePlugin):
             KernelPlugin: A kernel plugin with all API operations as functions
         """
         from semantic_kernel.functions.kernel_plugin import KernelPlugin
-        import logging
         
         log_event("[OPEN_API_PLUGIN] Creating kernel plugin", extra={"plugin_name": plugin_name})
         logging.info(f"[OPEN_API_PLUGIN] Available methods on self: {[m for m in dir(self) if not m.startswith('_') and callable(getattr(self, m))]}")
@@ -1518,8 +1517,6 @@ class OpenApiPlugin(BasePlugin):
         Returns:
             Dict containing the operation result
         """
-        import logging
-        
         log_event("[OPEN_API_PLUGIN] call_operation called", extra={"operation_name": operation_id, "argument_count": len(kwargs)})
         
         found = self._find_operation(operation_id)

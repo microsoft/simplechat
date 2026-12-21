@@ -1,7 +1,7 @@
 # Workflow Proposal Source Coverage Fix
 
-Version: 1.0.306
-Fixed in: 1.0.306
+Version: 1.0.315
+Fixed in: 1.0.315
 
 ## Issue
 
@@ -57,7 +57,7 @@ task's documents by name.
 | `application/single_app/functions_orchestration_source_names.py` | `source_coverage` takes `workflow_input_ids` and records `workflow_inputs` |
 | `application/single_app/functions_orchestration_context.py` | An earlier turn's `sources.read` does not count workflow inputs |
 | `application/single_app/functions_orchestration_plan_editing.py` | An edited plan is given the planning context, so it states the same coverage |
-| `application/single_app/config.py` | Version 1.0.306 |
+| `application/single_app/config.py` | Version 1.0.315 |
 | `functional_tests/test_orchestration_proposal_source_coverage.py` | New |
 | `functional_tests/test_support/orchestration_run26_proposal_source_coverage_case.json` | The three saved plans, ids and text replaced |
 

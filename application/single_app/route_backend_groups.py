@@ -42,6 +42,7 @@ from functions_settings import (
 )
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_route_errors import log_route_exception
+from public_errors import public_error_message
 
 # Names other modules take from this one, through `from route_backend_groups import *` or by name.
 # functional_tests/test_module_all_exports.py fails when a module uses a name from
@@ -296,7 +297,7 @@ def register_route_backend_groups(bp):
             group_doc = create_group_for_current_user(name, description)
             return jsonify({"id": group_doc["id"], "name": group_doc["name"]}), 201
         except PermissionError as ex:
-            return jsonify({"error": str(ex)}), 403
+            return jsonify({"error": public_error_message(ex, 'You do not have permission to create a group.', context='api_create_group')}), 403
         except Exception as ex:
             log_route_exception('api_create_group', ex)
             return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 400

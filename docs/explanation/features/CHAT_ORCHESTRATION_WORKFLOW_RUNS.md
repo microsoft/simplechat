@@ -89,7 +89,7 @@ flowchart TD
     B -- yes --> C{Private conversation and personal workflows allowed?}
     C -- no --> U[workflow_run unavailable with one closed reason]
     C -- yes --> D[Workflow planning context: handles ranked for runs, stored with the turn]
-    D --> E[Planner: one workflow_run step per workflow the user asked to run]
+    D --> E[Planner: one workflow_run step per workflow the user asked to run, run before the answer]
     E --> F{Passes plan checks?}
     F -- after one repair, no --> G[Drop the step and its bindings; workflow_run_notes record why]
     F -- yes --> H[Approval floor: the plan waits for the user]
@@ -99,7 +99,9 @@ flowchart TD
     J -- no --> L[Queue the durable run once]
     K --> M[Server-only sidecar + small run result]
     L --> M
-    M --> N[Answer note + V2 Started workflows links]
+    M --> R[started_workflows fact: saved, enabled, started, where the result is]
+    R --> S[Compose steps write the answer from the facts]
+    S --> N[Answer note + V2 Started workflows links]
 ```
 
 ### When runs are offered
@@ -179,8 +181,19 @@ for runs first:
    boundaries, after NFKC normalization, casefolding and collapsing whitespace.
    Names shorter than three characters never match, so "Go" doesn't match every
    "go".
-2. Then workflows with durable execution on.
-3. Within each group, the newest first.
+2. Then workflows a proposal in this conversation saved (from 1.0.313).
+3. Then workflows with durable execution on.
+4. Within each group, the newest first.
+
+From 1.0.313 a catalog entry also has `"saved_in_this_conversation": true`
+when a proposal in this conversation saved the workflow. The catalog query
+reads `origin.conversation_id` for it; the planner sees only the flag, never
+the id, and an entry without it is unchanged. When any entry has the flag, the
+planner is told that "run it", "the workflow" or "that workflow" names the one
+entry saved here, and that what the user adds about the run is said in the
+answer rather than replacing the run with steps of its own. Before 1.0.313,
+"Run it now. I know there's no earlier week yet." right after saving was
+planned as an agent call, and the saved workflow never ran (run 26, WF-07).
 
 When the catalog block must be trimmed to its 12,000-character budget, workflows
 go first but at least five stay, and the lowest-ranked ones are dropped first.
@@ -368,6 +381,47 @@ covers starting a saved workflow. An attempt counts as signed in when it was
 prepared on the user's signed-in request, the same condition the external
 session reader uses for web and agent access. A continuation has no session
 roles, so the role check never runs against an empty role list.
+
+### What the answer is told
+
+From 1.0.313 the plan runs its `workflow_run` steps right after its workflow
+proposals and before every other step, and each `compose` step is given
+`started_workflows`, one entry per run step (`workflow_run_answer_fact`):
+
+| Field | Value |
+| --- | --- |
+| `workflow` | The saved name. |
+| `saved`, `enabled`, `schedule` | From the turn's catalog: the workflow exists, whether it's on, and its schedule. |
+| `started` | `true` when this request started the run, or found it already started; `false` when it didn't; `null` when that can't be confirmed. |
+| `result` | `in_this_answer`, `not_given_to_this_step`, `posted_to_this_chat`, `posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`, `run_failed`, `run_cancelled`, `unknown` or `none`. |
+| `not_started` | When it didn't start, the application-owned reason. |
+| `not_confirmed` | When `started` is `null`, application-owned text saying so. |
+
+`started` comes from what the step recorded about its run, never from the
+step's status. A waited run that failed or was cancelled fails its step, but it
+was started, and the executor keeps the run on the failed or stopped step so
+the answer, the reply's note and the run link agree. A step that ran and
+recorded nothing, for example because storage failed after the run was queued,
+gives `null`. A skipped step, or one stopped at the sign-in check, started
+nothing.
+
+`in_this_answer` is decided per `compose` step: only a step that reads the run,
+or an answer written from it, gets it. Any other step, and a step written while
+the plan still waits, gets `not_given_to_this_step`: the result is reported
+separately, so the step neither states it nor calls it missing.
+
+No id or handle is included. The answer states the workflow's status only from
+there and never says a listed workflow is only proposed or not yet created, or
+that a result posted to the chat is missing. The answer's claim check reads
+the same facts as a source. Before 1.0.313 an answer that couldn't read the
+run was told nothing of it, and wrote from the conversation that the workflow
+"remains proposed" or that its status was "not established" (run 26, WF-02 and
+WF-05).
+
+The planner is told the same rule from the other side: a plan that starts a
+saved workflow never also does that workflow's own work. When the run can't be
+read in this plan, the answer says it started and where its result appears,
+and the result reaches the chat when the run finishes.
 
 ### The answer's note
 

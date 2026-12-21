@@ -13,6 +13,7 @@ prior-task results, retry safely, and honor halt or continue error strategies.
 """
 
 import ast
+import importlib
 import os
 import sys
 import uuid
@@ -133,6 +134,10 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
         "DOCUMENT_ACTION_TYPE_MERGE": "merge",
         "_get_workflow_file_sync_config": lambda workflow: (workflow or {}).get("file_sync") or {},
         "uuid": uuid,
+        # The runner imports the run item id from its own module (1.0.308).
+        "_workflow_task_run_item_id": importlib.import_module(
+            "functions_workflow_task_run_items"
+        )._workflow_task_run_item_id,
     }
     # The runner's own module-level literals that the task sequence reads (from 1.0.207, replay
     # safety derived from the task), read from the runner's source.
@@ -151,7 +156,6 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
             "_get_workflow_task_requested_runner_mode",
             "_build_workflow_task_runner_audit",
             "_resolve_workflow_task_runner",
-            "_workflow_task_run_item_id",
             "_save_workflow_task_run_item",
             "_merge_workflow_task_execution_results",
             "_execute_workflow_task_sequence",

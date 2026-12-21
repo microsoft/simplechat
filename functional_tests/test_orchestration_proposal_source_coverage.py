@@ -2,8 +2,8 @@
 # test_orchestration_proposal_source_coverage.py
 """
 Functional test for selected sources a plan gives a workflow to read.
-Version: 1.0.306
-Implemented in: 1.0.306
+Version: 1.0.315
+Implemented in: 1.0.315
 
 This test ensures that a selected source a plan's workflow proposal names as a task input, or a
 saved workflow its run step starts reads, is accounted for: the planner is not told the plan
@@ -79,7 +79,7 @@ def _validate(schema, case, plan, workflow_planning, **options):
 
 
 def test_version_includes_workflow_inputs_in_source_coverage():
-    assert_app_version_at_least("1.0.306")
+    assert_app_version_at_least("1.0.315")
 
 
 @pytest.mark.parametrize("name", ["WF-06", "WF-10"])

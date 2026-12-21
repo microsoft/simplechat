@@ -1,7 +1,7 @@
 # test_publication_native_processing.py
 """
 Native document processing evidence for workflow publication completion.
-Version: 1.0.164
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.118
 
@@ -20,6 +20,7 @@ import pytest
 
 from test_content_screening_pipeline import pipeline, save_empty_baseline  # noqa: F401
 from content_screening import access, service
+from content_screening import document_scans
 from content_screening.contracts import SCREENING_FIELD, Subject
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, PUBLICATION_PROCESSING, inspect_publication_readiness, publication_handoff_observed,
@@ -55,8 +56,8 @@ def test_real_native_completion_proves_the_exact_receipt_projection(pipeline, tm
     source.write_bytes(content)
     arguments = {"document_id": document["id"], "user_id": "owner", "temp_file_path": str(source), "original_filename": source.name}
     if bypass_wrapper:
-        service.prepare_document_upload(**arguments)
-        service.process_screened_upload(**arguments, processor=pipeline.helpers._process_document_upload_background_impl)
+        document_scans.prepare_document_upload(**arguments)
+        document_scans.process_screened_upload(**arguments, processor=pipeline.helpers._process_document_upload_background_impl)
     else:
         pipeline.helpers.process_document_upload_background(**arguments)
     current = pipeline.repository.read_document(Subject("personal", "owner", document["id"], "1"))

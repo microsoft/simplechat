@@ -4,6 +4,7 @@
 
 from datetime import UTC, datetime, timedelta
 import uuid
+from public_errors import PublicLookupError, PublicValueError
 
 
 COLLABORATION_KIND = 'collaborative'
@@ -180,7 +181,7 @@ def build_personal_collaboration_conversation(
     conversation_id = _clean_string(conversation_id) or str(uuid.uuid4())
     creator_summary = normalize_collaboration_user(creator_user)
     if not creator_summary:
-        raise ValueError('creator_user is required')
+        raise PublicValueError('creator_user is required')
 
     conversation_title = _clean_string(title) or build_default_collaboration_title('personal')
 
@@ -264,11 +265,11 @@ def build_group_collaboration_conversation(
     conversation_id = _clean_string(conversation_id) or str(uuid.uuid4())
     creator_summary = normalize_collaboration_user(creator_user)
     if not creator_summary:
-        raise ValueError('creator_user is required')
+        raise PublicValueError('creator_user is required')
 
     normalized_group_id = _clean_string(group_id)
     if not normalized_group_id:
-        raise ValueError('group_id is required')
+        raise PublicValueError('group_id is required')
 
     normalized_group_name = _clean_string(group_name) or 'Group Workspace'
     conversation_title = _clean_string(title) or build_default_collaboration_title(
@@ -353,7 +354,7 @@ def build_collaboration_user_state(
 ):
     normalized_user = normalize_collaboration_user(user_summary)
     if not normalized_user:
-        raise ValueError('user_summary is required')
+        raise PublicValueError('user_summary is required')
 
     created_at = _clean_string(created_at) or utc_now_iso()
     conversation_id = _clean_string(conversation_doc.get('id'))
@@ -393,7 +394,7 @@ def apply_personal_invite_response(conversation_doc, invited_user_id, action, re
     normalized_user_id = _clean_string(invited_user_id)
     normalized_action = _clean_string(action).lower()
     if normalized_action not in ('accept', 'decline'):
-        raise ValueError('action must be accept or decline')
+        raise PublicValueError('action must be accept or decline')
 
     responded_at = _clean_string(responded_at) or utc_now_iso()
 
@@ -403,7 +404,7 @@ def apply_personal_invite_response(conversation_doc, invited_user_id, action, re
             continue
 
         if _clean_string(participant.get('status')) != MEMBERSHIP_STATUS_PENDING:
-            raise ValueError('participant invite is not pending')
+            raise PublicValueError('participant invite is not pending')
 
         participant_record = participant
         if normalized_action == 'accept':
@@ -415,7 +416,7 @@ def apply_personal_invite_response(conversation_doc, invited_user_id, action, re
         break
 
     if participant_record is None:
-        raise LookupError('pending participant not found')
+        raise PublicLookupError('pending participant not found')
 
     conversation_doc['updated_at'] = responded_at
     refresh_personal_participant_indexes(conversation_doc)
@@ -478,7 +479,7 @@ def remove_personal_participant(conversation_doc, participant_user_id, removed_a
     removed_at = _clean_string(removed_at) or utc_now_iso()
     owner_ids = set(conversation_doc.get('owner_user_ids', []) or [])
     if normalized_user_id in owner_ids:
-        raise ValueError('owners cannot be removed from personal collaborative conversations')
+        raise PublicValueError('owners cannot be removed from personal collaborative conversations')
 
     removed_participant = None
     for participant in conversation_doc.get('participants', []):
@@ -491,7 +492,7 @@ def remove_personal_participant(conversation_doc, participant_user_id, removed_a
         break
 
     if removed_participant is None:
-        raise LookupError('participant not found')
+        raise PublicLookupError('participant not found')
 
     conversation_doc['updated_at'] = removed_at
     refresh_personal_participant_indexes(conversation_doc)
@@ -502,7 +503,7 @@ def ensure_group_participant_record(conversation_doc, user_summary, joined_at=No
     joined_at = _clean_string(joined_at) or utc_now_iso()
     normalized_user = normalize_collaboration_user(user_summary)
     if not normalized_user:
-        raise ValueError('user_summary is required')
+        raise PublicValueError('user_summary is required')
 
     participant_record = None
     for participant in conversation_doc.get('participants', []):
@@ -556,11 +557,11 @@ def build_collaboration_message_doc(
 ):
     normalized_sender = normalize_collaboration_user(sender_user)
     if not normalized_sender:
-        raise ValueError('sender_user is required')
+        raise PublicValueError('sender_user is required')
 
     normalized_conversation_id = _clean_string(conversation_id)
     if not normalized_conversation_id:
-        raise ValueError('conversation_id is required')
+        raise PublicValueError('conversation_id is required')
 
     normalized_content = str(content or '')
     normalized_timestamp = _clean_string(timestamp) or utc_now_iso()

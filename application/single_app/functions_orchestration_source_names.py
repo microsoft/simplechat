@@ -24,7 +24,7 @@ the model never sees one of this request's IDs, so to the model the label is the
 ``source_coverage`` and ``source_coverage_note`` say which selected sources a plan does not
 read: once to the planner as an observation, to the person on the plan, and after the answer.
 A selected source a step gives a workflow to read when it runs is accounted for, not unused: the
-workflow's proposal or run lists it, and nothing says it was left out (from 1.0.306).
+workflow's proposal or run lists it, and nothing says it was left out (from 1.0.315).
 
 Design: section 7.4 of docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 """
@@ -214,7 +214,7 @@ def source_coverage(
     ``workflow_input_ids`` are the documents a step of the plan gives a workflow to read when it
     runs (``workflow_input_document_ids``). A selected one the plan does not read now is not unused:
     it is recorded in ``workflow_inputs``, where nothing tells the person it was left out (from
-    1.0.306; run 26, WF-06 and WF-10 proposed a workflow that reads both selected sources and the
+    1.0.315; run 26, WF-06 and WF-10 proposed a workflow that reads both selected sources and the
     reply said the answer "did not read any of the 2 selected sources"). It is still not counted as
     read: the answer did not read it.
     """

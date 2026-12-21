@@ -105,7 +105,7 @@ from functions_group import (
     list_groups_for_admin_directory,
 )
 from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids
-from functions_image_edit import resolve_image_edit_capability
+from functions_image_edit_capability import resolve_image_edit_capability
 from functions_speech_capabilities import AZURE_SPEECH_PROVIDER, TEXT_TO_SPEECH_SELECTION_KEY
 from functions_speech_connections import reresolve_speech_selections
 from functions_ai_connections import (
@@ -151,7 +151,6 @@ from functions_model_persona import (
     validate_model_persona_settings_document,
 )
 from functions_settings import (
-    ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
     build_migrated_model_endpoints_from_legacy,
     enabled_required,
     get_admin_settings_api_secret_fields,
