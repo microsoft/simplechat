@@ -3407,6 +3407,8 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                         plan, wider=successor.wider, gap=gap_round_facts(
                             round_number, successor.new_gather, gaps, gathered, earlier=facts.get('earlier'),
                             anchors=facts.get('anchors'), rounds=rounds, statements=statements,
+                            # The answer step whose answer the round revises (gap round speed).
+                            held_step_id=facts.get('step_id'),
                         ),
                     )},
                     conversation_id=conversation_id,
@@ -4061,6 +4063,11 @@ def _answer_check_row(step):
         'status': report.get('status'), 'reason_code': report.get('reason_code'),
         'corrections': report.get('corrections'), 'checks': report.get('checks'),
         'delivered_with_gaps': report.get('delivered_with_gaps') is True,
+        # The calls the answer step and its check made, and their milliseconds, by stage; and the
+        # held answer it revised, for a round of the gap loop (gap round speed).
+        **({'timing': report['timing']} if isinstance(report.get('timing'), dict) else {}),
+        **({'continued_from_step_id': report['continued_from_step_id']}
+           if isinstance(report.get('continued_from_step_id'), str) else {}),
         'requirements': [
             {key: item.get(key) for key in ('id', 'status', 'requirement', 'reason', 'aspect') if key in item}
             for item in report.get('requirements') or () if isinstance(item, dict)

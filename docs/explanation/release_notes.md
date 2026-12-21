@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.321)**
+
+#### Bug Fixes
+
+*   **A Search for What an Answer Could Not Find No Longer Rewrites the Whole Answer**
+    *   When an answer said something was not found and the planner searched again, the next attempt wrote and checked a whole new answer. In test run 25 each such round took 360 to 442 seconds for a search of 26 to 28, and findings unrelated to the gap were found and corrected again each time.
+    *   The attempt that runs the round now revises the answer it set out to fill, from that answer's saved check. It writes once, given each statement of what was not found and the inputs gathered for it, and keeps the rest of the answer as written.
+    *   The revision's check keeps the requested items, and each claim whose wording did not change keeps its verdicts for every input that did not change. A claim is asked only of the inputs no kept verdict covers. A web page the round added is asked with every input, because another input may be what links it to the claim. A difference the check finds is still delivered in the note.
+    *   Every answer step now records the calls it and its check made, with their milliseconds, by stage. The turn's record keeps them, so a run can be timed through the application with the detailed log off.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_recovery.py`, `functions_gap_loop.py`, `route_backend_orchestration.py`, `functions_answer_gathering.py`, `benchmark_gap_round_calls.py`, `test_orchestration_gap_round_speed.py`, `GAP_ROUND_SPEED_FIX.md`)
+
 ### **(v1.0.320)**
 
 #### Bug Fixes
