@@ -518,7 +518,7 @@ Run a task that needs actions on an agent whose catalog action_kinds include the
 model ({"type":"model"}) when workflow_planning.default_model.action_kinds include them: those are
 the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as
 "self" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with
-the user's access.
+the user's access; the server clears it when no task uses them.
 
 catalog.workflows are the user's existing workflows. When one already does what the user asks and
 the user has not said whether to use it or to create another, ask before planning with the workflow
