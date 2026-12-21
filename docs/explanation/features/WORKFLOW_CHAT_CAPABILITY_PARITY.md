@@ -33,6 +33,12 @@ private conversation in their scope. Existing saved definitions retain their
 legacy behavior until changed. Specialized frozen-plan and chat-origin
 producers keep their existing contracts.
 
+From 1.0.320 a chat-origin task that reads the web is the exception: a proposal
+whose task lists `web_search` or `url_fetch` saves that task with its own
+`chat_execution` in `selected` mode, those capabilities required. Other
+chat-origin tasks keep their earlier shape. See
+[Workflow proposal web access fix](../fixes/WORKFLOW_PROPOSAL_WEB_ACCESS_FIX.md).
+
 Selected capabilities are positive requirements, not a new permission
 allowlist. Required unavailable or failed execution cannot succeed by returning
 a raw-model substitute. Charts and diagrams use the existing planned visual

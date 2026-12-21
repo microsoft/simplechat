@@ -1318,6 +1318,11 @@ for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in
 your profile, and while a run waits for Run as approval, it links to Approvals.
 
+From **1.0.320**, each task lists what the agent or the default model can use,
+for example "The default model can use: Web search" or "Reading linked pages"
+for a task that reads links you gave. When web search or reading linked pages
+isn't available to workflows, the card says the proposal can't be created.
+
 Since **0.261.251**, a created card reads the workflow and its recent runs once
 to show **Next run** and **Last run**. It doesn't keep checking, so open the
 chat again to see a newer run. If that read fails, the card says "Run details

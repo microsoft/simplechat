@@ -519,6 +519,11 @@ model ({"type":"model"}) when workflow_planning.default_model.action_kinds inclu
 the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as
 "self" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with
 the user's access.
+A run sees only its task's instructions and inputs, so a task whose work is on the public web says
+so in task_actions: "web_search" to look pages up, "url_fetch" to read pages by the full links its
+instructions name, which must be links the user gave in this turn. Run such a task on the default
+model when workflow_planning.default_model.action_kinds include the kind; each run then searches or
+reads for itself. A model task with no kinds and no inputs works from its instructions alone.
 
 catalog.workflows are the user's existing workflows. When one already does what the user asks and
 the user has not said whether to use it or to create another, ask before planning with the workflow
@@ -647,7 +652,9 @@ a "loop" and exactly two "tasks":
   each document and reviews it; the second runs once, after every review, and writes the report from
   them. Instructions must stand alone: a run sees no part of this conversation. runner is
   {"type":"agent","agent_ref":<agent handle>} only for a catalog agent whose "local" is true, or
-  {"type":"model"}; leave it out to use the default model.
+  {"type":"model"}; leave it out to use the default model. A hand-off task has no "task_actions":
+  workflow_planning.default_model, when present, describes workflow_propose tasks only, so a
+  hand-off task on the default model cannot search the web, read links or read Microsoft 365.
 - "outputs" is optional: one entry for each file the request asks the run to make. Declare each file
   as a file deliverable of the plan, list it in the workflow_handoff step's "delivers", and give it
   an output {"deliverable":<its id>,"output_format","profile"}, with "title", "sheet_name" or
