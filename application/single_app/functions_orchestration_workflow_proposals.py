@@ -77,7 +77,7 @@ from functions_orchestration_workflow_availability import (
 from functions_orchestration_workflows import (
     WORKFLOW_PROPOSAL_STATUS_READY,
     WORKFLOW_PROPOSAL_VERSION,
-    revision_linked_urls,
+    proposal_linked_urls,
     revision_task_key,
     workflow_proposal_id,
 )
@@ -110,7 +110,7 @@ STATE_DELETED = 'deleted'
 STATE_EXPIRED = 'expired'
 STATE_UNAVAILABLE = 'unavailable'
 STATE_REPLACED = 'replaced'
-# Run 26: a revision of a workflow this conversation created, applied by the user, or being applied.
+# From 1.0.326: a revision of a workflow this conversation created, applied by the user, or being applied.
 STATE_APPLIED = 'applied'
 STATE_APPLYING = 'applying'
 PROPOSAL_STATES = (
@@ -120,7 +120,7 @@ PROPOSAL_STATES = (
 
 REASON_CONTENT_REVIEW = 'content_review'
 REASON_PROPOSAL_UNAVAILABLE = 'proposal_unavailable'
-# Why a revision can no longer be applied: its workflow changed since, or is gone (run 26).
+# Why a revision can no longer be applied: its workflow changed since, or is gone (from 1.0.326).
 REASON_WORKFLOW_CHANGED = 'workflow_changed'
 REASON_WORKFLOW_GONE = 'workflow_gone'
 # Reasons the requester cannot act on proposals here at all: nothing is shown and nothing is allowed.
@@ -496,7 +496,7 @@ def _gate(settings, identity, conversation):
 
 
 def _revision(proposal):
-    """The workflow a revision proposal changes, from its sidecar, or None for a create proposal (run 26)."""
+    """The workflow a revision proposal changes, from its sidecar, or None for a create proposal (from 1.0.326)."""
     revises = proposal.sidecar.get('revises')
     return revises if isinstance(revises, dict) and revises.get('root_proposal_id') else None
 
@@ -667,7 +667,7 @@ def _describe(proposal, assessment, identity):
     return {
         'proposal_id': proposal.proposal_id,
         'step_id': proposal.step_id,
-        # Run 26: a revision changes the workflow this conversation created; its card applies it.
+        # From 1.0.326: a revision changes the workflow this conversation created; its card applies it.
         'kind': 'revision' if revision else 'create',
         'state': assessment.state,
         'reason': assessment.reason,
@@ -913,7 +913,7 @@ def _confirm_applied(proposal, user_id, workflow, *, claim_id, now):
 
 
 def _apply_revision(proposal, *, identity, settings):
-    """Apply a revision proposal to the workflow this conversation created, once (run 26).
+    """Apply a revision proposal to the workflow this conversation created, once (from 1.0.326).
 
     The workflow must still be the definition the change was proposed against: a workflow edited
     in the editor, changed by another revision, deleted, or running is refused and nothing is
@@ -1001,7 +1001,7 @@ def accept_proposal(run, conversation, proposal_id, body, *, identity, settings,
     user_id = identity.get('user_id')
     if not isinstance(body, dict) or set(body) - ACCEPT_FIELDS:
         raise ProposalError('invalid_request')
-    # A revision is applied with no choices (run 26); a create names its mode or an editor draft.
+    # A revision is applied with no choices (from 1.0.326); a create names its mode or an editor draft.
     creating = bool(set(body) & (ACCEPT_FIELDS - {'conversation_id'}))
     parsed = _accept_request(body) if creating else None
     proposal = _open_proposal(
@@ -1166,7 +1166,7 @@ def proposal_draft(run, conversation, proposal_id, *, identity, settings, respon
         run, conversation, proposal_id, identity=identity, settings=settings, response_removed=response_removed,
     )
     if not _ready(proposal) or _revision(proposal) is not None:
-        # A revision is applied as proposed or changed in the editor on the saved workflow (run 26).
+        # A revision is applied as proposed or changed in the editor on the saved workflow (from 1.0.326).
         raise ProposalError('proposal_unavailable')
     now = _now()
     if _read_workflow(user_id, proposal.proposal_id) is not None:
@@ -1255,7 +1255,7 @@ def conversation_proposal_facts(runs, *, user_id, turn_id, response_removed=None
             entry['kind'] = 'revision'
         target = _revision_target(proposal, assessment)
         if assessment.state in ACCEPTED_STATES:
-            # Run 26: whether a proposal may change this entry's workflow. True only for the entry whose
+            # From 1.0.326: whether a proposal may change this entry's workflow. True only for the entry whose
             # blueprint the workflow is now, while nobody has edited it in the workflow editor.
             entry['revisable'] = target is not None
         # A revisable entry always carries its blueprint: a revision restates the whole workflow.
@@ -1263,15 +1263,18 @@ def conversation_proposal_facts(runs, *, user_id, turn_id, response_removed=None
             entry['blueprint'] = deepcopy(blueprint)
             detailed = True
         entries.append(entry)
+        linked_urls = proposal_linked_urls(blueprint)
         handles[handle] = {
             'run_id': proposal.producer.get('id'), 'proposal_id': proposal.proposal_id, 'state': assessment.state,
             **({'revises_workflow_id': revises.get('workflow_id')} if revises is not None else {}),
             **({'revisable': True, 'revision_target': target} if target is not None else {}),
+            # The links its tasks read, which a change to it may keep (from 1.0.326).
+            **({'linked_urls': linked_urls} if linked_urls else {}),
         }
     return {'entries': entries, 'handles': handles}
 
 
-# The card states in which the entry's workflow exists as the user accepted or changed it (run 26).
+# The card states in which the entry's workflow exists as the user accepted or changed it (from 1.0.326).
 ACCEPTED_STATES = (STATE_CREATED_ENABLED, STATE_CREATED_PAUSED, STATE_APPLIED)
 
 
@@ -1280,7 +1283,7 @@ def _revision_target(proposal, assessment):
 
     Chat may change a workflow this conversation created only while its definition is this entry's
     blueprint (the created one, or the last revision applied to it) and nobody edited it in the
-    workflow editor since (run 26). The record stays server-side: the planner sees ``revisable``.
+    workflow editor since (from 1.0.326). The record stays server-side: the planner sees ``revisable``.
     """
     workflow = assessment.workflow
     if assessment.state not in ACCEPTED_STATES or not isinstance(workflow, dict):
@@ -1297,7 +1300,6 @@ def _revision_target(proposal, assessment):
         'definition_revision': workflow_definition_revision(workflow),
         'task_keys': [revision_task_key(task, handles) for task in proposal.blueprint.get('tasks') or ()],
         'trigger_key': canonical_digest(proposal.blueprint.get('trigger')),
-        'linked_urls': revision_linked_urls(proposal.blueprint),
     }
 
 

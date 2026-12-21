@@ -32,12 +32,12 @@ DECISION_CREATED = 'created'
 DECISION_DENIED = 'denied'
 # A later turn's proposal replaced this one before it was decided (from 1.0.179).
 DECISION_REPLACED = 'replaced'
-# The user applied a proposal that revises a workflow this conversation created (run 26). A claim
+# The user applied a proposal that revises a workflow this conversation created (from 1.0.326). A claim
 # for it is DECISION_CREATING with ``revision`` set, like a create's claim.
 DECISION_APPLIED = 'applied'
 
 # The card states a follow-up must say it relates to: an open proposal it may replace, or a
-# workflow the user already accepted or changed (from 1.0.179; ``applied`` from run 26). The
+# workflow the user already accepted or changed (from 1.0.179; ``applied`` from 1.0.326). The
 # card's own state names.
 RELATION_REQUIRED_STATES = ('pending', 'created_enabled', 'created_paused', 'applied')
 REPLACEABLE_STATES = ('pending',)
@@ -92,7 +92,7 @@ def effective_proposal_decision(decision, now):
 
 
 def workflow_revision_holder(workflow):
-    """The proposal whose blueprint the workflow's definition is now (run 26).
+    """The proposal whose blueprint the workflow's definition is now (from 1.0.326).
 
     A workflow chat created is its proposal's blueprint until a revision of it is applied; then
     it is that revision's. Only the chat revise path writes ``origin.revision_proposal_id``.

@@ -2,7 +2,7 @@
 // Version: 1.0.326
 // Implemented in: 1.0.326
 // Checks that the workflow proposal card's response parser reads a revision of a workflow this
-// conversation created (run 26): its kind, the applied and applying states, the per-task change
+// conversation created (from 1.0.326): its kind, the applied and applying states, the per-task change
 // marks and what else changes; that it fails closed on a revision that claims to create a
 // workflow; and that a response from an older server, with no kind, still reads as a create.
 
@@ -106,7 +106,7 @@ test('change marks of the wrong shape fail closed', () => {
     assert.throws(() => parse(badRevision), { message: WORKFLOW_PROPOSAL_INVALID_RESPONSE });
 });
 
-test('a response with no kind reads as a create, as before run 26', () => {
+test('a response with no kind reads as a create, as before 1.0.326', () => {
     const older = proposal({
         state: 'pending', workflow: null,
         actions: { accept: true, edit: true, deny: true, create_again: false, open_workflow: false },

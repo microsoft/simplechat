@@ -162,7 +162,7 @@ RULE_RELATION_INVALID = 'workflow_relation_invalid'
 RULE_SCHEDULE_ANSWER_MISMATCH = 'schedule_answer_mismatch'
 RELATION_REPLACES = 'replaces'
 RELATION_NEW = 'new'
-# Run 26: a proposal that changes a workflow this conversation created, which nobody edited in the
+# From 1.0.326: a proposal that changes a workflow this conversation created, which nobody edited in the
 # workflow editor since. Its card applies the change to that workflow instead of creating one.
 RELATION_REVISES = 'revises'
 
@@ -230,7 +230,7 @@ def _check_relation(arguments, workflow_planning):
     ``workflow_planning['conversation_proposals']`` lists them with their states. When one is open
     or accepted, the step's ``relation`` is required: ``{"kind": "replaces", "proposal": <handle>}``
     for an open one the new proposal replaces, ``{"kind": "revises", "proposal": <handle>}`` for a
-    change to the workflow of an entry the server marks ``revisable`` (run 26), or
+    change to the workflow of an entry the server marks ``revisable`` (from 1.0.326), or
     ``{"kind": "new"}`` for a separate workflow. The planner decides which; the server only holds
     it to a real, open proposal or a workflow chat may still change.
     """
@@ -282,7 +282,7 @@ def _conversation_handles(planning):
 
 
 def _revision_target(arguments, planning):
-    """The server-side record of the workflow a ``revises`` relation changes, or None (run 26)."""
+    """The server-side record of the workflow a ``revises`` relation changes, or None (from 1.0.326)."""
     relation = arguments.get('relation') if isinstance(arguments.get('relation'), dict) else {}
     if relation.get('kind') != RELATION_REVISES:
         return None
@@ -294,7 +294,7 @@ def _revision_target(arguments, planning):
 
 
 def revision_task_key(task, handles):
-    """What identifies a blueprint task for the change marks: everything the card discloses of it (run 26).
+    """What identifies a blueprint task for the change marks: everything the card discloses of it (from 1.0.326).
 
     That is its title, instructions, runner, merge, input documents, and the web and Microsoft 365
     sources it reads. ``handles`` is the blueprint's handle map, so the same agent or document
@@ -314,8 +314,8 @@ def revision_task_key(task, handles):
     })
 
 
-def revision_linked_urls(blueprint):
-    """The links a workflow's own tasks already read, which a revision of it may keep (run 26).
+def proposal_linked_urls(blueprint):
+    """The links a proposal's own tasks already read, which a change to it may keep (from 1.0.326).
 
     Only from tasks the server marked as reading linked pages: their links were checked against
     what the user gave when the task was proposed.
@@ -325,6 +325,30 @@ def revision_linked_urls(blueprint):
         if isinstance(task, dict) and WORKFLOW_URL_FETCH_KIND in (task.get('web_access') or ())
         for url in _task_urls(task)
     })
+
+
+def _kept_linked_urls(arguments, planning):
+    """The links a change may name without the user giving them again this turn (from 1.0.326).
+
+    Those the related proposal's own link-reading tasks name: the open proposal it ``replaces``, or
+    the one whose workflow it ``revises`` and any change to that workflow still waiting on its card.
+    ``_check_relation`` has already held the relation to a proposal of this conversation.
+    """
+    relation = arguments.get('relation') if isinstance(arguments.get('relation'), dict) else {}
+    if relation.get('kind') not in (RELATION_REPLACES, RELATION_REVISES):
+        return set()
+    handles = _conversation_handles(planning)
+    records = [handles.get(relation.get('proposal'))]
+    target = _revision_target(arguments, planning)
+    if target is not None:
+        records.extend(
+            record for record in handles.values()
+            if isinstance(record, dict) and record.get('state') in REPLACEABLE_STATES
+            and record.get('revises_workflow_id') == target['workflow_id']
+        )
+    return {
+        url for record in records if isinstance(record, dict) for url in record.get('linked_urls') or ()
+    }
 
 
 def _mark_revision(summary, blueprint, used, target):
@@ -432,7 +456,7 @@ def _linked_page_errors(blueprint, task_actions, planning, kept_urls=()):
 
     A run reads only the links its task names, as a chat turn reads only the links its message
     has. The planner writes the task, so each link must be one the user gave (``user_urls``), or one
-    the workflow a revision changes already reads (``kept_urls``).
+    the proposal or workflow being changed already reads (``kept_urls``).
     """
     given = {*(planning.get('user_urls') or ()), *kept_urls}
     errors = []
@@ -571,7 +595,7 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     errors = _capability_errors(prepared, task_actions, workflow_planning)
     errors = errors or _linked_page_errors(
         prepared, task_actions, workflow_planning,
-        kept_urls=(_revision_target(arguments, workflow_planning) or {}).get('linked_urls') or (),
+        kept_urls=_kept_linked_urls(arguments, workflow_planning),
     )
     if errors:
         raise _blueprint_error(errors)
@@ -890,7 +914,7 @@ def build_workflow_proposal(step, context, *, settings, user_id, producer, creat
     proposal_id = workflow_proposal_id(producer.run_id, producer.step_id)
     used = used_workflow_handles(blueprint, workflow_draft_handles(planning))
     summary, stored_type, normalized = _proposal_summary(blueprint, task_actions, planning, used, request_time_zone)
-    # A revision changes a workflow this conversation created (run 26): it is checked as an update,
+    # A revision changes a workflow this conversation created (from 1.0.326): it is checked as an update,
     # so the per-user cap on created workflows does not apply, and its card marks what it changes.
     target = _revision_target(arguments, planning) if ready else None
     if target is not None:
@@ -1073,7 +1097,7 @@ def _replace_earlier_proposal(step, context, sidecar, *, user_id):
     if relation.get('kind') == RELATION_REPLACES:
         references = [handles.get(relation.get('proposal'))]
     elif relation.get('kind') == RELATION_REVISES and isinstance(sidecar.get('revises'), dict):
-        # A newer change to the same workflow takes the place of one still waiting on its card (run 26).
+        # A newer change to the same workflow takes the place of one still waiting on its card (from 1.0.326).
         workflow_id = sidecar['revises'].get('workflow_id')
         references = [
             record for record in handles.values()

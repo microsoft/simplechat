@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # test_workflow_revise_saved_turns.py
 """
-Functional test: run 26's saved turns, replayed through plan validation and the proposal step.
+Functional test: two saved turns, replayed through plan validation and the proposal step.
 Version: 1.0.326
 Implemented in: 1.0.326
 
-This test ensures that the two run 26 cases that ask to change a workflow get the outcome each
+This test ensures that two saved cases that ask to change a workflow get the outcome each
 should, from the typed facts alone. The fixtures keep the saved turns' shape with their ids,
 names and text replaced:
 

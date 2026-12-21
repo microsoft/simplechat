@@ -7,7 +7,7 @@
 // proposal stands, read back from the server on every load, so a reload or a second tab shows the
 // same answer. All planner-written text is rendered as plain text.
 //
-// A revision (run 26) proposes changes to a workflow this conversation created. Its card shows the
+// A revision (from 1.0.326) proposes changes to a workflow this conversation created. Its card shows the
 // workflow as it would be, marks the tasks that change, and offers Apply changes, the saved workflow
 // in the workflow editor, and Deny. Nothing changes until the requester applies it.
 

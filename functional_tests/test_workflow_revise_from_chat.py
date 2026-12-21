@@ -6,7 +6,7 @@ Version: 1.0.326
 Implemented in: 1.0.326
 
 This test ensures that a follow-up turn can change the workflow a proposal of this conversation
-created, while nobody has edited it in the workflow editor since (run 26, WF-10 turn 2 was told
+created, while nobody has edited it in the workflow editor since (before, chat said
 the change "should be edited in the workflow editor"):
 
 - ``conversation_proposal_facts`` marks the accepted entry ``revisable`` and carries its
@@ -394,18 +394,18 @@ def test_a_revision_keeps_the_links_the_workflow_already_reads(wf, web_kinds, sc
     ow = importlib.import_module("functions_orchestration_workflows")
     reads = _web_task(f"Read {FEED} and list what changed.")
     base = _web_blueprint({**reads, "web_access": ["url_fetch"]})
-    linked = ow.revision_linked_urls(base)
+    linked = ow.proposal_linked_urls(base)
     assert linked == [FEED]
     # A link in a task that does not read linked pages was never checked, so it is not kept.
-    assert ow.revision_linked_urls(_web_blueprint(reads)) == []
+    assert ow.proposal_linked_urls(_web_blueprint(reads)) == []
 
     handle = "proposal-notices-1a2b3c"
     target = {
         "workflow_id": "workflow-1", "root_proposal_id": "p1", "base_proposal_id": "p1", "definition_revision": "r",
-        "task_keys": [], "trigger_key": "", "linked_urls": linked,
+        "task_keys": [], "trigger_key": "",
     }
     record = {"run_id": "run-1", "proposal_id": "p1", "state": "created_enabled", "revisable": True,
-              "revision_target": target}
+              "revision_target": target, "linked_urls": linked}
     # The follow-up turn gave no link of its own.
     planning = {**_web_planning(wf), "conversation_proposals": {"entries": [], "handles": {handle: record}}}
 
@@ -422,6 +422,56 @@ def test_a_revision_keeps_the_links_the_workflow_already_reads(wf, web_kinds, sc
         with pytest.raises(schema.PlanValidationError) as caught:
             _normalize(schema, planning, [ANSWER, refused], settings=WEB_SETTINGS)
         assert "did not give" in str(caught.value)
+
+
+def _linked_step(url, relation):
+    blueprint = _web_blueprint(_web_task(f"Read {url} and list what changed."), name="Notices, on the 15th")
+    proposed = _propose(blueprint, task_actions=[["url_fetch"]])
+    proposed["arguments"]["relation"] = relation
+    return proposed
+
+
+def _refused_link(schema, planning, step):  # noqa: F811
+    with pytest.raises(schema.PlanValidationError) as caught:
+        _normalize(schema, planning, [ANSWER, step], settings=WEB_SETTINGS)
+    return "did not give" in str(caught.value)
+
+
+def test_replacing_a_pending_proposal_keeps_the_links_it_reads(h, wf, web_kinds, schema):  # noqa: F811
+    blueprint = {
+        **deepcopy(BLUEPRINT), "run_as": "none",
+        "tasks": [{**_web_task(f"Read {FEED} and list what changed."), "web_access": ["url_fetch"]}],
+    }
+    h.settings.update(enable_url_access=True, require_member_of_url_access_user=False)
+    seed_run(h, turn_id=TURN_ONE, turn_index=1, blueprint=blueprint)
+    facts = _facts(h, TURN_TWO)
+    [entry] = facts["entries"]
+    assert entry["state"] == "pending" and "linked_urls" not in entry, "The record stays on the server."
+    assert facts["handles"][entry["handle"]]["linked_urls"] == [FEED]
+
+    # "Make it the 15th" gives no link of its own.
+    planning = {**_web_planning(wf), "conversation_proposals": facts}
+    replaces = {"kind": "replaces", "proposal": entry["handle"]}
+    plan = _normalize(schema, planning, [ANSWER, _linked_step(FEED, replaces)], settings=WEB_SETTINGS)
+    assert _step(plan, "propose")["arguments"]["blueprint"]["tasks"][0]["web_access"] == ["url_fetch"]
+    assert _refused_link(schema, planning, _linked_step(OTHER, replaces)), "Neither the user nor the proposal gave it."
+    assert _refused_link(schema, planning, _linked_step(FEED, {"kind": "new"})), "A separate workflow keeps nothing."
+
+
+def test_changing_a_waiting_revision_keeps_the_link_it_added(wf, web_kinds, schema):  # noqa: F811
+    created, waiting, other = "proposal-created-1a", "proposal-waiting-2b", "proposal-other-3c"
+    target = {"workflow_id": "workflow-1", "root_proposal_id": "p1", "base_proposal_id": "p1",
+              "definition_revision": "r", "task_keys": [], "trigger_key": ""}
+    handles = {
+        created: {"state": "created_enabled", "revisable": True, "revision_target": target},
+        waiting: {"state": "pending", "revises_workflow_id": "workflow-1", "linked_urls": [FEED]},
+        other: {"state": "pending", "revises_workflow_id": "workflow-2", "linked_urls": [OTHER]},
+    }
+    planning = {**_web_planning(wf), "conversation_proposals": {"entries": [], "handles": handles}}
+    revises = {"kind": "revises", "proposal": created}
+    plan = _normalize(schema, planning, [ANSWER, _linked_step(FEED, revises)], settings=WEB_SETTINGS)
+    assert _step(plan, "propose")["arguments"]["blueprint"]["tasks"][0]["web_access"] == ["url_fetch"]
+    assert _refused_link(schema, planning, _linked_step(OTHER, revises)), "Another workflow's link is not kept."
 
 
 def test_url_access_on_apply_comes_from_the_applying_users_roles(h, monkeypatch):

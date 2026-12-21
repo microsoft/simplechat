@@ -26,7 +26,7 @@ export const WORKFLOW_PROPOSAL_STATES = [
     'pending', 'creating', 'created_enabled', 'created_paused', 'denied', 'deleted', 'expired', 'unavailable',
     // A later proposal in this conversation took its place (from 1.0.179).
     'replaced',
-    // A change to a workflow this conversation created, applied or being applied (run 26).
+    // A change to a workflow this conversation created, applied or being applied (from 1.0.326).
     'applied', 'applying',
 ] as const;
 export type WorkflowProposalState = typeof WORKFLOW_PROPOSAL_STATES[number];
@@ -54,7 +54,7 @@ export interface WorkflowProposalTask {
     instructions: string;
     /** Present when the task merges files with code instead of running a model or agent. */
     merge?: WorkflowProposalMerge;
-    /** On a revision: whether this task is new or changed against the saved workflow (run 26). */
+    /** On a revision: whether this task is new or changed against the saved workflow (from 1.0.326). */
     changed?: boolean;
 }
 
@@ -111,7 +111,7 @@ export interface WorkflowProposalSummary {
     file_sync_sources: string[];
     alerts: WorkflowProposalAlerts;
     durable: boolean;
-    /** On a revision: what else changes against the saved workflow (run 26). */
+    /** On a revision: what else changes against the saved workflow (from 1.0.326). */
     revision?: WorkflowProposalRevision;
 }
 
@@ -120,7 +120,7 @@ export interface WorkflowProposalRevision {
     removed_tasks: number;
 }
 
-/** A proposal creates a workflow, or (run 26) changes one this conversation created. */
+/** A proposal creates a workflow, or (from 1.0.326) changes one this conversation created. */
 export type WorkflowProposalKind = 'create' | 'revision';
 
 export interface WorkflowProposalAlertRule {
@@ -391,7 +391,7 @@ function actionsOf(value: unknown): WorkflowProposalActions {
 function proposalOf(value: unknown): WorkflowProposal {
     if (!isRecord(value) || !Array.isArray(value.similar_workflows)) invalid();
     const state = oneOf(WORKFLOW_PROPOSAL_STATES, value.state);
-    // A server from before run 26 sends no kind: every proposal it shows creates a workflow.
+    // A server from before 1.0.326 sends no kind: every proposal it shows creates a workflow.
     const kind = value.kind === undefined ? 'create' : oneOf(['create', 'revision'] as const, value.kind);
     const created = state === 'created_enabled' || state === 'created_paused';
     const workflow = value.workflow === null ? null : workflowOf(value.workflow);

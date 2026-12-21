@@ -48,6 +48,7 @@ from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_chat_delivery import delivery_log, merge_stored_run_fields, needs_guarded_run_save
 from functions_workflow_result_store import delete_workflow_run_results
 from functions_workflow_bindings import authorize_workflow_reference
+from functions_workflow_configuration import workflow_requires_capability
 from functions_workflow_definition_store import (
     create_workflow_definition_record_if_absent,
     refuse_save_of_deleted_workflow,
@@ -946,7 +947,7 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
                                      sanitize_source=None, one_time=False, plan_replay_task=None, revision=None):
     """Normalize and authorize a personal workflow exactly as saving it would, without writing.
 
-    ``revision`` (run 26) belongs only to the chat revise path: ``{'proposal_id', 'revised_at'}``
+    ``revision`` (from 1.0.326) belongs only to the chat revise path: ``{'proposal_id', 'revised_at'}``
     of the revision proposal the user applied to a workflow chat created. The origin then records
     it and keeps ``edited`` as stored, instead of marking the change as an editor edit.
 
@@ -1088,13 +1089,22 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
         ),
         default=False,
     )
-    url_access_authorized = _normalize_bool(
-        workflow_data.get(
-            'url_access_authorized',
-            existing_workflow.get('url_access_authorized', False) if existing_workflow else False,
-        ),
-        default=False,
-    ) if url_access_enabled else False
+    if url_access_enabled:
+        url_access_authorized = _normalize_bool(
+            workflow_data.get(
+                'url_access_authorized',
+                existing_workflow.get('url_access_authorized', False) if existing_workflow else False,
+            ),
+            default=False,
+        )
+    else:
+        # A task that reads linked pages needs the grant without the workflow-wide switch (from
+        # 1.0.326). Callers write it from the saving user's roles and drop any a client sent. The
+        # stored grant is never inherited here, so it does not outlive the role.
+        url_access_authorized = (
+            workflow_data.get('url_access_authorized') is True
+            and workflow_requires_capability(definition_fields, 'url_fetch')
+        )
     alert_settings = normalize_workflow_alert_settings(
         workflow_data,
         existing_workflow=existing_workflow,
@@ -1268,7 +1278,7 @@ def save_personal_workflow(user_id, workflow_data, actor_user_id=None):
 
 def revise_personal_workflow(user_id, workflow_data, *, revision, actor_user_id=None, settings=None,
                              user_settings_reader=None, resolve_document=None, sanitize_source=None):
-    """Save a chat revision of a workflow chat created (run 26).
+    """Save a chat revision of a workflow chat created (from 1.0.326).
 
     ``workflow_data`` names the stored workflow and the ``definition_revision`` it was built
     from, so the save refuses a workflow that changed, was deleted or has an active run, exactly

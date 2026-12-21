@@ -1910,7 +1910,7 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
 
 
 # ---------------------------------------------------------------------------
-# Revising a workflow chat created (run 26)
+# Revising a workflow chat created (from 1.0.326)
 # ---------------------------------------------------------------------------
 
 def _task_key(task):

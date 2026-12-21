@@ -1833,7 +1833,7 @@ CAPABILITY_REGISTRY = (
             'properties': {
                 'blueprint': {'type': 'object'},
                 # How this proposal relates to an open or accepted proposal of this conversation
-                # (from 1.0.179): {"kind":"replaces","proposal":<handle>} or {"kind":"new"}; run 26
+                # (from 1.0.179): {"kind":"replaces","proposal":<handle>} or {"kind":"new"}; from 1.0.326
                 # adds {"kind":"revises","proposal":<handle>} for a workflow chat may still change.
                 'relation': {
                     'type': 'object',

@@ -23115,7 +23115,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "507d79ec1d82bd1f0c8a226de774a5b83e95effb57a517fad3db63d22198ec3b"
+        "module_sha256": "0f1c04cf9e5cb49ac570621f3377d7d6442061919c9f3e3ee89770677a66fe49"
       },
       "classification": "sdk-compatible",
       "contract": "_read_workflow: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Moved 1.0.179: the body is unchanged and now lives in functions_orchestration_workflow_proposal_decisions.read_proposal_workflow, imported back as _read_workflow, so the proposal step can check a workflow before marking a proposal replaced without importing the proposal decisions module (an import cycle). It keeps the same point read of the personal workflows container, the same not-found handling and the same record checks. Re-review at 1.0.326 (chat workflow revisions): the body is unchanged; the module gained the revision helpers, so the source-only review now has owner-runtime evidence: a real SDK CosmosDict point is read and checked as a Mapping, and a missing, foreign, deleting or one-time record reads as None.",
@@ -23675,7 +23675,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Conversation point Mapping is consumed through get for workflow type, owner and group-scope authorization; no strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23721,7 +23721,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Stored SDK Mapping is merged via Mapping-compatible delivery helpers and get(_etag); conditional replacement returns a Mapping consumed by the enclosing metadata projection. Upsert fallback uses the same projection. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23742,7 +23742,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "SELECT VALUE COUNT query yields scalar integers, not Cosmos point documents; the first scalar is converted to int and storage failures propagate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23763,7 +23763,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "SELECT VALUE COUNT query yields scalar integers, not Cosmos point documents; the first scalar is converted to int and storage failures propagate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23805,7 +23805,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "response-unused",
       "contract": "Delete point responses are unused. Run/item query projections are ordinary SDK dictionary rows consumed only with get; workflow point read is normalized by get_personal_workflow. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23823,7 +23823,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Query yields SDK ordinary dictionary rows; each is projected through _strip_cosmos_metadata into a domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23844,7 +23844,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Latest-run query row is an ordinary dictionary and is metadata-projected; no strict point-response assumption. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23865,7 +23865,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "SDK CosmosDict point response passes through metadata projection using Mapping.items, yielding an ordinary dictionary without a strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23886,7 +23886,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "SDK CosmosDict point response is metadata-projected into a plain domain dictionary; missing scoped points return None. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23907,7 +23907,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "SDK point Mapping is checked for public item type using get, then metadata-projected to a dictionary; internal chunk points remain hidden. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23928,7 +23928,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows are plain SDK dictionaries; metadata projection returns ordinary domain dictionaries in the requested owner partition. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23949,7 +23949,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows are checked using Mapping.get, internal result chunks are excluded, and public rows become metadata-free dictionaries. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23970,7 +23970,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Run query rows use metadata projection and list slicing, accepting SDK ordinary dictionary query rows. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -23991,7 +23991,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Upsert or guarded-write CosmosDict response is metadata-projected into an ordinary domain dictionary before downstream consumers. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",
@@ -24013,7 +24013,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "44f2dfb8b7fe78295fa42ec0a876142649f4cd31b7572c39cecf631b1e617ae0"
+        "module_sha256": "c2bedeff29be8d85902ab61adabe0064a711290fb331f2cdc1d9d2b7984535f4"
       },
       "classification": "sdk-compatible",
       "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free public item dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Merge re-review at 1.0.326: the owner and Cosmos call/response AST exactly match the approved Development review; the module/import fingerprint changed only outside this boundary (chat workflow revisions).",

@@ -7022,7 +7022,7 @@ def register_route_backend_orchestration(bp):
                 response_removed=lambda: _run_response_removed(record),
             )
             if created is not None and payload.get('state') == 'applied':
-                # A revision changed the workflow this conversation created (run 26).
+                # A revision changed the workflow this conversation created (from 1.0.326).
                 log_workflow_update(
                     user_id=identity['user_id'],
                     workflow_id=created.get('id', ''),

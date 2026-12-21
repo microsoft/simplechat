@@ -90,7 +90,9 @@ read. The planner never sees it.
 
 A task that reads linked pages may name only links the user gave this turn. A
 revision may also keep the links the workflow's own link-reading tasks already
-name, so changing another part doesn't need the links pasted again.
+name, or a change to it still waiting on its card names, so changing another
+part doesn't need the links pasted again. A proposal that `replaces` a pending
+one may keep that one's links the same way.
 
 ### The proposal step
 
@@ -181,7 +183,8 @@ made elsewhere, chat points you to the editor.
 | Test | What it covers |
 | --- | --- |
 | `functional_tests/test_workflow_revise_from_chat.py` | Revisable facts, the relation rules, editor edits ending revisions, change marks, apply keeping state and task ids, idempotent apply, refusals for a changed, running or deleted workflow, replacing a pending revision, tasks that read the web (change marks, kept links and URL Access from the applying user's roles), and the planner text. |
-| `functional_tests/test_workflow_revise_saved_turns.py` | Run 26's two cases, scrubbed: WF-10's second turn revises the workflow its first turn created; FAA-10's long-standing workflow can't be revised and keeps the editor pointer. |
+| `functional_tests/test_workflow_linked_pages_grant.py` | The URL Access grant on accept, apply and editor save: kept for a role holder, refused without the role, and never taken from the client. |
+| `functional_tests/test_workflow_revise_saved_turns.py` | Two saved cases, scrubbed: one's second turn revises the workflow its first turn created; the other's long-standing workflow can't be revised and keeps the editor pointer. |
 | `functional_tests/test_v2_workflow_revision_card.mjs` | The V2 parser: kind, applied and applying, change marks, fail-closed shapes, and older responses without a kind. |
 | `functional_tests/test_workflow_proposal_follow_ups.py` | The relation enum includes `revises`. |
 | `functional_tests/test_orchestration_workflow_{runs,results,handoff}_off_golden.py` | Recaptured for the prompt, the enum and the status `kind`. |
