@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.315)**
+
+#### Bug Fixes
+
+*   **A Workflow Proposal No Longer Says It Read None of the Selected Sources**
+    *   A turn that proposed a workflow whose tasks read the selected documents ended with "This answer did not read any of the N selected sources", and its plan card said the plan did not read them. A selected document a proposed task reads, or a saved workflow the plan starts reads, now counts as accounted for: the planner isn't told it is unread, and neither the plan card nor the answer lists it. Selected documents that nothing reads are still listed.
+    *   The plan records these documents as workflow inputs, not as read, so later turns still know the answer didn't read them.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_source_names.py`, `functions_orchestration_context.py`, `test_orchestration_proposal_source_coverage.py`, `PROPOSAL_SOURCE_COVERAGE_FIX.md`)
+
 ### **(v1.0.314)**
 
 #### Bug Fixes
