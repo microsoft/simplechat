@@ -386,14 +386,31 @@ def open_recovery_details_until_visible(scope, target, attempts=5):
     expect(target).to_be_visible()
 
 
+def advance_clock_until(page, check, step_ms=1000, steps=15):
+    """Move the installed page clock in steps until check(timeout) stops raising.
+
+    A poll is scheduled only once the request before it has settled, which can be after a
+    single clock jump, so the clock moves in steps instead of once.
+    """
+    for _ in range(steps):
+        page.clock.run_for(step_ms)
+        try:
+            check(500)
+            return
+        except AssertionError:
+            continue
+    check(5000)
+
+
 def review_saved_attempt(page):
     open_recovery_details(page)
     page.get_by_role("button", name="Review saved attempt").first.click()
 
 
 def check_saved_status(page):
-    open_recovery_details(page)
-    page.get_by_role("button", name="Check saved status").first.click()
+    button = page.get_by_role("button", name="Check saved status").first
+    open_recovery_details_until_visible(page, button)
+    button.click()
 
 
 def stop_from_composer(page):
@@ -555,7 +572,10 @@ def test_successful_running_poll_restores_confirmed_task_without_replay(recovery
         api.status_reads_fail = False
         page.evaluate("""({conversation, run}) => window.OrchHarness.controller
             .reconcileOrchestrationRun(conversation, run)""", {"conversation": CONVERSATION, "run": run_id})
-    expect(activity.get_by_role("status")).to_have_text("Reading evidence: Read quarterly reports")
+    status = activity.get_by_role("status")
+    advance_clock_until(
+        page, lambda timeout: expect(status).to_have_text("Reading evidence: Read quarterly reports", timeout=timeout),
+    )
     assert page.evaluate("""(id) => window.OrchHarness.stores.orchestration.useOrchestrationStore
         .getState().runRecovery[id].transportUnknown""", run_id) is False
     expect(page.get_by_text("Execution status not confirmed")).to_have_count(0)
@@ -967,8 +987,8 @@ def test_transport_loss_then_legacy_refusal_ends_the_tracked_run(recovery_ui):
     run_id = api.plan["run_id"]
     assert run_id in main_state(page)["inFlight"]
     api.legacy.add(run_id)
-    page.clock.run_for(5000)
-    expect(page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first).to_be_visible()
+    legacy_notice = page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first
+    advance_clock_until(page, lambda timeout: expect(legacy_notice).to_be_visible(timeout=timeout))
     state = main_state(page)
     assert run_id not in state["inFlight"]
     assert state["history"][CONVERSATION][0]["status"] == "failed"

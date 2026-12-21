@@ -4,6 +4,7 @@
 Version: 1.0.309
 Implemented in: 0.261.494
 ``--list`` names the list, so ui_tests/known_failures.txt is checked too: 1.0.309
+The change that creates a list passes, since there is no earlier list to compare with: 1.0.309
 
 The known-failures list records tests that fell behind the application before the
 suite was normalized. It may only shrink: a change that breaks a test must fix the
@@ -39,14 +40,14 @@ def list_entries(text):
 
 
 def text_at(revision, list_path=LIST_PATH):
-    """Return the list's text at ``revision``, or an empty string where it does not exist."""
+    """Return the list's text at ``revision``, or None where it does not exist."""
     result = subprocess.run(
         ["git", "show", f"{revision}:{list_path}"], cwd=REPO_ROOT,
         capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode != 0:
         if "does not exist" in result.stderr or "exists on disk, but not in" in result.stderr:
-            return ""
+            return None
         raise SystemExit(f"git show {revision}:{list_path} failed: {result.stderr.strip()}")
     return result.stdout
 
@@ -66,6 +67,11 @@ def main(argv=None):
     current_path = REPO_ROOT / list_path
     current_text = current_path.read_text(encoding="utf-8") if current_path.is_file() else ""
     base_text = text_at(args.base, list_path)
+    if base_text is None:
+        # The change that creates a list is reviewed as a whole; from then on it can only shrink.
+        print(f"{list_path} does not exist at {args.base}: this change creates it, "
+              "so there is no earlier list to compare with.")
+        return 0
     added = new_entries(base_text, current_text)
     removed = len(list_entries(base_text) - list_entries(current_text))
     if added:

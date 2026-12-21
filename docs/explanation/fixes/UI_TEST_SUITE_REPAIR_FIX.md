@@ -31,7 +31,7 @@ The UI tests fell behind the application because nothing ran them. The failures 
 | Script-style files under pytest | 8 | The page was set only by the `__main__` runner, so under pytest every page check got `None`. |
 | `crypto.randomUUID is not a function` | 9 | The application bug above: the tests serve the app from a plain-HTTP test host. |
 | An application module imported without its folder on the path, or without a Cosmos client | 4 | The UI conftest did not install the in-memory Cosmos client the functional conftest does. #44: the hand-off card test read `LEGACY_PLAN_MESSAGE` as a literal after it became a re-export of `functions_orchestration_failures`. |
-| A control the test waits for is not shown, and one-off assertions | about 100 | Page changes, file by file. Listed, not repaired here. |
+| A control the test waits for is not shown, and one-off assertions | 112 | Page changes, file by file: see "Page changes" below. |
 
 ## Technical details
 
@@ -65,12 +65,48 @@ The UI tests fell behind the application because nothing ran them. The failures 
 - The hand-off card test reads `LEGACY_PLAN_MESSAGE` from `functions_orchestration_failures`; two
   files put `application/single_app` on the import path.
 
+### Page changes
+
+The remaining 112 files were brought up to date with the pages as they are now, area by area.
+The most common changes:
+
+- **Documents readiness.** Since 1.0.53 the V2 UI offers Upload, the composer's Documents control
+  and `#` document mentions only when the bootstrap reports `features.documents_available`. The
+  stub bootstraps now report it; `ui_tests/fixtures/v2_documents_ready.py` (new) does so for the
+  workspace suites built on the shared authoring fixture.
+- **Document sources.** The composer's "Search in" select became the Document sources picker, read
+  from `/api/v2/document-sources`, and chat requests send one `document_source_selection` instead
+  of `selected_document_ids`, `tags` and the scope fields.
+- **Moved and renamed controls.** Workflow tasks are edited in the task builder; Admin Settings
+  sections moved into new tabs and its sidebar is built from `admin_settings_nav.py`; plan phases
+  are "Gather evidence" and "Prepare answer"; guided questions end with "Review answers" and "Use
+  these answers"; recovery details sit in collapsed disclosures; on phones the notification bell
+  is in the page header and workspace sections sit behind a "Workspace sections" button.
+- **New reads the closed stubs did not answer**, such as the agent send preflight
+  (`/api/action-recovery/context`, `/api/chat/action-health`), the Preferences tab reads, run steps,
+  `/.auth/refresh` and the start-mode preference write.
+- **Timing.** The bootstrap is re-read on focus only after 15 seconds, so tests that rely on a
+  refocus move the page clock. Races that showed under load (a reply landing before a route change,
+  a drag during a canvas animation, a poll scheduled after a single clock jump) now wait for the
+  state they need.
+- **Classic scripts.** Harnesses serve the ES modules that `workspace_workflows.js`,
+  `workflow-activity.js` and `chat-message-export.js` now import.
+- **Side-by-side runs.** The workflow run card and notification bell suites, which other files
+  import, build their esbuild harness under a per-process name, so files that share them can run at
+  the same time without one deleting the bundle another is serving.
+- `functional_tests/test_m365_chat_action_cards.py`, which one UI test runs for its transcript,
+  patches the model client in `functions_model_endpoint_runtime`, where it is created now.
+
+Tests that were right and found an application bug were left failing and listed in
+`ui_tests/known_failures.txt` with a `product:` reason; see "Product bugs found" below.
+
 ### Running the suite in CI
 
 - `scripts/run_tests.py ui` runs one `ui_tests/test_*.py` file per pytest process, with `--shard`,
   `--jobs` and `--file-timeout`, as the functional suite does. `--prepare-ui-build` copies the V2
   build to the two `ui_tests/artifacts` folders some tests serve it from.
-- `ui_tests/known_failures.txt` (new) lists the UI tests still failing, with the functional list's
+- `ui_tests/known_failures.txt` (new) lists the UI tests still failing because of an application
+  bug, with the functional list's
   format and rules: listed tests run as strict expected failures, and the list may only shrink.
   `ui_tests/conftest.py` applies it; the known-failures plugin is registered once per test folder.
   `scripts/check_known_failures_shrink.py --list` checks either list.
@@ -84,8 +120,9 @@ The UI tests fell behind the application because nothing ran them. The failures 
   `lib/chatRetryAttempts.ts`, `lib/actionRecovery.ts`, `components/chat/UserInputCards.tsx`;
   `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
   `agent_modal_stepper.js`, `workspace/group_agents.js`.
-- Tests: `ui_tests/conftest.py`, `ui_tests/known_failures.txt` (new), the fixtures and test files
-  above, `functional_tests/test_support/known_failures.py`,
+- Tests: `ui_tests/conftest.py`, `ui_tests/known_failures.txt` (new),
+  `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
+  `functional_tests/test_m365_chat_action_cards.py`,
   `functional_tests/test_random_uuid_plain_http_fallback.py` (new).
 - CI and scripts: `.github/workflows/ui-test-suite.yml` (new), `scripts/run_tests.py`,
   `scripts/check_known_failures_shrink.py`.

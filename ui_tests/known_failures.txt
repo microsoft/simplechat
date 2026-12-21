@@ -1,0 +1,26 @@
+# known_failures.txt
+# Browser tests that are known to fail against the current application.
+# Version: 1.0.309
+#
+# Each line is `file::test  # reason` or `file  # reason`, relative to ui_tests/.
+# Listed tests run as expected failures (xfail, strict): a listed test that passes fails
+# the run, so remove its line in the change that fixes it. Listed files are not collected.
+# Do not add entries to get a change merged. See docs/contributing/testing.md.
+
+# Individual tests
+test_admin_shared_ai_connections_classic.py::test_classic_edit_preserves_an_omitted_raw_gateway_key_prefix[chromium]  # product: a3f9df384 put #model-endpoint-api-key-prefix and #model-endpoint-api-key-header in both _panes/model-endpoints.html and _multiendpoint_modal.html, so the editor binds the first copy
+test_admin_shared_ai_connections_classic.py::test_classic_saving_during_the_open_transition_still_closes_the_editor[chromium]  # product: a3f9df384 made saveEndpoint() async; its hide() lands during Bootstrap's show transition and is ignored, so the editor stays open after a save
+test_chat_collaboration_invite_toast_button.py::test_chat_collaboration_invite_toast_button_renders_safely[chromium]  # product: toast.js normalizeToastMessage flattens DOM nodes to text (6f4e38948, kept in 02e2d89c1), so the pending-invite toast loses its Review invite button
+test_chat_workflow_results.py::test_a_result_changed_by_resume_failed_is_refused_and_can_be_selected_again[chromium]  # product: 55168baef reloads messages after an interrupted stream; a refused workflow-result question was never saved, so it disappears from the chat
+test_chat_workflow_results.py::test_a_question_the_server_refuses_clears_the_chip_and_is_not_answered[chromium-deleted-workflow_result_not_found]  # product: 55168baef reloads messages after an interrupted stream; the refused question disappears from the chat
+test_chat_workflow_results.py::test_a_question_the_server_refuses_clears_the_chip_and_is_not_answered[chromium-access_lost-workflow_result_access_denied]  # product: 55168baef reloads messages after an interrupted stream; the refused question disappears from the chat
+test_chat_workflow_results.py::test_a_question_the_server_refuses_clears_the_chip_and_is_not_answered[chromium-disabled-workflow_results_disabled]  # product: 55168baef reloads messages after an interrupted stream; the refused question disappears from the chat
+test_content_screening_classic.py::test_classic_held_indicators_survive_disabled_scanning[chromium]  # product: since 9eb7bdfcc content-screening.js registerWorkspace() returns early while the toolbar is hidden, so held documents keep Chat with selected and Download selected enabled on the classic page
+test_m365_pending_action_cards.py::test_real_typed_tools_and_flask_stream_produce_usable_browser_cards  # out of date: its transcript comes from functional_tests/test_m365_chat_action_cards.py, itself a functional known failure (the chat now answers 409 from the action-health check)
+test_v2_admin_global_agents_actions.py::test_unsaved_settings_are_kept_unless_discarded_before_opening_an_editor[chromium]  # product: AdminSettingsPage.tsx calls blocker.proceed() twice on discard; react-router 7 (233fe2087) throws "Invalid blocker state transition"
+test_v2_group_documents.py::test_legacy_link_and_lock_error[chromium]  # product: a legacy group document link into an existing conversation loses its document chip; the saved-source restore from 2aab267b4 appears to replace it
+test_v2_workflow_run_wait.py::test_a_plan_waiting_for_a_quick_workflow_names_it_and_how_long_it_waits[live]  # product: OrchestrationPlanCard.tsx shows "Waiting for results" and drops the documented "Waiting for <workflow> to finish (up to N min)" line (dbe6951b5)
+test_v2_workflow_run_wait.py::test_a_plan_waiting_for_a_quick_workflow_names_it_and_how_long_it_waits[saved]  # product: OrchestrationPlanCard.tsx shows "Waiting for results" and drops the documented "Waiting for <workflow> to finish (up to N min)" line (dbe6951b5)
+test_v2_workspace_authoring.py::test_clean_agent_action_return_waits_for_detail_and_uses_hydrated_revision[chromium-agent]  # product: AgentEditorPage.tsx retains a clean draft on New action (58f0420c6), so the reloaded revision is never loaded and the save answers 409
+test_v2_workspace_authoring.py::test_clean_agent_action_return_waits_for_detail_and_uses_hydrated_revision[chromium-fixture_custom]  # product: AgentEditorPage.tsx retains a clean draft on New action (58f0420c6), so the reloaded revision is never loaded and the save answers 409
+test_v2_workspace_authoring.py::test_failed_openapi_import_retains_processed_specification_and_pending_source[chromium]  # product: eeb106e4b removed ConnectorFeedbackPanel from OpenApiActionConfiguration.tsx, so a failed Process specification shows no error
