@@ -597,9 +597,10 @@ conclusions are complete or correct.
 
 The tool disclosure says **Tool call failed**, **Tool call succeeded**, or
 **Outcome not recorded** according to the recorded execution outcome.
-OpenAPI HTTP/request/parse error returns are now recorded as failed invocations,
-even when the connector returns an error object instead of raising an exception.
-A successful response can contain business fields named `error`, `status_code`,
+An error any action returns is recorded as a failed invocation, even when the
+action returns an error object instead of raising an exception. A read that the
+service answered with "not found" is recorded as succeeded, with its result. A
+successful response can contain business fields named `error`, `status_code`,
 or `success`; those field names alone do not classify the execution.
 
 Opening Sources does not rerun a tool. Missing citations are not reconstructed

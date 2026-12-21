@@ -13,7 +13,7 @@ from semantic_kernel.functions import kernel_function
 from content_screening.access import PRIVATE_CONTAINER, assert_blob_available, read_available_document_bytes
 from content_screening.contracts import SCREENING_FIELD, DocumentHeldError, ScreeningError
 from functions_appinsights import log_event
-from functions_call_outcomes import not_found_result
+from functions_call_outcomes import failed_result, not_found_result
 from functions_debug import debug_print
 from functions_azure_endpoint_validation import validate_azure_blob_endpoint
 from functions_blob_storage_operations import (
@@ -290,13 +290,13 @@ class BlobStoragePlugin(BasePlugin):
         }
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     @plugin_function_logger("BlobStoragePlugin")
     @kernel_function(description="List blobs in the configured Azure Blob Storage container and optional prefix.")

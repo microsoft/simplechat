@@ -10,6 +10,7 @@ from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_chart_operations import (
     CHART_CAPABILITY_DEFINITIONS,
     CHART_PLUGIN_TYPE,
@@ -257,19 +258,19 @@ class ChartPlugin(BasePlugin):
                 'enabled_chart_types': self._enabled_chart_types,
             }
         except ValueError as exc:
-            return {'success': False, 'error': str(exc), 'error_type': 'validation'}
+            return failed_result({'success': False, 'error': str(exc), 'error_type': 'validation'})
         except Exception as exc:
             log_event(
                 f"[CHART_PLUGIN] create_chart failed: {exc}",
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
-            return {
+            return failed_result({
                 'success': False,
                 'error': 'Failed to build chart payload.',
                 'error_type': 'unexpected',
                 'details': str(exc),
-            }
+            })
 
     def _parse_json_argument(
         self,

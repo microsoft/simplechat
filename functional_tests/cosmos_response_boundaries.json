@@ -35419,7 +35419,7 @@
     },
     "application/single_app/semantic_kernel_plugins/cosmos_query_plugin.py::CosmosQueryPlugin.execute_query": {
       "boundary": {
-        "sha256": "5b3e2c00967e8f0280fdb9996d9f0118f7b972f6353153be853d1ecb1c5478f1",
+        "sha256": "321b1406f3f9c9fdfa5a5306c4821e7a5a87bd5cb1af35dc5aa19ec0568ef9cf",
         "points": [],
         "queries": [
           {
@@ -35429,10 +35429,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f26f9daff622e7e54e967e9def10650288c9b928c241b3bff9a8580e4f2f35c1"
+        "module_sha256": "60ba7be9ed0db23e01aa481ab3ddc18cb66467a5fc9e0033017b31d6f3bf82a2"
       },
       "classification": "sdk-compatible",
-      "contract": "CosmosQueryPlugin.execute_query: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.249: only the error results gained a typed error_type field; the Cosmos calls and row handling are unchanged. Reviewed in 1.0.259: only the class constant naming the read-only functions was added; the Cosmos calls and row handling are unchanged.",
+      "contract": "CosmosQueryPlugin.execute_query: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.249: only the error results gained a typed error_type field; the Cosmos calls and row handling are unchanged. Reviewed in 1.0.259: only the class constant naming the read-only functions was added; the Cosmos calls and row handling are unchanged. Reviewed in 1.0.329: only the error results are now built through failed_result, which adds outcome: failed; the Cosmos calls and row handling are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -36104,7 +36104,7 @@
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore._persist": "2595233ff488438e5993813cab477550fb7dbb20b23332379108dd4502f91978",
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore.get_fact_item": "3e695e13b5a7cb967175bf4b6a144b7edb0f62692b2dca8be158e643c22e4f92",
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore.get_facts": "5ef151b85e7e27c2a15e059dbae1ee2ae2ee2a85fb15cfde070b48e3c9d4584d",
-    "application/single_app/semantic_kernel_plugins/cosmos_query_plugin.py::CosmosQueryPlugin.execute_query": "51b2d26336d61a43fdc0be52b48f79dc6263b1f58e0fd7831479db97d151304c",
+    "application/single_app/semantic_kernel_plugins/cosmos_query_plugin.py::CosmosQueryPlugin.execute_query": "14b43615713784fa27b9ae1103c273691431a197c8214f60c38773e0314c781d",
     "scripts/resolve_multiendpoint_gpt.py::fetch_settings_from_cosmos": "f4455768ece848c45391f567540ecb90c3aa85e10ef1da84b880a326af7b79f8"
   }
 }

@@ -3136,13 +3136,14 @@ def _agent_calls_observation(context, invocations, seen_before, root_id):
 
     The same typed observation an action step keeps (``action_call_outcomes``), so the answer
     step is told which call found nothing or failed, with its status and arguments, whatever
-    the agent's model wrote. A call is failed when its plugin reported it so, and not found
-    when its plugin typed it so (``functions_call_outcomes``); every other call returned, as
-    the agent saw it. Run 26 (OAGT-05): an agent's two openFDA searches answered "not found"
-    reached the answer as two calls that "could not complete", with no note of what happened.
+    the agent's model wrote. What each call came to is the record's, set by the one rule of
+    every route (``functions_call_outcomes.call_outcome``): failed when its plugin reported it
+    or returned an error typed so, not found when its plugin typed it so, and otherwise
+    returned. Run 26 (OAGT-05): an agent's two openFDA searches answered "not found" reached
+    the answer as two calls that "could not complete", with no note of what happened.
     """
     from functions_call_outcomes import (
-        CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, call_outcome, result_object,
+        CALL_NOT_FOUND, CALL_RETURNED, call_outcome, is_refused_result, made_good, result_object,
     )
     from functions_orchestration_operations import named_arguments
 
@@ -3161,13 +3162,11 @@ def _agent_calls_observation(context, invocations, seen_before, root_id):
         }
         if outcome != CALL_RETURNED:
             record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
+            record['refused'] = is_refused_result(value)
         records.append(record)
     for position, record in enumerate(records):
-        # An agent that called again with the same arguments and got an answer made it good.
-        if record['outcome'] == CALL_FAILED and any(
-            later['outcome'] == CALL_RETURNED and later['function'] == record['function']
-            and later['arguments'] == record['arguments'] for later in records[position + 1:]
-        ):
+        # A later call that answered made it good, by the rule the action step reads (1.0.329).
+        if made_good(records, position):
             record['corrected'] = True
     if all(record['outcome'] == CALL_RETURNED for record in records):
         return None  # Every call answered with data: nothing to state.

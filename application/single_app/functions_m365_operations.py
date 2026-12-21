@@ -6,6 +6,7 @@ from functools import wraps
 from inspect import signature
 from typing import Any, Dict, List, Optional
 
+from functions_call_outcomes import failed_result
 from functions_operation_journal_context import current_operation_journal, current_step_calls
 from functions_msgraph_operations import (
     MSGRAPH_CAPABILITY_DEFINITIONS,
@@ -509,6 +510,29 @@ def get_m365_operation_source(operation_name: str, action_type: str = "msgraph")
     return M365_LEGACY_OPERATION_SOURCES.get(operation_name)
 
 
+def m365_typed_result(result):
+    """A Microsoft 365 function's result, its error typed as a failed call (from 1.0.329).
+
+    Every ``error`` a Microsoft 365 function returns is one of its closed codes (or an object
+    holding one), which its own functions read from the Graph reads they make. The result keeps
+    that shape and is typed ``outcome: failed`` as it leaves the function, so every route reads
+    it as other plugins' errors are read. ``not_found`` is left as it is: a read the service
+    answered "not there" is an answer, and the orchestration action step reads that code for a
+    read (tracker 69 keeps it on the closed code). ``invalid_parameters`` says the call was
+    refused for what it asked, and is typed ``validation`` as other plugins type a refusal, so a
+    corrected call makes it good in every route.
+    """
+    if not isinstance(result, dict) or "outcome" in result:
+        return result
+    error = result.get("error")
+    code = error.get("code") if isinstance(error, dict) else error
+    if not isinstance(code, str) or not code or code == "not_found":
+        return result
+    if code == "invalid_parameters" and "error_type" not in result:
+        result = {**result, "error_type": "validation"}
+    return failed_result(result)
+
+
 def guarded_m365_operation(function):
     """Keep direct invocation subject to the same bounds as Semantic Kernel registration."""
     function_signature = signature(function)
@@ -518,7 +542,7 @@ def guarded_m365_operation(function):
         arguments = function_signature.bind(self, *args, **kwargs).arguments
         denial = self._authorize_operation(function.__name__, arguments.get("select_fields", ""))
         if denial:
-            return denial
+            return m365_typed_result(denial)
         with self._operation_context(function.__name__):
             # A journal exists only inside an explicit orchestration operation step.
             journal = current_operation_journal()
@@ -538,5 +562,5 @@ def guarded_m365_operation(function):
         if source and isinstance(result, dict):
             result.setdefault("source", source)
             result.setdefault("provider", "graph")
-        return result
+        return m365_typed_result(result)
     return guarded

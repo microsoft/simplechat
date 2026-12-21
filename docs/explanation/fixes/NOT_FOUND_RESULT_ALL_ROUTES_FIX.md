@@ -126,6 +126,7 @@ The records on the code before match the two records saved in the run.
 - A 404 can also mean a wrong address. The status can't tell the two apart, so the note says only
   what the service answered to which call, as it has since 1.0.249.
 - The wording of a final answer is not tested here. It is checked in the next run through the app.
-- An error result that a plugin returns without reporting the call as failed is still a returned
-  call in the agent's note, as it is in every route but the action step.
+- An error result that a plugin returned without reporting the call as failed was still a
+  returned call in every route but the action step. From 1.0.329 every plugin types its errors
+  as failed calls (`PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`).
 - The tool-call list in chat shows a "not found" call as completed. It has no state of its own.
