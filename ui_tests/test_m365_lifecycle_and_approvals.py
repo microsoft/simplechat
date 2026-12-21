@@ -475,16 +475,15 @@ def ui(m365_browser, monkeypatch):
 
 
 # workflow-activity.js became an ES module (it imports completeness.js), so its renderers are no
-# longer page globals. The harness serves the production source unchanged except that the relative
-# import is made absolute and the two renderers these tests drive are exposed on window.
-WORKFLOW_ACTIVITY_HARNESS_PATH = "/ui-test/workflow-activity.js"
+# longer page globals. The harness serves the production source unchanged except that the two
+# renderers these tests drive are exposed on window. It is served beside the real module, so its
+# relative imports (completeness.js, ../tool-call-outcome.js and any it adds) resolve as in the app.
+WORKFLOW_ACTIVITY_HARNESS_PATH = "/static/js/workflow/ui-test-workflow-activity.js"
 
 
 def workflow_activity_harness_source():
+    """The real workflow activity module, with the two functions the tests call put on window."""
     source = (APP_ROOT / "static" / "js" / "workflow" / "workflow-activity.js").read_text(encoding="utf-8")
-    relative_import = 'from "./completeness.js";'
-    assert relative_import in source, "workflow-activity.js no longer imports completeness.js as expected."
-    source = source.replace(relative_import, 'from "/static/js/workflow/completeness.js";', 1)
     return (
         source
         + "\nwindow.renderPendingActionControls = renderPendingActionControls;"
