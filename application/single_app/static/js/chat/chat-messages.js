@@ -2194,6 +2194,7 @@ function createCitationsHtml(
                  data-tool-name="${escapeHtml(cite.tool_name || '')}"
                  data-tool-args="${escapeHtml(toolArgs)}"
                  data-tool-result="${escapeHtml(toolResult)}"
+                 data-tool-outcome="${escapeHtml(cite.outcome || '')}"
                  data-artifact-id="${escapeHtml(cite.artifact_id || '')}"
                  data-conversation-id="${escapeHtml(messageConversationId)}"
                  title="Agent tool: ${escapeHtml(displayText)} - Click to view details">

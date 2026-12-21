@@ -305,6 +305,7 @@ from functions_notifications import create_workflow_priority_notification
 from functions_workflow_task_run_items import _workflow_task_run_item_id
 from functions_workflow_alert_signals import get_workflow_alert_signals, workflow_alert_signal_scope
 from functions_workflow_alerts import (
+    WorkflowAlertInputExceedsModel,
     build_workflow_alert_facts,
     evaluate_workflow_alert_rules,
     normalize_alert_severity,
@@ -390,8 +391,8 @@ from functions_task_completeness import (
 )
 from functions_claim_check import TURN_PIECE
 from functions_workflow_answer_check import (
-    RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, task_answer_note,
-    task_run_record,
+    RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, run_points_to_confirm,
+    task_answer_note, task_run_record,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -2342,6 +2343,7 @@ def _build_agent_citations_from_plugin_invocations(plugin_invocations):
             'duration_ms': invocation.duration_ms,
             'timestamp': _normalize_invocation_timestamp(invocation.timestamp),
             'success': invocation.success,
+            'outcome': getattr(invocation, 'outcome', None),
             'error_message': make_json_serializable(sanitized_error),
             'user_id': invocation.user_id,
             'delegation': getattr(invocation, 'provenance', None),
@@ -5485,6 +5487,11 @@ def _build_workflow_alert_model_evaluator(workflow, settings=None):
 
     Returns None when no model can be resolved, in which case model evaluated
     rules are reported as unevaluated instead of silently matching.
+
+    The caller builds and calls the evaluator inside ``workflow_context_budget_scope`` so the
+    client is budget-guarded (from 1.0.322): the whole judging request is checked against the
+    model's own input budget, the response length is reserved from it, and a request that does
+    not fit raises ``WorkflowAlertInputExceedsModel`` instead of being sent in part.
     """
     try:
         evaluation_settings = settings if isinstance(settings, dict) else get_settings()
@@ -5499,20 +5506,23 @@ def _build_workflow_alert_model_evaluator(workflow, settings=None):
         return None
 
     def evaluate(prompt):
-        completion = client.chat.completions.create(
-            model=deployment_name,
-            messages=[
-                {
-                    'role': 'system',
-                    'content': (
-                        'You evaluate automated workflow output against alert conditions. '
-                        'You always reply with a single JSON object and never with markdown or commentary.'
-                    ),
-                },
-                {'role': 'user', 'content': prompt},
-            ],
-            temperature=0,
-        )
+        try:
+            completion = client.chat.completions.create(
+                model=deployment_name,
+                messages=[
+                    {
+                        'role': 'system',
+                        'content': (
+                            'You evaluate automated workflow output against alert conditions. '
+                            'You always reply with a single JSON object and never with markdown or commentary.'
+                        ),
+                    },
+                    {'role': 'user', 'content': prompt},
+                ],
+                temperature=0,
+            )
+        except WorkflowContextBudgetError as exc:
+            raise WorkflowAlertInputExceedsModel(exc.audit) from None
         if not getattr(completion, 'choices', None):
             return ''
         return _extract_message_text(completion.choices[0].message.content)
@@ -5953,6 +5963,18 @@ def _build_workflow_alert_trigger_section(decision):
     return 'Triggered by\n' + '\n'.join(trigger_lines)
 
 
+def _points_to_confirm_line(run_record):
+    """The alert line for a run whose answers were delivered with points to confirm, or '' (from 1.0.320)."""
+    try:
+        count = int((run_record or {}).get('points_to_confirm') or 0)
+    except (TypeError, ValueError):
+        count = 0
+    if count <= 0:
+        return ''
+    answers = 'the answer' if count == 1 else f'{count} answers'
+    return f'Delivered with points to confirm: the final check could not confirm everything in {answers}.'
+
+
 def _build_workflow_alert_content(workflow, run_record, execution_result, priority, decision=None):
     execution_result = execution_result if isinstance(execution_result, dict) else {}
     decision = decision if isinstance(decision, dict) else {}
@@ -5993,6 +6015,11 @@ def _build_workflow_alert_content(workflow, run_record, execution_result, priori
             trigger_source,
         )
         notification_title = f'{severity_label.capitalize()} priority workflow alert: {alert_title}'
+        confirm_line = _points_to_confirm_line(run_record)
+        if confirm_line:
+            # The run completed, and its answer is delivered with what its check could not confirm.
+            notification_title = f'{notification_title} (points to confirm)'
+            alert_detail = f'{confirm_line}\n\n{alert_detail}' if alert_detail else confirm_line
     else:
         failure_text = error_text or response_preview or reply_text or (
             f'{workflow_name} failed from the {trigger_source} trigger.'
@@ -6083,6 +6110,27 @@ def _collect_agent_alert_targets(user_id, conversation_id):
     return _select_preferred_workflow_alert_targets(alert_targets)
 
 
+def _saved_model_evaluation_state(state):
+    """The model evaluation state a run record keeps: typed state, rule ids and counts."""
+    state = state if isinstance(state, dict) else {}
+    saved = {
+        'state': state.get('state') if state.get('state') in {'judged', 'not_judged', 'not_needed'} else 'not_needed',
+        'rule_ids': [str(rule_id) for rule_id in state.get('rule_ids') or []],
+        'skipped_rule_ids': [str(rule_id) for rule_id in state.get('skipped_rule_ids') or []],
+    }
+    if state.get('error_code'):
+        saved['error_code'] = str(state['error_code'])
+    described = state.get('input') if isinstance(state.get('input'), dict) else {}
+    saved_input = {key: described[key] for key in (
+        'sections', 'characters', 'input_tokens', 'input_budget_tokens',
+    ) if type(described.get(key)) is int}
+    if isinstance(described.get('limit_status'), str):
+        saved_input['limit_status'] = described['limit_status']
+    if saved_input:
+        saved['input'] = saved_input
+    return saved
+
+
 def _record_workflow_alert_decision(workflow, run_record, decision):
     """Persist a compact record of the alert decision so a run can explain itself."""
     if not isinstance(run_record, dict):
@@ -6112,6 +6160,10 @@ def _record_workflow_alert_decision(workflow, run_record, decision):
             }
             for match in decision.get('matched_rules') or []
         ],
+        # Rules that were not checked on their whole input, each with a reviewed reason code, and
+        # whether the model judged rules were judged (from 1.0.322). Counts and codes only.
+        'unevaluated_rules': list(decision.get('unevaluated_rules') or []),
+        'model_evaluation': _saved_model_evaluation_state(decision.get('model_evaluation')),
     }
 
     try:
@@ -6158,11 +6210,21 @@ def _create_workflow_priority_alert(workflow, run_record, conversation, executio
     try:
         facts = build_workflow_alert_facts(workflow, run_record, execution_result)
         model_evaluator = None
-        if _workflow_alert_rules_need_model_evaluation(alert_config, facts):
-            model_evaluator = _build_workflow_alert_model_evaluator(workflow, settings)
-        decision = sanitize_workflow_alert_decision(
-            evaluate_workflow_alert_rules(workflow, facts, model_evaluator=model_evaluator)
-        )
+        # The judging request is budgeted on its own record, apart from the run's task budgets.
+        alert_budget_record = {}
+        with workflow_context_budget_scope(alert_budget_record):
+            if _workflow_alert_rules_need_model_evaluation(alert_config, facts):
+                model_evaluator = _build_workflow_alert_model_evaluator(workflow, settings)
+            decision = evaluate_workflow_alert_rules(workflow, facts, model_evaluator=model_evaluator)
+        evaluation_state = decision.get('model_evaluation') if isinstance(decision.get('model_evaluation'), dict) else {}
+        audit = alert_budget_record.get('context_budget') or {}
+        if evaluation_state.get('state') == 'judged' and isinstance(evaluation_state.get('input'), dict):
+            for key in ('input_tokens', 'input_budget_tokens'):
+                if type(audit.get(key)) is int:
+                    evaluation_state['input'][key] = audit[key]
+            if isinstance(audit.get('limit_status'), str):
+                evaluation_state['input']['limit_status'] = audit['limit_status']
+        decision = sanitize_workflow_alert_decision(decision)
     except Exception as exc:
         log_event(
             f'[WORKFLOW_RUNNER] Failed to evaluate workflow alert rules: {exc}',
@@ -12349,7 +12411,23 @@ def _merge_workflow_task_execution_results(task_results):
         }
         for item in task_results
     ]
+    # Each task's whole output for this run's alert rules only (from 1.0.322). It is not
+    # saved on the run record, whose task results keep a short preview.
+    merged_result['alert_task_outputs'] = [
+        {
+            'task_id': str((item.get('task') or {}).get('id') or '').strip(),
+            'task_name': str((item.get('task') or {}).get('name') or '').strip(),
+            'status': str(item.get('status') or '').strip().lower(),
+            'output': str((item.get('result') or {}).get('reply') or '').strip(),
+            'error': str(item.get('error') or ''),
+        }
+        for item in task_results
+    ]
     merged_result['task_error_count'] = sum(1 for item in task_results if item.get('status') in {'failed', 'invalid', 'incomplete'})
+    # Set only when an answer has points to confirm, so other runs keep their earlier shape.
+    points = run_points_to_confirm(task_results)
+    if points:
+        merged_result['points_to_confirm'] = points
     merged_result['workflow_outcome'] = workflow_run_outcome(task_results)
     merged_result['analysis_origin_results'] = [
         dict((item.get('result') or {})['workflow_result'])
@@ -14257,6 +14335,9 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 **({'partial_causes': list(execution_result['partial_causes'])}
                    if outcome['status'] == 'completed_partial' and execution_result.get('partial_causes') else {}),
                 'task_error_count': int(execution_result.get('task_error_count') or 0),
+                # Answers delivered with points to confirm (from 1.0.320); the status is unchanged.
+                **({'points_to_confirm': execution_result['points_to_confirm']}
+                   if execution_result.get('points_to_confirm') else {}),
                 'url_access': execution_result.get('url_access') or {},
                 'source_review': execution_result.get('source_review') or {},
                 'file_sync': file_sync_result or {},

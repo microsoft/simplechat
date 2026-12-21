@@ -607,7 +607,7 @@ class AgentExecution:
         # the agent's assigned knowledge).
         self.web_result_count = web_result_count if type(web_result_count) is int else None
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
-        # The turn's request-intent record (from 1.0.413): kept with a question the agent asks,
+        # The turn's request-intent record (from 1.0.332): kept with a question the agent asks,
         # so the form's continuation owes the files the turn owed.
         self.request_intent = deepcopy(request_intent) if isinstance(request_intent, dict) else None
         # The earlier turns' action results, each call marked with its turn (from 1.0.319): kept

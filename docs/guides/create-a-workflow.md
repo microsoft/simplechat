@@ -37,6 +37,9 @@ completes, and a note below the answer lists the points to confirm. Its details 
 **Delivered with points to confirm**. If the check could not finish, the answer is delivered and
 its note says that. Chat answers follow the same rules. A run still ends **Incomplete** when the
 answer is in the wrong format. If an earlier run ended **Incomplete** only because of the check, choose **Resume run** to get the answer it had already written.
+From **1.0.320**, such a run also shows **Points to confirm** next to its status in the run
+list, its alert says "Delivered with points to confirm", and when you ask about the run in chat,
+the answer knows those points weren't confirmed.
 See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 
 ## Before you start
@@ -220,6 +223,14 @@ The card lists it under that task, and the answer doesn't list it among the
 selected sources it did not use. Selected documents that no task reads are
 still listed after the answer.
 
+From **1.0.320**, a proposed task can read the public web on each run. When the
+task needs to look something up online, it uses **Web search**; when you gave
+links in your request, it can read those pages (**Reading linked pages**). The
+card lists what the task uses, for example "The default model can use: Web
+search". A task that reads linked pages reads only the links you gave in that
+request. If web search isn't available to workflows, the card says the
+proposal can't be created.
+
 Then choose one of these:
 
 - **Create & start** creates the workflow and turns it on.
@@ -250,8 +261,18 @@ workflow** proposes one as described above.
 
 To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
-then reads **Replaced** and can't be created. A workflow you already created is
-changed in the workflow editor, not by a new proposal.
+then reads **Replaced** and can't be created.
+
+From **1.0.326**, you can also ask in the same conversation to change a workflow
+that conversation created, for example "add a first step that reads the current
+readings". A **Proposed changes** card shows the workflow as it would be and marks
+each task that's new or changed. Nothing changes until you choose **Apply
+changes**; the workflow keeps whether it's on or paused, and its run history and
+alerts stay with the tasks you kept. **Edit in workflow editor** opens the saved
+workflow instead, and **Deny** leaves it as it is. Once you or anyone else edits
+that workflow in the workflow editor, chat no longer changes it: ask, and chat
+points you to the editor. Workflows created elsewhere, or in another
+conversation, are changed in the workflow editor.
 
 Use **Edit**, then **Ask AI**, to change the schedule. Review the AI changes and
 choose **Confirm and save**. If the interval is below policy, the error names the
@@ -263,8 +284,11 @@ Once it's created, **Open workflow** opens it in Workflows. If you delete it
 later, **Create again** creates it again, paused. A proposal expires 14 days
 after chat made it; after that, ask in chat again.
 
-A workflow created from chat can't turn on URL Access. Create it first, then
-turn on URL Access in the workflow editor. A task that uses Microsoft 365 needs
+A workflow created from chat can't turn on URL Access through the editor's
+switch. From **1.0.320**, when a proposed task reads linked pages, creating it
+gives the workflow URL Access from your own roles, as saving it in the
+workflow editor would. Otherwise create it first, then turn on URL Access in the
+workflow editor. A task that uses Microsoft 365 needs
 a connected Run as account. Saving a revision as that account's owner counts
 as reviewing it; a revision someone else saved needs that person's approval,
 as described under [Microsoft 365 Run as](#microsoft-365-run-as).
@@ -567,8 +591,17 @@ V2 editor, under **Alerts** after the tasks. The alert settings are:
   choose the delivery yourself. A new rule is named after its condition until you
   give it a name.
 - **If a model evaluated condition cannot be judged** appears when a rule asks a
-  model to judge. It either skips the rule silently, or alerts anyway so a
-  failure isn't missed.
+  model to judge. It either skips the rule, or alerts anyway so a failure isn't
+  missed. Either way the run's activity page names the rule and says why.
+
+A rule reads the whole of the output it looks at: the whole final output, or the
+whole output of each task in its scope. A model judges a condition on that whole
+output or not at all. If the output is longer than the workflow's model can read
+in one request, the rule is not judged, and the setting above decides whether you
+are alerted. To keep a long run's rule small, point it at the one task whose
+output it needs. An output text pattern (regex) searches up to 200,000 characters
+of each output; a longer output is not searched, and the rule is reported as not
+checked.
 
 When several rules match one run, the highest severity wins and every matched
 rule is listed. Rules you keep while alerts are off, or on every run, are still

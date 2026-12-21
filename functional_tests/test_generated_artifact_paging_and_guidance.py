@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for paged action rows, truncation disclosure, and carried guidance.
-Version: 1.0.413
+Version: 1.0.332
 Implemented in: 0.260.011; rows from the result the agent names in 1.0.90
 
 A deployment test produced three defects that the log confirmed:
@@ -297,7 +297,7 @@ def test_paging_guidance_reaches_prose_formats():
 def test_route_resolves_guidance_format_from_clarification():
     """The chat routes take guidance from the turn's request-intent record, not the raw message.
 
-    From 1.0.413 a reply that answers the CSV clarification still owes the CSV because the
+    From 1.0.332 a reply that answers the CSV clarification still owes the CSV because the
     turn's record says so (the read is given the previous reply and its file outcome); no
     pattern on the previous reply carries the format forward.
     """

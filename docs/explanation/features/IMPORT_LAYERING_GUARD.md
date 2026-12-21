@@ -1,6 +1,7 @@
 # Import Layering Guard
 
 Implemented in version: **1.0.214**
+Locked in version: **1.0.327**: the allow-list is gone, and any upward import or cycle fails.
 
 ## Overview and Purpose
 
@@ -14,12 +15,15 @@ documents, the workflow engine and orchestration. CodeQL reports them as
 `py/cyclic-import` (787 open alerts) and the star imports without `__all__` as
 `py/polluting-import` (68).
 
-This change adds the rule and the test that enforces it, and changes no
+The guard (1.0.214) added the rule and the test that enforces it, and changed no
 application code. Every module gets one of five bands. A module imports only from
 its own band or a lower one, and the imports form no cycle. The imports that
 break the rule today are listed, and the list may only shrink, so the problem
-stops growing now and later changes remove the listed imports one group at a
-time.
+stopped growing, and later changes removed the listed imports one group at a
+time. 1.0.310 removed the last one. 1.0.327 locks the guard: `import_layers.json` has
+no allow-list and no list of star targets without `__all__`, and the guard fails
+on any key it does not know, so an exemption cannot be added back. Every import
+that points upward or closes a cycle fails the pull request.
 
 Dependencies: none. The test uses `ast` from the standard library and never
 imports the application.
@@ -48,8 +52,8 @@ inside services can be added later by editing the band file.
 | File | What it does |
 |---|---|
 | `functional_tests/test_import_layering.py` | Builds the import graph from source and runs the checks below. Inline self-tests cover each check on small fake module sets. `--update` gives new modules their band and drops entries that are gone. |
-| `functional_tests/import_layers.json` | The bands, the band of every module, rules for the band of a new module, the allow-list (`allowed_links`), `star_targets_without_all` and `loaders`. One entry per line, so a change shows as a small diff. |
-| `scripts/check_import_layers_shrink.py` | Fails a pull request when `allowed_links`, `star_targets_without_all` or `loaders` gains an entry compared with the base branch. |
+| `functional_tests/import_layers.json` | The bands, the band of every module, rules for the band of a new module, and `loaders`. It takes no other key: the allow-list (`allowed_links`) and `star_targets_without_all` were removed at 1.0.327. One entry per line, so a change shows as a small diff. |
+| `scripts/check_import_layers_shrink.py` | Fails a pull request when `loaders` gains an entry compared with the base branch. Until 1.0.327 it also covered `allowed_links` and `star_targets_without_all`. |
 | `.github/workflows/functional-test-suite.yml` | Runs the shrink script in the `known-failures-shrink-only` job. |
 | `scripts/select_tests.py` | Any change to any module can break the layering, so `test_import_layering.py` runs on every pull request. From 1.0.214 it was on the `ALWAYS_RUN` list; from 1.0.234 the selector finds it by rule, like every test that lists a folder. It takes about 10 seconds. |
 
@@ -73,19 +77,20 @@ inside services can be added later by editing the band file.
 ### The checks
 
 1. Every module has a band, and no band entry names a module that is gone.
-2. Every import that is not on the allow-list points to the same band or lower.
-3. The imports that are not on the allow-list form no cycle. A failure prints the
-   cycle as a path of `file:line` imports.
-4. Every allow-listed link still exists and is still needed: it points upward, or
-   closes a cycle with the links that are kept. A fixed link must leave the list in
-   the same change.
+2. `import_layers.json` has only the keys the guard knows (`LAYERS_KEYS`); an
+   `allowed_links` list, or any other exemption, fails.
+3. Every import points to the same band or lower.
+4. The imports form no cycle. A failure prints the cycle as a path of `file:line`
+   imports.
 5. A computed `import_module` call is made only by a declared loader, and every
    declared loader still makes one.
-6. Every star-imported module defines `__all__`, unless it is listed under
-   `star_targets_without_all`; a listed module that gained `__all__` must leave the
-   list.
+6. Every star-imported module defines `__all__`.
 
-### The starting lists
+Until 1.0.327 checks 3 and 4 skipped the links on the allow-list, a listed link that was
+gone or no longer needed failed, and a star target on `star_targets_without_all` was exempt
+from check 6.
+
+### The starting lists (1.0.214 to 1.0.310)
 
 Measured on Development at 1.0.213:
 
@@ -162,6 +167,9 @@ links.
 1.0.310 moved nine small pieces, among them the native compute callback, the document publication
 views, the runtime usage recorder and the orchestration output's source binding, and gave the
 generated artifact sources six startup hooks to their owners: the list went from 8 to 0 links.
+1.0.327 removed the empty `allowed_links` and `star_targets_without_all` lists from the band file
+and the guard, which now fails on any key it does not know. CodeQL's `py/cyclic-import` and
+`py/polluting-import` were at 0 open alerts.
 
 ## Usage Instructions
 
@@ -173,10 +181,9 @@ generated artifact sources six startup hooks to their owners: the list went from
   imports a platform module goes to services, and otherwise the highest band it
   imports from. Review the result and commit the band file.
 - **An import points to a higher band, or the imports form a cycle.** Fix the code
-  with one of the three mechanisms above. Do not add the link to the list; the
-  shrink script fails the pull request if you do.
-- **An allow-listed link is gone or no longer needed.** Run `--update`, which drops
-  it, and commit the band file.
+  with one of the three mechanisms above. There is no list to add it to.
+- **`import_layers.json` has a key the guard does not know.** Remove it. An
+  exemption list is not a fix; the three mechanisms are.
 - **A star-imported module has no `__all__`.** Give it an `__all__` of its own
   definitions that other modules take through the star import.
 
@@ -185,17 +192,20 @@ generated artifact sources six startup hooks to their owners: the list went from
 ```bash
 python -m pytest functional_tests/test_import_layering.py
 python functional_tests/test_import_layering.py            # same checks, plain output
-python functional_tests/test_import_layering.py --update   # bands for new modules; drop what is gone
+python functional_tests/test_import_layering.py --update   # bands for new modules; drop gone modules
 python scripts/check_import_layers_shrink.py --base origin/Development
 ```
 
 ## Testing and Validation
 
 - `test_import_layering.py`: four self-tests on inline module sets (which imports
-  are recorded; upward links and cycles fail and pass when listed; a link no longer
-  needed is reported and dropped by `--update`; new and gone modules, undeclared
-  loaders and star targets without `__all__`), one test of the shrink script, and
-  the check of the real application.
+  are recorded; upward links and cycles fail until the code changes; an
+  `allowed_links` list in the band file fails and exempts nothing; new and gone
+  modules, undeclared loaders and star targets without `__all__`), one test of the
+  shrink script, and the check of the real application.
+- The per-change layering tests (`test_*_layering.py`, `test_import_layering_small_links.py`)
+  check that the band file has no `allowed_links` key, alongside their own checks
+  of where moved definitions live.
 - `test_functional_suite_ci_runner.py` checks that a planner change selects this test, and
   the workflow step.
 - Limits: the graph links `import a.b` to `a.b` and not to the package `a`, the

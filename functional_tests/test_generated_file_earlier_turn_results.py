@@ -2,9 +2,9 @@
 # test_generated_file_earlier_turn_results.py
 """
 Functional test for naming an earlier turn's action results as a file's rows.
-Version: 1.0.413
+Version: 1.0.332
 Implemented in: 1.0.319
-An empty result is not a row (tracker #82): 1.0.413
+An empty result is not a row (tracker #82): 1.0.332
 
 In run 26 (NASA-02 turn 3) the request "put the exceptions in a CSV" followed a first turn whose
 agent had read the battery telemetry (three parameter histories, the alarms, the events) and a
@@ -23,7 +23,7 @@ The saved conversation's calls are rebuilt here with invented names. This test e
 - the tool reads the earlier turns' results the invocation kept, and the route hands them over;
 - the turn context lists what can be named when a file is owed;
 - a result whose row list is empty (a filter that matched nothing) has no rows and is not
-  listed as nameable (from 1.0.413; before, its own fields were read as one row).
+  listed as nameable (from 1.0.332; before, its own fields were read as one row).
 """
 
 import ast
@@ -136,7 +136,7 @@ def test_what_can_be_named_lists_every_turn():
         (0, 'filter_rows', 1, 1),
         (1, 'query_tabular_data', 1, 3),
         # The second turn's filter matched nothing: it has no rows, so it cannot be named
-        # (from 1.0.413; before, its file name and zero count were read as one row).
+        # (from 1.0.332; before, its file name and zero count were read as one row).
         (2, 'list_parameter_history', 3, 36),
         (2, 'list_events', 1, 6),
         (2, 'list_alarms', 1, 5),
@@ -247,7 +247,7 @@ def test_the_route_hands_the_earlier_results_to_the_agent_and_the_file_step():
     assert "'earlier_action_results': list(reversed(earlier_action_results))" in route
     assert 'earlier_turn_results = earlier_turn_action_results(' in route
     assert route.count('earlier_turn_results=earlier_turn_results,') == 1
-    # The streaming route's owed-file step runs both exports from one call (from 1.0.413).
+    # The streaming route's owed-file step runs both exports from one call (from 1.0.332).
     assert route.count('function_results=[*agent_citations_list, *earlier_turn_results]') == 1
     assert 'file_function_results = [*(agent_citations or []), *(earlier_turn_results or [])]' in route
     user_input = _source('route_backend_user_input.py')

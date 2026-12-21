@@ -76,7 +76,7 @@ from functions_orchestration_output_wait import (
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
 from functions_orchestration_approval_items import approval_functions
-from functions_orchestration_person_fields import asked_points, execution_order, states_person_fields
+from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
 )
@@ -155,7 +155,10 @@ from functions_orchestration_timing import (
     OrchestrationExecutionControl, OrchestrationExecutionStopped,
     initial_execution_deadline, step_timeout_seconds,
 )
-from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless
+from functions_orchestration_workflow_run_outcomes import WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+from functions_orchestration_workflow_run_wait import (
+    SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless, waited_run_file_sources,
+)
 from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
@@ -1007,9 +1010,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
         # states each. Server-only: public_step_record does not name it.
         record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
-    if result.get('person_fields_left_out'):
-        # Whom an agent's email or invite went without (from 1.0.269). Server-only, as above.
-        record['person_fields_left_out'] = deepcopy(result['person_fields_left_out'])
+    if result.get(REMOTE_UNCHECKED) is True:
+        # A remote agent's step: what it sent or changed was not checked (from 1.0.325). The reply
+        # says so. Server-only, as above.
+        record[REMOTE_UNCHECKED] = True
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
@@ -1017,6 +1021,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
+    if result.get('delivered_as_written') is True:
+        # The answer is a waited run's own final text; the reply's note says so (from 1.0.331).
+        # Server-only: public_step_record does not name it.
+        record['delivered_as_written'] = True
     observation = result.get('observation')
     if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
         # Which of a research step's searches returned nothing, by position and the provider's
@@ -1679,6 +1687,15 @@ def _log_output_wait_started(context, output_id, *, settings, user_id):
         log_output_wait(STAGE_WAIT_STARTED, facts)
 
 
+def _waits_without_result(step, plan, context):
+    """Whether a file step's text is an answer about a waited run whose result the plan never got."""
+    outcomes = getattr(context, 'workflow_run_outcomes', None) or {}
+    return any(
+        (outcomes.get(source) or {}).get('result') != WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+        for source in waited_run_file_sources(plan, step)
+    )
+
+
 def _render_dependency_step(
     step, context, *, settings, user_id, emit=None, cancel_requested=None, saved_result=None,
 ):
@@ -2106,6 +2123,11 @@ def _execute_dependency_plan(
                 status=STEP_STATUS_SKIPPED, failure=build_failure('dependency_unavailable'),
                 summary=build_failure('dependency_unavailable')['message'],
             )
+        elif _waits_without_result(step, plan, context):
+            # The wait ended without the run's result, so the answer only says where it will
+            # appear, and a file of that answer would hold nothing of the workflow (run 26).
+            failure = build_failure('workflow_run_file_not_made', repeats_on_retry=True)
+            result = build_step_result(status=STEP_STATUS_SKIPPED, failure=failure, summary=failure['message'])
         else:
             resolve_elicitation_references(
                 context.elicitation_references, user_id, context.conversation_id, settings=settings,

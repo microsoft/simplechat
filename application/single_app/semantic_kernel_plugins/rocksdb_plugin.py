@@ -20,6 +20,7 @@ import requests
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event, sanitize_log_message
+from functions_call_outcomes import failed_result
 from functions_outbound_destinations import normalize_outbound_url
 from functions_outbound_http import create_guarded_session
 from semantic_kernel_plugins.base_plugin import BasePlugin
@@ -656,18 +657,17 @@ class RocksDbPlugin(BasePlugin):
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return RocksDbResult(failed_result({
             "operation": operation, "error": sanitize_log_message(error), "error_type": "operation_failed",
-        }
-        if context:
-            payload.update(context)
-        return RocksDbResult(payload, self.metadata)
+            **(context or {}),
+        }), self.metadata)
 
     def _write_guard(self, operation: str) -> Optional[RocksDbResult]:
         if not self.read_only:
             return None
         return RocksDbResult(
-            {
+            failed_result({
                 "operation": operation,
                 "error": (
                     f"The '{operation}' operation is blocked because this RocksDB action is "
@@ -675,7 +675,7 @@ class RocksDbPlugin(BasePlugin):
                 ),
                 "error_type": "read_only",
                 "read_only": True,
-            },
+            }),
             self.metadata,
         )
 

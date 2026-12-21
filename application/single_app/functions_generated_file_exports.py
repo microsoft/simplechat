@@ -242,7 +242,7 @@ NAMED_ACTION_RESULT_EARLIER_TURN_FIELD = 'earlier_turn'
 NAMED_ACTION_RESULT_CONTEXT_PLUGINS = {'fact_memory'}
 NAMED_ACTION_RESULT_CONTEXT_FUNCTIONS = {'conversation_context'}
 
-# The CSV guidance for a file a chat turn owes (from 1.0.413): one clarification only when the
+# The CSV guidance for a file a chat turn owes (from 1.0.332): one clarification only when the
 # evidence and request leave the row unit or columns open.
 CSV_SCHEMA_CLARIFICATION_GUIDANCE = (
     'The user requested a CSV artifact. If the authorized evidence and request do not establish '
@@ -387,7 +387,7 @@ def _collect_structured_artifact_format_matches(normalized_question: str) -> Lis
 def get_requested_artifact_formats(user_question: str) -> List[str]:
     """Return explicitly requested artifact formats in user-request order.
 
-    A chat turn's request-intent record answers for its own message (from 1.0.413); the
+    A chat turn's request-intent record answers for its own message (from 1.0.332); the
     patterns below serve callers with no chat turn, such as the workflow runner.
     """
     recorded = recorded_request_formats(user_question)
@@ -540,7 +540,7 @@ def build_generated_file_output_guidance(
         or get_requested_structured_artifact_format(user_question)
     )
     if output_format == GENERATED_FILE_FORMAT_CSV:
-        # A format the caller owes is typed state (a chat turn's record, from 1.0.413): the
+        # A format the caller owes is typed state (a chat turn's record, from 1.0.332): the
         # request's wording does not choose the guidance.
         clarification_guidance = (
             CSV_SCHEMA_CLARIFICATION_GUIDANCE if typed_format
@@ -1616,7 +1616,7 @@ def _extract_function_result_rows(
             return rows
         holds_empty_row_list = holds_empty_row_list or payload.get(matching_key) == []
     if holds_empty_row_list:
-        # A result whose row list is empty has no rows (from 1.0.413): its own fields, such
+        # A result whose row list is empty has no rows (from 1.0.332): its own fields, such
         # as the file name and a zero match count, are not a row.
         return []
 

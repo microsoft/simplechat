@@ -31,6 +31,7 @@ import json
 import logging
 import re
 import uuid
+from datetime import datetime, timezone
 
 from jsonschema import Draft202012Validator
 from functions_workflow_merge_schema import workflow_merge_options_schema as _merge_options_schema
@@ -68,8 +69,10 @@ from functions_personal_workflows import (
     get_workflow_max_tasks,
     normalize_personal_workflow_task_runner,
     resolve_personal_workflow_agent_type,
+    revise_personal_workflow,
 )
 from functions_settings import is_user_workflows_enabled_for_user, read_user_settings_snapshot
+from functions_source_review import has_url_access_app_role, is_url_access_enabled_for_user
 from functions_workflow_bindings import authorize_workflow_reference
 from functions_workflow_alert_authoring import alert_rule_properties
 from functions_workflow_alerts import (
@@ -88,6 +91,7 @@ from functions_workflow_definitions import (
     existing_server_created_workflow,
     normalize_workflow_origin,
     workflow_definition_for_editor,
+    workflow_definition_revision,
 )
 from functions_workflow_handoff_builder import (
     HANDOFF_CONTENT_MAX_LENGTH,
@@ -197,6 +201,11 @@ DRAFT_ERROR_MESSAGES = {
     'merge_inputs_required': 'A merge of input documents needs at least two input documents, in merge order.',
     'merge_trigger_required': 'Merging the files a sync changed needs a File Sync trigger.',
     'merge_runner_invalid': 'A merge task merges files with code, so it has no agent runner. Remove the runner.',
+    'web_access_runner_invalid': (
+        'Only a task on the default model reads the web through web_access. Remove web_access from an '
+        'agent or merge task.'
+    ),
+    'web_access_unavailable': 'Web search or reading linked pages is not available to you for workflows.',
     'm365_sources_runner_invalid': (
         'Only a task on the default model reads Microsoft 365 through m365_sources. '
         'Remove m365_sources from an agent or merge task.'
@@ -217,6 +226,11 @@ DRAFT_ERROR_MESSAGES = {
 DRAFT_UNAVAILABLE_REFERENCE_MESSAGE = 'A document or source in this blueprint is not available to you.'
 DRAFT_HANDLE_MAP_ERROR = 'The workflow draft handle map is malformed.'
 DRAFT_URL_ACCESS_MESSAGE = 'URL Access is not available for workflows created from chat. Turn it off.'
+# The web kinds a blueprint task may require (from 1.0.320), the chat capabilities of the same ids.
+# A literal like BLUEPRINT_MAX_TASKS, so the draft service does not import the registry; a test
+# keeps it equal to functions_orchestration_registry.WORKFLOW_WEB_TASK_KINDS.
+BLUEPRINT_WEB_ACCESS_KINDS = ('web_search', 'url_fetch')
+BLUEPRINT_URL_FETCH_KIND = 'url_fetch'
 # The save route sets these from the user's roles; the runner trusts them, so no caller may supply them.
 URL_ACCESS_AUTHORIZATION_FIELDS = ('url_access_authorized', 'url_access_authorized_by', 'url_access_authorized_at')
 
@@ -589,6 +603,12 @@ def _build_blueprint_schema():
                         'm365_sources': {
                             'type': 'array', 'minItems': 1, 'maxItems': len(M365_SOURCE_ORDER), 'uniqueItems': True,
                             'items': {'enum': list(M365_SOURCE_ORDER)},
+                        },
+                        # Written by the server from task_actions (from 1.0.320): the web kinds a
+                        # task on the default model requires, which it runs through the chat runtime.
+                        'web_access': {
+                            'type': 'array', 'minItems': 1, 'maxItems': len(BLUEPRINT_WEB_ACCESS_KINDS),
+                            'uniqueItems': True, 'items': {'enum': list(BLUEPRINT_WEB_ACCESS_KINDS)},
                         },
                     },
                 },
@@ -1221,6 +1241,62 @@ def _merge_document_action(merge, task, handles):
     return action
 
 
+def _web_access_errors(blueprint):
+    """Only a task on the default model reads the web through the chat runtime's own capabilities."""
+    return [
+        draft_error('web_access_runner_invalid', ('tasks', index, 'web_access'))
+        for index, task in enumerate(blueprint['tasks'])
+        if task.get('web_access') and ((task.get('runner') or {}).get('type') == 'agent' or task.get('merge'))
+    ]
+
+
+def _reads_linked_pages(blueprint):
+    return any(BLUEPRINT_URL_FETCH_KIND in (task.get('web_access') or ()) for task in blueprint['tasks'])
+
+
+def _payload_web_access_blueprint(payload):
+    """An editor payload's tasks as the blueprint shape ``_url_access_grant`` reads.
+
+    A task that requires reading linked pages through its chat execution, or inherits a workflow
+    default that does, reads linked pages.
+    """
+    def required(configuration):
+        return list((configuration or {}).get('required_capabilities') or ()) if isinstance(configuration, dict) else []
+
+    default = required(payload.get('chat_execution'))
+    tasks = payload.get('tasks') if isinstance(payload.get('tasks'), list) else []
+    return {'tasks': [
+        {'web_access': required(task.get('chat_execution')) if 'chat_execution' in task else default}
+        for task in tasks if isinstance(task, dict)
+    ]}
+
+
+def _url_access_grant(blueprint, *, user_id, settings, user_info):
+    """The URL Access grant a workflow that reads linked pages needs, from the accepting user's roles.
+
+    Returns ``(fields, errors)``. The grant is the one the save route writes from the saving user's
+    roles (``route_backend_workflows``), and a run restores the URL Access role only from it, so no
+    payload may supply it. A user without the role gets no grant: where the role is not required,
+    reading linked pages needs none. A workflow that reads no linked page gets no fields, as before.
+    """
+    if not _reads_linked_pages(blueprint):
+        return {}, []
+    roles = user_info.get('roles') if isinstance(user_info, dict) else None
+    if not is_url_access_enabled_for_user(settings, user_roles=roles):
+        return {}, [
+            draft_error('web_access_unavailable', ('tasks', index, 'web_access'))
+            for index, task in enumerate(blueprint['tasks'])
+            if BLUEPRINT_URL_FETCH_KIND in (task.get('web_access') or ())
+        ]
+    if not has_url_access_app_role(roles):
+        return {}, []
+    return {
+        'url_access_authorized': True,
+        'url_access_authorized_by': user_id,
+        'url_access_authorized_at': datetime.now(timezone.utc).isoformat(),
+    }, []
+
+
 def _m365_source_errors(blueprint):
     """Only a task on the default model reads Microsoft 365 through the organization's sources."""
     return [
@@ -1305,6 +1381,7 @@ def _blueprint_payload(blueprint, handles, *, workflow_id, user_id, settings, en
             'document_action': document_action,
             'reference_ids': task_reference_ids,
             **({'m365_sources': list(task['m365_sources'])} if task.get('m365_sources') else {}),
+            **({'chat_execution': _web_chat_execution(task['web_access'])} if task.get('web_access') else {}),
         })
 
     return {
@@ -1323,6 +1400,19 @@ def _blueprint_payload(blueprint, handles, *, workflow_id, user_id, settings, en
         **_trigger_fields(trigger, handles),
         **_alert_fields(blueprint.get('alerts') or {}, workflow_id, [task['id'] for task in tasks]),
         'm365_run_as_user_id': str(user_id) if blueprint.get('run_as') == 'self' else '',
+    }
+
+
+def _web_chat_execution(kinds):
+    """A task that reads the web runs through the chat runtime with those capabilities required.
+
+    ``selected`` mode is a positive requirement: a run in which a required capability is
+    unavailable or fails does not succeed with an answer the model wrote without it.
+    """
+    return {
+        'version': 1, 'mode': 'selected',
+        'required_capabilities': [kind for kind in BLUEPRINT_WEB_ACCESS_KINDS if kind in kinds],
+        'visual_requirements': [],
     }
 
 
@@ -1502,16 +1592,21 @@ def _checked_blueprint(user_id, blueprint, handles, *, workflow_id, settings, us
         *_schedule_errors(prepared['trigger'], settings),
         *_merge_errors(prepared, settings),
         *_m365_source_errors(prepared),
+        *_web_access_errors(prepared),
         *_agent_errors(uses, handles, user_id=user_id, settings=settings, reader=reader),
         *_document_errors(uses, handles, user_id=user_id, resolver=resolver),
         *_source_errors(uses, handles, user_id=user_id, settings=settings, user_info=user_info),
     ]
+    grant, grant_errors = ({}, []) if errors else _url_access_grant(
+        prepared, user_id=user_id, settings=settings, user_info=user_info,
+    )
+    errors.extend(grant_errors)
     if errors:
         return None, errors
     payload = _blueprint_payload(
         prepared, handles, workflow_id=workflow_id, user_id=user_id, settings=settings, enabled=enabled,
     )
-    return payload, []
+    return {**payload, **grant}, []
 
 
 def check_workflow_blueprint(blueprint, *, settings, handle_names=None):
@@ -1535,6 +1630,7 @@ def check_workflow_blueprint(blueprint, *, settings, handle_names=None):
     errors = list(_schedule_errors(prepared['trigger'], settings))
     errors.extend(_merge_errors(prepared, settings))
     errors.extend(_m365_source_errors(prepared))
+    errors.extend(_web_access_errors(prepared))
     if handle_names is not None:
         names = {kind: set(handle_names.get(kind) or ()) for kind in BLUEPRINT_HANDLE_KINDS}
         errors = [*_unknown_handle_errors(prepared, names), *errors]
@@ -1758,8 +1854,9 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
     id is ``workflow_conflict``. The workflow is paused unless the payload enables it. Applies
     the personal workflow gate, the per-user cap and the schedule minimum for workflows created
     from chat. URL Access is refused (``unsupported_field``), and the URL Access authorization
-    fields are dropped, because only the save route may authorize URL Access from the user's
-    roles. Returns ``{'ok', 'workflow', 'created', 'errors'}``.
+    fields are dropped, because only the server may authorize URL Access from the user's roles.
+    From 1.0.320 a task whose chat execution reads linked pages gets that grant here, from
+    ``user_info``'s roles. Returns ``{'ok', 'workflow', 'created', 'errors'}``.
     """
     user_id = _required_id(user_id, 'user id')
     settings = _required_settings(settings)
@@ -1788,6 +1885,14 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
         return _log_draft_outcome('create_from_payload', user_id, _failure(
             [draft_error('unsupported_field', ('url_access_enabled',), DRAFT_URL_ACCESS_MESSAGE)], created=False,
         ))
+    # A task that reads linked pages gets the grant from the accepting user's roles (from 1.0.320),
+    # never from the payload, whose authorization fields were dropped above.
+    grant, grant_errors = _url_access_grant(
+        _payload_web_access_blueprint(payload), user_id=user_id, settings=settings, user_info=user_info,
+    )
+    if grant_errors:
+        return _log_draft_outcome('create_from_payload', user_id, _failure(grant_errors, created=False))
+    payload.update(grant)
 
     reader, resolver = _draft_seams(user_settings_reader, resolve_document)
     try:
@@ -1802,6 +1907,100 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
     return _log_draft_outcome(
         'create_from_payload', user_id, _success(workflow_definition_for_editor(workflow), created=created),
     )
+
+
+# ---------------------------------------------------------------------------
+# Revising a workflow chat created (from 1.0.326)
+# ---------------------------------------------------------------------------
+
+def _task_key(task):
+    return (str(task.get('name') or ''), str(task.get('instructions') or ''))
+
+
+def keep_revised_task_ids(payload, stored_tasks, *, workflow_id, revision_proposal_id):
+    """Give each revised task the stored id of the task it continues, and remap alert scopes to match.
+
+    Past run step views, task-scoped alert rules and resume-failed retries join on task id, so a
+    task the revision keeps must keep its id. A revised task continues the stored task with the
+    same name and instructions, else the one with the same name, each stored task at most once.
+    Any other task is new: its id derives from the revision proposal, so it never collides with a
+    stored id. Changes ``payload`` in place and returns it.
+    """
+    stored = [task for task in stored_tasks or () if isinstance(task, dict) and task.get('id')]
+    used = set()
+    chosen = {}
+    tasks = payload.get('tasks') or []
+    for match in (_task_key, lambda task: _task_key(task)[0]):
+        for index, task in enumerate(tasks):
+            if index in chosen:
+                continue
+            found = next(
+                (item for item in stored if item['id'] not in used and match(item) == match(task)), None,
+            )
+            if found is not None:
+                chosen[index] = found['id']
+                used.add(found['id'])
+    id_map = {}
+    for index, task in enumerate(tasks):
+        new_id = chosen.get(index) or _derived_id(workflow_id, 'task', revision_proposal_id, index)
+        id_map[task['id']] = new_id
+        task['id'] = new_id
+    for rule in payload.get('alert_rules') or ():
+        scope = rule.get('scope') if isinstance(rule, dict) else None
+        if isinstance(scope, dict) and scope.get('task_id') in id_map:
+            scope['task_id'] = id_map[scope['task_id']]
+    return payload
+
+
+def revise_personal_workflow_from_blueprint(user_id, blueprint, handles, *, workflow, revision, settings,
+                                            user_info=None, resolve_document=None, user_settings_reader=None):
+    """Apply a revision proposal's blueprint to the stored workflow chat created. Returns a draft outcome.
+
+    ``workflow`` is the stored record the revision was proposed against and ``revision`` the
+    ``{'proposal_id', 'revised_at', 'definition_revision'}`` of the proposal. The blueprint gets
+    every draft check except the per-user cap (nothing is created) and becomes the workflow's
+    authored definition under its own id; the save refuses a workflow that changed since the
+    revision was proposed, was deleted or has an active run. The enabled state stays as
+    stored, URL Access is granted again from ``user_info``'s roles, and tasks the revision keeps keep their ids. Returns
+    ``{'ok', 'workflow', 'errors'}``.
+    """
+    user_id = _required_id(user_id, 'user id')
+    settings = _required_settings(settings)
+    workflow_id = str(uuid.UUID(str((workflow or {}).get('id'))))
+    if not _workflows_available(settings, user_info):
+        return _log_draft_outcome('revise', user_id, _failure([draft_error('workflows_unavailable')]))
+    if workflow_definition_revision(workflow) != (revision or {}).get('definition_revision'):
+        return _log_draft_outcome('revise', user_id, _failure([draft_error(
+            'workflow_definition_conflict', '', 'This workflow changed since the change was proposed.',
+        )]))
+    reader, resolver = _draft_seams(user_settings_reader, resolve_document)
+    payload, errors = _checked_blueprint(
+        user_id, blueprint, handles, workflow_id=workflow_id, settings=settings, user_info=user_info,
+        enabled=workflow.get('is_enabled') is True, check_quota=False, reader=reader, resolver=resolver,
+    )
+    if errors:
+        return _log_draft_outcome('revise', user_id, _failure(errors))
+    keep_revised_task_ids(
+        payload, workflow.get('tasks'), workflow_id=workflow_id, revision_proposal_id=revision['proposal_id'],
+    )
+    payload.update({'id': workflow_id, 'definition_revision': revision['definition_revision']})
+    # The grant is the applying user's now, or none: never the stored one, which a save would keep.
+    payload.setdefault('url_access_authorized', False)
+    try:
+        saved = revise_personal_workflow(
+            user_id, payload, actor_user_id=user_id, settings=settings,
+            revision={'proposal_id': revision['proposal_id'], 'revised_at': revision['revised_at']},
+            user_settings_reader=reader, resolve_document=resolver, sanitize_source=_project_source,
+        )
+    except WorkflowLoopLimitError:
+        raise
+    except WorkflowDefinitionConflict as exc:
+        return _log_draft_outcome('revise', user_id, _failure(
+            [draft_error(exc.code, '', exc.public_message)],
+        ))
+    except (ValueError, PermissionError, LookupError, DocumentHeldError) as exc:
+        return _log_draft_outcome('revise', user_id, _failure(_blueprint_build_errors(exc)))
+    return _log_draft_outcome('revise', user_id, _success(workflow_definition_for_editor(saved)))
 
 
 # ---------------------------------------------------------------------------

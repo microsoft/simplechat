@@ -6,7 +6,8 @@ Implemented in: 0.250.062
 
 This test ensures personal and group workflow views expose a cancel control for
 active runs, send the cancellation request to the scoped API, and keep the
-control disabled while cancellation is in progress.
+control disabled while cancellation is in progress. From 1.0.330 it also covers the
+activity page's "Nothing found" state of a tool call.
 """
 
 from pathlib import Path
@@ -154,6 +155,22 @@ def _route_workspace_modules(page):
     )
 
 
+def _serve_script(path):
+    """A route handler for one script; Playwright passes a second parameter, so it takes only the route."""
+    body = path.read_text(encoding="utf-8")
+    return lambda route: route.fulfill(status=200, content_type="text/javascript", body=body)
+
+
+def _route_activity_modules(page):
+    """The activity page's own module and the ones it imports, as they are."""
+    scripts = ACTIVITY_MODULE.parents[1]
+    for path in (ACTIVITY_MODULE, ACTIVITY_MODULE.with_name("completeness.js"), scripts / "tool-call-outcome.js"):
+        page.route(
+            f"**/static/js/{path.relative_to(scripts).as_posix()}",
+            _serve_script(path),
+        )
+
+
 @pytest.mark.ui
 @pytest.mark.parametrize("scope", ["personal", "group"])
 @pytest.mark.parametrize("initial_state", ["running", "queued", "waiting_approval", "waiting_output", "waiting_recovery", "paused"])
@@ -266,10 +283,7 @@ def test_activity_cancel_control_uses_scoped_api(scope):
     browser = playwright_manager.chromium.launch()
     context = browser.new_context()
     page = context.new_page()
-    page.route(
-        "**/static/js/workflow/workflow-activity.js",
-        lambda route: route.fulfill(status=200, content_type="text/javascript", body=ACTIVITY_MODULE.read_text(encoding="utf-8")),
-    )
+    _route_activity_modules(page)
     page.route("**/api/**", api_handler)
     page.route(
         f"{HARNESS_ORIGIN}/workflow-activity**",
@@ -290,5 +304,48 @@ def test_activity_cancel_control_uses_scoped_api(scope):
         assert cancel_paths == [f"{api_base}/workflow-active/runs/run-active/cancel"]
     finally:
         context.close()
+        browser.close()
+        playwright_manager.stop()
+
+
+@pytest.mark.ui
+def test_activity_page_names_a_call_that_found_nothing():
+    """A finished call the service answered "not found" is neither Completed nor Failed (1.0.330)."""
+    playwright_sync = _require_playwright()
+    expect = playwright_sync.expect
+
+    def activity(name, **fields):
+        return {
+            "id": name, "title": name, "summary": f"Agent executed {name}", "status": "completed", "lane_index": 0,
+            "kind": "tool_invocation", "events": [], **fields,
+        }
+
+    snapshot = {
+        "workflow": {"id": "workflow-active", "name": "Active Workflow"}, "conversation": {"id": "conversation-active"},
+        "run": {"id": "run-active", "status": "completed", "trigger_source": "manual"}, "lane_count": 1, "live": False,
+        "activities": [
+            activity("Reports.search", outcome="not_found"), activity("Reports.saved"),
+            activity("Reports.broken", status="failed", outcome="failed"),
+        ],
+    }
+    playwright_manager = playwright_sync.sync_playwright().start()
+    browser = playwright_manager.chromium.launch()
+    page = browser.new_page()
+    _route_activity_modules(page)
+    page.route("**/api/**", lambda route: route.fulfill(status=200, content_type="application/json", json=snapshot))
+    page.route(
+        f"{HARNESS_ORIGIN}/workflow-activity**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=_activity_harness_html()),
+    )
+    try:
+        page.goto(f"{HARNESS_ORIGIN}/workflow-activity?workflowId=workflow-active&runId=run-active")
+        badges = page.locator(".workflow-activity-badge")
+        expect(badges).to_have_count(3)
+        expect(badges.nth(0)).to_contain_text("Nothing found")
+        expect(badges.nth(0)).to_contain_text("The call worked.")
+        expect(badges.nth(0)).to_have_attribute("data-outcome", "not_found")
+        expect(badges.nth(1)).to_have_text("completed")
+        expect(badges.nth(2)).to_have_text("failed")
+    finally:
         browser.close()
         playwright_manager.stop()

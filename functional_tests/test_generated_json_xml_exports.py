@@ -2,7 +2,7 @@
 # test_generated_json_xml_exports.py
 """
 Functional test for generated JSON/XML export artifacts.
-Version: 1.0.413
+Version: 1.0.332
 Implemented in: 0.250.114; completed file-export cards and View actions in 0.250.152; truthful private payload streaming in 0.250.153; shared structured-format intent terminology in 0.250.154; source-only intent guardrails in 0.250.156; ordered artifact intent in 0.250.172; schema-bound XML guardrails in 0.261.023
 
 This test ensures JSON/XML generation requests are recognized as downloadable
@@ -146,7 +146,7 @@ def test_chat_route_json_xml_artifact_hooks():
     assert_contains(chat_source, "normalize_json_artifact_payload", "JSON artifact extraction import")
     assert_contains(chat_source, "normalize_xml_artifact_payload", "XML artifact extraction import")
     assert_contains(chat_source, "def maybe_create_assistant_file_generated_output(", "assistant JSON/XML artifact helper")
-    # A chat turn's JSON or XML file is one its request-intent record owes (from 1.0.413).
+    # A chat turn's JSON or XML file is one its request-intent record owes (from 1.0.332).
     assert_contains(chat_source, "return owed_files(current_request_intent(user_message, conversation_id=conversation_id))", "owed files from the turn's record")
     assert_contains(chat_source, "return _shared_get_tabular_generated_output_format(user_question)", "Chat format delegation")
     assert_contains(

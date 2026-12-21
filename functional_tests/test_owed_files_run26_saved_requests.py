@@ -2,12 +2,12 @@
 # test_owed_files_run26_saved_requests.py
 """
 Functional test for the files a chat turn owes, on the run 26 requests.
-Version: 1.0.413
-Implemented in: 1.0.413
+Version: 1.0.332
+Implemented in: 1.0.332
 
 Run 26 had four turns that asked for files: NASA-02 turn 3 (chat route, agent mode) and
 FEMA-02 turn 3, TRE-15 turn 2 and OIG-10 turn 3 (orchestration). The request texts are the
-test cases' own; the reply and its rows are invented here. Before 1.0.413 a chat turn's files
+test cases' own; the reply and its rows are invented here. Before 1.0.332 a chat turn's files
 started from keyword patterns on the request: the turn was told it owed the first of CSV, JSON
 and XML, and wrote the first of CSV, DOCX and PDF, so a request for "a PDF and exception CSV"
 was told CSV and wrote a PDF, and "Export the planning table." owed nothing.
@@ -45,7 +45,7 @@ CONVERSATION_ID = "conversation-run26"
 REPLY = (
     "Here are the exceptions.\n\n| item | status |\n|---|---|\n| EX-1 | open |\n| EX-2 | closed |"
 )
-# The request, the patterns' (owed, written) formats before 1.0.413, and the read's answer.
+# The request, the patterns' (owed, written) formats before 1.0.332, and the read's answer.
 CASES = {
     "NASA-02 t3": (
         "Put the exceptions in a CSV so the engineer can review them.",
@@ -151,7 +151,7 @@ def _after(message, files):
 
 
 def test_before_the_patterns_told_one_format_and_wrote_another():
-    assert_app_version_at_least("1.0.413")
+    assert_app_version_at_least("1.0.332")
     found = {case: _before(message) for case, (message, _before_formats, _files) in CASES.items()}
     assert found == {case: before for case, (_message, before, _files) in CASES.items()}
     # Two of four requests were told a CSV and would have written another format; one owed nothing.
@@ -159,7 +159,7 @@ def test_before_the_patterns_told_one_format_and_wrote_another():
 
 
 def test_after_every_owed_file_is_written_in_order():
-    assert_app_version_at_least("1.0.413")
+    assert_app_version_at_least("1.0.332")
     results = {}
     for case, (message, _before_formats, files) in CASES.items():
         owed, written, outcome, content = _after(message, files)

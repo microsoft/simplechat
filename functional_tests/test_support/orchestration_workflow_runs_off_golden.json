@@ -514,6 +514,14 @@
     },
     "source_keys": {
      "source-contracts-folder-5cbe95": "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+    },
+    "model_capabilities": {
+     "action_kinds": [
+      "web_search"
+     ],
+     "m365_sources": [],
+     "can_send": false,
+     "needs_run_as": false
     }
    },
    "reads": [
@@ -753,6 +761,12 @@
    "object of one item. It tells the items apart. Give two items different subjects when one of them has",
    "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
    "and for no other: to use it, give that item the same subject, character for character.",
+   "An agent whose catalog entry lists may_send can send email or create invites through its own",
+   "actions. An agent_invoke step of such an agent with execution_intent operate states person_fields",
+   "the same way, one item for each email or invite the agent is to make, or [] when it is to make",
+   "none. Its delivery mode is known only when it runs, so state each such item as one that goes out",
+   "without the user seeing it: \"found\" is not available for it. An item the step does not state is",
+   "asked for when the agent makes it, or not made.",
    "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -1087,13 +1101,20 @@
    "",
    "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
    "and their state: pending (its card is still open), created_enabled or created_paused (the user",
-   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
-   "is pending or accepted, the workflow_propose step states its \"relation\":",
-   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
-   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
-   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
-   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
-   "propose a separate workflow only if the user wants another one.",
+   "accepted it and the workflow exists), applied (the user applied a change to that workflow), or",
+   "denied, expired, replaced, deleted or unavailable. An entry whose \"kind\" is \"revision\" proposes a",
+   "change to a workflow this conversation created. When one is pending, accepted or applied, the",
+   "workflow_propose step states its \"relation\": {\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user",
+   "is changing an open proposal that is not a revision, {\"kind\":\"revises\",\"proposal\":\"<handle>\"} when",
+   "the user is changing the workflow of an entry whose \"revisable\" is true, or {\"kind\":\"new\"} for a",
+   "separate workflow. Replaces and revises both take the whole revised blueprint: start from the",
+   "blueprint the entry carries (the newest open or accepted entry and every revisable entry carry",
+   "one) and keep what the user did not ask to change. A revision's card applies the change to the",
+   "saved workflow when the user approves it, so the answer says the change is proposed and waits on",
+   "the card, never that the workflow was changed. A workflow whose entry has \"revisable\" false, or a",
+   "saved workflow with no entry here, was not made from this conversation's current proposal or was",
+   "edited in the workflow editor since: when the user asks to change one, say that the change is made",
+   "in the workflow editor, and propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
@@ -1189,6 +1210,11 @@
    "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
    "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
    "the user's access.",
+   "A run sees only its task's instructions and inputs, so a task whose work is on the public web says",
+   "so in task_actions: \"web_search\" to look pages up, \"url_fetch\" to read pages by the full links its",
+   "instructions name, which must be links the user gave in this turn. Run such a task on the default",
+   "model when workflow_planning.default_model.action_kinds include the kind; each run then searches or",
+   "reads for itself. A model task with no kinds and no inputs works from its instructions alone.",
    "",
    "catalog.workflows are the user's existing workflows. When one already does what the user asks and",
    "the user has not said whether to use it or to create another, ask before planning with the workflow",
@@ -1364,6 +1390,12 @@
    "object of one item. It tells the items apart. Give two items different subjects when one of them has",
    "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
    "and for no other: to use it, give that item the same subject, character for character.",
+   "An agent whose catalog entry lists may_send can send email or create invites through its own",
+   "actions. An agent_invoke step of such an agent with execution_intent operate states person_fields",
+   "the same way, one item for each email or invite the agent is to make, or [] when it is to make",
+   "none. Its delivery mode is known only when it runs, so state each such item as one that goes out",
+   "without the user seeing it: \"found\" is not available for it. An item the step does not state is",
+   "asked for when the agent makes it, or not made.",
    "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -5162,6 +5194,7 @@
            "type": "string",
            "enum": [
             "replaces",
+            "revises",
             "new"
            ]
           },
@@ -5189,11 +5222,13 @@
             "directory",
             "openapi",
             "mcp",
-            "other"
+            "other",
+            "web_search",
+            "url_fetch"
            ]
           },
           "uniqueItems": true,
-          "maxItems": 8
+          "maxItems": 10
          }
         }
        },
@@ -6636,6 +6671,11 @@
         "enabled": true,
         "durable": false
        }
+      ]
+     },
+     "default_model": {
+      "action_kinds": [
+       "web_search"
       ]
      }
     }

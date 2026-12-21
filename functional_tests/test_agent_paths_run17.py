@@ -2,10 +2,10 @@
 # test_agent_paths_run17.py
 """
 Functional test for the run 17 agent-path fixes.
-Version: 1.0.413
+Version: 1.0.332
 Implemented in: 1.0.59
 The continued reply reads the turn's earlier outputs from: 1.0.194
-The continued reply owes the files of the turn's request-intent record from: 1.0.413
+The continued reply owes the files of the turn's request-intent record from: 1.0.332
 
 This test ensures that:
 - an agent's turn context states its scope as typed data: its description, the actions
@@ -204,7 +204,7 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
     )]
     assert len(nodes) == 11
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
-    # The turn's request-intent record as the question kept it (from 1.0.413): the files owed.
+    # The turn's request-intent record as the question kept it (from 1.0.332): the files owed.
     saved = {
         "contract_version": request_intent.REQUEST_INTENT_CONTRACT_VERSION, "status": "answered",
         "files": [{"format": owed, "format_named": True}] if owed else [],

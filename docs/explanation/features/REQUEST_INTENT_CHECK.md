@@ -7,7 +7,7 @@ A chat turn can start work the user did not type a command for: one or more down
 - **Understanding the request.** One short model call with a strict output schema returns the files the request asks for, in order and by format, and the background run, if any. Nothing reads the request's wording with keyword patterns.
 - **Controlling execution.** The record is bound for the turn and saved with the user message. The code that writes a file or starts a background run checks it again.
 
-**Version implemented:** 0.261.493 (keyword nomination with a model veto). **Typed record (request-intent-v2):** 1.0.413.
+**Version implemented:** 0.261.493 (keyword nomination with a model veto). **Typed record (request-intent-v2):** 1.0.332.
 
 **Dependencies:** the conversation's selected chat model (for the read), `functions_appinsights.log_event`.
 
@@ -75,7 +75,7 @@ The workflow runner, document analysis and the document-action route have no cha
 
 ### Configuration
 
-None. The `request_intent_check_mode` setting (`active`, `shadow`, `off`) was retired in 1.0.413: the record is the only way a chat turn's files and background runs are decided, so there is no keyword path to fall back to. A stored value is ignored.
+None. The `request_intent_check_mode` setting (`active`, `shadow`, `off`) was retired in 1.0.332: the record is the only way a chat turn's files and background runs are decided, so there is no keyword path to fall back to. A stored value is ignored.
 
 ### Logging
 

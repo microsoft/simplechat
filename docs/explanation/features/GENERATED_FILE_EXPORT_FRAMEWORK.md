@@ -2,7 +2,7 @@
 
 Implemented in version: **0.250.072**
 
-Updated through version: **1.0.413**
+Updated through version: **1.0.332**
 
 GitHub issue: [#1071](https://github.com/microsoft/simplechat/issues/1071)
 
@@ -537,7 +537,7 @@ The same finalizer is invoked after:
 
 Each response path supplies the final assistant content plus its current-turn function citations. The framework does not read arbitrary historical citations or externally supplied action identifiers.
 
-#### Which files a chat turn owes (1.0.413)
+#### Which files a chat turn owes (1.0.332)
 
 A chat turn's files come from its request-intent record, a typed model read of the request (see [Request Intent Check](REQUEST_INTENT_CHECK.md)). The record lists every file the request asks for, in order and by format; when the request asks for a file without naming a format, the read picks one. After the reply, `publish_owed_files` writes each owed file, and the saved outcome has one entry per file. A request for "a PDF and an exception CSV" makes both files. The export helpers receive the format as an argument and do not read the request text. A read that fails owes no file.
 

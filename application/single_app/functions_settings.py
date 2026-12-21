@@ -482,7 +482,7 @@ RETIRED_SETTING_KEYS = (
     # change as above.
     "enable_chat_orchestration_claim_check",
     # A chat turn's files and background runs come from one typed read of the request on
-    # every turn (from 1.0.413); the off / shadow / active check of keyword nominations is
+    # every turn (from 1.0.332); the off / shadow / active check of keyword nominations is
     # gone. It was a backend setting with no admin switch. Same one-time fingerprint change
     # as above.
     "request_intent_check_mode",

@@ -1,5 +1,5 @@
 // workflow_activity_logic_probe.mjs
-// Version: 0.261.526
+// Version: 1.0.322
 // Implemented in: 0.261.448
 // Executes the V2 Workflow Activity page's rules: the address it reads and builds, what it makes of a
 // snapshot, which activity is selected after a new one lands, when it listens for live updates, how
@@ -289,6 +289,20 @@ test('a failed read says what the server said, and the status when it said nothi
 
 /* ------------------------------------- the snapshot ------------------------------------- */
 
+test('a finished call that found nothing is neither done nor failed; anything else keeps its status', () => {
+    const [nothing, old, failed, odd] = normalized(
+        activityRecord({ id: 'n', outcome: 'not_found' }), activityRecord({ id: 'o' }),
+        activityRecord({ id: 'f', status: 'failed', outcome: 'failed' }), activityRecord({ id: 'x', outcome: 'other' }),
+    ).activities;
+    assert.deepEqual([nothing.outcome, old.outcome, failed.outcome, odd.outcome], ['not_found', null, 'failed', null]);
+    const view = snapshots.activityStatusView(nothing.status, nothing.outcome);
+    assert.deepEqual([view.label, view.tone, view.glyph], ['Nothing found', 'neutral', 'nothing']);
+    assert.match(view.description, /^The call worked\./);
+    assert.equal(snapshots.activityStatusView(old.status, old.outcome).tone, 'ok');
+    assert.equal(snapshots.activityStatusView(failed.status, failed.outcome).tone, 'danger');
+    assert.equal(snapshots.activityStatusView('running', 'not_found').glyph, 'running');
+});
+
 test('a snapshot is read defensively, and only ever as text', () => {
     for (const junk of [null, undefined, 'x', 7, [], {}, { activities: 'no', run: 3, workflow: [], conversation: 'c', live: 'yes' }]) {
         const snapshot = snapshots.normalizeWorkflowActivitySnapshot(junk);
@@ -473,6 +487,24 @@ test('the response panel shows the run error, else the preview, and the checks t
     for (const status of labelled) {
         assert.equal(snapshots.activityChecks(run({ task_results: [{ task_name: 'T', workflow_result: { task_completeness: { version: 2, status } } }] })).length, 1, status);
     }
+});
+
+test('the run says what its alert rules decided, and names each rule that was not checked', () => {
+    const run = (extra) => snapshots.normalizeWorkflowActivitySnapshot({ run: { id: 'r', ...extra } }).run;
+    assert.equal(run({}).alert, null);
+    assert.equal(run({ alert_decision: {} }).alert, null);
+    assert.deepEqual(run({ alert_decision: { summary: ' No alert rule matched this run. ' } }).alert, {
+        summary: 'No alert rule matched this run.', unchecked: [],
+    });
+    // Built by the server: the saved decision, projected with its reviewed sentence per reason code.
+    const alerted = snapshots.normalizeWorkflowActivitySnapshot(serverSnapshots().alertNotChecked).run.alert;
+    assert.equal(alerted.summary, 'No alert rule matched this run; 1 rule was not checked.');
+    assert.deepEqual(alerted.unchecked.map((rule) => [rule.name, rule.reasonCode]), [
+        ['Occupancy over 90 percent', 'workflow_alert_input_exceeds_model'],
+    ]);
+    assert.match(alerted.unchecked[0].reason, /not judged/);
+    // A rule with no reviewed sentence is not drawn.
+    assert.deepEqual(run({ alert_decision: { summary: 'S', unevaluated_rules: [{ rule_name: 'X' }, 'bad'] } }).alert.unchecked, []);
 });
 
 /* ---------------------------- selection and following ---------------------------- */
