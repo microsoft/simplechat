@@ -6,7 +6,17 @@ module imports. The domain modules raise ``PublicValueError``, ``PublicPermissio
 ``PublicLookupError`` and their routes call ``public_error_message`` (from 1.0.312).
 """
 
-import public_errors
+from pathlib import Path
+import sys
+
+# This helper can be the first import in a fresh probe process, where neither conftest.py nor the
+# test has put the application on the path yet, so it does that itself before the import below.
+# Appended, not inserted: a path the caller already set up keeps its order.
+APP_ROOT = str(Path(__file__).resolve().parents[2] / "application" / "single_app")
+if APP_ROOT not in sys.path:
+    sys.path.append(APP_ROOT)
+
+import public_errors  # noqa: E402
 
 
 def add_public_error_names(namespace):

@@ -12,11 +12,14 @@ This test ensures that:
   types, returns public_error_message instead of the exception text;
 - the domain modules raise only the public classes of ValueError, PermissionError and
   LookupError;
-- the document reprocess check no longer puts the storage error text in its message.
+- the document reprocess check no longer puts the storage error text in its message;
+- the test helper that supplies these names loads first in a fresh process, with no path set up.
 """
 
 import ast
+import os
 from pathlib import Path
+import subprocess
 import sys
 
 import pytest
@@ -152,6 +155,28 @@ def test_reprocess_check_does_not_return_the_storage_error():
     source = (APP / "functions_documents.py").read_text(encoding="utf-8")
     if 'f"Unable to validate stored source file: {str(e)}"' in source:
         raise AssertionError("The reprocess check returns the storage error text")
+
+
+@pytest.mark.parametrize("optimized", [False, True], ids=["normal", "optimized"])
+@pytest.mark.parametrize("module", ["public_error_names", "agent_delegation", "app_source"])
+def test_the_name_helper_loads_first_in_a_fresh_process(module, optimized):
+    """A probe can import these before anything has put the application on the path."""
+    probe = (
+        "import sys\n"
+        "if any('single_app' in entry for entry in sys.path):\n"
+        "    raise SystemExit('the probe started with the application on its path')\n"
+        f"import test_support.{module}\n"
+        "from test_support.public_error_names import add_public_error_names\n"
+        "if 'PublicValueError' not in add_public_error_names({}):\n"
+        "    raise SystemExit('the names were not added')\n"
+    )
+    environment = {key: value for key, value in os.environ.items() if key not in {"PYTHONPATH", "PYTHONOPTIMIZE"}}
+    result = subprocess.run(
+        [sys.executable, *(["-O"] if optimized else []), "-c", probe],
+        cwd=ROOT / "functional_tests", env=environment, capture_output=True, text=True, timeout=120,
+    )
+    if result.returncode != 0:
+        raise AssertionError(result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

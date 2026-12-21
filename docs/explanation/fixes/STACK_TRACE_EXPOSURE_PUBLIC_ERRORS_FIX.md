@@ -56,6 +56,7 @@
   - other errors get the fixed sentence and are logged;
   - no collaboration handler and no flagged handler returns exception text;
   - the domain modules raise only the public classes;
-  - the extraction change check no longer returns the storage error.
+  - the extraction change check no longer returns the storage error;
+  - the helper that supplies the names to test namespaces loads first in a fresh normal or optimized process, before anything puts the application on the path.
 - The import layering tests and `test_module_all_exports.py` pass. The Cosmos boundary inventory reports 0 gaps: each of the 46 changed owners differs from 1.0.311 only by these edits, checked by comparing their source with the class names and handler text normalized.
-- Every functional test file that names a changed module was run, one process per file.
+- Every functional test file that names a changed module was run, one process per file, and so was every functional test file that reaches a changed test helper through its imports or its probe code.
