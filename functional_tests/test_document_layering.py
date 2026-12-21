@@ -2,7 +2,7 @@
 # test_document_layering.py
 """
 Functional test for import layering part C: document search, source discovery and provenance.
-Version: 1.0.304
+Version: 1.0.327
 Implemented in: 1.0.304
 
 This test ensures that search and source discovery read the revision-family and tag-filter helpers
@@ -85,7 +85,8 @@ def _imports(name):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_search_and_source_discovery_do_not_import_functions_documents():
