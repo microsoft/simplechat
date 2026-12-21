@@ -248,13 +248,14 @@ def test_a_row_that_cannot_be_evaluated_says_its_rule(runtime):
 
 def test_a_query_that_names_no_column_has_its_own_code(runtime, monkeypatch):
     import functions_native_tabular_compute as compute
+    import functions_native_tabular_compute_callback as callback
 
     def unknown_name(*_args):
         raise NameError("name 'exception_flag' is not defined")
 
-    monkeypatch.setattr(compute, "_pin_native_source", unknown_name)
+    monkeypatch.setattr(callback, "_pin_native_source", unknown_name)
     with pytest.raises(compute.NativeTabularComputeError) as raised:
-        compute._prepare_native_source(None, {}, {}, "user")
+        callback._prepare_native_source(None, {}, {}, "user")
     assert raised.value.code == "native_compute_query_name_unknown"
     assert "exception_flag" not in str(raised.value)
     bridge = _read("application", "single_app", "functions_orchestration_native_results.py")

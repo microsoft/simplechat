@@ -1,6 +1,6 @@
 # A Round of the Gap Loop Revises the Held Answer
 
-Fixed/Implemented in version: **1.0.XXX**
+Fixed/Implemented in version: **1.0.321**
 
 ## Issue
 

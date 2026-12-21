@@ -178,10 +178,10 @@ def _error_facts(error):
     # These owner modules are resolved during a tick, never at scheduler import.
     from azure.core.exceptions import AzureError
     from content_screening.contracts import DocumentHeldError, ScreeningError
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
     from functions_orchestration_execution import HarnessExecutionError
-    from functions_orchestration_external_configuration import ExternalConfigurationServiceError
-    from functions_orchestration_external_identity import ExternalIdentityServiceError
+    from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
+    from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
     from functions_orchestration_output_store import OutputConflictError, OutputError, OutputStorageError, OutputUnavailableError
     from functions_orchestration_plan_revisions import PlanRevisionError
     from functions_orchestration_recovery import RecoveryError
@@ -333,7 +333,7 @@ class _Tick:
         if record.get("status") in {"completed", "failed"}:
             return None
         # Tick callers have initialized the application-owned checkpoint boundary.
-        from functions_orchestration_checkpoints import CheckpointError
+        from functions_orchestration_checkpoint_errors import CheckpointError
 
         if not record.get("execution_deadline_at"):
             raise CheckpointError("checkpoint_unavailable")

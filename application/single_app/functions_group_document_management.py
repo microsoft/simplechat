@@ -14,9 +14,13 @@ import uuid
 from config import cosmos_group_documents_container, cosmos_groups_container
 from content_screening.access import assert_document_available
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
-from content_screening.service import prepare_document_upload
+from content_screening.document_scans import prepare_document_upload
 from functions_activity_logging import log_document_metadata_update_transaction
 from functions_appinsights import log_event
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
 from functions_documents import (
     DocumentRevisionDeleteError,
     allowed_file,
@@ -26,8 +30,6 @@ from functions_documents import (
     delete_document_revision,
     get_default_tag_color,
     get_safe_tag_color,
-    process_document_reprocess_extraction_background,
-    process_document_upload_background,
     process_metadata_extraction_background,
     summarize_document_search_sync,
     update_document,

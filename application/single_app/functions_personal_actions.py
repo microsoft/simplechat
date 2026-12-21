@@ -59,11 +59,10 @@ from functions_governance import ensure_action_type_access, filter_actions_by_ac
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_user_cache_version
 from functions_agent_delegation import validate_agent_action_for_scope
 from functions_m365_enterprise import require_m365_action_source_enabled
+from legacy_action_validation import ACTION_MIGRATION_ID_PREFIX, validate_legacy_action_update
 from json_schema_validation import (
-    ACTION_MIGRATION_ID_PREFIX,
     is_legacy_msgraph_type,
     normalize_m365_action_payload,
-    validate_legacy_action_update,
 )
 
 

@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 from test_support.versioning import assert_app_version_at_least
 from test_support.app_stubs import import_app_module
+from test_support.public_error_names import add_public_error_names
 
 artifact_sources = import_app_module("functions_generated_artifact_sources")
 file_policy = import_app_module("functions_orchestration_execution_policy")
@@ -105,6 +106,7 @@ def load_operation_helpers(conversation_item, message_item, run_item=None):
     }
     module = ast.Module(body=selected_nodes, type_ignores=[])
     ast.fix_missing_locations(module)
+    add_public_error_names(namespace)
     exec(compile(module, str(OPERATIONS_FILE), "exec"), namespace)
     return namespace
 
@@ -128,6 +130,7 @@ def load_route_helper(message_item, publication_assertion, approval_assertion=No
     }
     module = ast.Module(body=[helper], type_ignores=[])
     ast.fix_missing_locations(module)
+    add_public_error_names(namespace)
     exec(compile(module, str(ACCESS_FILE), "exec"), namespace)
     return namespace["_get_authorized_chat_artifact_message"]
 
@@ -163,6 +166,7 @@ def load_recovery_helpers():
     }
     module = ast.Module(body=selected_nodes, type_ignores=[])
     ast.fix_missing_locations(module)
+    add_public_error_names(namespace)
     exec(compile(module, str(EXPORT_MODULE), "exec"), namespace)
     return namespace
 

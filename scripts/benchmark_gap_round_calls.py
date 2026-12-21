@@ -3,7 +3,7 @@
 """
 Benchmark: the model calls and input bytes of one round of the gap loop's answer check, old and new.
 
-Version: 1.0.XXX
+Version: 1.0.321
 
 Runs the claim check (functions_claim_check.assess_claims) of the answer a round revises, before
 and after the gap round speed change, on one stand-in model that answers every call the same way.
