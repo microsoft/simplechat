@@ -12,6 +12,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A failed call that a later call made good is not counted, by one shared rule. Either the same call answered, or a call refused for its arguments was corrected. A workflow whose agent fixed a refused query still succeeds.
     *   (Ref: `functions_call_outcomes.py`, `plugin_invocation_logger.py`, `functions_orchestration_actions.py`, `functions_orchestration_adapters.py`, `functions_workflow_validation.py`, `functions_m365_operations.py`, `functions_argument_refusal.py`, the action plugins, `test_plugin_error_result_one_rule.py`, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
 
+### **(v1.0.317)**
+
+#### Bug Fixes
+
+*   **No Docker Image Is Published From Main**
+    *   The workflow that built and pushed an image on every push to `main` has been removed. It failed on each release because its registry settings were empty, so it published nothing.
+    *   Images are still built and published from Development and Staging, as before. The upgrade guide now points to that workflow as the example for building your own image.
+    *   (Ref: `docker_image_publish_dev.yml`, `upgrade-paths.md`, `test_route_exception_text_not_returned.py`)
+
 ### **(v1.0.316)**
 
 #### Bug Fixes
