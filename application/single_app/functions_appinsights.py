@@ -876,6 +876,9 @@ HARNESS_SUMMARY_RECORDS = (
     '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
     '[ORCHESTRATION_PROGRESS] Progress recorded.',
     '[ORCHESTRATION_LEDGER] Turn recorded.',
+    # A run the scheduler selected and could not move (from 1.0.324): rare, and each one is a
+    # place another due run did not get.
+    '[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.',
 )
 
 

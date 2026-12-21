@@ -1836,6 +1836,10 @@ def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_cont
             'checkpoint_claim_id': lifecycle.get('claim_id'), 'publication_guard': publication_guard,
         },
     }
+    if record.get('scheduler_not_before') is not None:
+        # The run no longer waits, so if this worker is lost the scheduler takes the run when the
+        # lease ends (from 1.0.324). The next pause writes its own moment.
+        updates['scheduler_not_before'] = None
     try:
         claimed = _replace(record, updates)
     except exceptions.CosmosAccessConditionFailedError as exc:

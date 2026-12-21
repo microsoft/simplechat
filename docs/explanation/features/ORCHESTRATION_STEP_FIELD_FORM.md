@@ -292,6 +292,12 @@ claim lets only one of them do it. What was asked is kept on the run, so this wo
 question record is deleted. A step that waits at a call needs the person's session to go on, so its
 expired form is settled when the person next opens the conversation.
 
+**When the scheduler looks again.** The pause saves it in `scheduler_not_before`, and the scheduler's
+query skips the run until then: the form's end, or never when what is left needs the session. From
+1.0.324 a run that also waits on an agent's own question or on credentials is skipped until its
+deadline, because a form's end does not free it
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)).
+
 **While the form waits** the run holds no worker, lease or concurrency slot. A new message starts a
 new turn as usual. The form can still be answered, and its reply is added when it completes. **Stop**
 ends the run and withdraws the form.

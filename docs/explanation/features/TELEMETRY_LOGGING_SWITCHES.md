@@ -31,7 +31,7 @@ Dependencies: Application Insights connected (`APPLICATIONINSIGHTS_CONNECTION_ST
 
 | Group | Always sent |
 | --- | --- |
-| Harness | One record when a turn starts, one for how its request was resolved, one for each attempt's outcome, one for each next-attempt decision, one for the turn; every warning and error (a failed step, a refused reply, an answer check that did not pass, a request that could not be planned) |
+| Harness | One record when a turn starts, one for how its request was resolved, one for each attempt's outcome, one for each next-attempt decision, one for the turn, one for each run the scheduler selects and cannot continue; every warning and error (a failed step, a refused reply, an answer check that did not pass, a request that could not be planned) |
 | Cosmos throughput | Each refresh completed, each scan completed, each metrics query completed, each background check, each throughput change, each admin action; every warning and error; a request Azure answered with a status of 400 or above |
 
 ### The rule
