@@ -8,7 +8,7 @@ generated_from_catalog: true
 
 Current release version for Admin Settings in the Modern Interface: **1.0.0**
 
-An On this page list beside the cards gives each section's status and counts the ones that need attention, and the category list collapses to icons. The switch a section depends on is highlighted, dependent settings are indented beneath it, and a section that others rely on lists them under Used by. Security, Workspaces, AI Models, Inbound MCP, Scale and Backup & Recovery, which once showed only switches, are complete, and Conversation History adds three summarization settings. Setup guides for roles, health checks and API documentation open from their section headers, /admin/settings/<section> links straight to a section, and Admin Settings sits in the account menu under your name.
+An On this page list beside the cards gives each section's status and counts the ones that need attention, and the category list collapses to icons. The switch a section depends on is highlighted, dependent settings are indented beneath it, and a section that others rely on lists them under Used by. Security, Workspaces, AI Models, Inbound MCP, Scale and Backup & Recovery, which once showed only switches, are complete, and Conversation History adds three summarization settings. A Documents readiness checklist shows whether workspaces, AI Search, embeddings and Document Intelligence are all set up, with a link to whatever is missing. Setup guides for roles, health checks and API documentation open from their section headers, /admin/settings/<section> links straight to a section, and Admin Settings sits in the account menu under your name.
 
 ## Why It Matters
 

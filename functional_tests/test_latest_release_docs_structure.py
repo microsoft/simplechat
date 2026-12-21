@@ -2,7 +2,7 @@
 # test_latest_release_docs_structure.py
 """
 Functional test for latest-release documentation structure.
-Version: 1.0.27
+Version: 1.0.407
 Implemented in: 0.241.002; 0.241.003; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.241.183; 0.241.184; 0.250.001; 0.250.034; 0.250.035; 0.250.036; 0.250.041; 0.250.042; 0.250.043; 0.250.044; 0.250.045; 0.250.046; 0.250.047; 0.261.001; 1.0.27
 
 This test ensures the docs/latest-release landing page is driven by the latest
@@ -42,16 +42,19 @@ CURRENT_GUIDES = {
     'release-100-guided-questions.md': 'Answer Its Questions and Change the Plan in Chat',
     'release-100-recovery.md': 'Answers That Recover and Say What Is Missing',
     'release-100-workflows-from-chat.md': 'Turn a Chat Request Into a Workflow',
-    'release-100-workflow-editor.md': 'Build Workflows in the Flow Editor, With Ask AI',
+    'release-100-workflow-editor.md': 'Build Workflows by Dragging Boxes, With Ask AI',
+    'release-100-workflow-runs.md': 'See a Workflow Run, Step by Step',
     'release-100-notifications.md': "A Notification Bell and Alerts You Can't Miss",
     'release-100-microsoft-365.md': 'Microsoft 365 in Plans, Workflows and Citations',
+    'release-100-email-and-invites.md': 'Emails and Invites Ask for the Details Only You Can Give',
     'release-100-files.md': 'Merge, Check and Export Files in Chat',
     'release-100-modern-interface.md': 'A Faster, Modern SimpleChat',
     'release-100-on-your-phone.md': 'SimpleChat on Your Phone',
     'release-100-color-modes.md': 'Pick a Color Mode or Share a Theme Card',
     'release-100-edit-in-place.md': 'Change Charts, Diagrams and Images Where They Are',
     'release-100-reply-tools.md': 'Tick Checklists, Read Equations and Play Media in Replies',
-    'release-100-context-and-voice.md': 'See Your Context, Talk and Listen',
+    'release-100-voice.md': 'Dictate Live and Listen Along',
+    'release-100-context-and-voice.md': 'See How Much Context a Conversation Uses',
     'release-100-shared-workspaces.md': 'Group and Public Workspaces in the Modern Interface',
     'release-100-chat-links.md': 'Share a Chat Link to an Agent and Its Documents',
     'release-100-agents.md': 'Agents That Call Specialists, Built With Ask AI',
@@ -63,15 +66,18 @@ CURRENT_GUIDE_IMAGES = {
     'release-100-recovery': ['release_100_recovery_1.png', 'release_100_recovery_2.png', 'release_100_recovery_3.png'],
     'release-100-workflows-from-chat': ['release_100_workflows_from_chat_1.png', 'release_100_workflows_from_chat_2.png', 'release_100_workflows_from_chat_3.png'],
     'release-100-workflow-editor': ['release_100_workflow_editor_1.png', 'release_100_workflow_editor_2.png', 'release_100_workflow_editor_3.png'],
+    'release-100-workflow-runs': ['release_100_workflow_runs_1.png', 'release_100_workflow_runs_2.png', 'release_100_workflow_runs_3.png'],
     'release-100-notifications': ['release_100_notifications_1.png', 'release_100_notifications_2.png', 'release_100_notifications_3.png'],
     'release-100-microsoft-365': ['release_100_microsoft_365_1.png', 'release_100_microsoft_365_2.png', 'release_100_microsoft_365_3.png'],
+    'release-100-email-and-invites': ['release_100_email_and_invites_1.png', 'release_100_email_and_invites_2.png', 'release_100_email_and_invites_3.png'],
     'release-100-files': ['release_100_files_1.png', 'release_100_files_2.png', 'release_100_files_3.png'],
     'release-100-modern-interface': ['release_100_modern_interface_1.png', 'release_100_modern_interface_2.png', 'release_100_modern_interface_3.png'],
     'release-100-on-your-phone': ['release_100_on_your_phone_1.png', 'release_100_on_your_phone_2.png', 'release_100_on_your_phone_3.png'],
     'release-100-color-modes': ['release_100_color_modes_1.png', 'release_100_color_modes_2.png', 'release_100_color_modes_3.png'],
     'release-100-edit-in-place': ['release_100_edit_in_place_1.png', 'release_100_edit_in_place_2.png', 'release_100_edit_in_place_3.png'],
     'release-100-reply-tools': ['release_100_reply_tools_1.png', 'release_100_reply_tools_2.png'],
-    'release-100-context-and-voice': ['release_100_context_and_voice_1.png', 'release_100_context_and_voice_2.png'],
+    'release-100-voice': ['release_100_voice_1.png', 'release_100_voice_2.png', 'release_100_voice_3.png'],
+    'release-100-context-and-voice': ['release_100_context_and_voice_1.png'],
     'release-100-shared-workspaces': ['release_100_shared_workspaces_1.png'],
     'release-100-chat-links': ['release_100_chat_links_1.png', 'release_100_chat_links_2.png'],
     'release-100-agents': ['release_100_agents_1.png', 'release_100_agents_2.png'],

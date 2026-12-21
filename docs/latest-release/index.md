@@ -5,7 +5,7 @@ description: "Current feature guides with previous release highlights kept for r
 section: "Latest Release"
 ---
 
-This page mirrors the curated in-app Latest Features experience for SimpleChat v1.0.0, keeps the v0.261.001 feature set in Previous Release, and preserves the v0.250.001 and v0.239.001-v0.241.007 highlights in the archive below it.
+This page mirrors the curated in-app Latest Features experience for SimpleChat v1.0.0, current through v1.0.312, keeps the v0.261.001 feature set in Previous Release, and preserves the v0.250.001 and v0.239.001-v0.241.007 highlights in the archive below it.
 
 {% include media.html id="simplechat-1-0-overview" %}
 

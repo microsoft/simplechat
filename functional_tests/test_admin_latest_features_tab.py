@@ -2,7 +2,7 @@
 # test_admin_latest_features_tab.py
 """
 Functional test for admin Latest Features tab.
-Version: 1.0.27
+Version: 1.0.407
 Implemented in: 0.240.074; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.183; 0.241.184; 0.250.001; 0.250.026; 0.250.034; 0.250.036; 0.260.001; 0.261.001; 1.0.27
 
 This test ensures that the Admin Settings page exposes a data-driven,
@@ -36,14 +36,17 @@ USER_CURRENT_FEATURE_IDS = [
     'release_100_recovery',
     'release_100_workflows_from_chat',
     'release_100_workflow_editor',
+    'release_100_workflow_runs',
     'release_100_notifications',
     'release_100_microsoft_365',
+    'release_100_email_and_invites',
     'release_100_files',
     'release_100_modern_interface',
     'release_100_on_your_phone',
     'release_100_color_modes',
     'release_100_edit_in_place',
     'release_100_reply_tools',
+    'release_100_voice',
     'release_100_context_and_voice',
     'release_100_shared_workspaces',
     'release_100_chat_links',
@@ -59,6 +62,8 @@ ADMIN_CURRENT_FEATURE_IDS = [
     'admin_release_100_control_center',
     'admin_release_100_review_center',
     'admin_release_100_ai_connections',
+    'admin_release_100_token_limits',
+    'admin_release_100_voice',
     'admin_release_100_chat_links',
     'admin_release_100_telemetry',
     'admin_release_100_global_agents',
@@ -72,15 +77,18 @@ USER_CURRENT_FEATURE_IMAGE_FILES = {
     'release_100_recovery': ['release_100_recovery_1.png', 'release_100_recovery_2.png', 'release_100_recovery_3.png'],
     'release_100_workflows_from_chat': ['release_100_workflows_from_chat_1.png', 'release_100_workflows_from_chat_2.png', 'release_100_workflows_from_chat_3.png'],
     'release_100_workflow_editor': ['release_100_workflow_editor_1.png', 'release_100_workflow_editor_2.png', 'release_100_workflow_editor_3.png'],
+    'release_100_workflow_runs': ['release_100_workflow_runs_1.png', 'release_100_workflow_runs_2.png', 'release_100_workflow_runs_3.png'],
     'release_100_notifications': ['release_100_notifications_1.png', 'release_100_notifications_2.png', 'release_100_notifications_3.png'],
     'release_100_microsoft_365': ['release_100_microsoft_365_1.png', 'release_100_microsoft_365_2.png', 'release_100_microsoft_365_3.png'],
+    'release_100_email_and_invites': ['release_100_email_and_invites_1.png', 'release_100_email_and_invites_2.png', 'release_100_email_and_invites_3.png'],
     'release_100_files': ['release_100_files_1.png', 'release_100_files_2.png', 'release_100_files_3.png'],
     'release_100_modern_interface': ['release_100_modern_interface_1.png', 'release_100_modern_interface_2.png', 'release_100_modern_interface_3.png'],
     'release_100_on_your_phone': ['release_100_on_your_phone_1.png', 'release_100_on_your_phone_2.png', 'release_100_on_your_phone_3.png'],
     'release_100_color_modes': ['release_100_color_modes_1.png', 'release_100_color_modes_2.png', 'release_100_color_modes_3.png'],
     'release_100_edit_in_place': ['release_100_edit_in_place_1.png', 'release_100_edit_in_place_2.png', 'release_100_edit_in_place_3.png'],
     'release_100_reply_tools': ['release_100_reply_tools_1.png', 'release_100_reply_tools_2.png'],
-    'release_100_context_and_voice': ['release_100_context_and_voice_1.png', 'release_100_context_and_voice_2.png'],
+    'release_100_voice': ['release_100_voice_1.png', 'release_100_voice_2.png', 'release_100_voice_3.png'],
+    'release_100_context_and_voice': ['release_100_context_and_voice_1.png'],
     'release_100_shared_workspaces': ['release_100_shared_workspaces_1.png'],
     'release_100_chat_links': ['release_100_chat_links_1.png', 'release_100_chat_links_2.png'],
     'release_100_agents': ['release_100_agents_1.png', 'release_100_agents_2.png'],
@@ -89,11 +97,14 @@ USER_CURRENT_FEATURE_IMAGE_FILES = {
 ADMIN_CURRENT_FEATURE_IMAGE_FILES = {
     'admin_release_100_orchestration': ['admin_release_100_orchestration.png'],
     'admin_release_100_workflows_from_chat': ['admin_release_100_workflows_from_chat.png'],
+    'admin_release_100_enterprise_connections': ['admin_release_100_enterprise_connections.png'],
     'admin_release_100_modern_admin_settings': ['admin_release_100_modern_admin_settings.png'],
     'admin_release_100_branding': ['admin_release_100_branding.png'],
     'admin_release_100_control_center': ['admin_release_100_control_center.png'],
     'admin_release_100_review_center': ['admin_release_100_review_center.png'],
     'admin_release_100_ai_connections': ['admin_release_100_ai_connections.png'],
+    'admin_release_100_token_limits': ['admin_release_100_token_limits.png'],
+    'admin_release_100_voice': ['admin_release_100_voice.png'],
     'admin_release_100_chat_links': ['admin_release_100_chat_links.png'],
     'admin_release_100_telemetry': ['admin_release_100_telemetry.png'],
     'admin_release_100_global_agents': ['admin_release_100_global_agents.png'],
@@ -101,10 +112,9 @@ ADMIN_CURRENT_FEATURE_IMAGE_FILES = {
     'admin_release_100_scale_backup': ['admin_release_100_scale_backup.png'],
 }
 
-# Enterprise Connections has no screenshot yet: the build the v1.0.0 screenshots
-# were taken from predates that tab. Its card is checked for an empty gallery
-# until one is captured.
-ADMIN_FEATURES_WITHOUT_SCREENSHOTS = ['admin_release_100_enterprise_connections']
+# Every current admin card has a screenshot. Name a card here only while it ships
+# without one; its gallery is then checked to be empty.
+ADMIN_FEATURES_WITHOUT_SCREENSHOTS = []
 
 # The v0.261.001 admin cards moved to the previous tier and the v0.250.001 cards
 # to the archive when v1.0.0 became current; none of them may drop out.

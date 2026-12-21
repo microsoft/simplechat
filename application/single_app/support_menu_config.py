@@ -2331,19 +2331,22 @@ _SUPPORT_RELEASE_260_FEATURE_CATALOG = [
 # SimpleChat 1.0.0 rolls up every feature shipped after v0.261.053, including the modern
 # interface that came into Development at v0.261.419. Screenshots come from the launch
 # captures of 4 December 2026 and from the beta; the signed-in user's photo is blurred.
+# The tier is kept current in place, through 1.0.312. Cards added or changed for that
+# refresh use captures of the V2 app served offline with made-up data.
 _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
     _latest_feature_card(
         'release_100_orchestrate',
         'Orchestrate: Ask in Plain Words, Approve the Plan',
         'bi-diagram-3',
         'Ask for what you want in plain words. Orchestrate works out the steps, shows you the plan, and runs it when you approve.',
-        'With Orchestrate on, you no longer choose documents, web search, agents and models before you know what a question needs. SimpleChat plans the work and shows the plan: its steps, the files and sources each step reads, and what you will receive, such as an answer, a file in a named format, a chart or an image. You can approve it, edit it, switch steps off or cancel it, and the plan panel shows each step as it runs. Plans can use your agents, read links you paste and run deep research when a question needs several sources. Manual controls stay one click away, Settings lets you choose whether new chats start in Orchestrate, and a message sent while the last one is still being worked on waits its turn instead of being refused.',
+        'With Orchestrate on, you no longer choose documents, web search, agents and models before you know what a question needs. SimpleChat plans the work and shows the plan: its steps, the files and sources each step reads, and what you will receive, such as an answer, a file in a named format, a chart or an image. You can approve it, edit it, switch steps off or cancel it, and the plan panel shows each step as it runs. Plans can use your agents, read links you paste and run deep research when a question needs several sources. A follow-up builds on the earlier answer and keeps the sources the chat is working with, so "now chart that" or "make that a spreadsheet" needs no choosing again. Manual controls stay one click away, Settings lets you choose whether new chats start in Orchestrate, and a message sent while the last one is still being worked on waits its turn instead of being refused.',
         'This matters because the hardest part of a good answer used to be choosing the right sources before you had seen any results, and now you can read and correct the plan before anything runs.',
         [
             'Open Chat and check that Orchestrate is selected under the message box.',
             'Ask for a result in plain words, for example "Compare September\'s bank settlements with the ledger and draft a short note about anything that doesn\'t line up."',
             'Read the plan card: its steps, the files each step reads, and the list of what you asked to receive.',
             'Switch off a step you do not need or remove a document, then select Approve.',
+            'Send a follow-up, such as "now chart that", and Orchestrate works from the answer and sources it already has.',
             'Use the approval control beside Orchestrate to choose whether plans wait for you, run after a countdown or run at once, where your admin allows the choice.',
             'Open the plan panel to watch each step run, then open a citation in the answer to check the passage it came from.',
             'Choose your starting mode in Settings. If Orchestrate is not offered, ask your admin: like most SimpleChat features, it is off until they turn it on.',
@@ -2388,7 +2391,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Answers That Recover and Say What Is Missing',
         'bi-shield-check',
         'When a step fails, Orchestrate keeps the work that finished, tries another way, and tells you plainly what it could not deliver.',
-        'A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, the planner decides whether another search or read can find it: Orchestrate goes back and gathers when it can, and otherwise delivers the answer at once with the gap stated. If that search does not finish, the answer already prepared is delivered with a note saying so. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. A reply states only what its steps established, with citations, which guards against made-up answers.',
+        'A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, the planner decides whether another search or read can find it: Orchestrate goes back and gathers when it can, and otherwise delivers the answer at once with the gap stated. If that search does not finish, the answer already prepared is delivered with a note saying so. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. Every answer is also checked claim by claim against what was read, and a difference the check finds is stated in a note under the answer. Together with citations, this guards against made-up answers.',
         'This matters because a partial answer that says exactly what is missing is more useful, and safer to act on, than a confident answer that quietly skipped the hard part.',
         [
             'Ask Orchestrate for something that depends on several files or sources.',
@@ -2397,6 +2400,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
             'Select Retry from failed step to run only what did not finish.',
             'If a revised plan asks for more than you approved, read what it adds and select Run the revised plan only if you agree.',
             'If a step stopped for Microsoft 365 sign-in, select Connect Microsoft 365, sign in, then retry from the failed step.',
+            'Read any note under the answer: it says where the answer and its sources differ.',
             'Open the citations on the final answer to check each figure against its source.',
         ],
         actions=[
@@ -2413,7 +2417,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Turn a Chat Request Into a Workflow',
         'bi-arrow-repeat',
         'Ask for something that repeats, such as "every Monday, read my email and tell me what to focus on", and Orchestrate answers now and proposes a workflow for the runs to come.',
-        'A recurring request gets this period\'s answer as a preview and a proposal card with the workflow\'s name, schedule and steps, and Create & start, Create paused, Edit and Deny. Nothing is created until you choose. Chat can also start one of your saved workflows ("run my weekly digest now") and show its live status under the answer, post a finished run\'s result back into the conversation, answer follow-up questions from a run\'s stored result without running it again, and save a finished answer\'s plan as a workflow with Repeat on a schedule. Work too big for one turn, such as reviewing every contract in a workspace, can be handed to a one-time workflow that reports back when it finishes.',
+        'A recurring request gets this period\'s answer as a preview and a proposal card with the workflow\'s name, schedule and steps, and Create & start, Create paused, Edit and Deny. Nothing is created until you choose. Chat can also start one of your saved workflows ("run my weekly digest now") and show its live status under the answer, post a finished run\'s result back into the conversation, answer follow-up questions from a run\'s stored result without running it again, and save a finished answer\'s plan as a workflow with Repeat on a schedule. Work too big for one turn, such as reviewing every contract in a workspace, can be handed to a one-time workflow that reports back when it finishes. It delivers the files you asked for, PowerPoint included, and its card lists them under This run will deliver before you start it.',
         'This matters because the requests you make every week can become workflows without leaving the conversation, and you approve each one before it exists.',
         [
             'In Orchestrate, ask for something on a schedule, such as "Every Monday at 8, read my email and tell me what I should focus on this week."',
@@ -2437,36 +2441,61 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
     ),
     _latest_feature_card(
         'release_100_workflow_editor',
-        'Build Workflows in the Flow Editor, With Ask AI',
+        'Build Workflows by Dragging Boxes, With Ask AI',
         'bi-diagram-2',
-        'The modern workflow editor shows a workflow as a flow you can branch and loop, runs it on a calendar schedule, and lets Ask AI change the draft from a plain-language request.',
-        'Switch between List and Flow to build steps with For each loops and If/else branches. Schedules can run at a local time, daily, on weekdays, on chosen days or on a day of the month, and keep that time through daylight saving changes. Every unsaved change is marked Edited with its previous value and its own Revert, Changes lists them all, and Undo and Redo work across both views. In Ask AI, describe a change, such as "run this at 7 every weekday and only alert me when something is urgent", and it is applied to the draft for you to review before saving; Draft with AI writes instructions for an empty task. A task can merge many CSV and Excel files with code, and a model task can read Microsoft 365 sources without an agent.',
-        'This matters because a workflow you can see, branch and review change by change is one you can trust to run on its own.',
+        'The task builder shows a workflow as boxes joined by lines. Drag in tasks, decisions and loops, run it on a calendar schedule, or tell Ask AI what to change.',
+        'Open task builder draws the steps from Start to Finish. Drag a box onto a line to change when it runs, or drag in a Task, Decision, For each, Repeat until, Gather results or Skip ahead; the lines and spacing take care of themselves. Set up a decision by asking a question in plain words, such as "Risky clauses found?", and give each answer its own path. Schedules can run at a local time, daily, on weekdays, on chosen days or on a day of the month, and keep that time through daylight saving changes. Every unsaved change is marked Edited with its previous value and its own Revert, Changes lists them all, and Undo and Redo step through them. In Ask AI, describe a change, such as "run this at 7 every weekday and only alert me when something is urgent", and it is applied to the draft for you to review before saving. Ask AI can also add, move and remove steps, decisions and loops, and each change is listed and can be undone. Draft with AI writes instructions for an empty task. A task can merge many CSV and Excel files with code, and a model task can read Microsoft 365 sources without an agent.',
+        'This matters because a workflow you can see, rearrange and review change by change is one you can trust to run on its own.',
         [
             'Open My Workspace > Workflows and create a workflow, or open one you own.',
-            'Switch to Flow to see the steps as a diagram, and add a For each loop or an If/else branch.',
+            'Select Open task builder to see the steps as boxes, and drag in a Decision or a For each.',
             'Under Trigger and schedule, choose a schedule such as weekly on Monday at 08:00 in your time zone.',
-            'Open Ask AI from the editor footer and describe a change in plain words.',
+            'Open Ask AI and describe a change in plain words, such as "only summarize when there are new documents".',
             'Review the highlighted changes, and use Revert on a field or Undo this change to drop the whole turn.',
             'Open Changes to see every unsaved edit with its before and after values.',
             'Save, and confirm the AI changes when the editor asks you to review them.',
         ],
         actions=[
-            {'label': 'Open Workflows', 'description': 'Build a workflow in the Flow view and try Ask AI on the draft.', 'href': '/workspace#workflows-tab', 'icon': 'bi-play-circle', 'requires_settings': ['enable_user_workspace', 'allow_user_workflows']},
+            {'label': 'Open Workflows', 'description': 'Build a workflow in the task builder and try Ask AI on the draft.', 'href': '/workspace#workflows-tab', 'icon': 'bi-play-circle', 'requires_settings': ['enable_user_workspace', 'allow_user_workflows']},
             {'label': 'Open Group Workspaces', 'description': 'Build a shared workflow for a group.', 'href': '/group_workspaces', 'icon': 'bi-people', 'requires_settings': ['enable_group_workspaces', 'allow_group_workflows']},
         ],
         images=[
-            {'title': 'Branch and Loop in the Flow View', 'label': 'Flow View', 'caption': 'A For each loop with an If/else branch in the Flow view, with the condition panel open.', 'alt': 'The workflow editor Flow view with a For each block, an If/else branch and the condition panel.'},
+            {'title': 'Build With Boxes and Lines', 'label': 'Task Builder', 'caption': 'Sample data. A vendor payment review in the task builder: a For each reads every payment file, and a decision sends anything that needs attention down its own path.', 'alt': 'The task builder with steps joined by lines from Start to Finish, including a For each loop and a decision with Yes and No paths.'},
             {'title': 'Run at a Local Time', 'label': 'Schedule', 'caption': 'Weekly on Monday at 08:00, America/New_York: the workflow keeps that local time through daylight saving changes.', 'alt': 'The workflow trigger set to a weekly Monday 08:00 schedule in the America/New_York time zone.'},
-            {'title': 'Ask AI Changes the Draft', 'label': 'Ask AI', 'caption': '"Run this at 7 every weekday, and only alert me when something\'s urgent." Ask AI changes the schedule and the alerts, highlights each change and reports "Changed 2 things in the draft."', 'alt': 'The workflow editor with the schedule highlighted as an AI change and the Ask AI panel listing the changes it made.'},
+            {'title': 'Ask AI Adds a Decision', 'label': 'Ask AI', 'caption': 'Sample data. "Only summarize when there are new documents." Ask AI adds a decision with the summary on its Yes path, and lists each change so you can undo it.', 'alt': 'The task builder with a decision added by Ask AI, and the Ask AI panel listing the changes it made.'},
+        ],
+    ),
+    _latest_feature_card(
+        'release_100_workflow_runs',
+        'See a Workflow Run, Step by Step',
+        'bi-list-check',
+        'A workflow\'s Runs tab draws each run the way it ran, and says in plain words what every step did.',
+        'The latest run is drawn on the workflow itself. Each box says done, running, waiting for your approval, skipped and why, stopped with its error, or not reached, and a decision shows the path it took. The same steps are also told in order, under a headline such as Stopped at "Summarize evidence". Recent runs draws any earlier run as it ran, even if the workflow has changed since. In the task builder, Last run shows the same states on the boxes you edit. A run that stopped for you reads Needs your decision, with Review and decide.',
+        'This matters because you can see where a run stopped and why, and fix that step, without reading a log.',
+        [
+            'Open My Workspace > Workflows, open a workflow that has run, and go to Runs.',
+            'Read the headline, then follow the boxes to see what each step did.',
+            'Look at a decision to see which path the run took, and at a For each to see how many items it finished.',
+            'Pick another run under Recent runs to see that one instead.',
+            'Open Technical details on a step when you need its exact execution.',
+            'In the task builder, switch from Edit to Last run to see the same results on the boxes you are editing.',
+        ],
+        actions=[
+            {'label': 'Open Workflows', 'description': 'Open a workflow and see its latest run drawn step by step.', 'href': '/workspace#workflows-tab', 'icon': 'bi-play-circle', 'requires_settings': ['enable_user_workspace', 'allow_user_workflows']},
+            {'label': 'Open Group Workspaces', 'description': 'Follow the runs of a workflow your group shares.', 'href': '/group_workspaces', 'icon': 'bi-people', 'requires_settings': ['enable_group_workspaces', 'allow_group_workflows']},
+        ],
+        images=[
+            {'title': 'See Where a Run Stopped', 'label': 'Stopped Run', 'caption': 'Sample data. A run that stopped partway: the finished steps are marked done, the headline names the step that stopped, and the steps after it were not reached.', 'alt': 'The Runs tab of a workflow with a stopped run drawn as boxes, and the same steps described in order.'},
+            {'title': 'See the Path a Decision Took', 'label': 'Finished Run', 'caption': 'Sample data. A finished run: the For each read every payment file, the decision took its Yes path, and the other path was skipped.', 'alt': 'The Runs tab of a workflow with a finished run, showing the path a decision took and a completed For each.'},
+            {'title': 'The Last Run in the Task Builder', 'label': 'Last Run', 'caption': 'Sample data. With Last run on, the task builder shows what each box did last time, here with the error on the step that stopped.', 'alt': 'The task builder with Last run selected, showing the error on the step that stopped and the later steps not reached.'},
         ],
     ),
     _latest_feature_card(
         'release_100_notifications',
         "A Notification Bell and Alerts You Can't Miss",
         'bi-bell',
-        'A bell in the navigation rail collects workflow alerts, approval requests, finished replies and processed documents, and urgent workflow alerts can require acknowledgment.',
-        'The bell shows your unread count and opens a panel of notifications, newest first, each of which can be opened, marked read or dismissed. The Notifications page adds filters, search and paging, and Workflow activity shows a run as a timeline. A workflow alert rule can require acknowledgment, so the alert returns in every tab and on every device until someone selects Acknowledge; it can also play a sound once or until acknowledged, and open medium or full screen for wall displays. A group workflow can alert everyone in the group, and any member can acknowledge it for all. With desktop notifications on, a reply that finishes while the tab is in the background raises a system notification.',
+        'A bell in the navigation rail collects workflow alerts, approval requests, work waiting on you, finished replies and processed documents, and urgent workflow alerts can require acknowledgment.',
+        'The bell shows your unread count and opens a panel of notifications, newest first, each of which can be opened, marked read or dismissed. When a run or a plan stops for your answer, a Waiting on you notification takes you to it and goes away once you have answered. The Notifications page adds filters, search and paging, and Workflow activity shows a run as a timeline. A workflow alert rule can require acknowledgment, so the alert returns in every tab and on every device until someone selects Acknowledge; it can also play a sound once or until acknowledged, and open medium or full screen for wall displays. A group workflow can alert everyone in the group, and any member can acknowledge it for all. With desktop notifications on, a reply that finishes while the tab is in the background raises a system notification.',
         'This matters because the results of background work reach you wherever you are in SimpleChat, and an alert that matters cannot slip by unread.',
         [
             'Select the bell at the top of the navigation rail to open your notifications.',
@@ -2501,7 +2530,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
             'Select a citation to open its source card, then open the item in Outlook.',
             'Ask for a reply to be drafted, then review it before choosing Send, Edit or Cancel.',
             'For a weekly summary, accept the workflow Orchestrate proposes, or add Microsoft 365 sources to a task in the workflow editor.',
-            'If Microsoft 365 is not offered, ask your admin; it appears only for the sources they turn on.',
+            'If Microsoft 365 is not offered, open Settings: it says whether your admin has turned on any source and whether you have been given access.',
         ],
         actions=[
             {'label': 'Open Chat', 'description': 'Ask Orchestrate to catch you up on your email and calendar.', 'href': '/chats#chatbox', 'icon': 'bi-chat-dots', 'requires_settings': ['enable_chat_orchestration']},
@@ -2514,11 +2543,36 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         ],
     ),
     _latest_feature_card(
+        'release_100_email_and_invites',
+        'Emails and Invites Ask for the Details Only You Can Give',
+        'bi-calendar-check',
+        'When a recipient or a time is missing, SimpleChat asks for it in one form. It never makes one up.',
+        'Ask for an email or a meeting, and the plan states where each recipient, attendee and time comes from. Anything nobody gave is asked for in one form beside the prepared content, and if the directory finds several people with the same name, you pick the right one. Items you ask to approve are listed under You asked for as Email for approval or Meeting for approval, and each waits on a card for you to send or cancel. Choose Continue without to get the draft in the reply, with the reason nothing was made. A Waiting on you notification appears while a run or a plan waits for you.',
+        'This matters because an email or an invite only goes to people you named, at a time you chose.',
+        [
+            'In Orchestrate, ask for something like "Prepare the quarterly review meeting and a summary email for my approval."',
+            'Approve the plan, and check Email for approval and Meeting for approval under You asked for.',
+            'When the form appears, read the prepared content and fill in the recipients and the time.',
+            'If a name matches several people, pick the right one.',
+            'Review each card, then send it, or cancel it.',
+            'If you step away, open Waiting on you from the bell to come back to the form.',
+        ],
+        actions=[
+            {'label': 'Open Chat', 'description': 'Ask for an email or a meeting and approve it on its card.', 'href': '/chats#chatbox', 'icon': 'bi-chat-dots', 'requires_settings': ['enable_chat_orchestration']},
+            {'label': 'Open Notifications', 'description': 'Find the runs and plans that are waiting on you.', 'href': '/notifications', 'icon': 'bi-bell'},
+        ],
+        images=[
+            {'title': 'One Form for What Is Missing', 'label': 'Missing Details', 'caption': 'Sample data. The email is ready, and the form asks only for what nobody gave: who it goes to and when the meeting starts.', 'alt': 'A form in the conversation asking for a recipient and a meeting time, under the prepared email draft.'},
+            {'title': 'Nothing Goes Until You Approve', 'label': 'For Approval', 'caption': 'Sample data. The email and the meeting are listed under You asked for, and each waits on its own card.', 'alt': 'An email card and a meeting card waiting in a conversation, with Email for approval and Meeting for approval listed under You asked for.'},
+            {'title': 'Waiting on You', 'label': 'Waiting on You', 'caption': 'Sample data. The bell shows a plan that has stopped for your answer, and opening the notification takes you to it.', 'alt': 'The notification panel open from the bell with a Waiting on you notification at the top.'},
+        ],
+    ),
+    _latest_feature_card(
         'release_100_files',
         'Merge, Check and Export Files in Chat',
         'bi-files',
         'Ask chat to combine spreadsheets or documents into one file, check a PDF for accessibility, or export a table, and download the result from a card under the reply.',
-        'Orchestrate can merge CSV and Excel files into one table, lining up columns with different names, removing duplicates and sorting, and it can join PDFs, Word documents or PowerPoint decks into one file. Code does the merge, not a model, so every row and page arrives exactly as it was. Each file a plan produces appears as a compact card with its type, size and a Download button, and long exports show their progress. Ask whether a PDF is accessible to hear which fixes matter first, from the file\'s own tags, language, title and fonts. Word review comments, with their authors and replies, and the tables in Excel workbooks are now read in full, and documents created by a chat or a workflow show where they came from.',
+        'Orchestrate can merge CSV and Excel files into one table, lining up columns with different names, removing duplicates and sorting, and it can join PDFs, Word documents or PowerPoint decks into one file. Code does the merge, not a model, so every row and page arrives exactly as it was. You can also ask for rankings, running totals and pivots across your tables. Each file a plan produces appears as a compact card with its type, size and a Download button, and long exports show their progress. Ask whether a PDF is accessible to hear which fixes matter first, from the file\'s own tags, language, title and fonts. Word review comments, with their authors and replies, and the tables in Excel workbooks are now read in full, and documents created by a chat or a workflow show where they came from.',
         'This matters because the routine file work around an answer, combining exports, checking a document or producing a spreadsheet, now happens in the same conversation, with nothing retyped by a model.',
         [
             'Select two or more PDFs or spreadsheets in My Workspace and choose Chat, or name them with #.',
@@ -2640,7 +2694,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Tick Checklists, Read Equations and Play Media in Replies',
         'bi-check2-square',
         'Replies now carry checklists you can tick, equations drawn as math, and media and maps you can use where they are.',
-        'A checklist in a reply can be ticked and cleared, and each tick is saved, so it is still there after a reload and in Word, PowerPoint, PDF and email exports. Formulas are drawn as math instead of raw symbols. Audio links play in a compact player, videos play in place, two or more images or clips form a gallery with a viewer you can step through, and a reply that used the maps action shows an interactive map you can pan, zoom and list as text.',
+        'A checklist in a reply can be ticked and cleared, and each tick is saved, so it is still there after a reload and in Word, PowerPoint, PDF and email exports. Formulas are drawn as math instead of raw symbols. Audio links play in a compact player, videos play in place, two or more images or clips form a gallery with a viewer you can step through, and a reply that used the maps action shows an interactive map you can pan, zoom and list as text. Where your admins have set up shared maps, an agent keeps one map for the conversation, and a map panel shows each change on a timeline.',
         'This matters because an answer you can tick off, read correctly and play in place is one you can act on without copying it somewhere else first.',
         [
             'Ask for a checklist, such as "Give me a checklist for onboarding a new analyst."',
@@ -2658,26 +2712,49 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         ],
     ),
     _latest_feature_card(
-        'release_100_context_and_voice',
-        'See Your Context, Talk and Listen',
+        'release_100_voice',
+        'Dictate Live and Listen Along',
         'bi-mic',
-        'A context ring shows how much of the model\'s room a conversation uses, and you can dictate into any Ask AI box and hear replies read aloud.',
-        'Where your admins show it, the ring beside the microphone fills as a conversation grows; open it to see the tokens in use, what is free and what is held back for the reply, and what is using them, by messages, memory, instructions and tools. Dictation shows a recording meter and a timer while you speak, in the message box and in every Ask AI panel. Every Ask AI reply, in the chart, diagram, image, workflow, agent and action editors, has Read aloud, and replies can be read automatically after you send. Voice, speed and completion sounds are set in Settings.',
-        'This matters because you can see when a long conversation is close to its limit, and keep working hands-free when typing is not convenient.',
+        'Your words appear in the box as you speak, and replies are read aloud one sentence at a time with the sentence highlighted.',
+        'Select the microphone and start talking. Words still being recognized are lighter until they are final, and you can click anywhere in the box and edit while you keep talking. Esc stops at once, and Cancel removes only the words you dictated. It works in the message box and in every Ask AI panel. Read aloud starts as soon as the first sentence is ready and highlights the sentence being read; select any sentence to jump to it, and use Pause, Stop and the HD or SD label on the reply. The speaker beside the microphone turns automatic reading on or off and sets the quality and speed, without opening Settings.',
+        'This matters because you can talk through a request, correct it as you go, and follow a long answer by ear.',
+        [
+            'Select the microphone in the message box or an Ask AI panel and start talking.',
+            'Click into the text to fix a word while you keep talking, then select the check mark when you are done.',
+            'On a reply, select Read aloud and follow the highlighted sentence.',
+            'Select another sentence to jump to it, or use Pause and Stop on the reply.',
+            'Open the speaker beside the microphone to read replies automatically and to choose Natural or Faster and a speed.',
+            'If the microphone or Read aloud is missing, ask your admin; each is turned on by them. Where live dictation is not available, voice input records first and shows your words when you finish.',
+        ],
+        actions=[
+            {'label': 'Open Chat', 'description': 'Dictate a message and have the reply read to you.', 'href': '/chats#chatbox', 'icon': 'bi-chat-dots'},
+            {'label': 'Open Settings', 'description': 'Choose a voice, its quality and speed, and completion sounds.', 'href': '/profile', 'icon': 'bi-person-gear'},
+        ],
+        images=[
+            {'title': 'Words Appear as You Speak', 'label': 'Live Dictation', 'caption': 'Sample data. Final words are dark, and the words still being recognized are lighter. You can edit while you keep talking.', 'alt': 'The message box during live dictation, with recognized words in dark text, pending words in lighter text and a recording timer.'},
+            {'title': 'Follow the Sentence Being Read', 'label': 'Read Along', 'caption': 'Sample data. A reply being read aloud with the current sentence highlighted, and Pause, Stop and the voice quality on the reply.', 'alt': 'A reply with one sentence highlighted while it is read aloud, and the reading controls under it.'},
+            {'title': 'Voice Options Beside the Microphone', 'label': 'Voice Options', 'caption': 'The speaker menu: read replies aloud automatically, choose Natural or Faster, and set the speed.', 'alt': 'The voice options menu open above the message box, with Read replies aloud, quality and speed.'},
+        ],
+    ),
+    _latest_feature_card(
+        'release_100_context_and_voice',
+        'See How Much Context a Conversation Uses',
+        'bi-speedometer',
+        'A ring beside the microphone fills as a conversation grows, so you can see how much of the model\'s room is in use and what is using it.',
+        'Every model can hold only so much of a conversation at once. Where your admins show it, open the ring to see the tokens in use, what is free and what is held back for the reply, and what is using them, by messages, memory, instructions and tools. Talking and listening have their own card, Dictate Live and Listen Along.',
+        'This matters because you can see when a long conversation is close to its limit, and start a new one before it gets there.',
         [
             'In a conversation, select the ring beside the microphone to open the Context tab.',
             'Read how many tokens are in use and what is using them.',
-            'Select the microphone in the message box or an Ask AI panel, speak, and select done when the meter shows your words.',
-            'On an Ask AI reply, select Read aloud, or turn on reading replies aloud automatically in Settings.',
-            'Choose a voice, a speed and completion sounds in Settings.',
+            'Switch between By type and By turn to see which kind of content, or which message, uses the most.',
+            'When little is free, start a new chat and bring over only the documents and points you still need.',
+            'If you do not see the ring, ask your admin; it appears where they show it.',
         ],
         actions=[
-            {'label': 'Open Chat', 'description': 'Check the context ring and dictate a message.', 'href': '/chats#chatbox', 'icon': 'bi-chat-dots'},
-            {'label': 'Open Settings', 'description': 'Choose a voice, a reading speed and completion sounds.', 'href': '/profile', 'icon': 'bi-mic'},
+            {'label': 'Open Chat', 'description': 'Open the context ring in a conversation.', 'href': '/chats#chatbox', 'icon': 'bi-chat-dots'},
         ],
         images=[
             {'title': 'See What Fills the Context', 'label': 'Context Ring', 'caption': 'The context ring opened to the Context tab: tokens in use, free and held back for the reply, by type.', 'alt': 'The context ring beside the microphone, opened to show token use by messages, memory, instructions and tools.'},
-            {'title': 'Dictate and Listen', 'label': 'Dictation', 'caption': 'Dictating "Make the sky a little warmer." into the image editor\'s Ask AI box, with the recording meter and Read aloud on the reply above.', 'alt': 'An Ask AI box with dictated text, a recording meter and timer, and a Read aloud button on the reply above.'},
         ],
     ),
     _latest_feature_card(
@@ -2758,7 +2835,7 @@ _SUPPORT_LATEST_FEATURE_RELEASE_GROUPS = [
     {
         'id': 'current_release',
         'label': 'Latest Features',
-        'description': 'Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently sharing with end users.',
+        'description': 'Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently sharing with end users. Kept current through 1.0.312.',
         'release_version': '1.0.0',
         'default_expanded': True,
         'collapse_id': 'supportLatestFeaturesCurrentRelease',
@@ -3130,10 +3207,11 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
         'Roll Out Orchestrate on Your Schedule',
         'bi-signpost-split',
         'Orchestrate plans and runs requests in chat for your users. Like most SimpleChat features it is off by default, and every setting it needs is in Admin Settings > Chat Orchestration.',
-        'Turn on Chat Orchestration, then choose the approval mode (plans wait for the user, run after a countdown, or run at once) and whether users may change it, the capabilities plans may use, the limits on steps, documents and time, and the planner model from the same list as the default chat model. Orchestration reaches only capabilities that are already enabled and honors existing roles, such as those for deep research and URL access, so it grants nobody new access. Recovery is on wherever Orchestrate is on: revising the plan after a failed step, showing attempts as one turn and keeping a record of each turn, each with its own switch so its effect can be measured. Gathering again when an answer states a gap is on for new installations, and Check Answers Claim By Claim is available and off by default.',
+        'Turn on Chat Orchestration, then choose the approval mode (plans wait for the user, run after a countdown, or run at once) and whether users may change it, the capabilities plans may use, the limits on steps, documents and time, and the planner model from the same list as the default chat model. Orchestration reaches only capabilities that are already enabled and honors existing roles, such as those for deep research and URL access, so it grants nobody new access. Require OrchestrationUser App Role narrows Orchestrate to the people you give that app role, so you can start with one group; everyone else keeps the ordinary message box. Recovery is on wherever Orchestrate is on: revising the plan after a failed step, showing attempts as one turn and keeping a record of each turn, each with its own switch so its effect can be measured. Gathering again when an answer states a gap is on for new installations, and every answer is checked claim by claim against what was read. Allow Conversation Context In Web Searches is off by default, so until you turn it on, a web search sends only the current message and the answers given to its questions.',
         'This matters because you decide when users get planned answers, how much they approve by hand, and which capabilities a plan may reach.',
         [
             'Open Admin Settings > Chat Orchestration and turn on Chat Orchestration when you are ready for users to see it.',
+            'To start with a smaller group, assign the OrchestrationUser app role in Entra first, then turn on Require OrchestrationUser App Role.',
             'Under Plan Approval, choose the default approval mode and whether users may change it.',
             'Under Capabilities, narrow the list if some capabilities should not be planned yet.',
             'Under Limits and Planner Model, set the step, document and time limits, and choose a planner model or keep the answer model.',
@@ -3144,7 +3222,7 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
             {'label': 'Open Plan Approval', 'description': 'Choose how plans are approved and whether users may change it.', 'href': '#chat-orchestration', 'admin_tab': '#chat-orchestration', 'admin_section': 'chat-orchestration-approval-section', 'icon': 'bi-check2-square'},
         ],
         images=[
-            {'name': 'admin_release_100_orchestration.png', 'title': 'Chat Orchestration Settings', 'label': 'Chat Orchestration', 'caption': 'Chat Orchestration with its approval, capability, limit and planner model sections.', 'alt': 'The Chat Orchestration settings in Admin Settings, with the on switch and its sections.'},
+            {'name': 'admin_release_100_orchestration.png', 'title': 'Chat Orchestration Settings', 'label': 'Chat Orchestration', 'caption': 'Chat Orchestration turned on, with Require OrchestrationUser App Role beneath it and the approval settings below.', 'alt': 'The Chat Orchestration settings in Admin Settings, with the on switch, the app role requirement and plan approval.'},
         ],
     ),
     _latest_feature_card(
@@ -3175,12 +3253,13 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
         'Enterprise Connections for Microsoft 365',
         'bi-building',
         'One switch per Microsoft 365 source, Calendar, Email, OneDrive and SharePoint Online, now decides what your organization allows, and every personal or group connection follows it.',
-        'Admin Settings > Enterprise Connections > Microsoft 365 turns each source on or off and sets its operations, its longest sharing approval and, for Calendar and Email, how invitations and mail are delivered. Turning a source on creates or adopts the global action behind it, so agents that use an older action keep working; turning it off disables every action of that type. Personal and group Microsoft 365 actions can narrow what a source allows but never add to it, and Profile offers sign-in only for sources that are on. Sign-in asks Microsoft only for the permissions the allowed operations need. Global Microsoft 365 actions are no longer created on the Actions tab, and the Microsoft 365 Retrieval card moved here.',
+        'Admin Settings > Enterprise Connections > Microsoft 365 turns each source on or off and sets its operations, its longest sharing approval and, for Calendar and Email, how invitations and mail are delivered. Turning a source on creates or adopts the global action behind it, so agents that use an older action keep working; turning it off disables every action of that type. Personal and group Microsoft 365 actions can narrow what a source allows but never add to it, and Profile offers sign-in only for sources that are on. Sign-in asks Microsoft only for the permissions the allowed operations need. Require M365User App Role narrows Microsoft 365 to the people you give that app role; without it, a person sees no Microsoft 365 sources in Profile, chat, agents or workflows. Global Microsoft 365 actions are no longer created on the Actions tab, and the Microsoft 365 Retrieval card moved here.',
         'This matters because what your organization allows from Microsoft 365 is decided in one place, and each person still signs in with their own account.',
         [
             'Open Admin Settings > Enterprise Connections and review the Microsoft 365 sources.',
             'Turn on only the sources your organization has approved, and set each one\'s operations and longest sharing approval.',
             'For Calendar and Email, choose how invitations and mail are delivered.',
+            'To limit who can use Microsoft 365, add the M365User app role to the app registration and assign it, then turn on Require M365User App Role.',
             'Tell people who already connected that they may be asked to reconnect when you allow more operations.',
             'Review Microsoft 365 Retrieval on the same tab, and check that personal and group actions still do what their owners expect.',
         ],
@@ -3188,14 +3267,16 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
             {'label': 'Open Enterprise Connections', 'description': 'Turn Microsoft 365 sources on or off and set their operations.', 'href': '#enterprise-connections', 'admin_tab': '#enterprise-connections', 'admin_section': 'm365-enterprise-connection', 'icon': 'bi-building'},
             {'label': 'Open Microsoft 365 Retrieval', 'description': 'Review how Microsoft 365 content is retrieved for answers.', 'href': '#enterprise-connections', 'admin_tab': '#enterprise-connections', 'admin_section': 'm365-retrieval-configuration', 'icon': 'bi-search'},
         ],
-        include_media=False,
+        images=[
+            {'name': 'admin_release_100_enterprise_connections.png', 'title': 'Microsoft 365 Sources', 'label': 'Enterprise Connections', 'caption': 'Calendar turned on, with the operations people can use, the longest sharing approval and how invitations are delivered.', 'alt': 'The Microsoft 365 section of Enterprise Connections with Calendar turned on and its operations, sharing and delivery settings.'},
+        ],
     ),
     _latest_feature_card(
         'admin_release_100_modern_admin_settings',
         'Admin Settings in the Modern Interface',
         'bi-gear-wide-connected',
         'Every Admin Settings group now works in the modern interface, on a full-width page that shows which sections are configured, need configuration, are off or are missing a prerequisite.',
-        'An On this page list beside the cards gives each section\'s status and counts the ones that need attention, and the category list collapses to icons. The switch a section depends on is highlighted, dependent settings are indented beneath it, and a section that others rely on lists them under Used by. Security, Workspaces, AI Models, Inbound MCP, Scale and Backup & Recovery, which once showed only switches, are complete, and Conversation History adds three summarization settings. Setup guides for roles, health checks and API documentation open from their section headers, /admin/settings/<section> links straight to a section, and Admin Settings sits in the account menu under your name.',
+        'An On this page list beside the cards gives each section\'s status and counts the ones that need attention, and the category list collapses to icons. The switch a section depends on is highlighted, dependent settings are indented beneath it, and a section that others rely on lists them under Used by. Security, Workspaces, AI Models, Inbound MCP, Scale and Backup & Recovery, which once showed only switches, are complete, and Conversation History adds three summarization settings. A Documents readiness checklist shows whether workspaces, AI Search, embeddings and Document Intelligence are all set up, with a link to whatever is missing. Setup guides for roles, health checks and API documentation open from their section headers, /admin/settings/<section> links straight to a section, and Admin Settings sits in the account menu under your name.',
         'This matters because you can read the state of the whole deployment from one page and fix what needs attention without opening every section.',
         [
             'Open Admin Settings from the account menu at the bottom of the navigation rail.',
@@ -3301,6 +3382,51 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
         ],
     ),
     _latest_feature_card(
+        'admin_release_100_token_limits',
+        'Give Each User a Token Limit With API Management',
+        'bi-speedometer2',
+        'A setup guide shows how to give every user their own token rate and quota, and users see your rate limit message when they reach it.',
+        'SimpleChat calls your models with one shared credential, so API Management sees every user as the same caller. Send an identity header with model requests adds a user key to each request, and a policy in API Management counts tokens against it. The value is always hashed, so the gateway never sees who the person is. Workflows and document processing count toward the same person\'s limit. The guide covers what to set in SimpleChat, which policies to add in API Management, how to test them together, and what people see when they reach a limit. The header alone limits nothing: you need both parts.',
+        'This matters because one heavy user or one large workflow can no longer use up the model capacity everyone shares.',
+        [
+            'Read the guide and decide on a tokens-per-minute rate, a longer quota, or both.',
+            'Point the connection under AI Connections at your API Management gateway, not at the model resource behind it.',
+            'Turn on Send an identity header with model requests, and keep Object id and tenant id as the value unless you have a reason to change it.',
+            'Add the token limit policy from the guide in API Management.',
+            'Test with a low limit and one account, then set the limits you want.',
+            'Check the rate limit message people will see before you roll it out.',
+        ],
+        actions=[
+            {'label': 'Read the Setup Guide', 'description': 'Follow the steps for SimpleChat and API Management.', 'href': 'https://microsoft.github.io/simplechat/guides/limit-tokens-per-user-with-apim/', 'icon': 'bi-box-arrow-up-right', 'is_external': True},
+            {'label': 'Open AI Connections', 'description': 'Turn on the identity header and check the connection\'s gateway address.', 'href': '#model-endpoints', 'admin_tab': '#model-endpoints', 'admin_section': 'multi-endpoint-configuration', 'icon': 'bi-hdd-network'},
+        ],
+        images=[
+            {'name': 'admin_release_100_token_limits.png', 'title': 'Identity Header', 'label': 'Identity Header', 'caption': 'Send an identity header with model requests, with the header name and the hashed identity it carries.', 'alt': 'The identity header settings under AI Connections, with the switch on, the header name and the identity value.'},
+        ],
+    ),
+    _latest_feature_card(
+        'admin_release_100_voice',
+        'Set Up Live Dictation and Choose Speech Models',
+        'bi-mic',
+        'Test live dictation from Admin Settings, and choose the models that read replies aloud and transcribe dictation from AI Connections.',
+        'Voice settings are under Audio & Video. Live dictation shows people their words as they speak. It needs Web sockets turned on in App Service, and WebSockets allowed in any gateway in front of SimpleChat. Test live dictation tries it from your browser and reports Connected, Blocked with the steps to fix it, or Not configured. Spoken replies model and Dictation transcription model list speech models from AI Connections, including OpenAI audio deployments and the Azure Speech connection type for MAI voices and transcription; MAI models are in preview. Live dictation always runs on the Speech resource, so with a transcription model chosen, voice input records first and then transcribes. The browser talks only to SimpleChat, so Speech can stay on a private network.',
+        'This matters because you can check voice end to end before anyone relies on it, and choose the voices and models that suit your organization.',
+        [
+            'Open Admin Settings > Audio & Video and fill in the Speech resource.',
+            'Turn on Voice input and Voice responses.',
+            'Turn on Web sockets for the App Service, and allow WebSockets in any gateway in front of it.',
+            'Select Test live dictation. If it says Blocked, follow the steps it lists and test again.',
+            'To use other speech models, add them under AI Connections, then choose them as the Spoken replies model or the Dictation transcription model.',
+        ],
+        actions=[
+            {'label': 'Open Voice Settings', 'description': 'Turn on voice, choose speech models and test live dictation.', 'href': '#audio-video', 'admin_tab': '#audio-video', 'admin_section': 'ai-voice-chat-section', 'icon': 'bi-mic'},
+            {'label': 'Open AI Connections', 'description': 'Add a connection for speech and transcription models.', 'href': '#model-endpoints', 'admin_tab': '#model-endpoints', 'admin_section': 'multi-endpoint-configuration', 'icon': 'bi-hdd-network'},
+        ],
+        images=[
+            {'name': 'admin_release_100_voice.png', 'title': 'Voice Settings', 'label': 'Voice', 'caption': 'Voice input and voice responses turned on, with a model choice for spoken replies and one for dictation.', 'alt': 'The voice settings under Audio & Video with voice input and responses on, the spoken replies model and the dictation transcription model.'},
+        ],
+    ),
+    _latest_feature_card(
         'admin_release_100_chat_links',
         'Govern Chat Links',
         'bi-link-45deg',
@@ -3346,7 +3472,7 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
         'Global Agents, Actions and Identities in the Modern Interface',
         'bi-robot',
         'Create, edit, duplicate and publish the organization\'s global agents and actions on full-page editors with Ask AI, and manage Global Identities, all in the modern interface.',
-        'Agents & Actions lists the global agents and actions; each can be created, edited, enabled, disabled, duplicated or deleted, and the default agent chosen, with each change saved on its own. Global agents open in the same full-page editors as My Workspace, can start from a template, and can be published as a template. Call agent is an ordinary global action that lists only global agents as targets. Enable Ask AI in the Agent Editor and Enable Ask AI in the Action Editor, both on by default, control the assistant. New action types include a read-only Control Center action and a read-only Bitbucket repository review action. Global Identities, the saved credentials actions and File Sync use, are edited under Security, and a delete is refused while an action still uses one.',
+        'Agents & Actions lists the global agents and actions; each can be created, edited, enabled, disabled, duplicated or deleted, and the default agent chosen, with each change saved on its own. Global agents open in the same full-page editors as My Workspace, can start from a template, and can be published as a template. Call agent is an ordinary global action that lists only global agents as targets. Enable Ask AI in the Agent Editor and Enable Ask AI in the Action Editor, both on by default, control the assistant. New action types include a read-only Control Center action and a read-only Bitbucket repository review action. A Shared Map Server card under Actions lets the Azure Maps action keep one shared map per conversation, once you have deployed the map server. Global Identities, the saved credentials actions and File Sync use, are edited under Security, and a delete is refused while an action still uses one.',
         'This matters because the agents and tools everyone shares are built and maintained in the same place, with the same editors, as personal ones.',
         [
             'Open Admin Settings > Agents and review the Global Agents list and the default agent.',
@@ -3369,7 +3495,7 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
         'App Role Requirements Read as a Policy',
         'bi-person-badge',
         'App Role Requirements now names the Entra role to assign for each feature, says what enforcing it restricts and who keeps access when it is off, and flags requirements that are doing nothing.',
-        'Each row names the exact app role value, copyable so it is not retyped wrong in Entra, and states both halves of the decision. A count at the top reads the posture at a glance, the list can be filtered, and a requirement for a feature that is switched off is marked, because it looks like protection and is not. The list is built from a declared registry, so no requirement is left out. Access & Roles, Secrets, Session, Network and Rate Limiting are now complete in the modern interface, section headers say Off, Needs configuration or On, and the Front Door section shows the redirect URIs to register.',
+        'Each row names the exact app role value, copyable so it is not retyped wrong in Entra, and states both halves of the decision. A count at the top reads the posture at a glance, the list can be filtered, and a requirement for a feature that is switched off is marked, because it looks like protection and is not. The list is built from a declared registry, so no requirement is left out. It now includes OrchestrationUser, which narrows Orchestrate, and M365User, which narrows Microsoft 365. Access & Roles, Secrets, Session, Network and Rate Limiting are now complete in the modern interface, section headers say Off, Needs configuration or On, and the Front Door section shows the redirect URIs to register.',
         'This matters because who can use what reads as one policy, and a gap in it is visible before a user finds it.',
         [
             'Open Admin Settings > Access & Roles and read the count at the top of App Role Requirements.',
@@ -3381,7 +3507,7 @@ _ADMIN_RELEASE_100_FEATURE_CATALOG = [
             {'label': 'Open App Role Requirements', 'description': 'Read the access policy and copy the role values to assign.', 'href': '#access-roles', 'admin_tab': '#access-roles', 'admin_section': 'app-role-requirements-section', 'icon': 'bi-person-badge'},
         ],
         images=[
-            {'name': 'admin_release_100_access_policy.png', 'title': 'App Role Requirements', 'label': 'App Roles', 'caption': 'Each requirement names the app role to assign, what enforcing it restricts and who keeps access when it is off.', 'alt': 'The App Role Requirements list with role values, descriptions and a posture count.'},
+            {'name': 'admin_release_100_access_policy.png', 'title': 'App Role Requirements', 'label': 'App Roles', 'caption': 'Filtered to the two new roles, both enforced. Each row names the app role to assign and what it restricts.', 'alt': 'The App Role Requirements list filtered to the M365User and OrchestrationUser roles, with a count of enforced requirements.'},
         ],
     ),
     _latest_feature_card(
@@ -3413,7 +3539,7 @@ _ADMIN_LATEST_FEATURE_RELEASE_GROUPS = [
     {
         'id': 'current_release',
         'label': 'Admin-Managed Latest Features',
-        'description': 'The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance, and rollout guidance for the v1.0.0 feature set.',
+        'description': 'The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance, and rollout guidance for the v1.0.0 feature set, kept current through 1.0.312.',
         'release_version': '1.0.0',
         'default_expanded': True,
         'collapse_id': 'adminLatestFeaturesCurrentRelease',

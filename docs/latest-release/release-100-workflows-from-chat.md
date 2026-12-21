@@ -8,7 +8,7 @@ generated_from_catalog: true
 
 Current release version for Turn a Chat Request Into a Workflow: **1.0.0**
 
-A recurring request gets this period's answer as a preview and a proposal card with the workflow's name, schedule and steps, and Create & start, Create paused, Edit and Deny. Nothing is created until you choose. Chat can also start one of your saved workflows ("run my weekly digest now") and show its live status under the answer, post a finished run's result back into the conversation, answer follow-up questions from a run's stored result without running it again, and save a finished answer's plan as a workflow with Repeat on a schedule. Work too big for one turn, such as reviewing every contract in a workspace, can be handed to a one-time workflow that reports back when it finishes.
+A recurring request gets this period's answer as a preview and a proposal card with the workflow's name, schedule and steps, and Create & start, Create paused, Edit and Deny. Nothing is created until you choose. Chat can also start one of your saved workflows ("run my weekly digest now") and show its live status under the answer, post a finished run's result back into the conversation, answer follow-up questions from a run's stored result without running it again, and save a finished answer's plan as a workflow with Repeat on a schedule. Work too big for one turn, such as reviewing every contract in a workspace, can be handed to a one-time workflow that reports back when it finishes. It delivers the files you asked for, PowerPoint included, and its card lists them under This run will deliver before you start it.
 
 ## Why It Matters
 
