@@ -3,7 +3,7 @@
 """
 Workflow alert rule evaluation.
 
-Version: 1.0.322
+Version: 1.0.333
 Implemented in: 0.250.213
 
 Workflow alerts used to fire on every run because a workflow carried a single
@@ -20,10 +20,15 @@ for the same reason.
 
 import json
 import logging
+import math
+import operator
 import re
 import uuid
+from decimal import Decimal
 
 from functions_appinsights import log_event
+from functions_orchestration_result_contracts import ResultRef
+from functions_workflow_alert_records import RecordValueNotComparable, comparable_record_values
 from functions_workflow_alert_safety import (
     WORKFLOW_ALERT_EVALUATION_ERROR_CODE,
     WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE,
@@ -31,8 +36,14 @@ from functions_workflow_alert_safety import (
     WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE,
     WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE,
     WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE,
+    WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_CODE,
+    WORKFLOW_ALERT_RECORD_FIELD_MISSING_CODE,
+    WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_CODE,
+    WORKFLOW_ALERT_RECORDS_INCOMPLETE_CODE,
+    WORKFLOW_ALERT_RECORDS_NONE_CODE,
+    WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE,
     WORKFLOW_ALERT_REGEX_TEXT_LIMIT_CODE,
-    WORKFLOW_ALERT_REGEX_TEXT_LIMIT_MESSAGE,
+    WORKFLOW_ALERT_UNEVALUATED_MESSAGES,
 )
 from functions_workflow_definitions import WorkflowAlertValidationError
 
@@ -71,6 +82,7 @@ WORKFLOW_ALERT_CONDITION_TYPES = {
     'run_status',
     'task_status',
     'text_match',
+    'record_value',
     'file_sync',
     'no_output',
     'model_evaluation',
@@ -79,6 +91,16 @@ WORKFLOW_ALERT_CONDITION_TYPES = {
 WORKFLOW_ALERT_RUN_STATUSES = {'completed', 'failed', 'cancelled', 'completed_with_task_errors'}
 WORKFLOW_ALERT_TASK_STATUSES = {'succeeded', 'failed'}
 WORKFLOW_ALERT_TEXT_MATCH_MODES = {'contains_any', 'contains_all', 'not_contains', 'regex'}
+# How a record value condition compares a record's field with the rule's value (from 1.0.333).
+WORKFLOW_ALERT_RECORD_OPERATORS = {
+    'gt': 'greater than',
+    'gte': 'greater than or equal to',
+    'lt': 'less than',
+    'lte': 'less than or equal to',
+    'eq': 'equal to',
+    'ne': 'not equal to',
+}
+WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS = {'eq', 'ne'}
 WORKFLOW_ALERT_FILE_SYNC_OUTCOMES = {'changes_found', 'no_changes', 'sync_failed'}
 WORKFLOW_ALERT_SCOPE_TYPES = {'final', 'task', 'any_task'}
 WORKFLOW_ALERT_EVALUATION_ERROR_MODES = {'skip', 'alert'}
@@ -93,6 +115,14 @@ WORKFLOW_ALERT_MAX_TEXT_VALUES = 25
 WORKFLOW_ALERT_TEXT_VALUE_MAX_LENGTH = 400
 WORKFLOW_ALERT_REGEX_MAX_LENGTH = 200
 WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH = 2000
+# The same bound a retained record set puts on its column names.
+WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH = 256
+# Fixed server text for a task whose records an alert rule compares (from 1.0.333).
+WORKFLOW_ALERT_REQUIRED_RECORD_FIELDS_NOTE = (
+    'The records calculated for this task must have each column below, named exactly as written and '
+    'holding the kind of value shown. State these column names in the request for the spreadsheet '
+    'calculation, and leave a value empty when it cannot be calculated.'
+)
 # Model judged and contains conditions read the whole scoped output; the evaluator's model
 # budget, not a character count, decides whether a model judged condition can be read
 # (from 1.0.322). Only a regex search keeps a length bound, as a safety limit on matching
@@ -108,6 +138,7 @@ WORKFLOW_ALERT_CONDITION_LABELS = {
     'run_status': 'Run status',
     'task_status': 'Task status',
     'text_match': 'Output text',
+    'record_value': 'Record value',
     'file_sync': 'File Sync result',
     'no_output': 'No output produced',
     'model_evaluation': 'Model evaluated condition',
@@ -318,6 +349,39 @@ def _normalize_alert_rule_scope(raw_scope, task_ids=None, position=1):
     return {'type': scope_type, 'task_id': task_id}
 
 
+def _is_finite_number(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _normalize_record_value_condition(raw_condition, position):
+    field = str(raw_condition.get('field') or '').strip()
+    if not field:
+        raise WorkflowAlertValidationError(f'Alert rule {position} needs the name of the record field to compare.')
+    if len(field) > WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH:
+        raise WorkflowAlertValidationError(
+            f'Alert rule {position} record field must be {WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH} characters or fewer.'
+        )
+    comparison = str(raw_condition.get('operator') or '').strip().lower()
+    if comparison not in WORKFLOW_ALERT_RECORD_OPERATORS:
+        raise WorkflowAlertValidationError(
+            f'Alert rule {position} record comparison must be {_or_list(tuple(WORKFLOW_ALERT_RECORD_OPERATORS))}.'
+        )
+    value = raw_condition.get('value')
+    if type(value) is bool:
+        if comparison not in WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS:
+            raise WorkflowAlertValidationError(
+                f'Alert rule {position} can only compare true or false with equal to or not equal to.'
+            )
+    elif not _is_finite_number(value):
+        raise WorkflowAlertValidationError(f'Alert rule {position} needs a number, true or false to compare with.')
+    return {'type': 'record_value', 'field': field, 'operator': comparison, 'value': value}
+
+
 def _normalize_alert_condition(raw_condition, task_ids=None, position=1):
     raw_condition = raw_condition if isinstance(raw_condition, dict) else {}
     condition_type = str(raw_condition.get('type') or '').strip().lower()
@@ -366,6 +430,9 @@ def _normalize_alert_condition(raw_condition, task_ids=None, position=1):
             'case_sensitive': bool(raw_condition.get('case_sensitive')),
         }
 
+    if condition_type == 'record_value':
+        return _normalize_record_value_condition(raw_condition, position)
+
     if condition_type == 'file_sync':
         outcome = str(raw_condition.get('outcome') or '').strip().lower()
         if outcome not in WORKFLOW_ALERT_FILE_SYNC_OUTCOMES:
@@ -400,6 +467,21 @@ def _normalize_alert_condition(raw_condition, task_ids=None, position=1):
     }
 
 
+def _record_value_text(value):
+    """Write a rule's number or boolean the way both editors do."""
+    if type(value) is bool:
+        return 'true' if value else 'false'
+    if not value:
+        return '0'
+    text = format(Decimal(str(value)), 'f')
+    return text.rstrip('0').rstrip('.') if '.' in text else text
+
+
+def _record_comparison_text(condition):
+    comparison = WORKFLOW_ALERT_RECORD_OPERATORS.get(condition.get('operator'), 'compared with')
+    return f"{comparison} {_record_value_text(condition.get('value'))}"
+
+
 def describe_alert_condition(condition):
     """Return a short human readable description of a normalized condition."""
     condition = condition if isinstance(condition, dict) else {}
@@ -420,6 +502,11 @@ def describe_alert_condition(condition):
         }
         mode_label = mode_labels.get(condition.get('mode'), 'contains')
         return f"{label} {mode_label} {', '.join(condition.get('values') or [])}"
+    if condition_type == 'record_value':
+        value = condition.get('value')
+        if not condition.get('field') or not (type(value) is bool or _is_finite_number(value)):
+            return label
+        return f"{label}: {condition['field']} is {_record_comparison_text(condition)}"
     if condition_type == 'file_sync':
         return f"{label} is {condition.get('outcome')}"
     if condition_type == 'model_evaluation':
@@ -452,6 +539,9 @@ def normalize_alert_rule(raw_rule, task_ids=None, index=0, workflow_scope=None):
 
     condition = _normalize_alert_condition(raw_rule.get('condition'), task_ids=task_ids, position=position)
     scope = _normalize_alert_rule_scope(raw_rule.get('scope'), task_ids=task_ids, position=position)
+
+    if condition['type'] == 'record_value' and scope['type'] != 'task':
+        raise WorkflowAlertValidationError(f'Alert rule {position} must look at the task that calculates the records.')
 
     name = str(raw_rule.get('name') or '').strip()
     if not name:
@@ -556,7 +646,7 @@ def _normalize_alert_evaluation(raw_evaluation):
     on_error = str(raw_evaluation.get('on_error') or 'skip').strip().lower() or 'skip'
     if on_error not in WORKFLOW_ALERT_EVALUATION_ERROR_MODES:
         raise WorkflowAlertValidationError(
-            'Choose skip or alert for model-evaluated conditions that cannot be judged.'
+            'Choose skip or alert for conditions that cannot be checked.'
         )
     return {'on_error': on_error}
 
@@ -633,6 +723,35 @@ def resolve_workflow_alert_config(workflow):
     }
 
 
+def enabled_record_value_rules(workflow):
+    """The enabled rules that compare a task's calculated records, when alerts run on rules."""
+    config = resolve_workflow_alert_config(workflow)
+    if config['alert_mode'] != 'rules':
+        return []
+    return [
+        rule for rule in config['alert_rules']
+        if isinstance(rule, dict) and rule.get('enabled', True)
+        and isinstance(rule.get('condition'), dict) and rule['condition'].get('type') == 'record_value'
+    ]
+
+
+def describe_required_record_fields(workflow, task_id):
+    """The columns a task's record value rules compare, as text for its request, or '' for none.
+
+    The calculation names its own columns while the task runs, so the rule's field is stated to it.
+    Whether the records have the field is then read from the retained result, never assumed.
+    """
+    fields = {}
+    for rule in enabled_record_value_rules(workflow):
+        if (rule.get('scope') or {}).get('task_id') == task_id:
+            condition = rule['condition']
+            fields[condition.get('field')] = 'true or false' if type(condition.get('value')) is bool else 'number'
+    if not fields:
+        return ''
+    lines = '\n'.join(f'- {json.dumps(field, ensure_ascii=False)} ({kind})' for field, kind in fields.items())
+    return f'[Required record fields]\n{WORKFLOW_ALERT_REQUIRED_RECORD_FIELDS_NOTE}\n{lines}'
+
+
 def normalize_workflow_alert_settings(workflow_data, existing_workflow=None, task_ids=None, workflow_scope=None):
     """Normalize the alert fields for a workflow save request.
 
@@ -707,8 +826,12 @@ def normalize_agent_alert_signal(raw_signal):
     }
 
 
-def build_workflow_alert_facts(workflow, run_record, execution_result=None):
-    """Collect everything the rule engine needs from a finished run."""
+def build_workflow_alert_facts(workflow, run_record, execution_result=None, records_reader=None):
+    """Collect everything the rule engine needs from a finished run.
+
+    ``records_reader`` is an optional ``read(reference, field) -> values`` callable, injected as
+    ``model_evaluator`` is, that opens the records a record value rule compares.
+    """
     workflow = workflow if isinstance(workflow, dict) else {}
     run_record = run_record if isinstance(run_record, dict) else {}
     execution_result = execution_result if isinstance(execution_result, dict) else {}
@@ -731,6 +854,8 @@ def build_workflow_alert_facts(workflow, run_record, execution_result=None):
             'status': str(task_output.get('status') or '').strip().lower(),
             'output': str(task_output.get('output') or '').strip(),
             'error': str(task_output.get('error') or '').strip(),
+            # References to the records the task's calculation retained, never their values.
+            'record_sets': list(task_output.get('record_sets') or []),
         })
 
     try:
@@ -766,6 +891,7 @@ def build_workflow_alert_facts(workflow, run_record, execution_result=None):
         'final_output': final_output,
         'task_outputs': task_outputs,
         'task_error_count': task_error_count,
+        'records_reader': records_reader,
         'file_sync': file_sync,
         'file_sync_outcome': _resolve_file_sync_outcome(file_sync),
         'agent_signals': [normalize_agent_alert_signal(signal) for signal in raw_signals],
@@ -920,6 +1046,70 @@ def _evaluate_text_match_condition(condition, facts, scope):
     return None
 
 
+def _record_value_not_checked(facts, reason_code, error=None):
+    log_event(
+        '[WORKFLOW_ALERTS] A record value condition was not checked.',
+        extra={
+            'workflow_id': facts.get('workflow_id'), 'run_id': facts.get('run_id'), 'reason_code': reason_code,
+            **({'error_type': type(error).__name__} if error is not None else {}),
+        },
+        level=logging.WARNING,
+    )
+    return WorkflowAlertRuleNotEvaluated(reason_code)
+
+
+def _evaluate_record_value_condition(condition, facts, scope):
+    """Compare one field of every record the task's calculation retained with the rule's value.
+
+    The records are checked whole or not at all. A record without a value in the field does not
+    match, and a complete table with no records matches nothing.
+    """
+    try:
+        references = [
+            ResultRef.from_dict(record_set.get('reference'))
+            for task in _collect_scoped_tasks(facts, scope)
+            for record_set in task.get('record_sets') or []
+        ]
+    except Exception as exc:
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE, exc) from exc
+    if not references:
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORDS_NONE_CODE)
+
+    field = condition.get('field')
+    columns = [
+        (reference, column) for reference in references for column in reference.columns if column.name == field
+    ]
+    if not columns:
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORD_FIELD_MISSING_CODE)
+    if len(columns) > 1:
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORD_FIELD_AMBIGUOUS_CODE)
+    reference, column = columns[0]
+    if reference.completeness.status != 'complete':
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORDS_INCOMPLETE_CODE)
+
+    threshold = condition.get('value')
+    try:
+        values = facts['records_reader'](reference, field)
+    except Exception as exc:
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORDS_UNAVAILABLE_CODE, exc) from exc
+    try:
+        comparable = comparable_record_values(values, column.value_type, threshold)
+    except RecordValueNotComparable as exc:
+        raise _record_value_not_checked(facts, WORKFLOW_ALERT_RECORD_VALUE_NOT_COMPARABLE_CODE) from exc
+
+    compare = getattr(operator, {'gte': 'ge', 'lte': 'le'}.get(condition['operator'], condition['operator']))
+    limit = threshold if type(threshold) is bool else Decimal(str(threshold))
+    matched_count = sum(1 for value in comparable if compare(value, limit))
+    if not matched_count:
+        return None
+    verb = 'has' if matched_count == 1 else 'have'
+    noun = 'record' if len(values) == 1 else 'records'
+    return {
+        'reason': f"{matched_count} of {len(values)} {noun} {verb} {field} {_record_comparison_text(condition)}",
+        'category': 'alert',
+    }
+
+
 def _evaluate_file_sync_condition(condition, facts):
     outcome = str(condition.get('outcome') or '').strip().lower()
     if not outcome or outcome != facts.get('file_sync_outcome'):
@@ -975,6 +1165,8 @@ def _evaluate_deterministic_rule(rule, facts):
         return _evaluate_task_status_condition(condition, facts, scope)
     if condition_type == 'text_match':
         return _evaluate_text_match_condition(condition, facts, scope)
+    if condition_type == 'record_value':
+        return _evaluate_record_value_condition(condition, facts, scope)
     if condition_type == 'file_sync':
         return _evaluate_file_sync_condition(condition, facts)
     if condition_type == 'no_output':
@@ -1125,9 +1317,7 @@ def _build_match(rule, evaluation, source='rule'):
         'order': rule.get('order') or 0,
         'source': source,
     }
-    if evaluation.get('reason_code') in {
-        WORKFLOW_ALERT_EVALUATION_ERROR_CODE, WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE,
-    }:
+    if evaluation.get('reason_code') in WORKFLOW_ALERT_UNEVALUATED_MESSAGES:
         match['reason_code'] = evaluation['reason_code']
     return match
 
@@ -1262,6 +1452,7 @@ def evaluate_workflow_alert_rules(workflow, facts, model_evaluator=None):
     matches = []
     model_rules = []
     unevaluated_rules = []
+    unchecked_record_rules = []
     for rule in enabled_rules:
         condition = rule.get('condition') if isinstance(rule.get('condition'), dict) else {}
         if str(condition.get('type') or '').strip().lower() == 'model_evaluation':
@@ -1271,6 +1462,8 @@ def evaluate_workflow_alert_rules(workflow, facts, model_evaluator=None):
             evaluation = _evaluate_deterministic_rule(rule, facts)
         except WorkflowAlertRuleNotEvaluated as exc:
             unevaluated_rules.append(_unevaluated_rule(rule, exc.reason_code))
+            if str(condition.get('type') or '').strip().lower() == 'record_value':
+                unchecked_record_rules.append((rule, exc.reason_code))
             continue
         except Exception as exc:
             log_event(
@@ -1383,6 +1576,19 @@ def evaluate_workflow_alert_rules(workflow, facts, model_evaluator=None):
             WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE, WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE,
             raise_alert=False,
         )
+
+    # Added after the model judged rules, so a threshold that was not checked never stands in for
+    # a condition a model could still judge (from 1.0.333).
+    if on_error_alerts:
+        for rule, reason_code in unchecked_record_rules:
+            matches.append(_build_match(
+                rule,
+                {
+                    'reason': WORKFLOW_ALERT_UNEVALUATED_MESSAGES[reason_code], 'reason_code': reason_code,
+                    'category': 'failure',
+                },
+                source='record_value_not_checked',
+            ))
 
     return _build_decision(
         bool(matches),

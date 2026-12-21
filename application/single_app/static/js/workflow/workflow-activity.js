@@ -1,5 +1,6 @@
 // workflow-activity.js
 import { appendWorkflowCompleteness } from "./completeness.js";
+import { activityFoundNothing, toolCallOutcomeView } from "../tool-call-outcome.js";
 
 const pageState = {
     snapshot: null,
@@ -241,6 +242,16 @@ function buildStatusBadge(status) {
     return `<span class="badge ${className}">${escapeHtml(label)}</span>`;
 }
 
+/** The view of an activity that is a call the service answered "not found", else null. */
+function nothingFoundView(activity) {
+    return activityFoundNothing(activity) ? toolCallOutcomeView(activity) : null;
+}
+
+/** "Nothing found" with its explanation as the tooltip and for a screen reader. */
+function nothingFoundBadgeContent(view) {
+    return `<i class="bi bi-search me-1" aria-hidden="true"></i>${escapeHtml(view.label)}<span class="visually-hidden">. ${escapeHtml(view.description)}</span>`;
+}
+
 function applyStatusBadge(element, status) {
     if (!element) {
         return;
@@ -401,13 +412,15 @@ function renderTimeline(snapshot) {
         const laneIndex = Number(activity.lane_index || 0);
         const summary = normalizeText(activity.summary);
         const metaHtml = buildActivityMeta(activity);
+        const nothingFound = nothingFoundView(activity);
+        const outcomeAttribute = nothingFound ? ' data-outcome="not_found"' : "";
         return `
             <div class="workflow-activity-row" style="--lane-index:${laneIndex};">
-                <div class="workflow-activity-node" data-status="${escapeHtml(normalizeText(activity.status).toLowerCase())}"></div>
+                <div class="workflow-activity-node" data-status="${escapeHtml(normalizeText(activity.status).toLowerCase())}"${outcomeAttribute}></div>
                 <button
                     type="button"
                     class="workflow-activity-card ${selectedClass}"
-                    data-status="${escapeHtml(normalizeText(activity.status).toLowerCase())}"
+                    data-status="${escapeHtml(normalizeText(activity.status).toLowerCase())}"${outcomeAttribute}
                     data-activity-id="${escapeHtml(activityId)}"
                 >
                     <div class="workflow-activity-card-header">
@@ -415,7 +428,7 @@ function renderTimeline(snapshot) {
                             <h3 class="workflow-activity-card-title">${escapeHtml(normalizeText(activity.title) || "Workflow activity")}</h3>
                             <p class="workflow-activity-card-summary">${escapeHtml(summary || "No summary available.")}</p>
                         </div>
-                        <span class="workflow-activity-badge" data-status="${escapeHtml(normalizeText(activity.status).toLowerCase())}">${escapeHtml(normalizeText(activity.status) || "completed")}</span>
+                        <span class="workflow-activity-badge" data-status="${escapeHtml(normalizeText(activity.status).toLowerCase())}"${outcomeAttribute}${nothingFound ? ` title="${escapeHtml(nothingFound.description)}"` : ""}>${nothingFound ? nothingFoundBadgeContent(nothingFound) : escapeHtml(normalizeText(activity.status) || "completed")}</span>
                     </div>
                     <div class="workflow-activity-card-meta">${metaHtml}</div>
                 </button>
@@ -464,7 +477,10 @@ function renderDetailMeta(activity) {
     }
 
     const parts = [];
-    parts.push(buildStatusBadge(activity.status || "completed"));
+    const nothingFound = nothingFoundView(activity);
+    parts.push(nothingFound
+        ? `<span class="badge text-bg-secondary" title="${escapeHtml(nothingFound.description)}">${nothingFoundBadgeContent(nothingFound)}</span>`
+        : buildStatusBadge(activity.status || "completed"));
     if (normalizeText(activity.lane_label)) {
         parts.push(`<span>${escapeHtml(activity.lane_label)}</span>`);
     }

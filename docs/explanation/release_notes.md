@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.414)**
+### **(v1.0.337)**
 
 #### Bug Fixes
 
@@ -11,6 +11,105 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Files, sources and the prompt added after Send move to the new chat with the text. A file already uploaded into the first chat stays there, and a notice says so.
     *   A first message that could not be sent is no longer lost. It returns to the composer when that is still open and empty, and is otherwise shown above it with **Send again** and **Dismiss**. Sending again first checks that the message was not already saved.
     *   (Ref: `firstSend.ts`, `unsentMessageStore.ts`, `UnsentMessages.tsx`, `chatStore.ts`, `actionRecovery.ts`, `orchestrationController.ts`, `composerAttachmentDrafts.ts`, `test_v2_new_chat_keeps_first_message.py`, `V2_NEW_CHAT_FIRST_MESSAGE_FIX.md`)
+
+### **(v1.0.336)**
+
+#### Bug Fixes
+
+*   **Chat Sends on Plain-HTTP Hosts**
+    *   Sending, retrying or editing a message, resuming a held action, answering a guided question and saving a new agent no longer fail with "crypto.randomUUID is not a function" when SimpleChat is opened over plain HTTP on a host other than localhost. Browsers offer that function only over HTTPS and on localhost.
+    *   The V2 UI and the classic chat each have one helper that falls back to the browser's secure random bytes and returns the same kind of id.
+    *   (Ref: `v2_ui/src/lib/randomUuid.ts`, `static/js/chat/chat-utils.js`, `chatStore.ts`, `endpoints.ts`, `chat-streaming.js`, `test_random_uuid_plain_http_fallback.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Browser Tests Run on Every Pull Request**
+    *   A new UI test suite workflow builds the V2 UI once and runs every `ui_tests` file in eight shards, one file per process, on pull requests into Development (when the application or the tests' shared code changes), Staging and main. Its `ui tests` check is the one to require.
+    *   The UI test files that had fallen behind the application are repaired: 152 of 499 failed before. Shared causes are fixed once in the stubs and fixtures, and the rest follow the pages as they are now.
+    *   The UI tests that still fail are listed with their reasons in `ui_tests/known_failures.txt`: all but one catch an application bug that is still to be fixed. The list may only shrink, as the functional list does.
+    *   (Ref: `.github/workflows/ui-test-suite.yml`, `scripts/run_tests.py`, `ui_tests/known_failures.txt`, `ui_tests/conftest.py`, `v2_pending_action_stubs.py`, `harness_build.py`, `docs/contributing/testing.md`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+### **(v1.0.335)**
+
+#### User Interface Enhancements
+
+*   **Latest Features Brought Up to Date Through 1.0.334**
+    *   The 1.0 list has three new cards for people: See a Workflow Run, Step by Step; Emails and Invites Ask for the Details Only You Can Give; and Dictate Live and Listen Along. The new cards are shown by default, and saved visibility choices are kept.
+    *   Admins have two new cards: per-person token limits with API Management, and the voice settings. Enterprise Connections for Microsoft 365 now has a screenshot.
+    *   Cards already on the list describe what they do today, including Ask AI building decisions and loops in the task builder and the app roles that narrow Orchestrate and Microsoft 365. The context card now covers the context ring only, because voice has its own card.
+    *   Cards also name what came in 1.0.313 to 1.0.334: changing a workflow from the chat that created it, run-now results shown as they are or worked on, files made from a run, every file a request asks for, Nothing found on tool calls, alerts on a calculated number and choosing group members for an invite.
+    *   The Latest Release pages on the documentation site match the app.
+    *   (Ref: `support_menu_config.py`, `static/images/features/`, `docs/latest-release/`, `latest_release_features.yml`, `media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
+
+### **(v1.0.334)**
+
+#### Bug Fixes
+
+*   **Context Ring Shows Again on Orchestrated Replies**
+    *   The context ring and the Context tab did not appear in conversations whose replies came from plans when Auto model routing chose the answer step's model. The size of the request that wrote the answer was kept on a model connection that was discarded when the step ended.
+    *   A reply delivered by a later attempt (a held answer, a retry, a run continued after a restart) also had no size, because that attempt did not write the answer again.
+    *   The size is now saved on the answer step's record, carried to an attempt that reuses the step, and read from the record when the reply is saved.
+    *   A reply that writes no answer, such as a clarifying question or a failed turn, still has no size; the ring then shows the last reply that has one. Replies saved before this version are not changed.
+    *   (Ref: `functions_orchestration_usage.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_recovery.py`, `test_orchestration_answer_context_fill_record.py`, `PLAN_REPLY_CONTEXT_FILL_RECORD_FIX.md`)
+### **(v1.0.333)**
+
+#### New Features
+
+*   **Workflow Alerts on a Calculated Number**
+    *   A workflow alert rule can compare one field of the records a task calculates from its spreadsheets with a number, or with true or false: **A record value passes a threshold**. The server reads the calculated records and compares them exactly. No model is asked, and the task's written reply is never what decides.
+    *   A shelter check asking for an alert over 90% full had to ask a model to judge the report's text. It can now compare `occupancy_percentage` with 90 on the task that calculates it. Chat proposals and the workflow assistant can write these rules, and the approval card shows each one in words.
+    *   A rule whose task calculated no complete records with that field is listed on the run's activity page as not checked, with the reason, never as "not matched". **If a condition cannot be checked** (before: "If a model evaluated condition cannot be judged") decides whether that alerts. Saved workflows and their rules are unchanged.
+    *   (Ref: `functions_workflow_alerts.py`, `functions_workflow_alert_records.py`, `functions_workflow_alert_safety.py`, `functions_workflow_chat_execution.py`, `functions_workflow_runner.py`, `functions_workflow_alert_authoring.py`, `functions_workflow_assist_operations.py`, `WorkflowAlertEditor.tsx`, `workspace_workflows.js`, `test_workflow_alert_record_value.py`, `WORKFLOW_ALERT_RULES.md`)
+
+### **(v1.0.332)**
+
+#### Bug Fixes
+
+*   **Every File a Chat Request Asks For Is Made**
+    *   One short model read of each chat turn records the files the request asks for, in order and by format, and any whole-dataset background run. The file guidance, the agent's file tool, the files written after the reply and the saved outcome all read that record instead of keyword patterns on the request.
+    *   "Make a PDF and an exception CSV" makes both files; "Export the planning table" makes a CSV. The saved outcome has one entry per file, and the reply says which file was not made.
+    *   A read that fails owes no file and starts no run. The `request_intent_check_mode` setting is retired.
+    *   An empty table result is no longer read as one row of its own fields.
+    *   (Ref: `functions_request_intent.py`, `route_backend_chats.py`, `functions_generated_file_exports.py`, `functions_tabular_orchestration.py`, `agent_delegation_runtime.py`, `test_owed_files_run26_saved_requests.py`, `test_request_intent_side_effect_gate.py`, `CHAT_OWED_FILES_FROM_TYPED_REQUEST_FIX.md`)
+
+### **(v1.0.331)**
+
+#### Bug Fixes
+
+*   **More Saved Workflows Answer in Chat, in Their Own Words**
+    *   A chat plan that waits for a saved workflow now states whether its answer shows the result or works on it. A shown result is the workflow's final text, unchanged. Before, a model wrote it again and could drop details such as observation times. A request to translate, shorten or otherwise change the result is still written by the answer step.
+    *   A result that is posted to the chat later now holds the workflow's final text, instead of saying only that it finished with a saved analysis.
+    *   "Run it now and give me a file" can wait for the workflow and make the file from its result. The file stays available only while the result does, and only in your own private chat. When the wait ends without the result, no file is made and the answer says so.
+    *   A workflow proposed in chat is saved with a Microsoft 365 Run as user only when one of its tasks uses Microsoft 365. An unused one kept chat from ever waiting for the workflow.
+    *   (Ref: `functions_orchestration_workflow_run_wait.py`, `functions_orchestration_composition.py`, `functions_orchestration_workflow_results.py`, `functions_workflow_chat_delivery_worker.py`, `functions_orchestration_bootstrap.py`, `functions_orchestration_workflows.py`, `test_orchestration_workflow_run_as_written.py`, `test_orchestration_workflow_run_wait_render_file.py`, `test_orchestration_workflow_proposal_run_as.py`, `RUN_NOW_WAIT_GAPS_FIX.md`)
+
+### **(v1.0.330)**
+
+#### User Interface Enhancements
+
+*   **A Tool Call That Found Nothing Says So**
+    *   A read that a service answered "not found" was listed as **Tool call succeeded**, the same as a call that returned data. It now has its own state, **Nothing found**, with a line that says the call worked and what the service answered.
+    *   The state is shown in a reply's sources, in the workflow activity timeline, in the classic chat's tool window, in live progress and in exported conversations. The classic tool window now shows an outcome for every newly recorded call.
+    *   Exports print an outcome in place of "Success: Yes" or "Success: No". JSON exports keep `success` and add `outcome`.
+    *   Calls saved before this version are shown as they were.
+    *   (Ref: `functions_call_outcomes.py`, `plugin_invocation_logger.py`, `toolCallOutcome.ts`, `tool-call-outcome.js`, `route_backend_conversation_export.py`, `test_tool_call_outcome_state.py`, `TOOL_CALL_NOTHING_FOUND_STATE.md`)
+
+### **(v1.0.329)**
+
+#### Bug Fixes
+
+*   **An Error an Action Returns Is a Failed Call in Chat, Workflows and Every Orchestration Step**
+    *   When an action returned an error without reporting the call as failed, the orchestration action step counted the call as failed, but a chat agent, a saved workflow and an agent step counted it as answered. Blob Storage, Log Analytics and Microsoft 365 errors are examples. A workflow task could succeed while its tool call had failed. Only OpenAPI and MCP reported their failures.
+    *   Every action now types the error it returns as a failed call (`outcome: failed`), keeping its own fields. The invocation logger sets each tool call's record from one rule that every route reads. The action step no longer reads a service's own data as an error.
+    *   A failed call that a later call made good is not counted, by one shared rule. Either the same call answered, or a call refused for its arguments was corrected. A workflow whose agent fixed a refused query still succeeds.
+    *   (Ref: `functions_call_outcomes.py`, `plugin_invocation_logger.py`, `functions_orchestration_actions.py`, `functions_orchestration_adapters.py`, `functions_workflow_validation.py`, `functions_m365_operations.py`, `functions_argument_refusal.py`, the action plugins, `test_plugin_error_result_one_rule.py`, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
+
+### **(v1.0.328)**
+
+#### Bug Fixes
+
+*   **"Run It Now" Answers Even When Its Web Search Fails**
+    *   A chat plan that starts a saved workflow and also searches the web now answers when the search was all its answer read and the search stayed unavailable. Before, the workflow started and the turn ended with no answer.
+    *   The answer says what became of the workflow and that the search wasn't available. The workflow isn't started again. A search the provider refuses to run is handled the same way in these plans.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_recovery.py`, `RUN_NOW_ANSWER_WITHOUT_SEARCH_FIX.md`, `test_orchestration_run_now_answer_without_search.py`)
 
 ### **(v1.0.327)**
 

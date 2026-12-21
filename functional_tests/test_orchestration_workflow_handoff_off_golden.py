@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.262
+Version: 1.0.333
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -279,6 +279,10 @@ was diffed line by line against the fixture, and every difference is one of thes
   an accepted workflow";
 - capability schema: the workflow_propose relation kind enum adds "revises";
 - proposal status route: each proposal carries "kind" ("create"), so its body digest changed.
+
+Recaptured in 1.0.333 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner or route
 change, regenerate it from the upstream commit itself (without this feature):

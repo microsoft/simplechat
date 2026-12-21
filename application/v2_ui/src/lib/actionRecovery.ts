@@ -5,6 +5,7 @@ import { apiUrl, API_BASE } from './apiClient';
 import { v2ApiFetch } from './v2SourcePolicy';
 import type { ChatStreamRequest } from './types';
 import { useBootstrapStore } from '../stores/bootstrapStore';
+import { randomUuid } from './randomUuid';
 
 export interface UnavailableAction {
     key: string;
@@ -247,7 +248,7 @@ export async function prepareActionRequest(
     const conversationId = original.conversation_id;
     const onScreen = () => !signal?.aborted && !send.left && !actionSendIsStale(send);
     const body = { ...original };
-    body.action_recovery_nonce ??= crypto.randomUUID();
+    body.action_recovery_nonce ??= randomUuid();
     try {
         await actionRecoveryHeaders(signal, send);
     } catch (error) {

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.262
+Version: 1.0.333
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -186,6 +186,10 @@ was diffed line by line against the fixture, and every difference is one of thes
   "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change
   an accepted workflow";
 - capability schema: the workflow_propose relation kind enum adds "revises".
+
+Recaptured in 1.0.333 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):

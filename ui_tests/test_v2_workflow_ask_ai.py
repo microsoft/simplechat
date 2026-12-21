@@ -5,6 +5,7 @@ Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.213
 Refs: microsoft/simplechat#1548
+Updated for the current composer, which offers # documents only when documents_available is set: 1.0.336
 
 Covers the "Done when" instruction end to end (highlights, Previously, Undo this change, a single
 field Revert and Confirm and save, with the Run as case), the three `#` placement outcomes and a
@@ -145,6 +146,8 @@ class AskAiFixture(authoring.WorkflowAuthoringFixture):
         payload = super()._bootstrap()
         # The bootstrap sends this per user: on only where the setting, personal workflows and the role allow it.
         payload["features"]["enable_workflow_ai_assistant"] = self.ask_ai_enabled
+        # The # menu offers documents only once the deployment can read them (from 1.0.53).
+        payload["features"]["documents_available"] = True
         return payload
 
     def _options(self, group):
@@ -524,14 +527,17 @@ def test_hash_document_placements_and_context(ask_ui, placement):
     context = found.locator("[data-workflow-assist-context]")
     if placement == "shared":
         assert change_keys(found) == [BRIEF_KEY, "task:task-a:reference_ids"]
-        expect(author(changed(editor, "task:task-a:reference_ids"))).to_have_text("AI assist")
+        # A task's fields are in the task builder, which opens on that task.
+        expect(author(changed(task_item(editor, "task-a"), "task:task-a:reference_ids"))).to_have_text("AI assist")
+        steps.close_builder(ui.page)
         shared = editor.get_by_role("region", name="Workflow shared references", exact=True)
         expect(shared.locator(f"[data-workflow-change-key='{BRIEF_KEY}'] [data-workflow-change-author='ai']")).to_have_text(
             "Added · AI assist")
         expect(context).to_have_count(0)
     elif placement == "document":
         assert change_keys(found) == ["task:task-b:document_action"]
-        expect(author(changed(editor, "task:task-b:document_action"))).to_have_text("AI assist")
+        expect(author(changed(task_item(editor, "task-b"), "task:task-b:document_action"))).to_have_text("AI assist")
+        steps.close_builder(ui.page)
         expect(context).to_have_count(0)
     else:
         expect(found).to_have_attribute("data-outcome", "question" if placement == "question" else "explained")

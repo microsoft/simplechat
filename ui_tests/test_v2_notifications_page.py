@@ -4,6 +4,7 @@ Browser regressions for the V2 Notifications page: filters, search, numbered pag
 entry points that lead to it.
 Version: 0.261.448
 Implemented in: 0.261.448
+Updated for the current page timing: Mark all read's rows are awaited after the read-back, and a page loaded afresh is booted once its bundle has run: 1.0.336
 
 Classic's `/notifications` page filters and searches only the page it has fetched, so its totals
 and page links describe the wrong list. The V2 page sends the read filter and the search to the
@@ -443,6 +444,8 @@ class Harness(NotificationsApi):
     def boot(self, *, settings=None, settings_loading=False, rail_collapsed=False):
         """Style the loaded harness page, seed the stores and mount the frame. A page loaded afresh,
         as a full navigation to `/v2/...` leaves it, is booted again the same way."""
+        # A page loaded afresh is seen at its new address before its bundle has run.
+        self.page.wait_for_function("() => Boolean(window.NotificationsPageHarness)")
         for stylesheet in self.stylesheets:
             self.page.add_style_tag(path=str(stylesheet))
         self.page.evaluate(SEED, {
@@ -1019,7 +1022,9 @@ def test_mark_all_read_and_refresh(harness):
     harness.wait_for(lambda: harness.mark_all_calls == 1 and not harness.unread(), "Mark all read did not reach the server.")
     expect(harness.bell).to_have_attribute("data-unread-count", "0")
     harness.settled()
-    assert set(unread_flags(harness)) == {"false"}
+    # The rows are drawn read once the page has read the list back after the change, which can
+    # land after the bell's count does.
+    harness.wait_for(lambda: set(unread_flags(harness)) == {"false"}, "Mark all read left rows drawn unread.")
     expect(harness.mark_all).to_be_disabled()
 
     # Refresh reads the same view again, and shows what changed elsewhere.

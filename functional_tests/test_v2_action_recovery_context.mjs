@@ -1,7 +1,7 @@
 // test_v2_action_recovery_context.mjs
 // Version: 0.261.356
 // Implemented in: 0.261.356
-// A send that outlives its chat covered in: 1.0.414
+// A send that outlives its chat covered in: 1.0.337
 // Exercises the real recovery owner without React scheduling or external I/O.
 
 import assert from 'node:assert/strict';

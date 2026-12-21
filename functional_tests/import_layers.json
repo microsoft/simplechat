@@ -629,6 +629,7 @@
     "functions_workflow_action_choice": "services",
     "functions_workflow_activity": "services",
     "functions_workflow_alert_authoring": "services",
+    "functions_workflow_alert_records": "base",
     "functions_workflow_alert_safety": "base",
     "functions_workflow_alert_signals": "services",
     "functions_workflow_alerts": "services",

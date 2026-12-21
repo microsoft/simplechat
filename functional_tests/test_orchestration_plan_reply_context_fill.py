@@ -2,8 +2,9 @@
 # test_orchestration_plan_reply_context_fill.py
 """
 Functional test for the context ring on conversations whose replies came from plans.
-Version: 0.261.536
+Version: 1.0.334
 Implemented in: 0.261.536
+Updated in: 1.0.334 (the size is read from the answer step's record)
 
 This test ensures that an orchestration plan's reply records the size of the request that wrote
 its answer (`metadata.context_fill`), so the V2 context ring and Context tab appear for a
@@ -51,11 +52,12 @@ def test_compose_requests_record_and_finalize_saves_the_fill():
     assert composition.count("stage=ANSWER_COMPOSE_STAGE") == 2
 
     execution = (APP / "functions_orchestration_execution.py").read_text(encoding="utf-8")
-    recorded = execution.index("if stage == ANSWER_COMPOSE_STAGE:")
+    # From 1.0.334 the compose request is noted in the run's observations and the reply reads
+    # the answer step's record (test_orchestration_answer_context_fill_record.py).
+    recorded = execution.index("answer_request=stage == ANSWER_COMPOSE_STAGE,")
     observed = execution.index("observations, model.deployment, usage, limit=_request_limit(invoke_prompt),")
     assert recorded > observed
-    assert "invoke_prompt.answer_context_fill = answer_context_fill(" in execution
-    saved = execution.index('metadata["context_fill"] = dict(context_fill)')
+    saved = execution.index('metadata["context_fill"] = context_fill')
     assert saved > execution.index('metadata["usage_by_model"] = public_usage_by_model(usage_rows)')
     assert saved < execution.index('"metadata": metadata, **model_metadata, **reasoning,')
 

@@ -1,8 +1,8 @@
 # test_v2_new_chat_keeps_first_message.py
 """
 Browser regressions for leaving a new chat while its first message is still being sent.
-Version: 1.0.414
-Implemented in: 1.0.414
+Version: 1.0.337
+Implemented in: 1.0.337
 
 Clicking New chat, or opening another chat, used to stop an agent's first message before it
 reached the server, and lost any first message whose conversation could not be created. Files

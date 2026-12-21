@@ -354,11 +354,14 @@ def reads_run_step(steps, step, run_step_id, available):
 
 
 def waited_run_consumers_valid(steps, final_response, run_step_id):
-    """Whether a waited run's result reaches only the answer, and the answer really needs it.
+    """Whether a waited run's result reaches only the answer and its files, and the answer needs it.
 
     The same masking rule as ``workflow_results``: a step that names the run step, or names a step
-    that does, is tainted, and only ``compose`` may name a tainted step, so no export, analysis,
-    agent or action can copy the run's result out of the answer. The answer must also really need
+    that does, is tainted, and only ``compose`` may name a tainted step, so no analysis, agent or
+    action can copy the run's result out of the answer. The one other reader is a ``render_file``
+    step whose content is an answer step's text (run 26, WF-02): its file is authorized against the
+    same result on every read (``authorize_waited_run_file``), so it is masked as the answer is. It
+    never reads the run step itself, and no step names it. The answer must also really need
     the result: the final response selects an enabled ``compose`` step that binds the run's ``run``
     output through a required input, or that reaches such a step through required inputs of
     enabled ``compose`` steps only. A reader whose text never reaches the answer, or reaches it
@@ -375,17 +378,23 @@ def waited_run_consumers_valid(steps, final_response, run_step_id):
     named, bound = {}, {}
     for step in steps:
         named[id(step)], bound[id(step)] = _named_and_bound(step)
-    tainted = {run_step_id}
+    tainted, files = {run_step_id}, set()
     changed = True
     while changed:
         changed = False
         for step in steps:
             step_id = step.get('step_id')
-            if step_id not in tainted and named[id(step)] & tainted:
-                if step.get('capability_id') != 'compose' or not isinstance(step_id, str):
-                    return False
-                tainted.add(step_id)
-                changed = True
+            if step_id in tainted or step_id in files or not named[id(step)] & tainted:
+                continue
+            if not isinstance(step_id, str) or step.get('capability_id') not in ('compose', 'render_file'):
+                return False
+            (tainted if step['capability_id'] == 'compose' else files).add(step_id)
+            changed = True
+    for step in steps:
+        if named[id(step)] & files:
+            return False
+        if step.get('step_id') in files and any(producer == run_step_id for producer, *_ in bound[id(step)]):
+            return False
     readers = set()
     changed = True
     while changed:
@@ -404,6 +413,113 @@ def waited_run_consumers_valid(steps, final_response, run_step_id):
                 readers.add(step_id)
                 changed = True
     return final_step_id in readers
+
+
+def waited_run_file_sources(plan, step):
+    """The waited run steps whose result a ``render_file`` step's file holds, by the plan's own bindings."""
+    waits = plan.get('workflow_run_waits') if isinstance(plan, dict) else None
+    if not isinstance(waits, dict) or not waits or not isinstance(step, dict):
+        return []
+    if step.get('capability_id') != 'render_file':
+        return []
+    steps = [item for item in plan.get('steps') or () if isinstance(item, dict)]
+    known = {item.get('step_id') for item in steps}
+    return [step_id for step_id in waits if reads_run_step(steps, step, step_id, known)]
+
+
+# Arguments with which a plan asks its answer step for something besides the text it is given.
+_ANSWER_ADDING_ARGUMENTS = ('visuals', 'workflows', 'tabular_requirement', 'annotation_provenance_input')
+_ANSWER_TEXT_KINDS = frozenset({'text-v1', 'markdown-v1'})
+
+
+def _run_input_beside_earlier_results(step):
+    """The one required input bound to a step's ``run`` output, when every other is an earlier turn's result."""
+    found = None
+    for name, value in step['inputs'].items():
+        binding = value.get('binding') if isinstance(value, dict) else None
+        if not isinstance(binding, dict):
+            return None
+        if isinstance(binding.get('existing_result'), str) and binding.get('step_id') is None:
+            continue
+        if (
+            found is not None or not isinstance(binding.get('step_id'), str)
+            or binding.get('output_name') != 'run' or value.get('optional') is True
+        ):
+            return None
+        found = name
+    return found
+
+
+def run_only_answer_input(step, final_step_id):
+    """The input holding the run an answer step is given and no other work of its plan, or None.
+
+    The plan adds nothing beside a run's result when that result is the only thing of the plan its
+    answer step is given, the step writes one plain text or Markdown output, and it asks for no
+    visual, saved workflow, calculation or annotation. An earlier turn's result is not the plan's
+    work and may be bound too: each run-now turn of run 26 also bound the message that proposed the
+    workflow. Whether such an answer shows the result or works on it can't be
+    told from its shape, so the planner states it (``saved_run_result``; from 1.0.331). Only typed
+    plan facts are read, never the step's instruction. The caller checks that the input is a
+    waited run.
+    """
+    if (
+        not isinstance(step, dict) or step.get('capability_id') != 'compose' or not _enabled(step)
+        or not isinstance(final_step_id, str) or step.get('step_id') != final_step_id
+    ):
+        return None
+    inputs, outputs = step.get('inputs'), step.get('outputs')
+    if not isinstance(inputs, dict) or not isinstance(outputs, list) or len(outputs) != 1:
+        return None
+    output = outputs[0] if isinstance(outputs[0], dict) else {}
+    if output.get('kind') not in _ANSWER_TEXT_KINDS or output.get('profile'):
+        return None
+    arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+    if any(arguments.get(name) for name in _ANSWER_ADDING_ARGUMENTS):
+        return None
+    return _run_input_beside_earlier_results(step)
+
+
+def as_written_run_input(step, final_step_id):
+    """The input whose run's text the plan states is the whole answer as it is, or None.
+
+    Such an answer is the run's own final text, delivered as the workflow wrote it: written again
+    by a model, it lost details the workflow had stated (run 26, WF-04). A step that states
+    nothing, as every plan saved before 1.0.331, is written by the answer step.
+    """
+    name = run_only_answer_input(step, final_step_id)
+    arguments = step.get('arguments') if name is not None else None
+    return name if isinstance(arguments, dict) and arguments.get('saved_run_result') == 'as_is' else None
+
+
+def run_result_choice_problem(steps, final_response, waits):
+    """Which compose step's ``saved_run_result`` choice a new plan has to correct: ``(step, rule)`` or None.
+
+    An answer step given a waited run and no other work of the plan states the choice (``run_result_choice_missing``); its
+    values are the closed set the argument's schema checks. ``as_is`` on any other step would be a
+    promise the plan can't keep, so it is refused (``run_result_as_is_not_applicable``).
+    ``work_on`` there says what the step does anyway and is accepted.
+    """
+    final_step_id = final_response.get('step_id') if isinstance(final_response, dict) else None
+    for step in steps or ():
+        if not isinstance(step, dict) or step.get('capability_id') != 'compose' or not _enabled(step):
+            continue
+        choice = (step.get('arguments') or {}).get('saved_run_result')
+        applies = run_only_answer_input(step, final_step_id) is not None and any(
+            producer in (waits or {}) for producer, _output, _optional in _named_and_bound(step)[1]
+        )
+        if applies and choice is None:
+            return step, 'run_result_choice_missing'
+        if not applies and choice == 'as_is':
+            return step, 'run_result_as_is_not_applicable'
+    return None
+
+
+def with_standing_plan(workflow_planning):
+    """The planning context for a saved plan checked again, with no planner to ask for a choice."""
+    marker = workflow_planning.get('workflow_run_wait') if isinstance(workflow_planning, dict) else None
+    if not isinstance(marker, dict):
+        return workflow_planning
+    return {**workflow_planning, 'workflow_run_wait': {**marker, 'standing_plan': True}}
 
 
 def _single_run_step(steps):
@@ -585,6 +701,7 @@ __all__ = [
     'WAIT_MIN_SECONDS',
     'WAIT_RESERVE_SECONDS',
     'WORKFLOW_RUN_WAIT_SETTING',
+    'as_written_run_input',
     'compute_workflow_run_waits',
     'headless_capability_ids',
     'headless_request_context',
@@ -593,12 +710,16 @@ __all__ = [
     'quick_run_eligibility',
     'quick_run_reason_text',
     'reads_run_step',
+    'run_only_answer_input',
+    'run_result_choice_problem',
     'stored_workflow_run_waits',
     'wait_configured',
     'waitable_projection',
+    'waited_run_file_sources',
     'waited_run_consumers_valid',
     'waited_run_dependents',
     'with_headless_capability_ids',
+    'with_standing_plan',
     'workflow_run_hold_until',
     'workflow_run_wait_deadline',
     'workflow_run_wait_possible',

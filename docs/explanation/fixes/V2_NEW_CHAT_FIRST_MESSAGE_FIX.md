@@ -1,6 +1,6 @@
 # V2 New Chat First Message Fix
 
-Fixed/Implemented in version: **1.0.414**
+Fixed/Implemented in version: **1.0.337**
 
 The application version is recorded in `application/single_app/config.py`.
 

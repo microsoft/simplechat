@@ -595,16 +595,29 @@ conclusions are complete or correct.
 | Tool-call disclosure in Sources | Recorded operation label, arguments, result when available, execution outcome, and error when recorded. A failure without a result still shows its arguments and error. | Distinguish an executed operation's result from a failed request or the assistant's description of what it intended to do. |
 | Show reasoning | The reply's recorded reasoning activities, including failed tool activity when execution recorded a failure. | Understand the progression of work without treating reasoning text as proof of a tool result. |
 
-The tool disclosure says **Tool call failed**, **Tool call succeeded**, or
-**Outcome not recorded** according to the recorded execution outcome.
-OpenAPI HTTP/request/parse error returns are now recorded as failed invocations,
-even when the connector returns an error object instead of raising an exception.
-A successful response can contain business fields named `error`, `status_code`,
+The tool disclosure says **Tool call succeeded**, **Nothing found**, **Tool call
+failed**, or **Outcome not recorded** according to the recorded execution outcome.
+**Nothing found** means the call worked and the service answered that what was asked
+for was not found: a search that matched nothing, or a file or record that isn't there.
+A wrong address can get the same answer from a service, so check the arguments when
+you expected a result.
+
+{% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Nothing found with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
+
+An error any action returns is recorded as a failed invocation, even when the
+action returns an error object instead of raising an exception. A read that the
+service answered with "not found" is not a failure and keeps its result. A
+successful response can contain business fields named `error`, `status_code`,
 or `success`; those field names alone do not classify the execution.
 
 Opening Sources does not rerun a tool. Missing citations are not reconstructed
 from model prose, and blocked/safety replies do not expose suppressed evidence.
-Previously recorded incorrect success values are not rewritten by this fix.
+Previously recorded incorrect success values are not rewritten by this fix, and a
+"not found" call saved before 1.0.330 still says **Tool call succeeded**.
+
+An exported conversation gives the same outcome for each tool call: the words in
+Markdown and PDF, and an `outcome` value of `returned`, `not_found` or `failed` in
+JSON. In the classic interface, select a tool under a reply to see its outcome.
 See [Message details and sources]({{ '/features/message-details/' | relative_url }}).
 
 ## Microsoft 365 citations and Open online

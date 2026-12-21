@@ -12,6 +12,7 @@ Workspace chat deep-link launch and creation: 0.261.473
 Whole-workspace launch and reasoning roundtrip: 0.261.474
 Links are created in the workspaces' Links sections, not from the chat: 0.261.523
 Shared-editor upload lifecycle stabilization: 0.261.484
+Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.336
 
 The real Composer, DocumentExplorer, stores, router, and request builders run in the
 existing Playwright harness. The shared connection fixture supports a configured Azure
@@ -120,6 +121,8 @@ class ContextApi:
         self.expected_resource_errors = set()
         self.chat_link_creations = []
         self.chat_stream_bodies = []
+        # Tag names per workspace kind; a test may give two workspaces the same tag name.
+        self.tags = dict(TAGS)
 
     def handle(self, route: Route):
         request = route.request
@@ -293,7 +296,7 @@ class ContextApi:
                     name_match = bool(query and query in scope["name"].casefold())
                     matching = [
                         document for document in documents if not query or name_match
-                        or query in f"{document.get('title', '')} {document.get('file_name', '')} {TAGS[kind]}".casefold()
+                        or query in f"{document.get('title', '')} {document.get('file_name', '')} {self.tags[kind]}".casefold()
                     ]
                     summary = {**scope, "key": f"{kind}:{scope['id'] or ''}",
                                "document_count": len(matching),
@@ -303,7 +306,7 @@ class ContextApi:
                         if not workspace or workspace == summary["key"]:
                             result_documents.extend({"scope": summary, "document": document} for document in matching)
                 browsed = next((scope for scope in all_scopes if scope["key"] == workspace), None)
-                tags = [TAGS[browsed["kind"]]] if browsed else []
+                tags = [self.tags[browsed["kind"]]] if browsed else []
                 route.fulfill(json={
                     "workspaces": all_scopes, "eligible_workspace_count": len(scopes),
                     "matching_workspace_count": len(all_scopes), "workspace_next": None,
@@ -420,6 +423,8 @@ def mount_workflow(page: Page, entry="/chat", *, strict_mode=False, orchestratio
                         enable_user_workspace: true,
                         enable_group_workspaces: true,
                         enable_public_workspaces: true,
+                        // Documents is offered only when the deployment reports it ready.
+                        documents_available: true,
                         enable_chat_orchestration: spec.orchestration,
                     },
                     orchestration: {
@@ -1392,6 +1397,8 @@ def test_shared_editor_new_chat_upload_batches_share_the_returned_conversation(c
             route.fulfill(json={"conversation_id": created, "file_message_id": "created_file_2"})
 
     page.route("**/upload", upload)
+    # Adopting the conversation the upload created reads its (empty) history.
+    page.route("**/api/get_messages?*", lambda route: route.fulfill(json={"messages": []}))
     file_input = page.locator('[data-composer-editor="composer-input"] input[type="file"]')
     with page.expect_request(lambda request: urlsplit(request.url).path == "/upload"):
         file_input.set_input_files({"name": "first.txt", "mimeType": "text/plain", "buffer": b"first"})

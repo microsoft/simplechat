@@ -5,6 +5,8 @@ Version: 0.261.188
 Implemented in: 0.261.137
 Group retired MCP remote reconfiguration requirement: 0.261.178
 On a phone the actions and the Call agent tools share one scrolling column: 0.261.188
+Updated for the current MCP Server template picker: 1.0.336 (one Server template select;
+group scope drops its Ready-to-use servers and keeps the vendor compatibility profiles).
 
 Exercises the real action collection, editor and connection-test path against closed
 synthetic HTTP. The fixture only serves the immutable `/api/groups/<id>/actions`
@@ -389,11 +391,15 @@ def test_group_mcp_editor_hides_personal_preconfigurations_but_keeps_presets(gro
     editor_section(page, "Configuration")
     expect(page.locator('[data-testid="mcp-configuration"]')).to_be_visible()
     expect(page.get_by_text(re.compile(
-        "Saved MCP preconfigurations aren.t available for group actions yet"))).to_be_visible()
-    # The personal preconfiguration picker is absent entirely in group scope.
-    expect(page.locator("#mcp-preconfiguration")).to_have_count(0)
+        "Ready-to-use server templates aren.t available for group actions yet"))).to_be_visible()
+    # One Server template picker: in group scope it has no personal ready-to-use servers.
+    template = page.locator("#mcp-server-template")
+    expect(template).to_be_visible()
+    expect(template.locator('optgroup[label="Ready-to-use servers"]')).to_have_count(0)
+    expect(template.locator('option[value^="pre:"]')).to_have_count(0)
     # Compatibility presets stay: their route is scope-neutral, so they load in group scope.
-    expect(page.locator("#mcp-preset")).to_be_visible()
+    expect(template.locator('optgroup[label="Vendor compatibility profiles"]')).to_have_count(1)
+    expect(template.get_by_role("option", name="Custom server", exact=True)).to_be_attached()
     assert not [entry for entry in ui.requests if entry.path == "/api/plugins/mcp/preconfigurations"], (
         "A group MCP editor must not read personal MCP preconfigurations."
     )

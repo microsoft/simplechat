@@ -4,6 +4,7 @@ Real-component regressions for anchored composer picker overlays.
 Version: 0.261.395
 Implemented in: 0.261.327
 Searchable picker focus updated in: 0.261.395
+Updated for the current composer (Documents gated on documents_available; new chats follow the last mode; searchable model picker tab-out): 1.0.336
 
 Production Composer, Dropdown, stores and theme CSS; only HTTP is synthetic.
 Local Chromium by default, Azure Playwright through the shared connection fixture.
@@ -70,7 +71,7 @@ def populate(page):
             content: 'Write a short synthetic summary without variables.',
         }));
         H.stores.bootstrap.useBootstrapStore.setState(state => ({data: {
-            ...state.data, features: {...state.data.features, enable_chat_orchestration: true,
+            ...state.data, features: {...state.data.features, documents_available: true, enable_chat_orchestration: true,
                 enable_web_search: true, enable_deep_source_review: true, enable_image_generation: true},
             catalogs: {models, initial_model_selection: models[0], agents: grouped('Agent'), prompts: grouped('Prompt')},
             orchestration: {enabled: true, capabilities: [], default_approval_mode: 'manual',
@@ -226,7 +227,14 @@ def test_model_reasoning_keyboard_switching_and_disclosure_lifetime(open_page):
     expect(page.locator(".composer-picker-panel")).to_have_count(0)
     expect(page.get_by_role("textbox", name="Message", exact=True)).to_be_focused()
     model.click()
+    # The model picker is searchable, so it opens with focus in its search field: Tab moves on
+    # to its options and keeps it open; Shift+Tab back to the search field, then out past it
+    # (the panel's first stop), closes it.
+    expect(page.get_by_role("searchbox", name="Search models by name or vendor")).to_be_focused()
     page.keyboard.press("Tab")
+    expect(page.locator(".composer-picker-panel")).to_have_count(1)
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Shift+Tab")
     expect(page.locator(".composer-picker-panel")).to_have_count(0)
     model.click()
     page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.setState({activeConversationId: 'conv-01'})")
@@ -259,9 +267,11 @@ def test_scroll_resize_and_modal_layers(open_page):
     page.keyboard.press("Escape")
     page.set_viewport_size({"width": 393, "height": 852})
     page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.setState({activeConversationId: 'conv-01'})")
-    # A different conversation restores its own mode, defaulting to Orchestrate.
+    # A different conversation with no choice of its own follows the last choice made (Orchestrate
+    # was switched off above), so its controls are inline rather than behind Manual controls.
     open_tools(page, 393)
-    page.get_by_title("Manual controls", exact=True).click()
+    expect(page.get_by_role("button", name="Orchestrate", exact=True)).to_have_attribute("aria-pressed", "false")
+    expect(page.get_by_title("Manual controls", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Agent", exact=True).click()
     # Opening the real details tour dialog moves focus outside and removes the picker.
     page.evaluate("""() => window.OrchHarness.stores.userSettings.useUserSettingsStore.setState({

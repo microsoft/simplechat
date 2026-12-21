@@ -364,7 +364,7 @@ matching the server-rendered interface.
 navigation, so on any other page it would clear a conversation that is not on screen and
 leave the reader where they were — a control that appears to do nothing.
 
-From version **1.0.414**, clicking it while a new chat's first message is still being sent does
+From version **1.0.337**, clicking it while a new chat's first message is still being sent does
 not stop that message. The message is delivered to its own chat in the background, and text,
 prompt, files and sources added after Send stay with the reader in the new chat. A first message
 that fails is shown above the composer with **Send again** and **Dismiss**. See

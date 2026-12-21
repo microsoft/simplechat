@@ -49,6 +49,8 @@ from copy import deepcopy
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from functions_call_outcomes import failed_result
+
 
 PERSON_FIELDS_VERSION = 1
 PERSON_FIELDS_VERSION_KEY = 'person_fields_version'
@@ -1960,7 +1962,7 @@ class PersonFieldGate(DirectoryRecord):
         if item is not None:
             # Not made unless the model comes back with the person it then finds.
             item['refused'] = True
-        return {
+        return failed_result({
             'error': REFUSAL_CODE, 'error_type': 'invalid_argument', 'operation': function,
             'reason': 'several_people_may_match', 'look_up': list(names), 'top': _MAX_PEOPLE_OFFERED,
             'message': (
@@ -1968,7 +1970,7 @@ class PersonFieldGate(DirectoryRecord):
                 'search_users with each whole name in look_up and this top, then make this call again. '
                 'Nothing was sent.'
             ),
-        }
+        })
 
     def task(self, own=None):
         """What the step's model is told: the values to use, who to look up, what not to make.
@@ -2130,7 +2132,7 @@ class PersonFieldGate(DirectoryRecord):
             item.update(refused=True, untied=True)
         if not waiting:
             self._keep_extra(function, ALREADY_MADE, parameters)
-        return {
+        return failed_result({
             'error': REFUSAL_CODE, 'error_type': 'invalid_argument', 'operation': function,
             'reason': NOT_TIED if waiting else ALREADY_MADE,
             'message': (
@@ -2141,7 +2143,7 @@ class PersonFieldGate(DirectoryRecord):
                 entry for entry in self.task()['items'] if entry['function'] == function
                 and any(item['item'] == entry['item'] for item in waiting)
             ],
-        }
+        })
 
     def _refusal(self, function, fields, reason, own=None):
         if reason == ALREADY_MADE:
@@ -2157,10 +2159,10 @@ class PersonFieldGate(DirectoryRecord):
             )
         # The values of an answer only where this call is the one it was asked for.
         told = (function, own['item']) if own is not None and self.call.get('bound') else None
-        return {
+        return failed_result({
             'error': REFUSAL_CODE, 'error_type': 'invalid_argument', 'operation': function, 'fields': list(fields),
             'message': message, **({'reason': reason} if reason else {}), 'person_fields': self.task(told)['items'],
-        }
+        })
 
     def made(self, function, parameters):
         """Record that a call was made, for the item it is."""

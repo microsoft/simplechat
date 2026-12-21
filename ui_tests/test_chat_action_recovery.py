@@ -1,9 +1,12 @@
 # test_chat_action_recovery.py
 """
 Explicit action recovery in both production chat transports and UI surfaces.
-Version: 1.0.414
+Version: 1.0.337
 Implemented in: 0.261.347
-Leaving the chat still delivers its first message: 1.0.414
+Leaving the chat still delivers its first message: 1.0.337
+Updated for the current V2 composer: 1.0.336 (a late failed send recovers its text only into the
+draft it came from, not into the new chat's empty composer; see
+docs/explanation/fixes/V2_CONVERSATION_ATTACHMENT_ISOLATION_FIX.md).
 
 Uses the shared Azure Playwright/DefaultAzureCredential connection or local
 browser fallback. All requests are intercepted; nothing reaches Graph or a model.

@@ -26,6 +26,7 @@ from flask import jsonify, make_response, request
 from functions_appinsights import log_event
 from functions_evidence_status import append_export_evidence_notice
 from functions_ai_connections import require_model_capability
+from functions_call_outcomes import CALL_OUTCOME_LABELS, recorded_outcome
 from functions_authentication import *
 from functions_chat import sort_messages_by_thread
 from functions_chart_export import decode_base64_image_data_uri
@@ -972,6 +973,7 @@ def _normalize_citations(raw_citation_buckets: Dict[str, List[Any]]) -> List[Dic
                 'function_result': citation.get('function_result'),
                 'error_message': citation.get('error_message'),
                 'success': citation.get('success'),
+                'outcome': recorded_outcome(citation),
                 'timestamp': citation.get('timestamp')
             })
         else:
@@ -2290,7 +2292,7 @@ def _append_citations_markdown(lines: List[str], message: Dict[str, Any]):
             detail_mapping = _remove_empty_values({
                 'function_name': citation.get('function_name'),
                 'plugin_name': citation.get('plugin_name'),
-                'success': citation.get('success'),
+                **_tool_call_outcome_detail(citation),
                 'timestamp': citation.get('timestamp')
             })
             _append_markdown_mapping(lines, detail_mapping, indent=1)
@@ -2308,6 +2310,12 @@ def _append_citations_markdown(lines: List[str], message: Dict[str, Any]):
         for index, citation in enumerate(legacy_citations, start=1):
             lines.append(f"{index}. {citation.get('label', 'Legacy citation')}")
         lines.append('')
+
+
+def _tool_call_outcome_detail(citation: Dict[str, Any]) -> Dict[str, Any]:
+    """What a tool call came to, as printed: its outcome in words, or a record without one's success."""
+    outcome = recorded_outcome(citation)
+    return {'outcome': CALL_OUTCOME_LABELS[outcome]} if outcome else {'success': citation.get('success')}
 
 
 def _append_markdown_mapping(lines: List[str], mapping: Dict[str, Any], indent: int = 0):
@@ -6360,7 +6368,7 @@ def _append_html_citations(parts: List[str], message: Dict[str, Any]):
             detail_items = _remove_empty_values({
                 'function_name': citation.get('function_name'),
                 'plugin_name': citation.get('plugin_name'),
-                'success': citation.get('success'),
+                **_tool_call_outcome_detail(citation),
                 'timestamp': citation.get('timestamp')
             })
             if detail_items:

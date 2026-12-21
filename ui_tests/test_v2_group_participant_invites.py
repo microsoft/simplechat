@@ -4,6 +4,8 @@ Browser regression for React v2 group participant invitations.
 Version: 0.261.213
 Implemented in: 0.261.106
 Related issue and backend fix: microsoft/simplechat#1472, #1473.
+Updated for the current message list: 1.0.336 (its empty "New messages below." live region
+is always present, so a failed invite asserts that no status announces anything).
 
 The real People panel, sharing resolver, chat/collaboration stores and message list
 use the actual Flask invite handlers against partition-aware in-memory Cosmos
@@ -309,7 +311,9 @@ def test_invite_failure_keeps_the_original_target_and_allows_retry(participant_p
     page.get_by_role("button", name=re.compile(INVITEE["display_name"])).click()
     expect(page.get_by_role("alert")).to_have_text("Conversation not found")
     expect(page.get_by_role("dialog", name="Conversation participants")).to_be_visible()
-    expect(page.get_by_role("status")).to_have_count(0)
+    # The message list keeps an always-present, empty live region for "New messages below.";
+    # no status may announce anything (no invitation confirmation) after the failure.
+    expect(page.get_by_role("status").filter(has_text=re.compile(r"\S"))).to_have_count(0)
     assert not api.conversations()
     assert page.evaluate(
         "() => window.OrchHarness.stores.collaboration.useCollaborationStore.getState().panelTarget.conversationId"

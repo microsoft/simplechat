@@ -4,6 +4,7 @@ Browser coverage for the V2 Agents settings presentation.
 Version: 0.261.258
 Implemented in: 0.261.093
 Presentation extended to every section, with derived emphasis: 0.261.258
+Updated for the current Agents settings: 1.0.336 (two Ask AI editor switches now depend on Enable Agents).
 
 Exercise the built application and real field schema with intercepted APIs. Check
 visual hierarchy, contrast, keyboard disclosure, responsiveness, dependency
@@ -112,7 +113,11 @@ def test_agent_sections_have_distinct_headers_and_readable_controls(agents_ui, t
     runtime = page.get_by_role("region", name="Agent Runtime", exact=True)
     # Derived from depends_on: the same cues the Agents cards were first drawn with.
     expect(runtime.locator('[data-setting-emphasis="primary"]')).to_contain_text("Enable Agents")
-    expect(runtime.locator('[data-setting-emphasis="dependent"]')).to_have_count(2)
+    # The two "Enable Ask AI" editor switches also depend on Enable Agents.
+    dependent = runtime.locator('[data-setting-emphasis="dependent"]')
+    expect(dependent).to_have_count(4)
+    expect(dependent.filter(has_text="Enable Ask AI in the Agent Editor")).to_have_count(1)
+    expect(dependent.filter(has_text="Enable Ask AI in the Action Editor")).to_have_count(1)
     expect(runtime.get_by_text("Configured", exact=True)).to_have_count(0)
     agents_ui.capture(f"overview-{theme}")
 

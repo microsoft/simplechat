@@ -236,6 +236,10 @@ PAGE_TESTS = [
     test_map_row_pins_the_run_view,
 ]
 
+# Under pytest these fixtures do what main() does: one harness page, reset before each page
+# check, set as _PAGE for its duration.
+_orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals())
+
 
 def main():
     results = [test_version_is_at_least_the_implementing_release()]

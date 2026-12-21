@@ -4,6 +4,8 @@ Classic and V2 screening policy editor parity, using their real browser assets.
 Version: 0.261.127
 Implemented in: 0.261.108
 Empty-policy activation coverage: 0.261.114
+Updated for the current V2 workspace controls: 1.0.336 (the Screening scans button
+renders only while Content Screening is enabled).
 
 Validate custom rules, shared packs, disabled AI settings, independent model
 permissions, and mandatory baseline summaries for #1476. The existing closed
@@ -78,6 +80,9 @@ class PolicyUi:
             else:
                 self.app.open_admin()
         elif self.workspace:
+            # V2 draws the workspace screening controls only while Content
+            # Screening is on, so the workspace editor is opened with it on.
+            self.app.scan_enabled = True
             self.app.open("/workspace/documents")
             self.app.page.get_by_role("button", name="Screening scans", exact=True).click()
         else:

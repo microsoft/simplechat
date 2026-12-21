@@ -210,6 +210,7 @@ import type {
 import { isCollaborative } from '../lib/types';
 import { fetchConversationKind, fetchConversationMetadata } from '../lib/endpoints';
 import type { ConversationKind } from '../lib/endpoints';
+import { randomUuid } from '../lib/randomUuid';
 
 const FEED_PAGE_SIZE = 30;
 
@@ -1839,7 +1840,7 @@ async function runChatStream(
 
     const controller = new AbortController();
     if (requestBody && !requestBody.image_generation && !requestBody.analysis_result_context && !requestBody.workflow_result_context) {
-        requestBody = { ...requestBody, submission_id: requestBody.submission_id || crypto.randomUUID() };
+        requestBody = { ...requestBody, submission_id: requestBody.submission_id || randomUuid() };
     }
     const firstSend = options.firstSend ?? null;
     if (firstSend) firstSend.controller = controller;
@@ -2029,7 +2030,7 @@ export async function resumeActionRecoveryChat(body: ChatStreamRequest): Promise
     let pendingId = typeof originalId === 'string' ? current.messages.find((message) =>
         message.id === originalId && message.id.startsWith('pending-user-'))?.id : undefined;
     if (!pendingId) {
-        pendingId = `pending-user-${crypto.randomUUID()}`;
+        pendingId = `pending-user-${randomUuid()}`;
         useChatStore.setState({ messages: [...current.messages, {
             id: pendingId, conversation_id: conversationId, role: 'user',
             content: body.message, timestamp: new Date().toISOString(),
@@ -2042,7 +2043,7 @@ export async function resumeActionRecoveryChat(body: ChatStreamRequest): Promise
         streamAuthUrl: null, streamAgentCredentialRecovery: null, streamingReasoningAdjustments: [],
     });
     const { action_recovery: previousDecision, ...pending } = body;
-    await runChatStream({ ...pending, action_recovery_nonce: crypto.randomUUID() },
+    await runChatStream({ ...pending, action_recovery_nonce: randomUuid() },
         conversationId, { pendingUserMessageId: pendingId, reloadOnDone: true });
 }
 

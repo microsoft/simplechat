@@ -208,7 +208,7 @@ from functions_orchestration_result_runtime import (
 )
 from functions_orchestration_results import ResultUnavailableError
 from functions_orchestration_usage import (
-    ANSWER_COMPOSE_STAGE, answer_context_fill, log_plan_token_usage, observe_model_request,
+    ANSWER_COMPOSE_STAGE, log_plan_token_usage, observe_model_request, reply_context_fill,
     public_usage_by_model, summarize_plan_usage_by_model,
 )
 from functions_orchestration_progress import is_hold_delivery
@@ -578,16 +578,15 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 value = getattr(usage, field, None)
                 if type(value) is int and value >= 0:
                     token_usage[field] = token_usage.get(field, 0) + value
-            # Which model this request ran on and how much of its window it filled.
+            # Which model this request ran on and how much of its window it filled. A compose
+            # request wrote the answer that is saved, and the reply's context ring reads its
+            # size. It is noted in the run's observations, which every model binding of the run
+            # shares: a step bound to its own model is given its own invoke_prompt, and a size
+            # kept on that function was lost with it (before 1.0.334).
             observe_model_request(
                 observations, model.deployment, usage, limit=_request_limit(invoke_prompt),
+                answer_request=stage == ANSWER_COMPOSE_STAGE,
             )
-            if stage == ANSWER_COMPOSE_STAGE:
-                # The last compose request wrote the answer that is saved; the reply's
-                # context ring reads its size.
-                invoke_prompt.answer_context_fill = answer_context_fill(
-                    model.deployment, usage, _request_limit(invoke_prompt),
-                )
             revalidate()
             assert_current_request_sources_available()
             if not response or not response.choices:
@@ -1170,6 +1169,10 @@ class HarnessExecution:
         )
         self.context.prompt_token_usage = self.prompt_token_usage
         self.context.model_observations = self.model_observations
+        # The answer request sizes of the steps this attempt reuses from an earlier one.
+        self.context.inherited_answer_context_fills = deepcopy(
+            self.record.get("answer_context_fills"),
+        ) if isinstance(self.record.get("answer_context_fills"), dict) else {}
         if auto_routing:
             def guarded_planner_client(model):
                 client = model.as_planner_client()
@@ -1871,6 +1874,33 @@ class HarnessExecution:
             # saved on the run instead of being reported as a storage failure that keeps it.
             raise HarnessExecutionError(exc.code) from None
 
+    def _withdraw_waited_run_files(self):
+        """Remove the files written from a waited run's result with the answer that used it.
+
+        The answer is replaced because that result changed or is gone, and so are its files. Every
+        read of such a file asks for the result again and already refuses it, so a file that could
+        not be removed now stays unreadable.
+        """
+        from functions_orchestration_workflow_run_wait import waited_run_file_sources
+
+        plan = self.record["plan"]
+        step_ids = {step["step_id"] for step in plan["steps"] if waited_run_file_sources(plan, step)}
+        if not step_ids or self.services is None:
+            return
+        try:
+            withdrawn = self.services.rendering.withdraw(self.record["id"], step_ids)
+        except Exception as exc:
+            _log_failure("A file of a changed workflow result could not be removed.", self.record, exc)
+            return
+        if withdrawn:
+            log_event("[ORCHESTRATION_EXECUTOR] Files of a changed workflow result were removed.", extra={
+                **workflow_log_context(
+                    run_id=self.record["id"], conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "workflow_result_lineage", "file_output_count": withdrawn,
+            })
+
     def _workflow_results_time_zone(self):
         planning = getattr(self.context, "workflow_planning", None) or (
             self.record.get("workflow_planning") if workflow_planning_configured(self.settings) else None
@@ -2089,6 +2119,8 @@ class HarnessExecution:
             # 0.261.546): one run's record held 99 copies of one failure.
             if failure not in failures:
                 failures.append(failure)
+            if failure["code"] == "workflow_result_changed" and self._waits_on_workflow_runs():
+                self._withdraw_waited_run_files()
         if held is None and status != "waiting":
             # A run that was stopped or ended with an error may have made cards before it did.
             held = self._cards_of_an_ended_run()
@@ -2510,10 +2542,15 @@ class HarnessExecution:
         if usage_rows:
             metadata["usage_by_model"] = public_usage_by_model(usage_rows)
         # A plan's token counts are summed over many requests, so the context ring reads the
-        # size of the one request that wrote the answer instead.
-        context_fill = getattr(getattr(self.context, "invoke_prompt", None), "answer_context_fill", None)
+        # size of the one request that wrote the answer instead. The answer step's record keeps
+        # it, so it is there when the step ran under its own model binding and when this
+        # attempt used the step's saved result (from 1.0.334).
+        context_fill = reply_context_fill(
+            self.record.get("plan"), current.get("execution_steps") or [],
+            self.record.get("answer_context_fills"),
+        )
         if context_fill:
-            metadata["context_fill"] = dict(context_fill)
+            metadata["context_fill"] = context_fill
         documents, web, tools = _partition_citations([*citations, *external_citations])
         document = {
             "id": message_id, "conversation_id": self.record["conversation_id"],

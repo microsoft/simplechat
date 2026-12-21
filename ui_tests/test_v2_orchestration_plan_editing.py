@@ -3,6 +3,8 @@
 UI test for the V2 orchestration Review controls: narrowing only, never client-side widening.
 Version: 0.261.139
 Implemented in: 0.261.085
+Updated for the current run view: 1.0.336 (steps now list planned preparation and checks in a
+nested list, so the document-chip count excludes that list).
 
 A user may narrow a plan before it runs -- switch a step off, or drop a document from one -- but
 there is deliberately NO affordance to ADD a step, a capability or a document. Widening client-side
@@ -270,7 +272,12 @@ def test_there_is_no_widening_affordance():
                         'input[type="text"], input:not([type]), textarea',
                     ).length,
                     addButtons: addButtons.length,
-                    docChips: root.querySelectorAll('li ul li').length,
+                    // Document chips only: a step may also list its planned preparation and
+                    // checks in a nested list, which is not a document list.
+                    docChips: Array.from(root.querySelectorAll('li ul li')).filter((li) => {
+                        const heading = li.parentElement.previousElementSibling;
+                        return !(heading && /Planned preparation and checks/.test(heading.textContent || ''));
+                    }).map((li) => (li.innerText || '').trim()),
                 };
             }
             """
@@ -278,7 +285,9 @@ def test_there_is_no_widening_affordance():
         assert dom["freeTextInputs"] == 0, "the run view must offer no free-text field to add things"
         assert dom["addButtons"] == 0, "the run view must offer no 'add' control"
         # Exactly the three documents the plan named are shown; the list cannot grow.
-        assert dom["docChips"] == 3, f"expected the plan's three documents, saw {dom['docChips']}"
+        assert sorted(dom["docChips"]) == ["docA", "docB", "docL"], (
+            f"expected the plan's three documents, saw {dom['docChips']}"
+        )
 
         store_shape = page.evaluate(
             r"""
@@ -323,6 +332,10 @@ PAGE_TESTS = [
     test_document_removes_and_restores_and_pinned_is_readonly,
     test_there_is_no_widening_affordance,
 ]
+
+# Under pytest these fixtures do what main() does: one harness page, reset before each page
+# check, set as _PAGE for its duration.
+_orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals())
 
 
 def main():

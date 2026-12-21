@@ -127,7 +127,7 @@ an already uploaded file. New chats start without the previous conversation's
 attachments. These unsent selections are kept in tab memory, not as drafts that
 survive a browser refresh.
 
-From version **1.0.414**, there is one exception. If you click **New chat** while a new chat's first
+From version **1.0.337**, there is one exception. If you click **New chat** while a new chat's first
 message is still being sent, files and sources you added after pressing Send move to the new chat with
 your text. A file already uploaded into the first chat stays there, and a notice tells you.
 

@@ -5,12 +5,16 @@ Version: 0.261.315
 Implemented in: 0.261.315
 
 Exercise the shared connection editor with personal APIs, not an admin session.
+Updated for the current connection editor: 1.0.336 (the process registers the platform hooks the
+real routes call; a classic Foundry connection's URL is "Foundry endpoint"; a new Custom
+connection picks each model's Request API instead of one connection-level Custom API type).
 The closed fixture uses Azure Playwright when configured, or the established
 local browser fallback. No live Azure inference or deployment is claimed.
 """
 
 import base64
 import re
+import sys
 
 import pytest
 from playwright.sync_api import expect
@@ -19,7 +23,14 @@ from ui_tests.fixtures.personal_endpoints import (
     BASE, ENDPOINT_ID, ENDPOINT_NAME, FOUNDRY_ID,
     connect_options, personal_endpoints_ui,  # noqa: F401
 )
+from test_support.agent_delegation import APP_ROOT
 from test_support.group_endpoint_harness import foundry_endpoint
+
+# The real endpoint routes reach settings and Key Vault through platform hooks (platform_hooks.py,
+# 1.0.232). This process is their entry, as app.py is, so it registers them before any route runs.
+if str(APP_ROOT) not in sys.path:
+    sys.path.append(str(APP_ROOT))
+import platform_hook_registration  # noqa: E402,F401
 
 
 pytestmark = pytest.mark.ui
@@ -93,8 +104,6 @@ def test_create_and_reopen_provider_authentication(personal_endpoints_ui, provid
     dialog = ui.page.get_by_role("dialog")
     dialog.get_by_label("Name", exact=True).fill("Native endpoint")
     dialog.get_by_label("Provider", exact=True).select_option(provider)
-    if api_type:
-        dialog.get_by_label("Custom API type", exact=True).select_option(api_type)
     url = "https://personal.openai.azure.com"
     if provider in {"aifoundry", "new_foundry"}:
         url = "https://personal.services.ai.azure.com/api/projects/research"
@@ -114,15 +123,22 @@ def test_create_and_reopen_provider_authentication(personal_endpoints_ui, provid
         dialog.get_by_label("OAuth2 token URL", exact=True).fill("https://gateway.example.com/oauth/token")
         dialog.get_by_label("OAuth2 client ID", exact=True).fill("client-test")
         dialog.get_by_label("OAuth2 client secret", exact=True).fill("new-only-test-secret")
-    if api_type == "azure_openai":
-        dialog.get_by_label("API version", exact=True).fill("2024-10-21")
     dialog.get_by_role("button", name="Add manually", exact=True).click()
+    if api_type:
+        # A new Custom connection routes per model: each model names its Request API (and its
+        # API version), where the connection used to carry one Custom API type.
+        operation = "messages" if api_type == "anthropic" else "chat_completions"
+        dialog.get_by_label("Request API", exact=True).select_option(f"{api_type}:{operation}")
+        if api_type == "azure_openai":
+            dialog.get_by_label("API Version", exact=True).fill("2024-10-21")
     uses_model_name = provider == "custom" and api_type != "azure_openai"
     dialog.get_by_label("Model name" if uses_model_name else "Deployment name", exact=True).fill("native-model")
     dialog.get_by_role("button", name="Create connection", exact=True).click()
     expect(dialog).to_have_count(0)
     created = next(entry for entry in ui.writes if entry.path == BASE and entry.method == "POST")
     assert created.body["provider"] == provider and created.body["auth"]["type"] == auth_type
+    if api_type:
+        assert created.body["models"][0]["api_type"] == api_type
     assert "endpoints" not in created.body and "expected_revision" not in created.body
     dialog = edit(ui, "Native endpoint")
     expect(dialog.get_by_label("Provider", exact=True)).to_have_value(provider)
@@ -331,7 +347,7 @@ def test_new_draft_discovery_failure_retry_and_test(personal_endpoints_ui):
     dialog = ui.page.get_by_role("dialog")
     dialog.get_by_label("Name", exact=True).fill("Unsaved Foundry")
     dialog.get_by_label("Provider", exact=True).select_option("aifoundry")
-    dialog.get_by_label("Project endpoint", exact=True).fill("https://personal.services.ai.azure.com/api/projects/research")
+    dialog.get_by_label("Foundry endpoint", exact=True).fill("https://personal.services.ai.azure.com/api/projects/research")
     dialog.get_by_label("Method", exact=True).select_option("service_principal")
     dialog.get_by_label("Tenant id", exact=True).fill("tenant-test")
     dialog.get_by_label("Client id", exact=True).fill("client-test")

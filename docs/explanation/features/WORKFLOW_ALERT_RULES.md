@@ -3,7 +3,7 @@
 Conditional, severity-graded notifications for personal and group workflows.
 
 - **Implemented in version:** `0.250.213`
-- **Updated in version:** `1.0.322` (rules read whole outputs; not-checked rules are recorded and shown)
+- **Updated in version:** `1.0.333` (a rule can compare a task's calculated records); `1.0.322` (rules read whole outputs; not-checked rules are recorded and shown)
 - **Applies to:** personal workflows and group workflows
 - **Dependencies:** existing workflow runner, notification center, Semantic Kernel SimpleChat plugin
 
@@ -26,12 +26,14 @@ run finishes (completed / failed / cancelled)
         │
         ▼
 build_workflow_alert_facts()  ──►  run status, the whole final output, each task's whole output
-                                   (alert_task_outputs, this run only), File Sync result,
-                                   agent raised signals, error text
+                                   (alert_task_outputs, this run only) with references to the
+                                   records its calculation retained, File Sync result, agent
+                                   raised signals, error text
         │
         ▼
 evaluate_workflow_alert_rules()
-        │   deterministic rules evaluated first (free)
+        │   deterministic rules evaluated first (free); a record value rule opens the
+        │   retained records through the workflow owner's own access
         │   model evaluated rules batched into one call, and skipped entirely when a
         │   deterministic rule already matched at or above their severity; the call is
         │   checked against the model's input budget and sent whole, or not at all
@@ -48,6 +50,8 @@ decision { should_alert, severity, category, delivery, matched_rules[], reasons[
 | File | Role |
 |---|---|
 | `application/single_app/functions_workflow_alerts.py` | Rule schema, validation, evaluators, batched model evaluation, legacy migration |
+| `application/single_app/functions_workflow_alert_records.py` | The record sets a task's calculation retained, and which of their values can be compared |
+| `application/single_app/functions_workflow_chat_execution.py` | Carries the record references out of a finished task; the authorized records reader |
 | `application/single_app/functions_workflow_runner.py` | Builds the facts, calls the engine, records the decision, creates the notification, hosts the agent signal scope |
 | `application/single_app/functions_personal_workflows.py` | Normalizes alert settings on personal workflow save |
 | `application/single_app/functions_group_workflows.py` | Normalizes alert settings on group workflow save |
@@ -109,10 +113,11 @@ save time so the configuration cannot silently mean "never notify."
 | `file_sync` | `outcome` (`changes_found`, `no_changes`, `sync_failed`) | The pre-run File Sync produced that outcome |
 | `no_output` | — | The scoped output was empty |
 | `model_evaluation` | `prompt` | A model judges the plain-English condition to be met |
+| `record_value` | `field`, `operator` (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`), `value` (a number, or true/false with `eq` and `ne`) | Any record the task's spreadsheet calculation retained has a field value that meets the comparison |
 | `agent_signal` | `signal_name`, `min_severity` | The agent raised a matching signal during the run |
 
 `run_status`, `file_sync` and `agent_signal` read run-level facts, so they ignore scope. Every other
-condition honors the rule's scope.
+condition honors the rule's scope. A `record_value` rule must be scoped to one task.
 
 ### Scope
 
@@ -177,11 +182,49 @@ loudest sound, the largest size and the widest audience apply. A louder rule tha
 option can't quieten it. An option that only makes sense as a pop-up also forces the delivery to
 `popup`, even when the winning rule only notifies. `every_run` mode keeps the defaults.
 
+## Record value conditions
+
+A `record_value` rule (from 1.0.333) compares one field of the records a task calculated from its
+spreadsheets with a number or a boolean, such as *"alert me if any shelter is over 90% full"*:
+
+```json
+{ "type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90 }
+```
+
+The server reads the values and compares them. No model is called, and the task's reply text is
+never read, so a wrong sentence in a report cannot raise or hide the alert.
+
+- **What is read.** A finished chat-execution task hands over references to the `records` its
+  `tabular_analyze` steps retained, never the values. When a rule needs them, the records are opened
+  through the result service as the workflow's owner, with the sources' access and the stored content
+  checked again. A field several rules read is opened once.
+- **How values compare.** Numbers compare exactly, as decimals. A text column compares when every
+  value is a plainly written number (`83.33`), which is how the calculation writes sums; `95%` or
+  `1,000` is not. A boolean compares only with a boolean. An empty value meets no comparison.
+- **The field's name.** The calculation names its own columns while the task runs, so the task's
+  request states each column its record value rules compare (`[Required record fields]`). Whether the
+  records have it is then read from the retained result, never assumed.
+- **Not checked is never "not matched".** Each case below lists the rule in `unevaluated_rules` with
+  its reason, and `alert_evaluation.on_error` decides whether it alerts:
+
+| `reason_code` | The rule was not checked because |
+|---|---|
+| `workflow_alert_records_none` | The task retained no calculated records |
+| `workflow_alert_records_incomplete` | The records are marked partial |
+| `workflow_alert_record_field_missing` | No record set has the field |
+| `workflow_alert_record_field_ambiguous` | More than one record set has the field, as when the task repeats in a loop |
+| `workflow_alert_record_value_not_comparable` | The field's values cannot be compared with the rule's value |
+| `workflow_alert_records_unavailable` | The records could not be opened |
+
+A match names the count and the comparison, for example "1 of 4 records has occupancy_percentage
+greater than 90", and no value from the records.
+
 ## Model evaluated conditions
 
 A `model_evaluation` rule holds a plain-English condition such as *"any certificate expires within
-14 days."* These are the most useful conditions and the only ones that cost tokens, so they are
-tightly bounded:
+14 days."* Use one when the condition is a judgement about text. When it compares a calculated number,
+use a [record value condition](#record-value-conditions). Model evaluated conditions are the only ones
+that cost tokens, so they are tightly bounded:
 
 - **One call per run at most.** Every pending model evaluated rule is batched into a single prompt
   and the model returns one JSON verdict per rule.
@@ -243,18 +286,20 @@ the agent or plugin capability toggles.
    - *On every run* to keep the legacy behavior.
 3. In rules mode, add rules with **Add rule**. For each rule choose a name, condition, severity and
    delivery, then fill in the condition fields and, where relevant, what the rule should look at.
-4. Choose what should happen when a model evaluated condition cannot be judged.
+4. Choose what should happen when a condition cannot be checked. The choice appears once a rule asks
+   a model to judge or compares a record value.
 
 ### Example: alert only on something worth knowing
 
 | Rule | Condition | Severity |
 |---|---|---|
 | Run failed | Run status is `failed` | `high` |
+| Over capacity | Record value: `occupancy_percentage` is greater than 90, on the task that calculates it | `critical` |
 | Expiring certificates | A model judges "any certificate expires within 14 days" | `critical` |
 | Nightly ran | Run status is `completed` | `info` |
 
 A clean nightly run produces a quiet bell entry. A run that finds an expiring certificate raises a
-critical pop-up listing all three matched rules. A broken run raises a high failure alert.
+critical pop-up listing every matched rule. A broken run raises a high failure alert.
 
 ## Migration
 
@@ -297,6 +342,9 @@ each rule that was not checked with its reason.
   `WORKFLOW_ALERT_REGEX_TEXT_LIMIT` (200,000 characters); a longer text is not searched at all and
   the rule is recorded as not checked (`workflow_alert_text_exceeds_regex_limit`). Contains and
   not-contains modes search the whole text (they were cut at 20,000 characters before 1.0.322).
+- **Record values.** The records must come from a task that calculates from spreadsheets in chat
+  execution. Any one record meeting the comparison matches; a rule cannot compare two fields, or a
+  total across records unless the task calculates that total as a field.
 - **Rule count.** A workflow supports up to 20 alert rules.
 - **One notification per run.** Multiple matches raise the severity and add reasons, they do not
   multiply notifications.
@@ -312,6 +360,7 @@ each rule that was not checked with its reason.
 | `functional_tests/test_workflow_alert_rules.py` | Every condition type, scoping, severity resolution, failure category, validation, legacy migration |
 | `functional_tests/test_workflow_alert_model_evaluation.py` | Batching, the skip optimization, response parsing, `on_error` handling, whole-output prompts |
 | `functional_tests/test_workflow_alert_evaluation_input.py` | Whole task outputs from the runner's merge, task scopes, per-rule sections, output over the model budget, regex bound, the saved typed state |
+| `functional_tests/test_workflow_alert_record_value.py` | Record value rules: exact comparison, every not-checked reason, the request text, and a shelter occupancy check through the real calculation, retained result and authorized reader |
 | `functional_tests/test_v2_workflow_activity.py` | The activity page's **Alerts** line, read from a snapshot the server builds |
 | `functional_tests/test_workflow_alert_agent_signal.py` | Signal normalization, severity floor, named routing, plugin gating and opt-in default |
 | `functional_tests/test_workflow_priority_alerts.py` | Existing alert content and deep-link behavior |

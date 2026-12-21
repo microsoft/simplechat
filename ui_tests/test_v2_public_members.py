@@ -5,6 +5,8 @@ Version: 0.261.448
 Implemented in: 0.261.179
 An owner or admin keeps Members in a locked, inactive or unrecognized-status workspace, with adding,
 importing and role changes withheld and explained: 0.261.448
+Updated for the current overview counts: 1.0.336 (the overview reads the Members count with one
+page_size=1 request, never the member list itself).
 
 Exercises the real Members section -- the shared, scope-driven section (`MembersSection.tsx`) given
 the public scope by `PublicMembersSection.tsx` -- in its public "Manage" group, against closed
@@ -201,7 +203,13 @@ def test_members_is_a_section_of_the_one_workspace_navigation(public_members_ui)
     expect(page.get_by_role("heading", name="Manage", exact=True)).to_be_visible()
     expect(page.get_by_role("link").filter(
         has_text="Who manages this workspace, their roles, and who is asking to help.")).to_be_visible()
-    assert not ui.membership_requests(), "The overview must not read the member list."
+    # The overview shows the Members count, read as a one-row page; it never reads the list itself.
+    overview_reads = ui.membership_requests()
+    assert all(
+        entry.method == "GET" and entry.path.endswith("/membership/members")
+        and entry.query.get("page_size") == ["1"]
+        for entry in overview_reads
+    ), f"The overview must read only the Members count, not the member list: {overview_reads}"
     nav.get_by_role("link", name="Members", exact=True).click()
     expect(page).to_have_url(f"{ORIGIN}/v2/public/{WORKSPACE}/members")
     expect(page.get_by_role("heading", name="Members", exact=True)).to_be_visible()

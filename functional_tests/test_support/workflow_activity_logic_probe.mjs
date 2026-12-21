@@ -289,6 +289,20 @@ test('a failed read says what the server said, and the status when it said nothi
 
 /* ------------------------------------- the snapshot ------------------------------------- */
 
+test('a finished call that found nothing is neither done nor failed; anything else keeps its status', () => {
+    const [nothing, old, failed, odd] = normalized(
+        activityRecord({ id: 'n', outcome: 'not_found' }), activityRecord({ id: 'o' }),
+        activityRecord({ id: 'f', status: 'failed', outcome: 'failed' }), activityRecord({ id: 'x', outcome: 'other' }),
+    ).activities;
+    assert.deepEqual([nothing.outcome, old.outcome, failed.outcome, odd.outcome], ['not_found', null, 'failed', null]);
+    const view = snapshots.activityStatusView(nothing.status, nothing.outcome);
+    assert.deepEqual([view.label, view.tone, view.glyph], ['Nothing found', 'neutral', 'nothing']);
+    assert.match(view.description, /^The call worked\./);
+    assert.equal(snapshots.activityStatusView(old.status, old.outcome).tone, 'ok');
+    assert.equal(snapshots.activityStatusView(failed.status, failed.outcome).tone, 'danger');
+    assert.equal(snapshots.activityStatusView('running', 'not_found').glyph, 'running');
+});
+
 test('a snapshot is read defensively, and only ever as text', () => {
     for (const junk of [null, undefined, 'x', 7, [], {}, { activities: 'no', run: 3, workflow: [], conversation: 'c', live: 'yes' }]) {
         const snapshot = snapshots.normalizeWorkflowActivitySnapshot(junk);
@@ -484,11 +498,13 @@ test('the run says what its alert rules decided, and names each rule that was no
     });
     // Built by the server: the saved decision, projected with its reviewed sentence per reason code.
     const alerted = snapshots.normalizeWorkflowActivitySnapshot(serverSnapshots().alertNotChecked).run.alert;
-    assert.equal(alerted.summary, 'No alert rule matched this run; 1 rule was not checked.');
+    assert.equal(alerted.summary, 'No alert rule matched this run; 2 rules were not checked.');
     assert.deepEqual(alerted.unchecked.map((rule) => [rule.name, rule.reasonCode]), [
         ['Occupancy over 90 percent', 'workflow_alert_input_exceeds_model'],
+        ['Occupancy field', 'workflow_alert_record_field_missing'],
     ]);
     assert.match(alerted.unchecked[0].reason, /not judged/);
+    assert.match(alerted.unchecked[1].reason, /so this condition was not checked\.$/);
     // A rule with no reviewed sentence is not drawn.
     assert.deepEqual(run({ alert_decision: { summary: 'S', unevaluated_rules: [{ rule_name: 'X' }, 'bad'] } }).alert.unchecked, []);
 });

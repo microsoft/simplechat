@@ -1,7 +1,7 @@
 // test_v2_chat_attachment_isolation.mjs
 // Version: 0.261.414
 // Implemented in: 0.261.414
-// Moving a newer draft into a new chat covered in: 1.0.414
+// Moving a newer draft into a new chat covered in: 1.0.337
 // Executes real attachment ownership, recovery, adoption, and source-name helpers without I/O.
 
 import assert from 'node:assert/strict';

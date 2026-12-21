@@ -29,7 +29,7 @@ This extends the first-message conversation synchronization introduced in
 instead of keeping a second conversation identity or invalidating the send
 again. Direct store changes and the send's own adoption therefore stay aligned.
 
-**Changed in 1.0.414:** opening another chat or clicking **New chat** no longer rejects a new chat's
+**Changed in 1.0.337:** opening another chat or clicking **New chat** no longer rejects a new chat's
 first message, which is delivered to its own chat. An agent change, account change or Stop still
 rejects it. See [V2 New Chat First Message Fix](V2_NEW_CHAT_FIRST_MESSAGE_FIX.md).
 

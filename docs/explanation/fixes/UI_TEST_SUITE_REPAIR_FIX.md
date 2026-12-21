@@ -1,0 +1,160 @@
+# UI Test Suite Repair and Random Ids on Plain-HTTP Hosts Fix
+
+**Version: 1.0.336**
+
+Fixed in version: **1.0.336**, recorded in `application/single_app/config.py`.
+
+## Issue
+
+Two problems, found together.
+
+1. **The UI test suite was not run, and many of its files failed.** No workflow ran most of
+   `ui_tests/`: the browser assets workflow ran two files and the staging smoke test ran one.
+   Run file by file on Development at 1.0.305, 152 of the 499 `ui_tests/test_*.py` files failed
+   (about 1,330 tests), 178 passed and 167 skipped because they need a live deployment.
+   `test_v2_orchestration_workflow_handoff_card.py` could not even be collected.
+2. **Sending a chat message failed on a plain-HTTP host that is not localhost.** Browsers offer
+   `crypto.randomUUID` only in secure contexts (HTTPS and localhost). Nine places in the V2 UI and
+   seven in the classic scripts called it without checking that it exists, on the paths that send,
+   retry and edit a message, resume a held action, answer a guided question and save a new agent.
+   On such a host they threw `crypto.randomUUID is not a function`. Twelve other places in the V2
+   UI already checked.
+
+## Root cause
+
+The UI tests fell behind the application because nothing ran them. The failures grouped by cause:
+
+| Cause | Files | What changed |
+|---|---|---|
+| A request the test's stubbed API did not answer | about 55 | The V2 Admin Settings page reads the document readiness checklist on every load (1.0.53). Several chat harnesses did not use the shared answers for the chat's background polls. One harness did not answer group workflow run steps. |
+| Template source read by exact markup | 13 | Admin Settings moved from one template into `templates/admin/_panes/`. |
+| Script-style files under pytest | 8 | The page was set only by the `__main__` runner, so under pytest every page check got `None`. |
+| `crypto.randomUUID is not a function` | 9 | The application bug above: the tests serve the app from a plain-HTTP test host. |
+| An application module imported without its folder on the path, or without a Cosmos client | 4 | The UI conftest did not install the in-memory Cosmos client the functional conftest does. #44: the hand-off card test read `LEGACY_PLAN_MESSAGE` as a literal after it became a re-export of `functions_orchestration_failures`. |
+| A control the test waits for is not shown, and one-off assertions | 112 | Page changes, file by file: see "Page changes" below. |
+
+## Technical details
+
+### Random ids
+
+- `application/v2_ui/src/lib/randomUuid.ts` (new): `randomUuid()` returns `crypto.randomUUID()`
+  where it exists and otherwise builds the same version 4 UUID from `crypto.getRandomValues`, which
+  every context has. `chatStore.ts`, `endpoints.ts`, `chatRetryAttempts.ts`, `actionRecovery.ts` and
+  `UserInputCards.tsx` use it.
+- `static/js/chat/chat-utils.js`: the same `randomUuid()` for the classic scripts, used by
+  `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`, `agent_modal_stepper.js` and
+  `workspace/group_agents.js`.
+- The ids keep the UUID format, so the server's submission id and nonce checks are unchanged.
+
+### Test repairs
+
+- `ui_tests/fixtures/v2_pending_action_stubs.py`: `ADMIN_BACKGROUND_READ_PAYLOADS` lists the Admin
+  Settings readiness read beside the chat's background polls, answered as a deployment where
+  documents are not set up. `answer_background_poll` answers both. The Admin Settings fixture
+  (`v2_admin_settings.py`), the notification bell harness (and the workflow run card, run wait
+  and hand-off run status suites built on it) and the chat workflow results harness call it.
+- The admin source-reading tests read Admin Settings through `read_composed_template` from
+  `functional_tests/test_support/templates.py`, which inlines the pane partials, as the functional
+  tests already do.
+- `ui_tests/fixtures/orchestration/harness_build.py`: `script_page_fixtures` gives a script-style
+  file the pytest fixtures that do what its `__main__` runner does: one harness page per module, the
+  harness reset before each page check, and the module's `_PAGE` set for its duration. The eight
+  files bind it; their `__main__` runners are unchanged.
+- `ui_tests/conftest.py` installs the in-memory Cosmos client when no account is configured, as
+  `functional_tests/conftest.py` does.
+- The hand-off card test reads `LEGACY_PLAN_MESSAGE` from `functions_orchestration_failures`; two
+  files put `application/single_app` on the import path.
+
+### Page changes
+
+The remaining 112 files were brought up to date with the pages as they are now, area by area.
+The most common changes:
+
+- **Documents readiness.** Since 1.0.53 the V2 UI offers Upload, the composer's Documents control
+  and `#` document mentions only when the bootstrap reports `features.documents_available`. The
+  stub bootstraps now report it; `ui_tests/fixtures/v2_documents_ready.py` (new) does so for the
+  workspace suites built on the shared authoring fixture.
+- **Document sources.** The composer's "Search in" select became the Document sources picker, read
+  from `/api/v2/document-sources`, and chat requests send one `document_source_selection` instead
+  of `selected_document_ids`, `tags` and the scope fields.
+- **Moved and renamed controls.** Workflow tasks are edited in the task builder; Admin Settings
+  sections moved into new tabs and its sidebar is built from `admin_settings_nav.py`; plan phases
+  are "Gather evidence" and "Prepare answer"; guided questions end with "Review answers" and "Use
+  these answers"; recovery details sit in collapsed disclosures; on phones the notification bell
+  is in the page header and workspace sections sit behind a "Workspace sections" button.
+- **New reads the closed stubs did not answer**, such as the agent send preflight
+  (`/api/action-recovery/context`, `/api/chat/action-health`), the Preferences tab reads, run steps,
+  `/.auth/refresh` and the start-mode preference write.
+- **Timing.** The bootstrap is re-read on focus only after 15 seconds, so tests that rely on a
+  refocus move the page clock. Races that showed under load (a reply landing before a route change,
+  a drag during a canvas animation, a poll scheduled after a single clock jump) now wait for the
+  state they need.
+- **Classic scripts.** Harnesses serve the ES modules that `workspace_workflows.js`,
+  `workflow-activity.js` and `chat-message-export.js` now import.
+- **Side-by-side runs.** The workflow run card and notification bell suites, which other files
+  import, build their esbuild harness under a per-process name, so files that share them can run at
+  the same time without one deleting the bundle another is serving.
+- `functional_tests/test_m365_chat_action_cards.py`, which one UI test runs for its transcript,
+  patches the model client in `functions_model_endpoint_runtime`, where it is created now.
+
+Tests that were right and found an application bug were left failing and listed in
+`ui_tests/known_failures.txt` with a `product:` reason; see "Product bugs found" below.
+
+### Running the suite in CI
+
+- `scripts/run_tests.py ui` runs one `ui_tests/test_*.py` file per pytest process, with `--shard`,
+  `--jobs` and `--file-timeout`, as the functional suite does. `--prepare-ui-build` copies the V2
+  build to the two `ui_tests/artifacts` folders some tests serve it from.
+- `ui_tests/known_failures.txt` (new) lists the UI tests still failing because of an application
+  bug, with the functional list's
+  format and rules: listed tests run as strict expected failures, and the list may only shrink.
+  `ui_tests/conftest.py` applies it; the known-failures plugin is registered once per test folder.
+  `scripts/check_known_failures_shrink.py --list` checks either list.
+- `.github/workflows/ui-test-suite.yml` (new): builds the V2 UI once, runs the suite in eight
+  shards of three files at a time on pull requests into Development (when the application or the
+  tests' shared code changed), Staging and main, and reports one `ui tests` check.
+
+### Files modified
+
+- Application: `v2_ui/src/lib/randomUuid.ts` (new), `stores/chatStore.ts`, `lib/endpoints.ts`,
+  `lib/chatRetryAttempts.ts`, `lib/actionRecovery.ts`, `components/chat/UserInputCards.tsx`;
+  `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
+  `agent_modal_stepper.js`, `workspace/group_agents.js`.
+- Tests: `ui_tests/conftest.py`, `ui_tests/known_failures.txt` (new),
+  `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
+  `functional_tests/test_m365_chat_action_cards.py`,
+  `functional_tests/test_random_uuid_plain_http_fallback.py` (new).
+- CI and scripts: `.github/workflows/ui-test-suite.yml` (new), `scripts/run_tests.py`,
+  `scripts/check_known_failures_shrink.py`.
+- Docs: `docs/contributing/testing.md`.
+
+## Product bugs found
+
+These tests are right and the application is not. They are listed in `ui_tests/known_failures.txt`;
+each fix removes its lines.
+
+| Test file | What the application does |
+|---|---|
+| `test_chat_collaboration_invite_toast_button.py` | The pending-invite toast shows its text without the **Review invite** button. |
+| `test_chat_workflow_results.py` (4) | A question about a workflow result that the server refuses disappears from the chat. |
+| `test_content_screening_classic.py` | With screening off, documents still held for review can be selected for chat and download on the classic page. The server check is unchanged. |
+| `test_admin_shared_ai_connections_classic.py` (2) | The classic connection editor repeats two field ids, and stays open when a save finishes during its opening animation. |
+| `test_v2_admin_global_agents_actions.py` | Discarding unsaved Admin Settings to open an editor reports a navigation error in the console. |
+| `test_v2_group_documents.py` | A legacy group document link into an existing conversation loses its document. |
+| `test_v2_workflow_run_wait.py` (2) | A plan waiting for a workflow says only "Waiting for results", not which workflow or for how long. |
+| `test_v2_workspace_authoring.py` (3) | Returning from **New action** to an unedited agent makes its next save conflict, and a failed **Process specification** shows no error. |
+
+One more entry is not an application bug: `test_m365_pending_action_cards.py` runs the functional test
+`test_m365_chat_action_cards.py` for its transcript, and that test is itself a functional known failure.
+
+## Validation
+
+- `test_random_uuid_plain_http_fallback.py` runs both helpers in Node with `randomUUID` removed and
+  checks they return distinct version 4 UUIDs, that the fixed files use them, and that no file in the
+  V2 source or the classic scripts calls `randomUUID()` without checking it exists. Its scan flags
+  each of the fixed files as they were before.
+- The nine files that failed on `randomUUID` no longer report it.
+- UI suite, file by file on Windows, on this branch before Development 1.0.324 was merged in: 486 of
+  500 files passed or skipped. Nine of the other 14 hold the tests now listed as known failures. Four
+  passed when rerun on their own, and `test_v2_orchestration_recovery.py` had races that are fixed here.
+- The UI test suite workflow runs every file on the pull request.

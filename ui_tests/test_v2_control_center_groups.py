@@ -3,6 +3,8 @@
 Browser workflows for V2 Control Center Groups.
 Version: 0.261.282
 Implemented in: 0.261.282
+Updated for the current Groups refresh: 1.0.336 (waits for the forced reload before
+changing the filter, since an aborted forced reload rightly carries force_refresh over).
 
 Uses the built local bundle with intercepted APIs. Shared Azure Playwright
 connection support uses DefaultAzureCredential when a workspace is configured.
@@ -164,7 +166,12 @@ def test_filters_cross_page_bulk_reason_and_export(groups_ui):
     assert groups_ui.bulk_payloads[-1] == {
         "filter": {"status": "active"}, "exclude_ids": [], "status": "locked", "reason": "Governance review",
     }
-    page.get_by_role("button", name="Refresh groups").click()
+    # Wait for the forced reload to land: a filter change that aborts it while it is
+    # still in flight correctly keeps force_refresh on the next load.
+    with page.expect_response(
+        lambda response: "/api/v2/control-center/groups?" in response.url and "force_refresh=1" in response.url
+    ):
+        page.get_by_role("button", name="Refresh groups").click()
     expect(page.get_by_role("button", name="Refresh groups")).to_be_enabled()
     assert "force_refresh=1" in groups_ui.requests[-1][2]
     page.get_by_label("Filter by group status").select_option("locked")

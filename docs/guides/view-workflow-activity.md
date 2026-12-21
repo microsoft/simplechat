@@ -40,7 +40,7 @@ A run's result tells you how it ended. The timeline tells you how it got there: 
 2. Read the header. It names the workflow, shows the run's status and says how it started and what ran it, for example "manual run completed using Weekly digest agent." The four figures give the run's short id, how many activities it recorded, how many were tool calls, and when it started.
    Below them, when the workflow has alerts, **Alerts** says what its alert rules decided for this run. A rule that could not be checked on the run's whole output is named there with the reason, for example when the output is longer than the alert model can read in one request.
 3. Choose **Show response preview** to see what the run answered, or **Show run error** when it failed. It starts closed so the timeline keeps the room. If a task saved an answer check, its result is in the same panel.
-4. Read the timeline. Each card is one activity, with its status, lane and duration. Each tool the run called sits in a lane of its own, further to the right on a wide screen, and the workflow itself stays in the main lane.
+4. Read the timeline. Each card is one activity, with its status, lane and duration. Each tool the run called sits in a lane of its own, further to the right on a wide screen, and the workflow itself stays in the main lane. A tool call marked **Nothing found** worked: the service answered that what was asked for was not found.
 5. Select a card to see its details: what it did, **Technical Detail**, and the **Event History** of everything it recorded.
 6. Use **Open workflow** to go to the workflow's conversation, **Open run** to see the run in the Workflows run history, and **Refresh** to read the run again.
 
@@ -86,7 +86,7 @@ The page shows the run's name and a status that matches the Workflows run histor
 | "No activity yet" | The conversation has no run on record, or the run finished before activity was tracked. | Start the workflow. The page picks the run up when it begins. |
 | There is no **Cancel run** | The run is not live. | None needed. A finished run cannot be cancelled. |
 | The timeline stopped moving | The run settled, or is waiting on you. | Check the status. A run waiting for an approval or a sign-in needs you to act in Approvals or Settings. |
-| **Alerts** says a rule was not checked | The run's output is longer than the alert model can read in one request, or the model could not be reached. The rule is never judged on part of the output. | Use a model with a larger input limit for the workflow, scope the rule to the task whose output it needs, or set **If a model evaluated condition cannot be judged** to alert so you hear about it. |
+| **Alerts** says a rule was not checked | The run's output is longer than the alert model can read in one request, or the model could not be reached. The rule is never judged on part of the output. For a record value rule, the task calculated no complete records with that field, or its values are not numbers. | Use a model with a larger input limit for the workflow, scope the rule to the task whose output it needs, or set **If a condition cannot be checked** to alert so you hear about it. For a record value rule, name the field in the task's instructions exactly as the rule does. |
 | A message about activity "no longer available" | The server stopped sharing the run, for example when access changed. | Choose **Refresh**. If it persists, reopen the page from the workflow. |
 
 ## Related

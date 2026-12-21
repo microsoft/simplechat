@@ -12,6 +12,8 @@ Empty pending-credential polling fixture updated in: 0.261.341
 Delayed detail, list and reconciliation reads fenced in: 0.261.356
 Available-information completion and explicit output-only continuation covered in: 0.261.399
 Qualified calculation output/action gap guards covered in: 0.261.446
+Updated for the current review drawer: 1.0.336 (the drawer can redraw its recovery notice after
+the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
 
 The production controller, SSE reader, stores, message list, and Run drawer execute
 in the existing local/Azure Playwright harness. Only API responses are deterministic.
@@ -357,15 +359,50 @@ def start_failure(page, api):
     expect(page.get_by_role("button", name="Retry from failed step").first).to_be_enabled()
 
 def open_recovery_details(scope):
-    """Advanced controls are explicit disclosures, never default diagnostic panels."""
+    """Advanced controls are explicit disclosures, never default diagnostic panels.
+
+    An open disclosure has open="", which is falsy, so only a missing attribute means closed.
+    """
     activity = scope.locator('[data-testid="quiet-activity"] > details')
-    if activity.count() and not activity.first.get_attribute("open"):
+    if activity.count() and activity.first.get_attribute("open") is None:
         activity.first.locator("summary").first.click()
     details = scope.locator('section[aria-label="Orchestration recovery"] > details')
     for index in range(details.count()):
         item = details.nth(index)
-        if not item.get_attribute("open"):
+        if item.get_attribute("open") is None:
             item.locator("summary").first.click()
+
+
+def open_recovery_details_until_visible(scope, target, attempts=5):
+    """Open the recovery disclosures until target shows.
+
+    The drawer redraws its recovery notice when the saved attempt finishes loading, which can
+    close a disclosure opened a moment earlier, so opening is retried rather than done once.
+    """
+    for _ in range(attempts):
+        open_recovery_details(scope)
+        try:
+            expect(target).to_be_visible(timeout=1000)
+            return
+        except AssertionError:
+            continue
+    expect(target).to_be_visible()
+
+
+def advance_clock_until(page, check, step_ms=1000, steps=15):
+    """Move the installed page clock in steps until check(timeout) stops raising.
+
+    A poll is scheduled only once the request before it has settled, which can be after a
+    single clock jump, so the clock moves in steps instead of once.
+    """
+    for _ in range(steps):
+        page.clock.run_for(step_ms)
+        try:
+            check(500)
+            return
+        except AssertionError:
+            continue
+    check(5000)
 
 
 def review_saved_attempt(page):
@@ -374,8 +411,9 @@ def review_saved_attempt(page):
 
 
 def check_saved_status(page):
-    open_recovery_details(page)
-    page.get_by_role("button", name="Check saved status").first.click()
+    button = page.get_by_role("button", name="Check saved status").first
+    open_recovery_details_until_visible(page, button)
+    button.click()
 
 
 def stop_from_composer(page):
@@ -404,8 +442,7 @@ def test_failure_persists_in_main_and_drawer_and_confirmed_retry_reuses_progress
     assert failed_message["hybrid_citations"][0]["document_id"] == "doc-a"
     review_saved_attempt(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
-    open_recovery_details(drawer)
-    expect(drawer.get_by_text(FAILURE, exact=True)).to_be_visible()
+    open_recovery_details_until_visible(drawer, drawer.get_by_text(FAILURE, exact=True))
     expect(drawer.locator("p").filter(has_text="Reuse saved results:")).to_contain_text("Read quarterly reports")
     drawer.get_by_role("button", name="Retry from failed step").click()
     dialog = page.get_by_role("dialog", name="Retry this failed step?")
@@ -538,7 +575,10 @@ def test_successful_running_poll_restores_confirmed_task_without_replay(recovery
         api.status_reads_fail = False
         page.evaluate("""({conversation, run}) => window.OrchHarness.controller
             .reconcileOrchestrationRun(conversation, run)""", {"conversation": CONVERSATION, "run": run_id})
-    expect(activity.get_by_role("status")).to_have_text("Reading evidence: Read quarterly reports")
+    status = activity.get_by_role("status")
+    advance_clock_until(
+        page, lambda timeout: expect(status).to_have_text("Reading evidence: Read quarterly reports", timeout=timeout),
+    )
     assert page.evaluate("""(id) => window.OrchHarness.stores.orchestration.useOrchestrationStore
         .getState().runRecovery[id].transportUnknown""", run_id) is False
     expect(page.get_by_text("Execution status not confirmed")).to_have_count(0)
@@ -950,8 +990,8 @@ def test_transport_loss_then_legacy_refusal_ends_the_tracked_run(recovery_ui):
     run_id = api.plan["run_id"]
     assert run_id in main_state(page)["inFlight"]
     api.legacy.add(run_id)
-    page.clock.run_for(5000)
-    expect(page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first).to_be_visible()
+    legacy_notice = page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first
+    advance_clock_until(page, lambda timeout: expect(legacy_notice).to_be_visible(timeout=timeout))
     state = main_state(page)
     assert run_id not in state["inFlight"]
     assert state["history"][CONVERSATION][0]["status"] == "failed"
@@ -973,8 +1013,13 @@ def test_stop_on_a_legacy_run_releases_it_with_the_server_message(recovery_ui):
     page.get_by_role("button", name="Approve and run the plan").click()
     expect(page.get_by_test_id("quiet-activity").get_by_role("status")).to_be_visible()
     run_id = api.plan["run_id"]
+    # Refuse the run only once Stop can be pressed: a status poll that is refused first would end
+    # the run and take the button away.
+    page.evaluate("() => window.OrchHarness.mount('mount-b', 'Composer')")
+    stop = page.get_by_role("button", name="Stop generating")
+    expect(stop).to_be_visible()
     api.legacy.add(run_id)
-    stop_from_composer(page)
+    stop.click()
     expect(page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first).to_be_visible()
     assert run_id not in main_state(page)["inFlight"]
     assert not has_active_orchestration(page)

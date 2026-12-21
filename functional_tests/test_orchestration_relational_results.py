@@ -40,22 +40,22 @@ from test_support.orchestration_research import document_action_policy_module
 from test_support.orchestration_results import ResultContainer
 
 
-def prepare(runtime):
+def prepare(runtime, sources=None, spec=None):
+    """Select ``sources`` ({document id: (file name, bytes)}) and the program that calculates over them."""
     native = runtime.native
     # Share the real pure policy definitions without the unrelated search bootstrap.
     native.patcher.setitem(sys.modules, "functions_document_actions", document_action_policy_module())
+    sources = sources or {
+        "source-1": ("orders.csv", b"code,quantity\n007,3\n008,2\n"),
+        "source-2": ("prices.csv", b"sku,price\n008,0.20\n007,0.10\n"),
+    }
     documents = {
-        "source-1": {
-            **native.document, "file_name": "orders.csv", "blob_path": f"{USER}/orders.csv",
-        },
-        "source-2": {
-            **native.document, "id": "source-2", "file_name": "prices.csv", "blob_path": f"{USER}/prices.csv",
-        },
+        identifier: {
+            **native.document, "id": identifier, "file_name": name, "blob_path": f"{USER}/{name}",
+        }
+        for identifier, (name, _content) in sources.items()
     }
-    data = {
-        "source-1": b"code,quantity\n007,3\n008,2\n",
-        "source-2": b"sku,price\n008,0.20\n007,0.10\n",
-    }
+    data = {identifier: content for identifier, (_name, content) in sources.items()}
     for identifier, document in documents.items():
         native.blobs.values[("user-documents", document["blob_path"])] = {
             "bytes": data[identifier], "etag": "relational-source-1", "metadata": {},
@@ -83,16 +83,17 @@ def prepare(runtime):
          "group_id": None, "public_workspace_id": None}
         for identifier in kwargs["document_ids"]
     ])
-    manifest = mixed.resolve_authorized_source_manifest(["source-1", "source-2"], USER, doc_scope="personal")
+    manifest = mixed.resolve_authorized_source_manifest(list(sources), USER, doc_scope="personal")
     runtime.context.source_manifest = deepcopy(manifest)
     runtime.context.execution_manifest = deepcopy(manifest)
-    spec = join_spec()
-    spec["datasets"][0]["document_id"] = "source-1"
-    spec["datasets"][1]["document_id"] = "source-2"
+    if spec is None:
+        spec = join_spec()
+        spec["datasets"][0]["document_id"] = "source-1"
+        spec["datasets"][1]["document_id"] = "source-2"
     runtime.bound = runtime.module.build_native_orchestration_bridge(native_operation="relate")
     runtime.step["arguments"] = {
         "question": "Calculate exact order amounts from the selected orders and prices.",
-        "native_operation": "relate", "document_ids": ["source-1", "source-2"], "relational_spec": spec,
+        "native_operation": "relate", "document_ids": list(sources), "relational_spec": spec,
     }
     runtime.step["outputs"] = [
         {"name": output.name, "kind": output.kind} for output in runtime.bound.output_specs

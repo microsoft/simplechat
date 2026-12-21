@@ -3,6 +3,8 @@
 Browser coverage for the native V2 Agents catalogue (Refs #1722, row 1).
 Version: 0.261.305
 Implemented in: 0.261.305
+Updated for the current chat send path: 1.0.336 (an agent send first reads the
+action-recovery CSRF context and checks action health, so the fixture answers both).
 
 Load the real production SPA and local assets using the shared Azure-capable
 workspace fixture. Only API responses are synthetic. Cover browsing, Popular
@@ -119,6 +121,14 @@ class AgentCatalogFixture(WorkspaceAuthoringFixture):
     def _dispatch(self, route, entry):
         if entry.method == "GET" and entry.path == CATALOG_ENDPOINT:
             self._json(route, copy.deepcopy(self.catalog))
+            return
+        # Sending with an agent first fetches the action-recovery CSRF context.
+        if entry.method == "GET" and entry.path == "/api/action-recovery/context":
+            self._json(route, {"csrf_token": "catalog-fixture-csrf"})
+            return
+        # ...and checks the agent's actions are ready before streaming.
+        if entry.method == "POST" and entry.path == "/api/chat/action-health":
+            self._json(route, {"state": "ready"})
             return
         super()._dispatch(route, entry)
 

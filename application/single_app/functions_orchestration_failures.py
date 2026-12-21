@@ -172,6 +172,10 @@ FAILURE_MESSAGES = {
         'The workflow this plan waited for was cancelled before it finished, so its result '
         "wasn't used."
     ),
+    'workflow_run_file_not_made': (
+        "This file wasn't made, because the saved workflow it is written from hadn't given its result to "
+        "this answer. Its result is in its run in Workflows."
+    ),
     'workflow_results_unavailable': "Your workflow results couldn't be read right now. Try again in a moment.",
     'workflow_result_changed': (
         'A workflow result this answer used changed or is no longer available, so the answer was not '

@@ -1,7 +1,7 @@
 # test_workflow_plan_replay_off_golden.py
 """
 Functional test for the plan replay setting-off golden.
-Version: 1.0.322
+Version: 1.0.333
 Implemented in: 0.261.308
 Configuration compatibility assertions added in: 0.261.343
 
@@ -366,8 +366,10 @@ def _historical_projection(section, value):
             result = case["result"].get("ok")
             if result:
                 outputs = result.pop("alert_task_outputs")
-                fields = {"task_id", "task_name", "status", "output", "error"}
+                fields = {"task_id", "task_name", "status", "output", "error", "record_sets"}
                 require(all(set(item) == fields for item in outputs), outputs)
+                # A sequence without a chat calculation retains no records (from 1.0.333).
+                require(all(item["record_sets"] == [] for item in outputs), outputs)
                 require(
                     [(item["task_id"], item["task_name"], item["status"]) for item in outputs]
                     == [(item["task_id"], item["task_name"], item["status"]) for item in result["task_results"]],

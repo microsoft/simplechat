@@ -102,7 +102,7 @@ including a selected-agent creation that completes after navigation.
 See the [chat context lifecycle fix](../fixes/CHAT_PREFLIGHT_CONTEXT_LIFECYCLE_FIX.md)
 for draft preservation and observer ownership.
 
-Since **1.0.414**, **New chat** and opening another chat no longer reject a new
+Since **1.0.337**, **New chat** and opening another chat no longer reject a new
 chat's first message. It keeps its own action check, is delivered to its own
 chat, and any recovery choice it needs waits there. Changing agent or account
 first, pressing Stop, or deleting the chat still prevents it. See the
