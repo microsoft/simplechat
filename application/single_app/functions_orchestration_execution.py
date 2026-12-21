@@ -113,7 +113,7 @@ from functions_appinsights import (
 )
 from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
-    fingerprint, orchestration_answer_message_id, publication_documents_match,
+    orchestration_answer_message_id, publication_documents_match,
 )
 from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_completed_results import (

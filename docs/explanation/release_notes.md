@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.311)**
+### **(v1.0.313)**
 
 #### Bug Fixes
 
@@ -11,6 +11,28 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every answer of a plan that starts a saved workflow is given typed facts about it: saved, on or off, its schedule, whether it started, and where its result is (in this answer, posted to this chat, posted when it finishes, or its run page). The answer no longer says a saved workflow is only proposed or not yet created, and the plan runs its workflow starts before writing.
     *   The planner is told that a plan starting a saved workflow never also does that workflow's work, and its catalog flags a workflow saved earlier in the same conversation, so "run it now" right after saving starts that workflow instead of a one-off agent call.
     *   (Ref: `functions_workflow_result_reader.py`, `functions_orchestration_workflow_results.py`, `functions_orchestration_workflow_runs.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `test_orchestration_workflow_run_reads_saved_analysis.py`, `test_orchestration_workflow_run_answer_facts.py`, `RUN_NOW_ANSWER_REFLECTS_RUN_FIX.md`)
+
+### **(v1.0.312)**
+
+#### Bug Fixes
+
+*   **Error Messages No Longer Pass Internal Detail to the Browser**
+    *   Errors written for the person are now raised as public errors: shared conversations and their participants, group membership, the SimpleChat actions, generated file publishing, the Review center, chat uploads, feedback review and workflows. A route returns their message as before.
+    *   Any other error that reaches those routes, such as one from a library or a deeper module, now shows a fixed sentence for the action, and its detail goes to the application log.
+    *   The check before extracting a document again no longer shows the storage service's error text.
+    *   (Ref: `public_errors.py`, `route_backend_collaboration.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_workflows.py`, `route_backend_feedback.py`, `route_backend_groups.py`, `route_frontend_chats.py`, `functions_documents.py`, `test_stack_trace_public_errors.py`, `STACK_TRACE_EXPOSURE_PUBLIC_ERRORS_FIX.md`)
+
+### **(v1.0.311)**
+
+#### Bug Fixes
+
+*   **Code Scanning Alerts and a Slow Import Test Fixed Before the Staging Release**
+    *   The agent plugin loader no longer writes plugin details or plugin errors to standard output; its application log records already carry them.
+    *   The GPT and Content Safety connection tests on the admin settings page now show a fixed message when the service call fails, and the service's error goes to the application log instead of the browser.
+    *   The workflow runs module no longer exports a name it does not define, and the conversation memory module reads its Cosmos DB containers when it uses them.
+    *   Unused imports and variables were removed across the application and the tests. Modules that used re-exported names (the legacy action validators, the admin secret placeholder and the generated export catalog) now import them from the modules that define them.
+    *   The hand-off import test, which starts 30 fresh interpreters, is split into a normal-interpreter file and an optimized-interpreter file so each finishes well within the test runner's per-file limit. It keeps all 31 tests.
+    *   (Ref: `semantic_kernel_loader.py`, `route_backend_settings.py`, `functions_orchestration_workflow_runs.py`, `conversation_memory_runtime.py`, `legacy_action_validation.py`, `test_orchestration_workflow_handoff_imports.py`, `test_orchestration_workflow_handoff_imports_optimized.py`, `test_support/handoff_import_probe.py`, `test_development_to_staging_1_0_310_codeql_fixes.py`, `DEVELOPMENT_TO_STAGING_1_0_310_CI_AND_CODEQL_FIX.md`)
 
 ### **(v1.0.310)**
 

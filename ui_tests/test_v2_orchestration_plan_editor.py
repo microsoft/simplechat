@@ -40,8 +40,11 @@ sys.path.insert(0, str(FIXTURES / "orchestration"))
 
 # These shared helpers live outside the test module's import directory.
 import harness_build as hb  # noqa: E402
-from playwright_connection import connect_options  # noqa: E402, F401
+from playwright_connection import connect_options  # noqa: E402
 from v2_pending_action_stubs import answer_background_poll  # noqa: E402
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui

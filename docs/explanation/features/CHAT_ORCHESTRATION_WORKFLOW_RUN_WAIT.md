@@ -227,7 +227,7 @@ A `compose` step that reads the run gets fenced, untrusted notes from
 
 - **Consumed:** the result is read again through the `workflow_results`
   reader, which authorizes the read and checks the digest, and is fenced like
-  any stored workflow result. From 1.0.311 the reader excerpts tasks that
+  any stored workflow result. From 1.0.313 the reader excerpts tasks that
   saved an analysis, so a run of agent or model tasks is consumed. Before,
   every such run was released to the post-back and ended "Posted", and the
   answer said the run's findings were missing (run 26).

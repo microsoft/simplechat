@@ -61,6 +61,7 @@ import functions_image_edit as image_edit  # noqa: E402
 import functions_image_instruction_options as instruction_options  # noqa: E402
 import functions_message_block_revisions as blocks  # noqa: E402
 import functions_message_image_revisions as images  # noqa: E402
+from test_support.public_error_names import add_public_error_names
 
 
 def _import_with_config(module_name, **config_values):
@@ -99,6 +100,7 @@ def load_route_function(file_name, name, namespace):
     node = copy.deepcopy(matches[0])
     node.decorator_list = []
     module = ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[]))
+    add_public_error_names(namespace)
     exec(compile(module, str(APP_ROOT / file_name), 'exec'), namespace)
     return namespace[name]
 

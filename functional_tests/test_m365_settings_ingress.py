@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # The standalone source path must be initialized before repository imports.
 from app_settings_store import SettingsConflictError
-from json_schema_validation import validate_legacy_plugin_settings_update
+from legacy_action_validation import validate_legacy_plugin_settings_update
 from model_endpoint_ca_bundles import endpoint_ca_bundle_ids
 from test_support.m365 import CosmosContainer
 

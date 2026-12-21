@@ -21,7 +21,8 @@ from azure.cosmos._cosmos_responses import CosmosDict
 from flask import Flask, current_app, jsonify, request, session
 import pytest
 
-import json_schema_validation as validation
+import json_schema_validation as schema_validation
+import legacy_action_validation as validation
 from functions_workspace_authoring import validate_action_connection_update
 from test_support.agent_delegation import execute_functions
 from test_support.m365 import CosmosContainer
@@ -34,7 +35,7 @@ def routes(monkeypatch):
     monkeypatch.setattr(builtins, "kernel_reload_needed", False, raising=False)
     passthrough = lambda function: function
     namespace = {
-        **vars(validation), "request": request, "session": session,
+        **vars(schema_validation), **vars(validation), "request": request, "session": session,
         "jsonify": jsonify, "current_app": current_app, "logging": logging, "os": os,
         "builtins": builtins, "bpap": SimpleNamespace(route=lambda *args, **kwargs: passthrough),
         "swagger_route": lambda **kwargs: passthrough, "get_auth_security": lambda: [],

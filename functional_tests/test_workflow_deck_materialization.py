@@ -28,7 +28,6 @@ sys.path.append(str(Path(__file__).resolve().parent))
 
 from test_workflow_saved_output_artifacts import (  # noqa: E402,F401
     artifact_services,
-    history_messages,
     operations_upload,
 )
 from test_analysis_artifact_publication import publication  # noqa: E402,F401

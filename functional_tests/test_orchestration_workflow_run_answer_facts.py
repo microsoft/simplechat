@@ -2,8 +2,8 @@
 # test_orchestration_workflow_run_answer_facts.py
 """
 Functional test for what a chat plan's answer and planner are told about saved workflow runs.
-Version: 1.0.311
-Implemented in: 1.0.311
+Version: 1.0.313
+Implemented in: 1.0.313
 
 This test ensures that:
 - every answer step of a plan that starts a saved workflow is given ``started_workflows``: the
@@ -57,7 +57,7 @@ def _require(condition, message):
 
 
 def test_version_is_at_least_the_implementation():
-    assert_app_version_at_least("1.0.311")
+    assert_app_version_at_least("1.0.313")
 
 
 # ---------------------------------------------------------------------------

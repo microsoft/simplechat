@@ -39,6 +39,7 @@ from functions_legacy_action_management import (
 )
 import functions_mcp_operations as operations
 import json_schema_validation as validation
+import legacy_action_validation
 from functions_workspace_authoring import (
     WorkspaceAuthoringValidation, apply_group_action_write, editor_error_response,
     legacy_editor_write_body, validate_action_connection_update,
@@ -116,6 +117,7 @@ class McpActionRouteSecurityTests(unittest.TestCase):
         self.get_personal = Mock(return_value=None)
         self.namespace = {
             **vars(validation),
+            **vars(legacy_action_validation),
             **vars(manifests),
             **vars(operations),
             "asyncio": asyncio,

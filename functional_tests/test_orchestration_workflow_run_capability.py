@@ -420,7 +420,7 @@ def test_a_paused_workflow_may_be_started(schema, planning):
     entry = next(entry for entry in planning["catalog"]["workflows"] if entry["name"] == "Weekly digest")
     plan = _normalize(schema, planning, [ANSWER, _run(entry["handle"])])
     assert entry["enabled"] is False
-    # A plan starts its workflows before writing its answer (1.0.311).
+    # A plan starts its workflows before writing its answer (1.0.313).
     assert [step["capability_id"] for step in plan["steps"]] == [WORKFLOW_RUN, "compose"]
 
 
@@ -563,7 +563,7 @@ def test_a_run_step_is_checked_against_the_context_even_at_the_proposal_cap(sche
     plan = _normalize(schema, at_cap, [ANSWER, _run(_handle(at_cap, "Weekly digest"))])
     error = _rejection(schema, at_cap, [ANSWER, _run(_handle(at_cap, "Contract watcher"))])
     assert at_cap["quota_reached"] is True
-    # A plan starts its workflows before writing its answer (1.0.311).
+    # A plan starts its workflows before writing its answer (1.0.313).
     assert [step["capability_id"] for step in plan["steps"]] == [WORKFLOW_RUN, "compose"]
     assert error.rule == "workflow_not_durable"
 
@@ -672,7 +672,7 @@ def test_the_planner_is_offered_the_capability_and_only_the_workflows_catalog(mo
     record = _record()
     kind, plan = _plan_request(monkeypatch, planning, [_raw_plan([ANSWER, _run(digest)])], record)
     assert kind == "plan"
-    # A plan starts its workflows before writing its answer (1.0.311).
+    # A plan starts its workflows before writing its answer (1.0.313).
     assert [step["capability_id"] for step in plan["steps"]] == [WORKFLOW_RUN, "compose"]
     assert len(record.calls) == 1
     system, user = record.calls[0][0]["content"], record.calls[0][1]["content"]
