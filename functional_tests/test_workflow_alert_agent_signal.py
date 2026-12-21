@@ -152,10 +152,11 @@ def test_plugin_function_is_registered_and_gated():
     assert 'definition.get("default_enabled", True)' in operations_content
     assert 'def raise_workflow_alert_for_current_user(' in operations_content
     assert 'if not is_workflow_alert_signal_scope_active():' in operations_content
-    assert 'raise PermissionError(' in operations_content
+    assert 'raise PublicPermissionError(' in operations_content
     assert 'Workflow alerts can only be raised while a workflow run is executing.' in operations_content
-    # The runner import must stay lazy because the runner imports this module.
-    assert 'from functions_workflow_runner import (' in operations_content
+    # The signal scope is imported from below the runner, which imports this module (1.0.308).
+    assert 'from functions_workflow_alert_signals import is_workflow_alert_signal_scope_active, record_workflow_alert_signal' in operations_content
+    assert 'functions_workflow_runner' not in operations_content
 
     assert 'raise_workflow_alert_for_current_user,' in plugin_content
     assert 'def raise_workflow_alert(' in plugin_content
@@ -171,11 +172,14 @@ def test_plugin_function_is_registered_and_gated():
         assert 'defaultEnabled: false' in stepper_content
         assert 'defaults[definition.key] = definition.defaultEnabled !== false;' in stepper_content
 
-    assert "_workflow_alert_signal_context = ContextVar('workflow_alert_signals', default=None)" in runner_content
-    assert 'def workflow_alert_signal_scope(workflow=None, run_id=None):' in runner_content
-    assert 'def is_workflow_alert_signal_scope_active():' in runner_content
-    assert 'def record_workflow_alert_signal(severity, title=\'\', reason=\'\', signal_name=\'\'):' in runner_content
-    assert 'def get_workflow_alert_signals():' in runner_content
+    # The signal scope lives below the runner, which imports it (from 1.0.308).
+    signals_content = read_text("application/single_app/functions_workflow_alert_signals.py")
+    assert "_workflow_alert_signal_context = ContextVar('workflow_alert_signals', default=None)" in signals_content
+    assert 'def workflow_alert_signal_scope(workflow=None, run_id=None):' in signals_content
+    assert 'def is_workflow_alert_signal_scope_active():' in signals_content
+    assert 'def record_workflow_alert_signal(severity, title=\'\', reason=\'\', signal_name=\'\'):' in signals_content
+    assert 'def get_workflow_alert_signals():' in signals_content
+    assert 'from functions_workflow_alert_signals import get_workflow_alert_signals, workflow_alert_signal_scope' in runner_content
     # The run opens the signal scope in its parenthesized `with (...)` block of run-wide contexts.
     assert '    with (\n        public_source_policy_context(execution_actor_id, policy),\n        workflow_alert_signal_scope(workflow, resolved_run_id),' in runner_content
     assert "execution_result['agent_alert_signals'] = get_workflow_alert_signals()" in runner_content
@@ -189,8 +193,9 @@ def test_signal_scope_is_per_run():
 
     # The scope is entered in the public entry point and reset in a finally block,
     # so a failed run cannot leave signals behind for the next one.
-    assert 'token = _workflow_alert_signal_context.set(scope)' in runner_content
-    assert '_workflow_alert_signal_context.reset(token)' in runner_content
+    signals_content = read_text("application/single_app/functions_workflow_alert_signals.py")
+    assert 'token = _workflow_alert_signal_context.set(scope)' in signals_content
+    assert '_workflow_alert_signal_context.reset(token)' in signals_content
     assert 'def _run_personal_workflow_impl(' in runner_content
     assert 'return _run_personal_workflow_impl(' in runner_content
 

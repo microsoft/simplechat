@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for assistant-rendered table CSV artifacts.
-Version: 1.0.307
+Version: 1.0.319
 Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005; action rows only when the reply names them in 1.0.90
 
 This test ensures that explicit table-format requests with assistant-rendered
@@ -1201,7 +1201,7 @@ def test_chat_route_wires_assistant_table_artifacts():
         chat_route_content.count('function_results=agent_citations_list') == 2
         and chat_route_content.count('function_results=[*agent_citations_list, *earlier_turn_results]') == 2,
         'Expected normal Chat to pass current-turn action results, and streaming Chat those and the '
-        'earlier turns\' (1.0.307), to both the generated-file export and the assistant JSON/XML export.',
+        'earlier turns\' (1.0.319), to both the generated-file export and the assistant JSON/XML export.',
     )
     assert_true(
         chat_route_content.count('function_results=execution_result.get(\'agent_citations\') or []') == 2,

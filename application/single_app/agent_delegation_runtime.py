@@ -606,7 +606,7 @@ class AgentExecution:
         # the agent's assigned knowledge).
         self.web_result_count = web_result_count if type(web_result_count) is int else None
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
-        # The earlier turns' action results, each call marked with its turn (from 1.0.307): kept
+        # The earlier turns' action results, each call marked with its turn (from 1.0.319): kept
         # with the invocation when a file is owed, so the agent may name one for the file.
         self.earlier_turn_results = [
             deepcopy(result) for result in earlier_turn_results or [] if isinstance(result, dict)

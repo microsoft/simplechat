@@ -18,7 +18,8 @@ from content_screening.contracts import (
     Subject,
     hash_payload,
 )
-from content_screening.permissions import can_review_approval, assert_scope_access, reviewer_ids
+from content_screening.permissions import assert_scope_access, reviewer_ids
+from content_screening.approval_review import can_review_approval
 from config import cosmos_approvals_container, cosmos_groups_container
 from functions_appinsights import log_event
 from functions_notifications import (

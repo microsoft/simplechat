@@ -462,7 +462,7 @@ def store_revision_image(owner_user_id, conversation_id, message_id, image_bytes
     """
     import uuid
 
-    from functions_simplechat_operations import upload_chat_image_bytes_for_user
+    from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 
     extension = {
         'image/jpeg': '.jpg',

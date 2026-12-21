@@ -273,6 +273,7 @@ def environment(monkeypatch):
         schema = _load_module(stack, "json_schema_validation")
         modules.extend([
             schema,
+            importlib.import_module("legacy_action_validation"),
             importlib.import_module("functions_action_manifest"),
             importlib.import_module("functions_m365_operations"),
             importlib.import_module("functions_legacy_action_management"),

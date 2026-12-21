@@ -23,7 +23,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from functions_analysis_access import ANALYSIS_UNAVAILABLE_SAVED_RESULT, AnalysisResultUnavailable
 from functions_appinsights import log_event
-from functions_generated_artifact_sources import generated_chat_artifact_address
+from functions_generated_artifact_address import generated_chat_artifact_address
 from functions_generated_export_contracts import GeneratedFileExportReadiness
 from functions_generated_file_exports import GeneratedFileExportRequest, build_generated_file_export
 from functions_workflow_definitions import workflow_definition_revision
@@ -505,10 +505,6 @@ def _transport(upload, artifact_container):
         from config import storage_account_personal_chat_container_name
 
         artifact_container = storage_account_personal_chat_container_name
-    if upload is None:
-        from functions_simplechat_operations import upload_generated_file_artifact_stream_for_user
-
-        upload = upload_generated_file_artifact_stream_for_user
     return upload, artifact_container
 
 
@@ -607,8 +603,8 @@ def _materialize(execution, receipt, *, request, source_kind, file_name, actor_u
     }
 
 
-def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conversation_id,
-                                      allow_partial=False, upload=None, artifact_container=None):
+def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conversation_id, upload,
+                                      allow_partial=False, artifact_container=None):
     """Commit a shared exact export without creating a task, scheduler, or publication ledger."""
     return _materialize(
         execution, receipt, request=GeneratedFileExportRequest("json", EXPORT_PROFILE), source_kind="records",
@@ -618,7 +614,7 @@ def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conv
 
 
 def materialize_workflow_file_output(execution, receipt, request, *, source_kind, file_name, actor_user_id,
-                                     conversation_id, allow_partial=False, upload=None, artifact_container=None):
+                                     conversation_id, upload, allow_partial=False, artifact_container=None):
     """Render one committed node output into a file of the run's own conversation (from 1.0.210).
 
     ``request`` is the registry request (format, profile and options), ``source_kind`` the registry
@@ -645,7 +641,7 @@ def merge_documents_digest(documents):
 
 def materialize_workflow_merged_file(workflow, *, run_id, task_id, conversation_id, actor_user_id, merge_kind,
                                      documents, file_name, output_format, file_content, size_bytes,
-                                     content_sha256, capability, summary, execution_check=None, upload=None,
+                                     content_sha256, capability, summary, upload, execution_check=None,
                                      artifact_container=None):
     """Upload the file a Merge task made, bound to its run (from 1.0.213).
 

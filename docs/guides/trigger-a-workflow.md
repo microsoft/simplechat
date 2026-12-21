@@ -4,7 +4,7 @@ title: "Trigger a workflow"
 description: "Run a workflow now, schedule future runs, and inspect run activity."
 section: "Guides"
 audience: user
-version: "0.261.362"
+version: "1.0.313"
 ---
 
 ## What this does
@@ -87,12 +87,18 @@ Before you ask:
   workflows.
 
 1. Turn on **Orchestrate**, name the workflow, and ask to run it now. Asking about a
-   workflow, or asking for work on a schedule, doesn't start one.
+   workflow, or asking for work on a schedule, doesn't start one. Right after you save
+   a workflow from a proposal in a chat, "run it now" in that chat is enough to name it.
+   Anything you add, such as "there's no earlier week yet", goes into the answer; the
+   plan still starts the saved workflow.
 2. Check the plan card. It names each workflow the plan would start and always waits for
    you, even when your approval mode is a countdown or Auto. A workflow that's turned off
    shows **Paused**. Starting it here runs it once and leaves it turned off.
 3. Select **Approve**. The plan starts each workflow once.
-4. Read the answer. It says which workflows started, and which didn't and why.
+4. Read the answer. It says which workflows started, and which didn't and why. When the
+   plan can't use a workflow's result in the same answer, the answer says where the
+   result will appear, such as posted to this chat when the run finishes. The plan
+   doesn't do the workflow's work a second time itself.
 5. Under the answer, each started workflow shows its run's status: the step it's on,
    the time elapsed, and anything it needs from you. V2 keeps checking while the run
    is in flight, even while you're on another page. Select **Check now** to check

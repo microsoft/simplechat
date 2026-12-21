@@ -137,6 +137,14 @@ path where supported. Existing saved workflows keep their former behavior
 until you change their selection; a saved, frozen chat plan keeps its separate
 replay rules.
 
+From version **1.0.318**, a task with a CSV or Excel file under **Shared
+references** reads every row of it with spreadsheet analysis, as chat does,
+even when its chat capabilities are inherited or not set. The task gets the
+file's columns and first rows as a preview and analyzes the full file. Such a
+task needs chat orchestration and spreadsheet analysis enabled by your
+administrator; if its chat capabilities are set to **Off**, the run stops at
+that task and asks you to turn chat execution on.
+
 Ask AI can change the workflow default, a task override, or restore inheritance.
 For example: "Search the web for current Washington, DC events every Friday,
 and create a personal conversation with the results." Review the capability
@@ -206,6 +214,11 @@ you picked in the chat composer and the ones you referenced with `#`. Chat never
 adds a document it found by searching, even one that helped answer your question.
 To have the workflow read other documents, choose **Edit** and add them to the
 task.
+
+From **1.0.315**, a selected document that a proposed task reads counts as used.
+The card lists it under that task, and the answer doesn't list it among the
+selected sources it did not use. Selected documents that no task reads are
+still listed after the answer.
 
 Then choose one of these:
 

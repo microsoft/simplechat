@@ -2,7 +2,7 @@
 # test_agent_paths_run18.py
 """
 Functional test for the run 18 agent-path fixes.
-Version: 1.0.307
+Version: 1.0.319
 Implemented in: 1.0.90
 The knowledge_not_consulted finding replaced by the agent's own document search: 1.0.160
 

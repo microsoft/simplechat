@@ -33,7 +33,7 @@ def test_actual_http_default_root_gather_retains_renders_and_rechecks_after_rest
     harness = runtime.harness
     # Source-review imports require the initialized application fixture.
     review = importlib.import_module("functions_source_review")
-    screening = importlib.import_module("content_screening.access")
+    importlib.import_module("content_screening.access")
     screening_history = importlib.import_module("content_screening.history")
     authority = {"roles": ("User",)}
     identity_calls = []

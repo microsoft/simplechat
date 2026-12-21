@@ -1,6 +1,6 @@
 # Agent Mode Scheduling Facts and Follow-Up File Rows Fix
 
-**Version:** 1.0.307
+**Version:** 1.0.319
 
 ## Issue
 
@@ -36,7 +36,7 @@ Two run 26 findings, both with an agent selected in chat.
 | `route_backend_chats.py` | Every chat turn's context gets `scheduled_work`. The six table-step calls pass `earlier_turns`. History segments return `earlier_action_results`; the streaming agent and its file step get the earlier turns' calls; the context lists what can be named when a file is owed. `finalize_resumed_agent_reply` takes `earlier_turn_results`. |
 | `functions_tabular_sk_analysis.py` | `earlier_turns` through the three runners; `bounded_earlier_turns` (8 messages, 6,000 characters each) as chat messages before the question. |
 | `functions_tabular_generated_outputs.py` | Mixed-source evidence passes `earlier_turns` and records `computed_for` in coverage. |
-| `functions_generated_file_exports.py` | `earlier_turn_action_results`, `describe_nameable_results`; a named result may give `turn`; `turn_not_available`; `other_nameable_results`; memory and context records are never nameable; guidance names earlier turns. |
+| `functions_generated_file_exports.py` | `earlier_turn_action_results`, `describe_nameable_results`; a named result may give `turn`; `turn_not_available`; `other_nameable_results`; memory and context records are never nameable; a typed not-found result holds no row; guidance names earlier turns. |
 | `semantic_kernel_plugins/generated_file_plugin.py` | `NamedResult.turn`; `turn_action_results()` adds the invocation's earlier results. |
 | `agent_delegation_runtime.py` | `earlier_turn_results` kept on the continuation descriptor when a file is owed. |
 | `route_backend_user_input.py` | A form's continuation passes the kept earlier results to the file step. |

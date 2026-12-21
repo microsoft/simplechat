@@ -2,8 +2,8 @@
 # test_generated_file_earlier_turn_results.py
 """
 Functional test for naming an earlier turn's action results as a file's rows.
-Version: 1.0.307
-Implemented in: 1.0.307
+Version: 1.0.319
+Implemented in: 1.0.319
 
 In run 26 (NASA-02 turn 3) the request "put the exceptions in a CSV" followed a first turn whose
 agent had read the battery telemetry (three parameter histories, the alarms, the events) and a
@@ -103,7 +103,7 @@ def selection(resolved):
 
 
 def test_version():
-    assert_app_version_at_least('1.0.307')
+    assert_app_version_at_least('1.0.319')
 
 
 def test_earlier_results_are_marked_with_their_turn_and_context_is_left_out():
@@ -132,7 +132,7 @@ def test_what_can_be_named_lists_every_turn():
     assert [(item['turn'], item['function_name'], item['call_count'], item['row_count']) for item in nameable] == [
         (0, 'filter_rows', 1, 1),
         (1, 'query_tabular_data', 1, 3),
-        # An empty filter result is read as one row of its own fields, as before 1.0.307.
+        # An empty filter result is read as one row of its own fields, as before 1.0.319.
         (2, 'filter_rows', 1, 1),
         (2, 'list_parameter_history', 3, 36),
         (2, 'list_events', 1, 6),
@@ -143,6 +143,27 @@ def test_what_can_be_named_lists_every_turn():
     # Every listed result resolves as it is listed.
     for item in nameable:
         assert resolve([item])['row_count'] == item['row_count'], item
+
+
+def test_a_read_answered_not_there_holds_no_row():
+    """A typed not-found result (1.0.316) is a successful call whose fields are no file row."""
+    from functions_call_outcomes import not_found_result
+
+    not_there = {
+        'plugin_name': 'OpenApiPlugin', 'function_name': 'search_reports', 'success': True,
+        'function_arguments': {'code': 'X-1'},
+        'function_result': json.dumps(not_found_result('No matches found.', status_code=404, method='GET')),
+    }
+    found = {**not_there, 'function_arguments': {'code': 'X-2'}, 'function_result': json.dumps([{'report': 'R-1'}])}
+    earlier = exports.earlier_turn_action_results([[not_there]])
+    assert exports.describe_nameable_results([not_there, *earlier]) == []
+    for calls, named in (([not_there], {}), (earlier, {'turn': 1})):
+        refused = resolve([{'function_name': 'search_reports', **named}], calls=calls)
+        assert refused['refused_results'][0]['error_code'] == 'result_has_no_rows'
+    # Beside a call that returned data, only the data is a row.
+    both = resolve([{'function_name': 'search_reports'}], calls=[not_there, found])
+    assert both['row_count'] == 1 and both['rows'][0]['report'] == 'R-1'
+    assert 'outcome' not in both['rows'][0]
 
 
 def test_the_battery_exceptions_of_the_first_turn_make_the_file():
@@ -235,7 +256,7 @@ def test_the_route_hands_the_earlier_results_to_the_agent_and_the_file_step():
 
 def test_the_turn_context_lists_what_can_be_named_when_a_file_is_owed():
     owed = {'format': 'csv', 'nameable_results': exports.describe_nameable_results([*THIS_TURN, *EARLIER])}
-    snapshot = build_conversation_context_snapshot({'chat_context': {}}, application_version='1.0.307', owed_file=owed)
+    snapshot = build_conversation_context_snapshot({'chat_context': {}}, application_version='1.0.319', owed_file=owed)
     listed = [(item['turn'], item['function_name']) for item in snapshot['owed_file']['nameable_results']]
     assert listed == [
         (0, 'filter_rows'), (1, 'query_tabular_data'), (2, 'filter_rows'), (2, 'list_parameter_history'),
@@ -247,7 +268,7 @@ def test_the_turn_context_lists_what_can_be_named_when_a_file_is_owed():
         for index in range(40)
     ]}
     metadata = {f'field_{index}': 'x' * 1900 for index in range(80)}
-    small = build_conversation_context_snapshot(metadata, application_version='1.0.307', owed_file=crowded)
+    small = build_conversation_context_snapshot(metadata, application_version='1.0.319', owed_file=crowded)
     assert small['owed_file']['format'] == 'csv' and small['owed_file']['nameable_result_count'] == 40
     assert len(small['owed_file']['nameable_results']) == 20
     assert len(serialize_conversation_context_snapshot(small)) <= CONVERSATION_CONTEXT_MAX_JSON_CHARS

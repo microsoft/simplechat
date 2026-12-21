@@ -1,7 +1,7 @@
 # test_onenote_upload_dispatch.py
 """
 Functional tests for shared OneNote workspace upload dispatch.
-Version: 0.261.400
+Version: 1.0.309
 Implemented in: 0.261.142 (ported from 0.261.045)
 
 Validates shared allowlists, dispatch for every workspace scope, safe error
@@ -93,10 +93,15 @@ class OneNoteUploadDispatchTests(unittest.TestCase):
             "TEMPLATE_EXTENSIONS": (),
             "document_is_available": lambda document: True,
         })
+        # The public upload dispatcher lives in functions_document_intake (import layering part C).
+        chunk_tests.load_functions(
+            APP_ROOT / "functions_document_intake.py",
+            ["process_document_upload_background"],
+            namespace,
+        )
         chunk_tests.load_functions(
             APP_ROOT / "functions_documents.py",
             [
-                "process_document_upload_background",
                 "_process_document_upload_background_impl",
                 "_resolve_processing_complete_status",
                 "_update_failed_document_chunk_count",
@@ -179,7 +184,7 @@ class OneNoteUploadDispatchTests(unittest.TestCase):
                         "_process_document_upload_background_impl": processor,
                     }
                     chunk_tests.load_functions(
-                        APP_ROOT / "functions_documents.py",
+                        APP_ROOT / "functions_document_intake.py",
                         ["process_document_upload_background"],
                         namespace,
                     )

@@ -36,6 +36,7 @@ from functions_review_assist import (
     suggestion_was_edited,
 )
 from functions_review_lifecycle import log_review_suggestion_action
+from public_errors import PublicError
 
 
 REVIEW_WINDOW_DAYS = (7, 30, 90)
@@ -62,8 +63,9 @@ REVIEW_OPERATION_FAILED_CODE = 'operation_failed'
 _DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 
-class ReviewRequestError(ValueError):
-    """A request the Review center APIs refuse as a whole, with a stable code."""
+class ReviewRequestError(PublicError, ValueError):
+    """A request the Review center APIs refuse as a whole, with a stable code. Its message is
+    written for the person, so a route may return it as it is."""
 
     def __init__(self, message, code='invalid_request', status=400):
         super().__init__(message)
