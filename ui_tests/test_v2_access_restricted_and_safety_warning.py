@@ -3,7 +3,7 @@
 Browser coverage for the V2 Access restricted page and the safety warning dialog.
 Version: 0.261.297
 Implemented in: 0.261.297
-Updated for the current app (a focus re-read of bootstrap waits out the 15-second coalescing window): 1.0.414
+Updated for the current app (a focus re-read of bootstrap waits out the 15-second coalescing window): 1.0.415
 
 Serve the real built SPA through Playwright request interception with a closed API
 boundary. Check that a restricted user whose first call is refused lands on the Access

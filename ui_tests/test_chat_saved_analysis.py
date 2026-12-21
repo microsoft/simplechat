@@ -5,7 +5,7 @@ Version: 0.261.424
 Implemented in: 0.261.109
 Retained analyses on failed orchestration replies covered in: 0.261.398
 Answer-first presentation and on-demand Sources covered in: 0.261.424
-Updated for the current V2 composer: 1.0.414 (the Documents control needs the bootstrap's
+Updated for the current V2 composer: 1.0.415 (the Documents control needs the bootstrap's
 documents_available feature, so the V2 seed includes it).
 
 Runs the real classic message/stream modules and React MessageList/Composer/store.

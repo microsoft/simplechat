@@ -14,7 +14,7 @@ metadata receipt no longer confirms a save: 0.261.230
 Every scripted receipt is the server's (the builders in fixtures/group_document_management.py,
 pinned by functional_tests/test_group_document_fixture_parity.py), except the deliberately
 malformed receipts each robustness scenario names.
-Updated for the current documents readiness gate: 1.0.414 (the deployment reports
+Updated for the current documents readiness gate: 1.0.415 (the deployment reports
 documents_available, without which the SPA offers no Upload or upload explanation).
 
 Only HTTP responses are scripted. Components, stores, navigation, downloads,

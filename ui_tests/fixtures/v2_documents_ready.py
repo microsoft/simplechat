@@ -1,8 +1,8 @@
 # v2_documents_ready.py
 """
 Opt-in bootstrap for V2 document tests whose subject is not document readiness.
-Version: 1.0.414
-Implemented in: 1.0.414
+Version: 1.0.415
+Implemented in: 1.0.415
 
 Since 1.0.53 the V2 SPA offers Upload, the Documents composer control and workspace document
 search only when the bootstrap reports ``features.documents_available`` (a workspace is on and

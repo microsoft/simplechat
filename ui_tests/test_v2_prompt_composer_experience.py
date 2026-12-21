@@ -6,7 +6,7 @@ Implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
 Picker search regression fixture updated in: 0.261.395
 Updated for the current composer (documents_available; sources picker read through
-/api/v2/document-sources with per-workspace tags; sends carry document_source_selection): 1.0.414
+/api/v2/document-sources with per-workspace tags; sends carry document_source_selection): 1.0.415
 
 The existing harness bundles the real Composer, MessageList, editors, and stores.
 Only HTTP boundaries are mocked. Canonical messages use the real Python metadata

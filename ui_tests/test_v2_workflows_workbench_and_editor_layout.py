@@ -3,7 +3,7 @@
 UI tests for the V2 Workflows workbench and editor in the Admin Settings design language.
 Version: 1.0.296
 Implemented in: 0.261.271
-Updated for the current Execution card, where Chat capabilities is a choice under the one switch, and the Results card: 1.0.414
+Updated for the current Execution card, where Chat capabilities is a choice under the one switch, and the Results card: 1.0.415
 
 These tests drive the real V2 SPA bundle against the closed workflow API fixture. They check the
 layout the redesign promises, which the behavioural workflow suites don't: one-line rows beside a

@@ -4,7 +4,7 @@ Browser regressions for orchestration follow-up and clarification transport.
 Version: 0.261.139
 Implemented in: 0.261.096
 Model selection transport and live answer attribution: 0.261.103
-Updated for the current question card: 1.0.414 (answers are sent from a review page with
+Updated for the current question card: 1.0.415 (answers are sent from a review page with
 Review answers, then Use these answers, in place of Finish).
 
 Runs the shipped controller, stores, elicitation card, and approval card in the

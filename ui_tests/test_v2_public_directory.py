@@ -5,7 +5,7 @@ Version: 0.261.373
 Implemented in: 0.261.175
 The Create dialog holds keyboard focus and hands it back on close: 0.261.188
 V2 curation removed and classic preferences preserved in: 0.261.373
-Updated for the current chat composer: 1.0.414 (Documents is offered once the deployment reports
+Updated for the current chat composer: 1.0.415 (Documents is offered once the deployment reports
 documents ready, and the Document sources picker replaced the "Search in" select).
 
 Exercises the real public directory surface -- the browse page built on the My Workspace

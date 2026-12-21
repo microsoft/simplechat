@@ -11,7 +11,7 @@ shared conversations, and that it still performs the search highlight, task
 document, and comparison chat upload side effects the personal loader provided.
 
 Regression coverage for issue #1281.
-Updated for the current collaboration loader: 1.0.414 (loadConversationMessages
+Updated for the current collaboration loader: 1.0.415 (loadConversationMessages
 now returns { messages, eventCursor } so the event stream resumes after history).
 """
 

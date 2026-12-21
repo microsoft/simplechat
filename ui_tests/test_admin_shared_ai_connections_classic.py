@@ -3,7 +3,7 @@
 Classic shared connection manager, independent defaults, recovery and operation tests.
 Version: 0.261.436
 Implemented in: 0.261.105; embeddings added in 0.261.106
-Updated for the current AI Connections editor: 1.0.414 (saving the editor writes the
+Updated for the current AI Connections editor: 1.0.415 (saving the editor writes the
 connection through the API and toasts "Connection saved."; model rows use
 data-request-model-for).
 """

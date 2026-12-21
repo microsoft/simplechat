@@ -231,7 +231,8 @@ jobs:
   `npm ci` (for the component harnesses), and Chromium with its system packages,
   then runs `run_tests.py ui --prepare-ui-build --shard K/8 --jobs 3`;
 * `known-failures-shrink-only` fails the pull request when
-  `ui_tests/known_failures.txt` gains an entry;
+  `ui_tests/known_failures.txt` gains an entry (the change that creates a list
+  passes, as there is nothing to compare it with);
 * `ui tests` passes only when all the others passed or were skipped. It is the
   one check to require in branch protection.
 
@@ -241,7 +242,7 @@ jobs:
 |---|---|---|
 | Python functional | about 2,030 | orchestration (230), V2 UI and APIs (185), workflows (160), group workspaces (120), chat (100), tabular analysis (70), documents (60), public workspaces (60), admin (45), models, Microsoft 365, agents, content screening, data management, Cosmos contracts, Control Center, actions, plugins and MCP |
 | JavaScript functional | about 130 | V2 UI logic (`test_v2_*.mjs`), workflow and model connection clients |
-| UI (Playwright) | about 490 | V2 pages and workspaces, admin settings, chat; one staging smoke test |
+| UI (Playwright) | about 500 | V2 pages and workspaces, admin settings, chat; one staging smoke test |
 
 Each test file's header says what it checks and the version it was added in. To
 find the tests for a part of the application, use `select_tests.py --changed`
@@ -256,6 +257,11 @@ who did it, in the change that finishes it.
   settings for Development, Staging and main, add `functional tests` as a
   required status check. Until then nothing blocks a pull request with failing
   tests from merging. Only a repository administrator can change this.
+- [ ] **Require the `ui tests` check.** The same setting for the UI test suite
+  workflow, once it has run on a few pull requests.
+- [ ] **Empty `ui_tests/known_failures.txt`.** 16 entries in 1.0.415. 15 catch
+  an application bug and go when it is fixed; one waits for a functional test on
+  the other list. See the reason on each line.
 - [ ] **Confirm the first Development pull request runs a subset.** The first
   pull request into Development after 0.261.496 should list fewer than 2,000
   files in its `plan` job and finish in about 10 minutes. If it selects too much

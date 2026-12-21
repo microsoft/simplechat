@@ -6,7 +6,7 @@ Implemented in: 0.261.105
 Single orchestration contract updated in: 0.261.139
 Cosmos SDK response coverage added in: 0.261.140
 A reloaded thread shows only the retry's answer, not the attempt it replaced, in: 0.261.304
-Updated for the current run card: 1.0.414 (Review saved attempt and the saving-final-response
+Updated for the current run card: 1.0.415 (Review saved attempt and the saving-final-response
 explanation sit inside collapsed disclosures; the card's status line reads "Saving final response").
 
 Real orchestration routes, executor, durable checkpoint codec, conditional attempts,

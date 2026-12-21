@@ -5,7 +5,7 @@ Version: 1.0.257
 Implemented in: 0.261.255
 Generated documents read only for a thread whose replies ran an upload action: 0.261.302
 Generated documents read once an invitation is joined, not refused while it is pending: 0.261.302
-Updated for the current composer (a pick restores the caret on the next frame before typing resumes): 1.0.414
+Updated for the current composer (a pick restores the caret on the next frame before typing resumes): 1.0.415
 
 This test ensures that, in a shared conversation, a message names the people and the agent it
 was addressed to as pills above its text instead of repeating "@Name" in it; that the composer's

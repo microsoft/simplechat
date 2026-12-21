@@ -3,7 +3,7 @@
 Real-bundle UI tests for explanatory per-task document filters and advisory preview.
 Version: 1.0.296
 Implemented in: 0.261.332
-Updated for the current editor, where a workflow with more than one task is edited in the task builder: 1.0.414
+Updated for the current editor, where a workflow with more than one task is edited in the task builder: 1.0.415
 
 Uses the shared Azure Playwright-compatible closed browser harness. No production
 workflow, document, or model is contacted; saved API payloads are inspected.

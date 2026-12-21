@@ -4,7 +4,7 @@ Browser regression for the V2 orchestration streaming bubble.
 Version: 0.261.318
 Implemented in: 0.261.204
 Agent and tabular cards removed in: 0.261.318
-Updated for the current plan card: 1.0.414 (the running card is a collapsed "quiet activity"
+Updated for the current plan card: 1.0.415 (the running card is a collapsed "quiet activity"
 disclosure holding Run details and a per-step list in place of the step counter, and its status
 line uses the step's purpose: "Reading evidence", "Preparing answer"; the card's own momentary
 "Thinking" between steps is not the bubble's and is not counted).

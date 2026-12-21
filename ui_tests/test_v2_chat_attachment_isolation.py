@@ -3,7 +3,7 @@
 Browser regressions for conversation-owned V2 chat attachments.
 Version: 0.261.414
 Implemented in: 0.261.414
-Updated for the current composer (Documents gated on documents_available): 1.0.414
+Updated for the current composer (Documents gated on documents_available): 1.0.415
 
 The real sidebar, composer, stores, and request builders run against synthetic
 APIs through the existing local/Azure Playwright connection. Navigation must

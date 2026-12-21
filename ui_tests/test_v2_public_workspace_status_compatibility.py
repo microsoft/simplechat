@@ -4,7 +4,7 @@ UI regressions for public workspace status compatibility.
 Version: 0.261.373
 Implemented in: 0.261.355
 V2 availability independent of classic preferences in: 0.261.373
-Updated for the current chat composer: 1.0.414 (the Document sources picker reads
+Updated for the current chat composer: 1.0.415 (the Document sources picker reads
 /api/v2/document-sources and has no "Search in" select; eligibility still comes from the real resolver).
 
 The production directory and composer run with real backend-produced status rows

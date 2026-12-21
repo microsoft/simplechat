@@ -4,7 +4,7 @@ Browser coverage for V2 Activity Logs.
 Version: 0.261.296
 Implemented in: 0.261.284
 Redesigned in: 0.261.296
-Updated for the current router: 1.0.414 (URL filter updates run in a router transition,
+Updated for the current router: 1.0.415 (URL filter updates run in a router transition,
 so the pill test waits for the reload request and the checked state).
 
 Uses local built assets and intercepted APIs, with the shared Azure Playwright

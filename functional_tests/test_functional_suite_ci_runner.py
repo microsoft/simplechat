@@ -2,14 +2,14 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 1.0.414
+Version: 1.0.415
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 Selection through helper code, module objects and same-module uses added in: 0.261.530
 Changed decorators seen as a change to the definition in: 0.261.531
 Non-Python probes in test_support read as the text of the tests that run them in: 1.0.184
 Tests that list a folder selected for every change in: 1.0.234
-The shrink guard passes the change that creates a list in: 1.0.414
+The shrink guard passes the change that creates a list in: 1.0.415
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,

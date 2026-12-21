@@ -3,7 +3,7 @@
 Browser regressions for chat content controls, reply replacement, and admin rechecks.
 Version: 0.261.127
 Implemented in: 0.261.127
-Updated for the current admin settings and chat: 1.0.414 (chat check behavior
+Updated for the current admin settings and chat: 1.0.415 (chat check behavior
 moved to the Content Safety section while Content Screening is withheld, and the
 V2 message list gained a screen-reader status region beside reply notices).
 

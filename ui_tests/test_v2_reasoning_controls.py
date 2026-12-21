@@ -5,7 +5,7 @@ Version: 0.261.327
 Implemented in: 0.261.104; Image requests orchestration image proposals since 0.261.132
 Updated for the current chat (plan reasoning notices shown in the run view, not the approval card;
 background polls and the agent action preflight answered; choosing an agent sends direct agent
-chat rather than a plan): 1.0.414
+chat rather than a plan): 1.0.415
 
 Reuse the local/Azure Playwright fixtures without live model, Azure or retrieval calls.
 """

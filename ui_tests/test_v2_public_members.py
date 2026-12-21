@@ -5,7 +5,7 @@ Version: 0.261.448
 Implemented in: 0.261.179
 An owner or admin keeps Members in a locked, inactive or unrecognized-status workspace, with adding,
 importing and role changes withheld and explained: 0.261.448
-Updated for the current overview counts: 1.0.414 (the overview reads the Members count with one
+Updated for the current overview counts: 1.0.415 (the overview reads the Members count with one
 page_size=1 request, never the member list itself).
 
 Exercises the real Members section -- the shared, scope-driven section (`MembersSection.tsx`) given

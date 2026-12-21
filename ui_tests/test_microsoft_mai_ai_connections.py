@@ -3,7 +3,7 @@
 UI regression coverage for native Microsoft MAI connection configuration.
 Version: 0.261.410
 Implemented in: 0.261.410
-Updated for the current AI Connections editor: 1.0.414 (the admin dialog shows the filled underlying model name, not a Catalog model ID field)
+Updated for the current AI Connections editor: 1.0.415 (the admin dialog shows the filled underlying model name, not a Catalog model ID field)
 
 The existing Azure Playwright-ready fixture serves the built V2 application and
 intercepts every API. These workflows never contact the beta app, acquire model

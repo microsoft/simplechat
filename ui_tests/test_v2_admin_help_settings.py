@@ -21,7 +21,7 @@ registration badge do what the classic page does, in the V2 design language:
 
 Nothing is written to live settings, and unexpected requests fail the test.
 
-Updated for the current Latest Features catalogues: 1.0.414 (the user count is
+Updated for the current Latest Features catalogues: 1.0.415 (the user count is
 derived from the catalogue, the v1.0.0 admin release leads with Scale and Backup
 & Recovery, and the Send Feedback card now sits in the collapsed previous release).
 """

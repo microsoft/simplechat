@@ -4,7 +4,7 @@ Browser-to-Flask regression for self-contained clarification continuation.
 Version: 0.261.411
 Implemented in: 0.261.367
 Focus flow reviewed submission updated in: 0.261.411
-Updated for the current planner: 1.0.414 (the second question carries its own reason,
+Updated for the current planner: 1.0.415 (the second question carries its own reason,
 user_intent, since a repeat of the first question's reason is refused).
 
 The real card, controller, resolver, planner, routes and persistence run unchanged.

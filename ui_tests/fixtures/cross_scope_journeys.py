@@ -3,7 +3,7 @@
 
 Version: 0.261.185
 Implemented in: 0.261.185
-Updated for the current public overview: 1.0.414 (the overview reads its Prompts and Members
+Updated for the current public overview: 1.0.415 (the overview reads its Prompts and Members
 counts as one-row pages, which the public handler now answers for a readable workspace).
 
 The M11 cross-scope journeys prove that a person moving between My Workspace, a group workspace and a

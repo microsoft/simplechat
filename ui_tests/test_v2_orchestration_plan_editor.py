@@ -6,7 +6,7 @@ Implemented in: 0.261.102
 Shared assist thread covered in: 0.261.200
 Document references covered in: 0.261.201
 Focus flow reviewed submission covered in: 0.261.411
-Updated for the current plan editor: 1.0.414 (Add context needs the documents_available feature;
+Updated for the current plan editor: 1.0.415 (Add context needs the documents_available feature;
 the discard check waits for the request, since the question closes as it is sent).
 
 Only HTTP boundaries are mocked. The real store, shared SSE reader, controller,

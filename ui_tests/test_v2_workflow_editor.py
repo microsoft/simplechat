@@ -7,7 +7,7 @@ Readable run-history status labels: 0.261.362
 Personal workflow row delete coverage: 0.261.178
 Personal File Sync is authored, so it is no longer listed as preserved-only: 0.261.207
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
-Updated for the current task builder: task evidence is checked as drawn before the next edit and before saving: 1.0.414
+Updated for the current task builder: task evidence is checked as drawn before the next edit and before saving: 1.0.415
 
 These tests use the real V2 SPA bundle with a closed API fixture. They cover
 create/edit, stable task input bindings, shared references, schema validation,

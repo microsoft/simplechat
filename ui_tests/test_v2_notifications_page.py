@@ -4,7 +4,7 @@ Browser regressions for the V2 Notifications page: filters, search, numbered pag
 entry points that lead to it.
 Version: 0.261.448
 Implemented in: 0.261.448
-Updated for the current page timing: Mark all read's rows are awaited after the read-back, and a page loaded afresh is booted once its bundle has run: 1.0.414
+Updated for the current page timing: Mark all read's rows are awaited after the read-back, and a page loaded afresh is booted once its bundle has run: 1.0.415
 
 Classic's `/notifications` page filters and searches only the page it has fetched, so its totals
 and page links describe the wrong list. The V2 page sends the read filter and the search to the

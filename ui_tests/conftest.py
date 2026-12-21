@@ -4,8 +4,8 @@ Shared pytest configuration for this test directory.
 
 Version: 0.261.203
 Implemented in: 0.261.203 (issue #1572)
-In-memory Cosmos client when no account is configured, as in functional_tests: 1.0.414
-ui_tests/known_failures.txt applied with the functional list's rules: 1.0.414
+In-memory Cosmos client when no account is configured, as in functional_tests: 1.0.415
+ui_tests/known_failures.txt applied with the functional list's rules: 1.0.415
 
 The code between the "pytest return-False guard (#1572)" markers below fails a
 pytest test whose function returns False. The same guard block lives in

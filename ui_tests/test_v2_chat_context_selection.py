@@ -12,7 +12,7 @@ Workspace chat deep-link launch and creation: 0.261.473
 Whole-workspace launch and reasoning roundtrip: 0.261.474
 Links are created in the workspaces' Links sections, not from the chat: 0.261.523
 Shared-editor upload lifecycle stabilization: 0.261.484
-Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.414
+Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.415
 
 The real Composer, DocumentExplorer, stores, router, and request builders run in the
 existing Playwright harness. The shared connection fixture supports a configured Azure

@@ -3,7 +3,7 @@
 Browser regressions for the V2 Workflow Activity page (/v2/workflow-activity).
 Version: 0.261.448
 Implemented in: 0.261.448
-Updated for the current run history, which draws the run it picks from its steps read: 1.0.414
+Updated for the current run history, which draws the run it picks from its steps read: 1.0.415
 
 Exercises the real page, its timeline, detail panel and Microsoft 365 action card, the chat
 header's activity link and a workflow's run history, bundled by fixtures/workflow_activity. Only

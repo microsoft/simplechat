@@ -6,7 +6,7 @@ Implemented in: 0.241.019
 
 This test ensures that Open in Email downloads PNG visual payloads from the
 backend email draft response before opening the mailto draft.
-Updated for the current message export module: 1.0.414 (stubs the diagram
+Updated for the current message export module: 1.0.415 (stubs the diagram
 rasterizer import, returns a toast handle for the progress toast, and expects
 the assistant markdown sent as message_content_override).
 """

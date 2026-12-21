@@ -1,8 +1,8 @@
 # UI Test Suite Repair and Random Ids on Plain-HTTP Hosts Fix
 
-**Version: 1.0.414**
+**Version: 1.0.415**
 
-Fixed in version: **1.0.414**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.415**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -128,6 +128,25 @@ Tests that were right and found an application bug were left failing and listed 
   `scripts/check_known_failures_shrink.py`.
 - Docs: `docs/contributing/testing.md`.
 
+## Product bugs found
+
+These tests are right and the application is not. They are listed in `ui_tests/known_failures.txt`;
+each fix removes its lines.
+
+| Test file | What the application does |
+|---|---|
+| `test_chat_collaboration_invite_toast_button.py` | The pending-invite toast shows its text without the **Review invite** button. |
+| `test_chat_workflow_results.py` (4) | A question about a workflow result that the server refuses disappears from the chat. |
+| `test_content_screening_classic.py` | With screening off, documents still held for review can be selected for chat and download on the classic page. The server check is unchanged. |
+| `test_admin_shared_ai_connections_classic.py` (2) | The classic connection editor repeats two field ids, and stays open when a save finishes during its opening animation. |
+| `test_v2_admin_global_agents_actions.py` | Discarding unsaved Admin Settings to open an editor reports a navigation error in the console. |
+| `test_v2_group_documents.py` | A legacy group document link into an existing conversation loses its document. |
+| `test_v2_workflow_run_wait.py` (2) | A plan waiting for a workflow says only "Waiting for results", not which workflow or for how long. |
+| `test_v2_workspace_authoring.py` (3) | Returning from **New action** to an unedited agent makes its next save conflict, and a failed **Process specification** shows no error. |
+
+One more entry is not an application bug: `test_m365_pending_action_cards.py` runs the functional test
+`test_m365_chat_action_cards.py` for its transcript, and that test is itself a functional known failure.
+
 ## Validation
 
 - `test_random_uuid_plain_http_fallback.py` runs both helpers in Node with `randomUUID` removed and
@@ -135,4 +154,7 @@ Tests that were right and found an application bug were left failing and listed 
   V2 source or the classic scripts calls `randomUUID()` without checking it exists. Its scan flags
   each of the fixed files as they were before.
 - The nine files that failed on `randomUUID` no longer report it.
-- UI suite, file by file on Windows: before, 152 files failing; after, see the counts below.
+- UI suite, file by file on Windows, on this branch before Development 1.0.324 was merged in: 486 of
+  500 files passed or skipped. Nine of the other 14 hold the tests now listed as known failures. Four
+  passed when rerun on their own, and `test_v2_orchestration_recovery.py` had races that are fixed here.
+- The UI test suite workflow runs every file on the pull request.
