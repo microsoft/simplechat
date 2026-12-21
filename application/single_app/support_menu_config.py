@@ -2331,7 +2331,7 @@ _SUPPORT_RELEASE_260_FEATURE_CATALOG = [
 # SimpleChat 1.0.0 rolls up every feature shipped after v0.261.053, including the modern
 # interface that came into Development at v0.261.419. Screenshots come from the launch
 # captures of 4 December 2026 and from the beta; the signed-in user's photo is blurred.
-# The tier is kept current in place, through 1.0.312. Cards added or changed for that
+# The tier is kept current in place, through 1.0.334. Cards added or changed for that
 # refresh use captures of the V2 app served offline with made-up data.
 _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
     _latest_feature_card(
@@ -2391,7 +2391,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Answers That Recover and Say What Is Missing',
         'bi-shield-check',
         'When a step fails, Orchestrate keeps the work that finished, tries another way, and tells you plainly what it could not deliver.',
-        'A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, the planner decides whether another search or read can find it: Orchestrate goes back and gathers when it can, and otherwise delivers the answer at once with the gap stated. If that search does not finish, the answer already prepared is delivered with a note saying so. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. Every answer is also checked claim by claim against what was read, and a difference the check finds is stated in a note under the answer. Together with citations, this guards against made-up answers.',
+        'A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, the planner decides whether another search or read can find it: Orchestrate goes back and gathers when it can, and otherwise delivers the answer at once with the gap stated. If that search does not finish, the answer already prepared is delivered with a note saying so. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. A tool call that found nothing is shown as Nothing found in the reply\'s sources and in workflow activity, not as a failure. Every answer is also checked claim by claim against what was read, and a difference the check finds is stated in a note under the answer. Together with citations, this guards against made-up answers.',
         'This matters because a partial answer that says exactly what is missing is more useful, and safer to act on, than a confident answer that quietly skipped the hard part.',
         [
             'Ask Orchestrate for something that depends on several files or sources.',
@@ -2417,7 +2417,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Turn a Chat Request Into a Workflow',
         'bi-arrow-repeat',
         'Ask for something that repeats, such as "every Monday, read my email and tell me what to focus on", and Orchestrate answers now and proposes a workflow for the runs to come.',
-        'A recurring request gets this period\'s answer as a preview and a proposal card with the workflow\'s name, schedule and steps, and Create & start, Create paused, Edit and Deny. Nothing is created until you choose. Chat can also start one of your saved workflows ("run my weekly digest now") and show its live status under the answer, post a finished run\'s result back into the conversation, answer follow-up questions from a run\'s stored result without running it again, and save a finished answer\'s plan as a workflow with Repeat on a schedule. Work too big for one turn, such as reviewing every contract in a workspace, can be handed to a one-time workflow that reports back when it finishes. It delivers the files you asked for, PowerPoint included, and its card lists them under This run will deliver before you start it.',
+        'A recurring request gets this period\'s answer as a preview and a proposal card with the workflow\'s name, schedule and steps, and Create & start, Create paused, Edit and Deny. Nothing is created until you choose. Chat can also start one of your saved workflows ("run my weekly digest now") and show its live status under the answer, give you the workflow\'s result as it is or worked on as you asked, such as translated or shortened, make a file from that result, post a finished run\'s result back into the conversation, answer follow-up questions from a run\'s stored result without running it again, and save a finished answer\'s plan as a workflow with Repeat on a schedule. Work too big for one turn, such as reviewing every contract in a workspace, can be handed to a one-time workflow that reports back when it finishes. It delivers the files you asked for, PowerPoint included, and its card lists them under This run will deliver before you start it. To change a workflow a conversation created, ask in that conversation: a Proposed changes card marks each new or changed task, and Apply changes saves it with its run history and alert rules kept.',
         'This matters because the requests you make every week can become workflows without leaving the conversation, and you approve each one before it exists.',
         [
             'In Orchestrate, ask for something on a schedule, such as "Every Monday at 8, read my email and tell me what I should focus on this week."',
@@ -2425,6 +2425,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
             'On the proposal card, check the name, the schedule and the steps, then choose Create & start, Create paused, Edit or Deny.',
             'Ask chat to run one of your saved workflows, then follow its status under the answer with Check now or Open run.',
             'When a run posts its result back to the conversation, ask a follow-up question about it.',
+            'In the conversation that created a workflow, ask to change it, review the Proposed changes card, and choose Apply changes.',
             'On a finished answer, choose Repeat on a schedule from its actions to save the plan as a paused workflow.',
             'If an option is missing, ask your admin: workflows and each of these chat options stay off until they turn them on.',
         ],
@@ -2495,7 +2496,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         "A Notification Bell and Alerts You Can't Miss",
         'bi-bell',
         'A bell in the navigation rail collects workflow alerts, approval requests, work waiting on you, finished replies and processed documents, and urgent workflow alerts can require acknowledgment.',
-        'The bell shows your unread count and opens a panel of notifications, newest first, each of which can be opened, marked read or dismissed. When a run or a plan stops for your answer, a Waiting on you notification takes you to it and goes away once you have answered. The Notifications page adds filters, search and paging, and Workflow activity shows a run as a timeline. A workflow alert rule can require acknowledgment, so the alert returns in every tab and on every device until someone selects Acknowledge; it can also play a sound once or until acknowledged, and open medium or full screen for wall displays. A group workflow can alert everyone in the group, and any member can acknowledge it for all. With desktop notifications on, a reply that finishes while the tab is in the background raises a system notification.',
+        'The bell shows your unread count and opens a panel of notifications, newest first, each of which can be opened, marked read or dismissed. When a run or a plan stops for your answer, a Waiting on you notification takes you to it and goes away once you have answered. The Notifications page adds filters, search and paging, and Workflow activity shows a run as a timeline. A workflow alert rule can compare a number a task calculates with a threshold, such as occupancy over 90 percent, without asking a model, and a rule can require acknowledgment, so the alert returns in every tab and on every device until someone selects Acknowledge; it can also play a sound once or until acknowledged, and open medium or full screen for wall displays. A group workflow can alert everyone in the group, and any member can acknowledge it for all. With desktop notifications on, a reply that finishes while the tab is in the background raises a system notification.',
         'This matters because the results of background work reach you wherever you are in SimpleChat, and an alert that matters cannot slip by unread.',
         [
             'Select the bell at the top of the navigation rail to open your notifications.',
@@ -2547,7 +2548,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Emails and Invites Ask for the Details Only You Can Give',
         'bi-calendar-check',
         'When a recipient or a time is missing, SimpleChat asks for it in one form. It never makes one up.',
-        'Ask for an email or a meeting, and the plan states where each recipient, attendee and time comes from. Anything nobody gave is asked for in one form beside the prepared content, and if the directory finds several people with the same name, you pick the right one. Items you ask to approve are listed under You asked for as Email for approval or Meeting for approval, and each waits on a card for you to send or cancel. Choose Continue without to get the draft in the reply, with the reason nothing was made. A Waiting on you notification appears while a run or a plan waits for you.',
+        'Ask for an email or a meeting, and the plan states where each recipient, attendee and time comes from. Anything nobody gave is asked for in one form beside the prepared content, and if the directory finds several people with the same name, you pick the right one. An invite to a group\'s members lists them so you choose who is invited, and an invite sent without a card has its start and end confirmed in the form. Items you ask to approve are listed under You asked for as Email for approval or Meeting for approval, and each waits on a card for you to send or cancel. Choose Continue without to get the draft in the reply, with the reason nothing was made. A Waiting on you notification appears while a run or a plan waits for you.',
         'This matters because an email or an invite only goes to people you named, at a time you chose.',
         [
             'In Orchestrate, ask for something like "Prepare the quarterly review meeting and a summary email for my approval."',
@@ -2572,7 +2573,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'Merge, Check and Export Files in Chat',
         'bi-files',
         'Ask chat to combine spreadsheets or documents into one file, check a PDF for accessibility, or export a table, and download the result from a card under the reply.',
-        'Orchestrate can merge CSV and Excel files into one table, lining up columns with different names, removing duplicates and sorting, and it can join PDFs, Word documents or PowerPoint decks into one file. Code does the merge, not a model, so every row and page arrives exactly as it was. You can also ask for rankings, running totals and pivots across your tables. Each file a plan produces appears as a compact card with its type, size and a Download button, and long exports show their progress. Ask whether a PDF is accessible to hear which fixes matter first, from the file\'s own tags, language, title and fonts. Word review comments, with their authors and replies, and the tables in Excel workbooks are now read in full, and documents created by a chat or a workflow show where they came from.',
+        'Orchestrate can merge CSV and Excel files into one table, lining up columns with different names, removing duplicates and sorting, and it can join PDFs, Word documents or PowerPoint decks into one file. Code does the merge, not a model, so every row and page arrives exactly as it was. You can also ask for rankings, running totals and pivots across your tables. Ask for several files at once, such as a PDF and an exception CSV, and each one is made, or the reply says which one was not. Each file a plan produces appears as a compact card with its type, size and a Download button, and long exports show their progress. Ask whether a PDF is accessible to hear which fixes matter first, from the file\'s own tags, language, title and fonts. Word review comments, with their authors and replies, and the tables in Excel workbooks are now read in full, and documents created by a chat or a workflow show where they came from.',
         'This matters because the routine file work around an answer, combining exports, checking a document or producing a spreadsheet, now happens in the same conversation, with nothing retyped by a model.',
         [
             'Select two or more PDFs or spreadsheets in My Workspace and choose Chat, or name them with #.',
@@ -2741,7 +2742,7 @@ _SUPPORT_RELEASE_100_FEATURE_CATALOG = [
         'See How Much Context a Conversation Uses',
         'bi-speedometer',
         'A ring beside the microphone fills as a conversation grows, so you can see how much of the model\'s room is in use and what is using it.',
-        'Every model can hold only so much of a conversation at once. Where your admins show it, open the ring to see the tokens in use, what is free and what is held back for the reply, and what is using them, by messages, memory, instructions and tools. Talking and listening have their own card, Dictate Live and Listen Along.',
+        'Every model can hold only so much of a conversation at once. Where your admins show it, open the ring to see the tokens in use, what is free and what is held back for the reply, and what is using them, by messages, memory, instructions and tools. The ring also reads replies written by Orchestrate. Talking and listening have their own card, Dictate Live and Listen Along.',
         'This matters because you can see when a long conversation is close to its limit, and start a new one before it gets there.',
         [
             'In a conversation, select the ring beside the microphone to open the Context tab.',
@@ -2835,7 +2836,7 @@ _SUPPORT_LATEST_FEATURE_RELEASE_GROUPS = [
     {
         'id': 'current_release',
         'label': 'Latest Features',
-        'description': 'Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently sharing with end users. Kept current through 1.0.312.',
+        'description': 'Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently sharing with end users. Kept current through 1.0.334.',
         'release_version': '1.0.0',
         'default_expanded': True,
         'collapse_id': 'supportLatestFeaturesCurrentRelease',
@@ -3539,7 +3540,7 @@ _ADMIN_LATEST_FEATURE_RELEASE_GROUPS = [
     {
         'id': 'current_release',
         'label': 'Admin-Managed Latest Features',
-        'description': 'The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance, and rollout guidance for the v1.0.0 feature set, kept current through 1.0.312.',
+        'description': 'The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance, and rollout guidance for the v1.0.0 feature set, kept current through 1.0.334.',
         'release_version': '1.0.0',
         'default_expanded': True,
         'collapse_id': 'adminLatestFeaturesCurrentRelease',

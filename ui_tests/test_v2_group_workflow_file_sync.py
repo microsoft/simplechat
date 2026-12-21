@@ -455,7 +455,7 @@ def test_managers_edit_stored_alerts_natively_with_no_classic_link(workflow_ui):
     expect(rules).to_have_count(2)
     expect(alerts.get_by_role("heading", name="Rule 1: Files changed", exact=True)).to_be_visible()
     expect(alerts.get_by_label("Alert rule 2 task", exact=True)).to_have_value("summarize")
-    expect(alerts.get_by_label("If a model evaluated condition cannot be judged", exact=True)).to_have_count(0)
+    expect(alerts.get_by_label("If a condition cannot be checked", exact=True)).to_have_count(0)
     dialog.get_by_role("button", name="Cancel", exact=True).click()
     expect(dialog).to_have_count(0)
 

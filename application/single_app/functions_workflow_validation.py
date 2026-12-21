@@ -6,6 +6,9 @@ from collections.abc import Mapping
 
 from jsonschema import Draft202012Validator
 
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_RETURNED, is_refused_result, made_good, result_object,
+)
 from functions_workflow_definitions import normalize_workflow_output_contract, workflow_output_kind_matches
 
 
@@ -86,10 +89,19 @@ def workflow_check_contract(contract):
 
 
 def failed_workflow_tool_citation_count(citations):
-    """Count tool calls whose latest recorded outcome for that call is a failure."""
+    """Count the failed tool calls no later call made good.
+
+    Each citation's ``success`` is its invocation record's, set by the one rule of every route
+    (``functions_call_outcomes.call_outcome``). A failed call is made good by a later call that
+    succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.329): the
+    same function with the same arguments, or the same function at all when the failed call was
+    refused for what it asked. Before, only the same arguments made it good, so an agent that
+    corrected a refused query would have left its task failed. Calls with the same function and
+    arguments count once.
+    """
     if not isinstance(citations, list):
         return 0
-    outcomes = {}
+    records = []
     anonymous_failures = 0
     for item in citations:
         if not isinstance(item, Mapping):
@@ -110,11 +122,21 @@ def failed_workflow_tool_citation_count(citations):
                 arguments_key = str(item.get("function_arguments"))
         elif isinstance(item.get("arguments_sha256"), str):
             arguments_key = item["arguments_sha256"]
-        if plugin_name or function_name or tool_name or arguments_key:
-            outcomes[(plugin_name, function_name, tool_name, arguments_key)] = success
-        elif success is False:
-            anonymous_failures += 1
-    return sum(1 for ok in outcomes.values() if ok is False) + anonymous_failures
+        if not (plugin_name or function_name or tool_name or arguments_key):
+            anonymous_failures += success is False
+            continue
+        result = item.get("function_result")
+        records.append({
+            "function": (plugin_name, function_name, tool_name), "arguments": arguments_key,
+            "outcome": CALL_RETURNED if success else CALL_FAILED,
+            "refused": not success and is_refused_result(result),
+            "error_type": None if success else result_object(result).get("error_type"),
+        })
+    failed = {
+        (record["function"], record["arguments"]) for position, record in enumerate(records)
+        if record["outcome"] == CALL_FAILED and not made_good(records, position)
+    }
+    return len(failed) + anonymous_failures
 
 
 def workflow_coverage_status(coverage):

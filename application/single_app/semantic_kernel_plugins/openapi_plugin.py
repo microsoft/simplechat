@@ -66,6 +66,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
     report_plugin_invocation_failure,
 )
 from functions_action_manifest import READ_ONLY_HTTP_METHODS
+from functions_call_outcomes import NOT_FOUND_HTTP_STATUSES, failed_result, not_found_result
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from functions_operation_journal_context import current_operation_journal
@@ -1393,7 +1394,29 @@ class OpenApiPlugin(BasePlugin):
                     raw_text = _redact_openapi_string(response.text)
                     debug_print(f"Returning raw text: {raw_text[:200]}...")
                     report_plugin_invocation_failure("JSON parse error")
-                    return {"error": "JSON parse error", "error_type": "response_not_json", "raw_response": raw_text}
+                    return failed_result({"error": "JSON parse error", "error_type": "response_not_json", "raw_response": raw_text})
+            elif (
+                response.status_code in NOT_FOUND_HTTP_STATUSES
+                and method.lower() in READ_ONLY_HTTP_METHODS
+            ):
+                # The service answered the read: what it asked for is not there. That is the
+                # call's result, not a failed call, in every route that reads it (from 1.0.316).
+                # Its reply is passed on as it came; nothing reads its words.
+                result = not_found_result(
+                    f"The service answered HTTP {response.status_code}: what this call asked for "
+                    "was not found.",
+                    status_code=response.status_code,
+                    method=method.upper(),
+                    operation_id=operation_id,
+                    url=_redact_openapi_url(response.url),
+                    response=_redact_openapi_string(response.text),
+                )
+                log_event(
+                    "[OPEN_API_PLUGIN] Operation answered not found",
+                    extra={"operation_name": operation_id, "status": str(response.status_code)},
+                )
+                self._track_function_call(operation_id, kwargs, result, call_start, full_url)
+                return result
             else:
                 debug_print(f"ERROR - Status {response.status_code}")
                 error_response = _redact_openapi_string(response.text)
@@ -1401,7 +1424,7 @@ class OpenApiPlugin(BasePlugin):
                 
                 # Create error result. Its type, status and method say what happened; a
                 # caller never has to read the body's words (from 1.0.249).
-                error_result = {
+                error_result = failed_result({
                     "error": f"HTTP {response.status_code}",
                     "error_type": "http_status",
                     "status_code": response.status_code,
@@ -1409,7 +1432,7 @@ class OpenApiPlugin(BasePlugin):
                     "url": _redact_openapi_url(response.url),
                     "method": method.upper(),
                     "operation_id": operation_id
-                }
+                })
                 if is_write and response.status_code in OPENAPI_LOST_ANSWER_STATUSES:
                     error_result.update(_openapi_unknown_outcome())
                 
@@ -1420,12 +1443,12 @@ class OpenApiPlugin(BasePlugin):
                 
         except OutboundDestinationError as exc:
             report_plugin_invocation_failure("OpenAPI destination policy rejected the request.")
-            return {"error": exc.public_message, "error_type": "destination_blocked", "operation_id": operation_id}
+            return failed_result({"error": exc.public_message, "error_type": "destination_blocked", "operation_id": operation_id})
         except requests.exceptions.RequestException as req_error:
             redacted_request_error = _redact_openapi_string(str(req_error))
             debug_print(f"Request exception: {redacted_request_error}")
             log_event("[OPEN_API_PLUGIN] Request error for operation", extra={"operation_name": operation_id, "error": str(redacted_request_error)}, level=logging.ERROR)
-            error_result = {
+            error_result = failed_result({
                 "error": f"Request failed: {redacted_request_error}",
                 "error_type": "request_failed",
                 "operation_id": operation_id,
@@ -1434,7 +1457,7 @@ class OpenApiPlugin(BasePlugin):
                 "parameters": _redact_openapi_value(kwargs),
                 "base_url": _redact_openapi_url(self.base_url),
                 "url": _redact_openapi_url(full_url) if 'full_url' in locals() else "unknown",
-            }
+            })
             if is_write and _openapi_request_may_have_run(req_error):
                 error_result.update(_openapi_unknown_outcome())
             report_plugin_invocation_failure("OpenAPI request failed.")
@@ -1443,12 +1466,12 @@ class OpenApiPlugin(BasePlugin):
             redacted_error = _redact_openapi_string(str(e))
             debug_print(f"General exception: {redacted_error}")
             log_event("[OPEN_API_PLUGIN] Unexpected error in operation", extra={"operation_name": operation_id, "error": str(redacted_error)}, level=logging.ERROR)
-            error_result = {
+            error_result = failed_result({
                 "error": f"Unexpected error: {redacted_error}",
                 "error_type": "operation_failed",
                 "operation_id": operation_id,
                 "exception_type": type(e).__name__
-            }
+            })
             report_plugin_invocation_failure("OpenAPI operation failed.")
             return error_result
     

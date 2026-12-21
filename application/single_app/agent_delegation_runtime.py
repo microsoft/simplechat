@@ -593,7 +593,8 @@ class AgentExecution:
 
     def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False,
                  web_result_count=None, owed_file_format=None, knowledge_result_count=None,
-                 turn_request=None, turn_citations=None, turn_outputs=None):
+                 turn_request=None, turn_citations=None, turn_outputs=None, earlier_turn_results=None,
+                 request_intent=None):
         self.agent = agent
         self.reference = deepcopy(reference)
         self.identity = identity
@@ -606,6 +607,14 @@ class AgentExecution:
         # the agent's assigned knowledge).
         self.web_result_count = web_result_count if type(web_result_count) is int else None
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
+        # The turn's request-intent record (from 1.0.332): kept with a question the agent asks,
+        # so the form's continuation owes the files the turn owed.
+        self.request_intent = deepcopy(request_intent) if isinstance(request_intent, dict) else None
+        # The earlier turns' action results, each call marked with its turn (from 1.0.319): kept
+        # with the invocation when a file is owed, so the agent may name one for the file.
+        self.earlier_turn_results = [
+            deepcopy(result) for result in earlier_turn_results or [] if isinstance(result, dict)
+        ]
         self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
         # The request the person's turn makes, as the page sent it (from 1.0.160): the agent's
         # own Document Search action is run for it before the agent answers, when the chat's
@@ -725,8 +734,12 @@ class AgentExecution:
                 # Kept with a question the agent asks, so the form's continuation has them too.
                 if self.web_result_count is not None:
                     descriptor["web_result_count"] = self.web_result_count
+                if self.request_intent:
+                    descriptor["request_intent"] = deepcopy(self.request_intent)
                 if self.owed_file_format and kernel is not None:
                     descriptor["owed_file_format"] = self.owed_file_format
+                    if self.earlier_turn_results:
+                        descriptor["earlier_turn_results"] = deepcopy(self.earlier_turn_results)
                 if self.knowledge_result_count is not None:
                     descriptor["knowledge_result_count"] = self.knowledge_result_count
                 if self.turn_request is not None:
@@ -845,7 +858,7 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
                             cancel_requested=None, budget=None, identity=None, prevent_replay=False,
                             usage_workspace=None, web_result_count=None, owed_file_format=None,
                             knowledge_result_count=None, turn_request=None, turn_citations=None,
-                            turn_outputs=None):
+                            turn_outputs=None, earlier_turn_results=None, request_intent=None):
     from functions_workflow_loop_runners import assert_workflow_loop_agent_type
 
     assert_workflow_loop_agent_type(getattr(agent, "agent_type", "local"))
@@ -858,7 +871,8 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
                           web_result_count=web_result_count, owed_file_format=owed_file_format,
                           knowledge_result_count=knowledge_result_count,
                           turn_request=turn_request, turn_citations=turn_citations,
-                          turn_outputs=turn_outputs)
+                          turn_outputs=turn_outputs, earlier_turn_results=earlier_turn_results,
+                          request_intent=request_intent)
 
 
 async def invoke_scoped_agent(

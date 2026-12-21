@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for paged action rows, truncation disclosure, and carried guidance.
-Version: 1.0.90
+Version: 1.0.332
 Implemented in: 0.260.011; rows from the result the agent names in 1.0.90
 
 A deployment test produced three defects that the log confirmed:
@@ -295,16 +295,22 @@ def test_paging_guidance_reaches_prose_formats():
 
 
 def test_route_resolves_guidance_format_from_clarification():
-    """The chat routes must resolve guidance from the pending format, not the raw message."""
+    """The chat routes take guidance from the turn's request-intent record, not the raw message.
+
+    From 1.0.332 a reply that answers the CSV clarification still owes the CSV because the
+    turn's record says so (the read is given the previous reply and its file outcome); no
+    pattern on the previous reply carries the format forward.
+    """
     print("Testing route guidance format resolution...")
     try:
         route_source = CHAT_SOURCES.read_text(encoding='utf-8')
 
-        # The definition, the two chat paths, and (since 1.0.59) the file publication that
-        # finishes an agent reply written after the person answered the agent's form.
-        assert route_source.count('_resolve_generated_file_guidance_format(') == 4, (
-            'expected one helper definition, both chat paths and the form continuation to use it'
+        # The definition and the two chat paths.
+        assert route_source.count('chat_turn_file_guidance(') == 3, (
+            'expected one helper definition and both chat paths to use it'
         )
+        assert '_resolve_generated_file_guidance_format' not in route_source
+        assert 'resolve_pending_generated_file_format' not in route_source
         assert 'requested_format=get_tabular_generated_output_format(user_message)' not in route_source, (
             'a guidance call still resolves the format from the current message only'
         )

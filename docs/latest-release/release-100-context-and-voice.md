@@ -8,7 +8,7 @@ generated_from_catalog: true
 
 Current release version for See How Much Context a Conversation Uses: **1.0.0**
 
-Every model can hold only so much of a conversation at once. Where your admins show it, open the ring to see the tokens in use, what is free and what is held back for the reply, and what is using them, by messages, memory, instructions and tools. Talking and listening have their own card, Dictate Live and Listen Along.
+Every model can hold only so much of a conversation at once. Where your admins show it, open the ring to see the tokens in use, what is free and what is held back for the reply, and what is using them, by messages, memory, instructions and tools. The ring also reads replies written by Orchestrate. Talking and listening have their own card, Dictate Live and Listen Along.
 
 ## Why It Matters
 

@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.262
+Version: 1.0.321
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -17,7 +17,8 @@ kind, and the turn's context is a piece of evidence); 1.0.147 (what a later step
 owns is judged when that step has run); 1.0.201 (the only check, for chat and saved workflow
 tasks; the check made on the whole answer, its word lists and its setting removed); 1.0.262 (the
 person's words beside the app's reading of them, and a difference with the run's record written
-from its values)
+from its values); 1.0.321 (a verdict is kept by the pieces its call held, the items of the same
+request scope are kept for another answer, and every call is timed by stage)
 
 ## Overview
 
@@ -399,10 +400,39 @@ broken format (`rewrite`). Saved records still count it.
 
 ### Verdicts carried across a correction
 
-- A claim whose wording, kind and place did not change keeps its verdicts while the evidence is
-  the same by digest. For a conclusion, the claims it rests on must not have changed either.
-  Only new or reworded claims are asked again. A wording the earlier check held twice is asked
-  again.
+- A claim whose wording, kind and place did not change keeps its verdicts. For a conclusion, the
+  claims it rests on must not have changed either. A wording the earlier check held twice is
+  asked again.
+- From 1.0.321 (`CLAIM_CHECK_VERSION` 12) a verdict is kept by the pieces its call held, not by
+  the whole evidence. Each evidence call records the digest of every piece it was given (what the
+  piece holds, and whether it is a page of the public web), and a claim keeps the verdicts of
+  every earlier call whose pieces are all unchanged. A piece the answer step now names otherwise
+  is found by its digest, when exactly one piece holds it. The claim is asked only of the pieces
+  of its pool none of its kept verdicts held: a piece a round of the gap loop added, or one whose
+  content changed. Before, one new piece changed the digest of the whole evidence, and every claim
+  was asked of every piece again. Every claim of a checked answer still has a verdict about every
+  piece it is checked with.
+
+  ```mermaid
+  flowchart LR
+      A[Claim, wording unchanged] --> B{Each earlier call: every piece unchanged by digest?}
+      B -- yes --> C[Its verdicts kept]
+      B -- no --> D[Its verdicts not kept]
+      C --> E{Pieces no kept verdict held}
+      D --> E
+      E -- none --> F[Not asked]
+      E -- a page of the public web, or a kept verdict a page stated of something else --> G[Asked of every piece]
+      E -- other pieces --> H[Asked of those pieces only]
+  ```
+
+  Two cases ask a claim of every piece again, because only a call that holds both pieces can
+  link them: a kept verdict that a page of the public web stated the claim of something else
+  (`unlinked`), and a page of the web the claim is still to be asked of. All pieces usually go in
+  one call, so that costs input, not calls.
+- The items a check lists are kept for the check of another answer to the same request, with the
+  same deliverables and delivered outputs (by digest; from 1.0.321). A round of the gap loop
+  revises its held answer, and its check is given the held check's items, so the gaps it set out
+  to fill keep their ids.
 - A proposal, which has no verdicts, keeps its judgment while it and the claims it rests on are
   unchanged (from 1.0.83).
 - A check record saved under an earlier version of the check is neither resumed nor carried,
@@ -499,6 +529,13 @@ a harness detail record: it reaches telemetry only while
 | `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.51) |
 | `marker_count`, `person_only_claim_count` | Claim by claim: the server's citation markers left out of the parts, and absence claims that name what only the person can supply (1.0.132) |
 | `answer_write_count`, `gather_round_count`, `gather_call_count`, `gather_asked_again_count`, `divided_input_count`, `gathered_statement_count`, `candidate_reply_asked_again_count` | Writing the answer: writings (the first and each writing again), gathering rounds and calls, replies asked again, inputs divided, the statements of the last round, and replies that were not `{"candidate": text}` |
+| `<stage>_call_ms`, `check_call_ms`, `answer_write_ms`, `gather_call_ms` | From 1.0.321: the milliseconds the calls of each stage took, waits for the model service included, the checks' sum, and the answer step's writes and gathering calls |
+| `partly_carried_claim_count`, `carried_verdict_set_count`, `reused_item_count`, `continued_held_answer` | From 1.0.321: claims asked only of the pieces their kept verdicts did not hold, the kept verdict sets, the items kept from an earlier check, and whether the check went on from a held answer's check |
+
+From 1.0.321 every answer-check report also has `timing`, the calls and milliseconds by stage
+(`write`, `gather`, `items`, `labels`, `evidence`, `conclusion`, `correction`), which the step's
+record keeps and the turn's ledger route returns with `answer_check`. It is not a log record, so
+it is there with the detailed log off.
 
 Added to records that are always sent:
 
@@ -567,7 +604,11 @@ the correction and the answer step that existed before.
   calls, a check entered again, every kind of reply the check cannot use, an item only stated as
   absent, emptied structures, every finding to the answer step, that no finding of the check
   made claim by claim withholds an answer while the whole-answer check still does, an emptied
-  structure returned once and then set aside, the reply object, and the setting.
+  structure returned once and then set aside, the reply object, and the setting. From 1.0.321 a
+  check of another answer to the same request is given the items an earlier check listed.
+- `functional_tests/test_orchestration_gap_round_speed.py` (12 tests, 1.0.321): verdicts kept by
+  the pieces their call held (a piece added, changed or renamed, and the web cases), the check of
+  a held answer's revision, the calls and milliseconds by stage, and the saved rounds of run 25.
 - `functional_tests/test_orchestration_delivered_check.py` (14 tests, 1.0.147): ARMY-08 t3 and
   FAA-10 t2 from their saved plans, checks and outputs, before and after; a render step that does
   not make its file, four ways; the typed fields; and two full turns, one whose render step makes

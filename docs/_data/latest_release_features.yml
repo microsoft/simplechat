@@ -7,7 +7,7 @@ current_release:
   id: current_release
   label: SimpleChat 1.0.0 Latest Features
   description: Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently
-    sharing with end users. Kept current through 1.0.312.
+    sharing with end users. Kept current through 1.0.334.
   badge: Current release
   release_version: 1.0.0
   slugs:
@@ -35,7 +35,7 @@ current_release_admin:
   id: current_release_admin
   label: Admin-Managed Latest Features
   description: The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance,
-    and rollout guidance for the v1.0.0 feature set, kept current through 1.0.312.
+    and rollout guidance for the v1.0.0 feature set, kept current through 1.0.334.
   badge: Admin release
   release_version: 1.0.0
   slugs:

@@ -73,7 +73,7 @@ from functions_orchestration_schema import (
     retained_result_producers,
 )
 from functions_orchestration_workflow_context import workflow_planning_configured, workflow_planning_option
-from functions_orchestration_workflow_run_wait import with_headless_capability_ids
+from functions_orchestration_workflow_run_wait import with_headless_capability_ids, with_standing_plan
 from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 TURN_CONTEXT_FIELDS = (
@@ -508,7 +508,7 @@ def validate_edited_plan(
             contract_version=contract_version, existing_results=existing_results,
             composition_profiles=composition_profiles, export_catalog=admitted_catalog,
             workflow_step_preparers=build_workflow_step_preparers(),
-            **workflow_planning_option(workflow_planning),
+            **workflow_planning_option(with_standing_plan(workflow_planning)),
         )
         validate_plan_document_source_kinds(checked, {
             item['document_id']: item['source_kind']
@@ -536,6 +536,9 @@ def validate_edited_plan(
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
         result_documents=result_documents, result_producers=result_producers,
+        # Only for the documents a proposal or a started workflow will read, which an edited
+        # plan states as accounted for the same way (from 1.0.315).
+        workflow_planning=workflow_planning,
         # No planner is asked here: a saved plan that stood without these stands again.
         standing_rules=STANDING_RULES,
     )

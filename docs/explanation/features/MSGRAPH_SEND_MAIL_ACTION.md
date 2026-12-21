@@ -54,6 +54,11 @@ Supported delivery choices:
 - **Draft with delayed send** creates and submits a delayed-send draft using the configured delay.
 - **Auto send** sends the message automatically from the signed-in user's mailbox.
 
+In chat orchestration, an email that goes out with **Draft with delayed send** or **Auto send** is
+held to what the user gave: its recipients come from the user's request or a form answer, and each
+planned email is sent once. From **1.0.325** this holds for an agent's step as well as an action
+step. See [one check for every route](ORCHESTRATION_STEP_FIELD_FORM.md#one-check-for-every-route).
+
 ## Testing and Validation
 
 - Functional test coverage: `functional_tests/test_msgraph_plugin_operations.py`

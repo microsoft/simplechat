@@ -182,6 +182,10 @@ def _chat_continue(item, user_id):
                 user_id=user_id, agent_citations=citations,
                 # What the turn's own steps made or queued before the question (from 1.0.194).
                 turn_outputs=descriptor.get("turn_outputs"),
+                # The earlier turns' action results the agent could name (from 1.0.319).
+                earlier_turn_results=descriptor.get("earlier_turn_results"),
+                # The turn's request-intent record, as the question kept it (from 1.0.332).
+                request_intent=descriptor.get("request_intent"),
             )
             outcome_record = finished["metadata"]["agent_reply_outcome"]
             if not written.strip():

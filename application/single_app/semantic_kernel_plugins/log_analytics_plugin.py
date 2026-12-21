@@ -11,6 +11,7 @@ from datetime import timedelta
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
+from functions_call_outcomes import failed_result, not_found_result
 from functions_azure_endpoint_validation import (
     validate_azure_entra_authority_host,
     validate_azure_monitor_query_endpoint,
@@ -297,9 +298,9 @@ class LogAnalyticsPlugin(BasePlugin):
         except Exception as ex:
             # If the exception is a dict from get_valid_access_token, propagate it
             if ex.args and isinstance(ex.args[0], dict):
-                return {"error_type": "access_token_unavailable", **ex.args[0]}
+                return failed_result({"error_type": "access_token_unavailable", **ex.args[0]})
             msg = str(ex)
-            return {"error": msg, "error_type": "query_failed"}
+            return failed_result({"error": msg, "error_type": "query_failed"})
         try:
             logging.debug("[LA] list_tables raw response: %s", repr(response))
         except Exception as e:
@@ -457,9 +458,9 @@ class LogAnalyticsPlugin(BasePlugin):
         except Exception as ex:
             # If the exception is a dict from get_valid_access_token, propagate it
             if ex.args and isinstance(ex.args[0], dict):
-                return {"error_type": "access_token_unavailable", **ex.args[0]}
+                return failed_result({"error_type": "access_token_unavailable", **ex.args[0]})
             msg = str(ex)
-            return {"error": msg, "error_type": "query_failed"}
+            return failed_result({"error": msg, "error_type": "query_failed"})
         results = []
         try:
             if response.tables:
@@ -502,20 +503,18 @@ class LogAnalyticsPlugin(BasePlugin):
             # Handle unexpected result types
             if not isinstance(results, list) or (results and not isinstance(results[0], dict)):
                 logging.warning(f"[LA] run_query returned unexpected value: {repr(results)}")
-                return {
+                return failed_result({
                     "error": "No rows found for the query and timeframe.",
                     "error_type": "result_unreadable",
-                }
+                })
             if not results:
-                # The query ran and matched nothing: the service's answer, not a failed call.
-                return {
-                    "error": "No rows found for the query and timeframe.",
-                    "error_type": "not_found", "reads_only": True,
-                }
+                # The query ran and matched nothing: the service's answer, not a failed call
+                # (typed so from 1.0.316).
+                return not_found_result("No rows found for the query and timeframe.")
             return results
         except Exception as e:
             logging.error(f"[LA] Error processing query results: {e}")
-            return {"error": "Failed to process query results.", "error_type": "result_unreadable"}
+            return failed_result({"error": "Failed to process query results.", "error_type": "result_unreadable"})
         finally:
             history_user_id = self._get_authenticated_history_user_id()
             if history_user_id:

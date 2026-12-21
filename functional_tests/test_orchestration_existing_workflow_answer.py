@@ -169,6 +169,8 @@ def test_the_argument_is_shown_only_with_a_catalog_that_lists_a_workflow(registr
         # Everything else about compose, and every other capability, is unchanged.
         expected = deepcopy(_compose_inputs(before))
         expected["properties"].pop("workflows")
+        # The other saved workflow argument needs a waitable workflow as well (from 1.0.331).
+        expected["properties"].pop("saved_run_result")
         assert inputs == expected
         assert narrowed[1] == before[1]
     assert projection == before
@@ -176,7 +178,9 @@ def test_the_argument_is_shown_only_with_a_catalog_that_lists_a_workflow(registr
     listed = wf.workflow_planner_projection(_build(wf, []))
     assert listed["catalog"]["workflows"]
     shown = registry.planner_capabilities_for_workflows(projection, listed)
-    assert _compose_inputs(shown) == _compose_inputs(before)
+    expected = deepcopy(_compose_inputs(before))
+    expected["properties"].pop("saved_run_result")
+    assert _compose_inputs(shown) == expected
     assert projection == before
 
 

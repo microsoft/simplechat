@@ -2,13 +2,13 @@
 
 ## Overview
 
-SimpleChat 1.0.0 gets its own tier in both Latest Features catalogs: the user-facing page under **Support > Latest Features** and the **Admin Latest Features** section of Admin Settings. The new tier rolls up every feature shipped after v0.261.053, including the whole modern interface that came into Development at v0.261.419, through v1.0.312. Bug fixes are left out; the cards describe what people can now do.
+SimpleChat 1.0.0 gets its own tier in both Latest Features catalogs: the user-facing page under **Support > Latest Features** and the **Admin Latest Features** section of Admin Settings. The new tier rolls up every feature shipped after v0.261.053, including the whole modern interface that came into Development at v0.261.419, through v1.0.334. Bug fixes are left out; the cards describe what people can now do.
 
 Each card follows the existing pattern: a summary, details, why it matters, numbered "How To Try It" steps, shortcut links, and screenshots.
 
 Implemented in version: **1.0.27**
 
-Brought up to date through 1.0.312 in version: **1.0.407** (see Refresh through 1.0.312)
+Brought up to date through 1.0.334 in version: **1.0.335** (see Refresh through 1.0.334)
 
 ## Dependencies
 
@@ -19,13 +19,13 @@ Brought up to date through 1.0.312 in version: **1.0.407** (see Refresh through 
 - `functional_tests/test_admin_latest_features_tab.py`, `functional_tests/test_latest_features_release_group_integrity.py`, `functional_tests/test_latest_release_docs_structure.py` and the other Latest Features guards
 - Launch screens captured on 4 December 2026 from the beta for the 1.0 launch
 - Captures taken on 5 December 2026 from the shared beta, build 0.261.555 (see Capture status)
-- Captures taken on 21 December 2026 from the modern interface served offline with made-up data (see Refresh through 1.0.312)
+- Captures taken on 21 December 2026 from the modern interface served offline with made-up data (see Refresh through 1.0.334)
 
 ## Plan
 
 ### Scope
 
-- **In:** features shipped after v0.261.053, through v1.0.312. The modern interface was built on its own branch with its own version numbers and arrived in Development at v0.261.419, so all of it is in.
+- **In:** features shipped after v0.261.053, through v1.0.334. The modern interface was built on its own branch with its own version numbers and arrived in Development at v0.261.419, so all of it is in.
 - **Out:** bug fixes, test-only work, internal refactors, and deployer changes with no admin-facing control. Content Safety and content screening stay out of the copy.
 - **Gap to note:** classic-interface items released from v0.261.002 to v0.261.053 (for example the prompts workbench, XSD ingestion and the custom endpoint providers) are in no catalog tier. They sit before the boundary the request set.
 
@@ -95,7 +95,7 @@ Card ids are `release_100_<slug>` and `admin_release_100_<slug>`. Collapse ids s
 
 ### Capture status
 
-Sixteen screenshots were captured on 5 December 2026 from the shared beta, build 0.261.555, at 1600 x 900 and scaled to 1280 x 720 like the launch screens. The captures replaced or added since are listed under Refresh through 1.0.312.
+Sixteen screenshots were captured on 5 December 2026 from the shared beta, build 0.261.555, at 1600 x 900 and scaled to 1280 x 720 like the launch screens. The captures replaced or added since are listed under Refresh through 1.0.334.
 
 - **Chat links (user):** the Links list and the link builder. The beta had no personal link, and its only link belongs to a group named after a real agency, so a temporary personal link with the builder's choices was made for the capture and revoked right after. Revoking deletes the link, and the beta's links are as they were.
 - **Review center (admin):** cropped to the feedback dashboard; the review center's navigation and header, which name the safety pages, are left out.
@@ -104,9 +104,9 @@ Sixteen screenshots were captured on 5 December 2026 from the shared beta, build
 - **Backup (admin):** the browser's on-page badge beside the account photo was replaced with the same blank rail and navigation from the Telemetry capture, which is identical there.
 - The admin screenshots from this set show the beta's header, "Version: 0.261.555".
 
-### Refresh through 1.0.312
+### Refresh through 1.0.334
 
-The 1.0 tier was brought up to date in place: no tier shift, `release_version` stays 1.0.0, existing card ids are unchanged, and the group descriptions say the list is current through 1.0.312.
+The 1.0 tier was brought up to date in place: no tier shift, `release_version` stays 1.0.0, existing card ids are unchanged, and the group descriptions say the list is current through 1.0.334.
 
 - **New user cards:** `release_100_workflow_runs`, `release_100_email_and_invites` and `release_100_voice`. They default to visible, because each has real screenshots.
 - **New admin cards:** `admin_release_100_token_limits`, which links to the per-user token limit guide, and `admin_release_100_voice`.
@@ -141,7 +141,7 @@ Lookup entries for the v0.261.001 guides now carry the "Previous Release" and "P
 
 ### Updated tests
 
-- `functional_tests/test_admin_latest_features_tab.py`: user and admin current ids, galleries and tier versions now name the 1.0.0 cards; every v0.261.001 and v0.250.001 admin card must still appear in the previous or archive tier. A card listed in `ADMIN_FEATURES_WITHOUT_SCREENSHOTS` is checked for an empty gallery; the list is empty since 1.0.407.
+- `functional_tests/test_admin_latest_features_tab.py`: user and admin current ids, galleries and tier versions now name the 1.0.0 cards; every v0.261.001 and v0.250.001 admin card must still appear in the previous or archive tier. A card listed in `ADMIN_FEATURES_WITHOUT_SCREENSHOTS` is checked for an empty gallery; the list is empty since 1.0.335.
 - `functional_tests/test_support_menu_user_feature.py`: the current user tier is v1.0.0 and its cards and screenshots use `release_100_` names.
 - `functional_tests/test_latest_release_docs_structure.py`: pins the 20 user guides and their galleries, parses guide front matter as YAML (generated guides quote titles that contain a colon), and checks the four previous groups.
 - `ui_tests/test_support_latest_features_image_modal.py` and `ui_tests/test_admin_latest_features_previous_release_images.py`: check 1.0.0 cards (Orchestrate, Color Modes, Control Center, Branding) where they checked v0.261.001 cards.
@@ -158,4 +158,4 @@ Lookup entries for the v0.261.001 guides now carry the "Previous Release" and "P
 
 On 5 December 2026, after the captures, `python scripts/build_latest_release_docs.py --check` reports no drift and the ten Latest Features files pass, 50 tests, each run on its own: `test_admin_latest_features_tab.py` (8), `test_latest_features_release_group_integrity.py` (7), `test_latest_release_docs_structure.py` (1), `test_docs_latest_release_catalog_parity.py` (6), `test_latest_feature_action_targets.py` (4), `test_support_menu_user_feature.py` (5), `test_v2_admin_latest_features_api.py` (8), `test_latest_features_action_links.py` (1), `test_v2_admin_help_parity.py` (9) and `test_latest_features_v2_icon_coverage.py` (1). The two UI tests need a running app and run in CI.
 
-On 21 December 2026, after the refresh through 1.0.312, the generator reports no drift and the same ten files pass, 50 tests, each run on its own. The documentation link check also passes.
+On 21 December 2026, after the refresh through 1.0.334, the generator reports no drift and the same ten files pass, 50 tests, each run on its own. The documentation link check also passes.
