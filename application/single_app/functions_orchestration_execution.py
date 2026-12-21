@@ -856,6 +856,7 @@ class HarnessExecution:
         self._delivery_only = False
         self._delivery_context_denied = False
         self._saved_model_metadata = {}
+        self._follow_through_result = None
         self._saved_reasoning = {}
         self._saved_memory_citations = []
         self._execution_lock = threading.Lock()
@@ -2050,6 +2051,64 @@ class HarnessExecution:
                     code=COMPLETED_RESULTS_LISTED, outcome=state, count=count,
                 )
 
+    def _follow_through(self, prepared, execution_steps):
+        """Follow-up questions and memory changes for a delivered answer, made once per close.
+
+        The same pass as normal chat (functions_turn_follow_through), given the work the plan
+        did as well. A finalize that is refreshed reuses the first result, so a requested
+        memory change is never saved twice. Returns ``(metadata or None, thoughts)``.
+        """
+        if self._follow_through_result is not None:
+            return self._follow_through_result
+        self._follow_through_result = (None, [])
+        memory = getattr(self.context, "memory_context", None) if self.context is not None else None
+        if self.answer_model is None or not isinstance(memory, dict) or not prepared:
+            return self._follow_through_result
+        # Imported here, like the run step's modules: only a delivered answer needs them.
+        from functions_settings import get_user_settings
+        from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through
+
+        scope = memory.get("scope") if memory.get("status") not in {"disabled", "unavailable"} else None
+        user_id = self.record["user_id"]
+        try:
+            user_settings = (get_user_settings(user_id) or {}).get("settings") or {}
+        except Exception:
+            user_settings = {}
+        options = resolve_follow_through_options(
+            self.settings, user_settings,
+            private_conversation=(memory.get("audience") or {}).get("kind") == "personal",
+            memory_scope_available=isinstance(scope, dict) and bool(scope.get("id")),
+        )
+        plan = self.record.get("plan") or {}
+        statuses = {
+            step.get("step_id"): step.get("status")
+            for step in execution_steps or [] if isinstance(step, dict)
+        }
+        work = [f"Plan: {(plan.get('intent') or {}).get('summary') or ''}"]
+        work.extend(
+            f"- {step.get('title') or step.get('capability_id')}: {statuses.get(step.get('step_id')) or 'not run'}"
+            for step in plan.get("steps") or [] if isinstance(step, dict) and step.get("enabled", True)
+        )
+        snapshot = getattr(self.context, "conversation_context", None)
+        history = snapshot.get("messages") if isinstance(snapshot, dict) else snapshot
+        metadata, thoughts, _usage = run_turn_follow_through(
+            self.answer_model.create_completion, self.answer_model.deployment,
+            options=options, user_message=self.record.get("user_message") or "", answer=prepared,
+            conversation_id=self.record["conversation_id"],
+            scope_type=(scope or {}).get("type"), scope_id=(scope or {}).get("id"),
+            recent_user_messages=[
+                message.get("content") for message in history or []
+                if isinstance(message, dict) and message.get("role") == "user"
+                and isinstance(message.get("content"), str)
+            ],
+            work_summary="\n".join(work),
+            log_context={"execution_path": "orchestration", "run_id": self.record["id"]},
+        )
+        for thought in thoughts:
+            self._send(build_planning_thought(thought["content"]))
+        self._follow_through_result = (metadata, thoughts)
+        return self._follow_through_result
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -2432,6 +2491,11 @@ class HarnessExecution:
             self.answer_model.metadata() if self.answer_model is not None
             else deepcopy(self._saved_model_metadata)
         )
+        follow_through = (
+            self._follow_through(prepared, current.get("execution_steps"))[0]
+            if error is None and prepared and status not in {"waiting", "cancelled"} and not output_check.blocked
+            else None
+        )
         message_id = orchestration_answer_message_id(self.record["id"])
         timestamp = current.get("assistant_message_created_at") or _now_iso()
         updates = {
@@ -2495,6 +2559,8 @@ class HarnessExecution:
                 **({"turn_disposition": disposition} if disposition else {}),
             },
             "token_usage": combined_usage, **reasoning,
+            # Follow-up questions and memory changes (functions_turn_follow_through).
+            **({"follow_through": follow_through} if follow_through else {}),
             **({"evidence_status": evidence_status} if evidence_status and prepared and not output_check.blocked else {}),
             # The lineage the answer's stored workflow results need, so every later read masks it.
             **(

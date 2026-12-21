@@ -6,6 +6,7 @@ import {
     markUserMessageMetadataUnconfirmed,
     refreshUserMessageMetadata,
     renderAiMessageContent,
+    renderAssistantFollowThrough,
     setUserMessageStreamingActionsDisabled,
     updateUserMessageId,
 } from './chat-messages.js';
@@ -1993,6 +1994,9 @@ function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackA
 
     if (existingFinalMessage && !readSavedAnalyses(finalData.metadata).length && !finalData.replace_content && !finalData.blocked) {
         renderMessageReasoningAdjustments(existingFinalMessage, getMessageReasoningAdjustments(finalData));
+        if (finalData.metadata?.follow_through) {
+            renderAssistantFollowThrough(existingFinalMessage, finalData.metadata.follow_through, finalData.conversation_id);
+        }
         markStreamingConversationReadIfActive(finalData.conversation_id, 'live streaming completion');
         notifyConversationDocumentsMayHaveChanged(
             finalData.conversation_id,

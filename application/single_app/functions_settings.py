@@ -2315,6 +2315,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_chat_file_uploads': True,
         'enable_conversation_contents_drawer': True,
         'enable_context_usage_display': True,
+        # Follow-up questions and memory suggestions under each answer
+        # (functions_turn_follow_through). Memory suggestions also need Fact Memory.
+        'enable_suggested_follow_ups': True,
+        'enable_memory_suggestions': True,
         'enable_chat_links': True,
         'require_member_of_chat_file_upload_user': False,
         'enforce_workspace_scope_lock': True,

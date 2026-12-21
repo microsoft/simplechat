@@ -125,6 +125,10 @@ import { orchestrationProposedWorkflow } from '../../lib/workflowProposals';
 import { orchestrationStartedWorkflow } from '../../lib/orchestrationWorkflowRuns';
 import { orchestrationHandedOffWorkflow } from '../../lib/workflowHandoffs';
 import { readWorkflowDelivery } from '../../lib/workflowDelivery';
+import { readFollowThrough } from '../../lib/followThrough';
+import { FollowUpPills, useSuggestedFollowUpsEnabled } from './FollowUpPills';
+import { MemoryChangeLines } from './MemoryChangeLines';
+import { useUserSettingsStore } from '../../stores/userSettingsStore';
 import { workflowRunTrackerShouldRun } from '../../lib/workflowRunTracker';
 import { readSavedAnalyses, sameAnalysis, savedAnalysisLimitation } from '../../lib/savedAnalysis';
 import { readMessagePrompt } from '../../lib/messagePrompt';
@@ -891,6 +895,14 @@ function MessageBubbleInner({
     const liveRunStatus = useBootstrapStore((state) => workflowRunTrackerShouldRun(state.data?.features));
     // A result or note a chat-started workflow run posted back to this conversation.
     const workflowDelivery = useMemo(() => readWorkflowDelivery(message), [message]);
+    const factMemoryOn = useBootstrapStore((state) => state.data?.features?.enable_fact_memory_plugin !== false);
+    // With suggestions turned off, an unanswered offer is not shown; a change already saved still is.
+    const memorySuggestionsOn = useUserSettingsStore((state) => state.settings.memorySuggestionsEnabled !== false);
+    const memoryChanges = useMemo(
+        () => (factMemoryOn ? readFollowThrough(message.metadata)?.memory ?? [] : [])
+            .filter((change) => memorySuggestionsOn || change.status !== 'suggested'),
+        [factMemoryOn, memorySuggestionsOn, message.metadata],
+    );
     // the thread, which is often: the list re-renders on each streaming token.
     const masks = useMemo(() => readMaskState(message), [message]);
     // A stable list, so the image cards' shared scope is not rebuilt on every render.
@@ -1367,6 +1379,16 @@ function MessageBubbleInner({
                                 metadata={message.metadata}
                             />
                         ) : null}
+                        {/* Proposed and saved memory changes, for the person who asked, in their own conversation. */}
+                        {memoryChanges.length > 0 && message.role === 'assistant' && masks.ranges.length === 0
+                            && !masks.fullyMasked && personalConversation
+                            && message.conversation_id === activeConversationId ? (
+                            <MemoryChangeLines
+                                changes={memoryChanges}
+                                conversationId={message.conversation_id}
+                                messageId={message.id}
+                            />
+                        ) : null}
                         {masks.ranges.length === 0 && <EvidenceStatusFooter
                             status={readEvidenceStatus(message.metadata?.evidence_status)}
                             analysisNotice={savedAnalysisLimitation(savedAnalyses, analysisUnavailable)}
@@ -1813,6 +1835,19 @@ export function MessageList() {
     const planAnchor = activeTurnId
         ? threadMessages.find((message) => message.role === 'user' && messageOrchestrationTurn(message) === activeTurnId)?.id
         : undefined;
+    // Suggested follow-ups hang under the latest answer only, in the reader's own personal
+    // conversation, once nothing is streaming. Sending anything moves the latest message on.
+    const followUpsEnabled = useSuggestedFollowUpsEnabled();
+    const lastThreadMessage = threadMessages[threadMessages.length - 1];
+    const followUps = useMemo(
+        () => (lastThreadMessage?.role === 'assistant'
+            ? readFollowThrough(lastThreadMessage.metadata)?.follow_ups ?? [] : []),
+        [lastThreadMessage],
+    );
+    const followUpMessageId = followUpsEnabled && !streaming && followUps.length > 0
+        && activeConversationKind === 'personal' && lastThreadMessage
+        && lastThreadMessage.conversation_id === activeConversationId
+        ? lastThreadMessage.id : null;
     const tailPlan = !planAnchor && !threadMessages.some((message) => message.role === 'user' && messageOrchestrationTurn(message));
 
     const {
@@ -1880,6 +1915,9 @@ export function MessageList() {
                             return (
                                 <div key={message.id} data-scroll-message-id={message.id}>
                                     <MessageBubble message={message} proposalImages={proposalImagesByMessage.get(message.id)} />
+                                    {message.id === followUpMessageId && (
+                                        <FollowUpPills followUps={followUps} disabled={Boolean(activeTurnId)} />
+                                    )}
                                     {message.role === 'assistant' && message.metadata?.user_input_answers
                                         && typeof message.metadata.user_input_answers === 'object'
                                         && !Array.isArray(message.metadata.user_input_answers) ? (

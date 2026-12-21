@@ -8,6 +8,9 @@ Refs #1785. Production Flask planning, resolution, memory selection, store and
 composition execute with external model/embedding/storage I/O doubled and network
 blocked by the shared offline bootstrap. Model replies are deterministic: these
 tests verify supplied context and lifecycle, not live model compliance.
+
+Updated in 1.0.312: an answer is followed by one follow-through call (follow-up questions and
+memory changes, functions_turn_follow_through), so the answer is the second-to-last model call.
 """
 
 import importlib
@@ -123,7 +126,10 @@ def test_available_memory_precedes_resolution_and_is_reused_for_planning(
 ):
     runtime = real_http_harness
     before = deepcopy(memories.container.items)
-    runtime.harness.replies = [_new_topic(REQUEST), _compose_only_plan(), "Blair, quality reviewer: ready."]
+    runtime.harness.replies = [
+        _new_topic(REQUEST), _compose_only_plan(), "Blair, quality reviewer: ready.",
+        json.dumps({"follow_ups": [], "memory_changes": []}),
+    ]
 
     plan = _planned(runtime, REQUEST)
 
@@ -151,8 +157,11 @@ def test_available_memory_precedes_resolution_and_is_reused_for_planning(
     events = _run(runtime, plan)
 
     assert not any(event.get("error") for event in events), events
-    assert latest in json.dumps(runtime.harness.model_calls[-1]["messages"])
-    assert FACT not in json.dumps(runtime.harness.model_calls[-1]["messages"])
+    answer_call, follow_through_call = runtime.harness.model_calls[-2:]
+    assert "You read one finished exchange" in json.dumps(follow_through_call["messages"])
+    assert latest in json.dumps(answer_call["messages"])
+    assert FACT not in json.dumps(answer_call["messages"])
+    # The follow-through pass saves nothing the person did not ask for.
     assert memories.container.items == before_answer
     memories.backfill.assert_not_called()
 

@@ -206,6 +206,7 @@ import type {
 import { isCollaborative } from '../lib/types';
 import { fetchConversationKind, fetchConversationMetadata } from '../lib/endpoints';
 import type { ConversationKind } from '../lib/endpoints';
+import type { FollowThrough } from '../lib/followThrough';
 
 const FEED_PAGE_SIZE = 30;
 
@@ -315,6 +316,12 @@ export interface GenerateImageFromReferenceRequest {
     references: ImageReferenceRequest[];
     mask?: string;
     maskRegions?: number;
+}
+
+/** A message waiting for the composer to send it, bound to the conversation it was queued in. */
+export interface ComposerQueuedSend {
+    text: string;
+    conversationId: string;
 }
 
 interface ChatState {
@@ -442,6 +449,8 @@ interface ChatState {
     attemptsByThread: Record<string, number[]>;
     composerImageReferences: ImageReferenceRequest[];
     composerConversationReferences: ConversationSource[];
+    /** A message handed to the composer to send as-is, e.g. a suggested follow-up pill. */
+    composerQueuedSend: ComposerQueuedSend | null;
     conversationHandoffs: ConversationHandoff[];
 
     loadConversations: (options?: { reset?: boolean; search?: string }) => Promise<void>;
@@ -514,6 +523,14 @@ interface ChatState {
     consumeComposerImageReferences: () => ImageReferenceRequest[];
     addComposerConversationReference: (source: ConversationSource) => void;
     consumeComposerConversationReferences: () => ConversationSource[];
+    /**
+     * Ask the composer to send `text` now with its current options, as if typed and sent,
+     * leaving any draft in the box untouched. Bound to the active conversation.
+     */
+    queueComposerSend: (text: string) => void;
+    consumeComposerQueuedSend: () => ComposerQueuedSend | null;
+    /** Replace one message's `metadata.follow_through`, e.g. after a memory decision. */
+    setMessageFollowThrough: (messageId: string, followThrough: FollowThrough) => void;
     upsertConversationHandoff: (handoff: ConversationHandoff) => void;
     loadConversationHandoffs: (conversationId: string) => Promise<void>;
     cancelHandoff: (handoffId: string, destinationConversationId: string) => Promise<ConversationHandoff | null>;
@@ -2640,6 +2657,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     attemptsByThread: {},
     composerImageReferences: [],
     composerConversationReferences: [],
+    composerQueuedSend: null,
     conversationHandoffs: [],
 
     loadConversations: async (options = {}) => {
@@ -2742,6 +2760,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             messagesError: null,
             composerImageReferences: [],
             composerConversationReferences: [],
+            composerQueuedSend: null,
             completedReply: null,
             // Anything streaming belonged to the conversation being left. An orchestration turn
             // still running in this tab for the one being opened gets its Thinking state and
@@ -2964,6 +2983,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             messages: [],
             composerImageReferences: [],
             composerConversationReferences: [],
+            composerQueuedSend: null,
             // A load still in flight for the conversation being left returns without touching
             // this once it sees the reader has moved on, so the new chat would otherwise sit
             // behind loading placeholders instead of its empty state.
@@ -3393,6 +3413,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
         return references;
     },
+
+    queueComposerSend: (text) => {
+        const message = text.trim();
+        const conversationId = get().activeConversationId;
+        if (!message || !conversationId) {
+            return;
+        }
+        set({ composerQueuedSend: { text: message, conversationId } });
+    },
+
+    consumeComposerQueuedSend: () => {
+        const queued = get().composerQueuedSend;
+        if (queued) {
+            set({ composerQueuedSend: null });
+        }
+        return queued;
+    },
+
+    setMessageFollowThrough: (messageId, followThrough) => set((state) => ({
+        messages: state.messages.map((message) =>
+            message.id === messageId
+                ? { ...message, metadata: { ...(message.metadata ?? {}), follow_through: followThrough } }
+                : message,
+        ),
+    })),
 
     upsertConversationHandoff: (handoff) => set((state) => {
         const exists = state.conversationHandoffs.some((item) => item.id === handoff.id);

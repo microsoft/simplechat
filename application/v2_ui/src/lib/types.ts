@@ -12,8 +12,16 @@ import type { ContentScreeningSummary } from './contentScreening';
 import type { ImageReferenceRequest } from './imageReferences';
 import type { PublicWorkspaceSelection } from './publicChatScope';
 import type { CredentialRequest } from './actionCredentialTypes';
+import type { FollowThrough, FollowUpSuggestion, MemoryChange } from './followThrough';
 
 export type Json = Record<string, unknown>;
+
+export type { FollowThrough, FollowUpSuggestion, MemoryChange };
+
+/** Message metadata keys the UI reads by name; the rest of `metadata` stays open. */
+export interface ChatMessageMetadataKnown {
+    follow_through?: FollowThrough;
+}
 
 export interface AnalysisResultContext {
     conversation_id: string;
@@ -158,6 +166,11 @@ export interface ChatMessage {
     model_deployment_name?: string;
     agent_display_name?: string;
     augmented?: boolean;
+    /**
+     * Server metadata, kept open. Known keys include `follow_through` (an assistant answer's
+     * suggested follow-ups and proposed memory changes, `ChatMessageMetadataKnown`), read
+     * through `readFollowThrough` in lib/followThrough.ts.
+     */
     metadata?: Json;
     /**
      * Image messages carry their image in `content`, not in a dedicated field.

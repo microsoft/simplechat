@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+# test_turn_follow_through.py
+"""
+Functional test for suggested follow-up questions and memory suggestions.
+Version: 1.0.312
+Implemented in: 1.0.312
+
+This test ensures that one model pass after each answer (functions_turn_follow_through) returns
+follow-up questions and memory changes, that every reply is checked against a closed set of typed
+findings and sent back once with them, that a change the person asked for is saved at once while
+any other change is only suggested, that Save, Edit & Save, Not now and Undo work for additions,
+updates and removals, that nothing runs in a conversation other people can read or when the
+administrator or the person turned it off, and that normal chat, orchestration and the decision
+route are wired to it in place of the old phrase-list autosave.
+"""
+
+import copy
+import json
+import os
+import sys
+import types
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+from test_support.versioning import assert_app_version_at_least  # noqa: E402
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_ROOT = os.path.join(REPO_ROOT, "application", "single_app")
+if APP_ROOT not in sys.path:
+    sys.path.insert(0, APP_ROOT)
+
+import functions_turn_follow_through as ft  # noqa: E402
+
+
+def _read(name):
+    with open(os.path.join(APP_ROOT, name), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _response(content):
+    message = types.SimpleNamespace(content=content)
+    usage = types.SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15)
+    return types.SimpleNamespace(choices=[types.SimpleNamespace(message=message)], usage=usage)
+
+
+class _RecordingCompletion:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def __call__(self, **kwargs):
+        self.calls.append(kwargs)
+        reply = self.replies.pop(0)
+        return _response(reply if isinstance(reply, str) else json.dumps(reply))
+
+
+class _FakeStore:
+    """The parts of FactMemoryStore the pass uses, kept in memory."""
+
+    def __init__(self, items=()):
+        self.items = {item["id"]: dict(item) for item in items}
+        self.counter = 0
+
+    def list_facts(self, scope_type, scope_id, **_kwargs):
+        return [dict(item) for item in self.items.values() if item["scope_id"] == scope_id]
+
+    def get_fact_item(self, scope_id, fact_id):
+        item = self.items.get(fact_id)
+        return dict(item) if item and item["scope_id"] == scope_id else None
+
+    def set_fact(self, scope_type, scope_id, value, conversation_id=None, agent_id=None, memory_type="fact"):
+        self.counter += 1
+        item = {
+            "id": f"m{self.counter}", "scope_type": scope_type, "scope_id": scope_id,
+            "value": value, "memory_type": memory_type,
+        }
+        self.items[item["id"]] = item
+        return dict(item)
+
+    def update_fact(self, scope_id, fact_id, value=None, memory_type=None):
+        item = self.items[fact_id]
+        if value is not None:
+            item["value"] = value
+        if memory_type is not None:
+            item["memory_type"] = memory_type
+        return dict(item)
+
+    def delete_fact(self, scope_id, fact_id):
+        return self.items.pop(fact_id, None) is not None
+
+
+ALL_ON = ft.FollowThroughOptions(follow_ups=True, memory_requests=True, memory_suggestions=True)
+SAVED = [{"id": "old1", "scope_type": "user", "scope_id": "u1", "value": "Prefers tables", "memory_type": "instruction"}]
+
+
+def test_version():
+    assert_app_version_at_least("1.0.312")
+
+
+def test_options_follow_admin_person_and_conversation():
+    on = {"enable_fact_memory_plugin": True, "enable_suggested_follow_ups": True, "enable_memory_suggestions": True}
+    options = ft.resolve_follow_through_options(on, {}, private_conversation=True, memory_scope_available=True)
+    assert options.as_dict() == {"follow_ups": True, "memory_requests": True, "memory_suggestions": True}
+
+    shared = ft.resolve_follow_through_options(on, {}, private_conversation=False, memory_scope_available=True)
+    assert not shared.any, "nothing runs in a conversation other people can read"
+
+    no_memory = ft.resolve_follow_through_options(
+        {**on, "enable_fact_memory_plugin": False}, {}, private_conversation=True, memory_scope_available=True,
+    )
+    assert no_memory.as_dict() == {"follow_ups": True, "memory_requests": False, "memory_suggestions": False}
+
+    missing = ft.resolve_follow_through_options({}, {}, private_conversation=True, memory_scope_available=True)
+    assert not missing.any, "a missing admin switch reads as off"
+
+    person_off = ft.resolve_follow_through_options(
+        on, {"suggestedFollowUpsEnabled": False, "memorySuggestionsEnabled": False},
+        private_conversation=True, memory_scope_available=True,
+    )
+    assert person_off.as_dict() == {"follow_ups": False, "memory_requests": True, "memory_suggestions": False}
+
+    admin_off = ft.resolve_follow_through_options(
+        {**on, "enable_suggested_follow_ups": False, "enable_memory_suggestions": False}, {},
+        private_conversation=True, memory_scope_available=True,
+    )
+    assert admin_off.as_dict() == {"follow_ups": False, "memory_requests": True, "memory_suggestions": False}
+
+    agent_turn = ft.resolve_follow_through_options(on, {}, private_conversation=True, memory_scope_available=False)
+    assert agent_turn.as_dict() == {"follow_ups": True, "memory_requests": False, "memory_suggestions": False}
+
+
+def test_validation_returns_typed_findings_and_keeps_valid_items():
+    reply = {
+        "follow_ups": [
+            {"text": "Who owns the Northwind renewal?", "basis": "answer"},
+            {"text": "", "basis": "answer"},
+            {"text": "x" * (ft.MAX_FOLLOW_UP_CHARS + 1), "basis": "answer"},
+            {"text": "What changed since last week?", "basis": "memory"},
+            {"text": "One more", "basis": "answer"},
+        ],
+        "memory_changes": [
+            {"action": "add", "memory_type": "fact", "value": "Presents at the Thursday ops review",
+             "memory_id": "", "requested": False},
+            {"action": "update", "memory_type": "instruction", "value": "Lead with risks",
+             "memory_id": "missing", "requested": False},
+            {"action": "remove", "memory_type": "instruction", "value": "", "memory_id": "", "requested": True},
+            {"action": "add", "memory_type": "fact", "value": "Extra", "memory_id": "", "requested": False},
+        ],
+    }
+    follow_ups, changes, findings = ft.validate_follow_through_reply(
+        reply, options=ALL_ON, saved_memory_ids={"old1"},
+    )
+    codes = [finding["code"] for finding in findings]
+    assert [item["text"] for item in follow_ups] == [
+        "Who owns the Northwind renewal?", "What changed since last week?",
+    ]
+    assert codes.count(ft.FINDING_TOO_MANY_FOLLOW_UPS) == 1
+    assert ft.FINDING_FOLLOW_UP_EMPTY in codes and ft.FINDING_FOLLOW_UP_TOO_LONG in codes
+    assert ft.FINDING_TOO_MANY_MEMORY_CHANGES in codes
+    assert ft.FINDING_MEMORY_TARGET_UNKNOWN in codes and ft.FINDING_MEMORY_TARGET_REQUIRED in codes
+    assert changes == [{
+        "action": "add", "memory_type": "fact", "value": "Presents at the Thursday ops review",
+        "memory_id": "", "requested": False,
+    }]
+
+    only_requests = ft.FollowThroughOptions(follow_ups=False, memory_requests=True, memory_suggestions=False)
+    _f, kept, findings = ft.validate_follow_through_reply(reply, options=only_requests, saved_memory_ids={"old1"})
+    codes = [finding["code"] for finding in findings]
+    assert ft.FINDING_FOLLOW_UPS_NOT_ALLOWED in codes
+    assert ft.FINDING_MEMORY_SUGGESTIONS_NOT_ALLOWED in codes
+    assert kept == []
+
+    _f, _c, findings = ft.validate_follow_through_reply("not json", options=ALL_ON, saved_memory_ids=set())
+    assert findings == [{"code": ft.FINDING_REPLY_NOT_JSON, "at": ""}]
+
+
+def test_findings_go_back_to_the_model_once():
+    first = {"follow_ups": [{"text": "", "basis": "answer"}], "memory_changes": []}
+    second = {"follow_ups": [{"text": "Why is the Tailspin quote higher?", "basis": "answer"}], "memory_changes": []}
+    completion = _RecordingCompletion([first, second])
+    result = ft.generate_follow_through(
+        completion, "gpt", user_message="Status on renewals?", answer="Three are at risk.",
+        saved_memories=SAVED, options=ALL_ON,
+    )
+    assert len(completion.calls) == 2
+    correction = completion.calls[1]["messages"][-1]["content"]
+    assert ft.FINDING_FOLLOW_UP_EMPTY in correction and "follow_ups[0]" in correction
+    assert completion.calls[0]["response_format"]["json_schema"]["strict"] is True
+    assert result["follow_ups"] == [{"text": "Why is the Tailspin quote higher?", "basis": "answer"}]
+    assert result["findings"] == []
+    assert result["usage"]["total_tokens"] == 30
+
+    # A reply still wrong after the correction keeps only its valid items; no third call.
+    completion = _RecordingCompletion([first, first])
+    result = ft.generate_follow_through(
+        completion, "gpt", user_message="x", answer="y", saved_memories=[], options=ALL_ON,
+    )
+    assert len(completion.calls) == 2 and result["follow_ups"] == []
+    assert [finding["code"] for finding in result["findings"]] == [ft.FINDING_FOLLOW_UP_EMPTY]
+
+
+def test_input_carries_memories_history_and_work():
+    completion = _RecordingCompletion([{"follow_ups": [], "memory_changes": []}])
+    ft.generate_follow_through(
+        completion, "gpt", user_message="Where are renewals?", answer="Answer text",
+        saved_memories=SAVED, options=ALL_ON, recent_user_messages=["Earlier ask"],
+        work_summary="Plan: renewals\n- Read the tracker: completed",
+    )
+    payload = json.loads(completion.calls[0]["messages"][1]["content"])
+    assert payload["saved_memories"] == [{"id": "old1", "memory_type": "instruction", "value": "Prefers tables"}]
+    assert payload["recent_user_messages"] == ["Earlier ask"]
+    assert payload["work_done"].startswith("Plan: renewals")
+    assert payload["allowed"]["memory_suggestions"] is True
+
+    nothing = ft.FollowThroughOptions()
+    completion = _RecordingCompletion([])
+    result = ft.generate_follow_through(
+        completion, "gpt", user_message="x", answer="y", saved_memories=[], options=nothing,
+    )
+    assert completion.calls == [] and result["follow_ups"] == []
+
+
+def test_failed_call_delivers_nothing_and_never_raises():
+    def broken(**_kwargs):
+        raise TimeoutError("slow")
+
+    metadata, thoughts, usage = ft.run_turn_follow_through(
+        broken, "gpt", options=ALL_ON, user_message="x", answer="y", conversation_id="c1",
+        scope_type="user", scope_id="u1", store=_FakeStore(SAVED),
+    )
+    assert (metadata, thoughts, usage) == (None, [], {})
+
+
+def test_requested_changes_are_saved_and_others_suggested():
+    store = _FakeStore(SAVED)
+    completion = _RecordingCompletion([{
+        "follow_ups": [{"text": "Show me last quarter too", "basis": "answer"}],
+        "memory_changes": [
+            {"action": "update", "memory_type": "instruction", "value": "Prefers bullet points",
+             "memory_id": "old1", "requested": True},
+            {"action": "add", "memory_type": "fact", "value": "Works on the Contoso account",
+             "memory_id": "", "requested": False},
+        ],
+    }])
+    metadata, thoughts, _usage = ft.run_turn_follow_through(
+        completion, "gpt", options=ALL_ON, user_message="From now on use bullet points. I'm on Contoso.",
+        answer="Will do.", conversation_id="c1", scope_type="user", scope_id="u1", store=store,
+    )
+    assert metadata["version"] == ft.FOLLOW_THROUGH_VERSION
+    assert [item["text"] for item in metadata["follow_ups"]] == ["Show me last quarter too"]
+    update, suggestion = metadata["memory"]
+    assert update["status"] == ft.STATUS_SAVED and update["previous_value"] == "Prefers tables"
+    assert store.items["old1"]["value"] == "Prefers bullet points"
+    assert suggestion["status"] == ft.STATUS_SUGGESTED and len(store.items) == 1, "a suggestion is not saved"
+    assert [thought["content"] for thought in thoughts] == ["Updated a saved memory"]
+    assert all(entry["scope_type"] == "user" and entry["scope_id"] == "u1" for entry in metadata["memory"])
+
+
+def test_requested_change_that_fails_is_offered_instead():
+    class _FailingStore(_FakeStore):
+        def set_fact(self, *args, **kwargs):
+            raise RuntimeError("cosmos down")
+
+    store = _FailingStore()
+    generated = {"follow_ups": [], "memory_changes": [
+        {"action": "add", "memory_type": "fact", "value": "Lives in Ohio", "memory_id": "", "requested": True},
+    ]}
+    metadata, thoughts = ft.build_follow_through_metadata(
+        generated, store=store, scope_type="user", scope_id="u1", conversation_id="c1",
+    )
+    assert metadata["memory"][0]["status"] == ft.STATUS_SUGGESTED and thoughts == []
+
+
+def _entry(action, status, **extra):
+    return {
+        "id": "e1", "action": action, "memory_type": "fact", "value": "New value", "memory_id": None,
+        "requested": False, "scope_type": "user", "scope_id": "u1", "status": status, **extra,
+    }
+
+
+def test_decisions_save_edit_dismiss_and_undo():
+    store = _FakeStore()
+    saved = ft.apply_memory_decision(_entry("add", "suggested"), "save", store=store, conversation_id="c1")
+    assert saved["status"] == "saved" and store.items[saved["memory_id"]]["value"] == "New value"
+    undone = ft.apply_memory_decision(saved, "undo", store=store, conversation_id="c1")
+    assert undone["status"] == "undone" and store.items == {}
+
+    edited = ft.apply_memory_decision(
+        _entry("add", "suggested"), "save", store=store, conversation_id="c1", value="Edited value",
+    )
+    assert edited["edited"] is True and store.items[edited["memory_id"]]["value"] == "Edited value"
+
+    dismissed = ft.apply_memory_decision(_entry("add", "suggested"), "dismiss", store=store, conversation_id="c1")
+    assert dismissed["status"] == "dismissed"
+
+    for bad in (("dismiss", saved), ("undo", _entry("add", "suggested")), ("save", saved)):
+        try:
+            ft.apply_memory_decision(bad[1], bad[0], store=store, conversation_id="c1")
+        except ft.MemoryChangeError as error:
+            assert error.code == "memory_decision_not_allowed"
+        else:
+            raise AssertionError(f"{bad[0]} should be refused on status {bad[1]['status']}")
+
+    try:
+        ft.apply_memory_decision(_entry("add", "suggested"), "save", store=store, conversation_id="c1", value="  ")
+    except ft.MemoryChangeError as error:
+        assert error.code == "memory_value_empty"
+    else:
+        raise AssertionError("an empty edited value must be refused")
+
+
+def test_update_and_remove_can_be_undone():
+    store = _FakeStore(SAVED)
+    update = _entry("update", "suggested", memory_id="old1", memory_type="instruction", value="Use bullets")
+    saved = ft.apply_memory_decision(update, "save", store=store, conversation_id="c1")
+    assert store.items["old1"]["value"] == "Use bullets" and saved["previous_value"] == "Prefers tables"
+    ft.apply_memory_decision(saved, "undo", store=store, conversation_id="c1")
+    assert store.items["old1"]["value"] == "Prefers tables"
+
+    remove = _entry("remove", "suggested", memory_id="old1", value="")
+    removed = ft.apply_memory_decision(remove, "save", store=store, conversation_id="c1")
+    assert "old1" not in store.items
+    restored = ft.apply_memory_decision(removed, "undo", store=store, conversation_id="c1")
+    assert store.items[restored["memory_id"]]["value"] == "Prefers tables"
+
+    gone = _entry("update", "suggested", memory_id="nope")
+    try:
+        ft.apply_memory_decision(gone, "save", store=store, conversation_id="c1")
+    except ft.MemoryChangeError as error:
+        assert error.code == "memory_target_missing"
+    else:
+        raise AssertionError("an update of a memory that no longer exists must be refused")
+
+
+def test_no_phrase_list_and_one_pass_wired_into_chat():
+    assert not os.path.exists(os.path.join(APP_ROOT, "functions_fact_memory_autosave.py")), \
+        "the phrase-list autosave is replaced by the follow-through pass"
+    chats = _read("route_backend_chats.py")
+    assert "functions_fact_memory_autosave" not in chats
+    assert chats.count("run_chat_turn_follow_through(") == 3, "one definition and two call sites"
+    assert chats.count("**({FOLLOW_THROUGH_METADATA_KEY: follow_through_metadata} if follow_through_metadata else {})") == 2
+    assert "conversation_is_private(conversation_item, user_id)" in chats
+
+
+def test_orchestration_finalize_runs_the_same_pass_once():
+    execution = _read("functions_orchestration_execution.py")
+    assert "from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through" in execution
+    assert "if self._follow_through_result is not None:" in execution
+    assert '**({"follow_through": follow_through} if follow_through else {}),' in execution
+    assert 'status not in {"waiting", "cancelled"} and not output_check.blocked' in execution
+
+
+def test_decision_route_and_settings_are_registered():
+    route = _read("route_backend_follow_through.py")
+    assert "'/api/conversations/<conversation_id>/messages/<message_id>/memory-changes/<change_id>'" in route
+    decorators = route.split("def api_decide_memory_change")[0]
+    assert decorators.rstrip().endswith("@user_required")
+    assert "@swagger_route(security=get_auth_security())" in decorators
+    app = _read("app.py")
+    assert "register_route_blueprint('backend_follow_through', register_route_backend_follow_through" in app
+    settings = _read("functions_settings.py")
+    assert "'enable_suggested_follow_ups': True," in settings and "'enable_memory_suggestions': True," in settings
+    users = _read("route_backend_users.py")
+    assert "'suggestedFollowUpsEnabled', 'memorySuggestionsEnabled'," in users
+    fields = _read("admin_settings_fields.py")
+    assert '"follow-ups-section": [' in fields and '"key": "enable_memory_suggestions",' in fields
+    pane = _read(os.path.join("templates", "admin", "_panes", "chat-experience.html"))
+    assert 'id="follow-ups-section"' in pane and 'name="enable_memory_suggestions"' in pane
+
+
+class _SdkContainer:
+    """A Cosmos container double that answers point reads with SDK response mappings."""
+
+    def __init__(self, items, fail_replace=False):
+        self.items = {key: dict(value) for key, value in items.items()}
+        self.fail_replace = fail_replace
+        self.replaced = []
+
+    def read_item(self, item, partition_key):
+        from azure.cosmos._cosmos_responses import CosmosDict
+        from azure.cosmos.exceptions import CosmosResourceNotFoundError
+
+        if item not in self.items:
+            raise CosmosResourceNotFoundError(message="missing")
+        return CosmosDict(copy.deepcopy(self.items[item]), response_headers={})
+
+    def replace_item(self, item, body, etag=None, match_condition=None):
+        from azure.cosmos.exceptions import CosmosAccessConditionFailedError
+
+        self.replaced.append({"item": item, "etag": etag, "match_condition": match_condition})
+        if self.fail_replace:
+            raise CosmosAccessConditionFailedError(message="etag")
+        self.items[item] = copy.deepcopy(dict(body))
+        return body
+
+
+def _decision_owner(monkeypatch, fail_replace=False, chat_type=None, memory_enabled=True):
+    conversation = {"id": "c1", "user_id": "u1", "chat_type": chat_type}
+    entry = {
+        "id": "e1", "action": "add", "memory_type": "fact", "value": "Works on Contoso", "memory_id": None,
+        "requested": False, "scope_type": "user", "scope_id": "u1", "status": "suggested",
+    }
+    message = {
+        "id": "m1", "conversation_id": "c1", "role": "assistant", "_etag": "etag-1",
+        "metadata": {"follow_through": {"version": 1, "follow_ups": [], "memory": [entry]}},
+    }
+    conversations = _SdkContainer({"c1": conversation})
+    messages = _SdkContainer({"m1": message}, fail_replace=fail_replace)
+    store = _FakeStore()
+    monkeypatch.setitem(sys.modules, "config", types.SimpleNamespace(
+        cosmos_conversations_container=conversations, cosmos_messages_container=messages,
+    ))
+    monkeypatch.setitem(sys.modules, "functions_settings", types.SimpleNamespace(
+        get_settings=lambda: {"enable_fact_memory_plugin": memory_enabled},
+    ))
+    monkeypatch.setitem(sys.modules, "semantic_kernel_fact_memory_store", types.SimpleNamespace(
+        FactMemoryStore=lambda: store,
+    ))
+    return messages, store
+
+
+def test_decision_owner_reads_sdk_points_and_conditionally_replaces_the_message(monkeypatch):
+    from azure.core import MatchConditions
+
+    messages, store = _decision_owner(monkeypatch)
+    entry, follow_through = ft.decide_memory_change("u1", "c1", "m1", "e1", "save", value="Works on the Contoso account")
+    assert entry["status"] == "saved" and entry["edited"] is True
+    assert store.items[entry["memory_id"]]["value"] == "Works on the Contoso account"
+    assert messages.replaced == [{"item": "m1", "etag": "etag-1", "match_condition": MatchConditions.IfNotModified}]
+    stored = messages.items["m1"]["metadata"]["follow_through"]["memory"][0]
+    assert stored["status"] == "saved" and follow_through["memory"][0] == stored
+
+    entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "undo")
+    assert entry["status"] == "undone" and store.items == {}
+
+    for kwargs, code, status in (
+        ({"user_id": "someone-else"}, "memory_context_unavailable", 403),
+        ({"change_id": "nope"}, "memory_change_not_found", 404),
+        ({"message_id": "missing"}, "message_not_found", 404),
+    ):
+        args = {"user_id": "u1", "conversation_id": "c1", "message_id": "m1", "change_id": "e1", **kwargs}
+        try:
+            ft.decide_memory_change(args["user_id"], args["conversation_id"], args["message_id"],
+                                    args["change_id"], "dismiss")
+        except ft.MemoryDecisionError as error:
+            assert (error.code, error.status) == (code, status), (kwargs, error.code, error.status)
+        else:
+            raise AssertionError(f"{kwargs} must be refused")
+
+
+def test_decision_owner_refuses_shared_conversations_disabled_memory_and_changed_messages(monkeypatch):
+    _decision_owner(monkeypatch, chat_type="group_multi_user")
+    try:
+        ft.decide_memory_change("u1", "c1", "m1", "e1", "save")
+    except ft.MemoryDecisionError as error:
+        assert error.status == 403
+    else:
+        raise AssertionError("a shared conversation must be refused")
+
+    _decision_owner(monkeypatch, memory_enabled=False)
+    try:
+        ft.decide_memory_change("u1", "c1", "m1", "e1", "save")
+    except ft.MemoryDecisionError as error:
+        assert (error.code, error.status) == ("memory_disabled", 403)
+    else:
+        raise AssertionError("decisions need Fact Memory on")
+
+    messages, _store = _decision_owner(monkeypatch, fail_replace=True)
+    try:
+        ft.decide_memory_change("u1", "c1", "m1", "e1", "dismiss")
+    except ft.MemoryDecisionError as error:
+        assert (error.code, error.status) == ("message_changed", 409)
+    else:
+        raise AssertionError("a message changed since it was read must be refused")
+    assert messages.items["m1"]["metadata"]["follow_through"]["memory"][0]["status"] == "suggested"
+
+
+if __name__ == "__main__":
+    tests = [value for name, value in sorted(globals().items()) if name.startswith("test_") and callable(value)]
+    failed = 0
+    for test in tests:
+        try:
+            test()
+            print(f"PASS {test.__name__}")
+        except Exception as error:
+            failed += 1
+            print(f"FAIL {test.__name__}: {error}")
+    sys.exit(1 if failed else 0)
