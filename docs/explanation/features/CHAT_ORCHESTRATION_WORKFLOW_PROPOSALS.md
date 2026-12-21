@@ -434,6 +434,10 @@ default model will use ("Web search", "Reading linked pages").
 A task with no kinds keeps the earlier shape: no `web_access` and no
 `chat_execution`. Workflows already saved are not changed.
 
+A hand-off task can't use these kinds. Its blueprint has no field for them, and
+the hand-off instructions tell the planner that `default_model` describes
+proposed workflows only.
+
 ### URL Access
 
 A workflow created from chat can't turn on URL Access through its fields. The

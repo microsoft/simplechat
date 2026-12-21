@@ -57,7 +57,8 @@ Three things went wrong:
   (`request_urls` finds them the way a chat message's are found).
 - `functions_orchestration_planner.py`: the proposal instructions say a task whose work is on the
   public web lists `web_search`, or `url_fetch` for links the user gave, and runs on the default
-  model.
+  model. The hand-off instructions say `default_model` describes proposed workflows only, because
+  a hand-off task can't declare web access.
 - `functions_orchestration_workflows.py`: the server writes a task's `web_access` from
   `task_actions` for a task on the default model. A task that reads linked pages must name each
   page by its full link, each one the user gave (`workflow_linked_pages_invalid`, one repair). When
