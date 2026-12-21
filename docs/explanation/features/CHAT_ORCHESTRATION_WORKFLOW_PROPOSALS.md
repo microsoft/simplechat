@@ -233,7 +233,8 @@ While a plan is validated, the blueprint must pass:
   plan still passes, and the card shows the proposal as unavailable with
   `no_suitable_agent`;
 - `run_as: self` for a task on an agent with Microsoft 365 actions
-  (`run_as_required`).
+  (`run_as_required`). From 1.0.409 the server clears `run_as` when no task uses
+  Microsoft 365, because a chat plan never waits for a workflow with a Run as user.
 
 The planner gets one repair. If the blueprint still fails, the step is dropped
 along with every binding, delivery and final-response reference to it, and the

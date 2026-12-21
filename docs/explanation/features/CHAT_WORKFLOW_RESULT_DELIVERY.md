@@ -303,6 +303,14 @@ Fixed note bodies from `delivery_note_text` are:
 | `analysis` | `` `{name}` finished with a saved analysis. Ask a follow-up question about it here. `` |
 | `skipped` | `` `{name}` didn't run: no new or changed files were detected. `` |
 
+From 1.0.409 a completed run whose tasks saved analyses, which agent and model
+tasks always do, posts its final text as the workflow wrote it, with no model
+call. The post keeps kind `analysis`, its result context, the disclosure line and
+the content check, and ends "Ask a follow-up question about it here." A text
+that is too long is cut at a line end outside any code block, and the post says
+to open the run for all of it. The fixed `analysis` note above is posted only
+when the final output isn't text.
+
 The failed reason comes only from a closed map: `failed`, `invalid`,
 `incomplete`, `skipped`, `deadline_exceeded`, `execution_budget_exceeded`,
 `repeat_iteration_limit`, `m365_authorization` and `authorization`. Unknown
