@@ -54,6 +54,7 @@ from functions_orchestration_capability_allowlist import (
     WORKFLOW_RESULTS_SETTING,
     WORKFLOW_RUNS_SETTING,
 )
+from functions_orchestration_person_fields import agent_may_send
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, RESULT_KINDS, ResultContractError, canonical_bytes,
 )
@@ -2670,7 +2671,9 @@ def build_capability_client_projection(capabilities):
 # `assigned_knowledge`, `model_endpoint_id` and `scope_id` are withheld on the same
 # principle as the capability projection -- the planner is given what it needs to pick, not
 # the internals of what it picked.
-AGENT_PLANNER_FIELDS = ('name', 'display_name', 'description', 'tags', 'action_labels')
+# The fields copied from an agent's record, and ``may_send``, which the server writes (from 1.0.325).
+_AGENT_RECORD_FIELDS = ('name', 'display_name', 'description', 'tags', 'action_labels')
+AGENT_PLANNER_FIELDS = (*_AGENT_RECORD_FIELDS, 'may_send')
 
 
 def build_agent_planner_projection(agents, limit=None):
@@ -2683,10 +2686,16 @@ def build_agent_planner_projection(agents, limit=None):
         if not name:
             continue
         entry = {'name': name}
-        for field in AGENT_PLANNER_FIELDS[1:]:
+        for field in _AGENT_RECORD_FIELDS[1:]:
             value = agent.get(field)
             if value:
                 entry[field] = value
+        if agent.get('agent_type', 'local') == 'local' and any(
+            isinstance(action, str) and action for action in agent.get('actions_to_load') or ()
+        ):
+            # A local agent that loads actions may send email or create invites through them, and
+            # its operate step then states their person fields (from 1.0.325).
+            entry['may_send'] = agent_may_send()
         projection.append(entry)
         if limit is not None and len(projection) >= limit:
             break

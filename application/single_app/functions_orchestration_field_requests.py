@@ -40,8 +40,8 @@ from agent_interaction_contracts import UserInputError
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_person_fields import (
-    ASKED_BEFORE, EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, PersonWords, answer_texts, asked_points,
-    clarification_values, form_question, form_values, given_addresses, makes_only_asked, step_digest, step_functions,
+    ASKED_BEFORE, EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, asked_points,
+    form_question, form_values, makes_only_asked, step_digest, step_functions,
 )
 from functions_user_input import (
     STEP_FIELDS_CHOICES, close_field_form, read_field_form, request_step_fields, safe_request,
@@ -101,37 +101,6 @@ def person_field_answers(record):
             else:
                 not_given.append({**told, 'reason': _REASONS[entry['outcome']]})
     return {'answers': answers, 'not_given': not_given} if answers or not_given else None
-
-
-def run_person_words(record, read_messages=None):
-    """What the person wrote that this run was made from, read from the saved run (from 1.0.269).
-
-    The same words its plan's addresses were compared with, for a step whose plan cannot state them.
-    A workflow's request carries the server's own lines, so its saved instructions are read. A saved
-    plan that is replayed keeps only a rewritten request, which is not the person's words.
-
-    Forms' answers count here because an agent's step has no planned items to tie them to. The
-    planner's words never hold them.
-    """
-    answers = (person_field_answers(record) or {}).get('answers')
-    snapshot = record.get('conversation_context') if isinstance(record.get('conversation_context'), dict) else {}
-    earlier = [
-        message['id'] for message in snapshot.get('messages') or ()
-        if isinstance(message, dict) and message.get('role') == 'user' and message.get('id')
-    ]
-    typed = record.get('web_search_request') if record.get('workflow_execution') else (
-        None if record.get('workflow_replay') else record.get('user_message')
-    )
-    return PersonWords(
-        [
-            typed, *answer_texts(clarification_values(record.get('answered_questions'))),
-            *answer_texts(answers),
-            *(turn.get('content') for turn in record.get('edit_chat') or ()
-              if isinstance(turn, dict) and turn.get('role') == 'user'),
-        ],
-        addresses=given_addresses(record.get('plan'), answers),
-        read_earlier=(lambda: read_messages(earlier)) if callable(read_messages) and earlier else None,
-    )
 
 
 def form_choices(record, request_id):
