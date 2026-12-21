@@ -14,7 +14,12 @@ import tempfile
 from azure.cosmos import exceptions
 import json
 from content_screening.contracts import document_is_available
+from content_screening.document_scans import prepare_document_upload
 from functions_document_access_index import sync_document_access_index_for_document_fail_open, validate_document_access_index_shadow
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
 from functions_logging import add_file_task_to_file_processing_log
 from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from config import *
@@ -26,7 +31,6 @@ from flask import jsonify, request
 from werkzeug.utils import secure_filename
 from functions_authentication import *
 from functions_documents import *
-from content_screening.service import prepare_document_upload
 from functions_appinsights import log_event
 from functions_settings import *
 from functions_group import get_user_groups

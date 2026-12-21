@@ -738,9 +738,9 @@ class SharedImageRuntimeTests(ImageRuntimeTestCase):
             "file_content_source": "blob", "blob_container": "images", "blob_path": "user-1/image",
             "mime_type": "image/png", "image_size": 70,
         })
-        operations = types.ModuleType("functions_simplechat_operations")
-        operations.upload_chat_image_bytes_for_user = upload
-        self.stack.enter_context(patch.dict(sys.modules, {"functions_simplechat_operations": operations}))
+        uploads = types.ModuleType("functions_chat_image_uploads")
+        uploads.upload_chat_image_bytes_for_user = upload
+        self.stack.enter_context(patch.dict(sys.modules, {"functions_chat_image_uploads": uploads}))
         with patch.object(generation, "request_generated_image_source", return_value=IMAGE_SOURCE):
             result = generation.generate_chat_image_message(
                 settings=shared_image_settings(provider="custom"), user_id="user-1", conversation_id="conversation-1",

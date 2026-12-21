@@ -288,6 +288,10 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # Added in 1.0.205: the application's own activity codes, which replace the values a
     # message used to name in its text (activity logging and chat activity records).
     "activitytype", "messagetype",
+    # Added in 1.0.320: how a web search provider's own run ended and why it was incomplete, and
+    # whether that run was read. Before, only their lengths left (run 26, WF-09), so a search the
+    # provider stopped could not be told from one that failed without a reason.
+    "providerrunstatus", "providerincompletereason", "providerrunread",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
@@ -872,7 +876,7 @@ HARNESS_SUMMARY_RECORDS = (
     '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
     '[ORCHESTRATION_PROGRESS] Progress recorded.',
     '[ORCHESTRATION_LEDGER] Turn recorded.',
-    # A run the scheduler selected and could not move (from 1.0.XXX): rare, and each one is a
+    # A run the scheduler selected and could not move (from 1.0.324): rare, and each one is a
     # place another due run did not get.
     '[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.',
 )

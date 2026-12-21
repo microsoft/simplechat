@@ -2,8 +2,8 @@
 # test_orchestration_scheduler_person_waits.py
 """
 Functional test for the scheduler scan held by runs that wait on their person.
-Version: 1.0.XXX
-Implemented in: 1.0.XXX
+Version: 1.0.324
+Implemented in: 1.0.324
 
 This test ensures that a run which pauses on something only its person can end (an agent's own
 question, credentials for an action) or that needs the person's session records, when it pauses,

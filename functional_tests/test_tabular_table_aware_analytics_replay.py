@@ -522,7 +522,7 @@ def test_explicit_all_native_tables_keep_heterogeneous_identities(monkeypatch):
         plan = compute_plan(runtime, durable=True)
         plan["requested_output_hints"]["selected_table"] = "all"
         request = runtime.service._compute_request(plan, "Compute doubled amounts.")
-        candidate, pinned = runtime.service._prepare_native_source(
+        candidate, pinned = runtime.callback._prepare_native_source(
             runtime.engine, runtime.source_manifest[0], request, USER,
         )
         assert pinned["expected_row_count"] == candidate["total_matches"] == 4
@@ -743,7 +743,7 @@ def test_native_range_hints_pin_actual_headers_and_selected_ranges(monkeypatch):
             "selected_sheet": "", "selected_range": "A2:B5", "selected_header_row": "2",
         })
         request = runtime.service._compute_request(plan, "Compute doubled amounts.")
-        candidate, descriptor = runtime.service._prepare_native_source(
+        candidate, descriptor = runtime.callback._prepare_native_source(
             runtime.engine, runtime.source_manifest[0], request, USER,
         )
         assert candidate["cell_range"] == descriptor["cell_range"] == "A2:B5"
@@ -778,7 +778,7 @@ def test_same_schema_all_tables_keep_full_data_numeric_semantics_on_replay(monke
         plan = compute_plan(runtime, durable=True, query='amount == "2"')
         plan["requested_output_hints"]["selected_table"] = "all"
         request = runtime.service._compute_request(plan, "Compute doubled amounts.")
-        candidate, pinned = runtime.service._prepare_native_source(
+        candidate, pinned = runtime.callback._prepare_native_source(
             runtime.engine, runtime.source_manifest[0], request, USER,
         )
         assert pinned["numeric_conversion_scope"] == "sheet"

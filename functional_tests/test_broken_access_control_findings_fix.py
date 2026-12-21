@@ -299,7 +299,7 @@ def test_simplechat_plugin_conversation_lookup_oracles_are_collapsed():
     collaboration_source = read_file_text(COLLABORATION_FILE)
     assert 'CONVERSATION_ACCESS_ERROR = "Conversation not found or access denied"' in simplechat_source
     assert 'except (LookupError, PermissionError) as exc' in simplechat_source
-    assert "raise LookupError('Conversation not found or access denied')" in collaboration_source
+    assert "raise PublicLookupError('Conversation not found or access denied')" in collaboration_source
     assert 'assert_user_can_view_collaboration_conversation' in extract_function_source(
         collaboration_source,
         'invite_personal_collaboration_participants',

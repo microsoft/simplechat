@@ -1,7 +1,7 @@
 # test_content_screening_lifecycle.py
 """
 Functional tests for the content screening release boundary.
-Version: 1.0.164
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 
@@ -10,6 +10,7 @@ quarantine, complete coverage, sticky findings, approval binding, and races.
 """
 
 from test_support.screening_gate import activate_screening_for_module
+from test_support.screening_bindings import patch_bound_object
 
 # Content Screening is withheld from 1.0; these tests describe the capability with it on.
 setUpModule, tearDownModule = activate_screening_for_module()
@@ -26,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 
 # The service resolves Azure dependencies only when an operation needs them.
 from content_screening import service
+from content_screening import document_scans
 from content_screening.contracts import (
     ContentUnit,
     DetectorResult,
@@ -106,18 +108,18 @@ class ScreeningLifecycleTests(unittest.TestCase):
         self.subject = Subject("personal", "owner", "document", "1")
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.stack.enter_context(patch.object(service, "_settings", return_value={
+        self.stack.enter_context(patch_bound_object(service, "_settings", return_value={
             "enable_content_screening": True, "enable_enhanced_citations": True,
         }))
         self.stack.enter_context(patch.object(service, "validate_screening_configuration"))
-        self.stack.enter_context(patch.object(service, "get_effective_policy", return_value=copy.deepcopy(POLICY)))
-        self.stack.enter_context(patch.object(service, "_log"))
+        self.stack.enter_context(patch_bound_object(service, "get_effective_policy", return_value=copy.deepcopy(POLICY)))
+        self.stack.enter_context(patch_bound_object(service, "_log"))
         self.review_requests = []
         reviews = types.ModuleType("content_screening.reviews")
         reviews.ensure_review = lambda scan, actor_id, **kwargs: self.review_requests.append(scan["id"])
         self.stack.enter_context(patch.dict(sys.modules, {"content_screening.reviews": reviews}))
         self.published = []
-        self.original_publish = service.publish_scan
+        self.original_publish = document_scans.publish_scan
 
         def publish(scan_id, actor_id, **kwargs):
             return self.original_publish(
@@ -125,7 +127,7 @@ class ScreeningLifecycleTests(unittest.TestCase):
                 publisher=lambda document, units, scan, actor, **options: self._publish(units),
             )
 
-        self.stack.enter_context(patch.object(service, "publish_scan", side_effect=publish))
+        self.stack.enter_context(patch.object(document_scans, "publish_scan", side_effect=publish))
 
     def _publish(self, units):
         self.assertFalse(document_is_available(self.repository.document))
@@ -153,7 +155,7 @@ class ScreeningLifecycleTests(unittest.TestCase):
             self.assertFalse(document_is_available(self.repository.document))
             return result
 
-        return service.inspect_scan(
+        return document_scans.inspect_scan(
             scan["id"], units, "owner", repository=self.repository, storage=self.storage, engine=engine,
         )
 
@@ -205,11 +207,11 @@ class ScreeningLifecycleTests(unittest.TestCase):
         reviews = sys.modules["content_screening.reviews"]
         for receipt in (None, {"id": "approval-one"}, {"id": "other", "notifications_complete": True}):
             reviews.ensure_review = lambda *args, **kwargs: receipt
-            result = service.reconcile_scan_completion(scan["id"], repository=self.repository)
+            result = document_scans.reconcile_scan_completion(scan["id"], repository=self.repository)
             self.assertTrue(result["postprocess_pending"])
             self.assertFalse(document_is_available(self.repository.document))
         reviews.ensure_review = lambda *args, **kwargs: {"id": "approval-one", "notifications_complete": True}
-        result = service.reconcile_scan_completion(scan["id"], repository=self.repository)
+        result = document_scans.reconcile_scan_completion(scan["id"], repository=self.repository)
         self.assertFalse(result["postprocess_pending"])
         self.assertTrue(result["review_notifications_complete"])
         self.assertFalse(document_is_available(self.repository.document))
@@ -237,7 +239,7 @@ class ScreeningLifecycleTests(unittest.TestCase):
         finding = Finding("required-rule", "unit", "sensitive", "high", "Review")
         self._inspect(scan, units, self._result(units, [finding]))
         with self.assertRaises(DocumentHeldError):
-            service.publish_scan(scan["id"], "owner", repository=self.repository, storage=self.storage)
+            document_scans.publish_scan(scan["id"], "owner", repository=self.repository, storage=self.storage)
         current = self.repository.get_scan(scan["id"])
         current["review_decision"] = {
             "action": "approve_with_flags", "actor_id": "owner", "reason": "Accepted",
@@ -249,8 +251,8 @@ class ScreeningLifecycleTests(unittest.TestCase):
         }
         self.repository.replace(current, current["_etag"])
         with self.assertRaises(DocumentHeldError):
-            service.publish_scan(scan["id"], "another-user", repository=self.repository, storage=self.storage)
-        result = service.publish_scan(scan["id"], "owner", repository=self.repository, storage=self.storage)
+            document_scans.publish_scan(scan["id"], "another-user", repository=self.repository, storage=self.storage)
+        result = document_scans.publish_scan(scan["id"], "owner", repository=self.repository, storage=self.storage)
         self.assertEqual(result["state"], "approved_with_flags")
         self.assertTrue(document_is_available(self.repository.document))
 
@@ -259,9 +261,9 @@ class ScreeningLifecycleTests(unittest.TestCase):
         units = [ContentUnit("unit", "sensitive")]
         finding = Finding("required-rule", "unit", "sensitive", "high", "Review")
         self._inspect(scan, units, self._result(units, [finding]))
-        with patch.object(service, "get_effective_policy", return_value={"enabled": True, "new_policy": True}):
+        with patch_bound_object(service, "get_effective_policy", return_value={"enabled": True, "new_policy": True}):
             with self.assertRaises(ScreeningConflictError):
-                service.publish_scan(scan["id"], "owner", repository=self.repository, storage=self.storage)
+                document_scans.publish_scan(scan["id"], "owner", repository=self.repository, storage=self.storage)
         self.assertFalse(document_is_available(self.repository.document))
 
 

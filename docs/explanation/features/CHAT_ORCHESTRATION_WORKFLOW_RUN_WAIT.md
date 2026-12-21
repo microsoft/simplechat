@@ -227,7 +227,10 @@ A `compose` step that reads the run gets fenced, untrusted notes from
 
 - **Consumed:** the result is read again through the `workflow_results`
   reader, which authorizes the read and checks the digest, and is fenced like
-  any stored workflow result.
+  any stored workflow result. From 1.0.313 the reader excerpts tasks that
+  saved an analysis, so a run of agent or model tasks is consumed. Before,
+  every such run was released to the post-back and ended "Posted", and the
+  answer said the run's findings were missing (run 26).
 - **Any other outcome:** an application-owned note with the workflow's name,
   the run's status and how the wait ended.
 
@@ -242,6 +245,17 @@ A `compose` step that reads the run gets fenced, untrusted notes from
 | Stopped by the user | Cancelled. The run goes on, and its post-back is released. | "Started `X`. The plan stopped waiting for it." |
 
 A timeout, a post and an end never fail the plan.
+
+Every `compose` step of the plan, whether or not it reads the run, is also
+given `started_workflows`: what became of each workflow the plan started (see
+[Chat orchestration workflow runs](CHAT_ORCHESTRATION_WORKFLOW_RUNS.md#what-the-answer-is-told)).
+For a waited run its `result` is `in_this_answer`, `posted_to_this_chat`,
+`posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`,
+`run_failed` or `run_cancelled`, matching the outcomes above. A step that
+doesn't read the run gets `not_given_to_this_step` in place of
+`in_this_answer`, and also while the plan still waits. If the step failed
+without recording how the wait ended, `started` is `null` and `result` is
+`unknown`.
 
 ### Turning the setting off mid-wait
 
@@ -258,7 +272,7 @@ runs per tick, and a claim's lease lasts 45 seconds. A waiting step is checked
 again once its run's lease expires, so after a run finishes the plan notices it
 within about 75 seconds when the scheduler isn't backlogged. With more than
 four due runs per tick, it can take longer. Runs waiting on a person's answer or
-credentials are not counted among them (from 1.0.XXX; see
+credentials are not counted among them (from 1.0.324; see
 [ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). The 120-second hold grace outlasts
 that delay, so the post-back never posts a result a plan is about to use.
 

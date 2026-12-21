@@ -89,7 +89,7 @@ def execution_deadline(value, *, now=None):
 
 
 def execution_timeout_at(record):
-    """The first moment ``execution_deadline`` is passed for a run that pauses now (from 1.0.XXX).
+    """The first moment ``execution_deadline`` is passed for a run that pauses now (from 1.0.324).
 
     For a run that waits on the person for something other than only its own forms. While such a
     wait is under its bound the credited time grows as fast as the clock, so the deadline moves away

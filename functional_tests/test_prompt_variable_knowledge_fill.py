@@ -167,8 +167,8 @@ def load_service():
             resolve_model_endpoint_from_context=Mock(return_value=None),
             build_model_endpoint_sync_chat_client=Mock(return_value=(client, "azure_openai")),
         ),
-        "functions_orchestration_planner": _module(
-            "functions_orchestration_planner", resolve_planner_client=Mock(return_value=(client, "gpt-4o")),
+        "functions_orchestration_planner_client": _module(
+            "functions_orchestration_planner_client", resolve_planner_client=Mock(return_value=(client, "gpt-4o")),
         ),
         "functions_public_workspaces": _module(
             "functions_public_workspaces",

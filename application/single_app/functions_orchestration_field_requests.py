@@ -1,7 +1,7 @@
 # functions_orchestration_field_requests.py
 """The form the server writes for a step that needs something only the person can give.
 
-Version: 1.0.XXX
+Version: 1.0.324
 Implemented in: 1.0.268
 
 A plan states ``ask`` for a recipient or a time nobody gave (functions_orchestration_person_fields).
@@ -173,7 +173,7 @@ def scheduler_not_before(record, requires_session):
       is left needs the person's session;
     - it waits on the person for anything else (an agent's question, credentials), or needs the
       person's session: when it passes its deadline, the one thing the scheduler then does for it
-      (from 1.0.XXX). Before that it could only defer it, and a run it deferred kept its place at
+      (from 1.0.324). Before that it could only defer it, and a run it deferred kept its place at
       the front of the scan;
     - otherwise None: a native calculation, a quick saved-workflow run or a file it waits on is the
       scheduler's to check on every pass.

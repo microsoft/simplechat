@@ -63,6 +63,7 @@ const REASON_TEXT: Record<string, string> = {
     quota_reached: 'You have reached the limit on workflows created from chat. Delete one in Workflows to make room.',
     model_unavailable: 'The default model is not available for workflows, so this proposal cannot be created.',
     no_suitable_agent: 'None of your agents can do everything this workflow needs.',
+    web_access_unavailable: 'Web search or reading linked pages is not available to workflows here, so this proposal cannot be created.',
     agent_unavailable: 'The agent this workflow uses is no longer available to you.',
     file_sync_source_unavailable: 'A File Sync source this workflow uses is no longer available to you.',
     reference_unavailable: 'A document this workflow uses is no longer available to you.',
@@ -84,6 +85,8 @@ const ACTION_LABELS: Record<string, string> = {
     openapi: 'API calls',
     mcp: 'MCP tools',
     other: 'Other tools',
+    web_search: 'Web search',
+    url_fetch: 'Reading linked pages',
 };
 
 const SIMILAR_LABELS: Record<string, string> = {
@@ -276,7 +279,7 @@ function ProposalDetails({ proposal }: { proposal: WorkflowProposal }) {
                             <p className="break-words text-text-2">{`Needs: ${actionList(task.requested_actions)}.`}</p>
                         ) : null}
                         {task.action_kinds.length && !task.merge ? (
-                            <p className="break-words text-text-2">{`The agent can use: ${actionList(task.action_kinds)}.`}</p>
+                            <p className="break-words text-text-2">{`${task.runner === 'agent' ? 'The agent' : 'The default model'} can use: ${actionList(task.action_kinds)}.`}</p>
                         ) : null}
                         {task.inputs.length ? (
                             <p className="break-words text-text-2">

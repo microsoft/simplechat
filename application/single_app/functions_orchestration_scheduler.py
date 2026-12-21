@@ -1,7 +1,7 @@
 # functions_orchestration_scheduler.py
 """One bounded scheduler tick over saved runs; no thread, admission gate or client startup.
 
-Version: 1.0.XXX
+Version: 1.0.324
 The application supplies initialized resources. Results contain private selectors
 and safe processing facts, never model output, credentials or artifact locators.
 Deletion enrollment has its own run budget and consumes only a persisted owner
@@ -81,7 +81,7 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         # A run is not looked at before the scheduler can do something for it, so it never takes a
         # place from a run it can: one that waits on the server's own form until the form ends
         # (from 1.0.268); one that waits on its person for anything else, or needs the person's
-        # session, until its deadline (from 1.0.XXX). The pause writes the moment. One the person
+        # session, until its deadline (from 1.0.324). The pause writes the moment. One the person
         # stopped is looked at.
         "AND (NOT IS_DEFINED(c.scheduler_not_before) OR IS_NULL(c.scheduler_not_before) "
         "OR c.scheduler_not_before <= @now OR (IS_DEFINED(c.cancellation_requested_at) "
@@ -182,10 +182,10 @@ def _error_facts(error):
     # These owner modules are resolved during a tick, never at scheduler import.
     from azure.core.exceptions import AzureError
     from content_screening.contracts import DocumentHeldError, ScreeningError
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
     from functions_orchestration_execution import HarnessExecutionError
-    from functions_orchestration_external_configuration import ExternalConfigurationServiceError
-    from functions_orchestration_external_identity import ExternalIdentityServiceError
+    from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
+    from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
     from functions_orchestration_output_store import OutputConflictError, OutputError, OutputStorageError, OutputUnavailableError
     from functions_orchestration_plan_revisions import PlanRevisionError
     from functions_orchestration_recovery import RecoveryError
@@ -258,7 +258,7 @@ class _Tick:
     def deferred(self, selector, state):
         """A run this tick selected and could only leave as it was, with the typed reason.
 
-        Its record is always sent (from 1.0.XXX): a run the scheduler selects and cannot move
+        Its record is always sent (from 1.0.324): a run the scheduler selects and cannot move
         takes a place another due run needed, so every such selection is visible.
         """
         self.result["runs"].append({**selector, "action": "deferred", "state": state})
@@ -360,7 +360,7 @@ class _Tick:
         if record.get("status") in {"completed", "failed"}:
             return None
         # Tick callers have initialized the application-owned checkpoint boundary.
-        from functions_orchestration_checkpoints import CheckpointError
+        from functions_orchestration_checkpoint_errors import CheckpointError
 
         if not record.get("execution_deadline_at"):
             raise CheckpointError("checkpoint_unavailable")

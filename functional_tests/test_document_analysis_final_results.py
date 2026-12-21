@@ -779,9 +779,10 @@ def test_cancellation_does_not_return_a_stale_final_result(cancel_phase):
 
 
 def test_existing_configured_limits_still_fail_before_reading_sources():
+    defaults = import_app_module('functions_document_action_defaults')
+    assert defaults.CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS == 3
+    assert defaults.WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS == 10
     with document_analysis_runtime({}) as runtime:
-        assert runtime.producer.CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS == 3
-        assert runtime.producer.WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS == 10
         for limit in (3, 10):
             with pytest.raises(ValueError, match=f'up to {limit} documents'):
                 run_analysis(runtime, {str(index): {} for index in range(limit + 1)}, max_documents=limit)

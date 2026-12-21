@@ -10,6 +10,7 @@ from functions_action_credentials import (
     actor_context, authorized_manifest, manifest_reference, resolve_personal_credentials,
 )
 from functions_bitbucket_connections import bitbucket_connections
+from functions_call_outcomes import not_found_result
 from functions_bitbucket_operations import BitbucketClient, BitbucketError, normalize_bitbucket_manifest, policy_fingerprint
 from semantic_kernel_plugins.base_plugin import BasePlugin
 
@@ -74,6 +75,10 @@ class BitbucketPlugin(BasePlugin):
         except BitbucketError as error:
             if error.status == 401 and credential_slots(credential_manifest):
                 resolve_personal_credentials(credential_manifest, rejected_slots=["service"])
+            if error.code == "not_found":
+                # Every Bitbucket operation is a GET, so this is the service's answer to a
+                # read, not a failed call (from 1.0.316).
+                return not_found_result(error.public_message)
             result = {
                 "error": error.code, "error_type": error.code, "message": error.public_message,
                 # Every Bitbucket operation is a GET.

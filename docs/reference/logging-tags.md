@@ -100,7 +100,7 @@ uses the existing call budget; a read/access failure is not silently retried.
 `workflow_replay`), `stage: scheduler` and the run and conversation hashes, once
 for each run a scheduler pass selects and leaves as it was. It is a harness
 summary record, sent whether or not Orchestration Harness Telemetry Logging is
-on. From 1.0.XXX runs that only their person can move are not selected before
+on. From 1.0.324 runs that only their person can move are not selected before
 their deadline, so the record should be rare
 ([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../explanation/fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)).
 

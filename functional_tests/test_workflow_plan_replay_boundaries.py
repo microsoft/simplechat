@@ -2,7 +2,7 @@
 # test_workflow_plan_replay_boundaries.py
 """
 Functional test for the workflow plan replay import and scheduler boundaries.
-Version: 1.0.XXX
+Version: 1.0.324
 Implemented in: 0.261.308
 
 This test ensures that the plan replay module never imports the web layer, so a scheduled run
@@ -236,7 +236,7 @@ def test_a_replay_that_reaches_the_scheduler_is_deferred_untouched(initialized_a
         "action": "deferred", "state": "workflow_replay",
     }], tick.result)
     require(tick.result["ok"] and not tick.result["errors"], tick.result)
-    # Only the record every deferral sends (from 1.0.XXX); no services, no write.
+    # Only the record every deferral sends (from 1.0.324); no services, no write.
     require(touched == [("log", scheduler.SCHEDULER_DEFERRED_RECORD)], f"The scheduler touched a workflow replay: {touched}")
 
 

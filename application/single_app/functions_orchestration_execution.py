@@ -113,8 +113,9 @@ from functions_appinsights import (
 )
 from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
-    CheckpointError, fingerprint, orchestration_answer_message_id, publication_documents_match,
+    orchestration_answer_message_id, publication_documents_match,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_completed_results import (
     completed_result_counts, completed_results_note, list_completed_results, unfinished_step_titles,
 )
@@ -1292,8 +1293,8 @@ class HarnessExecution:
             return
         # Rendering owns the shared cause-chain distinction between a missing or
         # denied source and unavailable storage, screening, or configuration.
-        from functions_orchestration_external_configuration import ExternalConfigurationServiceError
-        from functions_orchestration_external_identity import ExternalIdentityServiceError
+        from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
+        from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
         from functions_orchestration_output_store import OutputError, OutputStorageError
         from functions_orchestration_rendering import (
             output_failure, raise_output_read_infrastructure_failure,
@@ -2464,7 +2465,7 @@ class HarnessExecution:
                 current, has_execution_state,
             ) or session_needed_after_forms(paused)
             # When the scheduler can next do something for it: the form's end (from 1.0.268), or, for
-            # a run only the person or its session can move, its deadline (from 1.0.XXX). Written at
+            # a run only the person or its session can move, its deadline (from 1.0.324). Written at
             # every pause, so a moment from an earlier pause never outlives it.
             not_before = scheduler_not_before(
                 {**paused, "credential_wait_started_at": updates.get("credential_wait_started_at")},

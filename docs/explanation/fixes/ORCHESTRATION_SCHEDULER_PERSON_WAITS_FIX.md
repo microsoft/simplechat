@@ -1,7 +1,7 @@
 # Runs Waiting on Their Person No Longer Hold the Scheduler
 
-Version: 1.0.XXX
-Fixed in: 1.0.XXX
+Version: 1.0.324
+Fixed in: 1.0.324
 
 ## Issue
 

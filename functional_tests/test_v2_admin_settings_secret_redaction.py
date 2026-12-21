@@ -152,7 +152,7 @@ def test_route_redacts_resolves_and_reredacts():
         ),
         (
             "the PATCH response re-redacts before echoing",
-            "ADMIN_SETTINGS_SECRET_REDACTED_VALUE",
+            '"settings": _redact_admin_settings_for_v2(normalized)',
         ),
     )
 

@@ -28,7 +28,8 @@ from functions_workspace_identities import (
 from functions_governance import ensure_action_type_access, filter_actions_by_action_type_access
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_m365_enterprise import require_m365_action_source_enabled
-from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload, validate_legacy_action_update
+from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload
+from legacy_action_validation import validate_legacy_action_update
 from functions_legacy_action_management import (
     authorize_scoped_mcp_secret_read,
     prepare_scoped_action,

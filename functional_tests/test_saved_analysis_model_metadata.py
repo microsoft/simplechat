@@ -66,7 +66,7 @@ def test_endpoint_model_metadata_preserves_custom_limits_without_credentials(mon
 
 
 def test_legacy_selected_model_uses_the_same_custom_limits(monkeypatch):
-    monkeypatch.setitem(sys.modules, "functions_orchestration_planner", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "functions_orchestration_planner_client", SimpleNamespace(
         resolve_planner_client=lambda settings: (Mock(), "private-deployment"),
     ))
     binding = models.resolve_orchestration_model(

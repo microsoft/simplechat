@@ -164,7 +164,14 @@ WORKFLOW_PLAN_REPLAY_SETTING = 'enable_workflow_plan_replay'
 # separate literal, because importing it would pull in storage clients and the registry stays
 # importable on its own; a test keeps the two equal.
 WORKFLOW_PROPOSAL_MAX_TASKS = 5
-WORKFLOW_TASK_ACTION_KINDS = ('email', 'calendar', 'onedrive', 'sharepoint', 'directory', 'openapi', 'mcp', 'other')
+WORKFLOW_TASK_ACTION_KINDS = (
+    'email', 'calendar', 'onedrive', 'sharepoint', 'directory', 'openapi', 'mcp', 'other',
+    'web_search', 'url_fetch',
+)
+# The kinds that name the public web, which a task on the default model reads through the chat
+# runtime's own capability of the same id (from 1.0.320). Before, a proposed task had no way to
+# say it reads the web, so a monitoring workflow ran as one model call with no tool (run 26, WF-09).
+WORKFLOW_WEB_TASK_KINDS = ('web_search', 'url_fetch')
 # How many distinct saved workflows one plan may start, and the shape of the catalog handle that
 # names each one. The handle pattern is the planning context's own, so every handle the context
 # issues passes. A record id is refused even when it fits the pattern, because only the request's
@@ -2517,6 +2524,36 @@ def resolve_available_capability_ids(
             include_runtime_bindings=include_runtime_bindings,
         )
     ]
+
+
+def workflow_task_web_kinds(settings, url_access_allowed=False):
+    """The web kinds a saved workflow task on the default model may use for this user, in order.
+
+    A task that names one runs through the chat runtime with that capability required, so the
+    deployment's own checks decide: the capability's settings and the administrator's capability
+    list, and for reading linked pages ``url_access_allowed``, the caller's URL Access decision
+    for this user (``is_url_access_enabled_for_user``, read where the request's roles are; this
+    module stays below the source review service). Whether a task names any page to read is the
+    task's own fact, checked against its instructions when it is proposed. Fails closed.
+    """
+    settings = settings if isinstance(settings, dict) else {}
+    if settings.get('enable_chat_orchestration') is not True:
+        return []
+    try:
+        available = set(resolve_available_capability_ids(
+            settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
+            candidate_ids=WORKFLOW_WEB_TASK_KINDS, include_runtime_bindings=False,
+        ))
+        if url_access_allowed is not True:
+            available.discard(CAPABILITY_URL_FETCH)
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION_REGISTRY] Could not check the web kinds a workflow task may use.',
+            level=logging.WARNING,
+            extra={'reason': 'capability_check_failed', 'error_type': type(exc).__name__},
+        )
+        return []
+    return [kind for kind in WORKFLOW_WEB_TASK_KINDS if kind in available]
 
 
 def build_planner_capability_projection(capabilities):
