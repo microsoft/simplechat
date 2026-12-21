@@ -1349,6 +1349,9 @@
         </div>
     </section>
 
+    {% set follow_ups_available = app_settings.enable_suggested_follow_ups %}
+    {% set memory_suggestions_available = app_settings.enable_fact_memory_plugin and app_settings.enable_memory_suggestions %}
+    {% if follow_ups_available or memory_suggestions_available %}
     <div class="section-card" id="chat-suggestion-preferences">
         <div class="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">
             <div class="d-flex gap-3 align-items-start">
@@ -1357,14 +1360,15 @@
                 </span>
                 <div>
                     <h5 class="mb-2"><i class="bi bi-chat-square-dots me-2"></i>Chat Suggestions</h5>
-                    <p class="text-muted mb-2">After each answer, Chat can suggest follow-up questions and things worth remembering.</p>
-                    <p class="small text-muted mb-0">Both are on by default and can be changed at any time.</p>
+                    <p class="text-muted mb-2">After each answer, Chat can suggest {% if follow_ups_available and memory_suggestions_available %}follow-up questions and things worth remembering{% elif follow_ups_available %}follow-up questions{% else %}things worth remembering{% endif %}.</p>
+                    <p class="small text-muted mb-0">Suggestions are on by default and can be changed at any time.</p>
                 </div>
             </div>
         </div>
 
         <div class="row g-3 align-items-center mt-1">
             <div class="col-lg-8">
+                {% if follow_ups_available %}
                 <div class="form-check form-switch mt-3">
                     <input
                         class="form-check-input"
@@ -1376,7 +1380,8 @@
                         Suggest follow-up questions
                     </label>
                 </div>
-                {% if app_settings.enable_fact_memory_plugin %}
+                {% endif %}
+                {% if memory_suggestions_available %}
                 <div class="form-check form-switch mt-2">
                     <input
                         class="form-check-input"
@@ -1404,6 +1409,7 @@
             aria-live="polite"
         ></div>
     </div>
+    {% endif %}
 
     <div class="section-card" id="fact-memory-settings">
         <div class="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">

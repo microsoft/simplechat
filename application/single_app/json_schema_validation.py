@@ -5,16 +5,9 @@ import json
 import re
 from functools import lru_cache
 from copy import deepcopy
-from jsonschema import validate, ValidationError, Draft7Validator, Draft6Validator, RefResolver
+from jsonschema import Draft7Validator, RefResolver
 
-from legacy_action_validation import (
-    ACTION_MIGRATION_ID_PREFIX,
-    LEGACY_ACTION_CREATION_MESSAGE,
-    LegacyActionCreationError,
-    is_legacy_msgraph_type,
-    validate_legacy_action_update,
-    validate_legacy_plugin_settings_update,
-)
+from legacy_action_validation import is_legacy_msgraph_type
 from functions_action_manifest import (
     MCP_STDIO_REMOVED_MESSAGE,
     McpConfigurationError,

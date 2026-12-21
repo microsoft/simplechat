@@ -26,6 +26,12 @@ Recaptured in 0.261.536 after a field-by-field diff: the only difference is ``co
 answer message's metadata, the size of the request that wrote the plan's answer, added
 deliberately so the V2 context ring can show for conversations made of plan replies.
 
+Recaptured in 1.0.313 (2026-12-21), the ``answer_and_run`` message only, after a comparison of every
+part of both flows. The only difference is the order of two metadata lists,
+``plan_summary.capabilities_used`` and ``reused_step_ids``: a plan now starts its saved workflows
+before it writes its answer, so the answer can be told what became of each run. The reply's text,
+the sidecar, the queue options, the run document and the notes are unchanged.
+
 Never regenerate the fixture to make this test pass. After merging an upstream change to how a
 plan starts workflows, regenerate it from the upstream commit itself (without this feature):
 

@@ -4,7 +4,7 @@ title: "Trigger a workflow"
 description: "Run a workflow now, schedule future runs, and inspect run activity."
 section: "Guides"
 audience: user
-version: "0.261.362"
+version: "1.0.313"
 ---
 
 ## What this does
@@ -87,12 +87,18 @@ Before you ask:
   workflows.
 
 1. Turn on **Orchestrate**, name the workflow, and ask to run it now. Asking about a
-   workflow, or asking for work on a schedule, doesn't start one.
+   workflow, or asking for work on a schedule, doesn't start one. Right after you save
+   a workflow from a proposal in a chat, "run it now" in that chat is enough to name it.
+   Anything you add, such as "there's no earlier week yet", goes into the answer; the
+   plan still starts the saved workflow.
 2. Check the plan card. It names each workflow the plan would start and always waits for
    you, even when your approval mode is a countdown or Auto. A workflow that's turned off
    shows **Paused**. Starting it here runs it once and leaves it turned off.
 3. Select **Approve**. The plan starts each workflow once.
-4. Read the answer. It says which workflows started, and which didn't and why.
+4. Read the answer. It says which workflows started, and which didn't and why. When the
+   plan can't use a workflow's result in the same answer, the answer says where the
+   result will appear, such as posted to this chat when the run finishes. The plan
+   doesn't do the workflow's work a second time itself.
 5. Under the answer, each started workflow shows its run's status: the step it's on,
    the time elapsed, and anything it needs from you. V2 keeps checking while the run
    is in flight, even while you're on another page. Select **Check now** to check
@@ -147,7 +153,8 @@ hold:
 - The workflow is quick: **Durable execution** is on, it has one to five tasks, it has
   no For each or Repeat until, and no task in it waits for an approval, a Microsoft 365
   sign-in, a File Sync or a review.
-- The plan starts only that workflow and uses its result only to write the answer.
+- The plan starts only that workflow and uses its result only to write the answer, and a
+  file of that answer when you ask for one.
 - The plan doesn't also search the web, read a link, run Deep Research, or use an agent
   or action. A waiting plan carries on in the background without your sign-in, and
   those steps need it.
@@ -162,13 +169,18 @@ the answer says why. You can still start it in a new message.
    finishes.
 3. Read the answer. It ends with a note on how the wait went.
 
-- **The run finished in time.** The answer uses its results and says so. Under the
+- **The run finished in time.** The answer uses its results and says so. When you only asked
+  to see the result, the answer is the workflow's own text, unchanged. Under the
   answer, the run's card says **Its results were used in a chat answer.** The results
   aren't posted to the chat again, and you get no bell notification for them.
 - **The run failed or was cancelled.** The answer says so, and the plan skips the steps
   that needed its results. Open the run in Workflows to see why.
 - **The wait ran out.** The answer says the workflow was still running. Its results are
-  posted to the chat once when it finishes, as described above.
+  posted to the chat once when it finishes, as described above. A file you asked for isn't
+  made, and the answer says so.
+
+A file made from the workflow's result stays available only while that result does, and only
+in your own private chat.
 
 If you stop the plan while it waits, the workflow keeps going and its results are
 posted to the chat when it finishes. The plan also stops waiting if the chat is shared,

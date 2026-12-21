@@ -2881,7 +2881,6 @@ def process_video_document(
     debug_print(f"[VIDEO_INDEXER] Video duration: {video_duration} ({video_duration_seconds} seconds)")
 
     # Log raw insights JSON for complete visibility (debug only)
-    import json
     print(f"\n[VIDEO] ===== RAW INSIGHTS JSON =====", flush=True)
     try:
         insights_json = json.dumps(insights, indent=2, ensure_ascii=False)
@@ -11661,7 +11660,14 @@ def validate_document_reprocess_source(document_item, user_id=None, group_id=Non
         if not _blob_exists(container_name, blob_path):
             return False, "Stored source file was not found in Blob Storage. Re-upload this document before changing extraction."
     except Exception as e:
-        return False, f"Unable to validate stored source file: {str(e)}"
+        # The storage error can carry account and path details: it goes to the log, and the
+        # person gets a fixed message (from 1.0.312).
+        log_event(
+            "[DOCUMENT_REPROCESS] Could not check the stored source file.",
+            extra={"error_type": type(e).__name__, "error": str(e)},
+            level=logging.WARNING,
+        )
+        return False, "Unable to validate the stored source file. Try again, or re-upload this document."
 
     return True, ""
 

@@ -9,7 +9,7 @@ composition execute with external model/embedding/storage I/O doubled and networ
 blocked by the shared offline bootstrap. Model replies are deterministic: these
 tests verify supplied context and lifecycle, not live model compliance.
 
-Updated in 1.0.312: an answer is followed by one follow-through call (follow-up questions and
+Updated in 1.0.337: an answer is followed by one follow-through call (follow-up questions and
 memory changes, functions_turn_follow_through), so the answer is the second-to-last model call.
 """
 

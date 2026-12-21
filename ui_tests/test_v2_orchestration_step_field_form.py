@@ -1,7 +1,7 @@
 # test_v2_orchestration_step_field_form.py
 """UI test for the form a run raises before a step that needs what only the person can give.
 
-Version: 1.0.269
+Version: 1.0.314
 Implemented in: 1.0.268
 
 An email step has no recipient and an invite has no times. The server writes one form and the run
@@ -10,7 +10,8 @@ fields and the prepared drafts render without a reload; that a draft opens from 
 the answer is posted with each date and time as it was entered; that the form can be continued
 without; and that a value the server refuses is explained on the form, which stays open. From
 1.0.269 it also ensures that a form raised at a call, while its step runs, offers the people the
-directory found, posts only the one picked, and takes an address that is not among them.
+directory found, posts only the one picked, and takes an address that is not among them. From
+1.0.314 it also ensures that the answered form's card is not shown while its run is worked on.
 
 The shipped message list, stores, controller and SSE reader run unchanged. Only HTTP is simulated.
 """
@@ -116,6 +117,36 @@ def test_the_person_can_continue_without_answering(playwright, connect_options):
         page.wait_for_function("() => Boolean(window.__server.continuation)")
         assert [call["body"]["response"] for call in calls(page, "/answer")] == [{"action": "decline", "content": {}}]
         assert len(calls(page, "/continue")) == 1
+
+
+def test_the_answered_form_is_not_shown_while_its_run_is_worked_on(playwright, connect_options):  # noqa: F811
+    """Test run 26, TRE-15: the server lists the form as continuing for the rest of the run."""
+    errors = []
+    with input_page(playwright, connect_options, errors) as page:
+        region = wait_for_form(page)
+        region.get_by_role("button", name="Continue without", exact=True).click()
+        page.wait_for_function("() => Boolean(window.__server.continuation)")
+        # The server claimed the continuation: the run is at work and the form is "continuing".
+        page.evaluate("""() => {
+            const server = window.__server;
+            server.run = { status: 'running' };
+            server.pending = [{ ...server.input, status: 'continuing' }];
+            server.readsBefore = server.calls.filter((call) => call.path === '/api/v2/user-input/pending').length;
+        }""")
+        # The page's next read of the run finds it at work and re-reads the conversation's forms.
+        page.wait_for_function(
+            "() => window.__server.calls.filter((call) => call.path === '/api/v2/user-input/pending').length"
+            " > window.__server.readsBefore",
+            timeout=NEXT_READ,
+        )
+        page.wait_for_function(
+            "() => window.OrchHarness.stores.userInput.useUserInputStore.getState().records.input?.request.status"
+            " === 'continuing'",
+        )
+        expect(page.get_by_role("region", name="Saved answers")).to_have_count(0)
+        expect(page.get_by_text("needs its saved status checked")).to_have_count(0)
+        expect(page.get_by_role("button", name="Refresh saved status")).to_have_count(0)
+        assert not errors, errors
 
 
 def test_a_refused_value_is_explained_and_the_form_stays(playwright, connect_options):  # noqa: F811

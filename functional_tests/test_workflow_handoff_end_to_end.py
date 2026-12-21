@@ -490,6 +490,7 @@ def deliver(e2e, run):
         runtime_conflict_error=e2e.runtime_store.WorkflowRuntimeConflict,
         runtime_unavailable_error=e2e.runtime_store.RuntimeUnavailable,
         read_workflow_result=read_result,
+        final_output_text=e2e.reader.final_output_text,
         result_unavailable_error=e2e.reader.WorkflowResultUnavailable,
     )
     outcome = e2e.worker.process_workflow_chat_delivery(OWNER, run["id"], services=services)

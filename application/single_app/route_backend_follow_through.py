@@ -16,6 +16,7 @@ from swagger_wrapper import get_auth_security, swagger_route
 MEMORY_DECISIONS = ('save', 'dismiss', 'undo')
 MEMORY_DECISION_MESSAGES = {
     'memory_disabled': 'Saved memory is turned off.',
+    'memory_suggestions_off': 'Memory suggestions are turned off.',
     'memory_value_invalid': 'The memory text is not valid.',
     'memory_value_empty': 'The memory text is empty.',
     'memory_value_too_long': 'The memory text is too long.',

@@ -1,9 +1,9 @@
 # test_chat_follow_up_prompt_actions.py
 """
 Functional test for chat follow-up prompt actions.
-Version: 1.0.312
+Version: 1.0.337
 Implemented in: 0.241.050
-Updated in 1.0.312: follow-ups come from the server's follow-through pass
+Updated in 1.0.337: follow-ups come from the server's follow-through pass
 
 This test ensures the classic chat renders follow-up pills from the assistant
 message's metadata.follow_through.follow_ups (not from regex parsing of the
@@ -148,6 +148,21 @@ def test_memory_lines_use_decision_endpoint_and_safe_dom():
     assert "text-danger" in _function_body(source, "function showMemoryChangeError(")
 
 
+def test_suggestions_can_be_turned_off_from_the_chat():
+    """Validate rendering follows the switches and the in-chat turn-off saves the person's setting."""
+    source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
+
+    pills = _function_body(source, "function renderFollowUpPills(")
+    assert "!isChatSuggestionOn('followUps')" in pills
+    assert "turnOffChatSuggestion('followUps', 'suggestedFollowUpsEnabled'" in pills
+    line = _function_body(source, "function buildMemoryChangeLine(")
+    assert "!isChatSuggestionOn('memoryOffers') && entry.requested !== true" in line
+    assert "turnOffChatSuggestion('memoryOffers', 'memorySuggestionsEnabled'" in line
+    turn_off = _function_body(source, "async function turnOffChatSuggestion(")
+    assert "await saveUserSetting({ [settingKey]: false })" in turn_off
+    assert "[kind]: true" in turn_off, "a failed save brings the suggestions back"
+
+
 def test_chat_inline_export_prompt_variants_are_recognized():
     """Validate natural presentation/deck wording is included in export intent detection."""
     print("Testing chat inline export prompt variants...")
@@ -165,6 +180,7 @@ if __name__ == "__main__":
         test_follow_ups_come_from_follow_through_metadata,
         test_pills_only_show_under_last_assistant_message,
         test_memory_lines_use_decision_endpoint_and_safe_dom,
+        test_suggestions_can_be_turned_off_from_the_chat,
         test_chat_inline_export_prompt_variants_are_recognized,
     ]
     results = []

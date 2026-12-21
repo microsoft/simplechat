@@ -896,11 +896,18 @@ function MessageBubbleInner({
     // A result or note a chat-started workflow run posted back to this conversation.
     const workflowDelivery = useMemo(() => readWorkflowDelivery(message), [message]);
     const factMemoryOn = useBootstrapStore((state) => state.data?.features?.enable_fact_memory_plugin !== false);
-    // With suggestions turned off, an unanswered offer is not shown; a change already saved still is.
-    const memorySuggestionsOn = useUserSettingsStore((state) => state.settings.memorySuggestionsEnabled !== false);
+    // With suggestions turned off, by an administrator or the reader, an unanswered offer is not
+    // shown. A change already saved still is, and so is one the reader asked for.
+    const memorySuggestionsAllowed = useBootstrapStore(
+        (state) => state.data?.features?.enable_memory_suggestions !== false,
+    );
+    const memorySuggestionsWanted = useUserSettingsStore(
+        (state) => state.settings.memorySuggestionsEnabled !== false,
+    );
+    const memorySuggestionsOn = memorySuggestionsAllowed && memorySuggestionsWanted;
     const memoryChanges = useMemo(
         () => (factMemoryOn ? readFollowThrough(message.metadata)?.memory ?? [] : [])
-            .filter((change) => memorySuggestionsOn || change.status !== 'suggested'),
+            .filter((change) => memorySuggestionsOn || change.requested || change.status !== 'suggested'),
         [factMemoryOn, memorySuggestionsOn, message.metadata],
     );
     // the thread, which is often: the list re-renders on each streaming token.

@@ -2,8 +2,8 @@
 # test_turn_follow_through.py
 """
 Functional test for suggested follow-up questions and memory suggestions.
-Version: 1.0.312
-Implemented in: 1.0.312
+Version: 1.0.337
+Implemented in: 1.0.337
 
 This test ensures that one model pass after each answer (functions_turn_follow_through) returns
 follow-up questions and memory changes, that every reply is checked against a closed set of typed
@@ -94,7 +94,7 @@ SAVED = [{"id": "old1", "scope_type": "user", "scope_id": "u1", "value": "Prefer
 
 
 def test_version():
-    assert_app_version_at_least("1.0.312")
+    assert_app_version_at_least("1.0.337")
 
 
 def test_options_follow_admin_person_and_conversation():
@@ -394,11 +394,12 @@ class _SdkContainer:
         return body
 
 
-def _decision_owner(monkeypatch, fail_replace=False, chat_type=None, memory_enabled=True):
+def _decision_owner(monkeypatch, fail_replace=False, chat_type=None, memory_enabled=True,
+                    suggestions_enabled=True, person_settings=None, requested=False):
     conversation = {"id": "c1", "user_id": "u1", "chat_type": chat_type}
     entry = {
         "id": "e1", "action": "add", "memory_type": "fact", "value": "Works on Contoso", "memory_id": None,
-        "requested": False, "scope_type": "user", "scope_id": "u1", "status": "suggested",
+        "requested": requested, "scope_type": "user", "scope_id": "u1", "status": "suggested",
     }
     message = {
         "id": "m1", "conversation_id": "c1", "role": "assistant", "_etag": "etag-1",
@@ -411,7 +412,10 @@ def _decision_owner(monkeypatch, fail_replace=False, chat_type=None, memory_enab
         cosmos_conversations_container=conversations, cosmos_messages_container=messages,
     ))
     monkeypatch.setitem(sys.modules, "functions_settings", types.SimpleNamespace(
-        get_settings=lambda: {"enable_fact_memory_plugin": memory_enabled},
+        get_settings=lambda: {
+            "enable_fact_memory_plugin": memory_enabled, "enable_memory_suggestions": suggestions_enabled,
+        },
+        get_user_settings=lambda user_id: {"id": user_id, "settings": person_settings or {}},
     ))
     monkeypatch.setitem(sys.modules, "semantic_kernel_fact_memory_store", types.SimpleNamespace(
         FactMemoryStore=lambda: store,
@@ -473,6 +477,59 @@ def test_decision_owner_refuses_shared_conversations_disabled_memory_and_changed
     else:
         raise AssertionError("a message changed since it was read must be refused")
     assert messages.items["m1"]["metadata"]["follow_through"]["memory"][0]["status"] == "suggested"
+
+
+def test_offer_left_from_before_suggestions_were_turned_off_is_not_saved(monkeypatch):
+    for off in ({"suggestions_enabled": False}, {"person_settings": {"memorySuggestionsEnabled": False}}):
+        _messages, store = _decision_owner(monkeypatch, **off)
+        try:
+            ft.decide_memory_change("u1", "c1", "m1", "e1", "save")
+        except ft.MemoryDecisionError as error:
+            assert (error.code, error.status) == ("memory_suggestions_off", 403), off
+        else:
+            raise AssertionError(f"{off}: an old offer must not be saved")
+        assert store.items == {}
+        entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "dismiss")
+        assert entry["status"] == "dismissed"
+
+        # Something the person asked for is theirs to save and undo whatever the switches say.
+        _messages, store = _decision_owner(monkeypatch, requested=True, **off)
+        entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "save")
+        assert entry["status"] == "saved" and len(store.items) == 1
+        entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "undo")
+        assert entry["status"] == "undone" and store.items == {}
+
+
+def test_both_interfaces_honor_the_switches_and_turn_off_from_chat():
+    v2 = os.path.join(APP_ROOT, os.pardir, "v2_ui", "src")
+
+    def read_v2(*parts):
+        with open(os.path.join(v2, *parts), encoding="utf-8") as handle:
+            return handle.read()
+
+    message_list = read_v2("components", "chat", "MessageList.tsx")
+    assert "features?.enable_memory_suggestions !== false" in message_list
+    assert "memorySuggestionsOn || change.requested || change.status !== 'suggested'" in message_list
+    assert "turnOffSuggestions('suggestedFollowUpsEnabled')" in read_v2("components", "chat", "FollowUpPills.tsx")
+    assert "turnOffSuggestions('memorySuggestionsEnabled')" in read_v2("components", "chat", "MemoryChangeLines.tsx")
+
+    profile = _read(os.path.join("templates", "profile.html"))
+    assert "{% if follow_ups_available or memory_suggestions_available %}" in profile
+    chats = _read(os.path.join("templates", "chats.html"))
+    block = chats.split("window.chatSuggestions = {")[1].split("};")[0]
+
+    from jinja2 import Environment
+
+    template = Environment(autoescape=True).from_string(block)
+
+    def shown(settings, person):
+        return " ".join(template.render(settings=settings, user_settings={"settings": person}).split())
+
+    on = {"enable_suggested_follow_ups": True, "enable_memory_suggestions": True, "enable_fact_memory_plugin": True}
+    assert shown(on, {}) == "followUps: true, memoryChanges: true, memoryOffers: true"
+    assert shown(on, {"suggestedFollowUpsEnabled": False}).startswith("followUps: false")
+    assert shown(on, {"memorySuggestionsEnabled": False}).endswith("memoryOffers: false")
+    assert shown({}, {}) == "followUps: false, memoryChanges: false, memoryOffers: false"
 
 
 if __name__ == "__main__":

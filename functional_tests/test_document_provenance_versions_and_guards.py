@@ -64,6 +64,8 @@ from content_screening.contracts import SCREENING_FIELD, ScreeningValidationErro
 import functions_document_origin as document_origin
 import functions_document_provenance as provenance
 from test_support.versioning import assert_app_version_at_least
+from test_support.public_error_names import add_public_error_names
+import public_errors  # noqa: E402
 
 
 GUARDED_ROUTE_FILES = (
@@ -121,6 +123,7 @@ def load_functions(file_name, names, namespace, *, module_imports=False):
         __import__("test_support.module_imports", fromlist=["load_module_imports"]).load_module_imports(
             file_name, selected, namespace,
         )
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), file_name, "exec"), namespace)
     return namespace
 
@@ -852,6 +855,7 @@ def load_route_handler(file_name, name, namespace):
     """Compile a route handler nested in a register function, without its decorators."""
     handler = function_node(app_tree(file_name), name)
     handler.decorator_list = []
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=[handler], type_ignores=[]), file_name, "exec"), namespace)
     return namespace[name]
 
@@ -885,7 +889,8 @@ def chat_upload(tmp_path):
 
     def assert_user_can_participate_in_collaboration_conversation(user_id, collaboration):
         if (user_id, collaboration.get("id")) not in participants:
-            raise PermissionError(NOT_A_PARTICIPANT)
+            # The real check raises the public class (1.0.312), so its message reaches the person.
+            raise public_errors.PublicPermissionError(NOT_A_PARTICIPANT)
 
     def allowed_file(file_name):
         return str(file_name).lower().endswith(".txt")

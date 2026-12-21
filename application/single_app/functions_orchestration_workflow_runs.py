@@ -73,6 +73,7 @@ from functions_orchestration_schema import (
     STEP_STATUS_CANCELLED,
     STEP_STATUS_COMPLETED,
     STEP_STATUS_FAILED,
+    STEP_STATUS_SKIPPED,
     STEP_STATUS_WAITING,
     WORKFLOW_RUN_INVALID_CODE,
     PlanValidationError,
@@ -103,6 +104,15 @@ from functions_orchestration_workflow_run_outcomes import (
     WAIT_OUTCOME_POSTED,
     WAIT_OUTCOME_TIMEOUT,
     WAIT_OUTCOMES,
+    WORKFLOW_RUN_RESULT_IN_THIS_ANSWER,
+    WORKFLOW_RUN_RESULT_NONE,
+    WORKFLOW_RUN_RESULT_NOT_GIVEN,
+    WORKFLOW_RUN_RESULT_POSTED,
+    WORKFLOW_RUN_RESULT_POSTED_LATER,
+    WORKFLOW_RUN_RESULT_RUN_CANCELLED,
+    WORKFLOW_RUN_RESULT_RUN_FAILED,
+    WORKFLOW_RUN_RESULT_RUN_PAGE,
+    WORKFLOW_RUN_RESULT_UNKNOWN,
     WORKFLOW_RUN_STATUS_ALREADY_STARTED,
     WORKFLOW_RUN_STATUS_QUEUED,
     WORKFLOW_RUN_STATUS_RUNNING,
@@ -484,6 +494,9 @@ def drop_workflow_runs(plan, *, workflow_planning=None, drop_all=False):
                 step['inputs'] = {
                     name: value for name, value in step['inputs'].items() if not _bound_to(value, dropped_ids)
                 }
+            if dropped_ids and isinstance(step.get('arguments'), dict):
+                # What an answer does with a run's result means nothing without the run.
+                step['arguments'].pop('saved_run_result', None)
         kept.append(step)
     plan['steps'] = kept
     final = plan.get('final_response')
@@ -1623,7 +1636,7 @@ def _left_out_line(note):
     return f'- {name or _UNNAMED_WORKFLOW_NOTE} was not started. {text}'
 
 
-def _wait_line(sidecar, *, composed):
+def _wait_line(sidecar, *, composed, as_written=False):
     """A waited run step's line, with how many runs it counts as started and as posted back later."""
     name = _quoted_name(sidecar.get('name')) or f'`{_DEFAULT_WORKFLOW_NAME}`'
     wait = sidecar['wait']
@@ -1634,6 +1647,8 @@ def _wait_line(sidecar, *, composed):
             return f'- {name} was cancelled before it finished, so it has no results to use.', 0, 0
         if wait.get('run_status') in FAILED_RUN_STATES:
             return f"- {name} failed, so its results couldn't be used. Its run in Workflows says why.", 0, 0
+        if composed and as_written:
+            return f'- Ran {name}. This is its result as the workflow wrote it.', 0, 0
         if composed:
             return f'- Ran {name}. Its results were used in this answer.', 0, 0
         return f"- Ran {name}. This answer couldn't use its results; they're in its run in Workflows.", 0, 0
@@ -1645,6 +1660,81 @@ def _wait_line(sidecar, *, composed):
         return f'- Started {name}. The plan stopped waiting for it.', 1, posts
     # Still waiting when the reply was written: its hold lapses and the post-back posts the result.
     return _step_line(sidecar), 1, 1 if sidecar.get('chat_delivery') is True else 0
+
+
+def _fact_result(sidecar):
+    """Where a started run's result is, from the step's sidecar alone."""
+    wait = sidecar.get('wait') if isinstance(sidecar.get('wait'), dict) else None
+    outcome = wait.get('outcome') if wait else None
+    if outcome == WAIT_OUTCOME_CONSUMED:
+        if wait.get('run_status') in _CANCELLED_RUN_STATES:
+            return WORKFLOW_RUN_RESULT_RUN_CANCELLED
+        if wait.get('run_status') in FAILED_RUN_STATES:
+            return WORKFLOW_RUN_RESULT_RUN_FAILED
+        return WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+    if outcome == WAIT_OUTCOME_POSTED:
+        return WORKFLOW_RUN_RESULT_POSTED
+    if outcome in (WAIT_OUTCOME_TIMEOUT, WAIT_OUTCOME_ENDED):
+        return WORKFLOW_RUN_RESULT_POSTED_LATER if wait.get('posts_to_chat') is True else WORKFLOW_RUN_RESULT_RUN_PAGE
+    if wait:
+        # The plan still waits for the run, so whether it or the post-back reports the result is open.
+        return WORKFLOW_RUN_RESULT_NOT_GIVEN
+    return WORKFLOW_RUN_RESULT_POSTED_LATER if sidecar.get('chat_delivery') is True else WORKFLOW_RUN_RESULT_RUN_PAGE
+
+
+def workflow_run_answer_fact(step, status, result, workflow_planning=None):
+    """What the plan's answer is told about one workflow_run step, or None (run 26).
+
+    ``{'workflow', 'saved', 'enabled', 'schedule', 'started', 'result'}``, plus application-owned
+    text under ``not_started`` when the workflow was not started, or ``not_confirmed`` when nothing
+    recorded says whether it was. The sidecar decides, never the step's status: a waited run that
+    failed, was cancelled or was left running when the user stopped the plan was started, although
+    its step did not complete. A step that ran and left no sidecar may have started the run before
+    it failed, so ``started`` is None, unless it was skipped or stopped at the sign-in check, which
+    comes before anything is queued. ``saved``, ``enabled`` and ``schedule`` come from the turn's
+    workflows catalog, the rest from the step's sidecar. No id or handle. Before run 26 an answer that could not read the run was told nothing of it, and
+    stated from the conversation that the workflow had not been created or that its status was
+    not established.
+    """
+    if not isinstance(step, dict) or step.get('capability_id') != CAPABILITY_WORKFLOW_RUN:
+        return None
+    handle = (step.get('arguments') or {}).get('workflow')
+    entry = workflow_run_catalog_entry(workflow_planning, handle) if isinstance(handle, str) else None
+    sidecar = result.get('workflow_run') if isinstance(result, dict) else None
+    sidecar = sidecar if isinstance(sidecar, dict) else {}
+    name = clean_catalog_text(sidecar.get('name') or (entry or {}).get('name'), NAME_MAX_LENGTH)
+    fact = {'workflow': name or _DEFAULT_WORKFLOW_NAME}
+    if isinstance(entry, dict):
+        fact.update({
+            'saved': True,
+            'enabled': entry.get('enabled') is True,
+            'schedule': clean_catalog_text(entry.get('trigger_summary'), NAME_MAX_LENGTH) or None,
+        })
+    run_status = sidecar.get('status')
+    failure = result.get('failure') if isinstance(result, dict) else None
+    if run_status in WORKFLOW_RUN_STARTED_STATUSES:
+        fact.update({'started': True, 'result': _fact_result(sidecar)})
+    elif run_status in WORKFLOW_RUN_STATUSES:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': workflow_run_reason_text(sidecar.get('reason')),
+        })
+    elif status == STEP_STATUS_SKIPPED:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': 'The step that starts it was skipped.',
+        })
+    elif isinstance(failure, dict) and failure.get('code') == FAILURE_SESSION_REQUIRED:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': build_failure(FAILURE_SESSION_REQUIRED)['message'],
+        })
+    else:
+        fact.update({
+            'started': None, 'result': WORKFLOW_RUN_RESULT_UNKNOWN,
+            'not_confirmed': 'Whether it started could not be confirmed. Its runs in Workflows show it.',
+        })
+    return fact
 
 
 def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
@@ -1665,6 +1755,7 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
         record['step_id']: record for record in (execution_steps if isinstance(execution_steps, list) else ())
         if isinstance(record, dict) and isinstance(record.get('step_id'), str)
     }
+    as_written = any(record.get('delivered_as_written') is True for record in records.values())
     lines, started, delivered = [], 0, 0
     for step in steps:
         if not isinstance(step, dict) or step.get('capability_id') != CAPABILITY_WORKFLOW_RUN:
@@ -1683,7 +1774,7 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
         if not isinstance(sidecar, dict) or sidecar.get('status') not in WORKFLOW_RUN_STATUSES:
             continue
         if waited:
-            line, run_started, run_delivered = _wait_line(sidecar, composed=composed)
+            line, run_started, run_delivered = _wait_line(sidecar, composed=composed, as_written=as_written)
             started += run_started
             delivered += run_delivered
             lines.append(line)
@@ -1747,9 +1838,9 @@ __all__ = [
     'started_workflow_run_id',
     'workflow_run_failure_message',
     'workflow_run_link',
+    'workflow_run_answer_fact',
     'workflow_run_note',
     'workflow_run_reason_text',
     'workflow_run_repair_text',
     'workflow_run_request_id',
-    'workflow_run_wait_text',
 ]

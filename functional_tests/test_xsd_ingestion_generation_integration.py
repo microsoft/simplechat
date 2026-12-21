@@ -1,7 +1,7 @@
 # test_xsd_ingestion_generation_integration.py
 """
 Functional tests for XSD ingestion and schema-bound XML publication.
-Version: 0.261.023
+Version: 1.0.332
 Implemented in: 0.261.023
 
 These tests exercise the application integration boundaries without loading
@@ -923,7 +923,6 @@ def test_chat_xsd_output_validates_before_publication():
 
     namespace = {
         "XsdSchemaError": xsd.XsdSchemaError,
-        "get_tabular_generated_output_format": lambda question: "xml",
         "ACTION_BACKGROUND_RUN": __import__("functions_request_intent").ACTION_BACKGROUND_RUN,
         "ACTION_FILE_EXPORT": __import__("functions_request_intent").ACTION_FILE_EXPORT,
         "RequestIntentWithheldError": __import__("functions_request_intent").RequestIntentWithheldError,
@@ -974,6 +973,7 @@ def test_chat_xsd_output_validates_before_publication():
         "conversation-1",
         xsd_generation_contract=contract,
         user_id="owner",
+        output_format="xml",
     )
 
     assert [event[0] for event in events] == ["refresh", "validate", "upload"]
@@ -994,6 +994,7 @@ def test_chat_xsd_output_validates_before_publication():
             "conversation-1",
             xsd_generation_contract=contract,
             user_id="owner",
+            output_format="xml",
         )
     except namespace["XsdGeneratedOutputValidationError"]:
         pass
@@ -1009,6 +1010,7 @@ def test_chat_xsd_output_validates_before_publication():
             "conversation-1",
             xsd_generation_contract=contract,
             user_id="owner",
+            output_format="xml",
         )
     except namespace["XsdGeneratedOutputValidationError"]:
         pass
@@ -1031,6 +1033,7 @@ def test_chat_xsd_output_validates_before_publication():
         existing_outputs=[trusted_existing_output],
         xsd_generation_contract=contract,
         user_id="owner",
+        output_format="xml",
     )
     assert reused is trusted_existing_output
     assert events == []

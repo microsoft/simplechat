@@ -12,6 +12,7 @@ import type { FollowUpSuggestion } from '../../lib/followThrough';
 import { useChatStore } from '../../stores/chatStore';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
+import { turnOffSuggestions } from '../../lib/suggestionPreferences';
 
 /** Whether follow-up pills are on for this reader: an administrator switch and their own. */
 export function useSuggestedFollowUpsEnabled(): boolean {
@@ -76,6 +77,14 @@ export function FollowUpPills({
                     </button>
                 );
             })}
+            <button
+                type="button"
+                title="Stop suggesting follow-up questions. You can turn them back on in Settings."
+                onClick={() => void turnOffSuggestions('suggestedFollowUpsEnabled')}
+                className="inline-flex min-h-8 items-center rounded px-1.5 text-xs text-text-3 hover:text-text-1 hover:underline pointer-coarse:min-h-10"
+            >
+                Turn off suggestions
+            </button>
         </div>
     );
 }

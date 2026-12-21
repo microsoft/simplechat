@@ -16,6 +16,8 @@ from dataclasses import dataclass, replace
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
+from functions_orchestration_result_contracts import ResultRef
+from functions_workflow_alert_records import retained_record_sets
 from functions_workflow_chat_cancellation import WorkflowChatExecutionError
 from public_source_policy import current_public_source_policy
 
@@ -96,12 +98,31 @@ def build_workflow_chat_seeds(workflow, configuration):
             ),
         )
     model = {key: value for key, value in model_values.items() if value}
+    document_ids = list(action.get("document_ids") or [])
+    document_labels = {}
+    active_group_ids = list(action.get("active_group_ids") or ([group_id] if group_id and scope in {"all", "group"} else []))
+    active_public_workspace_ids = list(action.get("active_public_workspace_id") or [])
+    # Spreadsheet references the task reads in full (from 1.0.318): selected documents, as a person
+    # picks files in the composer, each in its own authorized workspace.
+    for spreadsheet in workflow.get("workflow_spreadsheet_documents") or []:
+        document_id = spreadsheet["document_id"]
+        if document_id not in document_ids:
+            document_ids.append(document_id)
+        if spreadsheet.get("file_name"):
+            document_labels[document_id] = spreadsheet["file_name"]
+        scope_type = spreadsheet["scope_type"]
+        if scope_type == "group" and spreadsheet["scope_id"] not in active_group_ids:
+            active_group_ids.append(spreadsheet["scope_id"])
+        if scope_type == "public" and spreadsheet["scope_id"] not in active_public_workspace_ids:
+            active_public_workspace_ids.append(spreadsheet["scope_id"])
+        if scope_type != scope:
+            scope = "all"
     return {
-        "document_ids": list(action.get("document_ids") or []),
-        "document_labels": {},
+        "document_ids": document_ids,
+        "document_labels": document_labels,
         "doc_scope": scope,
-        "active_group_ids": list(action.get("active_group_ids") or ([group_id] if group_id and scope in {"all", "group"} else [])),
-        "active_public_workspace_ids": list(action.get("active_public_workspace_id") or []),
+        "active_group_ids": active_group_ids,
+        "active_public_workspace_ids": active_public_workspace_ids,
         "public_workspace_selection": None,
         "public_source_policy": workflow.get(
             "public_source_policy", current_public_source_policy(workflow.get("user_id")),
@@ -216,9 +237,40 @@ def workflow_chat_result(record, answer):
         "orchestration_run_id": record["id"],
         "orchestration_message_id": answer["id"],
         "token_usage": deepcopy(record.get("token_usage") or {}),
+        # References to the records its calculations retained, for this run's alert rules (from 1.0.333).
+        "retained_records": retained_record_sets(record),
         "execution_status": "succeeded",
         "chat_execution_enabled": True,
     }
+
+
+def build_workflow_alert_records_reader(workflow, settings):
+    """Return ``read(reference, field) -> values`` for a finished run's retained records.
+
+    Opening a result authorizes its producer and every source it was made from now. The records
+    are read whole: their count, digest and access are verified before any value is returned.
+    """
+    # Resolved only when a rule reads records, after application bootstrap.
+    from functions_orchestration_bootstrap import build_orchestration_services
+
+    owner_id = workflow['user_id']
+    columns_read = {}
+
+    def read(reference, field):
+        if type(reference) is not ResultRef or reference.producer.user_id != owner_id:
+            raise PermissionError('The records do not belong to this workflow.')
+        key = (reference.manifest_sha256, reference.output_name, field)
+        if key not in columns_read:
+            conversation_id = reference.producer.conversation_id
+            with workflow_chat_identity(workflow, conversation_id):
+                results = build_orchestration_services(owner_id, conversation_id, settings=settings).results
+                with results.read_operation():
+                    reader = results.open_result(reference, require_current_sources=True)
+                    values = [record[field] for record in reader.iter_records()]
+            columns_read[key] = values
+        return columns_read[key]
+
+    return read
 
 
 def execute_workflow_chat_task(

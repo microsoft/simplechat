@@ -20,6 +20,7 @@ from functions_assistant_table_exports import (
     build_csv_output_clarification_guidance,
     extract_assistant_table_entries,
 )
+from functions_call_outcomes import is_not_found_result
 from functions_generated_export_contracts import (
     GeneratedFileExportError,
     GeneratedFileExportLimits,
@@ -33,12 +34,10 @@ from functions_generated_export_contracts import (
 )
 from functions_generated_export_registry import (
     PREPARED_SLIDE_DECK_VERSION,
-    get_generated_file_export_catalog,
-    get_prepared_slide_deck_schema,
     prepared_content_schema,
     resolve_generated_file_export_format,
 )
-from functions_request_intent import filter_requested_formats
+from functions_request_intent import recorded_request_formats
 from functions_structured_file_renderers import _render_generated_file_source
 
 if TYPE_CHECKING:
@@ -217,8 +216,9 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
 # The rows of a generated file are the rows the reply names (from 1.0.90): the table in the
 # reply, or the action results the agent named by calling GeneratedFile.use_action_result (one
 # result before 1.0.261, one or more since).
-# The server no longer picks action rows itself, reaches back to an earlier turn, or reads the
-# request's wording to decide whether action rows may stand in for the reply.
+# The server no longer picks action rows itself or reads the request's wording to decide whether
+# action rows may stand in for the reply. From 1.0.319 the agent may name a result of an earlier
+# turn of the conversation by how many turns back it is; the server never picks one.
 NAMED_ACTION_RESULT_PLUGIN_NAME = 'GeneratedFile'
 NAMED_ACTION_RESULT_FUNCTION_NAME = 'use_action_result'
 NAMED_ACTION_RESULT_REASON_CODE = 'named_action_result'
@@ -232,7 +232,27 @@ NAMED_ACTION_RESULT_MAX_LISTED_VALUES = 20
 NAMED_ACTION_RESULT_MAX_LISTED_FUNCTIONS = 40
 # The paging key a row-returning action sets while more rows remain (the tabular plugin's).
 NAMED_ACTION_RESULT_MORE_ROWS_KEYS = {'hasmore'}
+# The earlier turns whose action results can be named, counted back from this one, and the most
+# calls they may hold together. A call of an earlier turn carries the turn on its record.
+NAMED_ACTION_RESULT_MAX_EARLIER_TURNS = 3
+NAMED_ACTION_RESULT_MAX_EARLIER_CALLS = 60
+NAMED_ACTION_RESULT_EARLIER_TURN_FIELD = 'earlier_turn'
+# Records a turn keeps that are context, not action results: the turn's memory and the
+# conversation context snapshot. They are never nameable (from 1.0.319).
+NAMED_ACTION_RESULT_CONTEXT_PLUGINS = {'fact_memory'}
+NAMED_ACTION_RESULT_CONTEXT_FUNCTIONS = {'conversation_context'}
 
+# The CSV guidance for a file a chat turn owes (from 1.0.332): one clarification only when the
+# evidence and request leave the row unit or columns open.
+CSV_SCHEMA_CLARIFICATION_GUIDANCE = (
+    'The user requested a CSV artifact. If the authorized evidence and request do not establish '
+    'one stable row unit and column schema, ask exactly one concise clarification before generating '
+    'a file: whether each row should represent files, documents, or extracted records, and which '
+    'columns to include. Do not create an empty or guessed CSV. If the user specified the row unit '
+    'or columns, or the schema is clear from the evidence, generate valid structured rows directly. '
+    'If this conversation already contains that clarification, use the user\'s latest answer '
+    'instead of asking again.'
+)
 # The one schema clarification build_csv_output_clarification_guidance() asks the model to send.
 CSV_CLARIFICATION_REPLY_PATTERNS = (
     re.compile(r'\b(?:should|shall|does|do)\s+(?:each|every|the)\s+(?:csv\s+)?(?:row|record|line|entry)\b'),
@@ -246,7 +266,8 @@ ROW_SOURCE_CURRENT_ACTION = 'structured function result'
 GENERATED_FILE_ROWS_CONTRACT = (
     'The file\'s rows are the rows you name, and only those: the table in your reply, or, '
     f'when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.{NAMED_ACTION_RESULT_FUNCTION_NAME}, '
-    'the rows of one or more of your action results from this turn that you name with it. Named results '
+    'the rows of one or more action results, of this turn or an earlier turn of this conversation, that you '
+    'name with it. Named results '
     'replace the reply\'s table as the file\'s rows. With neither, no file is made, and the saved '
     'reply says so.'
 )
@@ -259,7 +280,7 @@ CSV_PUBLICATION_GUIDANCE = (
 # How a JSON or XML reply names its content: the payload as the whole reply, or a named result.
 _STRUCTURED_NAMING_GUIDANCE = (
     f'when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.{NAMED_ACTION_RESULT_FUNCTION_NAME}, '
-    'name one or more of your action results from this turn with it: their rows become the file, and your reply '
+    'name one or more action results, of this turn or an earlier turn of this conversation, with it: their rows become the file, and your reply '
     'is then a short plain-language note. With neither, no file is made, and the saved reply says so.'
 )
 # Agents commonly re-request an action from the same start time, which re-reads rows already held.
@@ -364,7 +385,14 @@ def _collect_structured_artifact_format_matches(normalized_question: str) -> Lis
 
 
 def get_requested_artifact_formats(user_question: str) -> List[str]:
-    """Return explicitly requested artifact formats in user-request order."""
+    """Return explicitly requested artifact formats in user-request order.
+
+    A chat turn's request-intent record answers for its own message (from 1.0.332); the
+    patterns below serve callers with no chat turn, such as the workflow runner.
+    """
+    recorded = recorded_request_formats(user_question)
+    if recorded is not None:
+        return recorded
     normalized_question = _normalize_question_for_artifact_detection(user_question)
     if not normalized_question:
         return []
@@ -400,8 +428,7 @@ def get_requested_artifact_formats(user_question: str) -> List[str]:
     for _, output_format in sorted(matches, key=lambda item: (item[0], REQUESTED_ARTIFACT_FORMATS.index(item[1]))):
         if output_format not in ordered_formats:
             ordered_formats.append(output_format)
-    # Keywords only nominate formats; the turn's request-intent decision has the final say.
-    return filter_requested_formats(user_question, ordered_formats)
+    return ordered_formats
 
 
 def get_requested_structured_artifact_formats(user_question: str) -> List[str]:
@@ -487,19 +514,38 @@ def evaluate_generated_file_row_source(
     return {'allowed': True, 'reason_code': 'complete_row_result'}
 
 
+def build_owed_files_guidance(owed_formats: Sequence[str], xml_schema_guidance: Optional[str] = None) -> str:
+    """The reply model's guidance for every file a chat turn owes, in the order owed."""
+    parts = []
+    for output_format in owed_formats or ():
+        guidance = build_generated_file_output_guidance(
+            '', requested_format=output_format,
+            xml_schema_guidance=xml_schema_guidance if output_format == 'xml' else None,
+        )
+        if guidance and guidance not in parts:
+            parts.append(guidance)
+    return '\n\n'.join(parts)
+
+
 def build_generated_file_output_guidance(
     user_question: str,
     requested_format: Optional[str] = None,
     xml_schema_guidance: Optional[str] = None,
 ) -> str:
     """Return shared model guidance for a requested generated output format."""
+    typed_format = str(requested_format or '').strip().lower()
     output_format = (
-        str(requested_format or '').strip().lower()
+        typed_format
         or get_requested_generated_file_format(user_question)
         or get_requested_structured_artifact_format(user_question)
     )
     if output_format == GENERATED_FILE_FORMAT_CSV:
-        clarification_guidance = build_csv_output_clarification_guidance(user_question)
+        # A format the caller owes is typed state (a chat turn's record, from 1.0.332): the
+        # request's wording does not choose the guidance.
+        clarification_guidance = (
+            CSV_SCHEMA_CLARIFICATION_GUIDANCE if typed_format
+            else build_csv_output_clarification_guidance(user_question)
+        )
         return ' '.join(
             guidance_part
             for guidance_part in (
@@ -542,8 +588,8 @@ def build_generated_file_output_guidance(
             'and attaches the file after generation. Provide a clear final response grounded in the '
             'available evidence. The file\'s table rows are the rows you name, and only those: the tables in '
             f'your reply, or, when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.'
-            f'{NAMED_ACTION_RESULT_FUNCTION_NAME}, the rows of one of your action results from this turn that '
-            'you name with it. Do not claim that you cannot create or attach files, do not tell the user to '
+            f'{NAMED_ACTION_RESULT_FUNCTION_NAME}, the rows of action results, of this turn or an earlier turn of '
+            'this conversation, that you name with it. Do not claim that you cannot create or attach files, do not tell the user to '
             'copy or save the content manually, do not invent rows, and do not say a file is attached: the '
             f'server adds it after your reply. {GENERATED_FILE_PAGING_GUIDANCE}'
         )
@@ -735,8 +781,9 @@ def build_generated_file_export(
         or document_transform_source_reader is not None
     ):
         raise GeneratedFileExportError('invalid_options', 'Office options require an explicit Office source request.')
-    output_format = get_requested_generated_file_format(user_question) or _normalize_pending_output_format(
-        pending_output_format,
+    # The format the caller owes comes first: a chat turn passes the file its record owes.
+    output_format = _normalize_pending_output_format(pending_output_format) or get_requested_generated_file_format(
+        user_question,
     )
     if output_format not in GENERATED_FILE_FORMATS:
         return None
@@ -867,7 +914,10 @@ def resolve_named_action_results(
     - ``argument_columns`` (optional): arguments of the calls kept as columns on each call's
       rows, for calls whose rows do not say which call they came from;
     - ``rows_where`` (optional): ``{column, values}``; only the rows whose cell in that column
-      equals one of the values are kept.
+      equals one of the values are kept;
+    - ``turn`` (optional, from 1.0.319): 0 for this turn, or how many turns back an earlier
+      turn's result is. Earlier turns' calls are in ``function_results`` with their turn on the
+      record (``earlier_turn_action_results``).
 
     Every successful call of a named function this turn contributes its rows, in call order; a
     row an earlier call already gave, with equal argument columns, is a repeat and is left out.
@@ -879,13 +929,10 @@ def resolve_named_action_results(
     results, ``column_sources``: the columns only some results supply), ``rows_truncated`` and
     ``results``, one record per entry that also names it again; or ``finding``, a closed code,
     with ``refused_results`` (each refused entry, its code and typed detail) and
-    ``nameable_results``. One refused entry selects nothing.
+    ``nameable_results``. One refused entry selects nothing. A selection also lists
+    ``other_nameable_results``: what could be named and was not.
     """
-    calls = [
-        function_result for function_result in function_results or []
-        if isinstance(function_result, dict) and function_result.get('success') is not False
-        and not _is_named_selection_citation(function_result)
-    ]
+    calls = _nameable_calls(function_results)
     entries = list(named_results or [])
     if not entries:
         return _named_results_finding(calls, 'results_missing', [])
@@ -897,19 +944,84 @@ def resolve_named_action_results(
     resolved, refused = [], []
     for index, entry in enumerate(entries):
         result = _resolve_named_entry(calls, entry if isinstance(entry, dict) else {})
-        identity = (result.get('function_name'), result.get('plugin_name'))
+        identity = (result.get('function_name'), result.get('plugin_name'), result.get('turn', 0))
         if not result.get('finding') and identity in [
-            (item['function_name'], item['plugin_name']) for item in resolved
+            (item['function_name'], item['plugin_name'], item.get('turn', 0)) for item in resolved
         ]:
             # Named twice, a result's rows would be in the file twice.
-            result = {'finding': 'result_named_twice', 'function_name': identity[0], 'plugin_name': identity[1]}
+            result = {
+                'finding': 'result_named_twice', 'function_name': identity[0], 'plugin_name': identity[1],
+                **({'turn': identity[2]} if identity[2] else {}),
+            }
         if result.get('finding'):
             refused.append({'index': index, 'error_code': result.pop('finding'), **result})
         else:
             resolved.append(result)
     if refused:
         return _named_results_finding(calls, refused[0]['error_code'], refused)
-    return _merge_named_results(resolved)
+    merged = _merge_named_results(resolved)
+    named = {(item['function_name'], item['plugin_name'], item.get('turn', 0)) for item in merged['results']}
+    merged['other_nameable_results'] = [
+        item for item in _nameable_results(calls)
+        if (item['function_name'], item['plugin_name'], item['turn']) not in named
+    ]
+    return merged
+
+
+def describe_nameable_results(function_results):
+    """What this turn's and the earlier turns' calls hold that can be named for a file."""
+    return _nameable_results(_nameable_calls(function_results))
+
+
+def _is_context_record(citation):
+    """A turn's memory or conversation context snapshot: context the turn kept, not an action result."""
+    return (
+        _citation_name(citation, 'plugin_name') in NAMED_ACTION_RESULT_CONTEXT_PLUGINS
+        or _citation_name(citation, 'function_name') in NAMED_ACTION_RESULT_CONTEXT_FUNCTIONS
+    )
+
+
+def _nameable_calls(function_results):
+    """The calls whose rows a file may hold: successful action calls, not selections or context.
+
+    Before 1.0.319 a turn's memory and context records were nameable because they hold lists;
+    naming one would have written memory records to a file.
+    """
+    return [
+        function_result for function_result in function_results or []
+        if isinstance(function_result, dict) and function_result.get('success') is not False
+        and not _is_named_selection_citation(function_result) and not _is_context_record(function_result)
+    ]
+
+
+def earlier_turn_action_results(earlier_turns):
+    """The action results of earlier turns, each call marked with how many turns back it is.
+
+    ``earlier_turns`` holds each earlier reply's saved ``agent_citations`` (hydrated), the most
+    recent reply first. Context records (memory, the conversation context snapshot), earlier file
+    selections and failed calls are left out. In run 26 (NASA-02 turn 3) the battery exceptions
+    were rows of the first turn's calls; the third turn could name only its own calls, and its one
+    row result was a contact-register row.
+    """
+    marked = []
+    for turn, citations in enumerate(list(earlier_turns or [])[:NAMED_ACTION_RESULT_MAX_EARLIER_TURNS], start=1):
+        for citation in citations or []:
+            if (
+                not isinstance(citation, dict) or citation.get('success') is False
+                or _is_named_selection_citation(citation) or _is_context_record(citation)
+                or not _citation_name(citation, 'function_name')
+            ):
+                continue
+            if len(marked) >= NAMED_ACTION_RESULT_MAX_EARLIER_CALLS:
+                return marked
+            marked.append({**citation, NAMED_ACTION_RESULT_EARLIER_TURN_FIELD: turn})
+    return marked
+
+
+def _call_turn(call):
+    """0 for a call of this turn, else how many turns back its turn is."""
+    turn = call.get(NAMED_ACTION_RESULT_EARLIER_TURN_FIELD)
+    return turn if type(turn) is int and turn > 0 else 0
 
 
 def _named_results_finding(calls, code, refused, **detail):
@@ -924,14 +1036,19 @@ def _nameable_results(calls):
     """What this turn's calls hold that can be named, with what is needed to name it."""
     groups = {}
     for call in calls:
-        key = (_citation_name(call, 'function_name'), _citation_name(call, 'plugin_name'), _citation_name(call, 'called_plugin_name'))
+        key = (
+            _citation_name(call, 'function_name'), _citation_name(call, 'plugin_name'),
+            _citation_name(call, 'called_plugin_name'), _call_turn(call),
+        )
         if key[0]:
             groups.setdefault(key, []).append(call)
     nameable = []
-    for (function_name, label, called_name), group in groups.items():
+    # This turn's results first, then each earlier turn's, most recent first.
+    for (function_name, label, called_name, turn), group in sorted(groups.items(), key=lambda item: item[0][3]):
         gathered = _gather_call_rows(group, [])
         if gathered['rows']:
             nameable.append({
+                'turn': turn,
                 'function_name': function_name,
                 'plugin_name': called_name or label,
                 'call_count': len(group),
@@ -966,11 +1083,20 @@ def _resolve_named_entry(calls, entry):
     """One named result: its rows and what the agent is told of them, or a ``finding``."""
     name = str(entry.get('function_name') or '').strip()
     plugin = str(entry.get('plugin_name') or '').strip()
+    turn = entry.get('turn') if entry.get('turn') is not None else 0
     if not name:
         return {'finding': 'function_name_missing'}
-    of_function = [call for call in calls if _citation_name(call, 'function_name') == name]
+    if type(turn) is not int or not 0 <= turn <= NAMED_ACTION_RESULT_MAX_EARLIER_TURNS:
+        return {
+            'finding': 'turn_not_available', 'function_name': name, 'turn': turn,
+            'max_turn': NAMED_ACTION_RESULT_MAX_EARLIER_TURNS,
+        }
+    at_turn = {'turn': turn} if turn else {}
+    of_function = [
+        call for call in calls if _citation_name(call, 'function_name') == name and _call_turn(call) == turn
+    ]
     if not of_function:
-        return {'finding': 'function_not_called', 'function_name': name}
+        return {'finding': 'function_not_called', 'function_name': name, **at_turn}
     # One call has two plugin names: the one its record carries (the plugin's class label) and
     # the one the agent called it under (the action's name on its kernel). Either names it.
     candidates = [
@@ -979,7 +1105,7 @@ def _resolve_named_entry(calls, entry):
     ]
     if not candidates:
         return {
-            'finding': 'plugin_not_matched', 'function_name': name, 'plugin_name': plugin,
+            'finding': 'plugin_not_matched', 'function_name': name, 'plugin_name': plugin, **at_turn,
             'plugin_names': _distinct(
                 _citation_name(call, 'called_plugin_name') or _citation_name(call, 'plugin_name') for call in of_function
             ),
@@ -988,14 +1114,17 @@ def _resolve_named_entry(calls, entry):
     called_names = _distinct(filter(None, (_citation_name(call, 'called_plugin_name') for call in candidates)))
     if len(labels) > 1 or len(called_names) > 1:
         return {
-            'finding': 'function_ambiguous', 'function_name': name,
+            'finding': 'function_ambiguous', 'function_name': name, **at_turn,
             'plugin_names': _distinct(
                 _citation_name(call, 'called_plugin_name') or _citation_name(call, 'plugin_name') for call in candidates
             ),
         }
     # The name that gives these same calls again when the file step reads the selection.
     every_call_named = all(_citation_name(call, 'called_plugin_name') for call in candidates)
-    identity = {'function_name': name, 'plugin_name': called_names[0] if called_names and every_call_named else labels[0]}
+    identity = {
+        'function_name': name, 'plugin_name': called_names[0] if called_names and every_call_named else labels[0],
+        **at_turn,
+    }
 
     argument_columns = _distinct(
         str(argument).strip() for argument in entry.get('argument_columns') or [] if str(argument or '').strip()
@@ -1038,13 +1167,17 @@ def _resolve_named_entry(calls, entry):
     }
 
 
-def _payload_is_returned_error(payload):
-    """Whether a call returned an error object, which is no row of a file.
+def _payload_holds_no_result(payload):
+    """Whether a call returned an error or "not there" object, which is no row of a file.
 
     Several plugins return their error as an ordinary result, so the call's record says it
-    succeeded. This is the definition orchestration uses for an action's calls.
+    succeeded. This is the definition orchestration uses for an action's calls. A read answered
+    "not there" (``functions_call_outcomes``, from 1.0.316) is no error, and holds no row either:
+    its fields are the call's status, not data (from 1.0.319).
     """
-    return isinstance(payload, dict) and (payload.get('success') is False or bool(payload.get('error')))
+    return isinstance(payload, dict) and (
+        payload.get('success') is False or bool(payload.get('error')) or is_not_found_result(payload)
+    )
 
 
 def _gather_call_rows(candidates, argument_columns):
@@ -1052,7 +1185,7 @@ def _gather_call_rows(candidates, argument_columns):
     pages = []
     for call in candidates:
         payload = _parse_function_result_payload(call.get('function_result'))
-        page_rows = [] if _payload_is_returned_error(payload) else _extract_function_result_rows(payload)
+        page_rows = [] if _payload_holds_no_result(payload) else _extract_function_result_rows(payload)
         if page_rows:
             pages.append((_call_arguments(call), payload, page_rows))
     arguments = _distinct(argument for call_arguments, _payload, _rows in pages for argument in call_arguments)
@@ -1182,6 +1315,11 @@ def _merge_named_results(resolved):
             else f"{item['plugin_name']}.{item['function_name']}"
             for item in resolved
         ]
+        # The same function named from two turns: the earlier one says which turn.
+        sources = [
+            f"{source} (turn -{item['turn']})" if sources.count(source) > 1 and item.get('turn') else source
+            for source, item in zip(sources, resolved)
+        ]
         source_column = _free_column_name(
             NAMED_ACTION_RESULT_SOURCE_COLUMN, {column for columns in own_columns for column in columns},
         )
@@ -1278,20 +1416,6 @@ def _payload_reports_truncation(payload: Any, depth: int = 0) -> bool:
 def _normalize_pending_output_format(pending_output_format: Optional[str]) -> Optional[str]:
     normalized_format = str(pending_output_format or '').strip().lower()
     return normalized_format if normalized_format in GENERATED_FILE_FORMATS else None
-
-
-def resolve_pending_generated_file_format(
-    user_question: str,
-    previous_assistant_content: str,
-) -> Optional[str]:
-    """Carry one unanswered CSV schema clarification forward to the reply that answers it."""
-    if not str(user_question or '').strip():
-        return None
-    if get_requested_artifact_formats(user_question):
-        return None
-    if not _assistant_reply_requests_clarification(previous_assistant_content):
-        return None
-    return GENERATED_FILE_FORMAT_CSV
 
 
 def _assistant_reply_requests_clarification(assistant_content: str) -> bool:
@@ -1478,6 +1602,7 @@ def _extract_function_result_rows(
         _normalize_function_result_key(key): key
         for key in payload
     }
+    holds_empty_row_list = False
     for row_key in FUNCTION_RESULT_ROW_KEYS:
         matching_key = normalized_keys.get(_normalize_function_result_key(row_key))
         if matching_key is None:
@@ -1489,6 +1614,11 @@ def _extract_function_result_rows(
         )
         if rows:
             return rows
+        holds_empty_row_list = holds_empty_row_list or payload.get(matching_key) == []
+    if holds_empty_row_list:
+        # A result whose row list is empty has no rows (from 1.0.332): its own fields, such
+        # as the file name and a zero match count, are not a row.
+        return []
 
     normalized_row = _normalize_function_result_row(payload, is_data_row=is_data_row)
     return [normalized_row] if normalized_row else []

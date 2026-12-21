@@ -1,6 +1,6 @@
 # Suggested Follow-ups and Memory Suggestions
 
-Implemented in version: **1.0.312** (`application/single_app/config.py`).
+Implemented in version: **1.0.337** (`application/single_app/config.py`).
 
 ## Overview
 
@@ -128,7 +128,7 @@ message_changed`.
 Responses: `200 {"entry": {...}, "follow_through": {...}}`, or `{"error", "code"}` with
 400 (`memory_decision_invalid`, `memory_value_invalid`, `memory_value_empty`,
 `memory_value_too_long`), 403
-(`memory_disabled`, `memory_scope_unavailable`, or the memory context check's own code such as
+(`memory_disabled`, `memory_suggestions_off`, `memory_scope_unavailable`, or the memory context check's own code such as
 `memory_context_unavailable`), 404 (`message_not_found`,
 `memory_change_not_found`) or 409 (`memory_decision_not_allowed`,
 `memory_target_missing`, `message_changed`).
@@ -141,6 +141,13 @@ Responses: `200 {"entry": {...}, "follow_through": {...}}`, or `{"error", "code"
 | `enable_memory_suggestions` | On | Admin > Chat Experience > Fact Memory; needs Fact Memory |
 | `suggestedFollowUpsEnabled` | On | Per user |
 | `memorySuggestionsEnabled` | On | Per user |
+
+Either preference can also be turned off from the chat: **Turn off suggestions** at the end of
+the question row, and **Don't suggest memories** beside an offer. Both write the per-user
+settings above. When a switch is off, for everyone or for one person, both interfaces hide
+pills and unanswered offers stored on earlier answers, and the decision route refuses to save
+such an offer (`memory_suggestions_off`). Saved changes stay visible with **Undo**, and
+changes the person asked for are never affected.
 
 Requested memory changes depend only on Fact Memory being on. The pass runs when any of the
 three outputs is allowed; with all three off it is skipped. It never runs in shared
@@ -155,7 +162,7 @@ conversations. Agent turns get follow-up questions only.
 3. Mention a detail in passing ("I'm preparing for the board review on Friday"). With
    memory suggestions on, a line offers to save it. Choose **Save**, **Edit** to change the
    wording first, or **Not now**.
-4. Turn either feature off under Settings > Preferences > Memory and data (Profile > Chat
+4. Turn either feature off from the chat, under Settings > Preferences > Memory and data (Profile > Chat
    Suggestions in the classic interface), or for everyone in Admin Settings.
 
 ## Testing and validation

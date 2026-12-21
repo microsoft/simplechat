@@ -2,7 +2,7 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 1.0.228
+Version: 1.0.332
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
 1.0.228: the analyze, comparison and merge action types are read from functions_document_action_defaults.py.
 
@@ -632,7 +632,6 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
                 "MixedSourceCancellationError": orchestration.MixedSourceCancellationError,
                 "raise_if_mixed_source_cancelled": orchestration.raise_if_mixed_source_cancelled,
                 "has_generated_tabular_csv_output": lambda outputs: False,
-                "get_requested_generated_file_format": lambda question: "csv",
                 "has_generated_file_output": lambda outputs, output_format: False,
                 "build_generated_file_export": lambda *args, **kwargs: {
                     "capability": "file_export",
@@ -685,6 +684,8 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
             "| name | value |\n| --- | --- |\n| alpha | 1 |",
             "conversation-1",
             cancel_requested=lambda: next(queued_checks),
+            # The file the turn owes, from its request-intent record (from 1.0.332).
+            output_format="csv",
         )
     except orchestration.MixedSourceCancellationError as exc:
         assert exc.phase == "export"
@@ -701,6 +702,7 @@ def test_export_cancellation_rolls_back_queued_and_uploaded_artifacts():
             "| name | value |\n| --- | --- |\n| alpha | 1 |",
             "conversation-1",
             cancel_requested=lambda: next(upload_checks),
+            output_format="csv",
         )
     except orchestration.MixedSourceCancellationError as exc:
         assert exc.phase == "artifact_publication"

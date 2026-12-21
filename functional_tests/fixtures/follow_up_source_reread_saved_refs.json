@@ -1,0 +1,32 @@
+{
+  "description": "Saved last_grounded_document_refs of every conversation with typed refs on a test deployment, scrubbed to kind, engine, status and the three saved coverage booleans. No ids, names or text. One entry per distinct conversation shape with how many conversations had it. Field order in each ref: source_kind|engine|status|partial_coverage|evidence_envelope_truncated|failed.",
+  "conversation_count": 118,
+  "shapes": [
+    {"conversations": 2, "refs": ["narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|0|0", "tabular|tabular_tools|completed|0|1|0"]},
+    {"conversations": 1, "refs": ["narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|0|0"]},
+    {"conversations": 9, "refs": ["narrative|hybrid_search|completed|0|0|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 7, "refs": ["narrative|hybrid_search|completed|0|0|0", "tabular|tabular_tools|completed|0|1|0", "narrative|hybrid_search|completed|0|0|0"]},
+    {"conversations": 1, "refs": ["narrative|hybrid_search|completed|0|0|0"]},
+    {"conversations": 3, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|failed|0|0|1"]},
+    {"conversations": 18, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 7, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 6, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 25, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0"]},
+    {"conversations": 2, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|failed|0|0|1", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 3, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|failed|0|0|1", "tabular|tabular_tools|failed|0|0|1", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 4, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|failed|0|0|1"]},
+    {"conversations": 1, "refs": ["narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0"]},
+    {"conversations": 1, "refs": ["narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|failed|0|0|1", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 2, "refs": ["narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|failed|0|0|1", "tabular|tabular_tools|failed|0|0|1", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 6, "refs": ["narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 7, "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 10, "refs": ["tabular|tabular_tools|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 2, "refs": ["tabular|tabular_tools|failed|0|0|1", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]},
+    {"conversations": 1, "refs": ["tabular|tabular_tools|failed|0|0|1", "tabular|tabular_tools|failed|0|0|1", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0"]}
+  ],
+  "case_three_source_follow_up": {
+    "description": "A saved three-source agent-mode case (two narrative documents and one table): both follow-ups saved incomplete_prior_source_count 3 and requires_native_execution true.",
+    "refs": ["narrative|hybrid_search|completed|0|1|0", "narrative|hybrid_search|completed|0|1|0", "tabular|tabular_tools|completed|0|1|0"],
+    "saved_decision": {"incomplete_prior_source_count": 3, "requires_native_execution": true}
+  }
+}

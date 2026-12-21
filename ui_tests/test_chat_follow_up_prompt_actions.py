@@ -1,9 +1,9 @@
 # test_chat_follow_up_prompt_actions.py
 """
 UI test for chat follow-up prompt actions.
-Version: 1.0.312
+Version: 1.0.337
 Implemented in: 0.241.050
-Updated in 1.0.312: follow-ups come from the server's follow-through pass
+Updated in 1.0.337: follow-ups come from the server's follow-through pass
 
 This test ensures follow-up pills render from metadata.follow_through.follow_ups
 under the last assistant message only, that the answer text is shown as written,
@@ -61,6 +61,17 @@ def test_chat_follow_up_pills_and_memory_lines_from_follow_through():
         )
 
     page.route("**/memory-changes/**", handle_decision)
+    # The turn-off is checked against a fulfilled save, so the account's own preference is untouched.
+    setting_saves = []
+
+    def handle_settings(route, request):
+        if request.method != "POST":
+            route.continue_()
+            return
+        setting_saves.append(request.post_data_json)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"message": "saved"}))
+
+    page.route("**/api/user/settings", handle_settings)
     # Keep the pill click from reaching the model: the send itself is what is checked.
     page.route("**/api/chat/stream", lambda route, request: route.abort())
 
@@ -75,6 +86,7 @@ def test_chat_follow_up_pills_and_memory_lines_from_follow_through():
         page.evaluate(
             """
             () => {
+                window.chatSuggestions = { followUps: true, memoryChanges: true, memoryOffers: true };
                 const markdown = `Bottom line
 
 Would you like me to make a shorter deck?`;
@@ -125,6 +137,23 @@ Would you like me to make a shorter deck?`;
         assert len(decision_requests) == 1
         assert "/api/conversations/conv-ui-test/messages/test-follow-through-latest/memory-changes/mem-1" in decision_requests[0]["url"]
         assert decision_requests[0]["body"] == {"decision": "save"}
+
+        # Turning suggestions off hides the pills at once and saves the person's setting.
+        latest.get_by_role("button", name="Turn off suggestions").click()
+        expect(pills).to_have_count(0)
+        assert {"settings": {"suggestedFollowUpsEnabled": False}} in setting_saves
+        page.evaluate(
+            """
+            () => {
+                window.chatSuggestions = { ...window.chatSuggestions, followUps: true };
+                const message = document.querySelector('[data-message-id="test-follow-through-latest"]');
+                window.chatMessages.renderAssistantFollowThrough(message, {
+                    version: 1, memory: [],
+                    follow_ups: [{ id: 'f1', text: 'Make a five-slide version', basis: 'answer' }],
+                });
+            }
+            """
+        )
 
         # A pill click sends immediately: the input is used and cleared, with no countdown.
         pills.nth(0).click()

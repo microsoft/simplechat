@@ -663,10 +663,11 @@ def decide_memory_change(user_id, conversation_id, message_id, change_id, decisi
 
     from config import cosmos_conversations_container, cosmos_messages_container
     from functions_orchestration_memory import OrchestrationMemoryError, validate_memory_context
-    from functions_settings import get_settings
+    from functions_settings import get_settings, get_user_settings
     from semantic_kernel_fact_memory_store import FactMemoryStore
 
-    if not get_settings().get('enable_fact_memory_plugin', False):
+    settings = get_settings()
+    if not settings.get('enable_fact_memory_plugin', False):
         raise MemoryDecisionError('memory_disabled', 403)
     if value is not None and not isinstance(value, str):
         raise MemoryDecisionError('memory_value_invalid', 400)
@@ -695,6 +696,12 @@ def decide_memory_change(user_id, conversation_id, message_id, change_id, decisi
         raise MemoryDecisionError(error.code or 'memory_scope_unavailable', 403) from error
     if conversation.get('converted_to_collaboration_at'):
         raise MemoryDecisionError('memory_scope_unavailable', 403)
+    if decision == 'save' and entry.get('status') == STATUS_SUGGESTED and not entry.get('requested'):
+        # An offer left on screen from before suggestions were turned off is not saved.
+        user_settings = (get_user_settings(user_id) or {}).get('settings') or {}
+        if (not settings.get('enable_memory_suggestions', False)
+                or user_settings.get('memorySuggestionsEnabled', True) is False):
+            raise MemoryDecisionError('memory_suggestions_off', 403)
     try:
         updated = apply_memory_decision(
             entry, decision, store=FactMemoryStore(), conversation_id=conversation_id, value=value,

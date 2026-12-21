@@ -14,6 +14,7 @@ import {
     type MemoryDecision,
 } from '../../lib/followThrough';
 import { ApiError } from '../../lib/apiClient';
+import { turnOffSuggestions } from '../../lib/suggestionPreferences';
 import { useChatStore } from '../../stores/chatStore';
 
 const LINK_BUTTON = 'inline-flex min-h-6 items-center rounded px-0.5 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-10';
@@ -186,6 +187,17 @@ function MemoryChangeLine({
                             >
                                 Not now
                             </button>
+                            {!change.requested && (
+                                <button
+                                    type="button"
+                                    disabled={posting}
+                                    title="Stop offering things to remember. You can turn this back on in Settings."
+                                    onClick={() => void turnOffSuggestions('memorySuggestionsEnabled')}
+                                    className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
+                                >
+                                    Don&rsquo;t suggest memories
+                                </button>
+                            )}
                         </span>
                     </>
                 )}

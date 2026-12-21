@@ -7,10 +7,6 @@ The functions themselves live in ``functions_tabular_sk_analysis``,
 """
 
 from functions_native_analysis_results import open_native_tabular_result
-from functions_native_tabular_compute import (
-    NATIVE_TABULAR_DATA_ONLY,
-    NativeTabularComputeError,
-)
 
 
 def _load_tabular_helper(helper_name):

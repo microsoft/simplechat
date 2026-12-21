@@ -2181,6 +2181,7 @@ function createCitationsHtml(
                  data-tool-name="${escapeHtml(cite.tool_name || '')}"
                  data-tool-args="${escapeHtml(toolArgs)}"
                  data-tool-result="${escapeHtml(toolResult)}"
+                 data-tool-outcome="${escapeHtml(cite.outcome || '')}"
                  data-artifact-id="${escapeHtml(cite.artifact_id || '')}"
                  data-conversation-id="${escapeHtml(messageConversationId)}"
                  title="Agent tool: ${escapeHtml(displayText)} - Click to view details">
@@ -3057,6 +3058,34 @@ function normalizeFollowThrough(followThrough) {
         : null;
 }
 
+/** Whether one kind of suggestion is on, for the administrator and for this person. */
+function isChatSuggestionOn(kind) {
+    return window.chatSuggestions?.[kind] === true;
+}
+
+/** Turn one kind of suggestion off for this person, and hide what is already on the page. */
+async function turnOffChatSuggestion(kind, settingKey, notice) {
+    const suggestions = window.chatSuggestions || {};
+    window.chatSuggestions = { ...suggestions, [kind]: false };
+    rerenderFollowThrough();
+    if (await saveUserSetting({ [settingKey]: false })) {
+        showToast(`${notice} Turn them back on in Profile, under Chat Suggestions.`, 'success');
+        return;
+    }
+    window.chatSuggestions = { ...window.chatSuggestions, [kind]: true };
+    rerenderFollowThrough();
+    showToast('Your preference could not be saved. Try again.', 'danger');
+}
+
+function rerenderFollowThrough() {
+    chatbox?.querySelectorAll('.message').forEach(messageDiv => {
+        if (messageDiv.followThroughState) {
+            renderMemoryChangeLines(messageDiv, messageDiv.followThroughState);
+            renderFollowUpPills(messageDiv, messageDiv.followThroughState);
+        }
+    });
+}
+
 function getFollowThroughFollowUps(followThrough) {
     const followUps = Array.isArray(followThrough?.follow_ups) ? followThrough.follow_ups : [];
     return followUps.filter(item => item && typeof item === 'object' && String(item.text || '').trim());
@@ -3108,7 +3137,7 @@ function renderFollowUpPills(messageDiv, followThrough) {
     }
     const followUps = getFollowThroughFollowUps(followThrough);
     const messageText = messageDiv.querySelector('.message-text');
-    if (!followUps.length || !messageText) {
+    if (!isChatSuggestionOn('followUps') || !followUps.length || !messageText) {
         return;
     }
 
@@ -3139,6 +3168,16 @@ function renderFollowUpPills(messageDiv, followThrough) {
         });
         container.appendChild(button);
     });
+
+    const turnOffButton = document.createElement('button');
+    turnOffButton.type = 'button';
+    turnOffButton.className = 'btn btn-link btn-sm text-muted assistant-follow-up-turn-off';
+    turnOffButton.textContent = 'Turn off suggestions';
+    turnOffButton.title = 'Stop suggesting follow-up questions. You can turn them back on in Profile.';
+    turnOffButton.addEventListener('click', () => {
+        void turnOffChatSuggestion('followUps', 'suggestedFollowUpsEnabled', 'Follow-up suggestions are off.');
+    });
+    container.appendChild(turnOffButton);
 
     messageText.insertAdjacentElement('afterend', container);
 }
@@ -3320,7 +3359,8 @@ function buildMemoryChangeLine(messageDiv, entry) {
         return line;
     }
 
-    if (status !== 'suggested') {
+    // With suggestions off, an unanswered offer is not shown unless the person asked for it.
+    if (status !== 'suggested' || (!isChatSuggestionOn('memoryOffers') && entry.requested !== true)) {
         return null;
     }
 
@@ -3328,6 +3368,12 @@ function buildMemoryChangeLine(messageDiv, entry) {
     const notNowButton = createMemoryChangeActionButton('Not now', () => {
         void postMemoryChangeDecision(messageDiv, entry, 'dismiss', line);
     });
+    const declineButtons = [notNowButton];
+    if (entry.requested !== true) {
+        declineButtons.push(createMemoryChangeActionButton('Don\'t suggest memories', () => {
+            void turnOffChatSuggestion('memoryOffers', 'memorySuggestionsEnabled', 'Memory suggestions are off.');
+        }));
+    }
 
     if (action === 'remove') {
         textElement.textContent = `Forget "${previousValue}"?`;
@@ -3335,7 +3381,7 @@ function buildMemoryChangeLine(messageDiv, entry) {
             createMemoryChangeActionButton('Forget', () => {
                 void postMemoryChangeDecision(messageDiv, entry, 'save', line);
             }),
-            notNowButton,
+            ...declineButtons,
         ]);
     } else {
         textElement.textContent = action === 'update'
@@ -3348,7 +3394,7 @@ function buildMemoryChangeLine(messageDiv, entry) {
             createMemoryChangeActionButton('Edit', () => {
                 showMemoryChangeEditor(messageDiv, entry, line);
             }),
-            notNowButton,
+            ...declineButtons,
         ]);
     }
 
@@ -3364,6 +3410,9 @@ function renderMemoryChangeLines(messageDiv, followThrough) {
     }
     bubble.querySelectorAll(':scope > .assistant-memory-changes').forEach(section => section.remove());
 
+    if (!isChatSuggestionOn('memoryChanges')) {
+        return;
+    }
     const lines = getFollowThroughMemoryEntries(followThrough)
         .map(entry => buildMemoryChangeLine(messageDiv, entry))
         .filter(Boolean);

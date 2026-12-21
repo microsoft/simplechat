@@ -146,7 +146,9 @@ send it. **Suggest things to remember** lets the assistant offer to save somethi
 such as your role or a project, as a line under the answer with **Save**, **Edit** and
 **Not now**. Nothing is saved until you choose **Save**. When you ask the assistant to
 remember, change or forget something, it does so whatever this switch says, and the line
-under the answer offers **Undo**. In the classic interface the same switches are on
+under the answer offers **Undo**. You can also turn either one off from the chat, with
+**Turn off suggestions** beside the questions or **Don't suggest memories** beside an offer;
+these switches turn it back on. In the classic interface the same switches are on
 **Profile > Chat Suggestions**.
 
 **Retention** sets how long your own conversations and
