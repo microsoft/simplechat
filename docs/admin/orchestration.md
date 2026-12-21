@@ -517,7 +517,8 @@ post-back's own rules decide whether the result is posted.
 The plan checks on the run each time the orchestration scheduler picks it up:
 the scheduler runs every 30 seconds, and a claimed plan is held for 45 seconds.
 So a plan notices a finished run within about 75 seconds, or longer when many
-plans are due at once.
+plans are due at once. Plans waiting for someone's answer or sign-in are not
+counted among them.
 
 ### Actions and agents
 
@@ -616,8 +617,10 @@ limits:
   delivery, only an address the user wrote is used: in the request, an earlier message, an answer, the
   plan editor, or a workflow task's saved instructions. Anyone else the plan would copy or invite is
   left out, and the reply says so. The form says that submitting it lets the item go out without a
-  card. Dates, times and the choice to invite a group's members are not checked this way, so use
-  manual delivery where the user should see them first. There is no setting to turn on.
+  card. Since **1.0.325**, an invite that goes to other people this way has its start and end
+  confirmed in the form, filled in with the time the plan read, and an invite to a group's members
+  lists the members for the user to choose from. A group of more than 40 members can't be listed, so
+  such an invite isn't made without a card. There is no setting to turn on.
 - **Email and invites for approval need manual delivery.** Since **1.0.270**, when a user asks for an
   email or a meeting to be prepared for their approval, the plan lists it under **You asked for** and
   makes it only with an action whose delivery is manual. To offer this, keep the delivery mode at
@@ -633,10 +636,14 @@ limits:
   - An action that doesn't state which of its functions only read counts as able to change things, so
     its steps can ask only before their first call. For an MCP server, set `readOnlyHint` on the
     tools that only read. For OpenAPI, `GET` and `HEAD` operations count as reads.
-  - A local agent that works as a step, with automatic or delayed delivery, sends only to an address
-    the user wrote. Remote agents, such as Foundry agents, send outside SimpleChat, so this can't
-    check what they send.
-  - With automatic or delayed delivery, an invitation to a group's members isn't checked.
+  - Since **1.0.325**, a local agent that works as a step is checked the same way as an action step:
+    the plan states the emails and invites it makes, and any other one is asked for. With automatic
+    or delayed delivery, an email that was made doesn't cover a second one to the same person.
+  - Remote agents, such as Foundry agents, send outside SimpleChat, so nothing here can check what
+    they send. Since **1.0.325**, the reply says so after each such step that could change things.
+    Give a remote agent only connections you would let it use unchecked.
+  - Actions used directly in chat, outside orchestration, aren't checked against what the user gave.
+    Use manual delivery where users chat with Microsoft 365 actions directly.
 - **In a shared conversation, asking is consent.** Since **0.261.270**, a step in a shared
   conversation reads for that conversation's participants. The user's own request counts
   as consent to share what the step reads with them, so no source-sharing approval waits.

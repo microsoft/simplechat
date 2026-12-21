@@ -42,7 +42,9 @@ session.
 
 Some runs keep results that are authorized against the person's session
 (`continuation_requires_session`). The scheduler cannot resume those, so it leaves them alone
-(item 83). Instead, the request that started the run continues it from its own worker
+(item 83). From 1.0.324 its query skips them until their deadline, as it skips runs waiting on an
+agent's question or on credentials, so they never take a place from a run it can continue
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). Instead, the request that started the run continues it from its own worker
 (`_continue_waiting_run`). It tries every 5 to 30 seconds, and every try writes the run.
 
 **When the page continues a run.** `_page_continuation_due` (in

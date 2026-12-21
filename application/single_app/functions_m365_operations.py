@@ -525,7 +525,7 @@ def guarded_m365_operation(function):
             if journal is not None and function.__name__ in M365_WRITE_FUNCTIONS:
                 parameters = {key: value for key, value in arguments.items() if key != "self"}
                 result = journal.call_m365(
-                    # Given again only for a call the journal changed: people nobody gave are left off.
+                    # Given again only for a call the journal changed: the people of a group the person chose from.
                     self, function.__name__, parameters, lambda given=parameters: function(self, **given),
                 )
             else:

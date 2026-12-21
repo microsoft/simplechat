@@ -12,6 +12,38 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A first message that could not be sent is no longer lost. It returns to the composer when that is still open and empty, and is otherwise shown above it with **Send again** and **Dismiss**. Sending again first checks that the message was not already saved.
     *   (Ref: `firstSend.ts`, `unsentMessageStore.ts`, `UnsentMessages.tsx`, `chatStore.ts`, `actionRecovery.ts`, `orchestrationController.ts`, `composerAttachmentDrafts.ts`, `test_v2_new_chat_keeps_first_message.py`, `V2_NEW_CHAT_FIRST_MESSAGE_FIX.md`)
 
+### **(v1.0.325)**
+
+#### Bug Fixes
+
+*   **One Check for Every Route That Sends Email or Invites**
+    *   A local agent's step now states the emails and invites it makes, as an action step does, and each call is held to one of them. An email or invite its plan did not state is asked for at its call. The planner sees which agents can send (`may_send`).
+    *   With automatic or delayed delivery, an email that was made no longer covers a second one to the same person with a new subject: it is asked for by itself, or after a change not made, and the reply says so.
+    *   An invite that goes to other people without a card has its start and end confirmed in the form, filled in with the time the plan read. An invite to a group's members lists the members to choose from and is made with the people chosen; a group whose members cannot be read, or that has more than 40, is not invited.
+    *   A remote agent's step that could change things says in the reply that what it sent or changed was not checked.
+    *   (Ref: `functions_orchestration_person_fields.py`, `functions_orchestration_call_requests.py`, `functions_orchestration_adapters.py`, `functions_orchestration_m365.py`, `functions_orchestration_registry.py`, `msgraph_plugin.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`, `EMAIL_INVITE_SEND_CHECKS_FIX.md`)
+
+### **(v1.0.324)**
+
+#### Bug Fixes
+
+*   **Runs Waiting on Their Person No Longer Hold the Scheduler**
+    *   The orchestration scheduler reads the four oldest due runs every 30 seconds. A run waiting on an agent's own question or on an action's credentials was selected by every pass and left unwritten, so four of them kept every later due run out for up to about 25 hours. That included a calculation or quick workflow run whose page was closed, an expired form, an unsaved answer and a run at its deadline.
+    *   Each pause now records when the scheduler can next act for the run, from the run's typed waits: when its own forms end (as before), its deadline for anything only the person or their session can move, or at once. The moment is held to the deadline function by a test. Every claim of the run clears it, so a run whose worker is lost is picked up when its lease ends. A stopped run is still looked at at once.
+    *   Measured over the production scan: with 4, 40 and 4,000 older waiting runs, a due run was selected after 1.0, 22.6 and 25.0 hours before, and on the first pass after.
+    *   Every run the scheduler selects and cannot continue now sends `[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.`, always on.
+    *   (Ref: `action_credential_deadline.py`, `functions_orchestration_field_requests.py`, `functions_orchestration_execution.py`, `functions_orchestration_recovery.py`, `functions_orchestration_scheduler.py`, `functions_appinsights.py`, `test_orchestration_scheduler_person_waits.py`, `ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md`)
+
+### **(v1.0.323)**
+
+#### Bug Fixes
+
+*   **Follow-Ups No Longer Re-Read Every Earlier Source**
+    *   A follow-up with no new selection re-read an earlier source whenever that source's evidence hand-off packet had been size-bounded, which a search excerpt or table result almost always is. Nearly every follow-up searched and analyzed every earlier source again.
+    *   A follow-up now re-reads an earlier source when the read itself was not completed, partial or failed, or the source was revoked or changed. Otherwise the history check decides, and it is given typed facts about each earlier read and about what the conversation history kept.
+    *   The evidence envelope records typed bound counts (`envelope_bounds`); the saved continuity ref keeps the read's result and tool call counts.
+    *   (Ref: `functions_mixed_source_orchestration.py`, `route_backend_chats.py`, `test_follow_up_source_reread_decision.py`, `FOLLOW_UP_SOURCE_REREAD_FIX.md`)
+
 ### **(v1.0.322)**
 
 #### Bug Fixes
