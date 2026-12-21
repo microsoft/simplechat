@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.314)**
+
+#### Bug Fixes
+
+*   **An Answered Form No Longer Shows "Needs Its Saved Status Checked" While Its Run Works**
+    *   After a form of an orchestrated run was answered, or continued without, its card showed "Your answers are saved. The work is continuing or needs its saved status checked." with a Refresh button for the rest of the run, though the run was working normally.
+    *   The card now takes whether the work goes on from the run. Once the run is being worked on again, the form's card is not shown and the run's plan card shows the progress, with Stop.
+    *   The status text and Refresh stay for the case they were written for: the page cannot tell from the run that the work goes on. An agent's own question in chat says "The work is continuing." in the tab that continues it.
+    *   (Ref: `UserInputCards.tsx`, `userInput.ts`, `orchestration.ts`, `test_v2_user_input_card_run_state.mjs`, `test_v2_orchestration_step_field_form.py`, `ANSWERED_FORM_RUN_STATE_FIX.md`)
+
 ### **(v1.0.313)**
 
 #### Bug Fixes
