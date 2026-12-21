@@ -2,134 +2,122 @@
 
 ## Overview
 
-A chat turn can start work the user did not type a command for: a downloadable file, or a background run over a whole spreadsheet. Until now, keyword matching on the user's message decided whether that work started. A prompt that mentioned a format in order to forbid it ("JSON output is not permitted") or to describe a later step ("Step 5D will generate the JSON") could start an export anyway.
+A chat turn can start work the user did not type a command for: one or more downloadable files, or a background run over a whole spreadsheet. The request intent check reads each chat turn once with the model and records what the request asks the application to make. Every part of the chat route that makes a file or starts a run reads that record, and only that record.
 
-The request intent check separates two jobs:
+- **Understanding the request.** One short model call with a strict output schema returns the files the request asks for, in order and by format, and the background run, if any. Nothing reads the request's wording with keyword patterns.
+- **Controlling execution.** The record is bound for the turn and saved with the user message. The code that writes a file or starts a background run checks it again.
 
-- **Understanding the request.** Keywords only nominate an action. A short model call decides whether the user wants it in this turn.
-- **Controlling execution.** The decision is recorded per action for the turn, and the code that starts a background run or publishes a file checks it again.
+**Version implemented:** 0.261.493 (keyword nomination with a model veto). **Typed record (request-intent-v2):** 1.0.332.
 
-**Version implemented:** 0.261.493
-
-**Dependencies:** the conversation's selected chat model (for the check), `functions_appinsights.log_event`.
+**Dependencies:** the conversation's selected chat model (for the read), `functions_appinsights.log_event`.
 
 ## Technical Specifications
 
-### Decision
+### The read
 
-`functions_request_intent.py` builds one decision per user message. Each action has its own permission:
+`functions_request_intent.py` sends the latest user message, and the previous assistant reply with its saved file outcome when there is one, to the conversation's chat model. The answer must match `REQUEST_INTENT_SCHEMA`:
 
-| Action | What it covers |
+| Field | Meaning |
 |---|---|
-| `file_export` | Creating a downloadable file in any detected format (JSON, XML, CSV, Markdown, Word, PDF) |
-| `background_run` | Submitting a detached tabular run (full export, whole-dataset analysis, one result per row) |
+| `file_request.files` | The files the user asks to receive with this reply, in the order asked: `{format, format_named}`. Formats: `csv`, `json`, `xml`, `md`, `docx`, `pdf`. `format_named` is false when the user asked for a file without naming a format; the read then picks the format that fits (CSV for rows of a table). |
+| `file_request.continues_previous_file_request` | The message answers the assistant's earlier question about a file that was owed and not made; that file is listed again. |
+| `file_request.forbids_files` | The user said not to make a file. |
+| `background_run.full_export`, `full_analysis`, `per_row_output` | The user wants the complete result over every row, which may continue after this reply. |
+| `background_run.forbidden` | The user ruled out background or later processing. |
 
-Permissions are independent. "No files" withholds `file_export` only. "No background processing" withholds `background_run` only. Neither affects memory, charts, tables or inline calculations.
+The read starts on a worker thread as soon as the model client is ready and is collected the first time something needs it, so it runs alongside the turn's searches. It has a 12 second timeout and one repeat. A read that fails twice, or whose answer does not match the schema, leaves the record `unavailable`.
+
+Image-generation turns, and turns the content check blocks, start no read.
+
+### The record
+
+The record holds, per action:
+
+| Action | Allowed when |
+|---|---|
+| `file_export` | The read listed at least one file, the user did not forbid files, and the turn did not turn files off. |
+| `background_run` | The read asked for a background run, the user did not forbid it, and the turn did not turn it off. |
 
 Order of authority:
 
-1. **Per-turn override** sent by the client (`suppress_side_effects` on the chat request).
-2. **Explicit opt-out** in the message, matched deterministically: direct statements such as "do not create files", "no files", "do not initiate background processing", "in chat only". This applies in every mode and needs no model call.
-3. **Model check** for each action the keywords nominated and nothing above decided. The model answers `wanted`, `not_wanted` or `unclear`.
-4. **Fail-safe.** A check that errors, times out, returns something unparseable or answers `unclear` withholds the action.
+1. **Per-turn override** sent by the client (`suppress_side_effects` on the chat request). Source `user_override`.
+2. **The read.** Source `model`.
+3. **Unavailable read.** Both actions are withheld. Source `unavailable`. No file is owed, no run starts, and nothing is added to the reply; the event is logged.
 
-A message that nominates nothing and rules out nothing produces no decision and no model call.
+`owed_files(record)` is the list of files the turn owes: every allowed file in a format the chat route writes (CSV, JSON, XML, Word, PDF), in the order asked. A Markdown file is recorded when asked for but not written.
 
-If no model client exists on the path, the check cannot run. That case keeps the existing keyword behavior and is logged as `unchecked`; it is not treated as a failed check.
+The record is saved on the user message as `metadata.request_intent` (without the message hash), and kept with an agent's form question so the form's continuation reads the same record.
 
-### Enforcement points
+### Consumers
 
-| Where | What it does |
+| Where | What it reads |
 |---|---|
-| `get_requested_artifact_formats` (`functions_generated_file_exports.py`) | Drops formats when `file_export` is withheld. Root of every format detector. |
-| `question_requests_tabular_generated_output`, `..._hierarchical_analysis`, `..._exhaustive_row_output` (`functions_tabular_orchestration.py`) | Return False when `background_run` is withheld. |
-| `queue_tabular_generated_output_run` (`functions_tabular_generated_exports.py`) | Raises `RequestIntentWithheldError` for a chat-published run the turn withheld. This is the single place background runs are created. |
-| `maybe_queue_direct_tabular_generated_output`, `maybe_create_tabular_generated_output` (`functions_tabular_generated_outputs.py`) | Return early when `background_run` is withheld. |
-| `maybe_create_generated_file_output`, `maybe_create_assistant_file_generated_output` (`route_backend_chats.py`) | Return early when `file_export` is withheld. |
+| `chat_turn_owed_files`, `chat_turn_file_guidance` (`route_backend_chats.py`) | The owed files; the file guidance the reply model gets; whether a JSON or XML file's content stays out of the streamed reply. |
+| `publish_owed_files` (`route_backend_chats.py`) | Writes every owed file, in order, after the reply: CSV, Word and PDF through `maybe_create_generated_file_output`, JSON and XML through `maybe_create_assistant_file_generated_output`. Each receives its format as an argument. |
+| `resolve_owed_file_outcome` (`route_backend_chats.py`) | The saved file outcome: one entry per owed file (`format`, `file_created`, `file_pending`, `file_failure_reported`); the turn's `file_created` is true only when every owed file was made. |
+| `note_owed_file_not_made` (`route_backend_chats.py`) | Adds the saved note for each owed file that was not made. |
+| The agent's `GeneratedFile` tool | Offered to the agent whose reply owes a file (the first owed format). |
+| `question_requests_tabular_generated_output`, `..._hierarchical_analysis`, `..._exhaustive_row_output` (`functions_tabular_orchestration.py`) | Whether the record asks for that kind of background run. |
+| `get_requested_artifact_formats` (`functions_generated_file_exports.py`) | The record's formats, when a record is bound for the exact message. |
+| `queue_tabular_generated_output_run` and the tabular output entry points | Raise or return early when `background_run` is withheld. |
 
-The detectors read the decision from a context variable. The entry points look it up by conversation and message, so they still see it when the work runs on another thread of the same request.
+The XSD-constrained XML path loads its schema contract only when the turn owes an XML file.
 
-A decision is keyed to the exact message. Workflow prompts, analysis prompts and any other caller of the same detectors see no decision and behave as before.
+### Callers without a chat turn
+
+The workflow runner, document analysis and the document-action route have no chat-turn record. For them the keyword detectors in `functions_generated_file_exports.py` and `functions_tabular_orchestration.py` still answer from the wording, as before. The document-action route passes the format its request names to the export helpers as an argument.
 
 ### What the user sees
 
-- When the app (model check or fail-safe) withholds an action, the reply ends with a note saying what was not started and how to ask for it. If a background run was withheld, the note says the reply covers only what fits in one chat response.
-- When the user's own opt-out or override withholds an action, no note is added.
-- The answering model receives a system message stating that no file or background work will happen this turn, that it should answer now without asking permission, and that it must not present partial coverage as complete.
-- The background handoff message is worded as application status ("The app started a background job to generate the complete JSON for all 826 rows…"). It previously read as the assistant agreeing ("Understood. I am generating…"), which later turns treated as something the model had promised.
-- The background export card has an **Answer in chat instead** button. It cancels the run and resends the request with both actions withheld.
+- Every file the request asked for is made, or the saved reply says which one was not.
+- When the user ruled out files or background work, or turned them off for the turn, or the read was unavailable, the answering model receives a system message that no file or background work will happen this turn and that it should answer now.
+- The background handoff message is worded as application status. The background export card has an **Answer in chat instead** button, which cancels the run and resends the request with both actions withheld.
 
 ### Configuration
 
-`request_intent_check_mode` (backend setting, no admin UI):
+None. The `request_intent_check_mode` setting (`active`, `shadow`, `off`) was retired in 1.0.332: the record is the only way a chat turn's files and background runs are decided, so there is no keyword path to fall back to. A stored value is ignored.
 
-| Value | Behavior |
-|---|---|
-| `active` (default) | The model check decides nominated actions. |
-| `shadow` | The model check runs and its verdict is logged; keyword behavior is unchanged. |
-| `off` | No model check. |
+### Logging
 
-The explicit opt-out and the per-turn override apply in all three modes.
+`[REQUEST_INTENT]` events record each read: the files by format and whether each format was named, the background kinds, whether files or background work were forbidden, the attempts and the duration. A read that could not be made is logged as a warning with its error type. Message text is not logged.
 
 ### Files
 
-- `application/single_app/functions_request_intent.py` (new)
+- `application/single_app/functions_request_intent.py`
 - `application/single_app/functions_generated_file_exports.py`
 - `application/single_app/functions_tabular_orchestration.py`
 - `application/single_app/functions_tabular_generated_exports.py`
 - `application/single_app/route_backend_chats.py`
+- `application/single_app/route_backend_user_input.py`
+- `application/single_app/agent_delegation_runtime.py`
 - `application/single_app/functions_settings.py`
-- `application/single_app/static/js/chat/chat-messages.js`
-- `functional_tests/test_request_intent_side_effect_gate.py` (new)
-
-## Coverage Inventory
-
-Keyword checks traced to what they start. "Protected" means the decision is enforced where the action happens.
-
-| Behavior | Triggered by | What happens next | Status |
-|---|---|---|---|
-| Background tabular export (JSON, XML, CSV) | Format and "all rows"-style keywords | Detached run, file published | Protected |
-| Background whole-dataset analysis | "every row" plus an analysis verb | Detached run, result posted to chat | Protected |
-| One result per row | "for each row"-style keywords | Detached run | Protected |
-| Assistant-generated JSON/XML file | Format keywords | File published from the reply | Protected |
-| CSV, Word, PDF, Markdown file from the reply | Format keywords | File published | Protected |
-| File owed from an earlier clarification | Previous assistant message | File published | Protected at publication only; not reviewed by the model check |
-| Chart guidance | "chart", "graph", "plot", "visualize" | System message encouraging a chart; the model decides | Deferred. Can contradict "don't plot this". |
-| Diagram guidance | Diagram keywords | System message with diagram instructions; the model decides | Deferred. Same concern as charts. |
-| Memory update | Memory-write keywords | A separate model pass with the memory tool decides whether to write | Not changed. Already a nominate-then-decide design. |
-| Workflow runner exports | Workflow and analysis prompts | Detached run or file | Not covered. No decision is recorded for workflow prompts. |
-| Chat orchestration (V2 plans) | Planner model | Plan steps, with approval | Not reviewed in this change. |
-| V2 interface export card | n/a | n/a | Not changed. The Answer in chat instead button is in the classic interface only. |
-| Remaining keyword helpers (document analysis output shape, source review, external retrieval, proactive charts) | Various | Not traced | Unverified |
+- `functional_tests/test_request_intent_side_effect_gate.py`
+- `functional_tests/test_owed_files_run26_saved_requests.py`
 
 ## Usage
 
-No setup is needed; the check is on by default.
-
-To observe before enforcing, set `request_intent_check_mode` to `shadow` and review `[REQUEST_INTENT]` log events, which record the nominated actions, the permissions, their sources and the model status. Message text is not logged.
+No setup is needed.
 
 To send a turn with actions withheld from a client, add `"suppress_side_effects": true` to the chat request, or a list such as `["file_export"]`.
 
+Examples of what the read records:
+
+| Request | Owed files |
+|---|---|
+| "Put the exceptions in a CSV." | CSV |
+| "Export the planning table." | CSV (no format named; the read picks it) |
+| "Make a PDF and an exception CSV." | PDF, then CSV |
+| "Create a Word memo, an evidence-register CSV and a PDF review pack." | Word, CSV, PDF |
+| "Summarize it here, no files." | None |
+
 ## Testing and Validation
 
-`functional_tests/test_request_intent_side_effect_gate.py` covers:
-
-- Opt-outs are deterministic, scoped per action, and do not fire on mentions of the topic.
-- Ordinary messages produce no decision and no model call.
-- The four phrasings that started exports before this change are withheld.
-- Genuine export requests still start.
-- Errors, timeouts, unparseable and unclear answers withhold the action and produce the visible note.
-- A path with no model keeps keyword behavior.
-- An endpoint that rejects the request options is retried with its defaults.
-- Shadow mode logs without changing behavior.
-- The per-turn override, and the prior assistant message being read only when needed.
-- A decision does not leak to another message.
-- Entry points enforce the decision from another thread.
+- `functional_tests/test_request_intent_side_effect_gate.py`: the schema and normalization, the record's permissions and sources, the unavailable read, the per-turn override, binding to the exact message, the saved summary and its restore, and an architecture check that the chat routes and the file step call no keyword detector.
+- `functional_tests/test_owed_files_run26_saved_requests.py`: four run 26 requests, before (the patterns' owed and written formats) and after (every owed file written in order with the real export code, one outcome entry per file).
+- `functional_tests/test_agent_paths_run17.py`, `test_agent_paths_run18.py`, `test_agent_resume_turn_outputs.py`: the form continuation keeps the record; a Word document owed offers the `GeneratedFile` tool.
 
 ### Limitations
 
-- The model check uses a stubbed model in tests. Its accuracy on real prompts has not been measured; use `shadow` mode to collect that.
-- One extra short model call runs on messages that nominate an action. The call has a 12 second timeout.
-- With a background run withheld, a large spreadsheet is answered in the foreground and may be only partly covered. The model is instructed to state its coverage.
-- The turn registry is in process memory. It is sufficient because a decision is only consulted while its own request is running; it is not shared across workers.
-- **Answer in chat instead** resends the original prompt as a new message, which adds a second copy of it to the conversation. The prompt text is kept in page memory; it is not read back from the rendered message.
+- One short model call runs on every chat-route text turn. It runs alongside the turn's searches; its 12 second timeout bounds the wait.
+- The turn registry is in process memory. It is enough because a record is consulted only while its own request runs; the saved copy on the user message and the form descriptor carry it further.
+- **Answer in chat instead** resends the original prompt as a new message, which adds a second copy of it to the conversation.
