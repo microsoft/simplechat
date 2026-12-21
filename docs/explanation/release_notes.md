@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.328)**
+
+#### Bug Fixes
+
+*   **"Run It Now" Answers Even When Its Web Search Fails**
+    *   A chat plan that starts a saved workflow and also searches the web now answers when the search was all its answer read and the search stayed unavailable. Before, the workflow started and the turn ended with no answer.
+    *   The answer says what became of the workflow and that the search wasn't available. The workflow isn't started again. A search the provider refuses to run is handled the same way in these plans.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_recovery.py`, `RUN_NOW_ANSWER_WITHOUT_SEARCH_FIX.md`, `test_orchestration_run_now_answer_without_search.py`)
+
 ### **(v1.0.327)**
 
 #### New Features

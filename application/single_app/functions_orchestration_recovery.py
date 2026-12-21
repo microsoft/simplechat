@@ -74,7 +74,8 @@ from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RES
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
-    failure_is_transient, failure_repeats_on_retry, generated_plan_admission_stamp, is_legacy_plan,
+    completed_workflow_run, failure_is_transient, failure_repeats_on_retry, generated_plan_admission_stamp,
+    is_legacy_plan,
     safe_failure, step_input_specs, summarize_plan, unavailable_gather_answer_plan,
 )
 from functions_orchestration_result_contracts import (
@@ -833,7 +834,10 @@ def _unavailable_gather_continuation_plan(record):
     """``unavailable_gather_answer_plan`` for a failed attempt whose gathering stayed unavailable.
 
     The steps left out are the failed steps of a capability an answer may be written without
-    (``answer_without_when_unavailable``), each failed on a provider condition that passes.
+    (``answer_without_when_unavailable``), each failed on a provider condition that passes. Where
+    the attempt started a saved workflow, a search the provider refused to run counts too (from
+    1.0.328): the workflow does the work, and its answer says what became of the run. In any
+    other plan a refused search is left to the planner, who may ask another way.
     Never for an attempt that is itself such a continuation, so one cannot follow another.
     """
     if record.get('status') != 'failed' or record.get('available_information_continuation') is True:
@@ -843,10 +847,14 @@ def _unavailable_gather_continuation_plan(record):
         retained = {step_id for step_id, step in saved.items() if step.get('status') in _retained_statuses(record)}
         retained -= _reuse_invalidated_by_rerun(record, retained)
         allowed = answer_without_when_unavailable_capability_ids()
+        refused = completed_workflow_run(record['plan'], retained)
         unavailable = {
             step_id for step_id, step in saved.items()
             if step.get('status') == 'failed' and step.get('capability_id') in allowed
-            and failure_is_transient(step.get('failure'))
+            and (
+                failure_is_transient(step.get('failure'))
+                or refused and (step.get('failure') or {}).get('code') == 'provider_request_refused'
+            )
         }
         return unavailable_gather_answer_plan(record['plan'], retained=retained, unavailable=unavailable)
     except (CheckpointError, PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
