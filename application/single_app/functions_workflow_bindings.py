@@ -5,16 +5,13 @@ import hashlib
 import json
 from collections.abc import Mapping
 
-from functions_workflow_definitions import WorkflowDefinitionError, normalize_workflow_references, workflow_output_kind_matches
+from functions_workflow_definition_contract import WorkflowInputError
+from functions_workflow_definitions import normalize_workflow_references, workflow_output_kind_matches
 from functions_analysis_access import build_analysis_access
 from functions_workflow_conversation_references import (
     load_workflow_conversation_reference,
     resolve_workflow_conversation_inputs,
 )
-
-
-class WorkflowInputError(WorkflowDefinitionError):
-    """A required workflow input is unavailable or does not match its contract."""
 
 
 def attach_workflow_reference_sources(result, sources):

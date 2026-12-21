@@ -2,9 +2,10 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.145
+Version: 1.0.201
 Implemented in: 0.261.555
 The planner decides about the gap while the answer step waits in: 1.0.145
+The answer checked claim by claim, its calls answered by the claim check stand-in: 1.0.201
 
 This test ensures that the answer check says how each satisfied requirement was met only
 while the setting is on; that an attempt may hold an answer the check says could only state
@@ -33,6 +34,7 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 sys.path.insert(0, str(APP_ROOT))
 
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
+from test_support.claim_check_stand_in import claim_check_reply  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
 completeness = importlib.import_module("functions_task_completeness")
@@ -44,35 +46,25 @@ ON = {
     "enable_chat_orchestration_gather_again": True,
 }
 FACTS = "The register lists three sites and gives no figure for 2025."
-ANSWER = "Three sites are listed. The register does not give the 2025 figure."
+GAP = "The register does not give the 2025 figure."
+ANSWER = f"Three sites are listed. {GAP}"
 GATHER = {"step_id": "look", "capability_id": "web_search", "role": "gather", "enabled": True}
 WRITE = {"step_id": "write", "capability_id": "compose", "role": "reason", "enabled": True}
 
 
-def _judgment(status="satisfied", met_by=None, quote="Three sites are listed.", gap_kind=None):
-    value = {"status": status, "reason": "The answer says the figure is not in the register.",
-             "evidence_refs": [], "answer_quote": quote if status == "satisfied" else "", "aspect": "content"}
-    if met_by is not None:
-        value["met_by"] = met_by
-        # What would fill a stated gap (from 1.0.132); empty for any other met_by.
-        value["gap_kind"] = gap_kind if gap_kind is not None else (
-            "information_missing" if met_by == "stated_gap" else ""
-        )
-    return value
-
-
-def _check(reply, policy):
-    """One check of ANSWER with a scripted checker. Returns the state and what was sent."""
+def _check(policy, gaps):
+    """One claim check of ANSWER, its calls answered by the stand-in with ``gaps``. Returns the
+    state and what was sent."""
     sent = []
 
     def invoke(messages, stage, response_format=None):
         sent.append({"messages": messages, "stage": stage, "response_format": response_format})
-        return json.dumps(reply)
+        return claim_check_reply(stage, messages, response_format, gaps=gaps)
 
     _answer, state = completeness.check_and_correct(
-        ANSWER, instruction={"instruction": "Say what the register holds."},
-        contract={"outputs": [{"name": "answer", "kind": "markdown-v1"}]}, evidence={},
-        policy=policy, invoke=invoke, validate=lambda candidate: [],
+        ANSWER, instruction={"approved_request": "Say what the register holds."},
+        contract={"outputs": [{"name": "answer", "kind": "markdown-v1"}]},
+        evidence={"facts": FACTS}, policy=policy, invoke=invoke, validate=lambda candidate: [],
     )
     return state, sent
 
@@ -91,58 +83,29 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
             {"enable_chat_orchestration_gather_again": value}, "chat_orchestration",
         )
 
-    item = {"id": "r1", "requirement": "Give the 2025 figure.", **_judgment(met_by="stated_gap")}
-    state, sent = _check({"requirements": [item]}, on)
-    assert state["status"] == "complete" and state["requirements"][0]["met_by"] == "stated_gap"
-    assert completeness.stated_gap_requirements(state) == [{
-        "id": "r1", "requirement": "Give the 2025 figure.",
-        "reason": "The answer says the figure is not in the register.",
-        "gap_kinds": ["information_missing"], "gap_deliverables": [],
-    }]
-    schema = sent[0]["response_format"]["json_schema"]["schema"]["properties"]["requirements"]["items"]
-    assert schema["properties"]["met_by"]["enum"] == ["answer", "stated_gap", "not_met"]
-    assert "met_by" in schema["required"]
-    # What would fill a stated gap is the check's own typed field (from 1.0.132).
-    assert schema["properties"]["gap_kind"]["enum"] == [
-        "", "deliverable_missing", "information_missing", "person_only",
-    ]
-    assert "gap_kind" in schema["required"]
-    assert completeness.public_completeness_report(state)["requirements"][0]["gap_kinds"] == ["information_missing"]
-    person, _sent = _check({"requirements": [{**item, "gap_kind": "person_only"}]}, on)
+    # The claim check reads a gap from the labels it is given and the verdicts, never the wording.
+    state, sent = _check(on, {GAP: "information_missing"})
+    assert state["status"] == "complete"
+    [stated] = completeness.stated_gap_requirements(state)
+    assert stated["gap_kinds"] == ["information_missing"] and stated["gap_deliverables"] == []
+    assert GAP in stated["reason"]
+    assert [call["stage"] for call in sent][:2] == ["completeness_claim_items", "completeness_claim_labels"]
+    public = completeness.public_completeness_report(state)["requirements"]
+    assert [item["met_by"] for item in public if item.get("met_by") == "stated_gap"] == ["stated_gap"]
+    person, _sent = _check(on, {GAP: "person_only"})
     assert completeness.stated_gap_requirements(person)[0]["gap_kinds"] == ["person_only"]
-    # A stated gap without what would fill it is not a report; any other judgment keeps none.
-    unkinded, _sent = _check({"requirements": [{**item, "gap_kind": ""}]}, on)
-    assert unkinded["status"] == "verification_unavailable"
-    assert unkinded["reason_code"] == "completeness_report_invalid"
-    assert completeness.STATED_GAPS_CHECK_POLICY in sent[0]["messages"][0]["content"]
-    assert completeness.public_completeness_report(state)["requirements"][0]["met_by"] == "stated_gap"
 
     # An answer that provides what was asked is not a stated gap.
-    answered, _sent = _check({"requirements": [{**item, "met_by": "answer"}]}, on)
+    answered, _sent = _check(on, {})
     assert answered["status"] == "complete" and completeness.stated_gap_requirements(answered) == []
-    assert "gap_kinds" not in answered["requirements"][0] and "gap_kind" not in answered["requirements"][0]
-    # A requirement that is not satisfied is never one: whatever the reply wrote is replaced.
-    unmet = {**item, **_judgment("missing", met_by="stated_gap")}
-    missing, _sent = _check({"requirements": [unmet]}, {**on, "max_corrections": 0})
-    assert missing["status"] == "incomplete" and missing["requirements"][0]["met_by"] == "not_met"
-    assert completeness.stated_gap_requirements(missing) == []
-    # Satisfied and not met at once contradicts itself, and a reply without the field is not a report.
-    for broken in ({**item, "met_by": "not_met"}, {key: value for key, value in item.items() if key != "met_by"}):
-        refused, _sent = _check({"requirements": [broken]}, on)
-        assert refused["status"] == "verification_unavailable"
-        assert refused["reason_code"] == "completeness_report_invalid"
+    assert all(item.get("met_by") != "stated_gap" for item in answered["requirements"])
 
-    # Off, the check is exactly what it was: no field in the schema, no sentence in the policy,
-    # and a reply that carries the field is refused as before.
-    plain = {key: value for key, value in item.items() if key not in ("met_by", "gap_kind")}
-    state, sent = _check({"requirements": [plain]}, off)
-    schema = sent[0]["response_format"]["json_schema"]["schema"]["properties"]["requirements"]["items"]
-    assert state["status"] == "complete" and "met_by" not in schema["properties"]
-    assert sent[0]["messages"][0]["content"] == completeness.CHECK_POLICY
-    assert "met_by" not in state["requirements"][0] and completeness.stated_gap_requirements(state) == []
-    assert "met_by" not in completeness.public_completeness_report(state)["requirements"][0]
-    refused, _sent = _check({"requirements": [item]}, off)
-    assert refused["reason_code"] == "completeness_report_invalid"
+    # Off, the check says nothing of how a requirement was met, though the answer states a gap.
+    state, _sent = _check(off, {GAP: "information_missing"})
+    assert state["status"] == "complete"
+    assert all("met_by" not in item for item in state["requirements"])
+    assert completeness.stated_gap_requirements(state) == []
+    print("Test passed!")
 
 
 def test_an_answer_is_held_only_under_conditions_the_server_holds():
@@ -259,16 +222,9 @@ def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     assert "if answer_held(record):" in budget and "'revised_plan_ready': False" in budget
 
 
-def _check_reply(met_by):
-    return json.dumps({"requirements": [{
-        "id": "figure", "requirement": "Give the 2025 figure.", "status": "satisfied",
-        "reason": "The answer says the register does not give the figure.", "evidence_refs": [],
-        "answer_quote": "Three sites are listed.", "met_by": met_by, "aspect": "content",
-        "gap_kind": "information_missing" if met_by == "stated_gap" else "",
-    }]})
-
-
-def _plan(harness):
+def _plan(harness, *, gap=True):
+    """The facts, then the answer. Its claim check (the stand-in's) finds the answer states the
+    gap ``GAP``, a piece of information a source could hold, unless ``gap`` is False."""
     facts = compose_step("facts")
     facts["arguments"] = {
         "instruction": "State what the register holds.", "knowledge_basis": "general_knowledge",
@@ -276,7 +232,8 @@ def _plan(harness):
     }
     return harness.create(
         [facts, compose_step(inputs={"facts": {"binding": input_binding("facts"), "allow_partial": False}})],
-        replies=[FACTS, ANSWER, _check_reply("stated_gap")], final_response=input_binding("prepare"),
+        replies=[FACTS, ANSWER], final_response=input_binding("prepare"),
+        claim_gaps={GAP: "information_missing"} if gap else {},
     )
 
 
@@ -394,11 +351,15 @@ def test_a_gap_no_gather_can_fill_is_delivered_by_the_first_attempt(harness, mon
     report = rows["prepare"]["task_completeness"]
     assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "cannot_be_filled")
     assert report["gap_decision"] == {"outcome": "cannot_be_filled", "round": 1, "reason": "sources_read_in_full"}
-    assert [item["met_by"] for item in report["requirements"]] == ["stated_gap"]
+    # The requested item is met by the gap the answer states; its claims hold.
+    assert [(item["id"], item["met_by"]) for item in report["requirements"]] == [
+        ("i1", "stated_gap"), ("claims_hold", "answer"),
+    ]
     # The planner was asked once, with the gap; it was called twice: the plan, then the reply.
     [facts] = decide.asked
-    assert facts["step_id"] == "prepare" and [gap["id"] for gap in facts["gaps"]] == ["figure"]
-    assert len(harness.model_calls) == 5
+    assert facts["step_id"] == "prepare" and [gap["id"] for gap in facts["gaps"]] == ["i1"]
+    # The facts, the answer and the planner's two replies: the check's calls are the stand-in's.
+    assert len(harness.model_calls) == 4
     ledger = importlib.import_module("functions_orchestration_turn_ledger").ledger_of(execution.context)
     [finding] = [entry for entry in ledger.entries(kind="finding") if entry.get("author") == "planner"]
     assert (finding["rule"], finding["outcome"]) == ("no_new_gather_step", "asked_again")
@@ -444,9 +405,9 @@ def test_a_plan_that_gathers_again_holds_the_answer_for_the_round_it_begins(harn
     assert revision["status"] == "accepted"
     assert [step["step_id"] for step in revision["plan"]["steps"]] == ["facts", "look", "prepare_v2"]
     assert revision["gap"] == {
-        "round": 1, "gather_step_ids": ["look"], "gap_ids": ["figure"], "anchors": {}, "evidence": {}, "seen": [],
+        "round": 1, "gather_step_ids": ["look"], "gap_ids": ["i1"], "anchors": {}, "evidence": {}, "seen": [],
     }
-    assert len(decide.asked) == 1 and len(harness.model_calls) == 5
+    assert len(decide.asked) == 1 and len(harness.model_calls) == 4
     [finding] = [entry for entry in ledger.entries(kind="finding") if entry.get("author") == "planner"]
     assert finding["rule"] == "plan_adds_to_the_approved_plan"
     # It searches the web, which the approved plan did not: it waits for the person.
@@ -485,15 +446,9 @@ def test_an_answer_is_delivered_at_once_when_nothing_holds_it(harness, monkeypat
     if case == "setting_off":
         harness.settings["enable_chat_orchestration_gather_again"] = False
     _admit_as_if_the_plan_gathered(monkeypatch)
-    _plan(harness)
-    if case == "setting_off":
-        # The check is not asked how a requirement was met, and its reply has no such field.
-        plain = json.loads(_check_reply("stated_gap"))
-        del plain["requirements"][0]["met_by"]
-        del plain["requirements"][0]["gap_kind"]
-        harness.replies[-1] = json.dumps(plain)
-    if case == "answered":
-        harness.replies[-1] = _check_reply("answer")
+    # With the setting off the check still finds the gap, and says nothing of how a requirement
+    # was met; an answer that provides everything states no gap.
+    _plan(harness, gap=case != "answered")
     execution = harness.prepare()
     execution.context.failure_followed = case != "not_followed"
     execution.execute()

@@ -910,6 +910,8 @@ class WorkflowEditorFixture(WorkspaceAuthoringFixture):
             self._workflow_collection(route, entry, self.group_workflows.setdefault(group_id, {}), "group", group_id)
         elif re.fullmatch(r"/api/(user|group)/workflows/[^/]+/runs/[^/]+/runtime(?:/(?:decision|resume))?", path):
             self._workflow_runtime(route, entry)
+        elif re.fullmatch(r"/api/(user|group)/workflows/[^/]+/runs/[^/]+/steps", path) and method == "GET":
+            self._workflow_run_steps(route, entry)
         elif re.fullmatch(r"/api/(user|group)/workflows/[^/]+/runs/[^/]+/tasks/[^/]+/result", path):
             self._workflow_resource(route, entry)
         elif re.fullmatch(r"/api/(user|group)/workflows/[^/]+(?:/(?:run|cancel|runs)(?:/[^/]+(?:/items)?)?)?", path):
@@ -1010,6 +1012,30 @@ class WorkflowEditorFixture(WorkspaceAuthoringFixture):
         self.workflow_writes.append(entry)
         status = 201 if scope_type == "group" and not existing else 200
         self._json(route, {"success": True, "workflow": saved}, status)
+
+    def _workflow_run_steps(self, route, entry):
+        """A run step by step, as the server sums it up. A test can set its own in `run_steps`."""
+        parts = entry.path.split("/")
+        scope_type, workflow_id, run_id = parts[2], parts[4], parts[6]
+        custom = getattr(self, "run_steps", {}).get(run_id)
+        if custom is not None:
+            self._json(route, custom)
+            return
+        workflows = self.group_workflows.get(GROUP_ID, {}) if scope_type == "group" else self.personal_workflows
+        workflow = workflows.get(workflow_id) or {}
+        run = next((item for item in self.workflow_runs.get(workflow_id, []) if item.get("id") == run_id), {"id": run_id})
+        structured = workflow.get("definition_version") == 3 and run.get("definition_version", 3) == 3
+        definition = {
+            "definition_version": 3 if structured else 2,
+            "tasks": [{name: task[name] for name in ("id", "type", "name", "order") if name in task}
+                      for task in workflow.get("tasks") or []],
+            **({"flow": workflow["flow"]} if structured and workflow.get("flow") else {}),
+        }
+        self._json(route, {
+            "workflow_id": workflow_id, "run_id": run_id, "structured": structured, "partial": False,
+            "run": {name: run.get(name) for name in ("id", "status", "started_at", "completed_at", "trigger_source")},
+            "definition": definition, "steps": [], "runtime": None, "changed_since": False,
+        })
 
     def _workflow_resource(self, route, entry):
         path_parts = entry.path.split("/")

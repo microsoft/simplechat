@@ -209,6 +209,9 @@ class EmbeddingDiscoveryTests(unittest.TestCase):
             "GENAI_MIL_PROFILE": GENAI_MIL_PROFILE,
             "GenAIMilRequestError": GenAIMilRequestError,
             "get_custom_endpoint_profile": get_custom_endpoint_profile,
+            # Since 1.0.300 an Azure Speech connection offers the MAI models instead of discovery.
+            "AZURE_SPEECH_PROVIDER": "azure_speech",
+            "azure_speech_model_suggestions": __import__("functions_speech_capabilities").azure_speech_model_suggestions,
             # GenAI.mil discovery loads application settings; these Azure and Foundry cases never reach it.
             "fetch_genai_mil_models": lambda *_args, **_kwargs: self.fail("GenAI.mil discovery was not expected."),
         }

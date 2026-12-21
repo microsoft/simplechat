@@ -17,6 +17,7 @@ from test_workflow_result_contract import RUN_ID, WORKFLOW, SerializedSections
 
 
 results = import_app_module("functions_workflow_results")
+sections = import_app_module("functions_workflow_result_sections")
 
 
 def envelope(count=500, width=1200):
@@ -62,7 +63,7 @@ def test_full_consumption_and_iteration_preserve_every_record():
     value = envelope()
     manifest, _ = save(value, store)
     full, total = results.read_result_records(manifest, "records", loader(store))
-    streamed = list(results.iter_result_records(manifest, "records", loader(store)))
+    streamed = list(sections.iter_result_records(manifest, "records", loader(store)))
     assert full == streamed == value["outputs"]["records"]["value"]
     assert total == 500
     assert len({row["record_id"] for row in full}) == total

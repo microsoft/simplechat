@@ -48,6 +48,10 @@ python -m gunicorn -c gunicorn.conf.py app:app
 
 
 
+Live dictation streams the microphone to SimpleChat over a WebSocket. App Service on Linux always accepts WebSockets, so there is no App Service setting to change. If SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there (API Management needs a WebSocket API; Application Gateway supports WebSockets by default); otherwise voice input records and uploads each clip instead. After the upgrade, select **Test live dictation** in the Voice section of Admin Settings to confirm.
+
+
+
 For a shorter decision guide that also covers container-based upgrades, see [Upgrade Paths]({{ '/guides/upgrade-paths/' | relative_url }}).
 
 

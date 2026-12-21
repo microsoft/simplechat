@@ -18,7 +18,7 @@ import uuid
 import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar
-from agent_execution_context import current_agent_execution
+from agent_execution_context import called_plugin_name, current_agent_execution
 from typing import Any, Dict, List, Optional, Callable
 from datetime import datetime
 from dataclasses import dataclass, asdict
@@ -288,6 +288,9 @@ class PluginInvocation:
     # Citation records a Microsoft 365 plugin attached to its own result, kept before any
     # serialization or truncation; None for every other tool.
     m365_items: Optional[List[Dict[str, Any]]] = None
+    # The plugin name the function was called under on the agent's kernel (the action's name),
+    # beside plugin_name, the plugin's class label. None for a call no agent kernel made.
+    called_plugin_name: Optional[str] = None
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
@@ -577,7 +580,7 @@ class PluginInvocationLogger:
                     log_data["result_summary"] = result_summary
             
             log_event(
-                f"[PLUGIN_INVOCATION] {invocation.plugin_name}.{invocation.function_name}",
+                "[PLUGIN_INVOCATION] Plugin function invoked",
                 extra=log_data,
                 level=logging.INFO if invocation.success else logging.ERROR
             )
@@ -589,19 +592,13 @@ class PluginInvocationLogger:
         """Log invocation to standard Python logging."""
         try:
             if invocation.success:
-                self.logger.info(
-                    f"[PLUGIN] {invocation.plugin_name}.{invocation.function_name} "
-                    f"executed successfully in {invocation.duration_ms:.2f}ms"
-                )
+                log_event("[PLUGIN] Plugin function executed successfully", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2)})
             else:
                 safe_error_message = sanitize_plugin_invocation_value(
                     invocation.error_message,
                     max_string_length=500,
                 )
-                self.logger.error(
-                    f"[PLUGIN] {invocation.plugin_name}.{invocation.function_name} "
-                    f"failed after {invocation.duration_ms:.2f}ms: {safe_error_message}"
-                )
+                log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.ERROR)
         except Exception as e:
             self.logger.error(f"Failed to log plugin invocation to standard logging: {e}")
     
@@ -854,6 +851,7 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         error_message=error_message,
         provenance=provenance or _execution_provenance(),
         m365_items=_capture_m365_items(result) if success else None,
+        called_plugin_name=called_plugin_name(function_name),
     )
     
     _plugin_logger.log_invocation(invocation)

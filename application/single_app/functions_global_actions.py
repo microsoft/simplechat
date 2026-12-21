@@ -23,7 +23,8 @@ from functions_workspace_identities import (
 )
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_agent_delegation import validate_agent_action_for_scope
-from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload, validate_legacy_action_update
+from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload
+from legacy_action_validation import validate_legacy_action_update
 from functions_legacy_action_management import (
     authorize_scoped_mcp_secret_read,
     prepare_scoped_action,
@@ -33,6 +34,19 @@ from functions_legacy_action_management import (
 from functions_settings import get_settings
 from functions_mcp_tool_pinning import validate_mcp_tool_pinning_for_save
 from functions_m365_operations import is_m365_action_type
+
+
+# Names other modules take from this one, through `from functions_global_actions import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "delete_global_action",
+    "get_global_action",
+    "get_global_actions",
+    "save_global_action",
+    "update_global_action_enabled",
+]
 
 
 def _clean_action(action, return_type, action_id=None):

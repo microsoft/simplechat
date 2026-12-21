@@ -388,6 +388,11 @@ logged, and the measures of 6.6 are one record for each checked answer (`Answer 
 measured.`, a harness detail record). None of it is measured until a run through the
 application on 1.0.8.
 
+12 December 2026, 1.0.201: the check made on the whole answer is removed, with the word lists
+of 6.1 and the setting `enable_chat_orchestration_claim_check`. Saved workflow tasks, which
+always used it, are checked claim by claim, and a finding goes back to the task's own model
+(`OLD_ANSWER_CHECK_REMOVED_FIX.md`).
+
 Built on 5 December 2026 in 1.0.9, from items 29, 34, 46, 53, 54 and 90. The fix document is
 `ORCHESTRATION_FILES_AND_RUN_ENDINGS_FIX.md`. The PDF and Word half of the first item of the
 list above (item 53) is built: content prepared for a Word or PDF file is held to that file's
@@ -516,7 +521,7 @@ step's input plus the answer. What was found in the code:
 - **The verdicts are coarse.** Under the "use what is available" policy the check returns
   exactly three verdicts (`NARRATIVE_OBLIGATIONS`), and "every claim is supported" is one of
   them for the whole answer. Otherwise it writes its own list of up to 100 requirements.
-- **Word lists decide a report's validity.** A passing verdict whose quote does not match the
+- **Word lists decide a report's validity** (removed in 1.0.201 with the check). A passing verdict whose quote does not match the
   answer is accepted when the requirement contains words such as "no", "without", "concise" or
   "format" (`_NEGATIVE_REQUIREMENT_MARKERS`, `_GLOBAL_STYLE_REQUIREMENT_MARKERS`), and the
   answer's first line is substituted for the quote. That is a heuristic under principle 6 of
@@ -631,8 +636,11 @@ gathering step is to be read before building one.
 2. **The check (6.3).** Until 6.4 is built, its findings go to today's correction call, which
    can still fail on size. Built in 1.0.4 behind `enable_chat_orchestration_claim_check`, off by
    default, with the decisions of 6.7 it had to take recorded in
-   [ORCHESTRATION_CLAIM_CHECK.md](ORCHESTRATION_CLAIM_CHECK.md). Not measured. The existing
-   check stays beside it until a run has measured it; then one of them is removed.
+   [ORCHESTRATION_CLAIM_CHECK.md](ORCHESTRATION_CLAIM_CHECK.md). The existing check stayed
+   beside it while runs 16 to 23 measured it, and saved workflow tasks went on using it. Removed
+   in 1.0.201 with its word lists and the setting: the claim check is the only content check,
+   for chat and for saved workflow tasks
+   ([OLD_ANSWER_CHECK_REMOVED_FIX.md](../fixes/OLD_ANSWER_CHECK_REMOVED_FIX.md)).
 3. **Corrections (6.4).**
 4. **The answer step (6.5).**
 
@@ -819,6 +827,10 @@ First part, the turn as the person sees it:
 
 1. When the next attempt is prepared, the failed attempt's message is marked as replaced
    (`superseded_by_run_id`). Every reader that drops replaced attempts drops it from then on.
+   From 1.0.190 the failed attempt's reply also says who acts next (`turn_disposition`), decided
+   when it is closed: a followed attempt closes with "The next attempt follows on its own." and
+   names no step the person cannot take
+   ([fix](../fixes/FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)).
 2. The stream that carried the failed attempt stays attached and carries the next one. A typed
    event, `orchestration_attempt`, says an attempt of the same turn has started: its run, the
    attempt it follows, its round and the limit, and the ledger's code for why.
@@ -896,6 +908,64 @@ What else was settled:
 - **Bounded as before.** A revision is one of the turn's attempts, inside the round limit
   and the turn's call budget. A failed step that acts outside the conversation, or an
   attempt that needs confirmation, is never followed.
+- **A failure states its kind where it is made** (1.0.189). `repeats_on_retry` is set by the
+  native bridge, the merge, inspect and document-merge steps and reference inspection from one
+  table per boundary: a request the same inputs refuse again (a column, sheet or table the
+  source does not hold, the table's layout, a limit on the sources, the plan's own arguments)
+  is marked; a provider condition, storage, a time or memory limit and an execution the engine
+  did not explain are not. A marked failure is never followed by the same plan: the planner is
+  asked at once. Before, only six sites set the mark, and in run 23 a preparation that asked
+  for a column its table does not have ran four times (NASA-09 t2).
+- **The facts of a refusal go to the author of the failing input.** The step's record keeps
+  what it asked for that the source does not hold and what the source does hold
+  (`request_names_not_found`), and the revision shows it to the planner. A revision whose new
+  preparation asks again for the same missing columns is refused (`failed_request_repeated`),
+  inside the planner's correction allowance; the same rule runs at planning time from the
+  selection's inspection (`preparation_columns_not_found`).
+- **The same failure is recognized by what failed** (1.0.189). Attempts are compared by
+  `failure_signature`: the capability, the code, the calculation cause, the engine's code and
+  a digest of what was refused, not the step's name, which a revision changes. An answer
+  check's failures are still compared on their step, so its recheck and gather-again are
+  unchanged.
+- **A deliverable is its step's** (1.0.189). A chart or diagram an answer step was told in
+  place it owed, and that it still did not show once it finished, is delivered as the app's
+  note; the attempt does not fail and nothing runs again for it. In run 23 such an attempt was
+  replayed until the round limit (NASA-09 t3).
+- **A calculation author's statement of no kind is answered once** (1.0.189), with what a
+  name of each kind is checked against. Made again, it stands and goes to the planner with
+  its reason, instead of a retry of the same plan.
+- **An engine that stops says how** (1.0.221). A failed run of the tabular engine records a
+  closed code and the stage it stopped in (staging, generation or commit), and the column when
+  it names one. The bridge passes them on as the step code `engine_fault` with an
+  `engine_fault` observation: the engine's code, the stage, the operation and the tables the
+  step read. A stop that states no code is `engine_fault_unstated`, never `result_invalid`.
+  In run 24 ten failures of one table reached the planner as `result_invalid` with no facts.
+- **The second failure of one signature in a turn is a repeating failure** (1.0.221), whatever
+  its kind. The planner's revision is shown, on the failed step, that the same request failed
+  the same way before (`failed_the_same_way`: times, attempts, step IDs, capability, code and
+  the engine's code). A revision whose step asks for exactly that request again is refused
+  (`failed_request_repeated`), compared by capability, arguments and inputs, with each step it
+  reads compared by what that step asks: the server renames every step that runs again, so a
+  name says nothing. A step that only waited, a provider's passing condition, an answer's
+  check and a calculation's program are decided by their own rules and not counted. In run 24
+  (ARMY-10 t2) the same table read ran four times under three names. A repeating failure of an
+  earlier turn is not yet a fact for the next turn's plan.
+
+See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md) and
+[RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md](../fixes/RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md).
+
+```mermaid
+flowchart TD
+    F[Step fails] --> K{Failure marked<br/>repeats_on_retry?}
+    K -- yes --> P[Planner revises, shown the<br/>failure and its observation]
+    K -- no --> S{Same failure signature<br/>as the attempt before?}
+    S -- no --> R[Same plan again<br/>within the round limit]
+    S -- yes --> P
+    P --> C{Revision check:<br/>asks again for what was refused,<br/>or for a request that failed<br/>twice the same way this turn?}
+    C -- yes --> X[Refused, told to the planner<br/>within its correction allowance]
+    C -- no --> N[Next attempt runs the revision]
+    X --> P
+```
 
 ### 7.6 Order and measure
 

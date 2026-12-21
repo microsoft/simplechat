@@ -28,7 +28,8 @@ export function completenessActivity(value: unknown): string | null {
                 && !stageCompletedAtCurrentRevision(report, 'semantic'))
             ? 'Required checks complete'
             : Number(report.corrections) > 0 ? 'Reviewed after adjustment' : 'Review complete';
-        case 'incomplete': return 'Answer needs revision';
+        case 'incomplete': return report.delivered_with_gaps === true
+            ? 'Delivered with points to confirm' : 'Answer needs revision';
         case 'verification_unavailable': return "Checking couldn't finish";
         case 'disabled': return 'Semantic review off';
         default: return null;

@@ -1,7 +1,7 @@
 # test_orchestration_internal_analysis.py
 """
 Real v2 adapters -> native Analyze/Compare -> saved readers -> generic result store.
-Version: 1.0.164
+Version: 1.0.201
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
@@ -43,7 +43,9 @@ from functions_orchestration_execution_policy import orchestration_file_policy
 from functions_workflow_result_store import AnalysisWorkUnitConflictError, _orchestration_identity
 from test_support import document_analysis as source_support
 from test_support.orchestration_research import document_action_policy_module
+from test_support.claim_check_stand_in import CLAIM_STAGES, claim_check_reply
 from test_support.orchestration_results import ResultFixture, complete, source
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 def findings_from_original_source(prompt):
@@ -392,17 +394,13 @@ def test_observations_compose_through_complete_only_inputs_with_verification_ena
             assert metadata['complete_named_inputs'] is True
             assert all(unit['record']['values']['item'] in json.dumps(messages) for unit in units)
             return answer
-        if stage == 'completeness_check':
-            check = json.loads(messages[-1]['content'])
-            assert check['candidate'] == answer
-            assert check['evidence']['findings']['completeness']['status'] == 'complete'
-            assert len(check['evidence']['findings']['value']) == 2
-            return json.dumps({'requirements': [{
-                'id': f'observation-{index}', 'requirement': f'Describe source observation {index}.',
-                'status': 'satisfied', 'reason': 'The complete supplied observation is quoted.',
-                'evidence_refs': ['findings'], 'answer_quote': unit['record']['values']['detail']['text'],
-                'aspect': 'content',
-            } for index, unit in enumerate(units)]})
+        if stage in CLAIM_STAGES:
+            # The answer is checked claim by claim (the only answer check from 1.0.201); each
+            # claim is asked about against the complete supplied observations.
+            if stage == 'completeness_claim_evidence':
+                asked = messages[-1]['content']
+                assert all(json.dumps(unit['record']['values']['detail']['text'])[1:-1] in asked for unit in units)
+            return claim_check_reply(stage, messages, (metadata or {}).get('response_format'))
         raise AssertionError(f'Unexpected model stage: {stage}')
 
     capabilities = importlib.import_module('functions_model_capabilities')
@@ -438,7 +436,8 @@ def test_observations_compose_through_complete_only_inputs_with_verification_ena
     assert prepared['task_completeness']['status'] == 'complete'
     final = internal.fixture.restart().open_result(prepared['task_result'].output('answer')).read_text()
     assert final == answer
-    assert stages == ['orchestration_compose', 'completeness_check']
+    assert stages[0] == 'orchestration_compose' and 'completeness_claim_evidence' in stages
+    assert set(stages[1:]) <= set(CLAIM_STAGES)
 
 
 def test_report_failure_is_not_saved_as_a_complete_internal_report(internal, monkeypatch):
@@ -965,6 +964,7 @@ def test_executor_owned_digest_recovers_native_results_without_repeating_work(
         ]},
         'conversation-1', 'owner', settings=settings, contract_version=2,
         available_capability_ids=[capability_id], existing_results=aliases,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     internal.fixture.runs['run-1']['plan'] = plan
 
@@ -1061,6 +1061,7 @@ def _run_analyze_on_sources_named_by_an_earlier_run(internal, sources):
         }]},
         'conversation-1', 'owner', settings=settings, contract_version=2,
         available_capability_ids=['document_analyze'], existing_results=aliases,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     internal.fixture.runs['run-1']['plan'] = plan
     context = runtime.RunContext(

@@ -37,13 +37,15 @@
             return value;
         }
 
-        // Only sources the administrator turned on in Enterprise Connections appear.
-        function applyAvailableSources(sources) {
+        // Only sources the administrator turned on in Enterprise Connections appear. A user
+        // without a required M365User role gets none, and is told that is why.
+        function applyAvailableSources(sources, accessGranted) {
             availableSources = sources;
             root.querySelectorAll('[data-m365-source-block]').forEach(block => {
                 block.classList.toggle('d-none', !sources.includes(block.dataset.m365SourceBlock));
             });
-            document.getElementById('m365-unavailable').classList.toggle('d-none', sources.length > 0);
+            document.getElementById('m365-unavailable').classList.toggle('d-none', sources.length > 0 || !accessGranted);
+            document.getElementById('m365-access-not-granted').classList.toggle('d-none', sources.length > 0 || accessGranted);
             document.getElementById('m365-profile-body').classList.toggle('d-none', sources.length === 0);
         }
 
@@ -95,7 +97,7 @@
             document.getElementById('m365-preferences-fields').disabled = true;
             try {
                 const response = await api.requestJson('/api/m365/preferences');
-                applyAvailableSources(readAvailableSources(response.available_sources));
+                applyAvailableSources(readAvailableSources(response.available_sources), response.access_granted !== false);
                 applyPreferences(response.preferences);
                 showStatus('m365-preferences-status', 'Preferences loaded. Sharing decisions remain subject to each source action\'s policy.');
             } catch (error) {

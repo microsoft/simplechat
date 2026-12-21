@@ -2,8 +2,9 @@
 # test_workflow_merge_pdf_workbook.py
 """
 Functional test for PDF and workbook Merge tasks in workflows.
-Version: 0.261.242
+Version: 1.0.213
 Implemented in: 0.261.242
+Publisher contract (bound file, typed outcome) updated in: 1.0.213
 Refs: microsoft/simplechat#1619
 
 This test ensures that a workflow Merge task can assemble PDFs into one PDF, with a bookmark
@@ -15,7 +16,6 @@ anything is attached, and the runner reports pages or sheets as it goes. No mode
 service or network is used.
 """
 
-import hashlib
 import io
 import sys
 from pathlib import Path
@@ -124,9 +124,8 @@ def test_a_pdf_merge_keeps_every_page_in_order_with_a_bookmark_per_file(app):
 
     [published] = files.published
     assert (published["file_name"], published["output_format"]) == ("Board pack.pdf", "pdf")
-    assert published["idempotency_key"] == (
-        f"workflow-merge:{RUN_ID}:{TASK_ID}:{hashlib.sha256(published['content']).hexdigest()}"
-    )
+    assert published["task_id"] == TASK_ID and published["merge_kind"] == "pdf"
+    assert result["file_output"]["state"] == "delivered"
     assert published["summary"] == "Merged 2 file(s) into one PDF file."
     reader = PdfReader(io.BytesIO(published["content"]))
     assert [round(float(page.mediabox.width)) for page in reader.pages] == [200, 200, 300]
@@ -205,7 +204,7 @@ def test_a_repeated_merge_reuses_its_file_and_pdf_input_stays_bounded(app):
         first.run(app, normalize(app, action))
         second.run(app, normalize(app, action))
         assert first.published[0]["content"] == second.published[0]["content"]
-        assert first.published[0]["idempotency_key"] == second.published[0]["idempotency_key"]
+        assert first.published[0]["identity"] == second.published[0]["identity"]
 
     mebibyte = 1024 * 1024
     settings = {"max_generated_chat_artifact_size_mb": 2000}

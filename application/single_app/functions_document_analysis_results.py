@@ -9,7 +9,7 @@ import string
 import unicodedata
 from copy import deepcopy
 
-from functions_analysis_access import (
+from functions_analysis_source_contract import (
     ANALYSIS_UNAVAILABLE_SOURCE,
     AnalysisResultUnavailable,
     analysis_source_snapshot,

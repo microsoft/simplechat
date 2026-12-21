@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_capability.py
 """
 Functional test for the workflow_run orchestration capability and its plan checks.
-Version: 1.0.97
+Version: 1.0.295
 Implemented in: 0.261.212
 
 This test ensures that chat orchestration offers workflow_run only while starting saved workflows
@@ -56,6 +56,7 @@ from test_orchestration_workflow_setting_off_golden import (
 )
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 WORKFLOW_RUN = "workflow_run"
@@ -137,6 +138,7 @@ def _normalize(schema, planning, steps, final="answer", *, available=("compose",
     return schema.normalize_plan(
         _raw_plan(steps, final), "conversation-1", OWNER, settings=deepcopy(RUN_ONLY),
         contract_version=2, available_capability_ids=list(available), workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -389,7 +391,8 @@ def test_a_failing_access_check_never_raises_and_logs_only_the_error_type(regist
     def fail(*args, **kwargs):
         raise RuntimeError("catalog text Weekly digest")
 
-    monkeypatch.setattr(wf, "workflow_run_unavailable_reason", fail)
+    # The registry calls the check in the availability module (from 1.0.295), so patch it there.
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_workflow_availability"), "workflow_run_unavailable_reason", fail)
     ids, unavailable = _available(registry, RUN_SETTINGS, {"user_roles": ["User"], "workflow_planning": planning})
     assert ids == [] and unavailable == {WORKFLOW_RUN: "workflow_context_unavailable"}
     assert logged and logged[0][1]["extra"] == {"reason": "workflow_context_unavailable", "error_type": "RuntimeError"}
@@ -569,6 +572,7 @@ def test_a_stored_plan_is_rechecked_for_its_shape_but_not_its_catalog(schema, ru
     revalidated = schema.normalize_plan(
         deepcopy(plan), "conversation-1", OWNER, settings=deepcopy(RUN_ONLY), contract_version=2,
         available_capability_ids=["compose", WORKFLOW_RUN],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     # Without the context, the step resolves and checks its workflow again when it runs.
     kept = runs.prepare_workflow_run_arguments({}, {"workflow": "workflow-anything"}, seen=set())

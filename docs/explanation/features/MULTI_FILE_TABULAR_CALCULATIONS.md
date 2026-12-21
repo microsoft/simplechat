@@ -331,6 +331,26 @@ depends on what the author holds:
 | A program returned for a finding | Is refused with that finding and what the program lacks to state the rule |
 | No program, after being told what a program can do | Stands: `calculation_rule_undefined` |
 
+A statement that stands, of any kind, is the step's observation (from 1.0.222): the kind,
+the name the server checked, what its check established, and the reason marked as the
+author's own words. The planner's revision reads it there.
+
+**Columns no record holds a value in.** From **1.0.229** (see
+[RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md)), a result with
+records and one or more output columns that hold no value in any record (null or empty text)
+says so wherever it is read:
+
+| Reader | What it is given |
+| --- | --- |
+| The author, reviewing its result | `output_fields_without_a_value_in_any_record` |
+| The answer | `columns_without_a_value` in the calculation's coverage |
+| The step record | `columns_without_a_value` in its observation, or the observation `calculation_columns_without_a_value` when it has no other. Where the author kept the result by stating its rule, `statement_at_review`, with the author's reason marked as its own words |
+| The step summary | "4 of 9 columns hold no value in any record." |
+| A later turn's planner | `rows_with_a_value` for each column of the retained records |
+
+The step still completes: a column can rightly hold nothing, for example the fields of a rule
+the sources do not define.
+
 **Figures kept across turns.** A figure is a number field that holds one value in every
 record of a result. When an earlier question of the conversation was calculated over these
 sources, the author is given that program with the figures it publishes on today's data.
@@ -364,6 +384,52 @@ the approved plan did. A plan that answers from the prepared rows instead is ref
 `calculation_requirement_dropped`, and the planner is told the documents
 (`plan_revision.calculation_required_for`). A calculation that keeps failing ends the turn
 failed at the round limit.
+
+## Resource bounds (from 1.0.208)
+
+A calculation is bounded by what it uses, not by how many tables it reads:
+
+| Bound | Limit | Reported as |
+|---|---|---|
+| One table's retained context values | 96 KB | `table_context_values_bytes` |
+| One prepared table | 96 KB | `table_preparation_bytes` |
+| The whole preparation, after value lists give way | 96 KB | `preparation_bytes` |
+| Rows read across all tables | the administrator's chat Merge row limit | a finding for the program's author |
+| Memory, work and program time | 100 MB, rows x 64 x 3, 180 s | a finding for the program's author |
+| Program datasets | 100 (program schema) | a schema finding |
+
+A preparation over its bound fails with `calculation_bound_passed`, and the step's
+record keeps a typed observation the planner's revision is given: the bound, its
+limit, the measure, the table count, and for up to 20 of the largest tables their
+bytes, rows and parts (context column bytes, column value bytes, key profile bytes).
+With it the planner can ask for fewer context columns, or give the tables to more
+than one calculation in the same plan: `tabular_analyze` has no per-plan step limit
+from 1.0.208 (one calculation is two steps, so the earlier limit of two allowed one
+calculation per plan), and is bounded by the plan's step budget and run time. A
+calculation still reads original tables only; a calculation that reads another
+calculation's kept records is a later change.
+
+The Merge document action, `tabular_merge` and `tabular_inspect` keep the
+administrator's chat Merge document limit.
+
+### Measurements (run 23 data)
+
+Real tables read through the document download route and run through the
+preparation and engine locally (TRIB-10's 17 tables are 52 KB and 169 rows):
+
+| Tables | Before 1.0.208 | Preparation, keys only | Preparation, every column as context | Engine |
+|---|---|---|---|---|
+| 10 | ran | 48% of 96 KB | 93% | 0.02 s |
+| 15 | refused (count) | 53% | 99.9% | 0.02 s |
+| 17 | refused (count) | 59% | 112%, fits at 99% after 70 value lists give way | 0.02 s |
+| 20 | refused (count) | 73% | over the bound | 0.02 s |
+| 27 | refused (count) | fits after 12 lists give way | over the bound | 0.03 s |
+| 41 | refused (count) | fits after 163 lists give way | over the bound | 0.04 s |
+
+With every row of the 17 tables repeated, the engine took 0.14 s at 1,690 rows,
+1.3 s at 16,900 and 6.6 s at 84,500; at 253,500 rows (76 MB) it stopped on its
+memory bound. Table count costs the engine nothing; the first real bound is the
+preparation's size, which depends on what the plan asks to see of each table.
 
 ## Retention, exports and limits
 
@@ -399,6 +465,12 @@ text, not the tables behind it. A refusal lists the earlier results that hold
 each named document (`earlier_results_holding_named_documents`). See
 `docs/explanation/fixes/EARLIER_RESULTS_AS_SOURCES_FIX.md`.
 
+From 1.0.248 the run time follows what each input was made from, as the plan rules do. A
+table read by a step that feeds an agent or action step reaches the answer that reads the
+agent's or action's result. Before, the plan had to declare that table and the run refused
+the answer step. The modes that need complete records or a calculation still read direct
+inputs only. See `docs/explanation/fixes/RUN25_TABLE_REACH_FIX.md`.
+
 The requirement is admitted from the server-resolved source kind, not only from
 the producer capability ID. A `document_search` step that reads selected CSV or
 Excel sources must therefore declare the purpose too. `overview` can prepare
@@ -406,9 +478,12 @@ narrative content from bounded excerpts, but it cannot emit records or structure
 datasets, and it cannot stand in for an explicitly selected complete native
 tabular operation.
 
-The operation uses the administrator's existing chat Merge file/row limits,
-with a maximum of 100 distinct source bindings in this contract. The reader
-also enforces source, workbook, column and cell limits. Graph work and cumulative
+The operation uses the administrator's chat Merge **row** limit. Until
+**1.0.208** it also reused the chat Merge **document** limit (10 by default) as a
+count of the tables one calculation may read; that count protected nothing and is
+gone (see [Resource bounds](#resource-bounds-from-1-0-192)). The contract's own
+structural bound is 100 distinct source bindings. The reader also enforces
+source, workbook, column and cell limits. Graph work and cumulative
 materialized values are bounded. Oversized work fails explicitly; it is not
 silently shortened or automatically queued/replayed. This is a synchronous,
 bounded extension, not unrestricted code execution or an unlimited database

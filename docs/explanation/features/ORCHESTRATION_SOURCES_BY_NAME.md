@@ -135,6 +135,11 @@ connected to a step that names none.
 With "Keep a record of each turn" on, the turn's record shows the observation as an entry of
 kind `observation` with code `selected_sources_unused`.
 
+From 1.0.200, a turn that stated no sources and read the chat's latest stated ones
+(`source_scope.origin: continued`) is not told about the sources its plan leaves unread, and
+its answer does not list them. The plan's coverage still records them, with `scope: continued`.
+See [ORCHESTRATION_EARLIER_TURN_FACTS.md](ORCHESTRATION_EARLIER_TURN_FACTS.md).
+
 ## Testing and Validation
 
 | Test file | Covers |

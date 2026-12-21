@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for group conversation source storage.
-Version: 0.261.505
+Version: 1.0.236
 Implemented in: 0.261.024
 Ported to the React branch in: 0.261.106
 Soft-delete helper seeded in the harness in: 0.261.257
@@ -45,14 +45,17 @@ if str(APP_ROOT) not in sys.path:
 
 # Test-only path setup precedes these real modules; none of them load config or Azure clients.
 import functions_m365_history  # noqa: E402
+from functions_orchestration_backing_deletion import delete_orchestration_backing  # noqa: E402
 from functions_m365_action_cards import strip_pending_action_references  # noqa: E402
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError, material_fingerprint  # noqa: E402
 from functions_workflow_result_masking import (  # noqa: E402
     message_uses_workflow_result,
     withhold_workflow_result_message,
 )
+from test_support.public_error_names import add_public_error_names
 
 COLLABORATION_FILE = APP_ROOT / 'functions_collaboration.py'
+PARTICIPATION_FILE = APP_ROOT / 'functions_collaboration_participation.py'
 ROUTE_FILE = APP_ROOT / 'route_backend_collaboration.py'
 RUNTIME_FILE = APP_ROOT / 'functions_m365_runtime.py'
 SOURCE_ID = 'source-conversation'
@@ -83,23 +86,26 @@ ARTIFACT_HELPERS = load_source_members(
     assignment_names={'ASSISTANT_ARTIFACT_ROLE', 'ASSISTANT_ARTIFACT_CHUNK_ROLE'},
     namespace={'Any': Any, 'Dict': Dict, 'List': List, 'Optional': Optional},
 )
-COLLABORATION_FUNCTIONS = {
-    '_copy_citation_tracking_conversation_fields',
+PARTICIPATION_FUNCTIONS = {
     'is_collaboration_conversation',
     'is_personal_collaboration_conversation',
     'is_group_collaboration_conversation',
     'get_collaboration_visibility_mode',
-    'is_invited_group_collaboration_conversation',
-    'is_explicit_membership_collaboration',
     'get_collaboration_conversation',
     'get_collaboration_user_state',
     'get_collaboration_user_state_or_none',
     'get_personal_collaboration_participant',
+    'ensure_collaboration_user_state_for_participant',
+    '_bootstrap_collaboration_user_state_from_participant',
+    'assert_user_can_view_collaboration_conversation',
+}
+COLLABORATION_FUNCTIONS = {
+    '_copy_citation_tracking_conversation_fields',
+    'is_invited_group_collaboration_conversation',
+    'is_explicit_membership_collaboration',
     'get_personal_collaboration_role',
     '_build_group_member_lookup',
     '_normalize_group_conversation_participants',
-    'ensure_collaboration_user_state_for_participant',
-    '_bootstrap_collaboration_user_state_from_participant',
     'serialize_collaboration_conversation',
     'get_personal_collaboration_conversation_by_source_conversation',
     '_is_eligible_legacy_personal_conversation',
@@ -112,7 +118,6 @@ COLLABORATION_FUNCTIONS = {
     '_persist_created_collaboration_conversation',
     'create_personal_collaboration_conversation_record',
     'create_group_collaboration_conversation_record',
-    'assert_user_can_view_collaboration_conversation',
     'invite_personal_collaboration_participants',
     'sync_collaboration_conversation_metadata_from_source',
     'ensure_collaboration_source_conversation',
@@ -272,6 +277,7 @@ def load_history_runtime_callbacks(namespace):
         )
     loaded_namespace = dict(namespace)
     loaded_namespace.setdefault('__builtins__', __builtins__)
+    add_public_error_names(loaded_namespace)
     exec(compile(ast.Module(body=callbacks, type_ignores=[]), str(RUNTIME_FILE), 'exec'), loaded_namespace)
     return loaded_namespace
 
@@ -387,6 +393,9 @@ class ConversionHarness:
             f'cosmos_{name}_container': container
             for name, container in self.containers.items()
         })
+        namespace = load_source_members(
+            str(PARTICIPATION_FILE), PARTICIPATION_FUNCTIONS, namespace=namespace,
+        )
         self.namespace = load_source_members(
             str(COLLABORATION_FILE),
             COLLABORATION_FUNCTIONS,
@@ -490,6 +499,7 @@ class ConversionHarness:
             and node.name in handler_names
         ]
         assert len(handlers) == len(handler_names)
+        add_public_error_names(namespace)
         exec(compile(ast.Module(body=handlers, type_ignores=[]), str(ROUTE_FILE), 'exec'), namespace)
         self.route_namespace = namespace
         app = Flask(__name__)
@@ -854,10 +864,12 @@ class GroupCollaborationSourceStorageTests(unittest.TestCase):
                     if mode == 'manual':
                         harness.namespace['delete_personal_collaboration_conversation'](
                             conversation['id'], OWNER['user_id'],
+                            delete_orchestration_backing=delete_orchestration_backing,
                         )
                     else:
                         result = harness.namespace['delete_collaboration_conversation_for_retention'](
                             conversation, workspace_type='group', archiving_enabled=mode == 'archive',
+                            delete_orchestration_backing=delete_orchestration_backing,
                         )
                         self.assertEqual(result['id'], conversation['id'])
                     self.assertNotIn(SOURCE_ID, harness.source.items)

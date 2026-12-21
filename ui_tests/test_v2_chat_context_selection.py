@@ -40,9 +40,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import harness_build as hb  # noqa: E402
-from playwright_connection import connect_options  # noqa: E402,F401
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from playwright_connection import connect_options  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from ui_tests.fixtures.public_documents import chat_list  # noqa: E402
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui
@@ -216,21 +219,10 @@ class ContextApi:
         if request.method == "GET" and path == "/api/v2/orchestration/runs":
             route.fulfill(json={"runs": []})
             return
-        if request.method == "GET" and path == "/api/v2/orchestration/questions":
-            route.fulfill(json={"questions": [], "csrf_token": "synthetic-csrf"})
-            return
-        if request.method == "GET" and path == "/api/v2/user-input/pending":
-            route.fulfill(json={"requests": [], "csrf_token": "synthetic-csrf"})
-            return
         if request.method == "GET" and path.startswith("/api/chat/stream/status/"):
             route.fulfill(json={"active": False, "pending": False, "reattachable": False})
             return
-        if is_pending_actions_list(request.method, path):
-            # The open conversation's saved outgoing actions: none here.
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"success": True, "requests": []})
+        if answer_background_poll(route):
             return
         if request.method == "GET" and path == "/api/action-recovery/context":
             route.fulfill(json={"csrf_token": "synthetic-csrf"})

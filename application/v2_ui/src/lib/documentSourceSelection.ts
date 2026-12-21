@@ -31,6 +31,35 @@ export function isDocumentSourceSelection(value: unknown): value is DocumentSour
         });
 }
 
+/**
+ * The selection a reopened chat shows: the latest question that stated or cleared its sources.
+ *
+ * An orchestrated question saves its source scope (`workspace_search.source_scope`). One that
+ * stated nothing read the chat's earlier selection, so it is passed over, as the server passes
+ * it over; a cleared one shows none. A question without a scope record shows what it saved.
+ */
+export function restorableSourceSelection(
+    messages: readonly ChatMessage[],
+    conversationId: string,
+): DocumentSourceSelection | undefined {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+        const message = messages[index];
+        if (message.role !== 'user' || message.conversation_id !== conversationId) continue;
+        const metadata = message.metadata;
+        const search = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+            ? metadata.workspace_search : undefined;
+        const fields = search && typeof search === 'object' && !Array.isArray(search)
+            ? search as Record<string, unknown> : {};
+        const scope = fields.source_scope && typeof fields.source_scope === 'object'
+            ? fields.source_scope as Record<string, unknown> : undefined;
+        if (scope?.version === 1 && scope.state === 'none') continue;
+        if (scope?.version === 1 && scope.state === 'cleared') return undefined;
+        return isDocumentSourceSelection(fields.document_source_selection)
+            ? fields.document_source_selection : undefined;
+    }
+    return undefined;
+}
+
 export function documentSourceSelection(searchAll: boolean, items: readonly ContextItem[]): DocumentSourceSelection | undefined {
     if (searchAll) return { version: 1, mode: 'all', sources: [] };
     if (!items.length) return undefined;

@@ -33,6 +33,7 @@ from test_workflow_task_result_handoff import build_inventory_run
 
 
 storage = import_app_module("functions_workflow_result_store")
+cleanup = import_app_module("functions_chat_analysis_cleanup")
 checkpoints_module = import_app_module("functions_document_analysis_checkpoints")
 
 
@@ -246,7 +247,7 @@ def test_stream_exposes_a_stable_server_attempt_before_work_not_in_public_status
             get_stream_session_meta=lambda key: deepcopy(cache.get(key)),
         ),
     }
-    load_functions("route_backend_chats.py", {"ActiveConversationStreamSession", "_build_stream_status_payload"}, namespace)
+    load_functions("functions_chat_stream_registry.py", {"ActiveConversationStreamSession", "_build_stream_status_payload"}, namespace)
     stream = namespace["ActiveConversationStreamSession"](
         "owner", "conversation-1", analysis_message_id="server-created-assistant",
     )
@@ -339,7 +340,7 @@ def test_deleting_pending_user_turn_fences_its_preallocated_assistant(fenced, pr
         removed.append((user_id, conversation_id, message_id))
         fenced.store.delete_chat_results(user_id, conversation_id, message_id)
 
-    saved.cleanup_chat_analysis_messages(
+    cleanup.cleanup_chat_analysis_messages(
         [user_message], conversation_id="conversation-1", owner_user_id="owner",
         delete_result=delete_result, delete_thoughts=lambda *args: None,
         fence_result=lambda user, conversation, message: fenced.store.fence_analysis_attempt(
@@ -514,7 +515,7 @@ def test_deleted_followup_turn_cannot_publish_a_late_explanation(fenced, chat, m
             row for row in fenced.messages.items.values()
             if row.get("role") == "user" and (row.get("metadata") or {}).get("analysis_attempt_message_id")
         )
-        saved.cleanup_chat_analysis_messages(
+        cleanup.cleanup_chat_analysis_messages(
             [user], conversation_id="conversation-1", owner_user_id="owner",
             fence_result=lambda actor, conv, message: fenced.store.fence_analysis_attempt(
                 storage._chat_identity(actor, conv, message),

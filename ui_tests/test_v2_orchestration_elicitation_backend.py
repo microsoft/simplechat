@@ -25,7 +25,7 @@ from test_orchestration_elicitation_routes import (  # noqa: F401
 from test_v2_orchestration_plan_editor import (  # noqa: F401
     HARNESS, ORIGIN, connect_options, editor_assets, editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload
+from v2_pending_action_stubs import answer_background_poll
 
 
 pytestmark = pytest.mark.ui
@@ -63,11 +63,7 @@ def clarification_ui(empty_history_runtime, editor_browser, editor_assets):
         if url.path == "/favicon.ico":
             route.fulfill(status=204)
             return
-        if is_pending_actions_list(request.method, url.path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and url.path in {"/api/action-credentials/pending", "/api/v2/user-input/pending"}:
-            route.fulfill(json={"requests": []})
+        if answer_background_poll(route):
             return
         if not url.path.startswith("/api/v2/orchestration/"):
             errors.append(f"Unexpected browser request: {request.method} {url.path}")

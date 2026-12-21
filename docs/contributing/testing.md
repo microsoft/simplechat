@@ -76,6 +76,24 @@ the Kth, which is how CI splits the suite:
 python scripts/run_tests.py functional --shard 1/8
 ```
 
+## Cosmos response contracts
+
+The Cosmos Response Contracts workflow (`cosmos-response-contract-check.yml`)
+runs on pull requests that change Python, requirements or the Cosmos boundary
+inventory. A `review` job checks that every Cosmos storage call and test double
+has a current reviewed entry in `functional_tests/cosmos_response_boundaries.json`;
+four `contracts (shard K of 4)` jobs run the contract tests that inventory names,
+one pytest process per file with the network blocked before collection. The
+`cosmos-contracts` check passes only when all five jobs succeed. To run one shard
+locally:
+
+```powershell
+python scripts/check_cosmos_response_boundaries.py --run-contracts --shard 1/4
+```
+
+Leave out `--shard` to run every contract file. See
+[the Cosmos boundary rules](../../.github/instructions/cosmos-response-boundaries.instructions.md).
+
 ## Test plan
 
 Changes flow Development → Staging → main (`enforce-branch-flow.yml`). Each step
@@ -131,13 +149,19 @@ a test file when:
   test that stubs `config`, or the tests that only check a version floor with
   `assert_app_version_at_least`;
 * it names a changed template, script, stylesheet or V2 UI file by file name;
+* it lists a folder (`os.walk`, `os.listdir`, `glob.glob`, `Path.rglob` and the
+  like) in its own code, in the helper code it imports, or in a script of
+  `scripts/` that it imports or names in a string. Such a test reads whatever
+  files it finds, so it names no module and any change can break it. The selector
+  sees this from the code: a new test of this kind runs on every pull request
+  without being added to a list;
 * or it is `test_functional_suite_ci_runner.py`, which checks the CI itself.
 
 A change to the test infrastructure runs every file. That covers
 `functional_tests/conftest.py`, the known-failures plugin, `run_tests.py`,
 `select_tests.py`, the requirements files and the workflow. Typical pull requests
-select 400–450 of the 2,040 files, in five jobs of about 10 minutes, compared
-with about 27 minutes for every file. A
+select 735 to 850 of the 2,220 files, in eight jobs. A version bump alone selects
+735, of which 140 are the tests that list a folder. A
 change to something much of the application uses, such as `get_settings` or
 anything `log_event` reads, selects 1,200 or more.
 
@@ -167,7 +191,9 @@ The **Functional test suite** workflow
 * `javascript` runs all JavaScript functional tests with `run_tests.py js`;
 * `known-failures-shrink-only` runs `scripts/check_known_failures_shrink.py`,
   which fails the pull request when `functional_tests/known_failures.txt` gains
-  an entry;
+  an entry, and `scripts/check_import_layers_shrink.py`, which fails it when
+  `functional_tests/import_layers.json` gains an allowed import link, a
+  star-imported module without `__all__`, or a loader;
 * `functional tests` passes only when all the others passed. It is the one
   check to require in branch protection, since the number of Python jobs varies.
 
@@ -257,6 +283,36 @@ UI tests come in two kinds:
   state in `SIMPLECHAT_UI_STORAGE_STATE` (and `SIMPLECHAT_UI_ADMIN_STORAGE_STATE`
   for admin pages).
 
+### Fixtures that answer the page's requests themselves
+
+Many offline V2 tests serve the built page and answer every request it makes from
+a route handler in the test (a closed API): a request the handler does not know
+is refused and fails the test with the route's name.
+
+While a conversation is open the V2 chat also makes a few requests in the
+background (saved Microsoft 365 actions, action credentials waiting for
+re-entry, guided questions, orchestration questions). They are listed once, in
+`ui_tests/fixtures/v2_pending_action_stubs.py`, and a handler answers them with
+one call before it records or routes anything of its own:
+
+```python
+from v2_pending_action_stubs import answer_background_poll
+
+def handle(route):
+    if answer_background_poll(route):
+        return
+    ...
+```
+
+* When the chat gains another background request, add its path to
+  `BACKGROUND_POLL_PAYLOADS` in that file. Do not answer it in each test file.
+* A test about one of these requests answers that path itself before the call.
+* A fixture that forwards part of the API to the real Flask routes forwards
+  first and calls `answer_background_poll` for the rest.
+* Do not add a handler that answers every unknown route. Report the refused
+  requests with `unanswered_requests_message(requests)`, which names each route
+  and says where it belongs.
+
 ## Known failures
 
 Some functional tests fell behind the application and have not been fixed yet.
@@ -301,6 +357,33 @@ passes. It keeps the entries of a file that cannot be collected or that does not
 finish. `--all-listed` checks every Python file on the list, which takes a long
 time; name the files a change touches instead.
 
+## Import layering
+
+`test_import_layering.py` runs on every pull request. It reads the imports of
+every module in `application/single_app` from the source, including imports
+inside functions and `importlib.import_module("name")` calls, and checks them
+against `functional_tests/import_layers.json`: five bands (base, platform,
+services, routes, app), the band of every module, and the imports that break the
+rule today. It fails when:
+
+* a new module has no band. Run
+  `python functional_tests/test_import_layering.py --update`, which gives it the
+  lowest band its imports allow, and review the result;
+* an import points to a higher band, or the imports form a cycle. The message
+  names the file and line of each import. Fix it in the code, never on the list:
+  move what the lower module needs down to a module in its band, pass it in as
+  an argument, or (for settings, secrets and sign-in calling up) register it once
+  at startup;
+* an allow-listed import is gone or no longer needed. Take it off the list in
+  the same change (`--update` does this);
+* a module calls `import_module` with a computed name and is not a declared
+  loader, or a star-imported module has no `__all__`.
+
+The allow-list, the star targets without `__all__` and the loaders may only
+shrink: `scripts/check_import_layers_shrink.py` fails the pull request when one
+gains an entry. Details are in
+[IMPORT_LAYERING_GUARD.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/IMPORT_LAYERING_GUARD.md).
+
 ## Writing and updating tests
 
 New tests follow the template in `CLAUDE.md`. In short:
@@ -318,6 +401,23 @@ New tests follow the template in `CLAUDE.md`. In short:
   on every bump a fork makes, although the feature it guards is still there.
   Use `assert_app_version_at_least("0.241.042")` or
   `app_version_is_at_least(...)` from `test_support/versioning.py`.
+* Do not save a source line number in a fixture: it moves whenever the file is
+  edited. Record log entries for a golden with `golden_log_record` from
+  `test_support/golden_records.py`, which stores where an error was raised as a
+  file and function. `test_golden_fixtures_hold_no_source_line.py` fails and
+  names any JSON fixture that holds a line of an application source file.
+* Every name a test reads must be bound where Python looks for it. The Python
+  syntax workflow runs `scripts/check_names_before_assignment.py` over
+  `application/single_app`, `scripts`, `deployers`, `functional_tests` and
+  `ui_tests`. It fails on a module global that nothing binds, such as a missing
+  import, and on a local read before its function binds it. A star import such as
+  `from config import *` is resolved from the repository's source, so the names it
+  supplies count. Run it before you push; it takes under a minute:
+
+  ```powershell
+  python scripts/check_names_before_assignment.py
+  ```
+
 * Import application code through `test_support.app_stubs` or
   `test_support.offline_bootstrap`, not the real `config.py`. If a test truly
   needs live services, call `require_live_cosmos(__file__)` before the first

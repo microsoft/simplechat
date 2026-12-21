@@ -2,7 +2,7 @@
 # test_orchestration_delivered_check.py
 """
 Functional test for the answer check judging what the turn delivers.
-Version: 1.0.147
+Version: 1.0.262
 Implemented in: 1.0.147
 
 This test ensures, with the plans, checks and files two turns of test run 21 saved
@@ -348,7 +348,11 @@ def _faa_verdict(claim, payload):
     )
     if maker["state"] == "not_run_yet":
         # What the run's check answered (1.0.139): the record said the step had not run.
-        return {"verdict": "contradicts", "piece": claims.RUN_RECORD_PIECE, "wording": '"state":"not_run_yet"'}
+        # The record's step and field the contradiction rests on (from 1.0.262).
+        return {
+            "verdict": "contradicts", "piece": claims.RUN_RECORD_PIECE, "wording": '"state":"not_run_yet"',
+            "record_step": maker["step_id"], "record_field": claims.RECORD_STATE,
+        }
     return {
         "verdict": "supports", "piece": claims.RUN_RECORD_PIECE, "wording": "",
         "awaits": maker["step_id"] if maker["state"] == claims.STATE_BEFORE_DELIVERY else "",
@@ -397,10 +401,14 @@ def test_faa10_before_the_record_said_the_files_step_had_not_run(initialized_app
     held = requirements["claims_hold"]
     saved = next(item for item in FAA["saved_check"]["requirements"] if item["id"] == "claims_hold")
     assert held["status"] == saved["status"] == "conflicting"
-    assert held["differences"] == saved["differences"]
+    # The run quoted the record's own field; from 1.0.262 the server writes what the record shows.
+    assert '"state":"not_run_yet"' in saved["differences"][0]
+    title = next(entry["title"] for entry in record["steps"] if entry["step_id"] == "render_word_brief")
+    difference = f'The answer says "{FAA_MADE}"; this run\'s record shows the step "{title}" did not run.'
+    assert held["differences"] == [difference]
     note = completeness.unmet_requirements_note([_report(requirements, delivered_with_gaps=True)])
     # The reply said so to the person, as a difference.
-    assert note == f"{completeness.DIFFERENCES_NOTE_HEADING}\n- {_noted(saved['differences'][0])}"
+    assert note == f"{completeness.DIFFERENCES_NOTE_HEADING}\n- {_noted(difference)}"
     print("Test passed!")
 
 
@@ -541,7 +549,7 @@ def test_what_waits_is_typed_and_a_verdict_must_name_a_step_the_record_lists():
         {"what": "The Word file", "request_parts": ["r1"], "deliverables": [], "delivered": ["d1", "d2"]},
     ]}), [{"id": "r1", "text": "Make both files."}], [], numbered)
     assert "awaits" not in items[0] and items[1]["awaits"] == ["export"]
-    assert claims.CLAIM_CHECK_VERSION == 9
+    assert claims.CLAIM_CHECK_VERSION == 11
     print("Test passed!")
 
 
@@ -681,8 +689,10 @@ def _turn(harness, answer):
     """A turn of the shape both run 21 turns had: read, write the answer, then render it."""
     from azure.core import MatchConditions
 
+    # The test answers the check's calls itself, by the response format each asks for.
+    harness.claim_stand_in = False
     harness.settings.update({
-        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: True,
+        "enable_chat_orchestration_completeness_check": True,
         "enable_chat_orchestration_reactive_loop": True,
     })
     harness.turn["content"] = "Summarize the setup sequence. Export the report."

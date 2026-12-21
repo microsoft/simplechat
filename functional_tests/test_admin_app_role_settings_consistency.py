@@ -52,6 +52,8 @@ REQUIRED_ADMIN_ROLE_SNIPPETS = [
     "Required app role value: <code>DeepResearchUser</code>.",
     "Require OrchestrationUser App Role",
     "Required app role value: <code>OrchestrationUser</code>.",
+    "Require M365User App Role",
+    "Required app role value: <code>M365User</code>.",
 ]
 
 DISALLOWED_ADMIN_COPY_SNIPPETS = [
@@ -84,6 +86,7 @@ REQUIRED_APP_ROLE_VALUES = {
     "UrlAccessUser",
     "DeepResearchUser",
     "OrchestrationUser",
+    "M365User",
     "PersonalFileSyncUser",
 }
 

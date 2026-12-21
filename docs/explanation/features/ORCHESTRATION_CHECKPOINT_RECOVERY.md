@@ -1,6 +1,6 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 1.0.168**
+**Version: 1.0.269**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
@@ -178,6 +178,26 @@ could repeat the change. The same uncertainty exists if external work completed
 but saving its checkpoint failed. The confirmation explains this before
 execution. Unknown replay safety is treated conservatively rather than inferred
 from an integration's name or the wording of the task.
+
+### A stop for Microsoft 365
+
+A **Use an action** step that stopped for Microsoft 365 sign-in, approval or policy is retried
+without a confirmation only when the step **gathers**. A gather step's Microsoft 365 action has no
+send, invite or mark-as-read function, so nothing was changed. From **1.0.269**:
+
+| The stopped step's saved intent | Its retry |
+| --- | --- |
+| `gather` | Starts without a confirmation |
+| `operate` | Asks first: an email may have gone out before the stop |
+| Neither | Asks first |
+
+The intent is read from the step as it was saved when it ran, not from the plan's text or a model.
+**Ask an agent** steps always ask. After a confirmed retry, an email or invite that was already made
+is answered from its receipt when the retry makes the identical call, so it isn't sent twice. See
+[What a continued or retried step may call](CHAT_ORCHESTRATION_ACTIONS.md#what-a-continued-or-retried-step-may-call).
+
+Before 1.0.269 every such action step was retried without asking, on the ground that a plan could
+only read Microsoft 365 data. That stopped being true when plans gained operation steps.
 
 Previously completed plan steps are not silently reexecuted. If one of their
 checkpoints is no longer valid, recovery stops with an explanation instead of

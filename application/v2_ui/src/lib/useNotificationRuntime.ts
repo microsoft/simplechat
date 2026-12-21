@@ -81,6 +81,12 @@ export function useNotificationRuntime(ready: boolean): void {
                 const message = state.messages.find((item) => item.id === messageId);
                 return message ? messageToPlainText(message) : null;
             },
+            watchMessages: (listener) => useChatStore.subscribe((state, previous) => {
+                if (state.messages !== previous.messages
+                    || state.activeConversationId !== previous.activeConversationId) {
+                    listener();
+                }
+            }),
         }));
         return () => {
             stopListening();

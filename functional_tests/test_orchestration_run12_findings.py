@@ -28,6 +28,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -433,10 +434,9 @@ def test_a_result_made_from_an_earlier_result_has_its_documents_in_any_order(mon
     # caller works the documents out before it narrows the runs.
     assert services.result_documents_by_digest([third]) == {digest(third_reference): []}
     route = _read("application", "single_app", "route_backend_orchestration.py")
-    listed = route.index("retained_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)")
-    narrowed = route.index("retained_runs = retained_runs[-10:]")
-    assert listed < route.index("documents_by_result = result_documents_by_digest(retained_runs)") < narrowed
-    assert "retained_runs, services.results, documents_by_result=documents_by_result," in route
+    # Every run read is given, not the runs selected from them (``_offered_results``, from 1.0.250).
+    assert "all_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)" in route
+    assert "documents_by_result=result_documents_by_digest(all_runs), offered=lineage['offered']," in route
 
 
 def _attempt(run_id, attempt_index, failure, retry_of=None):
@@ -569,7 +569,7 @@ def test_a_run_detail_reads_each_file_once_inside_one_bounded_read(monkeypatch):
 
 
 def test_an_agent_that_writes_nothing_is_not_saved_as_an_empty_answer():
-    chats = _read("application", "single_app", "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text(encoding="utf-8")
     contracts = _read("application", "single_app", "agent_interaction_contracts.py")
     assert "AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply." in contracts
     assert "from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE" in chats
@@ -620,7 +620,7 @@ def test_a_finding_with_nothing_to_act_on_is_counted_and_logged(monkeypatch):
 
 
 def test_a_directly_made_web_search_that_fails_is_made_again():
-    chats = _read("application", "single_app", "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text(encoding="utf-8")
     # From 1.0.162 the wait is the one provider-condition policy's, not a fixed 3 and 10
     # seconds (run 21: four searches spent those 13 seconds inside a three-minute limit).
     assert "WEB_SEARCH_RETRY_WAIT_SECONDS" not in chats

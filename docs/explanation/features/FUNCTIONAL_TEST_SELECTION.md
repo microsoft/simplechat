@@ -14,6 +14,9 @@ Updated in **1.0.184**: the Node probes in `test_support` that a test runs are r
 as part of the test, so the server modules a probe reads as text select it. See
 [FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md](../fixes/FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md).
 
+Updated in **1.0.234**: a test that lists a folder is selected for every change. See
+[FUNCTIONAL_TEST_SELECTION_WHOLE_TREE_TESTS_FIX.md](../fixes/FUNCTIONAL_TEST_SELECTION_WHOLE_TREE_TESTS_FIX.md).
+
 ## Overview and Purpose
 
 Since 0.261.494, every pull request ran all 2,000 Python functional test files,
@@ -100,12 +103,28 @@ Development:
        because helper code is shared by many tests.
 5. **Other changed files under `application/`** (templates, scripts, stylesheets,
    V2 UI sources): tests that name the file are selected.
-6. `test_functional_suite_ci_runner.py` always runs.
+6. **Tests that list a folder** are selected for every change (1.0.234). A test
+   that walks `application/single_app`, `templates/`, the V2 UI sources or `docs/`
+   and checks every file names none of them. The selector reads the listing from
+   the code, so a new test of this kind needs no entry in a list. It looks for
+   `os.walk`, `os.fwalk`, `os.listdir`, `os.scandir`, `glob.glob`, `glob.iglob`,
+   `pkgutil.iter_modules`, `pkgutil.walk_packages` (under the name the file imports
+   them with) and the path methods `glob`, `rglob`, `iterdir` and `walk`, in:
+   * the test's own code;
+   * the helper code it can run, followed by definition as in step 4;
+   * a script in `scripts/` that either one imports or names in a string
+     (`"check_turn_ends.py"`, `"scripts/check_turn_ends.py"`, or the stem alone),
+     and a script that one uses in turn. A mention in a docstring or comment does
+     not count.
+
+   Which folder is listed is not looked at.
+7. `test_functional_suite_ci_runner.py` always runs.
 
 Requiring a changed name is what keeps a version bump from selecting every test
 that mentions `config`. A bump selects the tests that read `VERSION`, the tests
 of the functions that write it into what they produce, and the tests of
-`app.py`, which uses it at import: about 400 files.
+`app.py`, which uses it at import: 650 files at 1.0.231, and 735 with the tests
+that list a folder.
 
 ### Limits
 
@@ -113,6 +132,14 @@ of the functions that write it into what they produce, and the tests of
   the text does not show the path: a module name built at run time, a function
   handed over under another name, a fixture from `conftest.py`. The full run on
   the pull request into Staging catches it.
+* A folder listed by a child process (`git ls-files`, inline code given to
+  `python -c`) or by application code that a test calls (the plugin loader, the MCP
+  preset loader) does not count as the test listing a folder. A test of such
+  application code is selected when the code it names changes.
+  `test_dependency_pin_audit.py` is the known case of the first kind: it runs
+  `scripts/check_dependency_pins.py`, which asks git for the tracked files.
+* A test that lists only a temporary folder of its own runs on every pull request
+  too: 13 of the 140 files list nothing in the repository.
 * The version helper is not followed on a version bump.
   `test_support/versioning.py` finds `VERSION` in `config.py` with a regular
   expression, which is not a name the helper resolves. So a bump does not select
@@ -128,7 +155,7 @@ of the functions that write it into what they produce, and the tests of
 * Name matching in a test's own text is textual: a test that uses an unrelated
   name equal to a changed one is selected anyway. That costs time, not
   correctness.
-* Selection takes 20 to 25 seconds; every Python job repeats it, so all jobs run
+* Selection takes 20 to 35 seconds; every Python job repeats it, so all jobs run
   the same list.
 
 ## Usage

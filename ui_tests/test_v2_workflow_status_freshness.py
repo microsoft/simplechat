@@ -1,8 +1,9 @@
 # test_v2_workflow_status_freshness.py
 """
 UI regressions for authoritative workflow status reconciliation.
-Version: 0.261.363
+Version: 1.0.296
 Implemented in: 0.261.362
+A failed task's recovery gate reads as needing the person's decision from: 1.0.194
 
 Runs the real built SPA with the existing closed API fixture and local/Azure
 Playwright connection. No live workflow, credential, or external harness is used.
@@ -117,16 +118,17 @@ def test_workbench_tracks_active_and_terminal_states_without_remounting(
     if view != "overview":
         detail.get_by_role("tab", name="Runs", exact=True).click()
         expect(detail.get_by_role("list", name="Workflow run history")).to_be_visible()
-        focus = detail.get_by_role("button", name="Show run task results", exact=True)
+        # The latest run is drawn; its row's button picks it, and its technical details open below it.
+        focus = detail.get_by_role("list", name="Workflow run history").locator('button[aria-pressed="true"]')
         if view == "expanded":
-            focus.click()
-            focus = detail.get_by_role("button", name="Hide run task results", exact=True)
+            detail.get_by_role("button", name="Technical details for this run", exact=True).click()
+            focus = detail.get_by_role("button", name="Hide technical details for this run", exact=True)
             expect(detail.get_by_text("Version 1", exact=True)).to_be_visible()
     focus.focus()
     detail.evaluate("element => element.dataset.freshnessProbe = 'same-node'")
 
     for version, (status, label) in enumerate([
-        ("running", "Running"), ("waiting_recovery", "Waiting for recovery"),
+        ("running", "Running"), ("waiting_recovery", "Needs your decision"),
         ("paused", "Paused"),
     ], start=2):
         advance(ui, status, scope=scope, version=version)
@@ -150,7 +152,7 @@ def test_workbench_tracks_active_and_terminal_states_without_remounting(
     expect(focus).to_be_focused()
     if view == "expanded":
         expect(detail.get_by_text("Version 5", exact=True)).to_be_visible()
-        expect(detail.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
+        expect(detail.get_by_role("button", name="Hide technical details for this run", exact=True)).to_be_visible()
     if outcome == "completed":
         expect(page.get_by_text("1 needs attention", exact=True)).to_have_count(0)
     else:
@@ -191,7 +193,7 @@ def test_failed_read_keeps_view_but_disables_actions_until_successful_retry(work
     advance(ui, "waiting_recovery")
     detail = open_workbench(ui)
     detail.get_by_role("tab", name="Runs", exact=True).click()
-    detail.get_by_role("button", name="Show run task results", exact=True).click()
+    detail.get_by_role("button", name="Technical details for this run", exact=True).click()
     retry = detail.get_by_role("button", name="Retry task", exact=True)
     retry.click()
     expect(page.get_by_role("dialog", name="Retry task?", exact=True)).to_be_visible()
@@ -204,7 +206,7 @@ def test_failed_read_keeps_view_but_disables_actions_until_successful_retry(work
     expect(page.get_by_role("alert").filter(has_text="Could not refresh")).to_be_visible()
     expect(page.get_by_role("dialog", name="Retry task?", exact=True)).to_have_count(0)
     expect(retry).to_have_count(0)
-    expect(detail.get_by_role("button", name="Hide run task results", exact=True)).to_be_visible()
+    expect(detail.get_by_role("button", name="Hide technical details for this run", exact=True)).to_be_visible()
     expect(page.get_by_text("Unreviewed provider error", exact=False)).to_have_count(0)
     if failed_read == "workflows":
         expect(detail.get_by_role("button", name=f"Cancel {NAME}", exact=True)).to_be_disabled()

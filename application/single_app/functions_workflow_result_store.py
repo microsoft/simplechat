@@ -76,7 +76,8 @@ from functions_orchestration_result_contracts import (
     result_receipt_binding,
 )
 from functions_execution_check_scope import current_execution_checks
-from functions_workflow_runtime_store import WorkflowRuntimeConflict
+from functions_workflow_execution_context import current_workflow_execution
+from functions_workflow_runtime_contract import WorkflowRuntimeConflict
 from functions_workflow_identity import workflow_execution_id, workflow_node_identity
 
 STORAGE_SCHEMA_VERSION = 1
@@ -370,10 +371,7 @@ def _quota_bytes(settings):
 
 
 def _active_workflow_execution():
-    # The runtime imports this storage leaf; resolve the request-local owner only
-    # at an I/O boundary to avoid a module cycle and preserve ordinary chat use.
-    from functions_workflow_execution import current_workflow_execution
-
+    # The request-local owner, or None outside a durable workflow run (ordinary chat use).
     return current_workflow_execution()
 
 

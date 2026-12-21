@@ -1,7 +1,7 @@
 # test_workflow_task_sequence.py
 """
 Functional test for ordered workflow task sequences.
-Version: 0.261.497
+Version: 1.0.207
 Implemented in: 0.250.064
 Enhanced in: 0.250.065
 Enhanced in: 0.250.129
@@ -13,6 +13,7 @@ prior-task results, retry safely, and honor halt or continue error strategies.
 """
 
 import ast
+import importlib
 import os
 import sys
 import uuid
@@ -81,6 +82,22 @@ def load_store_helpers() -> dict:
     )
 
 
+def load_runner_constants(names, namespace):
+    """Evaluate the runner's module-level assignments of ``names`` into ``namespace``."""
+    tree = ast.parse(Path(RUNNER_FILE).read_text(encoding="utf-8"))
+    found = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id in names for target in node.targets
+        ):
+            exec(compile(ast.Module(body=[node], type_ignores=[]), str(RUNNER_FILE), "exec"), namespace)
+            found.update(target.id for target in node.targets if isinstance(target, ast.Name))
+    missing = set(names) - found
+    if missing:
+        raise AssertionError(f"The runner no longer assigns {sorted(missing)}.")
+    return namespace
+
+
 def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_normalizer=None):
     saved_items = []
     timestamps = iter(f"2026-07-27T00:00:{index:02d}+00:00" for index in range(60))
@@ -113,9 +130,20 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
         ),
         "WORKFLOW_FILE_SYNC_CONTEXT_MAX_CHARS": 8000,
         "DOCUMENT_ACTION_TYPE_ANALYZE": "analyze",
+        "DOCUMENT_ACTION_TYPE_COMPARISON": "comparison",
+        "DOCUMENT_ACTION_TYPE_MERGE": "merge",
         "_get_workflow_file_sync_config": lambda workflow: (workflow or {}).get("file_sync") or {},
         "uuid": uuid,
+        # The runner imports the run item id from its own module (1.0.308).
+        "_workflow_task_run_item_id": importlib.import_module(
+            "functions_workflow_task_run_items"
+        )._workflow_task_run_item_id,
     }
+    # The runner's own module-level literals that the task sequence reads (from 1.0.207, replay
+    # safety derived from the task), read from the runner's source.
+    load_runner_constants({
+        "WORKFLOW_EFFECT_FREE_DOCUMENT_ACTIONS", "WORKFLOW_EFFECT_FREE_ANY_RUNNER_ACTIONS",
+    }, namespace)
     helpers = load_functions(
         RUNNER_FILE,
         {
@@ -128,11 +156,11 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
             "_get_workflow_task_requested_runner_mode",
             "_build_workflow_task_runner_audit",
             "_resolve_workflow_task_runner",
-            "_workflow_task_run_item_id",
             "_save_workflow_task_run_item",
             "_merge_workflow_task_execution_results",
             "_execute_workflow_task_sequence",
             "_check_workflow_completeness",
+            "_workflow_task_effect_free",
         },
         namespace,
     )

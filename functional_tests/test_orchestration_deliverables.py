@@ -42,6 +42,7 @@ import pytest
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, decoded_frames, input_binding, render_step
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 IMAGE_SETTINGS = {
@@ -212,6 +213,7 @@ def _normalize(harness, raw, *, availability=None, image_selected=False, availab
         "conversation-1", "owner", settings=harness.settings, contract_version=2,
         available_capability_ids=available, deliverable_availability=availability,
         image_selected=image_selected, composition_profiles=harness.service_bindings.composition_profiles(),
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -303,7 +305,7 @@ def test_a_plan_without_deliverables_gets_the_implicit_answer(harness):
     }]
     assert "delivers" not in plan["steps"][0]
     # Revalidating a saved plan derives the same implicit deliverable again.
-    again = harness.schema.validate_plan(plan, settings=harness.settings, available_capability_ids=AVAILABLE)
+    again = harness.schema.validate_plan(plan, settings=harness.settings, available_capability_ids=AVAILABLE, workflow_step_preparers=workflow_step_preparers())
     assert again["deliverables"] == plan["deliverables"]
 
 
@@ -311,7 +313,7 @@ def test_a_file_needs_a_render_step_in_its_own_format(harness):
     schema = harness.schema
     rows = compose_step("rows", outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     render = render_step("capitals", "csv", source="rows", output="rows")
     render["arguments"]["options"] = {"columns": ["State"]}
     wanted = [_deliverable("sheet", "file", "A spreadsheet", format="xlsx")]
@@ -339,7 +341,7 @@ def test_a_file_needs_a_render_step_in_its_own_format(harness):
 def test_unambiguous_steps_are_linked_to_their_deliverables(harness):
     rows = compose_step("rows", outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     render = render_step("capitals", "csv", source="rows", output="rows")
     render["arguments"]["options"] = {"columns": ["State"]}
     answer = compose_step("prepare")
@@ -503,7 +505,7 @@ def _csv_plan(*, render_format="csv"):
                 "inputs": {}, "outputs": [{"name": "rows", "kind": "records-v1", "columns": [
                     {"name": "State", "value_type": "string", "nullable": False},
                     {"name": "Capital", "value_type": "string", "nullable": False},
-                ]}],
+                ], "enumerates": {"rows": "authored"}}],
             },
             {
                 "step_id": "capitals", "capability_id": "render_file", "title": "Save the CSV file",
@@ -626,6 +628,7 @@ def test_null_final_response_is_canonical_absence_for_file_only_work(harness):
     revalidated = harness.schema.validate_plan(
         {**plan, "final_response": None}, settings=harness.settings,
         available_capability_ids=AVAILABLE,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert "final_response" not in revalidated
     assert raw == original
@@ -839,10 +842,10 @@ def test_documents_embed_renditions_the_office_renderers_accept():
 
 def test_the_image_asset_contract_admits_only_what_generation_validates():
     contracts = importlib.import_module("functions_orchestration_result_contracts")
-    image_edit = importlib.import_module("functions_image_edit")
+    image_limits = importlib.import_module("functions_image_edit_capability")
     # Generation decodes each image within these bounds; files embed a rendition of it.
-    assert contracts.MAX_IMAGE_ASSET_BYTES == image_edit.MAX_SOURCE_IMAGE_BYTES
-    assert contracts.MAX_IMAGE_ASSET_PIXELS == image_edit.MAX_IMAGE_PIXELS
+    assert contracts.MAX_IMAGE_ASSET_BYTES == image_limits.MAX_SOURCE_IMAGE_BYTES
+    assert contracts.MAX_IMAGE_ASSET_PIXELS == image_limits.MAX_IMAGE_PIXELS
     assert contracts._IMAGE_ASSET_MIME_TYPES == {"image/png", "image/jpeg", "image/webp"}
 
 
@@ -1189,7 +1192,7 @@ def test_scenario_a_csv_of_states_and_capitals_is_a_real_file(harness):
     assert "Write its complete content as the finished file" not in guidance
     assert "Never say files cannot be created." in guidance
     assert 'Output "rows" is a JSON array with one object per row, not CSV or table text.' in guidance
-    assert 'exactly the keys "State" (string), "Capital" (string)' in guidance
+    assert 'exactly the keys "State" (string or null), "Capital" (string or null)' in guidance
     assert compose_request["response_format"] == {"type": "json_object"}
     assert csv_text.splitlines() == ["State,Capital", "Alabama,Montgomery", "Alaska,Juneau"]
     assert r"us\_states\_capitals\.csv: ready" in harness.assistant_messages()[0]["content"]
@@ -1572,7 +1575,7 @@ def test_a_revision_may_drop_images_chosen_with_the_image_control(harness, monke
 def test_an_echoed_implicit_answer_is_kept_beside_real_deliverables(harness):
     rows = compose_step("rows", outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     render = render_step("capitals", "csv", source="rows", output="rows")
     render["arguments"]["options"] = {"columns": ["State"]}
     implicit = _normalize(harness, {"steps": [compose_step()], "final_response": input_binding("prepare")})

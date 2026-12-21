@@ -48,7 +48,8 @@ export const WORKFLOW_WAITING_REASONS = [
 ] as const;
 export type WorkflowWaitingReason = typeof WORKFLOW_WAITING_REASONS[number];
 
-export const WORKFLOW_WAITING_ACTIONS = ['approve', 'reconnect', 'open_run'] as const;
+// `decide`: a failed task waits on the person's decision, made on the run page (from 1.0.194).
+export const WORKFLOW_WAITING_ACTIONS = ['approve', 'reconnect', 'open_run', 'decide'] as const;
 export type WorkflowWaitingAction = typeof WORKFLOW_WAITING_ACTIONS[number];
 
 export const WORKFLOW_RETRY_BLOCKED_CODES = [
@@ -60,6 +61,7 @@ export type WorkflowRetryBlockedCode = typeof WORKFLOW_RETRY_BLOCKED_CODES[numbe
 export const WORKFLOW_FAILURE_CODES = [
     'failed', 'invalid', 'incomplete', 'skipped', 'deadline_exceeded', 'execution_budget_exceeded',
     'repeat_iteration_limit', 'm365_authorization', 'authorization',
+    'provider_quota_exceeded', 'provider_rate_limited',
 ] as const;
 export type WorkflowFailureCode = typeof WORKFLOW_FAILURE_CODES[number];
 
@@ -80,6 +82,8 @@ export interface WorkflowRunWaiting {
     reason: WorkflowWaitingReason;
     action: WorkflowWaitingAction;
     gate_id: string | null;
+    /** What the person can do about the wait, from its gate (from 1.0.194). */
+    choices: string[];
 }
 
 export interface WorkflowRunDelivery {
@@ -129,8 +133,15 @@ export interface WorkflowRunStatusRow extends WorkflowRunRowIdentity {
     error: string | null;
     error_code: WorkflowFailureCode | null;
     retry_blocked: WorkflowRetryBlockedCode | null;
+    /** How many of a finished run's files were made; null for a run without files (from 1.0.211). */
+    files: WorkflowRunFiles | null;
     actions: WorkflowRunActions;
     live: boolean;
+}
+
+export interface WorkflowRunFiles {
+    delivered: number;
+    not_delivered: number;
 }
 
 /** A row whose ids are good but whose status can't be read. It offers Open run and nothing else. */
@@ -236,7 +247,12 @@ function waitingOf(value: unknown): WorkflowRunWaiting | null | undefined {
     if (value.gate_id !== null && !isWorkflowRunIdentifier(value.gate_id)) {
         return undefined;
     }
-    return { reason: value.reason, action: value.action, gate_id: value.gate_id };
+    // A row from before 1.0.194 has no choices; it has none to offer.
+    const choices = value.choices === undefined ? [] : value.choices;
+    if (!Array.isArray(choices) || !choices.every((choice) => typeof choice === 'string')) {
+        return undefined;
+    }
+    return { reason: value.reason, action: value.action, gate_id: value.gate_id, choices: [...choices] };
 }
 
 function deliveryOf(value: unknown): WorkflowRunDelivery | undefined {
@@ -309,6 +325,11 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
     if (retryBlocked !== null && !oneOf(WORKFLOW_RETRY_BLOCKED_CODES, retryBlocked)) {
         return null;
     }
+    // A server before 1.0.211 sends no file counts; that reads as a run without files.
+    const files = value.files === undefined ? null : filesOf(value.files);
+    if (files === undefined) {
+        return null;
+    }
     // What the card has to say for each phase must be there to say.
     if (phase === 'needs_you' && waiting === null) {
         return null;
@@ -331,9 +352,19 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
         error,
         error_code: errorCode,
         retry_blocked: retryBlocked,
+        files,
         actions,
         live: value.live,
     };
+}
+
+function filesOf(value: unknown): WorkflowRunFiles | null | undefined {
+    if (value === null) return null;
+    if (!isRecord(value)) return undefined;
+    const delivered = countOrNull(value.delivered);
+    const notDelivered = countOrNull(value.not_delivered);
+    if (typeof delivered !== 'number' || typeof notDelivered !== 'number') return undefined;
+    return { delivered, not_delivered: notDelivered };
 }
 
 function rowOf(value: unknown): WorkflowRunRow | null {
@@ -423,12 +454,17 @@ export interface WorkflowRunRowControls {
     retryTurnedOff: boolean;
     approve: boolean;
     reconnect: boolean;
+    /** A failed task waits on the person's decision, made on the run page (from 1.0.194). */
+    decide: boolean;
     openRun: true;
 }
 
 export function workflowRunRowControls(row: WorkflowRunRow, available: boolean): WorkflowRunRowControls {
     if (row.kind !== 'status') {
-        return { cancel: false, retry: false, retryTurnedOff: false, approve: false, reconnect: false, openRun: true };
+        return {
+            cancel: false, retry: false, retryTurnedOff: false, approve: false, reconnect: false, decide: false,
+            openRun: true,
+        };
     }
     const retryAllowed = row.actions.retry && row.status === 'failed' && row.retry_blocked === null;
     return {
@@ -438,6 +474,7 @@ export function workflowRunRowControls(row: WorkflowRunRow, available: boolean):
         approve: row.actions.approve && row.status === 'waiting' && row.waiting?.action === 'approve'
             && Boolean(row.waiting.gate_id),
         reconnect: row.status === 'waiting' && row.waiting?.action === 'reconnect',
+        decide: row.status === 'waiting' && row.waiting?.action === 'decide',
         openRun: true,
     };
 }
@@ -455,8 +492,13 @@ const STATUS_LABELS: Record<WorkflowRunRowStatus, string> = {
 
 export const WORKFLOW_RUN_STATUS_UNAVAILABLE = 'Status unavailable';
 
+/** A run whose failed task waits on the person's decision says so (from 1.0.194). */
+export const WORKFLOW_NEEDS_DECISION_LABEL = 'Needs your decision';
+
 export function workflowRunStatusLabel(row: WorkflowRunRow): string {
-    return row.kind === 'status' ? STATUS_LABELS[row.status] : WORKFLOW_RUN_STATUS_UNAVAILABLE;
+    if (row.kind !== 'status') return WORKFLOW_RUN_STATUS_UNAVAILABLE;
+    if (row.status === 'waiting' && row.waiting?.action === 'decide') return WORKFLOW_NEEDS_DECISION_LABEL;
+    return STATUS_LABELS[row.status];
 }
 
 const WAITING_TEXT: Record<WorkflowWaitingReason, string> = {
@@ -464,10 +506,22 @@ const WAITING_TEXT: Record<WorkflowWaitingReason, string> = {
     microsoft_365_reconnect: 'Reconnect Microsoft 365 to continue.',
     microsoft_365_approval: 'Waiting for a Microsoft 365 approval.',
     output_review: 'Waiting for you to review its output.',
-    recovery: 'Recovering after an interruption.',
+    // A failed task's recovery gate waits on the person (from 1.0.194; it read as recovering
+    // on its own, and in run 23 a blocked run was shown as running).
+    recovery: 'A task failed. Review it, then retry the task or cancel the run.',
     deadline_exceeded: 'Paused. Open the run to continue.',
     paused: 'Paused. Open the run to continue.',
 };
+
+/**
+ * How many of the run's files were made, shown when some were not: "3 of 4 files made"
+ * (from 1.0.211). The run's message names each missing file and why.
+ */
+export function workflowRunFilesText(row: WorkflowRunRow): string | null {
+    if (row.kind !== 'status' || row.files === null || row.files.not_delivered === 0) return null;
+    const total = row.files.delivered + row.files.not_delivered;
+    return `${row.files.delivered} of ${total} ${total === 1 ? 'file' : 'files'} made`;
+}
 
 export function workflowWaitingText(reason: WorkflowWaitingReason): string {
     return WAITING_TEXT[reason];

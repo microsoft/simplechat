@@ -347,13 +347,17 @@ def _tasks_by_id(workflow):
 def workflow_assist_violation(current, candidate):
     """Why a candidate may not be applied to ``current``, or '' when it may.
 
-    Mirrors ``workflowAssistViolation``, returning its messages word for word. The structural
-    identity rule is stricter here: the flow may not change at all.
+    Mirrors ``workflowAssistViolation``, returning its messages word for word. A plain list may
+    become a flow (definition version 3), which the editor confirms with the author first; every
+    step that keeps its ID keeps its kind, task, paths and join (``workflowIdentityChange``).
     """
     if not isinstance(candidate, dict):
         return 'The assist candidate is not a workflow.'
+    converting = workflow_assist_converts(current, candidate)
     for field in dict.fromkeys([*current.keys(), *candidate.keys()]):
         if same_editor_value(_own(current, field), _own(candidate, field)):
+            continue
+        if field == 'definition_version' and converting:
             continue
         if field in _FORBIDDEN_FIELD_SET:
             return f'AI assist cannot change {field}. Change it yourself if it needs to change.'
@@ -367,8 +371,53 @@ def workflow_assist_violation(current, candidate):
                 _task_field_value(before.get(task_id), field), _task_field_value(after.get(task_id), field),
             ):
                 return 'AI assist cannot add, change, or remove a task approval. Change approvals yourself.'
-    if not same_editor_value(_own(current, 'flow'), _own(candidate, 'flow')):
-        return 'AI assist cannot change the flow of a structured workflow. Change its blocks yourself.'
+    return '' if converting else workflow_identity_change(current, candidate)
+
+
+def workflow_assist_converts(current, candidate):
+    """Whether a candidate turns a plain list of tasks into a flow."""
+    return (
+        isinstance(candidate, dict) and _js_strict_equals(candidate.get('definition_version'), 3)
+        and not _js_strict_equals(current.get('definition_version'), 3) and _is_region_row(candidate.get('flow'))
+    )
+
+
+def _owned_regions(entry):
+    node = entry['node']
+    return [node[branch]['id'] for branch in _REGION_BRANCHES.get(entry['kind'], ()) if _is_region_row(node.get(branch))]
+
+
+def _join_id(entry):
+    join = entry['node'].get('join') if entry['kind'] == 'if' else None
+    return join.get('id') if isinstance(join, dict) else None
+
+
+def workflow_identity_change(before, after):
+    """``workflowIdentityChange``: why ``after`` gives an ID it shares with ``before`` another meaning, or ''."""
+    a = _index_definition(before)
+    b = _index_definition(after)
+    if a['structured'] != b['structured']:
+        return 'The workflow format cannot change.'
+    if not a['flow'] or not b['flow']:
+        return ''
+    if a['flow']['root_id'] != b['flow']['root_id']:
+        return 'The flow must keep its root ID.'
+    for node_id, entry in a['flow']['nodes'].items():
+        following = b['flow']['nodes'].get(node_id)
+        if following is None:
+            continue
+        if following['kind'] != entry['kind'] or following['task_id'] != entry['task_id']:
+            return f'Block {node_id} must keep its kind and task.'
+        if _owned_regions(entry) != _owned_regions(following) or _join_id(entry) != _join_id(following):
+            return f'Block {node_id} must keep its branch, body, and join IDs.'
+    for task_id, node_id in a['flow']['task_nodes'].items():
+        following = b['flow']['task_nodes'].get(task_id)
+        if following is not None and following != node_id:
+            return f'Task {task_id} must stay in its block.'
+    for region_id, region in a['flow']['regions'].items():
+        following = b['flow']['regions'].get(region_id)
+        if following is not None and (following['owner'] != region['owner'] or following['branch'] != region['branch']):
+            return f'Region {region_id} must keep its block.'
     return ''
 
 
@@ -451,6 +500,10 @@ def _normalize_output_contract(value):
     result = {'kind': _output_kind(value.get('kind'), 'any')}
     if isinstance(value.get('schema'), dict):
         result['schema'] = value['schema']
+    if isinstance(value.get('prepared_for'), dict):
+        # Kept as saved (from 1.0.212): the file a task's content is written for, which only a
+        # hand-off writes. The definition's own normalizer checks it when the workflow is saved.
+        result['prepared_for'] = copy.deepcopy(value['prepared_for'])
     if expected is not UNDEFINED:
         result['expected_count'] = expected
     if identity_field:
@@ -990,6 +1043,7 @@ _TASK_FIELD_RANK = {field: rank for rank, field in enumerate(_TASK_FIELD_LABELS)
 _NODE_FIELD_RANK = {field: rank for rank, field in enumerate(_NODE_FIELD_LABELS)}
 _REFERENCE_FIELD_RANK = {field: rank for rank, field in enumerate(_REFERENCE_FIELD_LABELS)}
 _TASK_SKIPPED_FIELDS = frozenset({'id', 'order'})
+_NODE_SKIPPED_FIELDS = frozenset({'id', 'then', 'else', 'body'})
 _REGION_BRANCHES = {'if': ('then', 'else'), 'for_each': ('body',), 'repeat_until': ('body',)}
 _FLOW_WALK_DEPTH = 32
 
@@ -1052,11 +1106,11 @@ def _index_flow(flow):
     task_nodes = {}
     order = []
 
-    def walk(region, depth, owner=None):
+    def walk(region, depth, owner=None, branch=None):
         if region['id'] in regions:
             return
         node_ids = []
-        regions[region['id']] = {'node_ids': node_ids, 'owner': owner}
+        regions[region['id']] = {'node_ids': node_ids, 'owner': owner, 'branch': branch, 'region': region}
         for node in region['nodes']:
             if not _is_row(node) or not isinstance(node.get('kind'), str) or node['id'] in nodes:
                 continue
@@ -1071,7 +1125,7 @@ def _index_flow(flow):
             for branch in _REGION_BRANCHES.get(node['kind'], ()):
                 child = node.get(branch)
                 if _is_region_row(child):
-                    walk(child, depth + 1, node['id'])
+                    walk(child, depth + 1, node['id'], branch)
 
     walk(flow, 0)
     return {'root_id': flow['id'], 'nodes': nodes, 'regions': regions, 'task_nodes': task_nodes, 'order': order}
@@ -1131,11 +1185,7 @@ def _reference_document(reference):
 
 
 def workflow_changed_keys(before, after):
-    """The change keys whose values differ, in the editor's insertion order (``keyDelta``).
-
-    The flow is not diffed: ``workflow_assist_violation`` refuses any candidate that changes it, and
-    for an unchanged flow the editor's flow diff reports nothing.
-    """
+    """The change keys whose values differ, in the editor's insertion order (``keyDelta``)."""
     changed = {}
     for key, _label, fields in _WORKFLOW_KEY_SPECS:
         if any(not _same_own(before, after, field) for field in fields):
@@ -1171,6 +1221,7 @@ def workflow_changed_keys(before, after):
     if not b['structured'] and list(a['tasks']) != list(b['tasks']):
         if not _same_relative_order(list(a['tasks']), list(b['tasks'])):
             changed[WORKFLOW_TASK_ORDER_KEY] = True
+    _diff_flow(a['flow'], b['flow'], changed)
     for reference_id in a['references']:
         if reference_id not in b['references']:
             changed[workflow_reference_key(reference_id)] = True
@@ -1191,6 +1242,50 @@ def workflow_changed_keys(before, after):
     return list(changed)
 
 
+def workflow_node_key(node_id, field=None):
+    key = f'node:{_encode_segment(node_id)}'
+    return f'{key}:{field}' if field else key
+
+
+def workflow_region_key(region_id, field):
+    return f'region:{_encode_segment(region_id)}:{field}'
+
+
+def _diff_flow(a, b, changed):
+    """``diffFlow``: steps other than tasks added, removed or changed, and each path's order and outputs."""
+    before = a['nodes'] if a else {}
+    after = b['nodes'] if b else {}
+    for node_id, entry in before.items():
+        following = after.get(node_id)
+        if entry['kind'] != 'task' and (following is None or following['kind'] == 'task'):
+            changed[workflow_node_key(node_id)] = True
+    for node_id, entry in after.items():
+        if entry['kind'] == 'task':
+            continue
+        previous = before.get(node_id)
+        if previous is None or previous['kind'] == 'task':
+            changed[workflow_node_key(node_id)] = True
+            changed[workflow_node_key(node_id, 'placement')] = True
+            for field in _field_names(entry['node'], None, _NODE_SKIPPED_FIELDS):
+                changed[workflow_node_key(node_id, field)] = True
+            continue
+        if previous['region_id'] != entry['region_id']:
+            changed[workflow_node_key(node_id, 'placement')] = True
+        for field in _field_names(previous['node'], entry['node'], _NODE_SKIPPED_FIELDS):
+            if not _same_own(previous['node'], entry['node'], field):
+                changed[workflow_node_key(node_id, field)] = True
+    if not a or not b:
+        return
+    for region_id, region in a['regions'].items():
+        following = b['regions'].get(region_id)
+        if following is None:
+            continue
+        if region['node_ids'] != following['node_ids'] and not _same_relative_order(region['node_ids'], following['node_ids']):
+            changed[workflow_region_key(region_id, 'order')] = True
+        if not _same_own(region['region'], following['region'], 'outputs'):
+            changed[workflow_region_key(region_id, 'outputs')] = True
+
+
 def _humanize(name):
     text = _js_trim(name.replace('_', ' '))
     return f'{text[0].upper()}{text[1:]}' if text else name
@@ -1206,6 +1301,86 @@ def _task_label(item):
 
 def _reference_label(item):
     return _text_of((item or {}).get('name')) or 'Untitled reference'
+
+
+_BRANCH_LABELS = {'then': 'Then', 'else': 'Else', 'body': 'Body'}
+
+
+def _node_label(index, entry):
+    if entry['kind'] == 'task':
+        return _task_label(index['tasks'].get(entry['task_id']) if entry['task_id'] is not None else None)
+    return f"{_NODE_KIND_LABELS.get(entry['kind']) or _humanize(entry['kind'])} ({entry['node']['id']})"
+
+
+def _region_label(index, region_id):
+    """``regionLabel``: Main for the workflow's own steps, else the step and branch holding them."""
+    region = index['flow']['regions'].get(region_id) if index['flow'] else None
+    if not region:
+        return region_id or '(not set)'
+    if not region['owner']:
+        return 'Main'
+    owner = index['flow']['nodes'].get(region['owner'])
+    branch = (_BRANCH_LABELS.get(region['branch']) or _humanize(region['branch'])) if region['branch'] else ''
+    return f"{_node_label(index, owner) if owner else region['owner']} \u203a {branch}"
+
+
+def _owned_region_ids(entry):
+    return [
+        entry['node'][branch]['id'] for branch in _REGION_BRANCHES.get(entry['kind'], ())
+        if _is_region_row(entry['node'].get(branch))
+    ]
+
+
+def _ancestor_node_ids(flow, node_id):
+    """``ancestorNodeIds``: the steps holding a step, innermost first."""
+    result = []
+    entry = flow['nodes'].get(node_id)
+    region_id = entry['region_id'] if entry else None
+    while region_id is not None and len(result) <= _FLOW_WALK_DEPTH:
+        owner = flow['regions'].get(region_id, {}).get('owner')
+        if owner is None:
+            break
+        result.append(owner)
+        owner_entry = flow['nodes'].get(owner)
+        region_id = owner_entry['region_id'] if owner_entry else None
+    return result
+
+
+def _group_root(flow, entry, member):
+    """``groupRoot``: the outermost added (or removed) step holding this one."""
+    root = entry
+    for node_id in _ancestor_node_ids(flow, entry['node']['id']):
+        ancestor = flow['nodes'].get(node_id)
+        if not ancestor or not member(ancestor):
+            break
+        root = ancestor
+    return root
+
+
+def _group_members(flow, root, member):
+    """``groupMembers``: item keys of the added (or removed) steps inside a group root."""
+    result = []
+
+    def visit(entry, depth):
+        for region_id in _owned_region_ids(entry):
+            for node_id in flow['regions'].get(region_id, {}).get('node_ids', []):
+                child = flow['nodes'].get(node_id)
+                if not child or not member(child):
+                    continue
+                key = _node_item_key(child)
+                if key:
+                    result.append(key)
+                if depth < _FLOW_WALK_DEPTH:
+                    visit(child, depth + 1)
+
+    visit(root, 0)
+    return result
+
+
+def _same_js_value(left, right):
+    if _is_number(left) or _is_number(right):
+        return _is_number(left) and _is_number(right) and left == right
+    return type(left) is type(right) and left == right
 
 
 def _item_label(index, scope, identifier):
@@ -1239,6 +1414,7 @@ def workflow_changes(before, after):
     changed_set = set(changed)
     base = _index_definition(before)
     nxt = _index_definition(after)
+    converted = not _same_js_value(before.get('definition_version'), after.get('definition_version'))
     changes = []
     emitted = set()
     added = set()
@@ -1293,6 +1469,18 @@ def workflow_changes(before, after):
                 ),
                 'target': {'focus_key': key},
             }
+        if scope == 'region':
+            region = nxt['flow']['regions'].get(info['id']) if nxt['flow'] else None
+            owner_id = region['owner'] if region else None
+            target = {'focus_key': key}
+            if owner_id:
+                target['node_id'] = owner_id
+            return {
+                'key': key, 'kind': 'order' if field == 'order' else 'field',
+                'label': 'Block order' if field == 'order' else 'Final outputs' if region and not owner_id else 'Outputs',
+                'owner_label': _region_label(nxt, info['id']),
+                'target': target,
+            }
         return {
             'key': key, 'kind': kind, 'label': _NODE_FIELD_LABELS.get(field) or _humanize(field),
             'owner_label': _item_label(nxt, 'node', info['id']),
@@ -1302,7 +1490,11 @@ def workflow_changes(before, after):
     def emit_key(key):
         if key not in changed_set or key in emitted:
             return
-        push(describe(key, _parse_key(key)))
+        info = _parse_key(key)
+        # A converted draft places every task in the new flow; that is the format change, not N moves.
+        if converted and info['scope'] == 'task' and info.get('field') == 'placement':
+            return
+        push(describe(key, info))
 
     def emit_fields(item_key, rank):
         keys = fields_by_item.get(item_key)
@@ -1367,9 +1559,13 @@ def workflow_changes(before, after):
             return entry['task_id'] is not None and entry['task_id'] in base['tasks'] and entry['task_id'] not in nxt['tasks']
         return control_node(nxt, entry['node']['id']) is None
 
-    # The flow never changes, so a changed task node's group root is the node itself.
+    def emit_region(region_id):
+        emit_key(workflow_region_key(region_id, 'order'))
+        emit_key(workflow_region_key(region_id, 'outputs'))
+
     if nxt['structured'] and nxt['flow']:
         flow = nxt['flow']
+        emit_region(flow['root_id'])
         for node_id in flow['order']:
             entry = flow['nodes'][node_id]
             key = _node_item_key(entry)
@@ -1377,11 +1573,14 @@ def workflow_changes(before, after):
                 continue
             if is_added(entry):
                 added.add(key)
-                item_change(key, 'added')
+                if _group_root(flow, entry, is_added) is entry:
+                    item_change(key, 'added')
             elif entry['kind'] == 'task':
                 emit_fields(key, _TASK_FIELD_RANK)
             else:
                 emit_fields(key, _NODE_FIELD_RANK)
+                for region_id in _owned_region_ids(entry):
+                    emit_region(region_id)
         for task_id in nxt['tasks']:
             if task_id not in flow['task_nodes']:
                 emit_task(task_id)
@@ -1397,7 +1596,8 @@ def workflow_changes(before, after):
             if not key or not is_removed(entry):
                 continue
             removed.add(key)
-            item_change(key, 'removed')
+            if _group_root(flow, entry, is_removed) is entry:
+                item_change(key, 'removed')
     for task_id in base['tasks']:
         key = workflow_task_key(task_id)
         if task_id in nxt['tasks'] or key in removed:

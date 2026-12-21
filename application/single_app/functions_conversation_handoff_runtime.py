@@ -14,7 +14,7 @@ from functions_conversation_references import normalize_conversation_references
 
 def _validate_approval(job):
     # The orchestration owner verifies persisted approved scope, not caller assertions.
-    from functions_orchestration_conversation_capabilities import validate_conversation_send_approval
+    from functions_conversation_send_approvals import validate_conversation_send_approval
 
     return validate_conversation_send_approval(
         job['user_id'], job['source_conversation_id'], job['destination_conversation_id'],

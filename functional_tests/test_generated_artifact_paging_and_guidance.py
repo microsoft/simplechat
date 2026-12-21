@@ -38,6 +38,7 @@ if str(APP_DIR) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from functions_generated_file_exports import (  # noqa: E402
@@ -49,7 +50,7 @@ from functions_generated_file_exports import (  # noqa: E402
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
-    resolve_named_action_result,
+    resolve_named_action_results,
 )
 
 
@@ -85,7 +86,7 @@ def _named(function_name='list_parameter_history'):
         'success': True,
         'plugin_name': NAMED_ACTION_RESULT_PLUGIN_NAME,
         'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
-        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+        'function_result': json.dumps({'selected': True, 'results': [{'function_name': function_name}]}),
     }
 
 
@@ -96,10 +97,10 @@ def test_overlapping_pages_collapse_to_distinct_rows():
         full_page = _telemetry_rows(0, 500)
         # The agent narrowed only the stop time, so this page repeats the first 300 rows.
         overlapping_page = _telemetry_rows(0, 300)
-        rows = resolve_named_action_result([
+        rows = resolve_named_action_results([
             _history_call(full_page, True),
             _history_call(overlapping_page, False),
-        ], 'list_parameter_history')['rows']
+        ], [{'function_name': 'list_parameter_history'}])['rows']
 
         assert len(rows) == 500, f'expected 500 distinct rows, got {len(rows)}'
         signatures = {tuple(sorted(row.items())) for row in rows}
@@ -116,10 +117,10 @@ def test_non_overlapping_pages_still_combine():
     """Genuine continuation pages must still extend the dataset."""
     print("Testing non-overlapping paged action results...")
     try:
-        rows = resolve_named_action_result([
+        rows = resolve_named_action_results([
             _history_call(_telemetry_rows(0, 500), True),
             _history_call(_telemetry_rows(500, 401), False),
-        ], 'list_parameter_history')['rows']
+        ], [{'function_name': 'list_parameter_history'}])['rows']
 
         assert len(rows) == 901, f'expected 901 combined rows, got {len(rows)}'
         print("Test passed!")
@@ -134,12 +135,12 @@ def test_truncated_source_is_reported():
     """A capped action result must be recognizable as partial."""
     print("Testing truncation detection...")
     try:
-        assert resolve_named_action_result([
+        assert resolve_named_action_results([
             _history_call(_telemetry_rows(0, 500), True),
-        ], 'list_parameter_history')['rows_truncated'] is True, 'truncated result was not detected'
-        assert resolve_named_action_result([
+        ], [{'function_name': 'list_parameter_history'}])['rows_truncated'] is True, 'truncated result was not detected'
+        assert resolve_named_action_results([
             _history_call(_telemetry_rows(0, 401), False),
-        ], 'list_parameter_history')['rows_truncated'] is False, 'complete result was reported as truncated'
+        ], [{'function_name': 'list_parameter_history'}])['rows_truncated'] is False, 'complete result was reported as truncated'
         print("Test passed!")
         return True
     except Exception as e:
@@ -297,7 +298,7 @@ def test_route_resolves_guidance_format_from_clarification():
     """The chat routes must resolve guidance from the pending format, not the raw message."""
     print("Testing route guidance format resolution...")
     try:
-        route_source = (APP_DIR / 'route_backend_chats.py').read_text(encoding='utf-8')
+        route_source = CHAT_SOURCES.read_text(encoding='utf-8')
 
         # The definition, the two chat paths, and (since 1.0.59) the file publication that
         # finishes an agent reply written after the person answered the agent's form.

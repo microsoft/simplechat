@@ -32,6 +32,7 @@ from semantic_kernel.functions import kernel_function
 from test_workflow_runtime_integration import integration
 from test_workflow_context_budget import ToolCallingCompletion
 import functions_workflow_runtime as runtime
+import functions_workflow_runtime_worker as runtime_worker
 from functions_model_capabilities import ModelTokenBudgetError
 from functions_model_endpoint_diagnostics import SanitizedModelEndpointError
 from functions_workflow_context import WorkflowModelClient, wrap_workflow_chat_service, workflow_context_budget_scope
@@ -99,7 +100,7 @@ def budget_dispatch(calls, *, later_round=False, configuration_error=False):
 def run_once(workflow, services):
     queued = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")
     run_id = queued["run"]["id"]
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     record = services["runs"].read_item(item=run_id, partition_key=services["partition"])
     return run_id, record
 
@@ -177,7 +178,7 @@ def test_later_round_failure_never_replays_prior_effects(integration, monkeypatc
     calls = []
     runner["_execute_workflow_dispatch"] = budget_dispatch(calls, later_round=True)
     run_id, record = run_once(workflow, services)
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     assert record["status"] == "failed"
     assert len(calls) == 1
     control = make_store(workflow, run_id).read()
@@ -248,7 +249,7 @@ def test_arbitrary_operation_errors_still_require_explicit_recovery(integration,
 
     runner["_execute_workflow_dispatch"] = uncertain
     run_id, record = run_once(workflow, services)
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     control = make_store(workflow, run_id).read()
     assert record["status"] == control["state"] == "waiting_recovery"
     assert calls == ["effect"]
@@ -393,7 +394,7 @@ def test_native_rejection_cannot_erase_an_earlier_journaled_effect_without_tool_
     assert record["status"] == control["state"] == "waiting_recovery"
     assert control["gate"]["effect_certainty"] == "possible"
     assert control["gate"]["provider_status"] == 404
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     assert effects == ["committed"] and requests == ["request"]
 
 
@@ -551,10 +552,10 @@ def test_crash_after_failure_checkpoint_does_not_replay_agent(integration, monke
     queued = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")
     run_id = queued["run"]["id"]
     with pytest.raises(SystemExit):
-        runtime.continue_durable_workflow_run(workflow, run_id)
+        runtime_worker.continue_durable_workflow_run(workflow, run_id)
     runner["_save_workflow_run_item_record"] = save_item
     runner["_execute_workflow_dispatch"] = lambda *a, **k: calls.append("replayed")
-    runtime.continue_durable_workflow_run(workflow, run_id)
+    runtime_worker.continue_durable_workflow_run(workflow, run_id)
     assert calls == []
     control = make_store(workflow, run_id).read()
     assert control["state"] in {"failed", "waiting_recovery"}

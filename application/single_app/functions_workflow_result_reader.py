@@ -43,13 +43,9 @@ from functions_workflow_result_store import (
     read_workflow_node_result_page,
     read_workflow_task_result_page,
 )
-from functions_workflow_results import (
-    ANALYSIS_RECORD_PAGE_SIZE,
-    WORKFLOW_RESULT_CONTRACT_VERSION,
-    _require_completed_result,
-    authorize_workflow_run_read,
-    load_workflow_task_input,
-    read_result_records,
+from functions_workflow_results import authorize_workflow_run_read, load_workflow_task_input
+from functions_workflow_result_sections import (
+    ANALYSIS_RECORD_PAGE_SIZE, WORKFLOW_RESULT_CONTRACT_VERSION, _require_completed_result, read_result_records,
 )
 
 
@@ -256,6 +252,19 @@ def escape_markdown_text(value):
     return _MARKDOWN_SPECIAL.sub(r"\\\1", str(value or ""))
 
 
+def _result_partial(run):
+    """Whether a run's result itself may be incomplete (from 1.0.211).
+
+    A run is partly complete for an accepted partial result, for files it did not deliver, or
+    both (``partial_causes``). Only the first makes its result incomplete; a whole report with a
+    missing file is not. A run saved without the list keeps the status reading.
+    """
+    if run.get("status") != "completed_partial":
+        return False
+    causes = run.get("partial_causes")
+    return "accepted_partial_result" in causes if isinstance(causes, list) else True
+
+
 def format_workflow_result_disclosure(descriptor, time_zone=None, *, truncated=False, partial=False,
                                       analysis_only=False, skipped_reports=False):
     """The fixed, server-written line appended to every Follow up answer."""
@@ -423,7 +432,7 @@ def _read_handoff_result(workflow, run, workflow_id, run_id, receipt, *, user_id
         manifest=manifest, load_result=loader, include_sources=False,
     ))
     result = {
-        "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest), "partial": allow_partial,
+        "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest), "partial": _result_partial(run),
         "output_count": 1, "excerpts": [], "saved_inputs": [], "truncated": False,
         "omitted_outputs": 0, "skipped_reports": 0, "analysis_only": False,
     }
@@ -871,7 +880,7 @@ def read_workflow_result(
 
     result = {
         "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest),
-        "partial": allow_partial,
+        "partial": _result_partial(run),
         "output_count": len(eligible),
         "excerpts": [],
         "saved_inputs": [],
@@ -892,7 +901,7 @@ def read_workflow_result(
 
 def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_reader, *,
                     allow_partial, budget, user_id, source_resolver):
-    from functions_saved_analysis import SavedAnalysisInput
+    from functions_saved_analysis_input import SavedAnalysisInput
 
     final_task_id = eligible[-1]["task_id"]
     ordered = [eligible[-1], *eligible[:-1]]

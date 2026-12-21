@@ -21,6 +21,7 @@ import {
 import { autoplayTTSIfEnabled, isTTSAutoplayEnabled, playTTS } from "./chat-tts.js";
 import { saveUserSetting } from "./chat-layout.js";
 import { sendMessageWithStreaming } from "./chat-streaming.js";
+import { isSupersededOrchestrationAttempt, supersededOrchestrationRunIds } from "./chat-orchestration-lineage.js";
 import {
     applySavedAnalysisContext,
     disposeSavedAnalysisViews,
@@ -2386,6 +2387,8 @@ export function loadMessages(conversationId) {
           .filter(message => message?.role === 'assistant' && message?.id)
           .map(message => String(message.id))
       );
+      // Orchestration attempts a later attempt replaced, hidden as on the V2 page (from 1.0.190).
+      const supersededRunIds = supersededOrchestrationRunIds(data.messages);
       data.messages.forEach((msg) => {
         // Skip deleted messages (when conversation archiving is enabled)
         if (msg.metadata && msg.metadata.is_deleted === true) {
@@ -2394,6 +2397,10 @@ export function loadMessages(conversationId) {
         }
         // A workflow run's own post is replaced by its mirrored reply, which says the same.
         if (msg.metadata && msg.metadata.superseded_by_workflow_reply) {
+          return;
+        }
+        // An orchestration attempt the server or a retry followed is history, not the answer.
+        if (isSupersededOrchestrationAttempt(msg, supersededRunIds)) {
           return;
         }
         console.log(`[loadMessages Loop] -------- START Message ID: ${msg.id} --------`);

@@ -27,8 +27,8 @@ from functions_appinsights import log_event
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, PUBLICATION_SCREENING_HOLD_MESSAGE, inspect_publication_readiness,
     publication_binding_matches, publication_handoff_observed, publication_processing_observation,
-    public_publication_status,
 )
+from functions_artifact_publication_status import public_publication_status
 from functions_collaboration import build_conversation_participation_context
 from functions_document_provenance import publication_origin_fields
 from functions_documents import allowed_file, create_document, update_document
@@ -54,6 +54,7 @@ from functions_simplechat_operations import (
     queue_generated_document_processing,
 )
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
 RECEIPTS_FIELD = "generated_artifact_workspace_publications"
@@ -62,7 +63,7 @@ MAX_ARTIFACT_PUBLICATION_REQUESTS = 100
 
 def _text(value, label):
     if not isinstance(value, str) or not value.strip() or len(value) > 1024:
-        raise ValueError(f"{label} is required.")
+        raise PublicValueError(f"{label} is required.")
     return value.strip()
 
 
@@ -77,7 +78,7 @@ def _authorize_artifact(user_id, conversation_id, message_id):
         or artifact.get("file_content_source") != "blob"
         or not artifact.get("blob_container") or not artifact.get("blob_path")
     ):
-        raise LookupError("Generated artifact is unavailable.")
+        raise PublicLookupError("Generated artifact is unavailable.")
     assert_generated_file_approval_allows_download(user_id, artifact)
     assert_generated_chat_artifact_is_published_for_user(user_id, artifact)
     authorize_generated_artifact_source(
@@ -88,13 +89,13 @@ def _authorize_artifact(user_id, conversation_id, message_id):
 
 def _authorize_destination(user_id, destination, *, operation="upload"):
     if not isinstance(destination, dict):
-        raise ValueError("Choose an explicit publication destination.")
+        raise PublicValueError("Choose an explicit publication destination.")
     scope = _text(destination.get("workspace_scope"), "Publication destination").lower()
     if scope not in {"personal", "group", "public"}:
-        raise ValueError("Publication destination must be personal, group, or public.")
+        raise PublicValueError("Publication destination must be personal, group, or public.")
     field = {"group": "group_id", "public": "public_workspace_id"}.get(scope)
     if any(destination.get(key) for key in ("group_id", "public_workspace_id") if key != field):
-        raise ValueError("Publication must have exactly one destination.")
+        raise PublicValueError("Publication must have exactly one destination.")
     normalized = {"workspace_scope": scope}
     if scope == "personal":
         return normalized, "your personal workspace", cosmos_user_documents_container
@@ -104,7 +105,7 @@ def _authorize_destination(user_id, destination, *, operation="upload"):
         assert_group_role(user_id, target_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User"))
         workspace = find_group_by_id(target_id)
         if not workspace:
-            raise LookupError("Publication workspace is unavailable.")
+            raise PublicLookupError("Publication workspace is unavailable.")
         allowed, _ = check_group_status_allows_operation(workspace, operation)
         container = cosmos_group_documents_container
     else:
@@ -112,11 +113,11 @@ def _authorize_destination(user_id, destination, *, operation="upload"):
         if not workspace or get_user_role_in_public_workspace(workspace, user_id) not in {
             "Owner", "Admin", "DocumentManager",
         }:
-            raise PermissionError("You cannot publish to this public workspace.")
+            raise PublicPermissionError("You cannot publish to this public workspace.")
         allowed, _ = check_public_workspace_status_allows_operation(workspace, operation)
         container = cosmos_public_documents_container
     if not allowed:
-        raise PermissionError(
+        raise PublicPermissionError(
             "This workspace does not currently allow uploads." if operation == "upload"
             else "This workspace does not currently allow publication cleanup."
         )
@@ -159,11 +160,11 @@ def _read_publication_artifact_content(artifact, resources, expected_digest, *, 
         from functions_simplechat_operations import open_generated_chat_artifact_stream
 
         if (artifact.get("metadata") or {}).get("generated_artifact_content_sha256") != expected_digest:
-            raise ValueError("The generated artifact bytes changed.")
+            raise PublicValueError("The generated artifact bytes changed.")
         return resources.enter_context(open_generated_chat_artifact_stream(artifact, check=check))
     content = download_blob_content(artifact["blob_container"], artifact["blob_path"])
     if hashlib.sha256(content).hexdigest() != expected_digest:
-        raise ValueError("The generated artifact bytes changed.")
+        raise PublicValueError("The generated artifact bytes changed.")
     return content
 
 
@@ -172,7 +173,7 @@ def _receipt_change(artifact, key, change):
     for _ in range(8):
         current = cosmos_messages_container.read_item(item=artifact["id"], partition_key=artifact["conversation_id"])
         if _artifact_identity(current) != _artifact_identity(artifact):
-            raise ValueError("The generated artifact changed. Reload it before publishing.")
+            raise PublicValueError("The generated artifact changed. Reload it before publishing.")
         receipts = (current.get("metadata") or {}).get(RECEIPTS_FIELD) or {}
         receipt = deepcopy(receipts.get(key))
         updated = change(receipt)
@@ -183,9 +184,9 @@ def _receipt_change(artifact, key, change):
             other_key != key and other.get("request_id") == updated.get("request_id")
             for other_key, other in receipts.items()
         ):
-            raise ValueError("This publication request is already bound to different artifact bytes.")
+            raise PublicValueError("This publication request is already bound to different artifact bytes.")
         if receipt is None and len(receipts) >= MAX_ARTIFACT_PUBLICATION_REQUESTS:
-            raise ValueError("This artifact has reached its publication request limit.")
+            raise PublicValueError("This artifact has reached its publication request limit.")
         if not current.get("_etag"):
             raise RuntimeError("Conditional publication persistence is unavailable.")
         current = deepcopy(current)
@@ -229,7 +230,7 @@ def _destination_document(container, receipt):
         document.get(scope_field) != expected_scope or document.get("file_name") != receipt["file_name"]
         or document.get("generated_artifact_publication_receipt_id") not in (None, receipt["id"])
     ):
-        raise PermissionError("The publication destination could not be confirmed.")
+        raise PublicPermissionError("The publication destination could not be confirmed.")
     return document
 
 
@@ -339,7 +340,7 @@ def _completion_response(receipt, document):
     ]
     decision = (receipt.get("decision") or {}).get("choice", "pending")
     if decision not in {"pending", "approved", "rejected", "cancelled"}:
-        raise ValueError("The saved publication decision is unsupported.")
+        raise PublicValueError("The saved publication decision is unsupported.")
     if decision == "approved":
         required.append("approval_queue")
     unresolved = [name for name in required if receipt.get("stages", {}).get(name) != "complete"]
@@ -456,7 +457,7 @@ def _publish_generated_chat_artifact_for_user(
 
         completion_policy = normalize_publication_completion_policy(completion_policy)
         if not isinstance(source_receipt, dict) or (source_receipt.get("producer") or {}).get("kind") == "chat":
-            raise ValueError("Publication completion needs an exact saved workflow source receipt.")
+            raise PublicValueError("Publication completion needs an exact saved workflow source receipt.")
 
     def reauthorize():
         require_generated_file_publication_allowed()
@@ -464,7 +465,7 @@ def _publish_generated_chat_artifact_for_user(
             execution_check()
         current = _authorize_artifact(user_id, artifact["conversation_id"], artifact["id"])
         if _artifact_identity(current) != _artifact_identity(artifact):
-            raise ValueError("The generated artifact changed before publication.")
+            raise PublicValueError("The generated artifact changed before publication.")
         _authorize_destination(user_id, destination)
 
     metadata = artifact.get("metadata") or {}
@@ -474,14 +475,15 @@ def _publish_generated_chat_artifact_for_user(
         bound_source and source_receipt is None
         and metadata["generated_artifact_source"]["kind"] == "workflow_saved_output"
     ):
-        source_receipt = deepcopy(metadata["generated_artifact_source"]["source_receipt"])
+        # A merged file (version 3 binding, from 1.0.213) is made from workspace documents and has no receipt.
+        source_receipt = deepcopy(metadata["generated_artifact_source"].get("source_receipt"))
     name = str(file_name or artifact.get("filename") or "generated-artifact.json").replace("\\", "/").split("/")[-1]
     output_format = str(metadata.get("generated_artifact_output_format") or "").lower()
     extension = {"markdown": ".md", "md": ".md", "csv": ".csv", "json": ".json"}.get(output_format)
     if extension and os.path.splitext(name)[1].lower() in {"", ".json"}:
         name = f"{os.path.splitext(name)[0]}{extension}"
     if not allowed_file(name):
-        raise ValueError("Generated file type is not supported.")
+        raise PublicValueError("Generated file type is not supported.")
     artifact_bytes = None
     content_sha256 = metadata.get("generated_artifact_content_sha256")
     if not content_sha256:
@@ -498,7 +500,7 @@ def _publish_generated_chat_artifact_for_user(
                 artifact, resources, content_sha256, check=execution_check,
             )
         if not bound_source and hashlib.sha256(artifact_bytes).hexdigest() != content_sha256:
-            raise ValueError("The generated artifact bytes changed.")
+            raise PublicValueError("The generated artifact bytes changed.")
     if destination["workspace_scope"] != "personal":
         stem, suffix = os.path.splitext(name)
         name = f"{stem} (artifact {key[:12]}){suffix}"
@@ -516,11 +518,11 @@ def _publish_generated_chat_artifact_for_user(
         if completion_policy is not None:
             receipt["completion_policy"] = completion_policy
     if len(metadata.get(RECEIPTS_FIELD) or {}) >= MAX_ARTIFACT_PUBLICATION_REQUESTS and key not in metadata[RECEIPTS_FIELD]:
-        raise ValueError("This artifact has reached its publication request limit.")
+        raise PublicValueError("This artifact has reached its publication request limit.")
     reauthorize()
     receipt, _new_request = _receipt_change(artifact, key, lambda current: None if current else receipt)
     if receipt.get("completion_policy") != completion_policy or completion_policy is not None and receipt.get("source_receipt") != source_receipt:
-        raise ValueError("The publication request is already bound to different inputs or a different policy.")
+        raise PublicValueError("The publication request is already bound to different inputs or a different policy.")
     document = _destination_document(container, receipt)
     if completion_policy and (receipt.get("decision") or {}).get("choice") in {"rejected", "cancelled"}:
         return _completion_response(receipt, document)
@@ -539,7 +541,7 @@ def _publish_generated_chat_artifact_for_user(
                     if artifact_bytes is None:
                         artifact_bytes = download_blob_content(artifact["blob_container"], artifact["blob_path"])
                     if hashlib.sha256(artifact_bytes).hexdigest() != content_sha256:
-                        raise ValueError("The generated artifact bytes changed.")
+                        raise PublicValueError("The generated artifact bytes changed.")
                     source_file_path = _write_temp_generated_file(artifact_bytes, ".xsd")
                     cleanup.callback(os.remove, source_file_path)
                 # The origin comes only from the server-held artifact binding, producer, and
@@ -565,7 +567,7 @@ def _publish_generated_chat_artifact_for_user(
     _stage(artifact, receipt, "create", complete=True)
     if recheck_effect and "document_version" not in receipt:
         if type(document.get("version")) is not int or document["version"] < 1:
-            raise ValueError("The publication destination has no valid native revision.")
+            raise PublicValueError("The publication destination has no valid native revision.")
         reauthorize()
         receipt, _ = _receipt_change(
             artifact, key, lambda current: {**current, "document_version": document["version"]}
@@ -617,7 +619,7 @@ def _publish_generated_chat_artifact_for_user(
                     artifact, resources, receipt["content_sha256"], check=execution_check,
                 )
             if not bound_source and hashlib.sha256(artifact_bytes).hexdigest() != receipt["content_sha256"]:
-                raise ValueError("The generated artifact bytes changed.")
+                raise PublicValueError("The generated artifact bytes changed.")
         reauthorize()
         if _stage(artifact, receipt, "queue"):
             require_generated_file_publication_allowed()
@@ -691,7 +693,7 @@ def publish_workflow_artifact(
     require_generated_file_publication_allowed()
     publication = normalize_workflow_publication(publication)
     if not isinstance(artifact_reference, dict):
-        raise ValueError("This publication task needs an existing upstream analysis artifact.")
+        raise PublicValueError("This publication task needs an existing upstream analysis artifact.")
     conversation_id = _text(artifact_reference.get("conversation_id"), "Artifact conversation id")
     message_id = _text(artifact_reference.get("artifact_message_id"), "Upstream artifact message id")
     artifact = _authorize_artifact(user_id, conversation_id, message_id)
@@ -702,22 +704,24 @@ def publish_workflow_artifact(
             not has_generated_artifact_source(metadata)
             or metadata["generated_artifact_source"]["kind"] != "workflow_saved_output"
         ):
-            raise ValueError("The upstream artifact is not bound to saved workflow records.")
-        bound_receipt = metadata["generated_artifact_source"]["source_receipt"]
+            raise PublicValueError("The upstream artifact is not bound to saved workflow records.")
+        bound_receipt = metadata["generated_artifact_source"].get("source_receipt")
+        if not isinstance(bound_receipt, dict):
+            raise PublicValueError("The upstream artifact is not bound to saved workflow records.")
         if not isinstance(source_receipt, dict) or any(
             source_receipt.get(key) != bound_receipt[key]
             for key in ("producer", "result_ref", "output_name", "output_ref")
         ):
-            raise ValueError("Publication requires the exact saved-output source receipt.")
+            raise PublicValueError("Publication requires the exact saved-output source receipt.")
     elif not metadata.get("analysis_result_required") or has_generated_artifact_source(metadata):
-        raise ValueError("The upstream artifact is not bound to a saved final analysis.")
+        raise PublicValueError("The upstream artifact is not bound to a saved final analysis.")
     if (saved_output or artifact_reference.get("producer") is not None) and artifact_reference.get("producer") != _artifact_producer(artifact):
-        raise ValueError("The upstream artifact belongs to a different analysis result.")
+        raise PublicValueError("The upstream artifact belongs to a different analysis result.")
     output_format = str(metadata.get("generated_artifact_output_format") or "").lower()
     if output_format == "markdown":
         output_format = "md"
     if output_format != publication["artifact_format"]:
-        raise ValueError("The requested format is not available. Publish an existing upstream artifact.")
+        raise PublicValueError("The requested format is not available. Publish an existing upstream artifact.")
     if "completion_policy" in publication:
         producer = _artifact_producer(artifact) or {}
         if (
@@ -728,7 +732,7 @@ def publish_workflow_artifact(
             or not isinstance(source_receipt.get("output_ref"), dict)
             or not source_receipt.get("output_name")
         ):
-            raise ValueError("Publication completion needs the exact saved workflow result and attempt.")
+            raise PublicValueError("Publication completion needs the exact saved workflow result and attempt.")
     result = publish_generated_chat_artifact_for_user(
         user_id, conversation_id=conversation_id, message_id=message_id,
         destination=_publication_destination(publication),
@@ -776,25 +780,25 @@ def read_workflow_artifact_publication(
         ("completion_policy", publication.get("completion_policy")), ("source_receipt", request["source_receipt"]),
         ("artifact_reference", {key: address[key] for key in ("conversation_id", "artifact_message_id")}),
     )):
-        raise PermissionError("The publication receipt does not match this workflow request.")
+        raise PublicPermissionError("The publication receipt does not match this workflow request.")
     destination = _publication_destination(publication)
     if (
         receipt["destination"] != destination or receipt.get("source_identity") != _artifact_identity(artifact)
         or address.get("producer") != _artifact_producer(artifact)
     ):
-        raise PermissionError("The publication receipt belongs to a different producer or destination.")
+        raise PublicPermissionError("The publication receipt belongs to a different producer or destination.")
     _, _, container = _authorize_destination(user_id, destination)
     document = _destination_document(container, receipt)
     if authorization_only:
         # A fulfilled checkpoint is historical; later deletion must not rewrite it.
         if reconcile or document is not None and not publication_binding_matches(receipt, document):
-            raise PermissionError("The completed publication destination could not be confirmed.")
+            raise PublicPermissionError("The completed publication destination could not be confirmed.")
         if execution_check is not None:
             execution_check()
         return None
     if reconcile:
         if execution_check is None:
-            raise ValueError("Publication reconciliation requires the current workflow write fence.")
+            raise PublicValueError("Publication reconciliation requires the current workflow write fence.")
         execution_check()
         confirmed = []
         if document:
@@ -829,7 +833,7 @@ def _replace_publication_destination(container, receipt, updates):
     for _ in range(8):
         document = _destination_document(container, receipt)
         if not publication_binding_matches(receipt, document):
-            raise ValueError("The publication destination revision is unavailable.")
+            raise PublicValueError("The publication destination revision is unavailable.")
         require_generated_file_publication_allowed()
         try:
             container.replace_item(
@@ -843,38 +847,11 @@ def _replace_publication_destination(container, receipt, updates):
     raise RuntimeError("The publication destination is busy.")
 
 
-def authorize_publication_status_read(user_id, status, *, actor_user_id):
-    """A workflow viewer does not inherit the publisher's destination permissions."""
-    destination = status["destination"]
-    scope = destination["workspace_scope"]
-    if scope == "personal":
-        if user_id != actor_user_id:
-            raise PermissionError("This publication destination is private to its requester.")
-        container = cosmos_user_documents_container
-    elif scope == "group":
-        assert_group_role(user_id, destination["group_id"], allowed_roles=("Owner", "Admin", "DocumentManager", "User"))
-        container = cosmos_group_documents_container
-    elif scope == "public" and find_public_workspace_by_id(destination["public_workspace_id"]):
-        container = cosmos_public_documents_container
-    else:
-        raise PermissionError("Publication destination access could not be confirmed.")
-    try:
-        document = container.read_item(item=status["document_id"], partition_key=status["document_id"])
-    except CosmosResourceNotFoundError:
-        return
-    field = {"personal": "user_id", "group": "group_id", "public": "public_workspace_id"}[scope]
-    if (
-        document.get(field) != (actor_user_id if scope == "personal" else destination[field])
-        or document.get("generated_artifact_publication_receipt_id") != status["id"]
-    ):
-        raise PermissionError("Publication destination access could not be confirmed.")
-
-
 def read_artifact_publication_request(document):
     """Resolve an existing request without granting source-content access."""
     binding = document.get(PUBLICATION_BINDING) or {}
     if not isinstance(binding, dict):
-        raise ValueError("The publication binding could not be confirmed.")
+        raise PublicValueError("The publication binding could not be confirmed.")
     conversation_id = binding.get("conversation_id") or document.get("generated_artifact_source_conversation_id")
     message_id = binding.get("artifact_message_id") or document.get("generated_artifact_source_message_id")
     receipt_id = binding.get("receipt_id") or document.get("generated_artifact_publication_receipt_id")
@@ -883,10 +860,10 @@ def read_artifact_publication_request(document):
             item=_text(message_id, "Artifact reference"), partition_key=_text(conversation_id, "Artifact reference"),
         )
     except CosmosResourceNotFoundError as error:
-        raise ValueError("The original publication artifact could not be confirmed.") from error
+        raise PublicValueError("The original publication artifact could not be confirmed.") from error
     receipt = (artifact.get("metadata") or {}).get(RECEIPTS_FIELD, {}).get(_text(receipt_id, "Publication request"))
     if not isinstance(receipt, dict) or receipt.get("id") != receipt_id:
-        raise ValueError("The existing publication request could not be confirmed.")
+        raise PublicValueError("The existing publication request could not be confirmed.")
     destination = receipt.get("destination") or {}
     scope = destination.get("workspace_scope")
     field = {"group": "group_id", "public": "public_workspace_id"}.get(scope)
@@ -897,7 +874,7 @@ def read_artifact_publication_request(document):
         or document.get("generated_artifact_publication_receipt_id") != receipt_id
         or artifact.get("conversation_id") != conversation_id or artifact.get("id") != message_id
     ):
-        raise PermissionError("The publication request belongs to a different source or destination.")
+        raise PublicPermissionError("The publication request belongs to a different source or destination.")
     identity = {
         "source": _artifact_identity(artifact), "content_sha256": receipt.get("content_sha256"),
         "destination": destination, "actor_user_id": receipt.get("actor_user_id"), "request_id": receipt.get("request_id"),
@@ -911,10 +888,10 @@ def read_artifact_publication_request(document):
         or document.get("generated_artifact_source_blob_path") != artifact.get("blob_path")
         or type(document.get("version")) is not int or document["version"] < 1
     ):
-        raise ValueError("The publication request needs source reconciliation.")
+        raise PublicValueError("The publication request needs source reconciliation.")
     if binding:
         if not publication_binding_matches(receipt, document):
-            raise ValueError("The publication destination revision changed.")
+            raise PublicValueError("The publication destination revision changed.")
         return artifact, deepcopy(receipt), True
     return artifact, deepcopy(receipt), False
 
@@ -925,14 +902,14 @@ def enroll_legacy_artifact_publication(document, *, operation_guard, cleanup_onl
     if bound:
         return document
     if receipt.get("decision") or document.get("generated_artifact_promotion_status") != "pending_approval":
-        raise ValueError("Only an undecided pending legacy request may be enrolled.")
+        raise PublicValueError("Only an undecided pending legacy request may be enrolled.")
     operation_guard()
     source = _authorize_artifact(receipt["actor_user_id"], artifact["conversation_id"], artifact["id"])
     _authorize_destination(
         receipt["actor_user_id"], receipt["destination"], operation="delete" if cleanup_only else "upload",
     )
     if _artifact_identity(source) != _artifact_identity(artifact):
-        raise ValueError("The original publication source changed.")
+        raise PublicValueError("The original publication source changed.")
     with ExitStack() as resources:
         _read_publication_artifact_content(source, resources, receipt["content_sha256"], check=operation_guard)
         operation_guard()
@@ -946,7 +923,7 @@ def enroll_legacy_artifact_publication(document, *, operation_guard, cleanup_onl
         if current.get("decision") or any(
             key in current and current[key] != value for key, value in updates.items()
         ):
-            raise ValueError("The legacy request changed before enrollment.")
+            raise PublicValueError("The legacy request changed before enrollment.")
         return {**current, **updates}
 
     receipt, _ = _receipt_change(artifact, receipt["id"], bind)
@@ -976,7 +953,7 @@ def decide_artifact_publication(
         raise
     except PermissionError as exc:
         _log_uncertain("destination_authorization", exc)
-        raise PermissionError("Current publication source or destination access could not be confirmed.") from exc
+        raise PublicPermissionError("Current publication source or destination access could not be confirmed.") from exc
     except (AzureError, OSError, RuntimeError, ScreeningError) as exc:
         _log_uncertain("destination_decision", exc)
         raise RuntimeError("The publication decision could not be fully confirmed. Refresh the existing request.") from exc
@@ -998,33 +975,33 @@ def _decide_artifact_publication_with_content(
 ):
     require_generated_file_publication_allowed()
     if choice not in {"approved", "rejected", "cancelled"}:
-        raise ValueError("Invalid publication decision.")
+        raise PublicValueError("Invalid publication decision.")
     roles = ("Owner", "Admin", "DocumentManager", "User") if choice == "cancelled" else ("Owner", "Admin", "DocumentManager")
     if document.get("group_id"):
         assert_group_role(user_id, document["group_id"], allowed_roles=roles)
     elif document.get("public_workspace_id"):
         workspace = find_public_workspace_by_id(document["public_workspace_id"])
         if not workspace or get_user_role_in_public_workspace(workspace, user_id) not in roles:
-            raise PermissionError("You cannot decide this publication request.")
+            raise PublicPermissionError("You cannot decide this publication request.")
     else:
-        raise ValueError("Personal publication does not require workspace approval.")
+        raise PublicValueError("Personal publication does not require workspace approval.")
     binding = document.get(PUBLICATION_BINDING) or {}
     artifact = cosmos_messages_container.read_item(
         item=binding["artifact_message_id"], partition_key=binding["conversation_id"],
     )
     receipt, _ = _receipt_change(artifact, binding["receipt_id"], lambda current: None)
     if not receipt or not publication_binding_matches(receipt, document):
-        raise ValueError("The publication decision does not match its destination.")
+        raise PublicValueError("The publication decision does not match its destination.")
     destination = receipt["destination"]
     scope = destination["workspace_scope"]
     if scope not in {"group", "public"}:
-        raise ValueError("Personal publication does not require workspace approval.")
+        raise PublicValueError("Personal publication does not require workspace approval.")
     if (
         scope == "group" and destination["group_id"] != document.get("group_id")
         or scope == "public" and destination["public_workspace_id"] != document.get("public_workspace_id")
         or receipt["document_id"] != document["id"]
     ):
-        raise PermissionError("The publication belongs to a different workspace.")
+        raise PublicPermissionError("The publication belongs to a different workspace.")
     container = cosmos_group_documents_container if scope == "group" else cosmos_public_documents_container
     recorded_negative = (
         choice in {"rejected", "cancelled"} and (receipt.get("decision") or {}).get("choice") == choice
@@ -1040,22 +1017,22 @@ def _decide_artifact_publication_with_content(
         else:
             workspace = find_public_workspace_by_id(destination["public_workspace_id"])
             if not workspace or get_user_role_in_public_workspace(workspace, user_id) not in roles:
-                raise PermissionError("You cannot decide this publication request.")
+                raise PublicPermissionError("You cannot decide this publication request.")
         if choice == "cancelled" and receipt["actor_user_id"] != user_id:
-            raise PermissionError("Only the publication requester can cancel this request.")
+            raise PublicPermissionError("Only the publication requester can cancel this request.")
         current = _destination_document(container, receipt)
         if current is None:
             if not (recorded_negative or destination_deleted):
-                raise ValueError("The publication destination is unavailable.")
+                raise PublicValueError("The publication destination is unavailable.")
         elif not publication_binding_matches(receipt, current):
-            raise ValueError("The publication destination revision changed.")
+            raise PublicValueError("The publication destination revision changed.")
         return current
 
     authorize_decision()
     source_bytes = None
     if choice == "approved":
         if receipt.get("source_identity") != _artifact_identity(artifact):
-            raise ValueError("The original publication artifact changed.")
+            raise PublicValueError("The original publication artifact changed.")
         _authorize_artifact(receipt["actor_user_id"], artifact["conversation_id"], artifact["id"])
         _authorize_destination(receipt["actor_user_id"], destination)
         source_bytes = _read_publication_artifact_content(
@@ -1069,9 +1046,9 @@ def _decide_artifact_publication_with_content(
         current_document = authorize_decision()
         previous = current.get("decision")
         if previous and previous.get("choice") != choice:
-            raise ValueError("A different publication decision already committed.")
+            raise PublicValueError("A different publication decision already committed.")
         if choice == "approved" and not _publication_destination_admits_approval(current_document):
-            raise ValueError(PUBLICATION_SCREENING_HOLD_MESSAGE)
+            raise PublicValueError(PUBLICATION_SCREENING_HOLD_MESSAGE)
         if previous:
             return None
         current["decision"] = {
@@ -1098,7 +1075,7 @@ def _decide_artifact_publication_with_content(
                 receipt, _ = _receipt_change(artifact, receipt["id"], lambda saved: None)
                 current = authorize_decision()
                 if not _publication_destination_admits_approval(current):
-                    raise ValueError(PUBLICATION_SCREENING_HOLD_MESSAGE)
+                    raise PublicValueError(PUBLICATION_SCREENING_HOLD_MESSAGE)
                 queue_generated_document_processing(
                     document_id=receipt["document_id"], owner_user_id=receipt["actor_user_id"],
                     normalized_file_name=receipt["file_name"], file_content_bytes=source_bytes, **scope_args,

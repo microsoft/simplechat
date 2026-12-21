@@ -18,13 +18,14 @@ import sys
 import traceback
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / 'application' / 'single_app'
 CONFIG_FILE = APP_DIR / 'config.py'
-CHAT_ROUTE_FILE = APP_DIR / 'route_backend_chats.py'
+CHAT_ROUTE_FILE = CHAT_SOURCES
 BACKGROUND_EXPORT_FILE = APP_DIR / 'functions_tabular_generated_exports.py'
 GENERATED_EXPORTS_FILE = APP_DIR / 'functions_generated_file_exports.py'
 TABULAR_ORCHESTRATION_FILE = APP_DIR / 'functions_tabular_orchestration.py'
@@ -215,7 +216,7 @@ def named_action_result(function_name):
         'plugin_name': 'GeneratedFile',
         'function_name': 'use_action_result',
         'success': True,
-        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+        'function_result': json.dumps({'selected': True, 'results': [{'function_name': function_name}]}),
     }
 
 

@@ -59,6 +59,8 @@ This capability is available in the React V2 interface with shared backend enfor
 | --- | --- |
 | `application/single_app/functions_conversation_references.py` | Bootstrap-free reference normalization, private-owner checks, masking-first projection, search, and bounded excerpt packing. |
 | `application/single_app/functions_conversation_reference_runtime.py` | Runtime wiring to Cosmos containers and checked-history message projection. |
+| `application/single_app/functions_conversation_send_contract.py` | The conversation reference and send inputs that workflows and plans share. |
+| `application/single_app/functions_conversation_send_approvals.py` | The check of a queued send against the approval saved with its workflow or plan. |
 | `application/single_app/route_backend_conversations.py` | `/api/conversation-references` and `/api/conversation-references/resolve` routes. |
 | `application/single_app/functions_conversation_handoffs.py` | Durable handoff records, per-destination leases, FIFO queue admission, loop bounds, and AI turn dispatch. |
 | `application/single_app/route_backend_conversation_handoffs.py` | Authenticated Blueprint routes for creating, listing, inspecting, and cancelling handoffs. |

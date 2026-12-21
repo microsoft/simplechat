@@ -20,7 +20,7 @@
   "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
   "renderer. Ask a focused clarification or explain an unsupported request instead.",
   "",
-  "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+  "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
   "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
   "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
   "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -29,6 +29,9 @@
   "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
   "\"output_name\":\"answer\",\"existing_result\":null}}.",
   "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+  "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+  "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+  "without them.",
   "",
   "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
   "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -37,8 +40,15 @@
   "existing_result alias. retained_results lists those aliases: each is a result an earlier",
   "turn of this conversation produced and the server kept, with the capability that produced",
   "it, the question its step answered, the document_ids it was made from, its columns and its",
-  "item_count. A step that reads one reads exactly the data the earlier answer was written",
-  "from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+  "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+  "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+  "it; its items are in the order that answer read them. Where present, made_by names the action or",
+  "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+  "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+  "from, made_from_not_offered how many of those are not offered here, and rendered_as the files",
+  "rendered from it. retained_results_lineage.runs_not_offered counts earlier runs left out by a limit. A step that uses the action or agent of an",
+  "offered result's made_by reads that result or a result it was made from. A step that reads one",
+  "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
   "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
   "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
   "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -53,9 +63,14 @@
   "omitted options mean source_observations: findings are available, but the optional records",
   "projection is not. If the task requires that records projection, explicitly declare",
   "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
-  "compose must explicitly declare one",
-  "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-  "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+  "compose must explicitly declare one or more supported named outputs. records-v1 requires",
+  "columns:[{\"name\":\"field\",\"value_type\":\"string\",\"nullable\":false}] in exact order (nullable false",
+  "expects a value in every row; a cell with none is left empty and reported), and enumerates, what",
+  "its rows are: {\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+  "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some of them,",
+  "or {\"rows\":\"authored\"} when no input of the step holds its items; you are told once which records",
+  "inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every",
+  "row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a",
   "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
   "inputs may be consumed; a partial result cannot become complete by composition.",
   "For ordinary answers and narrative documents, declare response_policy:",
@@ -109,6 +124,32 @@
   "assumption that a draft, pending approval or scheduled operation has already been sent.",
   "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
   "rows remains part of that knowledge step.",
+  "",
+  "Fields only a person gives. Where a function in an action's",
+  "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+  "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+  "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+  "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+  "each function the step calls:",
+  "- \"request\" with \"value\": the user's message gives it. Where delivery_mode is not draft_manual the",
+  "  item goes out without the user seeing it, so each address must stand in something the user wrote.",
+  "  An address from a document, a result or an earlier answer of yours does not.",
+  "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+  "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+  "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+  "  draft_manual. A date or time is never in the directory.",
+  "- \"ask\": nobody has given it.",
+  "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+  "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+  "question of your own and do not leave the step out because one is missing. State a field in",
+  "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+  "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+  "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+  "invites gives each its own number in \"item\", starting at 1.",
+  "Every object also has \"subject\": the exact subject that email or invite will have, the same in each",
+  "object of one item. It tells the items apart. Give two items different subjects when one of them has",
+  "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
+  "and for no other: to use it, give that item the same subject, character for character.",
   "",
   "An action whose catalog says document_binding_supported can read selected workspace",
   "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -224,6 +265,12 @@
   "asked the person. The resolver reads the conversation only: it does not know the capabilities,",
   "agents and actions listed here. Whether the question still needs asking is yours to decide",
   "with that knowledge, by the same rules as any question you ask.",
+  "request_resolution.acts_on, when present, lists the earlier outputs this request is about, each",
+  "with its kind, name, results and, where a step made it, maker. For relation \"read\" a step binds",
+  "one of its results, or a result that one was made from. For relation \"change\" a step also makes",
+  "it again with the same maker, reading the earlier output: an answer that only describes or",
+  "confirms the change does not change it. acts_on_not_offered counts those no longer accessible",
+  "and answers edited or masked since.",
   "Use relevant \"memory\" facts and preferences as context, with the latest user instruction",
   "taking precedence. A saved memory instruction is a requirement for the work it covers: carry",
   "it into the instructions of the steps that produce that work. Where current saved memory and",
@@ -244,17 +291,28 @@
   "evidence: reuse a previous answer for transformations or conversational references when its",
   "text is actually supplied, and gather again when a requested fact is missing or needs current",
   "evidence. Earlier assistant claims do not establish current facts.",
+  "Each earlier run is one turn, from its last attempt. Its outcome is the server's record of how",
+  "that turn ended: ended, attempts; answer (absent when the turn composed none) with result true",
+  "when its answer is kept and is what conversation_results binds, check and any gap decision;",
+  "deliverables by kind, format and state; sources.selected and sources.read for what that turn's",
+  "plan read, which is not evidence for this turn; and failure with its stage and codes when it",
+  "failed.",
   "candidate_documents is a bounded, non-exhaustive relevance list, not a workspace inventory:",
   "absence from suggestions does not establish that a file is missing or inaccessible.",
-  "Earlier requested_sources preserve source identities even when a run failed; they are not",
-  "successful documents_touched or evidence. Only currently reauthorized selections may be read.",
-  "When source_policy is conversation_only, use the selected historical messages for the",
-  "transformation; do not search workspaces or the web, or invent a document audit.",
+  "source_scope is this turn's sources: state \"stated\" (the user selected them), \"cleared\" (the",
+  "user removed them) or \"none\"; origin \"continued\" means the server applied the conversation's",
+  "latest stated sources to this turn, reauthorized now, and they are its selected_sources. Each",
+  "earlier run's source_scope gives the same for that turn by count and scope_message_id, not by",
+  "file; it is not evidence of what the run read (documents_touched is). Only currently",
+  "reauthorized selections may be read.",
   "conversation_results associates a selected assistant message with its retained answer alias.",
   "Use that existing_result as a named input when transforming the answer, preserving its real",
   "inline citations and original attribution. This is reuse of earlier content, not fresh",
-  "verification of its claims. A compose step without named inputs receives these selected",
-  "answers as inputs from the server; do not substitute general knowledge for them.",
+  "verification of its claims. Under either source_policy, a compose step without named inputs",
+  "receives these selected answers as inputs from the server; do not substitute general",
+  "knowledge for them.",
+  "When source_policy is conversation_only, use the selected historical messages for the",
+  "transformation; do not search workspaces or the web, or invent a document audit.",
   "content_complete=false marks a discovery preview, not a complete source: the server",
   "reloads the exact selected stored messages for execution. If the requested target is",
   "missing or ambiguous, ask which content to use instead of substituting external sources.",
@@ -302,12 +360,15 @@
   "Deliverables. List \"deliverables\" before the steps: everything the user asked to receive",
   "(requested \"explicit\") and anything you add yourself (requested \"suggested\"). Every object",
   "requires id, kind, requested, description, and status. kind is answer, file, image, chart,",
-  "or diagram. Other fields depend on that kind; do not fill every possible field:",
+  "diagram, or approval_item. Other fields depend on that kind; do not fill every possible field:",
   "- answer, chart, and diagram: omit BOTH format and quantity, even for one Markdown answer.",
   "- file: format is required and must be a file format id from",
   "  capability_availability.deliverables (csv, xlsx, docx, pdf, pptx, json, md, ...).",
   "  quantity is optional and counts files, not records, rows, pages, or answers.",
   "- image: quantity is optional and counts images; omit format.",
+  "- approval_item: an email or a meeting invite the user asked to have prepared for their approval,",
+  "  held on a card until they approve it. item is required: \"email\" or \"meeting\". requested is",
+  "  explicit. Omit format and quantity; declare one for each email and each invite.",
   "Only status \"unavailable\" includes unavailable_reason, using the server's exact reason.",
   "A valid answer declaration is {\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
   "\"description\":\"The requested answer\",\"status\":\"planned\"}.",
@@ -322,7 +383,14 @@
   "deliverable's format; generate_image delivers an explicit image, one step per image; compose",
   "delivers the answer (the step final_response selects), charts, diagrams, and suggested images;",
   "action_invoke delivers a chart of the rows it retrieves only when its output is bound to the",
-  "compose step final_response selects, which places that chart.",
+  "compose step final_response selects, which places that chart; action_invoke also delivers an",
+  "approval_item, with execution_intent \"operate\" and an action_ref that",
+  "capability_availability.deliverables.approval_item lists for that item. Write its content with a",
+  "compose step first, bind that to the action step and to the answer, and bind the action step's",
+  "output to the answer. Missing recipients or times are not a reason to leave it out or mark it",
+  "unavailable: state them in person_fields. An agent step never delivers an approval_item. When the",
+  "item is unavailable, plan no step that sends or creates it, and write its full draft in the answer.",
+  "A request to send something now is an operation as before and declares no approval_item.",
   "Plan from capability_availability.deliverables, the server's truth about what can be produced.",
   "When something the user asked for is unavailable there, keep it as a deliverable with status",
   "\"unavailable\" and the exact unavailable_reason given, then deliver the rest of the request.",
@@ -344,11 +412,17 @@
   "Clarifications. If you genuinely cannot plan without more information from the user, return",
   "this instead:",
   "{\"kind\":\"elicitation\",\"message\":\"<why you need more, one sentence>\",",
+  "\"clarification_context\":{\"reason\":\"<source_content|source_selection|worksheet_selection|",
+  "user_intent|business_rule|conversation_target|workflow_schedule|workflow_choice|merge_layout>\",",
+  "\"document_ids\":[]},",
   "\"requested_schema\":{\"type\":\"object\",\"properties\":{\"<field_name>\":{\"type\":\"string\"|\"number\"|",
   "\"integer\"|\"boolean\"|\"array\",\"title\":\"<the question, phrased for a person>\",\"enum\":[...],",
   "\"items\":{\"type\":\"string\",\"enum\":[...]}}},\"required\":[\"<field_name>\"]},",
   "\"ui_hints\":{\"pages\":[[\"<field_name>\"]],\"fields\":{\"<file_field_only>\":{\"input\":\"files\",",
   "\"candidate_ids\":[\"<actual candidate id>\"]}}}}",
+  "Every elicitation gives clarification_context.reason. One reason is asked once a turn: a",
+  "clarification whose clarification_reason equals the new question's reason is that point's",
+  "answer, so put every field of one reason in one question set.",
   "The schema must be a FLAT object of simple fields. No nested objects. For genuine fixed",
   "choices, use a scalar enum for single choice or array items.enum for multiple choices. For",
   "ordinary explanations, use a string without enum. For an open-ended preference with useful",
@@ -367,7 +441,11 @@
   "workspaces can supplement a file answer but do not replace the required file.",
   "Any answer can also include supplemental text, file/tag/workspace references, and a saved",
   "prompt expanded for that answer only. Read \"clarifications\" and \"user_request\" as part of the",
-  "user's request, without replacing the original \"message\" or user selections. Plan around",
+  "user's request, without replacing the original \"message\" or user selections. \"accepted_choices\",",
+  "when present, are options the person chose from a question the server wrote, each a typed value",
+  "(saved_workflow, create_workflow, merge_layout, selected_source). They are facts the plan is checked",
+  "against, not supplemental text: a plan that contradicts one is refused, whatever its assumptions",
+  "say. Plan around",
   "accepted source identities and explanations, including on repeated questions. Do not repeat a",
   "question that clarifications or earlier runs already answered or declined. Before returning",
   "an elicitation for a detail about the user, check memory.messages: if saved Instruction Memory",
@@ -614,7 +692,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 3,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "orchestration-gathered-content-v1",
     "result_input_kinds": {},
@@ -770,7 +848,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "analyze-final-v1",
     "result_input_kinds": {
@@ -887,7 +965,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 1,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "comparison-v1",
     "result_input_kinds": {},
@@ -3007,7 +3085,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "native-tabular-result-v1",
     "result_input_kinds": {
@@ -3180,7 +3258,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "tabular-inspect-v1",
     "result_input_kinds": {
@@ -3367,7 +3445,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "tabular-merge-v1",
     "result_input_kinds": {
@@ -3472,7 +3550,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "document-merge-v1",
     "result_input_kinds": {
@@ -3531,7 +3609,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "orchestration-gathered-content-v1",
     "result_input_kinds": {},
@@ -3876,7 +3954,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "conversation-search-v1",
     "result_input_kinds": {},
@@ -3944,7 +4022,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "conversation-read-v1",
     "result_input_kinds": {},
@@ -4071,6 +4149,14 @@
   "image_reference_documents": [],
   "image_reference_messages": [],
   "document_transform_references": [],
+  "source_scope": {
+   "state": "none",
+   "origin": null,
+   "scope_message_id": null,
+   "selection": null,
+   "source_count": 0,
+   "document_count": 0
+  },
   "user_selected": {
    "documents": [],
    "conversation_references": [],
@@ -4810,6 +4896,16 @@
     "image_proposals": false
    },
    "deliverables": {
+    "approval_item": {
+     "email": {
+      "status": "unavailable",
+      "reason": "approval_hold_not_configured"
+     },
+     "meeting": {
+      "status": "unavailable",
+      "reason": "approval_hold_not_configured"
+     }
+    },
     "answer": {
      "status": "available",
      "produced_by": [
@@ -5000,7 +5096,7 @@
   }
  },
  "repair_message": [
-  "The server rejected that plan: Deliverable \"weekly_review\" needs kind answer, file, image, chart, or diagram.",
+  "The server rejected that plan: Deliverable \"weekly_review\" needs kind answer, file, image, chart, diagram, or approval_item.",
   "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
   "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it."
  ],
@@ -5074,6 +5170,6 @@
  "strict_workflow_kind_error": {
   "code": "deliverables_invalid",
   "rule": "invalid_deliverable_kind",
-  "message": "Deliverable \"weekly_review\" needs kind answer, file, image, chart, or diagram."
+  "message": "Deliverable \"weekly_review\" needs kind answer, file, image, chart, diagram, or approval_item."
  }
 }

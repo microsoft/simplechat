@@ -87,14 +87,20 @@ export function ComposerHighlight({
     text,
     tokens,
     backdropRef,
+    provisional = null,
 }: {
     text: string;
     /** The tokens currently backed by a chip. */
     tokens: ReadonlySet<string>;
     backdropRef: RefObject<HTMLDivElement>;
+    /**
+     * Dictated words still being recognized. They are drawn muted until final; only the colour
+     * changes, so the backdrop keeps the textarea's exact layout.
+     */
+    provisional?: { start: number; end: number } | null;
 }) {
     const parsed = [...parseContextTokens(text), ...parseConversationTokens(text)].sort((left, right) => left.start - right.start);
-    const pieces: Array<{ key: string; value: string; chip: boolean }> = [];
+    const pieces: Array<{ key: string; value: string; chip: boolean; provisional?: boolean }> = [];
 
     let cursor = 0;
     parsed.forEach((token, index) => {
@@ -115,6 +121,9 @@ export function ComposerHighlight({
     if (cursor < text.length) {
         pieces.push({ key: `text-${cursor}`, value: text.slice(cursor), chip: false });
     }
+    const drawn = provisional && provisional.end > provisional.start
+        ? splitProvisional(pieces, provisional)
+        : pieces;
 
     return (
         <div
@@ -122,7 +131,7 @@ export function ComposerHighlight({
             aria-hidden="true"
             className={`pointer-events-none absolute inset-0 overflow-hidden text-text-1 ${COMPOSER_TEXT_CLASS}`}
         >
-            {pieces.map((piece) =>
+            {drawn.map((piece) =>
                 piece.chip ? (
                     <span
                         key={piece.key}
@@ -134,6 +143,10 @@ export function ComposerHighlight({
                     >
                         {piece.value}
                     </span>
+                ) : piece.provisional ? (
+                    <span key={piece.key} data-dictation="provisional" className="text-text-3 transition-colors duration-200">
+                        {piece.value}
+                    </span>
                 ) : (
                     <span key={piece.key}>{piece.value}</span>
                 ),
@@ -141,4 +154,39 @@ export function ComposerHighlight({
             {text.endsWith('\n') && <span>{'\u200b'}</span>}
         </div>
     );
+}
+
+type HighlightPiece = { key: string; value: string; chip: boolean; provisional?: boolean };
+
+/** Cut plain pieces at the provisional range so its words can be drawn muted. */
+function splitProvisional(
+    pieces: readonly HighlightPiece[],
+    range: { start: number; end: number },
+): HighlightPiece[] {
+    const result: HighlightPiece[] = [];
+    let offset = 0;
+    for (const piece of pieces) {
+        const start = offset;
+        const end = offset + piece.value.length;
+        offset = end;
+        if (piece.chip || end <= range.start || start >= range.end) {
+            result.push(piece);
+            continue;
+        }
+        const cutStart = Math.max(start, range.start) - start;
+        const cutEnd = Math.min(end, range.end) - start;
+        if (cutStart > 0) {
+            result.push({ ...piece, key: `${piece.key}-a`, value: piece.value.slice(0, cutStart) });
+        }
+        result.push({
+            ...piece,
+            key: `${piece.key}-p`,
+            value: piece.value.slice(cutStart, cutEnd),
+            provisional: true,
+        });
+        if (cutEnd < piece.value.length) {
+            result.push({ ...piece, key: `${piece.key}-b`, value: piece.value.slice(cutEnd) });
+        }
+    }
+    return result;
 }

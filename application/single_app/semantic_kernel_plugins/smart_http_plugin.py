@@ -43,6 +43,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 import re
 import functools
 
+from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
 from functions_outbound_http import create_guarded_aiohttp_session
 
@@ -194,7 +195,7 @@ class SmartHttpPlugin:
             "plugin_type": "SmartHttpPlugin"
         }
         self.function_calls.append(call_data)
-        self.logger.info(f"[SMART_HTTP_PLUGIN] Tracked function call: {function_name} ({duration:.3f}s) -> {url}")
+        log_event("[SMART_HTTP_PLUGIN] Tracked function call", extra={"operation_name": function_name, "duration_seconds": round(duration, 3)})
         
     @async_plugin_logger("SmartHttpPlugin")
     @kernel_function(
@@ -226,7 +227,7 @@ class SmartHttpPlugin:
                 }
                 
                 async with session.get(uri, headers=headers) as response:
-                    if response.status != 200:
+                    if not 200 <= response.status < 300:
                         error_result = f"Error: HTTP {response.status} - {response.reason}"
                         self._track_function_call("get_web_content", parameters, error_result, call_start, uri, "error")
                         return error_result
@@ -266,6 +267,10 @@ class SmartHttpPlugin:
                         else:
                             content = raw_content
                             
+                        if not content.strip():
+                            result = f"HTTP {response.status}: the request succeeded and returned no content."
+                            self._track_function_call("get_web_content", parameters, result, call_start, uri, "text/plain")
+                            return result
                         if 'text/html' in content_type:
                             result = self._process_html_content(content, uri)
                             self._track_function_call("get_web_content", parameters, result, call_start, uri, "text/html")
@@ -742,7 +747,7 @@ class SmartHttpPlugin:
                 }
                 
                 async with session.post(uri, data=body, headers=headers) as response:
-                    if response.status not in [200, 201, 202]:
+                    if not 200 <= response.status < 300:
                         error_result = f"Error: HTTP {response.status} - {response.reason}"
                         self._track_function_call("post_web_content", parameters, error_result, call_start, uri, "error")
                         return error_result
@@ -754,6 +759,11 @@ class SmartHttpPlugin:
                     else:
                         content = raw_content
                     result = self._truncate_content(content, "POST response")
+                    if response.status == 202:
+                        notice = "HTTP 202: the service accepted the request but has not finished it."
+                        result = f"{notice}\n\n{result}" if content.strip() else notice
+                    elif not content.strip():
+                        result = f"HTTP {response.status}: the request succeeded and returned no content."
                     self._track_function_call("post_web_content", parameters, result, call_start, uri, "application/json")
                     return result
                     

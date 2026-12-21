@@ -103,8 +103,10 @@ with offline_app_imports() as environment:
         module = importlib.import_module(name)
         if name == "functions_collaboration" and not callable(getattr(module, "mirror_source_message_to_collaboration", None)):
             raise AssertionError("functions_collaboration mirror helper is missing")
-        if name == "functions_orchestration_collaboration" and not callable(getattr(module, "delete_orchestration_backing", None)):
-            raise AssertionError("functions_orchestration_collaboration delete helper is missing")
+        if name == "functions_orchestration_collaboration" and not callable(getattr(module, "mirror_orchestration_answer", None)):
+            raise AssertionError("functions_orchestration_collaboration mirror helper is missing")
+        if name == "functions_orchestration_backing_deletion" and not callable(getattr(module, "delete_orchestration_backing", None)):
+            raise AssertionError("functions_orchestration_backing_deletion delete helper is missing")
     if environment.network_attempts:
         raise AssertionError("A cold import swallowed a network attempt")
 print("PASS: shared Orchestrate collaboration cold imports")
@@ -113,8 +115,8 @@ print("PASS: shared Orchestrate collaboration cold imports")
 
 @pytest.mark.parametrize("optimized", [False, True], ids=["normal", "optimized"])
 @pytest.mark.parametrize("order", [
-    "functions_orchestration_collaboration,functions_collaboration",
-    "functions_collaboration,functions_orchestration_collaboration",
+    "functions_orchestration_collaboration,functions_collaboration,functions_orchestration_backing_deletion",
+    "functions_collaboration,functions_orchestration_collaboration,functions_orchestration_backing_deletion",
 ], ids=["orchestration-first", "collaboration-first"])
 def test_real_modules_load_cold_offline_in_either_order(order, optimized):
     command = [sys.executable, "-B", *(["-O"] if optimized else []), "-c", PROBE, str(APP), str(TESTS), order]

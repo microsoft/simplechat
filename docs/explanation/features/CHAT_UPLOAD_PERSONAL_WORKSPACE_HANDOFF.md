@@ -379,6 +379,7 @@ UI tests should cover:
 - `application/single_app/route_frontend_chats.py` - current chat upload route.
 - `application/single_app/route_backend_documents.py` - personal workspace upload, delete, and tag APIs.
 - `application/single_app/functions_documents.py` - document metadata, chunk saving, tag propagation, and delete helpers.
+- `application/single_app/functions_document_intake.py` - queues the uploaded file into workspace processing (`queue_personal_workspace_upload_from_temp_file`).
 - `application/single_app/route_backend_conversations.py` - single and bulk conversation delete lifecycle.
 - `application/single_app/static/js/chat/chat-input-actions.js` - chat upload client contract.
 - `application/single_app/static/js/workspace/workspace-documents.js` - workspace upload and delete modal flows.

@@ -15,7 +15,6 @@ def configure_action_credential_runtime():
     import functions_authentication
     import functions_settings
     import functions_workspace_identities as identities
-    import route_backend_chats
     from content_screening import access
     from flask import has_request_context, request
 
@@ -30,13 +29,17 @@ def configure_action_credential_runtime():
 
         return authorize_shared_orchestration(shared, user_id, read_only=True)
 
-    from config import cosmos_collaboration_conversations_container, cosmos_collaboration_messages_container
+    from config import (
+        cosmos_collaboration_conversations_container, cosmos_collaboration_messages_container,
+        cosmos_conversations_container,
+    )
+    from functions_personal_conversation_access import _authorize_personal_conversation_access
 
     conversations = CredentialConversations(
-        personal_container=route_backend_chats.cosmos_conversations_container,
+        personal_container=cosmos_conversations_container,
         shared_container=cosmos_collaboration_conversations_container,
         message_container=cosmos_collaboration_messages_container,
-        authorize_personal=route_backend_chats._authorize_personal_conversation_access,
+        authorize_personal=_authorize_personal_conversation_access,
         authorize_shared=authorize_shared, authorize_orchestration=authorize_orchestration,
     )
 
@@ -214,4 +217,6 @@ def configure_action_credential_runtime():
             ),
         ]
 
-    configure_user_input(UserInputServices(normalize_question, normalize_answer, capture_citations))
+    from functions_chat_content_checks import check_display_text
+
+    configure_user_input(UserInputServices(normalize_question, normalize_answer, check_display_text, capture_citations))

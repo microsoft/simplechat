@@ -2,6 +2,8 @@
 
 from urllib.parse import quote
 
+from azure.cosmos import exceptions
+import logging
 from config import *
 import requests
 from flask import jsonify, request, session
@@ -47,6 +49,15 @@ from functions_orchestration_schema import APPROVAL_MODES
 from functions_public_workspaces import update_active_public_workspace_for_user
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+# Names other modules take from this one, through `from route_backend_users import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_users",
+]
 
 
 PROFILE_LOOKUP_MEMBERSHIP_STATUSES = {
@@ -610,7 +621,7 @@ def register_route_backend_users(bp):
                     # Microphone permission settings
                     'microphonePermissionPreference', 'microphonePermissionState',
                     # Text-to-speech settings
-                    'ttsEnabled', 'ttsVoice', 'ttsSpeed', 'ttsAutoplay',
+                    'ttsEnabled', 'ttsVoice', 'ttsSpeed', 'ttsAutoplay', 'ttsQuality',
                     # AI response completion audio settings
                     'chatCompletionAudioEnabled', 'chatCompletionAudioMuted',
                     'chatCompletionAudioSound', 'chatCompletionAudioVolume',
@@ -754,6 +765,12 @@ def register_route_backend_users(bp):
                     if selected_sound not in CHAT_COMPLETION_AUDIO_SOUND_IDS:
                         return jsonify({"error": "Invalid completion audio sound"}), 400
                     settings_to_update["chatCompletionAudioSound"] = selected_sound
+
+                if "ttsQuality" in settings_to_update:
+                    tts_quality = str(settings_to_update.get("ttsQuality") or "").strip().lower()
+                    if tts_quality not in ("hd", "sd"):
+                        return jsonify({"error": "Invalid ttsQuality preference"}), 400
+                    settings_to_update["ttsQuality"] = tts_quality
 
                 if "chatCompletionAudioVolume" in settings_to_update:
                     volume = settings_to_update.get("chatCompletionAudioVolume")

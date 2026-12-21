@@ -12,6 +12,7 @@ work. A wait in a run that can still continue keeps blocking a retry. Real lease
 and retained results run; only storage transport and producer/model I/O are isolated.
 """
 
+import importlib
 from types import SimpleNamespace
 
 import pytest
@@ -87,7 +88,7 @@ def test_the_retry_reuses_completed_work_and_finishes_the_interrupted_step(durab
     assert child['retry_reused_step_ids'] == ['retained']
     assert 'pending_results' not in child and 'task_results' not in child
 
-    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': durable.recovery.lease_fields()})
+    child = durable.recovery._replace(child, {'status': 'running', 'execution_lease': importlib.import_module("functions_orchestration_leases").lease_fields()})
     durable.case.model.replies.extend(['Interrupted work finished this time.', 'Answer from both results.'])
     result = durable.run(child, durable.fresh_context(child))
     assert result['status'] == 'completed', result

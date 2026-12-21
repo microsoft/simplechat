@@ -2,8 +2,9 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.145
+Version: 1.0.201
 Implemented in: 1.0.83
+A whole-answer check read as it was saved, and turns checked by the claim check stand-in: 1.0.201
 
 This test ensures that:
 
@@ -25,7 +26,6 @@ the network is blocked.
 """
 
 import importlib
-import json
 import os
 import sys
 from copy import copy, deepcopy
@@ -148,27 +148,30 @@ ANSWER = "Three sites are listed. The register does not give the 2025 figures."
 
 
 def _whole_answer_check(other_status):
-    """A check made on the whole answer with no correction allowed: one requirement met by a stated
-    gap, and one the check left with ``other_status``."""
-    reply = {"requirements": [
+    """A check made on the whole answer, as it was saved until 1.0.201, with no correction left:
+    one requirement met by a stated gap, and one the check left with ``other_status``. No check
+    is made this way from 1.0.201; a saved one is still read."""
+    requirements = [
         {"id": "figures", "requirement": "Give the 2025 figures.", "status": "satisfied", "met_by": "stated_gap",
          "reason": "The answer says the register does not give them.", "evidence_refs": [],
          "answer_quote": "The register does not give the 2025 figures.", "aspect": "content",
-         "gap_kind": "information_missing"},
+         "gap_kinds": ["information_missing"], "gap_deliverables": []},
         {"id": "sites", "requirement": "Name each site's owner.", "status": other_status, "met_by": "not_met",
-         "reason": "Not settled.", "evidence_refs": [], "answer_quote": "", "aspect": "content", "gap_kind": ""},
-    ]}
+         "reason": "Not settled.", "evidence_refs": [], "answer_quote": "", "aspect": "content"},
+    ]
     policy = {
-        **completeness.completeness_policy({"enable_chat_orchestration_gather_again": True}, "chat_orchestration"),
-        "max_corrections": 0,
+        key: value for key, value in completeness.completeness_policy(
+            {"enable_chat_orchestration_gather_again": True}, "chat_orchestration",
+        ).items() if key != completeness.CLAIM_CHECK_POLICY_KEY
     }
-    _answer, state = completeness.check_and_correct(
-        ANSWER, instruction={"instruction": "Say what the register holds."},
-        contract={"outputs": [{"name": "answer", "kind": "markdown-v1"}]}, evidence={},
-        policy=policy, invoke=lambda messages, stage, response_format=None: json.dumps(reply),
-        validate=lambda candidate: [],
-    )
-    return state
+    return {
+        "status": "incomplete", "deterministic_status": "passed", "candidate": ANSWER,
+        "policy": {**policy, "max_corrections": 0}, "requirements": requirements,
+        "attempts": [{
+            "candidate_sha256": completeness._digest(ANSWER),
+            "deficiencies": [{"id": "sites", "status": other_status, "aspect": "content"}],
+        }],
+    }
 
 
 def test_an_answer_delivered_with_what_its_check_left_has_its_stated_gaps():
@@ -402,16 +405,11 @@ def test_a_retained_final_report_that_states_a_gap_says_why_it_is_not_held(harne
     harness.settings.update({"enable_chat_orchestration_completeness_check": True, **ON})
 
     def model_reply():
-        if harness.model_calls[-1]["messages"][0]["content"].startswith("Independently check"):
-            return json.dumps({"requirements": [{
-                "id": "details", "requirement": "Retain every original finding, including the last item.",
-                "status": "satisfied", "met_by": "stated_gap",
-                "reason": "The report says the document gives no date for the last item.",
-                "evidence_refs": ["records"], "answer_quote": "Complete finding 006.", "aspect": "content",
-                "gap_kind": "information_missing",
-            }]})
         return narrative_io["reply"]()
 
+    # The report says of each finding that its optional field is not specified: the claim check
+    # (its stand-in) reads those parts as a gap a source could fill.
+    harness.claim_gaps = {"**optional:** Not specified": "information_missing"}
     harness.create([{
         "step_id": "analyze", "capability_id": "document_analyze",
         "arguments": {
@@ -433,7 +431,8 @@ def test_a_retained_final_report_that_states_a_gap_says_why_it_is_not_held(harne
     assert harness.read()["status"] == "completed", harness.read().get("failure")
     [row] = _stored_steps(harness)
     report = row["task_completeness"]
-    assert report["status"] == "complete" and [item["met_by"] for item in report["requirements"]] == ["stated_gap"]
+    assert report["status"] == "complete"
+    assert [item["met_by"] for item in report["requirements"]] == ["stated_gap", "answer"]
     assert report["gather_again_skipped"] == "retained_final_answer"
     assert _observations(execution.context, harness.run_id) == [("delivered", "retained_final_answer", 1)]
     print("Test passed!")

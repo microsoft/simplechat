@@ -32,8 +32,8 @@ from functions_generated_export_contracts import (
     GeneratedTextExportSource,
 )
 from functions_generated_export_registry import (
-    get_generated_file_export_catalog,
-    get_prepared_slide_deck_schema,
+    PREPARED_SLIDE_DECK_VERSION,
+    prepared_content_schema,
     resolve_generated_file_export_format,
 )
 from functions_request_intent import filter_requested_formats
@@ -213,14 +213,20 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
 )
 
 # The rows of a generated file are the rows the reply names (from 1.0.90): the table in the
-# reply, or the result of one action the agent named by calling GeneratedFile.use_action_result.
+# reply, or the action results the agent named by calling GeneratedFile.use_action_result (one
+# result before 1.0.261, one or more since).
 # The server no longer picks action rows itself, reaches back to an earlier turn, or reads the
 # request's wording to decide whether action rows may stand in for the reply.
 NAMED_ACTION_RESULT_PLUGIN_NAME = 'GeneratedFile'
 NAMED_ACTION_RESULT_FUNCTION_NAME = 'use_action_result'
 NAMED_ACTION_RESULT_REASON_CODE = 'named_action_result'
+# The column that says which named result a row came from, when several are named.
+NAMED_ACTION_RESULT_SOURCE_COLUMN = 'source_result'
+NAMED_ACTION_RESULT_MAX_RESULTS = 10
+NAMED_ACTION_RESULT_MAX_CONDITION_VALUES = 50
 # Bounds on what a selection's result tells the agent.
 NAMED_ACTION_RESULT_MAX_COLUMNS = 50
+NAMED_ACTION_RESULT_MAX_LISTED_VALUES = 20
 NAMED_ACTION_RESULT_MAX_LISTED_FUNCTIONS = 40
 # The paging key a row-returning action sets while more rows remain (the tabular plugin's).
 NAMED_ACTION_RESULT_MORE_ROWS_KEYS = {'hasmore'}
@@ -238,8 +244,8 @@ ROW_SOURCE_CURRENT_ACTION = 'structured function result'
 GENERATED_FILE_ROWS_CONTRACT = (
     'The file\'s rows are the rows you name, and only those: the table in your reply, or, '
     f'when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.{NAMED_ACTION_RESULT_FUNCTION_NAME}, '
-    'the rows of one of your action results from this turn that you name with it. A named result '
-    'replaces the reply\'s table as the file\'s rows. With neither, no file is made, and the saved '
+    'the rows of one or more of your action results from this turn that you name with it. Named results '
+    'replace the reply\'s table as the file\'s rows. With neither, no file is made, and the saved '
     'reply says so.'
 )
 CSV_PUBLICATION_GUIDANCE = (
@@ -251,7 +257,7 @@ CSV_PUBLICATION_GUIDANCE = (
 # How a JSON or XML reply names its content: the payload as the whole reply, or a named result.
 _STRUCTURED_NAMING_GUIDANCE = (
     f'when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.{NAMED_ACTION_RESULT_FUNCTION_NAME}, '
-    'name one of your action results from this turn with it: its rows become the file, and your reply '
+    'name one or more of your action results from this turn with it: their rows become the file, and your reply '
     'is then a short plain-language note. With neither, no file is made, and the saved reply says so.'
 )
 # Agents commonly re-request an action from the same start time, which re-reads rows already held.
@@ -751,7 +757,7 @@ def build_generated_file_export(
     assistant_rows = extract_assistant_table_entries(assistant_text)
     if not assistant_rows and _assistant_reply_requests_clarification(assistant_text):
         return None
-    # The rows the reply names: one action result the agent named, else the reply's table.
+    # The rows the reply names: the action results the agent named, else the reply's table.
     named = find_named_action_result(function_results)
     if named is not None and named.get('finding'):
         # The agent named a result that this turn's calls no longer show: no file, not
@@ -798,7 +804,7 @@ def build_structured_artifact_rows_payload(
     output_format: str,
     function_results: Optional[List[Dict[str, Any]]] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Serialize the action result the agent named, for a JSON or XML reply that did not carry it.
+    """Serialize the action results the agent named, for a JSON or XML reply that did not carry it.
 
     ``None`` when no result was named (from 1.0.90): the server no longer picks action rows,
     or rows from an earlier turn, for a reply that names none.
@@ -845,103 +851,373 @@ def _result_payload_reports_more_rows(payload: Any) -> bool:
     )
 
 
-def resolve_named_action_result(
+def resolve_named_action_results(
     function_results: Optional[List[Dict[str, Any]]],
-    function_name: Any,
-    plugin_name: Any = '',
+    named_results: Optional[Sequence[Dict[str, Any]]],
 ) -> Dict[str, Any]:
-    """The rows of the action result an agent named, read from this turn's calls (from 1.0.90).
+    """The file rows of the action results an agent named, read from this turn's calls.
 
-    ``function_name`` is the function's name as the agent called it, without its plugin prefix;
-    ``plugin_name``, when given, is the plugin named in the calls' records. Every successful
-    call of that function this turn contributes its rows, in call order; a row an earlier page of
-    the same function already gave is not repeated. Tabular results are read like any other.
+    Each entry of ``named_results`` (from 1.0.261; one result before) holds:
 
-    Returns ``rows``, ``row_count``, ``call_count``, ``columns``, ``rows_truncated`` (the last
-    call says more rows remain, or a call says it truncated) and the matched ``function_name``
-    and ``plugin_name``; or ``finding``, a closed code with its typed detail:
-    ``function_name_missing``, ``function_not_called`` (with ``nameable_functions``),
-    ``function_ambiguous`` (with ``plugin_names``) or ``result_has_no_rows``.
+    - ``function_name``: the function as the agent called it, without its plugin prefix;
+    - ``plugin_name`` (optional): the plugin, by the name the agent called it under or by the
+      label its call records carry;
+    - ``argument_columns`` (optional): arguments of the calls kept as columns on each call's
+      rows, for calls whose rows do not say which call they came from;
+    - ``rows_where`` (optional): ``{column, values}``; only the rows whose cell in that column
+      equals one of the values are kept.
+
+    Every successful call of a named function this turn contributes its rows, in call order; a
+    row an earlier call already gave, with equal argument columns, is a repeat and is left out.
+    With more than one result named, each row says which result it came from
+    (``source_result``), the columns are the union, and a cell is empty where its result has no
+    such column.
+
+    Returns ``rows``, ``row_count``, ``columns`` (with ``column_count`` and, for several
+    results, ``column_sources``: the columns only some results supply), ``rows_truncated`` and
+    ``results``, one record per entry that also names it again; or ``finding``, a closed code,
+    with ``refused_results`` (each refused entry, its code and typed detail) and
+    ``nameable_results``. One refused entry selects nothing.
     """
-    name = str(function_name or '').strip()
-    plugin = str(plugin_name or '').strip()
     calls = [
         function_result for function_result in function_results or []
         if isinstance(function_result, dict) and function_result.get('success') is not False
         and not _is_named_selection_citation(function_result)
     ]
+    entries = list(named_results or [])
+    if not entries:
+        return _named_results_finding(calls, 'results_missing', [])
+    if len(entries) > NAMED_ACTION_RESULT_MAX_RESULTS:
+        return _named_results_finding(
+            calls, 'too_many_results', [], result_count=len(entries), max_results=NAMED_ACTION_RESULT_MAX_RESULTS,
+        )
+
+    resolved, refused = [], []
+    for index, entry in enumerate(entries):
+        result = _resolve_named_entry(calls, entry if isinstance(entry, dict) else {})
+        identity = (result.get('function_name'), result.get('plugin_name'))
+        if not result.get('finding') and identity in [
+            (item['function_name'], item['plugin_name']) for item in resolved
+        ]:
+            # Named twice, a result's rows would be in the file twice.
+            result = {'finding': 'result_named_twice', 'function_name': identity[0], 'plugin_name': identity[1]}
+        if result.get('finding'):
+            refused.append({'index': index, 'error_code': result.pop('finding'), **result})
+        else:
+            resolved.append(result)
+    if refused:
+        return _named_results_finding(calls, refused[0]['error_code'], refused)
+    return _merge_named_results(resolved)
+
+
+def _named_results_finding(calls, code, refused, **detail):
+    return {
+        'finding': code, **detail,
+        **({'refused_results': refused} if refused else {}),
+        'nameable_results': _nameable_results(calls),
+    }
+
+
+def _nameable_results(calls):
+    """What this turn's calls hold that can be named, with what is needed to name it."""
+    groups = {}
+    for call in calls:
+        key = (_citation_name(call, 'function_name'), _citation_name(call, 'plugin_name'), _citation_name(call, 'called_plugin_name'))
+        if key[0]:
+            groups.setdefault(key, []).append(call)
+    nameable = []
+    for (function_name, label, called_name), group in groups.items():
+        gathered = _gather_call_rows(group, [])
+        if gathered['rows']:
+            nameable.append({
+                'function_name': function_name,
+                'plugin_name': called_name or label,
+                'call_count': len(group),
+                'row_count': len(gathered['rows']),
+                'columns': _row_columns(gathered['rows'])[:NAMED_ACTION_RESULT_MAX_COLUMNS],
+                'calls_differ_by': gathered['calls_differ_by'],
+            })
+    return nameable[:NAMED_ACTION_RESULT_MAX_LISTED_FUNCTIONS]
+
+
+def _citation_name(call, key):
+    return str(call.get(key) or '').strip()
+
+
+def _distinct(values):
+    return list(dict.fromkeys(values))
+
+
+def _row_columns(rows):
+    return _distinct(column for row in rows for column in row)
+
+
+def _free_column_name(base, taken):
+    """``base``, or ``base_2`` and on when a result's own column already has that name."""
+    name, suffix = base, 2
+    while name in taken:
+        name, suffix = f'{base}_{suffix}', suffix + 1
+    return name
+
+
+def _resolve_named_entry(calls, entry):
+    """One named result: its rows and what the agent is told of them, or a ``finding``."""
+    name = str(entry.get('function_name') or '').strip()
+    plugin = str(entry.get('plugin_name') or '').strip()
     if not name:
         return {'finding': 'function_name_missing'}
+    of_function = [call for call in calls if _citation_name(call, 'function_name') == name]
+    if not of_function:
+        return {'finding': 'function_not_called', 'function_name': name}
+    # One call has two plugin names: the one its record carries (the plugin's class label) and
+    # the one the agent called it under (the action's name on its kernel). Either names it.
     candidates = [
-        function_result for function_result in calls
-        if str(function_result.get('function_name') or '').strip() == name
-        and (not plugin or str(function_result.get('plugin_name') or '').strip() == plugin)
+        call for call in of_function
+        if not plugin or plugin in (_citation_name(call, 'plugin_name'), _citation_name(call, 'called_plugin_name'))
     ]
     if not candidates:
-        nameable = []
-        for function_result in calls:
-            label = str(function_result.get('function_name') or '').strip()
-            if label and label not in nameable and _extract_function_result_rows(
-                _parse_function_result_payload(function_result.get('function_result')),
-            ):
-                nameable.append(label)
         return {
-            'finding': 'function_not_called',
-            'nameable_functions': nameable[:NAMED_ACTION_RESULT_MAX_LISTED_FUNCTIONS],
+            'finding': 'plugin_not_matched', 'function_name': name, 'plugin_name': plugin,
+            'plugin_names': _distinct(
+                _citation_name(call, 'called_plugin_name') or _citation_name(call, 'plugin_name') for call in of_function
+            ),
         }
-    plugin_names = []
-    for function_result in candidates:
-        label = str(function_result.get('plugin_name') or '').strip()
-        if label not in plugin_names:
-            plugin_names.append(label)
-    if len(plugin_names) > 1:
-        return {'finding': 'function_ambiguous', 'plugin_names': plugin_names}
+    labels = _distinct(_citation_name(call, 'plugin_name') for call in candidates)
+    called_names = _distinct(filter(None, (_citation_name(call, 'called_plugin_name') for call in candidates)))
+    if len(labels) > 1 or len(called_names) > 1:
+        return {
+            'finding': 'function_ambiguous', 'function_name': name,
+            'plugin_names': _distinct(
+                _citation_name(call, 'called_plugin_name') or _citation_name(call, 'plugin_name') for call in candidates
+            ),
+        }
+    # The name that gives these same calls again when the file step reads the selection.
+    every_call_named = all(_citation_name(call, 'called_plugin_name') for call in candidates)
+    identity = {'function_name': name, 'plugin_name': called_names[0] if called_names and every_call_named else labels[0]}
+
+    argument_columns = _distinct(
+        str(argument).strip() for argument in entry.get('argument_columns') or [] if str(argument or '').strip()
+    )
+    gathered = _gather_call_rows(candidates, argument_columns)
+    if not gathered['rows']:
+        return {'finding': 'result_has_no_rows', **identity, 'call_count': len(candidates)}
+    unknown = [argument for argument in argument_columns if argument not in gathered['arguments']]
+    if unknown:
+        return {
+            'finding': 'argument_not_in_call', **identity,
+            'argument_columns': unknown, 'arguments': gathered['arguments'],
+        }
+    rows = gathered['rows']
+    condition = entry.get('rows_where')
+    kept = {'rows': rows}
+    if condition is not None:
+        kept = _rows_where(rows, condition if isinstance(condition, dict) else {})
+        if kept.get('finding'):
+            return {**kept, **identity}
+    renamed = {
+        argument: column for argument, column in gathered['argument_names'].items() if argument != column
+    }
+    return {
+        **identity,
+        'call_count': len(candidates),
+        'rows_held': len(rows),
+        'row_count': len(kept['rows']),
+        'rows_left_out': len(rows) - len(kept['rows']),
+        'rows_dropped_as_repeats': gathered['rows_dropped_as_repeats'],
+        'calls_differ_by': gathered['calls_differ_by'],
+        'rows_truncated': gathered['rows_truncated'],
+        **({'argument_columns': argument_columns} if argument_columns else {}),
+        **({'argument_columns_renamed': renamed} if renamed else {}),
+        **({
+            'rows_where': kept['rows_where'], 'values_without_rows': kept['values_without_rows'],
+        } if condition is not None else {}),
+        '_rows': kept['rows'],
+        '_argument_names': list(gathered['argument_names'].values()),
+    }
+
+
+def _payload_is_returned_error(payload):
+    """Whether a call returned an error object, which is no row of a file.
+
+    Several plugins return their error as an ordinary result, so the call's record says it
+    succeeded. This is the definition orchestration uses for an action's calls.
+    """
+    return isinstance(payload, dict) and (payload.get('success') is False or bool(payload.get('error')))
+
+
+def _gather_call_rows(candidates, argument_columns):
+    """The rows of one function's calls, in call order, without those an earlier call gave."""
+    pages = []
+    for call in candidates:
+        payload = _parse_function_result_payload(call.get('function_result'))
+        page_rows = [] if _payload_is_returned_error(payload) else _extract_function_result_rows(payload)
+        if page_rows:
+            pages.append((_call_arguments(call), payload, page_rows))
+    arguments = _distinct(argument for call_arguments, _payload, _rows in pages for argument in call_arguments)
+    taken = {column for _arguments, _payload, page_rows in pages for column in _row_columns(page_rows)}
+    argument_names = {}
+    for argument in argument_columns:
+        base = argument if argument not in taken else f'call_{argument}'
+        argument_names[argument] = _free_column_name(base, taken | set(argument_names.values()))
 
     rows: List[Dict[str, Any]] = []
     seen_rows = set()
-    last_payload = None
-    any_call_truncated = False
-    for function_result in candidates:
-        payload = _parse_function_result_payload(function_result.get('function_result'))
-        page_rows = _extract_function_result_rows(payload)
-        if not page_rows:
-            continue
-        last_payload = payload
-        any_call_truncated = any_call_truncated or _payload_reports_truncation(payload)
+    repeats = 0
+    for call_arguments, _payload, page_rows in pages:
+        added = {
+            column: call_arguments[argument] for argument, column in argument_names.items()
+            if argument in call_arguments
+        }
+        added_signature = tuple(sorted((column, _serialize_row_signature_value(value)) for column, value in added.items()))
         page_signatures = set()
         for row in page_rows:
-            signature = _build_function_result_row_signature(row)
+            signature = (added_signature, _build_function_result_row_signature(row))
             # Repeats inside one response are records the action counted; only rows an
             # earlier page of the same function gave are dropped.
-            if signature is not None:
+            if signature[1] is not None:
                 if signature in seen_rows:
+                    repeats += 1
                     continue
                 page_signatures.add(signature)
-            rows.append(row)
+            rows.append({**added, **row})
         seen_rows.update(page_signatures)
-    if not rows:
-        return {'finding': 'result_has_no_rows', 'call_count': len(candidates)}
-    columns = []
-    for row in rows:
-        for column in row:
-            if column not in columns:
-                columns.append(column)
     return {
         'rows': rows,
-        'row_count': len(rows),
-        'call_count': len(candidates),
+        'rows_dropped_as_repeats': repeats,
+        'arguments': arguments,
+        'argument_names': argument_names,
+        'calls_differ_by': [
+            argument for argument in arguments
+            if len({
+                _serialize_row_signature_value(call_arguments.get(argument))
+                for call_arguments, _payload, _rows in pages
+            }) > 1
+        ],
+        # A call says it truncated, or the last call says more rows remain.
+        'rows_truncated': bool(pages) and (
+            any(_payload_reports_truncation(payload) for _arguments, payload, _rows in pages)
+            or _result_payload_reports_more_rows(pages[-1][1])
+        ),
+    }
+
+
+def _call_arguments(call):
+    """A call's arguments by name, without any that may hold a secret."""
+    arguments = _parse_function_result_payload(call.get('function_arguments'))
+    if not isinstance(arguments, dict):
+        return {}
+    return {
+        str(name): _sanitize_function_result_value(value) for name, value in arguments.items()
+        if str(name).strip() and not _is_sensitive_function_result_key(name)
+    }
+
+
+def _rows_where(rows, condition):
+    """The rows whose cell in the condition's column equals one of its values, or a ``finding``."""
+    column = str(condition.get('column') or '').strip()
+    values = _distinct(_condition_text(value) for value in condition.get('values') or [])
+    if not column or not values:
+        return {'finding': 'condition_incomplete', 'columns': _row_columns(rows)[:NAMED_ACTION_RESULT_MAX_COLUMNS]}
+    if len(values) > NAMED_ACTION_RESULT_MAX_CONDITION_VALUES:
+        return {
+            'finding': 'condition_has_too_many_values', 'value_count': len(values),
+            'max_values': NAMED_ACTION_RESULT_MAX_CONDITION_VALUES,
+        }
+    if column not in _row_columns(rows):
+        return {
+            'finding': 'condition_column_unknown', 'column': column,
+            'columns': _row_columns(rows)[:NAMED_ACTION_RESULT_MAX_COLUMNS],
+        }
+    kept, matched = [], set()
+    for row in rows:
+        matches = [value for value in values if _cell_equals(row.get(column), value)]
+        if matches:
+            kept.append(row)
+            matched.update(matches)
+    if not kept:
+        held = _distinct(_condition_text(row.get(column)) for row in rows)
+        return {
+            'finding': 'condition_keeps_no_rows', 'column': column, 'values': values,
+            'column_values': held[:NAMED_ACTION_RESULT_MAX_LISTED_VALUES], 'column_value_count': len(held),
+        }
+    return {
+        'rows': kept,
+        'rows_where': {'column': column, 'values': values},
+        'values_without_rows': [value for value in values if value not in matched],
+    }
+
+
+def _condition_text(value):
+    """A cell or a condition's value as text: an empty cell is the empty text."""
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    return _serialize_row_signature_value(value)
+
+
+def _cell_equals(cell, value):
+    if _condition_text(cell) == value:
+        return True
+    if isinstance(cell, bool) or not isinstance(cell, (int, float)):
+        return False
+    # A number is compared as a number: 27.0 equals "27".
+    try:
+        return cell == float(value)
+    except ValueError:
+        return False
+
+
+def _merge_named_results(resolved):
+    """The named results as one set of rows, each row with its source when there are several."""
+    record = {'row_count': sum(item['row_count'] for item in resolved)}
+    if len(resolved) == 1:
+        rows = resolved[0]['_rows']
+        columns = _row_columns(rows)
+    else:
+        own_columns = [_row_columns(item['_rows']) for item in resolved]
+        functions = [item['function_name'] for item in resolved]
+        sources = [
+            item['function_name'] if functions.count(item['function_name']) == 1
+            else f"{item['plugin_name']}.{item['function_name']}"
+            for item in resolved
+        ]
+        source_column = _free_column_name(
+            NAMED_ACTION_RESULT_SOURCE_COLUMN, {column for columns in own_columns for column in columns},
+        )
+        shared = _distinct([
+            *(column for item in resolved for column in item['_argument_names']),
+            *(column for columns in own_columns for column in columns),
+        ])
+        columns = [source_column, *shared]
+        rows = [
+            {source_column: source, **{column: row.get(column) for column in shared}}
+            for item, source in zip(resolved, sources) for row in item['_rows']
+        ]
+        for item, source in zip(resolved, sources):
+            item['source_result'] = source
+        record['source_column'] = source_column
+        record['column_sources'] = [
+            {'column': column, 'supplied_by': supplied_by}
+            for column in shared[:NAMED_ACTION_RESULT_MAX_COLUMNS]
+            for supplied_by in [[source for source, own in zip(sources, own_columns) if column in own]]
+            if len(supplied_by) < len(sources)
+        ]
+    return {
+        'rows': rows,
+        **record,
         'columns': columns[:NAMED_ACTION_RESULT_MAX_COLUMNS],
-        'rows_truncated': any_call_truncated or _result_payload_reports_more_rows(last_payload),
-        'function_name': name,
-        'plugin_name': plugin_names[0],
+        'column_count': len(columns),
+        'rows_truncated': any(item['rows_truncated'] for item in resolved),
+        'results': [
+            {key: value for key, value in item.items() if not key.startswith('_')} for item in resolved
+        ],
     }
 
 
 def find_named_action_result(function_results: Optional[List[Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
-    """The action result this turn's reply named for its file, resolved; ``None`` if none was named.
+    """The action results this turn's reply named for its file, resolved; ``None`` if none were named.
 
-    The agent's last successful ``GeneratedFile.use_action_result`` call that selected a result
-    names it. A named result that no longer resolves returns its ``finding``, so the caller
+    The agent's last successful ``GeneratedFile.use_action_result`` call that selected results
+    names them. A named result that no longer resolves returns its ``finding``, so the caller
     makes no file rather than reading rows from elsewhere.
     """
     for function_result in reversed(list(function_results or [])):
@@ -952,9 +1228,7 @@ def find_named_action_result(function_results: Optional[List[Dict[str, Any]]]) -
         selection = _parse_function_result_payload(function_result.get('function_result'))
         if not isinstance(selection, dict) or selection.get('selected') is not True:
             continue
-        return resolve_named_action_result(
-            function_results, selection.get('function_name'), selection.get('plugin_name'),
-        )
+        return resolve_named_action_results(function_results, selection.get('results'))
     return None
 
 
@@ -1279,7 +1553,7 @@ def _render_docx_file_export(
     if markdown_like:
         # Operations imports saved-result helpers; defer this existing renderer
         # until authorized file generation rather than creating a module cycle.
-        from functions_simplechat_operations import _append_markdown_like_content_to_docx
+        from functions_docx_markdown import _append_markdown_like_content_to_docx
 
         _append_markdown_like_content_to_docx(document, assistant_content)
     else:
@@ -1598,3 +1872,46 @@ def serialize_generated_xml(
 def serialize_generated_json(value: Any, *, indent=2):
     """Serialize generated content to JSON using the export framework defaults."""
     return json.dumps(value, indent=indent, ensure_ascii=False, default=str)
+
+
+PREPARED_CONTENT_MAX_ISSUES = 8
+
+
+def check_prepared_content(output_format, profile, value, *, available_images=None, check=None):
+    """Hold a structured value to the file it is prepared for, before the file is made (from 1.0.212).
+
+    One check for every author of prepared content: a chat compose step and a workflow task
+    that writes a file's content both call it. The value must meet the profile's registry
+    schema (``prepared_content_schema``); a profile whose renderer prepares the value first
+    (the slide deck) is held to that preparation too: counts, limits, geometry and text fit.
+    ``available_images`` are the image references the author was supplied, or ``None`` where
+    its own composition places them.
+
+    Raises the owners' typed errors unchanged: ``GeneratedFileExportError`` (``invalid_data``,
+    ``count_mismatch`` and the value limits) with ``issues``, and ``OfficeRenderError``
+    (``layout_overflow``, ``limit_exceeded``) with ``detail``. Each names paths, rules and
+    measurements only, never the content.
+    """
+    schema = prepared_content_schema(output_format, profile)
+    if profile == PREPARED_SLIDE_DECK_VERSION:
+        # Office libraries are execution dependencies, loaded only when a deck is checked.
+        from functions_generated_office_adapters import prepare_generated_slide_deck
+
+        return prepare_generated_slide_deck(value, check=check, available_images=available_images)
+    if not schema:
+        return None
+    from jsonschema import Draft202012Validator
+
+    issues = []
+    for issue in Draft202012Validator(schema).iter_errors(value):
+        issues.append({
+            'path': list(issue.absolute_path), 'rule': issue.validator,
+            'observed_type': type(issue.instance).__name__,
+        })
+        if len(issues) == PREPARED_CONTENT_MAX_ISSUES:
+            break
+    if issues:
+        error = GeneratedFileExportError('invalid_data', 'The prepared value does not match its profile schema.')
+        error.issues = issues
+        raise error
+    return None

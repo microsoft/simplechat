@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.44.1.10279",
-      "templateHash": "9520195459123776854"
+      "templateHash": "3193259693754986232"
     }
   },
   "parameters": {
@@ -4333,7 +4333,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "15975258896123539297"
+              "templateHash": "3163968302730519337"
             }
           },
           "parameters": {
@@ -4902,7 +4902,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "14870133901696766163"
+              "templateHash": "12205947469937596070"
             }
           },
           "parameters": {

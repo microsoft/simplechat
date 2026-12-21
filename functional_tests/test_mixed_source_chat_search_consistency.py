@@ -22,10 +22,12 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from test_support.chat_sources import CHAT_SOURCES
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
-ROUTE_PATH = APP_ROOT / "route_backend_chats.py"
+ROUTE_PATH = CHAT_SOURCES
 WORKFLOW_PATH = APP_ROOT / "functions_workflow_runner.py"
 SEARCH_SERVICE_PATH = APP_ROOT / "functions_search_service.py"
 CONVERSATIONS_PATH = APP_ROOT / "route_backend_conversations.py"

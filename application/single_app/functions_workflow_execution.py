@@ -3,46 +3,41 @@
 
 import hashlib
 import json
+import logging
 import uuid
-from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 
+from functions_workflow_execution_context import (
+    WorkflowSuspended, current_workflow_execution, workflow_execution_scope,
+)
 from functions_workflow_result_store import load_workflow_task_result, save_workflow_task_result
-from functions_workflow_runtime_store import WorkflowRuntimeConflict
+from functions_workflow_runtime_contract import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
     WorkflowTaskPolicyError,
     safe_workflow_failure_summary,
-    workflow_failure_diagnostics,
-    workflow_policy_failure,
+    workflow_task_failure,
 )
 from functions_m365_approvals import M365ApprovalRequired
 from m365_interaction import M365SignInRequired
 
+# The names other modules import from here, including those defined in functions_workflow_execution_context.
+__all__ = [
+    "DurableWorkflowExecution",
+    "WorkflowSuspended",
+    "assert_workflow_execution_owned",
+    "current_workflow_execution",
+    "durable_workflow_enabled",
+    "execution_fingerprint",
+    "log_workflow_unit_failure",
+    "note_workflow_effect",
+    "workflow_checkpoint_scope_guard",
+    "workflow_execution_scope",
+    "workflow_unit",
+]
 
-_execution = ContextVar("durable_workflow_execution", default=None)
+
 _operation = ContextVar("durable_workflow_operation", default=None)
-
-
-class WorkflowSuspended(BaseException):
-    """A durable wait releases the worker; ordinary task retries must not catch it."""
-
-    def __init__(self, state):
-        self.state = state
-        super().__init__(state)
-
-
-def current_workflow_execution():
-    return _execution.get()
-
-
-@contextmanager
-def workflow_execution_scope(execution):
-    token = _execution.set(execution)
-    try:
-        yield execution
-    finally:
-        _execution.reset(token)
 
 
 def execution_fingerprint(value):
@@ -52,6 +47,52 @@ def execution_fingerprint(value):
 
 def durable_workflow_enabled(workflow):
     return workflow.get("durable_execution") is True
+
+
+def _unit_kind(key):
+    """The closed kind of a unit key (``task``, ``analysis-token`` ...), never its ids."""
+    name = key[-1] if isinstance(key, (list, tuple)) and key else key
+    kind = str(name or "").split(":", 1)[0]
+    return kind if kind.replace("-", "").replace("_", "").isalnum() and len(kind) <= 40 else "other"
+
+
+def log_workflow_unit_failure(run_id, key, attempt, failure, *, decision):
+    """One WARNING record for every failed unit, with its typed facts (from 1.0.207).
+
+    Until then a failure no policy named left no record anywhere: the gate it opened raised past
+    the runner's own log (run 23, TRIB-10). Hashed run id, the unit's kind and closed codes only.
+    """
+    # Imported here, not at the top: this module and the policy contract import without any
+    # application bootstrap (test_workflow_policy_failures.py), and the logger loads telemetry.
+    from functions_appinsights import log_event, workflow_log_context
+
+    log_event(
+        "[WORKFLOW_RUNTIME] Task unit failed.",
+        extra={
+            **workflow_log_context(run_id=run_id if isinstance(run_id, str) else None),
+            "unit_kind": _unit_kind(key), "attempt": int(attempt or 0), "decision": decision,
+            **{
+                name: failure[name] for name in (
+                    "error_code", "exception_type", "failure_phase", "effect_certainty", "terminal_failure",
+                ) if name in failure
+            },
+        },
+        level=logging.WARNING,
+        exceptionTraceback=True,
+    )
+
+
+def note_workflow_effect():
+    """Record, before it happens, that the running unit is about to act outside its checkpoints.
+
+    A unit whose task class is effect-free is retried after a failure. When such a unit is about
+    to start work the run does not own (a queued background run), it is no longer replay-safe and
+    its effect certainty becomes ``possible``, so a later failure opens a recovery gate instead of
+    a retry (from 1.0.207).
+    """
+    parent = _operation.get()
+    if parent:
+        parent[0].note_unit_acted(parent[1])
 
 
 def workflow_unit(key, operation, *, inputs=None, replay_safe=False, approval=None):
@@ -110,6 +151,14 @@ class DurableWorkflowExecution:
         units = deepcopy(record.get("units") or {})
         if (units.get(key) or {}).get("state") == "running":
             units[key]["effect_certainty"] = "possible"
+            self._update(record, {"units": units})
+
+    def note_unit_acted(self, key):
+        """The running unit is about to start work the run does not own: never replay it blindly."""
+        record = self.check()
+        units = deepcopy(record.get("units") or {})
+        if (units.get(key) or {}).get("state") == "running":
+            units[key].update(effect_certainty="possible", replay_safe=False)
             self._update(record, {"units": units})
 
     def note_parent_effect(self, key, *, replay_safe):
@@ -250,11 +299,15 @@ class DurableWorkflowExecution:
         except Exception as exc:
             record = self.check()
             units = deepcopy(record.get("units") or {})
-            if units[key].get("effect_certainty") in ("possible", "committed"):
-                exc.operation_effect_certainty = units[key]["effect_certainty"]
-            failure = workflow_policy_failure(exc)
-            diagnostics = workflow_failure_diagnostics(exc)
-            resolved_failure = {**(failure or {}), **diagnostics}
+            # Every failure gets typed facts and a log record before any gate (from 1.0.207).
+            # A unit that started work the run does not own is no longer replay-safe, whatever its
+            # task's class (``note_workflow_effect``).
+            replay_safe = bool(units[key].get("replay_safe", replay_safe))
+            resolved_failure = workflow_task_failure(
+                exc, task_effect="none" if replay_safe else "possible",
+                recorded_effect=units[key].get("effect_certainty"),
+            )
+            gated = not replay_safe and resolved_failure.get("effect_certainty") in ("possible", "committed")
             units[key].update(state="failed", **resolved_failure)
             if (
                 resolved_failure.get("terminal_failure") is False
@@ -262,11 +315,13 @@ class DurableWorkflowExecution:
             ):
                 units[key]["replay_safe"] = True
             self._update(record, {"units": units})
+            log_workflow_unit_failure(
+                self.run_id, key, int(units[key].get("attempt") or 0), resolved_failure,
+                decision="gate" if gated else "fail" if resolved_failure.get("terminal_failure") else "retry",
+            )
             # Policy refusals must reach the runner's non-retryable failure path.
             # This never declares the operation replay-safe after earlier effects.
-            if not replay_safe and (
-                failure is None or resolved_failure.get("effect_certainty") in ("possible", "committed")
-            ):
+            if gated:
                 self._recovery(
                     self.check(), key, digest,
                     "This task failed after it started. Review any external actions before retrying.",

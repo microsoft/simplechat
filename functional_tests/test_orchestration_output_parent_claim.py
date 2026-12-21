@@ -30,6 +30,7 @@ def parent_claims(lifecycle, monkeypatch):
     monkeypatch.setattr(recovery.run_store, "cosmos_orchestration_runs_container", world.runs)
     monkeypatch.setattr(recovery.run_store, "cosmos_orchestration_run_steps_container", checkpoints)
     monkeypatch.setattr(recovery, "_now", lambda: world.now)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: world.now)
     monkeypatch.setattr(continuation, "_now", lambda: world.now)
     record = world.runs.read_item("run-1", "conversation-1")
     record.update(

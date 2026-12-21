@@ -375,6 +375,17 @@ In the Admin Settings → Search & Extract → Multimedia Support section:
 
 ---
 
+## Voice input with managed identity
+
+Live dictation uses the same managed identity and role as the rest of the Speech features.
+The browser streams the microphone to SimpleChat, and SimpleChat recognizes it with its own
+identity; no token reaches the browser, and nothing else needs to be set up for managed
+identity. App Service on Linux always accepts WebSockets; any gateway in front of SimpleChat
+must pass them too, or voice input records each clip and words appear after each pause.
+**Test live dictation** in the Voice section of Admin Settings checks the connection.
+
+---
+
 ## References
 
 - [Azure Cognitive Services custom subdomain documentation](https://learn.microsoft.com/azure/cognitive-services/cognitive-services-custom-subdomains)

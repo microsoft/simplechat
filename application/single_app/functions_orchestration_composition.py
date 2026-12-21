@@ -36,12 +36,12 @@ import logging
 import re
 import time
 from copy import deepcopy
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from dataclasses import replace
 
 from jsonschema import Draft202012Validator
 
 from content_screening.contracts import ScreeningError
+from functions_answer_delivery import local_time_piece
 from functions_answer_gathering import (
     ANSWER_AGAIN_POLICY, GATHER_POLICY, GATHER_STAGE, GATHERED_WRITE_POLICY, gather_response_format,
     gather_statements, size_of, statements_as_pieces,
@@ -53,10 +53,11 @@ from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_gap_loop import (
     GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_NEW_EVIDENCE, GAP_OUTCOMES, gap_anchors, gap_closure,
-    gap_decision, information_gaps, returned_new_evidence,
+    gap_decision, gap_statements, information_gaps, returned_new_evidence, statements_by_step,
 )
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
+from functions_orchestration_approval_items import held_outputs
 from functions_orchestration_context import (
     ConversationContextError, conversation_context_log_fields, execution_conversation_messages,
 )
@@ -64,21 +65,35 @@ from functions_orchestration_deliverables import (
     charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
     place_image_tokens, proposed_workflow_reports, strip_charts_without_values,
 )
+from functions_orchestration_failures import (
+    RECORDS_COLUMNS_NOT_FILLED, RECORDS_ENUMERATION_DIFFERS, observation_subject,
+)
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
-    CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
-    KNOWLEDGE_BASIS_GENERAL, KNOWLEDGE_BASIS_MIXED, KNOWLEDGE_BASIS_SOURCES, VISUAL_CHART, VISUAL_DIAGRAM,
-    VISUAL_IMAGE_PROPOSAL, public_web_capability_ids,
+    CAPABILITY_COMPOSE,
+    CAPABILITY_GENERATE_IMAGE,
+    COMPOSE_WORKFLOWS_ARGUMENT,
+    KNOWLEDGE_BASIS_GENERAL,
+    KNOWLEDGE_BASIS_MIXED,
+    KNOWLEDGE_BASIS_SOURCES,
+    VISUAL_CHART,
+    VISUAL_DIAGRAM,
+    VISUAL_IMAGE_PROPOSAL,
+    public_web_capability_ids,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_generated_export_registry import PREPARED_SLIDE_DECK_VERSION
 from functions_orchestration_result_contracts import (
     AVAILABLE_INFORMATION_POLICY, NARRATIVE_READY_CHECK,
-    IMAGE_ASSET_KIND, Completeness, Coverage, RecordColumn, ResultContractError, canonical_bytes,
-    narrative_result_ready, uses_available_information, validate_record,
+    IMAGE_ASSET_KIND, Completeness, Coverage, RecordColumn, ResultContractError, TaskResult, canonical_bytes,
+    holds_value, narrative_result_ready, uses_available_information, validate_record,
 )
 from functions_orchestration_result_runtime import (
-    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, calculation_inputs_left_out,
-    raise_source_service_failure, read_complete_input,
+    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, answer_preparation_refusal,
+    calculation_inputs_left_out, raise_source_service_failure, read_complete_input,
     read_result_document_citations, read_result_source_coverage, require_result_service,
     resolve_step_inputs, validate_tabular_requirement_readers,
 )
@@ -100,13 +115,13 @@ from functions_orchestration_workflow_context import (
 )
 from functions_task_completeness import (
     ANSWER_CHECK_LIMITATION, CANDIDATE_REPLY_POLICY, CANDIDATE_RESPONSE_FORMAT,
-    CLAIM_CHECK_POLICY_KEY, answer_deliverable_with_gaps, ask_for_candidate,
+    answer_deliverable_with_gaps, ask_for_candidate,
     candidate_messages, check_and_correct, check_measures, completeness_policy, stated_gap_requirements,
     fails_content_check, public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
-    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND,
+    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND,
     NATIVE_EVIDENCE_OUTPUT, NativeAuditAnswerError, decode_native_audit_answer, native_audit_contract,
     native_audit_model_inputs, native_audit_policy, native_audit_response_format, native_audit_server_texts,
     native_evidence_records,
@@ -180,6 +195,12 @@ CONVERSATION_POLICY = (
     'constraints. Where current saved Instruction Memory or Fact Memory differs from an earlier '
     'assistant message, the saved memory is current: use it, and do not repeat or point out the '
     'superseded value.'
+)
+# Given only where the two texts differ (from 1.0.262).
+REQUEST_READING_POLICY = (
+    'request is the person\'s own message. request_reading is the app\'s reading of it within the '
+    'conversation: use it for what the message refers to. Where the two differ in what is asked '
+    'for, follow request.'
 )
 MISSING_INPUT_POLICY = (
     'Some optional inputs are unavailable because the step that gathers them did not complete; '
@@ -273,13 +294,19 @@ def _quoted(value):
 
 
 def _output_shape(specification):
-    """One sentence stating the exact JSON value a declared output must be."""
+    """What the exact JSON value of a declared output must be.
+
+    Every cell of a records output may be null, whatever its column declares (from 1.0.254): a
+    column declared not nullable is one the plan expects filled, which the server counts. In run
+    25 (FEMA-02 t3) two integer columns that refused null made an answer step write 0 for
+    figures it said its input did not hold.
+    """
     name, kind = _quoted(specification['name']), specification['kind']
     if kind == 'records-v1':
         columns = specification.get('columns') or []
         keys = ', '.join(
             f"{_quoted(column['name'])} ({_COLUMN_LABELS.get(column['value_type'], column['value_type'])}"
-            f"{' or null' if column.get('nullable') else ''})"
+            ' or null)'
             for column in columns
         )
         example = json.dumps(
@@ -290,13 +317,122 @@ def _output_shape(specification):
         )
         return (
             f'Output {name} is a JSON array with one object per row, not CSV or table text. Each '
-            f'object has exactly the keys {keys}. Shape: {example}'
+            f'object has exactly the keys {keys}. A cell is null where the supplied inputs hold no value '
+            f'for it. Shape: {example}{_enumeration_sentence(specification)}'
         )
     if kind == 'markdown-v1':
         return f'Output {name} is one non-empty JSON string of Markdown.'
     if kind == 'text-v1':
         return f'Output {name} is one non-empty JSON string of plain text.'
     return f'Output {name} is the JSON value its declared schema or profile describes.'
+
+
+def _enumeration_sentence(specification):
+    """What the rows of a records output are, as its plan declared them (from 1.0.232), or ''."""
+    enumerates = specification.get('enumerates')
+    if not isinstance(enumerates, dict) or enumerates.get('rows') not in ('all', 'selected'):
+        return ''
+    sources = ', '.join(_quoted(name) for name in enumerates.get('inputs') or ())
+    if enumerates['rows'] == 'all':
+        return f' Its rows: one for each item of input {sources}.'
+    return f' Its rows: the items of input {sources} that meet {_quoted(enumerates.get("condition"))}.'
+
+
+def records_enumeration_differences(outputs, values, readers):
+    """Each records output whose row count differs from what its ``enumerates`` declaration states.
+
+    Items in are the sum of the named inputs' item counts, from their references: nothing is read
+    again. ``all`` differs when rows out are not items in; ``selected`` when rows out exceed items
+    in. ``authored`` names no input, so there is nothing to count. In run 24 the registers an answer
+    step wrote changed row count between runs (OIG-10 13 against 27, FAA-10 2 against 16), and
+    nothing stated what any of them had to cover.
+    """
+    found = []
+    for specification in outputs:
+        enumerates = specification.get('enumerates')
+        value = values.get(specification['name'])
+        if specification.get('kind') != 'records-v1' or not isinstance(enumerates, dict) or type(value) is not list:
+            continue
+        named = enumerates.get('inputs') or ()
+        if enumerates.get('rows') not in ('all', 'selected') or not named or any(name not in readers for name in named):
+            continue
+        items_in, rows_out = sum(readers[name].reference.item_count for name in named), len(value)
+        if rows_out == items_in or (enumerates['rows'] == 'selected' and rows_out < items_in):
+            continue
+        found.append({
+            'output': specification['name'], 'inputs': list(named), 'rows': enumerates['rows'],
+            'items_in': items_in, 'rows_out': rows_out,
+        })
+    return found
+
+
+def _records_enumeration_finding(differences):
+    """What the author of records whose count differs from their declaration is told, once."""
+    return ' '.join((
+        'A records output does not have the rows its plan declares: '
+        + json.dumps({'records_outputs_that_differ': differences}, ensure_ascii=False, sort_keys=True) + '.',
+        'rows all is one row for each item of its inputs; rows selected is at most one row for each item '
+        'of its inputs. Return each output with the rows it declares.',
+    ))
+
+
+def records_columns_not_filled(outputs, values):
+    """Each records output with empty cells in columns its plan declared not nullable (from 1.0.254).
+
+    The declaration is the plan's expectation of a value in every row. The server never refuses
+    an empty cell for it; it counts the rows that hold a value, by the rule the retained
+    table's own per-column counts use.
+    """
+    found = []
+    for specification in outputs:
+        value = values.get(specification['name'])
+        if specification.get('kind') != 'records-v1' or type(value) is not list:
+            continue
+        columns = []
+        for column in specification.get('columns') or ():
+            if column.get('nullable'):
+                continue
+            filled = sum(1 for record in value if holds_value(record[column['name']]))
+            if filled < len(value):
+                columns.append({'column': column['name'], 'rows_with_a_value': filled})
+        if columns:
+            found.append({'output': specification['name'], 'rows': len(value), 'columns': columns})
+    return found
+
+
+def _records_columns_finding(unfilled):
+    """What the author of records with empty cells the plan expects filled is told, once."""
+    return ' '.join((
+        'The plan expects a value in every row of these columns, and some of their cells are empty: '
+        + json.dumps({'columns_with_empty_cells': unfilled}, ensure_ascii=False, sort_keys=True) + '.',
+        'Write a value where a supplied input holds it. Where none does, the cell stays null and the row '
+        'stays: it is delivered empty and reported. No value stands in for a missing one.',
+    ))
+
+
+def _records_finding(outputs, values, readers):
+    """What the author of records is told about their rows and empty cells together, or ''."""
+    differences = records_enumeration_differences(outputs, values, readers)
+    unfilled = records_columns_not_filled(outputs, values)
+    return ' '.join((
+        *((_records_enumeration_finding(differences),) if differences else ()),
+        *((_records_columns_finding(unfilled),) if unfilled else ()),
+    ))
+
+
+def _retained_columns(specification, value):
+    """The columns a declared output is saved with: nullable where declared so or a cell is null.
+
+    The saved contract is true of the saved rows, so every later reader keeps its rule that a
+    column not nullable holds no null (from 1.0.254).
+    """
+    return tuple(
+        RecordColumn(
+            column['name'], column['value_type'],
+            bool(column.get('nullable')) or any(record[column['name']] is None for record in value),
+        )
+        for column in specification.get('columns') or ()
+    )
 
 
 def _compose_correction(error, outputs, *, plain_text=False):
@@ -362,7 +498,11 @@ def _chart_values_finding(values):
 
 
 def validate_prepared_output(specification, value, *, profile_validator=None):
-    """Validate public prepared data; profile validators are injected server code."""
+    """Validate public prepared data; profile validators are injected server code.
+
+    A records cell may be null whatever its column declares (from 1.0.254); a value it holds
+    must still be of the column's type.
+    """
     kind = specification['kind']
     canonical_bytes(value)
     if kind in ('text-v1', 'markdown-v1'):
@@ -371,7 +511,9 @@ def validate_prepared_output(specification, value, *, profile_validator=None):
     elif kind == 'records-v1':
         if type(value) is not list:
             raise ResultContractError('result_records_invalid')
-        columns = tuple(RecordColumn.from_dict(item) for item in specification['columns'])
+        columns = tuple(
+            replace(RecordColumn.from_dict(item), nullable=True) for item in specification['columns']
+        )
         for record in value:
             validate_record(record, columns)
     elif kind != 'structured-v1':
@@ -462,22 +604,15 @@ def _answer_visuals(step, settings, context):
     }
 
 
-# What the candidate holds where its author placed an image (from 0.261.553). Under the claim
-# check (from 1.0.8) the check and its corrections read an image token where its author wrote
-# it, as they read a chart token (loop proposal, item 51): the server places the image there
-# only after the check. The check made on the whole answer still reads the image the server
-# put in the token's place, and is told so, as before; a correction cannot put the token back.
+# What the candidate holds where its author placed an image (from 0.261.553). The check and
+# its corrections read an image token where its author wrote it, as they read a chart token
+# (loop proposal, item 51; from 1.0.8): the server places the image there only after the check.
+# The check made on the whole answer, removed in 1.0.201, read the image put in its place.
 IMAGE_REPRESENTATION = (
     'Each image of the answer is the token its author wrote, [[image:<asset id>]] or a Markdown '
     'image whose address begins asset:, where the image is to appear. When the answer is '
     'delivered the server puts each image named in images at its token, with its caption, and '
     'adds after the answer any image it holds no token for. A token states nothing to assess.'
-)
-IMAGE_PLACED_REPRESENTATION = (
-    'The server has already replaced each image token the author wrote with that image: a '
-    'Markdown image whose address begins asset:, followed by its caption. The candidate '
-    'therefore holds no image token. Where a token stood, and how it was written, is not '
-    'assessed.'
 )
 
 
@@ -501,19 +636,6 @@ def _reply_tokens(invoke, model, copies):
     wanted = base + sized['input_tokens']
     limit = sized.get('max_output_tokens')
     return min(wanted, limit) if type(limit) is int and limit > 0 else wanted
-
-
-def _saved_check_policy(saved_state, policy):
-    """The policy a saved check finishes under (decision 4 of section 6.7).
-
-    A check saved before the claim check setting changed finishes under the policy it was
-    saved with; any other difference is a check of something else, as before.
-    """
-    saved = saved_state.get('policy') if isinstance(saved_state, dict) else None
-    if not isinstance(saved, dict) or saved == policy:
-        return policy
-    other = lambda value: {key: item for key, item in value.items() if key != CLAIM_CHECK_POLICY_KEY}
-    return dict(saved) if other(saved) == other(policy) else policy
 
 
 def _answer_check_logged(step, context, state, *, retained=False, gathering=None):
@@ -559,6 +681,18 @@ def _contract_error_fields(error):
     return fields
 
 
+def _preparation_refusal_fields(observation):
+    """How many documents a refused answer step needed and how many reached it: counts only."""
+    if not isinstance(observation, dict):
+        return {}
+    return {
+        field: len(observation[name]) for field, name in (
+            ('required_document_count', 'required_document_ids'),
+            ('covered_document_count', 'covered_document_ids'),
+        ) if isinstance(observation.get(name), list)
+    }
+
+
 def _gathering_fields(gathering):
     """What writing an answer from its inputs took, in counts (section 6.5; from 1.0.8)."""
     if not isinstance(gathering, dict):
@@ -578,6 +712,20 @@ def _gathering_fields(gathering):
 # What the plan gives an answer that the claim check lists requested items from (from 1.0.51).
 _OWN_RELATIONS = ('delivers', 'rendered_as', 'images')
 _OTHER_RELATIONS = ('delivers', 'rendered_as')
+
+
+def _request_texts(context, name='request'):
+    """The person's own words as the request and, where they differ, the app's reading of them.
+
+    A follow-up such as "Check both" is read within its conversation before it is planned. Before
+    1.0.262 the answer step and its check were given that reading alone, as if the person had
+    written it: in run 25 (ARMY-07 t3) it named two parts of one layout where the person meant
+    two layouts, and nothing after it could tell. A request nothing was resolved for is one text.
+    """
+    person = getattr(context, 'person_request', None) or context.user_request
+    if person == context.user_request:
+        return {name: context.user_request}
+    return {name: person, 'request_reading': context.user_request}
 
 
 def _claim_scope(step, context):
@@ -623,7 +771,7 @@ def _claim_scope(step, context):
         if entry.get('relation') == 'unavailable' and isinstance(entry.get('description'), str)
     ))
     return {
-        'approved_request': context.user_request,
+        **_request_texts(context, 'approved_request'),
         'this_step_delivers': delivers,
         **({'other_steps_deliver': others[:40]} if others else {}),
         **({'not_available': unavailable[:40]} if unavailable else {}),
@@ -695,7 +843,7 @@ def _planned_files(step, context):
     return planned
 
 
-def _delivered_outputs(context, *, images=(), charts=(), step=None):
+def _delivered_outputs(context, *, images=(), charts=(), held=(), step=None):
     """What the run delivers with this answer whatever its text says (from 1.0.56).
 
     Each image given to the step, which the server places at its token or adds after the
@@ -710,6 +858,9 @@ def _delivered_outputs(context, *, images=(), charts=(), step=None):
     those files, so an item one of them provides is that step's, settled once it has run. In
     run 21 (ARMY-08) the list was empty while the step exporting the report was still to run,
     and the answer ended saying the export may not be covered.
+
+    From 1.0.270 also ``held``: each email and invite on a card that waits for the person's
+    approval, read from the receipts of the operation results the step reads.
     """
     delivered = [
         {'kind': 'image', 'description': image['title']}
@@ -719,6 +870,7 @@ def _delivered_outputs(context, *, images=(), charts=(), step=None):
         {'kind': 'chart', 'description': chart.get('title') or chart['chart_id']}
         for chart in charts or () if isinstance(chart, dict) and isinstance(chart.get('chart_id'), str)
     )
+    delivered.extend(held or ())
     delivered.extend(
         {'kind': 'file', 'description': ' '.join(
             str(part) for part in (artifact['file_name'], artifact.get('output_format')) if part
@@ -888,7 +1040,7 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
 GAP_DECISION_SUMMARY = 'Answer prepared; checking whether another search can find what it could not.'
 
 
-def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None):
+def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, closure=(), emit=None):
     """The planner's decision about the gaps an answer states (from 1.0.145; functions_gap_loop).
 
     Asked through the attempt's ``gap_decider``, which the server that follows the attempt
@@ -898,7 +1050,9 @@ def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None
 
     The person is told on the answer step that it waits for this decision (``GAP_DECISION_SUMMARY``),
     and the decider is given what each gap that is a claim item covers (``gap_anchors``), which
-    the round saves so the next check's items can be matched to it.
+    the round saves so the next check's items can be matched to it. From 1.0.253 it is also given
+    what became of the gaps of the round this attempt ran (``closure``) and how many statements of
+    what was not found each step's result shows (``statements_by_step``).
     """
     decider = getattr(context, 'gap_decider', None)
     if not callable(decider):
@@ -908,6 +1062,8 @@ def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None
         'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
         'earlier': deepcopy(gap_round) if isinstance(gap_round, dict) else None,
         'anchors': gap_anchors([gap.get('id') for gap in gaps], state.get('claim_items')),
+        'closure': deepcopy(list(closure or ())),
+        'statements': statements_by_step(gap_statements(gaps), step),
     }
     if callable(emit):
         emit({
@@ -962,6 +1118,7 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps,
         run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
         turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
     )
+    closure = []
     if isinstance(gap_round, dict):
         closure = gap_closure(gap_round, state.get('requirements'), state.get('claim_items'))
         report['gap_closure'] = {'round': gap_round.get('round'), 'gaps': closure}
@@ -990,7 +1147,9 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps,
     if isinstance(gap_round, dict) and not returned_new_evidence(gap_round, gathered):
         decision = gap_decision(GAP_NO_NEW_EVIDENCE)
     else:
-        decision = _ask_about_gap(step, context, gaps, gathered, gap_round, state=state, emit=emit)
+        decision = _ask_about_gap(
+            step, context, gaps, gathered, gap_round, state=state, closure=closure, emit=emit,
+        )
     # The decision, as the run keeps it with the step: codes and counts.
     report['gap_decision'] = {
         'outcome': decision['outcome'],
@@ -1055,17 +1214,8 @@ def _turn_context_piece(context):
     if isinstance(name, str) and name:
         piece['person'] = name
     created = getattr(context, 'turn_started_at', None)
-    try:
-        moment = datetime.fromisoformat(created.replace('Z', '+00:00')) if isinstance(created, str) else None
-    except ValueError:
-        moment = None
-    if moment is not None:
-        zone = resolve_turn_time_zone(getattr(context, 'time_zone', None))
-        local = (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo(zone))
-        piece.update(
-            local_date=local.date().isoformat(), weekday=local.strftime('%A'),
-            local_time=local.strftime('%H:%M'), time_zone=zone,
-        )
+    if isinstance(created, str):
+        piece.update(local_time_piece(created, resolve_turn_time_zone(getattr(context, 'time_zone', None))))
     return piece
 
 
@@ -1085,7 +1235,7 @@ def _citation_markers(inputs):
 def _run_record(step, context, pieces=None):
     """The run's own record, which a statement about the run's own work is checked against.
 
-    Every step of the approved plan in order, with its capability, title, what it delivers and
+    Every step of the approved plan in order, with its capability, title and
     its state: completed, failed, this step (the one writing the answer), not run yet, or
     disabled; and the files the run has made so far. A statement such as "The separate internal
     working memo was left unchanged" is about the run, not its sources (from 1.0.56).
@@ -1104,6 +1254,11 @@ def _run_record(step, context, pieces=None):
     server confirms each such file once its step has run. In run 21 (FAA-10) "Word briefing
     made" was contradicted by ``not_run_yet`` and shown to the person as a difference, although
     the next step made the file.
+
+    From 1.0.262 a step does not say what it ``delivers``: that is what the plan intended, not what
+    the run did. In run 25 (FDA-05 t3) a chart the plan intended was quoted to the person as what
+    "this run's record shows", under an answer with no chart. The check is given the plan's
+    deliverables apart (``_claim_scope``).
     """
     pieces = pieces or {}
     steps = []
@@ -1120,10 +1275,6 @@ def _run_record(step, context, pieces=None):
             'step_id': entry['step_id'], 'capability_id': entry.get('capability_id'),
             **({'title': entry['title']} if isinstance(entry.get('title'), str) else {}),
             'state': state,
-            'delivers': [
-                item['description'] for item in entry.get('deliverable_context') or ()
-                if isinstance(item, dict) and isinstance(item.get('description'), str)
-            ],
             **({'reads': reads} if reads else {}),
             **({'makes_file': makes} if makes else {}),
         })
@@ -1245,7 +1396,7 @@ def _resolve_tabular_source_file_name(context, document_id):
         if isinstance(label, str) and label.strip():
             return label.strip()
     try:
-        from functions_orchestration_adapters import resolve_context_source_manifest
+        from functions_orchestration_source_manifest import resolve_context_source_manifest
 
         for item in resolve_context_source_manifest(context, [document_id]) or ():
             if isinstance(item, dict) and item.get('document_id') == document_id:
@@ -1332,10 +1483,8 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 reader.recheck()
 
         recheck()
-        # A check made claim by claim gives the evidence to as many calls as it needs; each
-        # input is still read whole, within its own limit.
-        if policy.get(CLAIM_CHECK_POLICY_KEY) is not True and sum(item.size_bytes for item in task.outputs) > MAX_VALUE_BYTES:
-            raise ResultContractError('result_requires_streaming')
+        # The check gives the evidence to as many calls as it needs; each input is still read
+        # whole, within its own limit.
         candidate = read_complete_input(readers[reference.output_name])
         evidence = {
             name: {'kind': reader.result_kind, 'completeness': reader.completeness.to_dict(),
@@ -1352,7 +1501,6 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         store = getattr(context, 'completeness_store', None)
         binding = getattr(context, 'completeness_binding', None)
         saved = store.load_completeness(step['step_id'], binding=binding) if store is not None else None
-        policy = _saved_check_policy(saved, policy)
         invoke = context.invoke_prompt
         model = getattr(invoke, 'model_metadata', None) or context.gpt_model or ''
         # Context budgeting is an execution dependency, not a bootstrap dependency.
@@ -1388,10 +1536,9 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
 
         _, state = check_and_correct(
             candidate, instruction={
-                'approved_request': context.user_request,
                 'approved_plan_scope': context.completeness_plan_scope,
                 'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
-                **(_claim_scope(step, context) if policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
+                **_claim_scope(step, context),
             },
             contract={'kind': reference.kind, 'knowledge_basis': 'sources_only',
                       'immutable_report': True,
@@ -1507,6 +1654,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
     completeness_report = None
     # Inputs an answer on a turn's last attempt did not use, by name (from 1.0.86).
     inputs_left_out = ()
+    # True while the inputs are resolved and checked: a contract refusal then is about what the
+    # inputs are, and is the step's observation (from 1.0.248).
+    preparing = True
     # What writing the answer took, for the run's log (section 6.5; from 1.0.8).
     gathering = {'writes': 0, 'rounds': 0, 'calls': 0, 'asked_again': 0, 'divided': 0, 'statement_count': 0}
     try:
@@ -1516,14 +1666,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         early_policy = completeness_policy(
             settings, 'chat_orchestration', semantic_review=step['arguments'].get('semantic_review', 'auto'),
         )
-        answer_by_claims = (
-            early_policy['enabled'] and early_policy.get('semantic_enabled', True)
-            and early_policy.get(CLAIM_CHECK_POLICY_KEY) is True
-        )
+        answer_by_claims = early_policy['enabled'] and early_policy.get('semantic_enabled', True)
         with service.read_operation():
             readers = resolve_step_inputs(step, context)
+            # The results of this plan's steps, those an earlier attempt made included.
+            plan_producers = frozenset(
+                task.producer for task in context.task_results.values() if type(task) is TaskResult
+            )
             try:
-                validate_tabular_requirement_readers(step, readers, service)
+                validate_tabular_requirement_readers(step, readers, service, plan_producers=plan_producers)
             except ResultContractError as refused:
                 # On the turn's last attempt (attempt_is_final), an answer given an earlier turn's
                 # calculation beside its plan's own answers from its own and says the earlier
@@ -1535,7 +1686,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 if not left_out:
                     raise
                 readers = {name: reader for name, reader in readers.items() if name not in left_out}
-                validate_tabular_requirement_readers(step, readers, service)
+                validate_tabular_requirement_readers(step, readers, service, plan_producers=plan_producers)
                 inputs_left_out = left_out
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] An answer left out an earlier calculation of its sources.',
@@ -1575,6 +1726,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     if source_cov is not None:
                         entry['source_coverage'] = source_cov
                 inputs[name] = entry
+        preparing = False
         if is_debug_enabled():
             log_event('[ORCHESTRATION_EXECUTOR] Composition input contract verified.', extra={
                 **workflow_log_context(
@@ -1617,7 +1769,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         transform_policy = ''
         if step['capability_id'] in ('document_create_from_reference', 'document_refresh'):
             # Native reference contracts load only when preparing a document transformation.
-            from functions_orchestration_document_transform import (
+            from functions_orchestration_transform_preparation import (
                 TRANSFORM_POLICY, transform_preparation_context, validate_transform_preparation,
             )
 
@@ -1700,8 +1852,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             messages.append({'role': 'system', 'content': time_line})
         if workflow_results_policy:
             messages.append({'role': 'system', 'content': workflow_results_policy})
+        if 'request_reading' in _request_texts(context):
+            messages.append({'role': 'system', 'content': REQUEST_READING_POLICY})
         user_payload = {
-            'request': context.user_request,
+            **_request_texts(context),
             'instruction': step['arguments']['instruction'],
             'inputs': model_inputs, 'outputs': outputs,
             **({'native_audit_contract': audit_contract} if audit_contract else {}),
@@ -1760,9 +1914,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             # One gathering call: the request, the instruction and a group of inputs. Its reply
             # is given the binding's own length, not the answer's (section 6.5, item 5).
             gather_messages = [
-                {'role': 'system', 'content': GATHER_POLICY},
+                {'role': 'system', 'content': '\n'.join((
+                    GATHER_POLICY, *((REQUEST_READING_POLICY,) if 'request_reading' in _request_texts(context) else ()),
+                ))},
                 {'role': 'user', 'content': json.dumps({
-                    'request': context.user_request, 'instruction': step['arguments']['instruction'], **payload,
+                    **_request_texts(context), 'instruction': step['arguments']['instruction'], **payload,
                 }, ensure_ascii=False, allow_nan=False, separators=(',', ':'))},
             ]
             gather_audit = budget_of(gather_messages)
@@ -2109,17 +2265,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         if rendered != saved_completeness[name]:
                             raise ResultContractError('result_value_invalid')
                         native_preparations[rendered] = preparation
-        # A check saved before the claim check setting changed finishes under its own policy.
-        check_policy = _saved_check_policy(saved_completeness, check_policy)
-        # Under the claim check an image token is read where its author wrote it (item 51).
-        tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True
+        # The check reads an image token where its author wrote it (item 51).
         recheck()
         response = saved_completeness['original'] if saved_completeness else write()
         recheck()
         if check_policy['enabled']:
             def normalized_candidate(candidate):
                 try:
-                    prepared = prepared_values(candidate, placed=False, images_placed=not tokens_read)
+                    prepared = prepared_values(candidate, placed=False, images_placed=False)
                 except ValueError:
                     return candidate
                 return prepared[outputs[0]['name']] if plain_text else json.dumps(prepared, ensure_ascii=False)
@@ -2129,6 +2282,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             candidate_validation = {}
             # Whether this step's author has been told that a chart it wrote holds no values.
             chart_values_told = {'told': False}
+            records_told = {'told': False}
             # The check's correction allowance as last saved: a file's refusal is returned
             # only while a correction remains to make it (from 1.0.9).
             allowance = {'used': 0, 'limit': 0}
@@ -2162,6 +2316,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 visual_rules = '' if chart_values_told['told'] else _compose_visual_rules(step, prepared)
                 if visual_rules:
                     return [visual_rules]
+                # Records whose rows differ from what their plan declares they enumerate (from
+                # 1.0.232), or with empty cells in columns it expects filled (from 1.0.254), go
+                # back to their author once, in one message. A reply that still differs stands,
+                # and the step states the difference.
+                records_finding = '' if records_told['told'] else _records_finding(outputs, prepared, readers)
+                if records_finding:
+                    records_told['told'] = True
+                    return [records_finding]
                 # Content that meets every other rule is held to its files' rules, while a
                 # correction remains. Content refused after that is kept for its file step,
                 # which refuses it under the same rule, and the plan's revision is given it.
@@ -2172,12 +2334,6 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
 
             def invoke_check(check_messages, stage, *, response_format=None, copies=None):
                 recheck()
-                if audit_contract and stage == 'completeness_check':
-                    check_messages = [
-                        {**message, 'content': f'{message["content"]}\n\n{NATIVE_AUDIT_REVIEW_POLICY}'}
-                        if message['role'] == 'system' else message
-                        for message in check_messages
-                    ]
                 # A correction of a text answer replies with the object {"candidate": text}
                 # (from 1.0.51), as a rewrite by the answer step does.
                 wrapped = stage == 'completeness_correct' and plain_text and not audit_contract
@@ -2189,7 +2345,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 reply_tokens = _reply_tokens(invoke, model, copies)
                 check_metadata = {
                     **metadata,
-                    'json_output': stage == 'completeness_check' or not plain_text or bool(audit_contract) or wrapped,
+                    'json_output': not plain_text or bool(audit_contract) or wrapped,
                     **({'response_format': response_format} if response_format is not None else {}),
                     **({'output_tokens': reply_tokens} if copies is not None and type(reply_tokens) is int else {}),
                 }
@@ -2310,14 +2466,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 instruction={
                     'instruction': step['arguments']['instruction'],
                     **({
-                        'approved_request': context.user_request,
                         'approved_plan_scope': getattr(context, 'completeness_plan_scope', []),
                         'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
                     } if getattr(context, 'completeness_final_step', None) == step['step_id'] else {}),
                     **_step_scope(step, context),
                     # The claim check lists what the answer must provide from the person's request
                     # and the plan's deliverables, for every step (from 1.0.51).
-                    **(_claim_scope(step, context) if check_policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
+                    **_claim_scope(step, context),
                 },
                 contract={
                     'outputs': outputs, 'profiles': profiles, 'knowledge_basis': basis,
@@ -2336,9 +2491,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             'Assess the requested explanation and honest limitations against those facts.'
                         ),
                     } if audit_contract else {}),
-                    **({'image_representation': (
-                        IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION
-                    )} if images else {}),
+                    **({'image_representation': IMAGE_REPRESENTATION} if images else {}),
                     'visual_requirements': _compose_visual_rules(step, {}),
                 },
                 evidence=completeness_evidence,
@@ -2368,7 +2521,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # What the run delivers with the answer, and its own record (from 1.0.56). A
                 # statement about the run's work is also asked with the results the step reads,
                 # which the record names as the pieces they are (from 1.0.83).
-                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs), step=step),
+                delivered=_delivered_outputs(
+                    context, images=images, charts=_input_charts(inputs),
+                    held=held_outputs(entry['value'] for entry in inputs.values()), step=step,
+                ),
                 run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
                 results=tuple(model_inputs),
                 # The inputs that are pages of the public web (from 1.0.96).
@@ -2534,6 +2690,18 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         JSON_OUTPUT_POLICY, *(_output_shape(output) for output in outputs),
                     )),
                 ))
+            records_finding = (
+                _records_finding(outputs, values, readers)
+                if correction is None and not check_policy['enabled'] else ''
+            )
+            if records_finding:
+                # Records whose rows differ from what their plan declares (from 1.0.232), or with
+                # empty cells it expects filled (from 1.0.254). The answer check, when on, made
+                # this check for each candidate.
+                correction = ' '.join((
+                    records_finding, JSON_OUTPUT_POLICY,
+                    *(_output_shape(output) for output in outputs),
+                ))
             if correction is None and not check_policy['enabled']:
                 # Content that meets every other rule is held to its files' rules (from
                 # 1.0.9). The answer check, when on, made this check for each candidate.
@@ -2656,7 +2824,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     'partial' if partial else 'valid', checks,
                     limitations,
                 ),
-                tuple(RecordColumn.from_dict(item) for item in specification.get('columns', [])),
+                _retained_columns(specification, value),
             ))
         if keeps_evidence:
             # Every fact and coverage record of the native inspection, kept beside the answer
@@ -2702,6 +2870,78 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             result['observation'] = {
                 'code': CALCULATION_INPUTS_LEFT_OUT, 'inputs_left_out': list(inputs_left_out),
             }
+        declared = [
+            (specification.get('enumerates') or {}).get('rows') or 'not_stated'
+            for specification in outputs if specification.get('kind') == 'records-v1'
+        ]
+        if declared:
+            # How often each declaration is used, counts only (from 1.0.232).
+            log_event('[ORCHESTRATION_EXECUTOR] Records outputs state what they enumerate.', extra={
+                **workflow_log_context(
+                    run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                    step_id=step['step_id'],
+                ),
+                'capability_id': step['capability_id'], 'records_output_count': len(declared),
+                **{f'enumerates_{rows}_count': declared.count(rows) for rows in (
+                    'all', 'selected', 'authored', 'not_stated',
+                )},
+            })
+        standing = records_enumeration_differences(outputs, values, readers)
+        if standing:
+            # Records whose rows still differ from what their plan declares (from 1.0.232): kept
+            # as delivered, and stated. The step's record keeps it, the reply's note says it, and
+            # a later plan reads it. A step that already has an observation carries it as a member.
+            stated = {'code': RECORDS_ENUMERATION_DIFFERS, 'outputs': standing}
+            if isinstance(result.get('observation'), dict):
+                result['observation'][RECORDS_ENUMERATION_DIFFERS] = standing
+            else:
+                result['observation'] = stated
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] Records differ from what their plan declares they enumerate.',
+                level=logging.WARNING,
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                        step_id=step['step_id'],
+                    ),
+                    'capability_id': step['capability_id'], 'output_count': len(standing),
+                    'items_in': [item['items_in'] for item in standing],
+                    'rows_out': [item['rows_out'] for item in standing],
+                    'enumerates_rows': [item['rows'] for item in standing],
+                },
+            )
+            ledger_of(context).append(
+                'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+                capability_id=step['capability_id'], code=RECORDS_ENUMERATION_DIFFERS, count=len(standing),
+            )
+        unfilled = records_columns_not_filled(outputs, values)
+        if unfilled:
+            # Empty cells in columns the plan expects filled (from 1.0.254): delivered empty, and
+            # stated in the same three places.
+            if isinstance(result.get('observation'), dict):
+                result['observation'][RECORDS_COLUMNS_NOT_FILLED] = unfilled
+            else:
+                result['observation'] = {'code': RECORDS_COLUMNS_NOT_FILLED, 'outputs': unfilled}
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] Records have empty cells in columns their plan expects filled.',
+                level=logging.INFO,
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                        step_id=step['step_id'],
+                    ),
+                    'capability_id': step['capability_id'], 'output_count': len(unfilled),
+                    'rows': [item['rows'] for item in unfilled],
+                    'column_count': [len(item['columns']) for item in unfilled],
+                    'rows_with_a_value': [
+                        [column['rows_with_a_value'] for column in item['columns']] for item in unfilled
+                    ],
+                },
+            )
+            ledger_of(context).append(
+                'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+                capability_id=step['capability_id'], code=RECORDS_COLUMNS_NOT_FILLED, count=len(unfilled),
+            )
         if charts_left_out:
             # Saved on the step's record, which is where the run reads why a chart is missing.
             result['charts_left_out'] = charts_left_out
@@ -2778,7 +3018,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             failure = build_failure('result_invalid', repeats_on_retry=True if code in (
                 'result_tabular_sources_incomplete', 'result_tabular_records_incomplete',
                 'result_tabular_calculation_incomplete', 'result_gather_call_limit',
-            ) else None)
+            ) else None, execution_code=code)
+            if preparing and isinstance(exc, ResultContractError):
+                # Which condition the inputs did not meet, with the ids it was checked against
+                # (from 1.0.248). The planner was told only result_invalid (run 25, OAGT-04).
+                refused_observation = answer_preparation_refusal(step, readers, exc)
+                failure['subject_sha256'] = observation_subject(refused_observation)
         else:
             failure = failure_from_exception(exc, answering=True)
         log_event(
@@ -2798,6 +3043,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # An answer whose own input did not fit says by how much, as its check does.
                 **(context_budget_log_fields(exc.audit) if isinstance(exc, WorkflowContextBudgetError) else {}),
                 **_contract_error_fields(exc),
+                **_preparation_refusal_fields(refused_observation),
                 # What writing the answer took before it stopped (section 6.5; from 1.0.8).
                 **(_gathering_fields(gathering) if gathering['calls'] or gathering['writes'] else {}),
             },

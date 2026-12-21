@@ -2,7 +2,7 @@
 # test_orchestration_run8_findings.py
 """
 Functional test for the findings of the fourth test run (build 0.261.510).
-Version: 0.261.514
+Version: 1.0.223
 Implemented in: 0.261.514
 
 This test ensures that one pass over a calculation program returns every fault it finds, that
@@ -176,7 +176,8 @@ def test_the_authors_calls_are_bounded_by_the_turns_budget():
     assert native.count("state[\"calls_used\"] >= calls_limit()") == 2
     assert "LOWERING_MAX_CALLS = 24" in native
     route = _read("route_backend_orchestration.py")
-    assert "return None, 'turn_call_budget'" in route
+    # From 1.0.223 a spent budget is also a reason a hold ends with its answer, decided after it.
+    assert "decision, reason = None, 'turn_call_budget'" in route
     # The budget is read from the saved ledger by a reader that creates nothing.
     assert "_turn_calls_used(record, user_id, settings) >= turn_call_budget(settings)" in route
 

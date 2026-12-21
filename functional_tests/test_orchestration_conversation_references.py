@@ -29,6 +29,7 @@ from functions_orchestration_conversation_capabilities import (
 from test_conversation_references import ReferenceContainer, setup as reference_setup  # noqa: F401
 from test_support.orchestration_research import stubbed_orchestration_imports
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = {
@@ -121,6 +122,7 @@ def test_seeds_planner_context_and_plan_inputs_preserve_conversation_references(
             seeds=seeds,
             available_capability_ids=["conversation_read", "compose"],
             contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         assert plan["inputs"]["conversation_references"] == seeds["conversation_references"]
 
@@ -144,6 +146,7 @@ def test_seeds_planner_context_and_plan_inputs_preserve_conversation_references(
                 settings=SETTINGS,
                 available_capability_ids=["conversation_read", "compose"],
                 contract_version=2,
+                workflow_step_preparers=workflow_step_preparers(),
             )
 
 

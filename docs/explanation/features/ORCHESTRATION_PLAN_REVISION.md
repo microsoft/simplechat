@@ -1,6 +1,6 @@
 # Orchestration Plan Revision After A Failed Attempt
 
-Version: 1.0.176
+Version: 1.0.248
 Implemented in: 0.261.552
 
 ## Overview
@@ -64,6 +64,21 @@ The finding of a failed step is the code and rule the turn ledger holds for it. 
 calculation it is also the finding itself, read from the step's own authoring record. A
 finding too large to show whole is named by its code and never cut.
 
+A failed step can also carry an `observation`: what the step itself found, with a closed
+code. From 1.0.222 a calculation that ended on its author's own statement that no program
+can compute it carries that statement as its observation (`author_statement_stands`):
+
+| Field | Content |
+| --- | --- |
+| `kind` | What the author said is missing: `operation`, `column`, `dataset`, `limit`, `rule`, or `not_named` |
+| `name_checked` | The name the server checked, when the author gave one |
+| `server_check` | What the server's check established, one closed value per kind |
+| `author_reason` | The author's reason, at most 800 characters |
+| `author_reason_is` | `the_author_s_own_words_not_checked_by_the_server` |
+
+Such a step shows no finding: the statement was never given to its author, so no finding's
+code is put around it.
+
 The instructions added to the planner's prompt describe this object and what the server
 accepts back. They name no fault. What went wrong is data in the object.
 
@@ -87,7 +102,8 @@ The same revision decides whether another gather can fill a gap an answer states
 waits, not after the attempt ends, and `plan_revision` then also has `gap`: the answer step,
 each requirement the answer met only by stating what was not found with the check's reason,
 the round, and the reasons a `cannot_be_filled` reply may give. Each completed step also shows
-how many sources it returned.
+how many sources it returned. From 1.0.253 `gap` also has every statement of what was not found,
+how each input of the answer was read, and the turn's earlier rounds.
 
 The planner replies with one of:
 
@@ -203,6 +219,10 @@ answer and renders a workbook. The calculation fails twice on the same finding.
   revision could, and in run 22 (TRE-10) one answered from the prepared rows with figures of
   the composing model's own. If the calculation keeps failing, the turn ends failed at the
   round limit. See `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`.
+- From 1.0.248, when the answer step itself was refused for what its inputs are, the planner
+  is given the condition: the documents the step needed, the ones that reached it and what each
+  input reads. A revision that would meet the same condition is returned to the planner, even
+  with another instruction or other input names. See `RUN25_TABLE_REACH_FIX.md`.
 
 ## Testing and Validation
 

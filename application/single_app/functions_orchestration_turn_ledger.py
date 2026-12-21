@@ -64,6 +64,8 @@ FINDING_ASKED_AGAIN = 'asked_again'
 FINDING_REPEATED = 'repeated'
 FINDING_CEILING = 'ceiling'
 FINDING_NOT_CORRECTABLE = 'not_correctable'
+# The completed results a failed attempt's reply lists: one observation for each state.
+COMPLETED_RESULTS_LISTED = 'completed_results_listed'
 
 _LOG_PREFIX = '[ORCHESTRATION_LEDGER]'
 _CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
@@ -74,6 +76,9 @@ _DIGEST = re.compile(r'[a-f0-9]{64}')
 _IDENTIFIER_FIELDS = (
     'run_id', 'step_id', 'capability_id', 'follows_run_id', 'producer_step_id', 'producer_capability_id',
     'approval_run_id',
+    # The run of a result a step read, beside ``producer_step_id`` (from 1.0.230): an output
+    # entry names every result it was made from, earlier turns' included.
+    'producer_run_id',
 )
 _CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery', 'approval_mode')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
@@ -361,7 +366,9 @@ class TurnLedger:
         """Counts for one telemetry record. Codes and numbers only."""
         with self._lock:
             entries = [dict(entry) for entry in self._entries]
-        told = [entry for entry in entries if entry['kind'] in _TOLD_KINDS]
+        # An entry with an ``artifact`` records an output a step made (from 1.0.230); no
+        # author was told it.
+        told = [entry for entry in entries if entry['kind'] in _TOLD_KINDS and 'artifact' not in entry]
         by_author = {}
         for entry in entries:
             if entry['kind'] == 'call':
@@ -396,6 +403,7 @@ class TurnLedger:
                 if entry.get('outcome') == 'failed' and entry.get('code') != 'dependency_unavailable'
                 and (entry.get('run_id'), entry.get('step_id')) not in corrected
             ),
+            'output_count': sum(1 for entry in entries if entry.get('code') == 'output_made'),
             'attempt_count': sum(
                 1 for entry in entries if entry['kind'] == 'started' and entry['phase'] == 'attempt'
             ),
@@ -408,6 +416,15 @@ class TurnLedger:
             'recovered_count': sum(
                 1 for entry in entries if entry['kind'] == 'recovery' and entry.get('outcome') == 'recovered'
             ),
+            # A turn that ended failed, and the completed results its last reply lists, by state
+            # (from 1.0.255).
+            **{
+                f'ended_failed_results_{state}_count': sum(
+                    entry.get('count', 0) for entry in entries
+                    if entry.get('code') == COMPLETED_RESULTS_LISTED and entry.get('outcome') == state
+                    and attempts and entry.get('run_id') == attempts[-1].get('run_id')
+                ) for state in ('shown', 'withheld', 'not_readable')
+            },
             'last_attempt_outcome': attempts[-1].get('outcome') if attempts else None,
             'last_attempt_code': attempts[-1].get('code') if attempts else None,
             'ledger_truncated': self.truncated, 'ledger_saved': self._saved_count == len(entries),

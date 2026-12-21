@@ -13,7 +13,7 @@ which saved result is read. This module
 
 * checks a results step while a plan is validated: the handle is written in the step's own
   arguments, names a workflow the request offered, is not also started by this plan, and each read
-  is unique, at most ``WORKFLOW_RESULTS_MAX_PER_PLAN`` per plan;
+  is unique (from 1.0.209 a plan reads as many as its step budget holds);
 * drops the results steps that still break those rules after the planner's correction round, so
   the rest of the plan runs and the reply says why each result was not read;
 * runs the step: it finds a bounded, projected run row in the user's own partition, reads only a
@@ -44,15 +44,16 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     ROLE_GATHER,
     WORKFLOW_HANDLE_PATTERN,
     WORKFLOW_RESULTS_DATE_PATTERN,
-    WORKFLOW_RESULTS_MAX_PER_PLAN,
     WORKFLOW_RESULTS_SELECTOR_COMPLETED_ON,
     WORKFLOW_RESULTS_SELECTORS,
     WORKFLOW_RESULTS_STATUS_FILTERS,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_result_contracts import Completeness, Coverage, ResultContractError
 from functions_orchestration_result_runtime import raise_source_service_failure, require_result_service
@@ -65,17 +66,20 @@ from functions_orchestration_schema import (
     build_failure,
     build_step_result,
     failure_from_exception,
-    workflow_run_catalog_entry,
 )
+from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
+    clean_catalog_text,
+    refresh_workflow_planning_privacy,
+    resolve_turn_time_zone,
+)
+from functions_orchestration_workflow_run_outcomes import WAIT_OUTCOME_CONSUMED, WAIT_OUTCOMES, workflow_run_wait_text
+from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
     WORKFLOW_REASON_ROLE_REQUIRED,
     WORKFLOW_REASON_SHARED_CONVERSATION,
     WORKFLOW_RESULTS_REASON_DISABLED,
-    clean_catalog_text,
-    refresh_workflow_planning_privacy,
-    resolve_turn_time_zone,
     workflow_results_gate,
     workflow_results_ready,
     workflow_results_settings_gate,
@@ -111,7 +115,8 @@ WORKFLOW_RESULTS_REPAIR_CODES = (
 
 WORKFLOW_RESULTS_SKIP_REASONS = {
     RULE_UNKNOWN: 'That saved workflow was not found.',
-    RULE_LIMIT: f'A plan can read at most {WORKFLOW_RESULTS_MAX_PER_PLAN} saved workflow results.',
+    # A reason saved before 1.0.209, when a plan read at most two saved results.
+    RULE_LIMIT: 'A plan could read only a few saved workflow results.',
     RULE_DUPLICATE: 'A plan reads each saved workflow result once.',
     RULE_SAME_PLAN_RUN: 'A plan cannot read the result of a run it starts.',
     RULE_DATE: 'The day must be a valid date within the last year.',
@@ -320,11 +325,6 @@ def prepare_workflow_results_arguments(raw, arguments, *, workflow_planning=None
             today = _local_today(resolve_turn_time_zone(workflow_planning.get('time_zone')))
             if completed_day < today - timedelta(days=366) or completed_day > today:
                 raise _invalid(RULE_DATE, 'completed_on must be within the last year.')
-    if len(seen) >= WORKFLOW_RESULTS_MAX_PER_PLAN:
-        raise _invalid(
-            RULE_LIMIT,
-            f'A plan reads at most {WORKFLOW_RESULTS_MAX_PER_PLAN} saved workflow results.',
-        )
     seen.add(key)
     return deepcopy(arguments)
 
@@ -1018,9 +1018,6 @@ def _read_reader_value(reader):
 
 def _waited_run_read(wait):
     """Whether a waited run's result is read for compose, and the digest-bound context to read it by."""
-    # Imported here: the run step's module imports this one while it waits.
-    from functions_orchestration_workflow_runs import WAIT_OUTCOME_CONSUMED, WAIT_OUTCOMES
-
     if wait.get('outcome') not in WAIT_OUTCOMES:
         raise WorkflowResultsComposeError('workflow_result_changed')
     return wait.get('outcome') == WAIT_OUTCOME_CONSUMED, wait.get('result_pointer')
@@ -1028,8 +1025,6 @@ def _waited_run_read(wait):
 
 def _waited_run_fence(value, wait, *, nonce):
     """An application-owned note on a waited run whose result the plan didn't use, fenced like a result."""
-    from functions_orchestration_workflow_runs import workflow_run_wait_text
-
     lines = [_fence_start(nonce)]
     name = clean_catalog_text(value.get('name'), NAME_MAX_LENGTH) or _DEFAULT_WORKFLOW_NAME
     lines.append(f'Workflow: {_neutral(name)}')

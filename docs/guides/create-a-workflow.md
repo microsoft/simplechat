@@ -30,8 +30,13 @@ format validation. Expand **Answer completeness** to review requested requiremen
 and the number of answer-only corrections. Older runs have no retroactive assessment.
 
 Admins enable this by default with up to two corrections and can choose check-only
-or opt out. Corrections use existing evidence; they do not rerun connectors. A task
-that cannot verify required content does not supply a successful downstream result.
+or opt out. Corrections use existing evidence; they do not rerun connectors.
+
+From **1.0.273**, an answer the check could not fully confirm is still delivered. The run
+completes, and a note below the answer lists the points to confirm. Its details show
+**Delivered with points to confirm**. If the check could not finish, the answer is delivered and
+its note says that. Chat answers follow the same rules. A run still ends **Incomplete** when the
+answer is in the wrong format. If an earlier run ended **Incomplete** only because of the check, choose **Resume run** to get the answer it had already written.
 See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 
 ## Before you start
@@ -44,8 +49,9 @@ See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 
 Starting in **0.261.108**, open `/v2/workspace/workflows` for personal workflows,
 or select a group under `/v2/groups`. Choose **Create workflow** or edit an
-existing workflow in the native V2 editor. Ordered drafts still use List;
-explicitly structured drafts also offer Flow authoring as described below.
+existing workflow in the native V2 editor. A workflow with one task is edited on
+the page. From **1.0.284**, a workflow with more is shown as a drawing in its
+**Tasks** card and edited in the [task builder](#build-with-the-task-builder).
 
 From **0.261.271**, Workflows lists each workflow on one line: its name, how it
 stands (for example **Running**, **Awaiting approval**, **Completed** or
@@ -222,6 +228,12 @@ or only when you start it), then only what that choice needs, such as the days o
 the week, the day of the month or the time. The proposal uses exactly the
 schedule you chose. A day of the month past the end of a shorter month runs on
 its last day.
+
+When one of your saved workflows already does what you ask, chat asks first: **Use
+<your workflow>** or **Create a new workflow**. From **1.0.231**, choosing **Use** does
+the request now, in chat, from that workflow's tasks and the sources it reads. No new
+workflow is proposed and the saved workflow is not started. Choosing **Create a new
+workflow** proposes one as described above.
 
 To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
@@ -617,8 +629,8 @@ clearing it or choosing someone else. Retry the account list or review the
 unavailable selection before running; unrelated edits can still be saved without
 changing that account, subject to the usual workflow permissions and validation.
 
-In a structured workflow, Undo and Redo also restore unsaved Run as selections
-across List and Flow, including an explicitly cleared account (version
+In a structured workflow, Undo and Redo also restore unsaved Run as selections,
+including an explicitly cleared account (version
 **0.261.124**). This does not grant consent or restore an earlier approval.
 
 People who can't manage the workflow see only whether an account is selected
@@ -629,100 +641,105 @@ People who can't manage the workflow see only whether an account is selected
 {% include media.html id="slide-workflow-logic" %}
 
 Use the illustration to reason about paths and named results, then configure
-the actual bindings and limits in List or Flow. A human checkpoint approves
+the actual steps in the [task builder](#build-with-the-task-builder). A human checkpoint approves
 specific work; it does not repair missing evidence or grant new source access.
 
-In **0.261.116**, **Enable structured control flow** explicitly converts a V2
-draft to definition version 3. Existing workflows stay ordered unless you
-choose this conversion; nothing is persisted until **Save workflow**.
+To take one path or another, add a **Decision** after the task whose result it
+should look at:
 
-Use a JSON output contract with **Structured decision fields** when a task
-must supply a Boolean, number, or enum for a decision. Add **If/else**, bind
-that saved output by name, and choose the field and comparison. Put the
-appropriate tasks in **Then** and **Else**, then configure **Join outputs**
-to give later tasks one explicit result from the selected path.
+1. Under **Look at the result of**, choose the task.
+2. If that task's result has no answer to check, ask a question about it, such as
+   "Risky clauses found?", and say whether the answer is yes or no, a number, or
+   one of a list. A short check step goes before the decision: it reads the
+   result and answers the question. The task itself, and everything that reads
+   it, is unchanged. The check runs every time, so it is one more model call.
+3. Under **The answer is Yes when**, choose the answer and what it has to be.
+4. Drop tasks onto the **Yes** and **No** paths. A path can stay empty.
 
-**Run when** skips a task when its condition is false. A skipped task produces
-no output, so downstream consumers need an optional binding or a required join
-output. **Forward route** may bypass optional work only by selecting a later
-sibling or exiting the current branch to its join. Invalid dependencies are
-shown before saving; moving a block never silently changes its input source.
+The task after the decision reads the result of whichever path ran. Open
+**Advanced: inputs and combined conditions** to check more than one thing at
+once, and **Advanced: what later steps can read** to hand on more than one result.
 
-Declare promised deliverables under **Final outputs**. This prevents a run from
-reporting completion when a selected path did not produce the required result.
-Structured definitions require durable execution and preserve their choices
-across waits and restarts. For each and Collect are added in **0.261.117** below.
-Repeat until is added in **0.261.120** below. Version **0.261.121** adds the
-read-only saved/run Flow inspection described below. Version **0.261.122**
-adds **List authoring** and **Flow authoring** for the same structured draft.
+**Skip ahead** works the same way: when its condition is true, it jumps to a
+later step or to the end of the path it is in.
+
+**Run when**, in a task's settings, skips that one task when its condition is
+false. A skipped task produces no output, so a later task that reads it needs an
+optional input. Anything that can't work is listed before you save.
+
+Select **Finish** to declare what the workflow must return. This prevents a run
+from reporting completion when the path it took did not produce that result.
+Workflows with decisions, loops or skips use durable execution, and keep their
+choices across waits and restarts.
 
 See [Inspect a structured path]({{ '/guides/trigger-a-workflow/#inspect-a-structured-path' | relative_url }})
 for run-time decisions, execution identity, and continuation limits.
 
-## Edit with List or Flow
+## Build with the task builder
 
-In **0.261.122**, the structured editor offers **List authoring** and
-**Flow authoring** over one draft. List is the default, including on small
-screens. Use Flow when seeing branches, joins, and loop boundaries helps you
-place work in the right region; use List when a compact sequence of forms is
-easier to follow. Switching does not convert an ordered workflow or create a
-different saved definition.
+**Add task** and **Open task builder** in the **Tasks** card show the workflow's
+tasks as boxes joined by lines, filling the window (version **1.0.275**). It works on the
+same unsaved workflow as the rest of the editor. Choose **Done** to go back,
+then **Save workflow** to keep your changes.
 
-1. Open the structured workflow in Edit, then choose **Flow authoring**.
-   Workflow basics, runner, schedule, shared references, limits, and Save
-   remain common to both surfaces.
-2. Select the block you want to configure. Tasks retain their instructions,
-   runner, approval, document-action, reporting, publication, and typed-input
-   fields. If/else, Forward route, For each, Repeat until, and Collect use the
-   same forms as List. Select the owning structure to edit join, body, or
-   final outputs.
-3. Add a block with an explicit destination region and a position before or
-   after a sibling, or at the end. For example, add a review task inside
-   **Else**, not after the entire If/else, when only that branch needs review.
-   A new Repeat maximum stays unset until you choose it.
-4. To change execution order or move work into another region, use the move
-   controls and choose the destination and position. Dragging a box only
-   rearranges your view. You cannot create a dependency, reconnect a route,
-   or reparent work by drawing or dragging a connector.
-5. Before confirming a reference-breaking move or removal, review the listed
-   consumers and exact selectors. Confirming retains those references, even
-   if they now point to a missing or out-of-scope producer. Repair them before
-   saving; the editor does not cascade removal into consumers or silently
-   select a replacement source. Cancel the confirmation to keep the draft
-   unchanged.
-6. Finish required fields and use **Save workflow**. The same validation,
-   active-run protection, and saved-revision checks apply in either surface.
-   Saving does not start the workflow.
+{% include media.html src="guides/create-a-workflow-task-builder.png"
+                      alt="The task builder showing a contract workflow from left to right: Start, Find new contracts, then a For each loop holding Summarize the contract, Check for risky clauses and a decision whose Yes path drafts a risk memo and whose No path files the summary, then Send the morning digest and Finish. The steps you can add are listed on the left."
+                      title="A workflow in the task builder"
+                      capture="Open a saved workflow with a For each loop and a decision in V2, choose Open task builder at a wide window size, and leave no box selected. Use sample data." %}
 
-Incomplete supported boxes stay selectable as **Unvalidated draft**, including
-an empty task, an unfinished schema, or a Repeat with no maximum yet.
-Executable control arrows appear only after the server compiler accepts that
-exact current draft. Old successful arrows cannot describe newer invalid
-edits. Typed bindings are authored relationships, not extra execution paths.
-An unknown executable shape stays intact and read-only rather than being
-silently converted.
+1. **Add a step.** Drag one from **Add a step** onto a line, or choose the
+   **+** on a line. A step dropped anywhere in a loop joins the loop.
+2. **Set it up.** Select a box to open its settings beside the canvas.
+3. **Change the order.** Drag a box to another line. You can also draw a line
+   from the point on one box to the next: the second box then runs right after
+   the first. With a keyboard, select a box and use **Run earlier** and
+   **Run later**.
+4. **Check it.** **Nothing to fix** turns into a count when something needs
+   attention. Choose it to go to the step.
 
-List/Flow switches and selecting another node preserve unfinished schema text,
-field errors, and other in-progress fields. They also preserve the current
-selection and unsaved-change/discard protection. A stale-save conflict or
-ordinary network error retains your draft; it does not overwrite someone
-else's saved changes or automatically rebase your work.
+The steps you can add:
 
-All editing operations have keyboard/button alternatives. Use the controls
-that focus the selected configuration form and return to its block. Selection
-is revealed when switching surfaces; after removal, focus recovers to a
-surviving sibling or its parent/root. Flow's panel stacks on narrow screens,
-and page scrolling and browser zoom remain available.
+| Step | What it does |
+| --- | --- |
+| **Task** | One instruction for a model or an agent. |
+| **Decision** | Takes the **Yes** or the **No** path. Both continue from the same place afterwards. |
+| **For each** | Runs the steps inside once for every item or document. |
+| **Repeat until** | Runs the steps inside again until something is true. |
+| **Gather results** | Goes after a For each, and brings its results together. |
+| **Skip ahead** | Jumps to a later step, or to the end of the path it is in. |
 
-Pan, zoom, collapse, and temporary box positions are not executable edits and
-are not saved. There is no autosave or implicit execution, Analyze invocation,
-publication, or readiness check when switching or configuring blocks.
+A step you add reads the result of the step before it, through an input named
+**previous**. Moving, inserting or removing steps keeps that input on whatever
+now runs just before; after a decision, it reads the path that ran. An input you
+set to something else keeps your choice, and the builder asks before a change
+that would leave it with nothing to read.
+
+A workflow that is a plain list of tasks stays one until you add a decision,
+loop or skip. The builder asks first, because a saved workflow can't go back to
+a plain list.
+
+The builder places the boxes itself, so there is no arrangement to save. Use the
+arrows at the top to switch between left to right and top to bottom.
+
+### What the builder keeps
+
+Moving between boxes keeps unfinished fields and their errors. If saving fails,
+or someone else saved the workflow first, your draft is kept and their changes
+are not overwritten. Saving does not start the workflow.
+
+A workflow with steps this editor doesn't recognize opens read-only and says
+why. Its steps are kept exactly as saved. You can also look at the steps of a
+workflow that is running, or that you can't edit, without changing them.
+
+List authoring, Flow authoring and **Enable structured control flow** were
+replaced by the task builder in **1.0.284**. Workflows made with them open in it
+as they are.
 
 ### Undo unsaved edits
 
-Starting in **0.261.123**, use the shared **Undo** and **Redo** buttons in a
-structured editor to reverse and restore edits across List and Flow. This
-includes common fields, block configuration, moves/removals, unfinished
+**Undo** and **Redo**, on the workflow page and in the task builder, reverse and
+restore edits to a workflow that has a decision, loop or skip. This includes
+common fields, step settings, moves/removals, unfinished
 schema text and errors, and Repeat state fields. Typing during one field visit
 is one action; schema-builder and other compound changes stay together.
 
@@ -742,8 +759,8 @@ Successful Save, discard, reload, or switching to a different workflow/scope
 starts a fresh history session. Failed saves keep your draft and history
 without replacing the original saved revision. Confirmed loss of authoring
 access clears protected history and requires reopening after access returns.
-Converting an ordered workflow starts empty v3 history; Undo does not reverse
-that explicit conversion.
+Adding the first decision, loop or skip to a plain list starts a new history;
+Undo does not reverse it.
 
 ## Review your changes
 
@@ -763,10 +780,8 @@ are framed in blue and labeled **AI assist** instead. From **0.261.213**,
 - **Revert** puts back that one field and keeps every other change.
 - A task or block you added is labeled **Added · by you**, and its **Revert**
   removes it.
-- A removed task leaves a **Removed task** row where it was, with **Restore**.
-  Restore puts back the saved version of the task in its saved place. On the
-  Flow surface, removed blocks are listed under **Removed blocks** above the
-  canvas.
+- A removed task or step is listed under the drawing in the **Tasks** card, with
+  **Restore**. Restore puts back the saved version in its saved place.
 - Moving tasks around is one **Task order** change, not a change to every task.
 
 {% include media.html src="guides/create-a-workflow-review-changes.png"
@@ -994,12 +1009,50 @@ that task. When it can't tell, it asks.
 You can attach up to 20 documents in one message. Tags and whole workspaces
 aren't offered here, because a workflow refers to documents.
 
+### Ask for decisions and loops
+
+From **1.0.293**, Ask AI can add, move and remove steps, and set them up, as
+the [task builder](#build-with-the-task-builder) does. Describe the shape you
+want, for example:
+
+> Only summarize when there are new documents, and email me the summary.
+
+> Review each contract in the list, then put all the findings together.
+
+> Keep refining the draft until it says it's done, at most five times.
+
+- **Decisions.** Ask AI adds the decision and the steps on each path. When the
+  result it decides on is plain text, it puts a short check step before the
+  decision that answers one question, such as *Are there any new documents?*,
+  and the decision checks that answer. The task it checks is left as it was.
+- **For each and Gather results.** Ask AI loops over a list from an earlier
+  step, or over documents you pick with `#`, and can gather what each pass
+  found for the steps after the loop.
+- **Repeat until.** Ask AI sets the values each round passes on, when to stop,
+  and the most rounds to run.
+- **Skip ahead.** Ask AI can skip to a later step on the same path, or to the
+  end of the path.
+
+The steps appear in the task builder like ones you add yourself, and each step
+Ask AI changes is listed on its answer card.
+
+A workflow that is a plain list of tasks stays one until a decision, loop or
+skip is added. When Ask AI adds the first one, the editor asks
+**Use decisions and loops in this workflow?** before applying anything,
+because once saved, a workflow can't go back to a plain list. Choose
+**Apply changes** to accept it, or **Keep draft unchanged** to leave the list
+as it is.
+
+A task's own **Run only when** condition and a For each over matching documents
+are set in the task builder; Ask AI explains how.
+
 ### Review what it changed
 
 An answer that changes the draft shows a card listing the changes, and the
 changed fields are framed in blue and labeled **AI assist**.
 
-- **Jump to** moves to a change. On the Flow surface it selects the block.
+- **Jump to** moves to a change. A change to a step opens its box in the task
+  builder.
 - **Read as context** names the documents Ask AI read.
 - **Warnings** point out anything to check, such as a change that means saving
   requires re-approving [Run as](#microsoft-365-run-as).
@@ -1040,12 +1093,8 @@ In **0.261.121**, choose **View Flow for ...** beside a saved structured
 workflow to see its branches, joins, routes, and single loop templates. From
 **0.261.271**, select the workflow and choose its **Flow** tab instead.
 This is independent of Edit, so an authorized reader can inspect a saved
-definition while it has an active run. This viewer remains read-only in
-**0.261.122**. The List/Flow authoring switch replaces only the old preview-only
-control inside Edit; it does not change the saved or historical Flow entries.
-For unsaved changes, return to the editor and choose **Flow authoring**.
-A compiler-checked draft picture is not a saved definition or permission to
-execute.
+definition while it has an active run. To change the steps, choose **Edit** and
+open the [task builder](#build-with-the-task-builder).
 
 Select a node to read its configuration, condition, contracts, or source
 selection. Solid arrows describe execution order. Dashed arrows describe
@@ -1065,7 +1114,7 @@ rather than comparing it with today's edited definition.
 
 ## Process a frozen collection
 
-In **0.261.117**, add a **For each** block to apply its body to selected
+In the task builder, add a **For each** step to apply its body to selected
 documents, an earlier complete saved collection, or a workspace query. For a
 query, choose exhaustive metadata/keyword matches or an explicit **Best N**
 relevance selection. A preview is advisory; the loop freezes its actual
@@ -1078,9 +1127,9 @@ narrow it before running; no first-500 subset is silently substituted.
 
 Bind the current item to body tasks and choose current-document Analyze when
 appropriate. Keep shared criteria in shared references. Declare the body's
-exact output, then add **Collect** outside the loop to preserve every eligible
-record in item/producer order. A later task binds to Collect, not to whichever
-child ran last.
+exact output, then add **Gather results** after the loop to preserve every
+eligible record in order. A later task reads Gather results, not whichever
+step ran last.
 
 For a qualitative explanation of a large collected dataset, explicitly choose
 **Saved-record report** processing. Original records remain stored while the
@@ -1092,7 +1141,7 @@ for frozen selections, exact results, partial coverage, and continuation limits.
 
 ## Refine saved state with Repeat until
 
-In **0.261.120**, use **Repeat until** when each round should work on saved
+In the task builder, use **Repeat until** when each round should work on saved
 state from the preceding round, such as a report draft and a structured review
 decision. It is a serial, post-body loop: the body always runs at least once.
 Select an eligible model or local agent; hosted non-loop workflows are
@@ -1151,7 +1200,8 @@ specific inputs; it cannot make an invalid output valid.
 
 Run memory shows checkpoint units, attempts, and decisions. If a worker may have
 performed an external action without saving its result, a recovery gate asks you
-to check the destination before retrying. This is different from rerunning every
+to check the destination before retrying. The run then reads **Needs your
+decision** until you retry or cancel it. This is different from rerunning every
 task. See [Continue a durable run]({{ '/guides/trigger-a-workflow/#continue-a-durable-run' | relative_url }})
 for approval, recovery, and cancellation limits.
 
@@ -1309,8 +1359,8 @@ for destination holds.
 Starting in **0.261.194**, a document that a workflow publishes to a workspace
 records which workflow and run created it. In the V2 workspace, its document
 details show **Created by *workflow name* · run *date and time*** under
-**Origin**. Select it to open this Workflows section with that run expanded in
-the history. If the run isn't among the 10 most recent runs, the history says
+**Origin**. Select it to open this Workflows section with that run drawn in
+**Runs**. If the run isn't among the 10 most recent runs, the history says
 so.
 
 These documents also get a removable `workflow` tag, so you can filter a

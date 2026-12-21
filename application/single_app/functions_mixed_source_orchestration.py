@@ -18,6 +18,13 @@ from content_screening.access import (
     strict_source_authority_enabled,
 )
 from content_screening.contracts import SCREENING_FIELD, ScreeningError, SourceAuthorityUnverifiedError
+from functions_analysis_source_contract import (
+    SOURCE_SCOPES,
+    SOURCE_SCOPE_CHAT,
+    SOURCE_SCOPE_GROUP,
+    SOURCE_SCOPE_PERSONAL,
+    SOURCE_SCOPE_PUBLIC,
+)
 from functions_document_citations import build_inline_citation_marker, resolve_citation_location
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_evidence_status import build_mixed_source_evidence_status
@@ -44,16 +51,6 @@ SOURCE_KINDS = frozenset({
     SOURCE_KIND_UNRESOLVED,
 })
 
-SOURCE_SCOPE_PERSONAL = "personal"
-SOURCE_SCOPE_GROUP = "group"
-SOURCE_SCOPE_PUBLIC = "public"
-SOURCE_SCOPE_CHAT = "chat"
-SOURCE_SCOPES = frozenset({
-    SOURCE_SCOPE_PERSONAL,
-    SOURCE_SCOPE_GROUP,
-    SOURCE_SCOPE_PUBLIC,
-    SOURCE_SCOPE_CHAT,
-})
 
 AUTHORIZATION_STATUS_AUTHORIZED = "authorized"
 AUTHORIZATION_STATUS_UNRESOLVED = "unresolved"
@@ -712,7 +709,7 @@ def _build_authorized_manifest_entry(document_id, user_id, document_context):
         explicit_blob_container = document_item.get("blob_container")
         explicit_blob_path = document_item.get("blob_path") or document_item.get("archived_blob_path")
         try:
-            from functions_documents import get_document_blob_storage_info
+            from functions_document_locations import get_document_blob_storage_info
 
             blob_container, blob_path = get_document_blob_storage_info(
                 document_item,

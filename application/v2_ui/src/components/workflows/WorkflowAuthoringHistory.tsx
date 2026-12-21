@@ -172,15 +172,23 @@ function tasksById(workflow: WorkflowDefinition): Map<string, unknown> {
     return result;
 }
 
+/** Whether an AI assist candidate turns a plain list of tasks into a flow, which the author confirms first. */
+export function workflowAssistConverts(current: WorkflowDefinition, candidate: WorkflowDefinition): boolean {
+    return isRecord(candidate) && candidate.definition_version === 3 && current.definition_version !== 3
+        && isRecord(candidate.flow) && !Array.isArray(candidate.flow);
+}
+
 /**
  * Why an AI assist candidate may not be applied to `current`, or '' when it may. The candidate
  * may change only authored fields, never a forbidden field or a task approval, and every ID it
- * keeps must keep its meaning.
+ * keeps must keep its meaning. A plain list may become a flow (definition version 3).
  */
 export function workflowAssistViolation(current: WorkflowDefinition, candidate: WorkflowDefinition): string {
     if (!isRecord(candidate) || Array.isArray(candidate)) return 'The assist candidate is not a workflow.';
+    const converting = workflowAssistConverts(current, candidate);
     for (const field of new Set([...Object.keys(current), ...Object.keys(candidate)])) {
         if (sameEditorValue(ownField(current, field), ownField(candidate, field))) continue;
+        if (field === 'definition_version' && converting) continue;
         if (ASSIST_FORBIDDEN_FIELD_SET.has(field)) return `AI assist cannot change ${field}. Change it yourself if it needs to change.`;
         if (!AUTHORED_FIELD_SET.has(field)) return `AI assist cannot change ${field}, which the workflow editor does not author.`;
     }
@@ -193,7 +201,7 @@ export function workflowAssistViolation(current: WorkflowDefinition, candidate: 
             }
         }
     }
-    return workflowIdentityChange(current, candidate);
+    return converting ? '' : workflowIdentityChange(current, candidate);
 }
 
 function actionLabel(label: string, fallback: string): string {
@@ -831,10 +839,26 @@ export class WorkflowAuthoringSession {
             return { status: 'rejected', message: violation };
         }
         const action = { label: actionLabel(typeof label === 'string' ? label : '', 'AI assist'), origin: 'ai' as const, turnId };
+        const fields = withoutFieldDrafts(this.fields.capture(), [...workflowChangedKeys(this.view.draft, candidate)]);
+        if (workflowAssistConverts(this.view.draft, candidate)) {
+            // Once saved, a flow cannot go back to a plain list, so the author agrees to it first.
+            const context = this.context;
+            if (!context) return { status: 'rejected', message: 'The workflow editor is not ready.' };
+            context.onError('');
+            this.publish({ pending: {
+                kind: 'change', source: this.semanticRevision, options: context.options, candidate, fields,
+                stamp: stampFor(action), action, label: action.label, impact: [],
+                title: 'Use decisions and loops in this workflow?', confirmLabel: 'Apply changes',
+                announcement: `Applied AI assist changes: ${action.label}. Review them before saving.`,
+                message: 'Ask AI turned your tasks into steps, so they can hold decisions and loops. Your tasks keep their order, '
+                    + 'and what each one reads is written down. After you save, this workflow can\'t go back to a plain list of tasks.',
+            } });
+            return { status: 'confirmation_required' };
+        }
         return this.propose(candidate, action, stampFor(action), {
             title: 'Apply AI assist changes?', confirmLabel: 'Apply changes',
             announcement: `Applied AI assist changes: ${action.label}. Review them before saving.`,
-        }, withoutFieldDrafts(this.fields.capture(), [...workflowChangedKeys(this.view.draft, candidate)]));
+        }, fields);
     }
 
     saved(draft: WorkflowDefinition) {

@@ -6,6 +6,8 @@ Implemented in: 0.261.496
 Test files that import a changed test file selected in: 0.261.499
 Helper code, module objects and uses inside the changed module followed in: 0.261.530
 Decorators counted as part of a definition in: 0.261.531
+The import layering guard runs on every pull request from: 1.0.214
+Every test that lists a folder runs on every pull request from: 1.0.234
 
 Pull requests into Development run only these files; pull requests into Staging
 and main run every file (see docs/contributing/testing.md, "Test plan").
@@ -46,6 +48,10 @@ selected when it:
   (``planner.plan_request``), or through that helper code;
 - names a changed non-Python file (a template, script, stylesheet or V2 UI
   source) by its file name;
+- lists a folder (``os.walk``, ``Path.rglob`` and the like), in its own code, in
+  the helper code it can run or in a script of ``scripts/`` that either one
+  imports or names: it reads whatever files it finds, so it names no module and
+  any change can break it (see ``FolderListings``);
 - or is in ``ALWAYS_RUN``.
 
 Every file is selected (``all``) when a change touches the test infrastructure
@@ -83,7 +89,9 @@ FULL_SUITE_PATHS = (
     "scripts/run_tests.py",
     "scripts/select_tests.py",
 )
-# Run on every pull request: they check the CI runner and the selection itself.
+# Runs on every pull request: it checks the CI runner and the selection itself.
+# A test that scans the repository needs no entry here: the selector finds it from
+# its code (see FolderListings).
 ALWAYS_RUN = ("test_functional_suite_ci_runner.py",)
 
 
@@ -667,7 +675,119 @@ class SupportScripts:
         return self._cache[text]
 
 
-def tests_for_modules(affected, modules, tests):
+# The standard library's ways to list a folder: functions by module, and pathlib methods.
+LISTING_FUNCTIONS = {
+    "os": {"walk", "fwalk", "listdir", "scandir"},
+    "glob": {"glob", "iglob"},
+    "pkgutil": {"iter_modules", "walk_packages"},
+}
+LISTING_METHODS = {"glob", "rglob", "iterdir", "walk"}
+# Every listing call has one of these words in its file: most files need no parsing.
+LISTING_WORD = re.compile(
+    rf"\b(?:{'|'.join(sorted(LISTING_METHODS.union(*LISTING_FUNCTIONS.values())))})\b")
+
+
+@functools.lru_cache(maxsize=None)
+def folder_listing_names(source):
+    """The top-level names of ``source`` whose code lists a folder; ``WHOLE_MODULE``
+    for module-level statements.
+
+    A function counts under the name the file imports it with. A method counts on
+    anything but an imported module, so ``ast.walk(tree)`` is not a listing.
+    """
+    tree = parsed(source) if LISTING_WORD.search(source) else None
+    if tree is None:
+        return frozenset()
+    held, functions = {}, set()
+    for module, name, local, level in imports(source):
+        if level or local is None:
+            continue
+        if name is None:
+            # "import os.path" binds "os".
+            held[local.split(".")[0]] = module if local != module else module.split(".")[0]
+        elif name in LISTING_FUNCTIONS.get(module, ()):
+            functions.add(local)
+
+    def lists(node):
+        if not isinstance(node, ast.Call):
+            return False
+        if isinstance(node.func, ast.Name):
+            return node.func.id in functions
+        if not isinstance(node.func, ast.Attribute):
+            return False
+        owner = node.func.value
+        if isinstance(owner, ast.Name) and owner.id in held:
+            return node.func.attr in LISTING_FUNCTIONS.get(held[owner.id], ())
+        return node.func.attr in LISTING_METHODS
+
+    return frozenset(
+        name for statement in tree.body if any(lists(node) for node in ast.walk(statement))
+        for name in defined_names(statement) or [WHOLE_MODULE])
+
+
+class FolderListings:
+    """Which tests list a folder, and so depend on files they do not name.
+
+    A test that walks ``application/single_app`` and checks every file refers to no
+    module, so no application change would select it. It is selected for every change
+    instead. The listing may be in the test's own code, in the helper code it can run
+    (``Helpers``), or in a script of ``scripts/`` that either one imports or names in
+    a string (``"check_turn_ends.py"``, ``"scripts/check_turn_ends.py"``, or the stem
+    alone, for a loader). Which folder is listed is not looked at: most tests that
+    list one list the repository, and a path built at run time cannot be read from
+    the source. A listing made by a child process, or by application code a test
+    calls, is not seen.
+    """
+
+    def __init__(self, helpers):
+        self.helpers = helpers
+        texts = {path.stem: read(path) for path in sorted((REPO_ROOT / "scripts").glob("*.py"))}
+        self.scripts = {stem for stem, text in texts.items() if folder_listing_names(text)}
+        self._pattern()
+        frontier = self.scripts
+        while frontier:  # a script that runs a listing script lists folders too
+            frontier = {stem for stem, text in texts.items()
+                        if stem not in self.scripts and self.names_using_script(text)}
+            self.scripts = self.scripts | frontier
+            self._pattern()
+        self._names = {}
+
+    def _pattern(self):
+        self.word = re.compile(rf"\b(?:{_alternation(self.scripts)})\b") if self.scripts else None
+
+    def names_using_script(self, source):
+        """The top-level names of ``source`` that import or name a listing script."""
+        tree = parsed(source) if self.word and self.word.search(source) else None
+        if tree is None:
+            return frozenset()
+
+        def uses(node):
+            if isinstance(node, ast.Import):
+                return any(alias.name in self.scripts for alias in node.names)
+            if isinstance(node, ast.ImportFrom):
+                return not node.level and node.module in self.scripts
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return re.split(r"[\\/]", node.value)[-1].removesuffix(".py") in self.scripts
+            return False
+
+        return frozenset(
+            name for statement in tree.body if any(uses(node) for node in ast.walk(statement))
+            for name in defined_names(statement) or [WHOLE_MODULE])
+
+    def names(self, path):
+        """The top-level names of the file at ``path`` that list a folder, themselves or by script."""
+        if path not in self._names:
+            source = read(path)
+            self._names[path] = folder_listing_names(source) | self.names_using_script(source)
+        return self._names[path]
+
+    def made_by(self, path):
+        """Whether the test file at ``path`` lists a folder."""
+        return bool(self.names(path)) or any(
+            name in self.names(self.helpers.paths[helper]) for helper, name in self.helpers.reached(path))
+
+
+def tests_for_modules(affected, modules, tests, helpers):
     """The test files that depend on what changed in the ``affected`` application modules.
 
     A test depends on a module when its own text or the helper code it can run
@@ -689,7 +809,6 @@ def tests_for_modules(affected, modules, tests):
     # Longest first, and looked for at every position: "/api/groups/" also counts
     # inside "/api/groups/agents/".
     prefix_pattern = re.compile(rf"(?=({_alternation(every_prefix)}))") if every_prefix else None
-    helpers = Helpers()
     scripts = SupportScripts()
     selected = set()
     for path in tests:
@@ -779,7 +898,10 @@ def select(changed, known_failure_files=(), old_source=None):
         return "all"
     tests = sorted(FUNCTIONAL.glob("test_*.py"))
     test_names = {path.name for path in tests}
+    helpers = Helpers()
+    listings = FolderListings(helpers)
     selected = set(ALWAYS_RUN) & test_names
+    selected |= {path.name for path in tests if listings.made_by(path)}
     selected |= set(known_failure_files) & test_names
 
     support_stems, support_files_changed, app_changed, file_names = set(), set(), set(), set()
@@ -835,7 +957,7 @@ def select(changed, known_failure_files=(), old_source=None):
         affected = affected_modules(changes, modules)
         for name in app_changed - set(affected):
             affected[name] = {WHOLE_MODULE}  # deleted, or nothing parsed: every test of it
-        selected |= tests_for_modules(affected, modules, tests)
+        selected |= tests_for_modules(affected, modules, tests, helpers)
 
     if file_names:
         # A template, script or V2 UI source, by its file name.

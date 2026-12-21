@@ -669,7 +669,7 @@ def _nasa_02_turn(env, monkeypatch):
         ]]
 
     monkeypatch.setattr(owner, "_services", owner.UserInputServices(
-        normalize_question, owner._services.normalize_answer, capture_citations,
+        normalize_question, owner._services.normalize_answer, owner._services.check_display_text, capture_citations,
     ))
     turn = Turn(env, monkeypatch, NASA_02_T3, knowledge_result_count=3, descriptor={"owed_file_format": "csv"})
     # What the route gathered before the agent ran, given to the agent execution with the turn.
@@ -723,7 +723,7 @@ def test_nasa_02_turn_3_the_continuation_has_its_tools_and_evidence(input_runtim
     reply = "The exceptions are in the CSV, with a review_note column for the engineer."
     before = len(turn.requests)
     result = turn.invoke(
-        [_call_message("GeneratedFile-use_action_result", {"function_name": "filter_rows"}, "name-1"), _text(reply)],
+        [_call_message("GeneratedFile-use_action_result", {"results": [{"function_name": "filter_rows"}]}, "name-1"), _text(reply)],
         frame=frame, agent=agent,
     )
     assert str(result) == reply
@@ -740,10 +740,11 @@ def test_nasa_02_turn_3_the_continuation_has_its_tools_and_evidence(input_runtim
     assert turn.searches == [] and "knowledge_not_consulted" not in continued
     # The rows the chat filtered before the agent ran are nameable as the file's rows.
     selection = json.loads(_function_result(turn.requests[before + 1], "GeneratedFile-use_action_result"))
-    assert selection == {
-        "selected": True, "function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin",
-        "row_count": 2, "call_count": 1, "columns": list(REGISTER_ROWS[0]), "rows_truncated": False,
-    }
+    assert selection["selected"] is True and selection["row_count"] == 2
+    assert selection["columns"] == list(REGISTER_ROWS[0]) and selection["rows_truncated"] is False
+    assert [(item["function_name"], item["plugin_name"], item["call_count"]) for item in selection["results"]] == [
+        ("filter_rows", "TabularProcessingPlugin", 1),
+    ]
 
     # The reply's citations, as the continuation saves them: the first part's evidence and the
     # selection. The file step builds the CSV from the rows the agent named.
@@ -778,7 +779,7 @@ def test_the_turns_records_are_one_list_for_the_file_function_and_the_file_step(
     _logged(monkeypatch, generated_file_plugin)
     turn = _nasa_02_turn(env, monkeypatch)
     # Without a form: the agent names the chat's result in the first part.
-    turn.stream([[_call("GeneratedFile-use_action_result", {"function_name": "filter_rows"}, "name-1")], ["Done."]])
+    turn.stream([[_call("GeneratedFile-use_action_result", {"results": [{"function_name": "filter_rows"}]}, "name-1")], ["Done."]])
     selection = json.loads(_function_result(turn.requests[1], "GeneratedFile-use_action_result"))
     assert selection["selected"] is True and selection["row_count"] == 2
 

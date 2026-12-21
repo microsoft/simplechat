@@ -224,7 +224,7 @@ def _two_calculations_run(runtime, monkeypatch, *, last_attempt):  # noqa: F811
     def resolve(step, context):
         return real_resolve(original.get(step["step_id"], step), context)
 
-    def validate(step, readers, service):
+    def validate(step, readers, service, **_options):
         if step["step_id"] == "answer":
             seen.setdefault("readers", []).append(sorted(readers))
         if {"own_records", "established_records"} <= set(readers):

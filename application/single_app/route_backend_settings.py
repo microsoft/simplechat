@@ -1,5 +1,11 @@
 # route_backend_settings.py
 
+import base64
+from azure.core.credentials import AzureKeyCredential
+from azure.ai.contentsafety import ContentSafetyClient
+from azure.ai.documentintelligence import DocumentIntelligenceClient
+import json
+import os
 from config import *
 from azure.ai.contentsafety.models import AnalyzeTextOptions
 from azure.core.exceptions import ResourceNotFoundError
@@ -81,6 +87,15 @@ from swagger_wrapper import swagger_route, get_auth_security
 import logging
 import time
 import uuid
+
+
+# Names other modules take from this one, through `from route_backend_settings import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_settings",
+]
 
 
 def _resolve_test_payload_secret(payload, path, settings, field_name):
@@ -1917,8 +1932,15 @@ def _test_gpt_connection(payload):
         if response:
             return jsonify({'message': 'GPT connection successful'}), 200
     except Exception as e:
-        print(str(e))
-        return jsonify({'error': f'Error generating model response: {str(e)}'}), 500
+        # The service's error text can carry endpoint and request details; it goes to the log,
+        # and the browser gets a fixed message (from 1.0.311).
+        log_event(
+            "[ADMIN_SETTINGS] GPT connection test failed.",
+            extra={"error_type": type(e).__name__, "error": str(e)},
+            level=logging.WARNING,
+            exceptionTraceback=True,
+        )
+        return jsonify({'error': 'Error generating model response. Check the endpoint, model and credentials; the application log has the details.'}), 500
     return None
 
 
@@ -2132,7 +2154,15 @@ def _test_safety_connection(payload):
         if cs_response:
             return jsonify({'message': 'Safety connection successful'}), 200
     except Exception as e:
-        return jsonify({'error': f'Safety connection error: {str(e)}'}), 500
+        # The service's error text can carry endpoint and request details; it goes to the log,
+        # and the browser gets a fixed message (from 1.0.311).
+        log_event(
+            "[ADMIN_SETTINGS] Content Safety connection test failed.",
+            extra={"error_type": type(e).__name__, "error": str(e)},
+            level=logging.WARNING,
+            exceptionTraceback=True,
+        )
+        return jsonify({'error': 'Safety connection error. Check the endpoint and credentials; the application log has the details.'}), 500
     return None
 
 

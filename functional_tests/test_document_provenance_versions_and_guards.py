@@ -1,7 +1,7 @@
 # test_document_provenance_versions_and_guards.py
 """
 Functional tests for document provenance across versions, client guards, and list scopes.
-Version: 1.0.164
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.194
 
@@ -61,8 +61,11 @@ from collaboration_models import (
 )
 from content_screening import access
 from content_screening.contracts import SCREENING_FIELD, ScreeningValidationError
+import functions_document_origin as document_origin
 import functions_document_provenance as provenance
 from test_support.versioning import assert_app_version_at_least
+from test_support.public_error_names import add_public_error_names
+import public_errors  # noqa: E402
 
 
 GUARDED_ROUTE_FILES = (
@@ -120,6 +123,7 @@ def load_functions(file_name, names, namespace, *, module_imports=False):
         __import__("test_support.module_imports", fromlist=["load_module_imports"]).load_module_imports(
             file_name, selected, namespace,
         )
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), file_name, "exec"), namespace)
     return namespace
 
@@ -218,15 +222,15 @@ def documents():
             document, operation,
         ),
         "_get_blob_container_name": lambda **kwargs: "documents",
-        "apply_document_provenance": provenance.apply_document_provenance,
+        "apply_document_provenance": document_origin.apply_document_provenance,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": lambda metadata: None,
         "add_file_task_to_file_processing_log": lambda *args, **kwargs: None,
         "log_event": lambda *args, **kwargs: None,
     }
+    load_functions("functions_document_revisions.py", {"_document_revision_sort_key", "_safe_int"}, namespace)
     load_functions("functions_documents.py", {
-        "create_document", "_build_carried_forward_metadata", "_document_revision_sort_key", "_safe_int",
-        "ensure_list",
+        "create_document", "_build_carried_forward_metadata", "ensure_list",
     }, namespace)
 
     def create(scope, document_id, **values):
@@ -302,9 +306,9 @@ def test_a_malformed_origin_is_refused_before_any_version_is_archived(documents,
 
 def test_origin_fields_from_a_copied_record_never_survive_creation():
     metadata = {"id": "doc-1", "origin": WORKFLOW_ORIGIN, "origin_kind": "workflow", "origin_summary": {}}
-    provenance.apply_document_provenance(metadata)
+    document_origin.apply_document_provenance(metadata)
     assert set(metadata) == {"id"}
-    provenance.apply_document_provenance(metadata, origin=CHAT_ORIGIN)
+    document_origin.apply_document_provenance(metadata, origin=CHAT_ORIGIN)
     assert metadata["origin"] == CHAT_ORIGIN and "origin_kind" not in metadata
 
 
@@ -319,7 +323,7 @@ class ReachedStorage(Exception):
 def update_document():
     namespace = load_functions("functions_documents.py", {"update_document"}, {
         "SCREENING_FIELD": SCREENING_FIELD, "ScreeningValidationError": ScreeningValidationError,
-        "ORIGIN_FIELD_NAMES": provenance.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
+        "ORIGIN_FIELD_NAMES": document_origin.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
     })
     return namespace["update_document"]
 
@@ -328,7 +332,7 @@ def reach_storage():
     raise ReachedStorage()
 
 
-@pytest.mark.parametrize("field", provenance.ORIGIN_FIELD_NAMES)
+@pytest.mark.parametrize("field", document_origin.ORIGIN_FIELD_NAMES)
 @pytest.mark.parametrize("scope", SCOPES)
 def test_update_document_refuses_every_origin_field(update_document, field, scope):
     guarded = []
@@ -464,7 +468,7 @@ def test_metadata_allow_lists_never_name_an_origin_field():
             if isinstance(node, ast.Assign) and any(getattr(target, "id", None) == constant for target in node.targets)
         )
         fields = ast.literal_eval(assignment.value.args[0])
-        assert fields and not set(fields) & set(provenance.ORIGIN_FIELD_NAMES)
+        assert fields and not set(fields) & set(document_origin.ORIGIN_FIELD_NAMES)
 
 
 # --- Responses ------------------------------------------------------------------------
@@ -496,8 +500,7 @@ def read_client(monkeypatch):
         "get_document_record": lambda **kwargs: deepcopy(records[kwargs["document_id"]]),
         "jsonify": jsonify,
         "public_document_payload": access.public_document_payload,
-        "ORIGIN_KIND_FIELD": provenance.ORIGIN_KIND_FIELD,
-        "remember_document_origin_summary": provenance.remember_document_origin_summary,
+        "ORIGIN_KIND_FIELD": document_origin.ORIGIN_KIND_FIELD,
     }, module_imports=True)
 
     def build(*, attach_origin_summary=True, document=None):
@@ -508,8 +511,12 @@ def read_client(monkeypatch):
         )
 
         def detail():
+            # As the personal route does: pass the summary reader only when the read asked for one.
             return namespace["get_document"](
-                "user-1", "doc-1", include_origin_summary=provenance.summary_requested(request.args),
+                "user-1", "doc-1", origin_summary_reader=(
+                    provenance.remember_document_origin_summary
+                    if provenance.summary_requested(request.args) else None
+                ),
             )
 
         def listing():
@@ -593,7 +600,6 @@ def test_group_and_public_detail_reads_gate_summaries_on_the_projected_kind():
     for file_name, reader in (
         ("functions_group_document_reads.py", "get_group_document_read_metadata"),
         ("functions_public_document_reads.py", "get_public_document_read_metadata"),
-        ("functions_documents.py", "get_document"),
     ):
         node = function_node(app_tree(file_name), reader)
         remembers = calls_named(node, "remember_document_origin_summary")
@@ -603,6 +609,20 @@ def test_group_and_public_detail_reads_gate_summaries_on_the_projected_kind():
             if isinstance(parent, ast.If) and remembers[0] in ast.walk(parent)
         )
         assert ast.unparse(guard.test) == "include_origin_summary and payload.get(ORIGIN_KIND_FIELD)"
+    # functions_documents does not import provenance: the personal route passes its summary reader.
+    node = function_node(app_tree("functions_documents.py"), "get_document")
+    reads = calls_named(node, "origin_summary_reader")
+    assert len(reads) == 1
+    guard = next(
+        parent for parent in ast.walk(node)
+        if isinstance(parent, ast.If) and reads[0] in ast.walk(parent)
+    )
+    assert ast.unparse(guard.test) == "origin_summary_reader is not None and payload.get(ORIGIN_KIND_FIELD)"
+    route = function_node(app_tree("route_backend_documents.py"), "api_get_user_document")
+    [call] = calls_named(route, "get_document")
+    assert ast.unparse(keyword_value(call, "origin_summary_reader")) == (
+        "remember_document_origin_summary if summary_requested(request.args) else None"
+    )
 
 
 # --- Server-side wiring ---------------------------------------------------------------
@@ -759,7 +779,8 @@ def test_chat_uploads_stamp_the_origin_only_from_server_held_values():
 
 
 def test_workspace_upload_helpers_pass_the_origin_to_document_creation():
-    tree = app_tree("functions_documents.py")
+    # The workspace queue helpers live in functions_document_intake (import layering part C).
+    tree = app_tree("functions_document_intake.py")
     for helper in ("queue_personal_workspace_upload_from_temp_file", "queue_group_workspace_upload_from_temp_file"):
         node = function_node(tree, helper)
         assert "origin" in [argument.arg for argument in node.args.args + node.args.kwonlyargs]
@@ -834,6 +855,7 @@ def load_route_handler(file_name, name, namespace):
     """Compile a route handler nested in a register function, without its decorators."""
     handler = function_node(app_tree(file_name), name)
     handler.decorator_list = []
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=[handler], type_ignores=[]), file_name, "exec"), namespace)
     return namespace[name]
 
@@ -867,18 +889,19 @@ def chat_upload(tmp_path):
 
     def assert_user_can_participate_in_collaboration_conversation(user_id, collaboration):
         if (user_id, collaboration.get("id")) not in participants:
-            raise PermissionError(NOT_A_PARTICIPANT)
+            # The real check raises the public class (1.0.312), so its message reaches the person.
+            raise public_errors.PublicPermissionError(NOT_A_PARTICIPANT)
 
     def allowed_file(file_name):
         return str(file_name).lower().endswith(".txt")
 
-    queue_personal = load_functions("functions_documents.py", {"queue_personal_workspace_upload_from_temp_file"}, {
+    queue_personal = load_functions("functions_document_intake.py", {"queue_personal_workspace_upload_from_temp_file"}, {
         "os": os, "uuid": uuid, "allowed_file": allowed_file, "create_document": create_document,
         "resolve_unique_personal_workspace_file_name": lambda user_id, file_name, identity_suffix: file_name,
         "_copy_workspace_upload_source": lambda temp_file_path, file_name: temp_file_path,
     })["queue_personal_workspace_upload_from_temp_file"]
     namespace = load_functions(
-        "functions_collaboration.py",
+        "functions_collaboration_participation.py",
         {"is_personal_collaboration_conversation", "is_group_collaboration_conversation"},
         {
             "PERSONAL_MULTI_USER_CHAT_TYPE": PERSONAL_MULTI_USER_CHAT_TYPE,

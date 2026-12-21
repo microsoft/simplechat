@@ -37,6 +37,10 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 class BlobStoragePlugin(BasePlugin):
     """Container-scoped Azure Blob Storage plugin with capability-gated operations."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "list_container_contents", "read_file_content",
+    })
+
     DEFAULT_ENDPOINT = "https://blob.core.windows.net"
     MAX_LIST_RESULTS = 200
     MAX_READ_BYTES = 1024 * 1024
@@ -343,6 +347,7 @@ class BlobStoragePlugin(BasePlugin):
             return self._error_response(
                 f"Blob container '{self.container_name}' was not found.",
                 error_type="not_found",
+                reads_only=True,
             )
         except AzureError as exc:
             debug_print(
@@ -420,6 +425,7 @@ class BlobStoragePlugin(BasePlugin):
             return self._error_response(
                 f"Blob '{effective_blob_name}' was not found in container '{self.container_name}'.",
                 error_type="not_found",
+                reads_only=True,
             )
         except AzureError as exc:
             debug_print(

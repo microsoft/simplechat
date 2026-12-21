@@ -7,6 +7,17 @@ from content_screening.access import (
     build_available_document_response,
 )
 from content_screening.contracts import ScreeningError
+import mimetypes
+import tempfile
+import base64
+import json
+import os
+import time
+from functions_document_intake import (
+    queue_group_workspace_upload_from_temp_file,
+    queue_personal_workspace_upload_from_temp_file,
+)
+from functions_office_media import extract_docx_comments, format_word_comments_section
 from config import *
 import fitz
 import random
@@ -68,7 +79,7 @@ from functions_public_workspaces import (
     get_user_role_in_public_workspace,
     get_user_visible_public_workspace_ids_from_settings,
 )
-from functions_simplechat_operations import upload_chat_image_bytes_for_user
+from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 from functions_appinsights import log_event
 from functions_document_provenance import chat_upload_origin
 from functions_chat_bootstrap_cache import (
@@ -80,6 +91,16 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
 from functions_route_errors import log_route_exception
+from public_errors import PublicPermissionError, PublicValueError, public_error_message
+
+# Names other modules take from this one, through `from route_frontend_chats import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_chats",
+]
+
 
 logger = logging.getLogger(__name__)
 
@@ -333,7 +354,7 @@ def _resolve_group_workspace_upload_target(
     normalized_selected_group_id = str(selected_group_id or '').strip()
 
     if trusted_group_ids and normalized_selected_group_id and normalized_selected_group_id not in trusted_group_ids:
-        raise PermissionError('Selected group does not match the conversation scope')
+        raise PublicPermissionError('Selected group does not match the conversation scope')
 
     if normalized_selected_group_id:
         selected_target = next(
@@ -341,14 +362,14 @@ def _resolve_group_workspace_upload_target(
             None,
         )
         if not selected_target:
-            raise PermissionError('Selected group is not available for this upload')
+            raise PublicPermissionError('Selected group is not available for this upload')
         if not selected_target.get('can_upload'):
-            raise PermissionError(selected_target.get('reason') or 'You cannot upload documents to this group')
+            raise PublicPermissionError(selected_target.get('reason') or 'You cannot upload documents to this group')
         assert_group_role(user_id, normalized_selected_group_id, allowed_roles=GROUP_CHAT_UPLOAD_ROLES)
         group_doc = find_group_by_id(normalized_selected_group_id)
         status_allowed, status_reason = check_group_status_allows_operation(group_doc, 'upload')
         if not status_allowed:
-            raise PermissionError(status_reason or 'Uploads are disabled for this group')
+            raise PublicPermissionError(status_reason or 'Uploads are disabled for this group')
         return selected_target
 
     if len(eligible_targets) == 1:
@@ -357,13 +378,13 @@ def _resolve_group_workspace_upload_target(
         group_doc = find_group_by_id(selected_target.get('id'))
         status_allowed, status_reason = check_group_status_allows_operation(group_doc, 'upload')
         if not status_allowed:
-            raise PermissionError(status_reason or 'Uploads are disabled for this group')
+            raise PublicPermissionError(status_reason or 'Uploads are disabled for this group')
         return selected_target
 
     if not eligible_targets:
-        raise PermissionError('You do not have permission to upload documents to the selected group scope')
+        raise PublicPermissionError('You do not have permission to upload documents to the selected group scope')
 
-    raise ValueError('Multiple group upload targets are available. Select one group workspace for this file.')
+    raise PublicValueError('Multiple group upload targets are available. Select one group workspace for this file.')
 
 
 def _apply_group_context_to_new_upload_conversation(conversation_item, group_target):
@@ -394,7 +415,7 @@ def _resolve_collaboration_upload_context(conversation_id, user_id, current_user
         is_personal_collaboration_conversation(collaboration_conversation)
         or is_group_collaboration_conversation(collaboration_conversation)
     ):
-        raise PermissionError('Chat file uploads are not supported for this collaborative conversation')
+        raise PublicPermissionError('Chat file uploads are not supported for this collaborative conversation')
 
     source_conversation_item, collaboration_conversation = ensure_collaboration_source_conversation(
         collaboration_conversation,
@@ -456,7 +477,7 @@ def _resolve_chat_upload_context(conversation_id, user_id, current_user_info):
             is_personal_collaboration_conversation(collaboration_conversation)
             or is_group_collaboration_conversation(collaboration_conversation)
         ):
-            raise PermissionError('Chat file uploads are not supported for this collaborative conversation')
+            raise PublicPermissionError('Chat file uploads are not supported for this collaborative conversation')
         return {
             'conversation_item': conversation_item,
             'conversation_id': conversation_item.get('id'),
@@ -465,7 +486,7 @@ def _resolve_chat_upload_context(conversation_id, user_id, current_user_info):
         }
 
     if str(conversation_item.get('user_id') or '').strip() != str(user_id or '').strip():
-        raise PermissionError('You do not have access to this conversation')
+        raise PublicPermissionError('You do not have access to this conversation')
 
     return {
         'conversation_item': conversation_item,
@@ -1046,7 +1067,7 @@ def register_route_frontend_chats(bp):
                 current_user_info,
             )
         except PermissionError as access_error:
-            return jsonify({'error': str(access_error)}), 403
+            return jsonify({'error': public_error_message(access_error, 'You do not have permission to upload to this workspace.', context='upload_file')}), 403
         except Exception as read_error:
             log_route_exception('upload_file', read_error)
             return jsonify({'error': 'Error reading conversation.'}), 500
@@ -1086,12 +1107,12 @@ def register_route_frontend_chats(bp):
                     user_id,
                 )
                 return jsonify({
-                    'error': str(selection_error),
+                    'error': public_error_message(selection_error, 'This request could not be completed. Check the details and try again.', context='upload_file'),
                     'requires_group_upload_target': True,
                     'group_upload_targets': targets,
                 }), 400
             except PermissionError as target_error:
-                return jsonify({'error': str(target_error)}), 403
+                return jsonify({'error': public_error_message(target_error, 'You do not have permission to do that.', context='upload_file')}), 403
         
         file.seek(0, os.SEEK_END)
         file_length = file.tell()
@@ -1254,8 +1275,8 @@ def register_route_frontend_chats(bp):
                 return jsonify(error_payload), http_status
             except Exception as workspace_error:
                 log_event(
-                    f"[CHAT_UPLOAD] Failed to queue workspace document for {filename}: {workspace_error}",
-                    {
+                    "[CHAT_UPLOAD] Failed to queue workspace document",
+                    {"error": str(workspace_error),
                         'conversation_id': response_conversation_id,
                         'source_conversation_id': conversation_id,
                         'filename': filename,
@@ -1367,8 +1388,8 @@ def register_route_frontend_chats(bp):
                             )
                     except Exception as mirror_error:
                         log_event(
-                            f"[CHAT_UPLOAD] Failed to mirror workspace upload into collaboration {response_conversation_id}: {mirror_error}",
-                            {
+                            "[CHAT_UPLOAD] Failed to mirror workspace upload into collaboration",
+                            {"error": str(mirror_error),
                                 'conversation_id': response_conversation_id,
                                 'source_conversation_id': conversation_id,
                                 'file_message_id': file_message_id,
@@ -1594,10 +1615,10 @@ def register_route_frontend_chats(bp):
                             }
                             with open(temp_file_path, "rb") as blob_f:
                                 blob_client.upload_blob(blob_f, overwrite=True, metadata=metadata)
-                            log_event(f"Uploaded chat tabular file to blob storage: {blob_path}")
+                            log_event("Uploaded chat tabular file to blob storage")
                     except Exception as blob_err:
                         log_event(
-                            f"Warning: Failed to upload chat tabular file to blob storage: {blob_err}",
+                            "Warning: Failed to upload chat tabular file to blob storage", extra={"error": str(blob_err)},
                             level=logging.WARNING
                         )
                 else:

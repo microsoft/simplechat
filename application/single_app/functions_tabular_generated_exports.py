@@ -416,6 +416,73 @@ class TabularExportLeaseLostError(RuntimeError):
     """Raised when a stale worker no longer owns the durable run claim."""
 
 
+# Where a run was when it failed (from 1.0.221). Every failed run records one: what it had read,
+# what it had produced and what it was committing are not the same failure.
+TABULAR_RUN_FAILURE_STAGE_STAGING = 'staging'
+TABULAR_RUN_FAILURE_STAGE_GENERATION = 'generation'
+TABULAR_RUN_FAILURE_STAGE_COMMIT = 'commit'
+TABULAR_RUN_FAILURE_STAGES = frozenset({
+    TABULAR_RUN_FAILURE_STAGE_STAGING, TABULAR_RUN_FAILURE_STAGE_GENERATION, TABULAR_RUN_FAILURE_STAGE_COMMIT,
+})
+# A value of the run's output that its retained result cannot hold, such as a number that is not
+# finite (from 1.0.221). Raised where the value is met, with its column, never read from a message.
+TABULAR_RUN_OUTPUT_VALUE_NOT_JSON = 'output_value_not_json'
+# Every code a failed run can record, with the sentence that describes it. The status page and
+# the orchestration bridge read the code; the sentence is the one shown for it.
+TABULAR_RUN_FAILURE_MESSAGES = {
+    STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
+    'artifact_publication_failed': 'The analysis finished, but its downloadable artifact could not be published.',
+    'model_deployment_unavailable': (
+        'The selected model deployment is unavailable. Select another model or ask an administrator '
+        'to verify the model endpoint.'
+    ),
+    'model_rate_limited': 'The model service is temporarily rate limited. Continue the run after a short wait.',
+    'model_timeout': 'The model service did not finish this batch before the processing timeout.',
+    'source_access_changed': 'Access to the selected source changed before processing completed.',
+    'source_changed': 'The selected source changed during processing. Start a new run against the latest version.',
+    'output_validation_failed': 'The generated output did not satisfy the required row and artifact structure.',
+    'model_service_interrupted': 'The model service was interrupted while processing the background run.',
+    TABULAR_RUN_OUTPUT_VALUE_NOT_JSON: (
+        'A value of the table, such as a number that is not finite, cannot be kept as JSON, so no '
+        'result was committed.'
+    ),
+    'background_processing_failed': 'The background analysis could not be completed.',
+}
+
+
+# The stage an exception was raised in, set where the stage is known better than by the caller
+# that records the failure: a commit reached from the analysis paths (``_failed_in_stage``).
+TABULAR_RUN_FAILURE_STAGE_ATTRIBUTE = 'tabular_run_failure_stage'
+
+
+def _failed_in_stage(exc, stage):
+    """Mark ``exc`` as raised in ``stage`` unless an inner stage already marked it."""
+    if getattr(exc, TABULAR_RUN_FAILURE_STAGE_ATTRIBUTE, None) is None:
+        try:
+            setattr(exc, TABULAR_RUN_FAILURE_STAGE_ATTRIBUTE, stage)
+        except AttributeError:
+            pass
+    return exc
+
+
+class TabularRunFailure(Exception):
+    """A run failure that states its own code and stage where it is raised (from 1.0.221).
+
+    ``column`` is the output column the failure is about, when there is one.
+    """
+
+    def __init__(self, failure_code, stage, column=None):
+        if failure_code not in TABULAR_RUN_FAILURE_MESSAGES or stage not in TABULAR_RUN_FAILURE_STAGES:
+            raise ValueError('A tabular run failure needs a known code and stage.')
+        super().__init__(TABULAR_RUN_FAILURE_MESSAGES[failure_code])
+        self.failure_code = failure_code
+        self.stage = stage
+        self.column = str(column)[:200] if column is not None else None
+        # The names a caller outside the engine reads a failure by: a closed code and its stage.
+        self.code = failure_code
+        self.engine_stage = stage
+
+
 class TabularGenerationPlanError(RuntimeError):
     """Raised when the bounded planner exhausts its allowed attempts."""
 
@@ -2016,7 +2083,29 @@ def _select_source_row_identity(row, source_row_number):
     return str(source_row_number)
 
 
+def _empty_cell_as_null(value):
+    """A source cell as a run holds it: an empty cell is null (from 1.0.221).
+
+    A column read as numbers turns its empty cells into NaN, which is not a JSON value: staged
+    with a lenient encoder it was written as a bare ``NaN``, read back as a float, and refused by
+    the strict encoder of the retained result after every batch had completed. In run 24 every
+    read of a table with one empty numeric cell failed that way (ARMY-10, TRE-14). Only NaN is an
+    empty cell; any other number that is not finite is left for the commit to refuse by name.
+    """
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _empty_cell_as_null(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_empty_cell_as_null(item) for item in value]
+    return value
+
+
 def _prepare_tabular_source_rows(rows, start_row=0, token_namespace=''):
+    """Number, identify and token every staged row; an empty cell becomes null (from 1.0.221).
+
+    Every operation and both source formats stage their rows through here.
+    """
     try:
         normalized_start_row = max(0, int(start_row or 0))
     except (TypeError, ValueError):
@@ -2025,7 +2114,7 @@ def _prepare_tabular_source_rows(rows, start_row=0, token_namespace=''):
     prepared_rows = []
     for row_offset, row in enumerate(rows or []):
         source_row_number = normalized_start_row + row_offset + 1
-        prepared_row = dict(row) if isinstance(row, dict) else {'value': row}
+        prepared_row = _empty_cell_as_null(dict(row) if isinstance(row, dict) else {'value': row})
         prepared_row[TABULAR_EXPORT_INPUT_ROW_NUMBER_FIELD] = source_row_number
         prepared_row[TABULAR_EXPORT_INPUT_ROW_IDENTITY_FIELD] = _select_source_row_identity(
             prepared_row,
@@ -2688,13 +2777,30 @@ def _write_chunk_manifest_for_run(
     return manifest
 
 
-def _upload_json_blob(blob_path, payload, metadata=None, overwrite=True):
+def _upload_json_blob(blob_path, payload, metadata=None, overwrite=True, *, strict=False):
+    """Write ``payload`` as JSON. ``strict`` refuses a value that is not JSON, such as NaN.
+
+    Staged source rows are written strictly (from 1.0.221): a staged row is never again a value
+    the retained result cannot hold.
+    """
     service_client = _get_blob_service_client()
     blob_client = service_client.get_blob_client(
         container=storage_account_personal_chat_container_name,
         blob=blob_path,
     )
-    data = json.dumps(payload, default=str, ensure_ascii=False).encode('utf-8')
+    try:
+        data = json.dumps(payload, default=str, ensure_ascii=False, allow_nan=not strict).encode('utf-8')
+    except ValueError as exc:
+        if not strict:
+            raise
+        # A staged row holds a value that is not JSON: refused by its column, at staging.
+        column = next((
+            name for row in (payload if isinstance(payload, list) else ()) if isinstance(row, dict)
+            for name, value in row.items() if not _native_value_holdable(value)
+        ), None)
+        raise TabularRunFailure(
+            TABULAR_RUN_OUTPUT_VALUE_NOT_JSON, TABULAR_RUN_FAILURE_STAGE_STAGING, column=column,
+        ) from exc
     write_blob_with_container_recovery(
         service_client, storage_account_personal_chat_container_name,
         lambda: blob_client.upload_blob(
@@ -3578,6 +3684,7 @@ def _checkpoint_source_input_batch(run, batch_rows, source_scan_row_count):
             'batch_number': batch_number,
             'source_query_checkpoint': 'true',
         },
+        strict=True,
     )
     _raise_if_tabular_export_canceled(run)
 
@@ -3992,6 +4099,7 @@ def _migrate_legacy_tabular_export_run(run):
                 'batch_number': batch_number,
                 'contract_version': TABULAR_EXPORT_CONTRACT_VERSION,
             },
+            strict=True,
         )
         _delete_blob_if_exists(_output_blob_path(
             run.get('user_id'),
@@ -7649,8 +7757,17 @@ def _build_tabular_run_rollout_assignment_public_fields(run):
     }
 
 
+def _safe_tabular_run_failure(failure_code):
+    return {'failure_code': failure_code, 'failure_detail': TABULAR_RUN_FAILURE_MESSAGES[failure_code]}
+
+
 def _build_safe_tabular_run_failure(run):
-    """Return a stable client-safe failure category without exposing provider details."""
+    """Return a stable client-safe failure category without exposing provider details.
+
+    A code the failure stated where it was raised is kept (``TabularRunFailure``; from 1.0.221).
+    Otherwise the category is read from the saved error text: the matching below predates typed
+    run failures and is a known follow-up (each of its cases should be a typed raise).
+    """
     run = run if isinstance(run, dict) else {}
     error_text = str(run.get('last_error') or '').strip().lower()
     retry_category = str(run.get('last_retry_category') or '').strip().lower()
@@ -7658,59 +7775,34 @@ def _build_safe_tabular_run_failure(run):
     artifact_lifecycle = str(artifact_manifest.get('lifecycle_state') or '').strip().lower()
 
     if run.get('failure_code') == STORAGE_FAILURE_CODE:
-        return {'failure_code': STORAGE_FAILURE_CODE, 'failure_detail': STORAGE_FAILURE_MESSAGE}
+        return _safe_tabular_run_failure(STORAGE_FAILURE_CODE)
+    if run.get('failure_stated') is True and run.get('failure_code') in TABULAR_RUN_FAILURE_MESSAGES:
+        return _safe_tabular_run_failure(run['failure_code'])
     if artifact_lifecycle in {
         TABULAR_ARTIFACT_SET_LIFECYCLE_ROLLBACK_REQUIRED,
         TABULAR_ARTIFACT_SET_LIFECYCLE_FAILED,
     } or 'artifact set failed publication validation' in error_text:
-        return {
-            'failure_code': 'artifact_publication_failed',
-            'failure_detail': 'The analysis finished, but its downloadable artifact could not be published.',
-        }
+        return _safe_tabular_run_failure('artifact_publication_failed')
     if 'deploymentnotfound' in error_text or 'api deployment for this resource does not exist' in error_text:
-        return {
-            'failure_code': 'model_deployment_unavailable',
-            'failure_detail': 'The selected model deployment is unavailable. Select another model or ask an administrator to verify the model endpoint.',
-        }
+        return _safe_tabular_run_failure('model_deployment_unavailable')
     if retry_category == 'rate_limit' or 'http_429' in error_text or 'rate limit' in error_text:
-        return {
-            'failure_code': 'model_rate_limited',
-            'failure_detail': 'The model service is temporarily rate limited. Continue the run after a short wait.',
-        }
+        return _safe_tabular_run_failure('model_rate_limited')
     if retry_category == 'timeout' or 'timed out' in error_text or 'timeout' in error_text:
-        return {
-            'failure_code': 'model_timeout',
-            'failure_detail': 'The model service did not finish this batch before the processing timeout.',
-        }
+        return _safe_tabular_run_failure('model_timeout')
     if 'authorization' in error_text or 'permission' in error_text or 'access is no longer authorized' in error_text:
-        return {
-            'failure_code': 'source_access_changed',
-            'failure_detail': 'Access to the selected source changed before processing completed.',
-        }
+        return _safe_tabular_run_failure('source_access_changed')
     if 'source csv changed' in error_text or 'source etag' in error_text or 'source version' in error_text:
-        return {
-            'failure_code': 'source_changed',
-            'failure_detail': 'The selected source changed during processing. Start a new run against the latest version.',
-        }
+        return _safe_tabular_run_failure('source_changed')
     if (
         retry_category == 'model_validation'
         or 'schema' in error_text
         or 'validation' in error_text
         or 'valid combined output' in error_text
     ):
-        return {
-            'failure_code': 'output_validation_failed',
-            'failure_detail': 'The generated output did not satisfy the required row and artifact structure.',
-        }
+        return _safe_tabular_run_failure('output_validation_failed')
     if retry_category in {'transient', 'connection', 'provider_transient'}:
-        return {
-            'failure_code': 'model_service_interrupted',
-            'failure_detail': 'The model service was interrupted while processing the background run.',
-        }
-    return {
-        'failure_code': 'background_processing_failed',
-        'failure_detail': 'The background analysis could not be completed.',
-    }
+        return _safe_tabular_run_failure('model_service_interrupted')
+    return _safe_tabular_run_failure('background_processing_failed')
 
 
 def _build_run_status_detail(run, settings, retryable_failure, can_resume):
@@ -8590,7 +8682,19 @@ def _try_claim_run(user_id, run_id, settings):
         return None
 
 
-def _mark_run_failed(run, error_message):
+def _mark_run_failed(run, error_message, stage):
+    """Record the run as failed, with its closed code and the stage it failed in (from 1.0.221).
+
+    This is the one place a run's status becomes failed. ``stage`` is where the run was; a
+    ``TabularRunFailure`` states its own code, stage and column, which win. Until 1.0.221 a
+    failed run had a code read from its error text and no stage, and the orchestration bridge
+    passed on neither: in run 24 ten failures of one table reached the planner as
+    ``result_invalid`` with nothing to act on.
+    """
+    stage = getattr(error_message, TABULAR_RUN_FAILURE_STAGE_ATTRIBUTE, None) or stage
+    if stage not in TABULAR_RUN_FAILURE_STAGES:
+        raise ValueError('A failed tabular run needs a known stage.')
+    stated = error_message if isinstance(error_message, TabularRunFailure) else None
     now = _now_iso()
     run.update({
         'status': TABULAR_EXPORT_STATUS_FAILED,
@@ -8600,9 +8704,16 @@ def _mark_run_failed(run, error_message):
         'active_batch_count': 0,
         'last_error': str(error_message or 'Unknown error')[:1000],
         'last_message': 'Background structured export failed',
+        'failure_stage': stated.stage if stated else stage,
     })
+    run.pop('failure_column', None)
+    run.pop('failure_stated', None)
     if isinstance(error_message, BlobContainerUnavailableError):
         run['failure_code'] = STORAGE_FAILURE_CODE
+    elif stated:
+        run.update({'failure_code': stated.failure_code, 'failure_stated': True})
+        if stated.column is not None:
+            run['failure_column'] = stated.column
     else:
         run.pop('failure_code', None)
     run['failure_code'] = _build_safe_tabular_run_failure(run)['failure_code']
@@ -8622,6 +8733,7 @@ def _mark_run_failed(run, error_message):
             'processed_rows': run.get('processed_rows'),
             'row_count': run.get('row_count'),
             'error': str(error_message or '')[:1000],
+            'failure_code': run.get('failure_code'), 'failure_stage': run.get('failure_stage'),
             **run.get('performance_summary', {}),
         },
         level=logging.ERROR,
@@ -8648,7 +8760,7 @@ def _get_auto_retry_limit_for_category(settings, retry_category):
     )
 
 
-def _mark_run_retryable(run, error_message, settings, retry_category='transient'):
+def _mark_run_retryable(run, error_message, settings, retry_category='transient', *, stage):
     normalized_retry_category = str(retry_category or 'transient').strip().lower() or 'transient'
     transient_failure_count = _safe_int(run.get('transient_failure_count')) + 1
     max_auto_retries = _get_auto_retry_limit_for_category(settings, normalized_retry_category)
@@ -8664,6 +8776,7 @@ def _mark_run_retryable(run, error_message, settings, retry_category='transient'
         return _mark_run_failed(
             run,
             f'{exhausted_message}{error_message}',
+            stage,
         )
 
     now = _now_utc()
@@ -9858,7 +9971,38 @@ def _native_record_type(value):
 
 
 def _complete_native_computation(run, final_summary=None):
-    """Commit validated private output, without creating or committing user files."""
+    """Commit validated private output, without creating or committing user files.
+
+    A failure here is a commit failure, whichever path reached it (from 1.0.221).
+    """
+    try:
+        return _commit_native_computation(run, final_summary)
+    except (TabularExportCanceledError, TabularExportLeaseLostError):
+        raise
+    except Exception as exc:
+        raise _failed_in_stage(exc, TABULAR_RUN_FAILURE_STAGE_COMMIT)
+
+
+def _native_row_bytes(row):
+    """A committed row's bytes. A value the result cannot hold fails with its column (from 1.0.221)."""
+    try:
+        return native_compute_bytes(row)
+    except (TypeError, ValueError) as exc:
+        column = next((name for name, value in row.items() if not _native_value_holdable(value)), None)
+        raise TabularRunFailure(
+            TABULAR_RUN_OUTPUT_VALUE_NOT_JSON, TABULAR_RUN_FAILURE_STAGE_COMMIT, column=column,
+        ) from exc
+
+
+def _native_value_holdable(value):
+    try:
+        native_compute_bytes(value)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _commit_native_computation(run, final_summary=None):
     _raise_if_tabular_export_canceled(run)
     _revalidate_tabular_source_version_for_publication(run)
     if (
@@ -9878,7 +10022,7 @@ def _complete_native_computation(run, final_summary=None):
         digest.update(b'[')
         size_bytes, count = 2, 0
         for row in iter_tabular_output_records(run, check_callback=lambda: _raise_if_tabular_export_canceled(run)):
-            encoded = native_compute_bytes(row)
+            encoded = _native_row_bytes(row)
             if count:
                 digest.update(b',')
                 size_bytes += 1
@@ -9958,6 +10102,16 @@ def _complete_native_computation(run, final_summary=None):
 
 
 def _complete_run(run):
+    """Commit a run's output. A failure here is a commit failure, whichever path reached it."""
+    try:
+        return _commit_run(run)
+    except (TabularExportCanceledError, TabularExportLeaseLostError):
+        raise
+    except Exception as exc:
+        raise _failed_in_stage(exc, TABULAR_RUN_FAILURE_STAGE_COMMIT)
+
+
+def _commit_run(run):
     if run.get('execution_policy') == 'data_only':
         return _complete_native_computation(run)
     run, structured_artifacts, post_run_summary, output_entry_count, output_format, generated_file_name = (
@@ -11421,6 +11575,8 @@ def process_tabular_generated_output_run(run_id, user_id):
     if not run:
         return None
 
+    # Where the run is, for its failure record (from 1.0.221).
+    stage = TABULAR_RUN_FAILURE_STAGE_STAGING
     try:
         _authorize_tabular_export_run_execution(run)
         run = _migrate_legacy_tabular_export_run(run)
@@ -11434,7 +11590,9 @@ def process_tabular_generated_output_run(run_id, user_id):
         if run.get('execution_policy') == 'data_only' and run.get('row_count') == 0:
             if run.get('task_type') != TABULAR_RUN_TASK_STRUCTURED_EXPORT:
                 raise ValueError('Empty native analysis requires an explicit records schema.')
+            stage = TABULAR_RUN_FAILURE_STAGE_COMMIT
             return _complete_run(run)
+        stage = TABULAR_RUN_FAILURE_STAGE_GENERATION
 
         retry_attempts = _settings_int(
             settings,
@@ -11680,6 +11838,7 @@ def process_tabular_generated_output_run(run_id, user_id):
                 raise RuntimeError(f'No progress was made for batch window {window_start}-{window_end}')
 
         _raise_if_tabular_export_canceled(run)
+        stage = TABULAR_RUN_FAILURE_STAGE_COMMIT
         return _complete_run(run)
     except TabularExportCanceledError:
         return _read_run(normalized_user_id, normalized_run_id)
@@ -11687,17 +11846,17 @@ def process_tabular_generated_output_run(run_id, user_id):
         return _read_run(normalized_user_id, normalized_run_id)
     except TabularGenerationPlanError as exc:
         failed_run = exc.failed_run if isinstance(exc.failed_run, dict) else run
-        return _mark_run_failed(failed_run, exc)
+        return _mark_run_failed(failed_run, exc, stage)
     except Exception as exc:
         if isinstance(exc, BlobContainerUnavailableError):
-            return _mark_run_failed(run, exc)
+            return _mark_run_failed(run, exc, stage)
         if run.get('execution_policy') == 'data_only' and isinstance(exc, (PermissionError, ScreeningError)):
-            return _mark_run_failed(run, exc)
+            return _mark_run_failed(run, exc, stage)
         if _is_retryable_export_error(exc):
-            return _mark_run_retryable(run, exc, settings, retry_category='transient')
+            return _mark_run_retryable(run, exc, settings, retry_category='transient', stage=stage)
         if _is_retryable_model_validation_error(exc):
-            return _mark_run_retryable(run, exc, settings, retry_category='model_validation')
-        return _mark_run_failed(run, exc)
+            return _mark_run_retryable(run, exc, settings, retry_category='model_validation', stage=stage)
+        return _mark_run_failed(run, exc, stage)
 
 
 def submit_tabular_generated_output_run(run_id, user_id):
@@ -12003,6 +12162,7 @@ def queue_tabular_generated_output_run(
                     'generated_output_input': 'true',
                     'batch_number': index,
                 },
+                strict=True,
             )
             staged_row_count += len(prepared_batch_rows)
             staged_chunk_row_counts.append(len(prepared_batch_rows))

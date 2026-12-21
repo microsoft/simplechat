@@ -652,7 +652,7 @@ def test_compose_without_visual_flags_or_markdown_gets_no_visual_guidance(harnes
     records = compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
         {"name": "Capital", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     records["arguments"].update(knowledge_basis="general_knowledge", visuals=["chart"])
     table = render_step("capitals", "csv", output="rows")
     table["arguments"]["options"] = {"columns": ["State", "Capital"]}
