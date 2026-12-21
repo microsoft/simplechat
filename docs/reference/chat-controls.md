@@ -595,16 +595,29 @@ conclusions are complete or correct.
 | Tool-call disclosure in Sources | Recorded operation label, arguments, result when available, execution outcome, and error when recorded. A failure without a result still shows its arguments and error. | Distinguish an executed operation's result from a failed request or the assistant's description of what it intended to do. |
 | Show reasoning | The reply's recorded reasoning activities, including failed tool activity when execution recorded a failure. | Understand the progression of work without treating reasoning text as proof of a tool result. |
 
-The tool disclosure says **Tool call failed**, **Tool call succeeded**, or
-**Outcome not recorded** according to the recorded execution outcome.
-OpenAPI HTTP/request/parse error returns are now recorded as failed invocations,
-even when the connector returns an error object instead of raising an exception.
-A successful response can contain business fields named `error`, `status_code`,
+The tool disclosure says **Tool call succeeded**, **Nothing found**, **Tool call
+failed**, or **Outcome not recorded** according to the recorded execution outcome.
+**Nothing found** means the call worked and the service answered that what was asked
+for was not found: a search that matched nothing, or a file or record that isn't there.
+A wrong address can get the same answer from a service, so check the arguments when
+you expected a result.
+
+{% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Nothing found with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
+
+An error any action returns is recorded as a failed invocation, even when the
+action returns an error object instead of raising an exception. A read that the
+service answered with "not found" is not a failure and keeps its result. A
+successful response can contain business fields named `error`, `status_code`,
 or `success`; those field names alone do not classify the execution.
 
 Opening Sources does not rerun a tool. Missing citations are not reconstructed
 from model prose, and blocked/safety replies do not expose suppressed evidence.
-Previously recorded incorrect success values are not rewritten by this fix.
+Previously recorded incorrect success values are not rewritten by this fix, and a
+"not found" call saved before 1.0.330 still says **Tool call succeeded**.
+
+An exported conversation gives the same outcome for each tool call: the words in
+Markdown and PDF, and an `outcome` value of `returned`, `not_found` or `failed` in
+JSON. In the classic interface, select a tool under a reply to see its outcome.
 See [Message details and sources]({{ '/features/message-details/' | relative_url }}).
 
 ## Microsoft 365 citations and Open online
@@ -1308,7 +1321,22 @@ the answer's files, and nothing is created until you choose. See
 | Try again | Reloads the proposals after a failed read. | Recover the card after a network or server error. | The proposals couldn't be loaded |
 
 From **1.0.179**, a proposal that a later proposal in the same conversation
-replaced reads **Replaced** and offers no actions. When chat needs the schedule,
+replaced reads **Replaced** and offers no actions.
+
+From **1.0.326**, when you ask to change a workflow the same conversation created,
+and nobody has edited it in the workflow editor since, a **Proposed changes** card
+follows the answer instead:
+
+| Control | What it does | Why you would use it | Enabled by |
+| --- | --- | --- | --- |
+| New or changed | Marks each task that the change adds or alters. The card also says how many tasks are removed and whether the schedule changes. | See exactly what applying would change. | Same as Instructions |
+| Apply changes | Saves the changes to the workflow. It stays on or paused as it was. The card then reads **Changes applied**. | Change the workflow without leaving chat. | Same as Instructions, while the changes wait for a decision and the workflow is unchanged since they were proposed |
+| Edit in workflow editor | Opens the saved workflow in Workflows. | Make the change yourself instead. | The workflow exists |
+| Deny | Declines the changes after you confirm. The workflow stays as it is. | Keep the workflow as it is. | Same as Apply changes |
+
+If the workflow was edited or deleted after the changes were proposed, the card
+says so and offers no Apply. Ask again in chat, or edit it in the workflow editor.
+While the workflow is running, Apply asks you to wait for the run to finish. When chat needs the schedule,
 it asks with a question card whose fields come from the workflow schedule:
 choose how often, and the card then shows only the fields that choice needs, such
 as a time picker for the time of day.
@@ -1317,6 +1345,11 @@ While a proposal is being created, the card checks its status every few seconds
 for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in
 your profile, and while a run waits for Run as approval, it links to Approvals.
+
+From **1.0.320**, each task lists what the agent or the default model can use,
+for example "The default model can use: Web search" or "Reading linked pages"
+for a task that reads links you gave. When web search or reading linked pages
+isn't available to workflows, the card says the proposal can't be created.
 
 Since **0.261.251**, a created card reads the workflow and its recent runs once
 to show **Next run** and **Last run**. It doesn't keep checking, so open the

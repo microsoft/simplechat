@@ -70,10 +70,10 @@ for anyone who can manage the workflow:
   scope, severity and delivery. The scope picker keeps a task that was removed
   visible, as "Removed task (review)", so the problem can't hide;
 - **If a condition cannot be checked**, shown when a rule uses a model or
-  compares a record value. Before 1.0.412 it was labelled "If a model evaluated
+  compares a record value. Before 1.0.333 it was labelled "If a model evaluated
   condition cannot be judged".
 
-From 1.0.412 a rule can use **A record value passes a threshold**: the record
+From 1.0.333 a rule can use **A record value passes a threshold**: the record
 field, the comparison and the number (or true or false) to compare with. Its
 scope is always one task, the one that calculates the records. See
 [Workflow alert rules](WORKFLOW_ALERT_RULES.md#record-value-conditions).

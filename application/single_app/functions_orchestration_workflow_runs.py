@@ -494,6 +494,9 @@ def drop_workflow_runs(plan, *, workflow_planning=None, drop_all=False):
                 step['inputs'] = {
                     name: value for name, value in step['inputs'].items() if not _bound_to(value, dropped_ids)
                 }
+            if dropped_ids and isinstance(step.get('arguments'), dict):
+                # What an answer does with a run's result means nothing without the run.
+                step['arguments'].pop('saved_run_result', None)
         kept.append(step)
     plan['steps'] = kept
     final = plan.get('final_response')
@@ -1633,7 +1636,7 @@ def _left_out_line(note):
     return f'- {name or _UNNAMED_WORKFLOW_NOTE} was not started. {text}'
 
 
-def _wait_line(sidecar, *, composed):
+def _wait_line(sidecar, *, composed, as_written=False):
     """A waited run step's line, with how many runs it counts as started and as posted back later."""
     name = _quoted_name(sidecar.get('name')) or f'`{_DEFAULT_WORKFLOW_NAME}`'
     wait = sidecar['wait']
@@ -1644,6 +1647,8 @@ def _wait_line(sidecar, *, composed):
             return f'- {name} was cancelled before it finished, so it has no results to use.', 0, 0
         if wait.get('run_status') in FAILED_RUN_STATES:
             return f"- {name} failed, so its results couldn't be used. Its run in Workflows says why.", 0, 0
+        if composed and as_written:
+            return f'- Ran {name}. This is its result as the workflow wrote it.', 0, 0
         if composed:
             return f'- Ran {name}. Its results were used in this answer.', 0, 0
         return f"- Ran {name}. This answer couldn't use its results; they're in its run in Workflows.", 0, 0
@@ -1750,6 +1755,7 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
         record['step_id']: record for record in (execution_steps if isinstance(execution_steps, list) else ())
         if isinstance(record, dict) and isinstance(record.get('step_id'), str)
     }
+    as_written = any(record.get('delivered_as_written') is True for record in records.values())
     lines, started, delivered = [], 0, 0
     for step in steps:
         if not isinstance(step, dict) or step.get('capability_id') != CAPABILITY_WORKFLOW_RUN:
@@ -1768,7 +1774,7 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
         if not isinstance(sidecar, dict) or sidecar.get('status') not in WORKFLOW_RUN_STATUSES:
             continue
         if waited:
-            line, run_started, run_delivered = _wait_line(sidecar, composed=composed)
+            line, run_started, run_delivered = _wait_line(sidecar, composed=composed, as_written=as_written)
             started += run_started
             delivered += run_delivered
             lines.append(line)

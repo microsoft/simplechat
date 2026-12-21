@@ -2,7 +2,7 @@
 # test_orchestration_action_call_outcomes.py
 """
 Functional test for how an action step reads its calls and its action's definition.
-Version: 1.0.316
+Version: 1.0.329
 Implemented in: 1.0.249
 
 This test ensures that one rule says what a function call came to (returned, not found or
@@ -39,18 +39,20 @@ from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fi
     ({"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "DELETE"}, "failed"),
     ({"outcome": "not_found", "status_code": 404}, "failed"),
     ({"outcome": "not_found"}, "failed"),
-    # Before 1.0.316 plugins stated it as an error; no plugin does now, and the rule reads one field.
-    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}, "failed"),
-    ({"success": False, "error": "x", "error_type": "not_found", "reads_only": True}, "failed"),
-    ({"success": False, "error": "x", "error_type": "not_found"}, "failed"),
-    ({"error": "not_found", "message": "x"}, "failed"),
-    # Every other error is a call that failed, whatever its message says.
-    ({"error": "HTTP 500", "error_type": "http_status", "status_code": 500}, "failed"),
-    ({"error": "HTTP 429", "error_type": "http_status", "status_code": 429}, "failed"),
-    ({"error": "HTTP 404", "status_code": 404}, "failed"),
-    ({"error": "No matches found! Not found (404)"}, "failed"),
-    ({"success": False, "error": "x", "error_type": "invalid_argument"}, "failed"),
-    ({"success": False}, "failed"),
+    # Every error a plugin returns is typed a failed call (failed_result, from 1.0.329),
+    # whatever its message says. The older "not found" spellings are failed calls too.
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET", "outcome": "failed"}, "failed"),
+    ({"success": False, "error": "x", "error_type": "not_found", "reads_only": True, "outcome": "failed"}, "failed"),
+    ({"error": "HTTP 500", "error_type": "http_status", "status_code": 500, "outcome": "failed"}, "failed"),
+    ({"error": "HTTP 429", "error_type": "http_status", "status_code": 429, "outcome": "failed"}, "failed"),
+    ({"error": "No matches found! Not found (404)", "outcome": "failed"}, "failed"),
+    ({"success": False, "error": "x", "error_type": "invalid_argument", "outcome": "failed"}, "failed"),
+    # A result no plugin typed is the service's own data, whatever its keys (from 1.0.329; before,
+    # an ``error`` key or ``success: false`` in it made a call that returned a failed one).
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}, "returned"),
+    ({"success": False, "error": "x", "error_type": "not_found"}, "returned"),
+    ({"error": "No matches found! Not found (404)"}, "returned"),
+    ({"success": False}, "returned"),
 ])
 def test_one_rule_reads_what_a_call_came_to(runtime, value, outcome):  # noqa: F811
     import functions_orchestration_actions as actions
@@ -122,7 +124,9 @@ def test_a_write_whose_answer_was_lost_is_not_stated_as_failed(runtime):  # noqa
     import functions_orchestration_adapters as adapters
     import functions_orchestration_failures as failures
 
-    lost = {"error": "HTTP 502", "error_type": "outcome_unknown", "status_code": 502, "method": "POST"}
+    lost = {
+        "error": "HTTP 502", "error_type": "outcome_unknown", "status_code": 502, "method": "POST", "outcome": "failed",
+    }
     assert actions._function_result_outcome(lost) == "failed", "it returned nothing and found nothing"
     missing = {"outcome": "not_found", "status_code": 404, "method": "GET"}
     [note] = adapters._action_call_notes("Reports", failures.action_calls_observation([

@@ -2,8 +2,8 @@
 """
 Record value alert conditions: the records a task's calculation retained, read for alert rules.
 
-Version: 1.0.412
-Implemented in: 1.0.412
+Version: 1.0.333
+Implemented in: 1.0.333
 
 A `record_value` rule compares one named column of a task's retained records with a number or a
 boolean. A task result carries references to its records, never their values. This module holds the

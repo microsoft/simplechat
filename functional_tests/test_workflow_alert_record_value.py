@@ -2,8 +2,8 @@
 # test_workflow_alert_record_value.py
 """
 Functional test for the record value workflow alert condition.
-Version: 1.0.412
-Implemented in: 1.0.412
+Version: 1.0.333
+Implemented in: 1.0.333
 
 This test ensures that a `record_value` alert rule compares one named field of the records a task
 calculated with a number or a boolean, exactly and with no model, and that a rule that cannot be
@@ -264,12 +264,11 @@ def test_only_the_watched_task_is_told_which_fields_its_records_need():
 
 @pytest.mark.parametrize('rules', [True, False])
 def test_the_runner_opens_a_records_reader_only_for_a_rule_that_compares_records(monkeypatch, rules):
-    import functions_workflow_chat_execution as execution
     from test_workflow_alert_acknowledgment import TEAM_DECISION, load_alert_creator
 
     built, facts = [], []
     monkeypatch.setattr(
-        execution, 'build_workflow_alert_records_reader',
+        'functions_workflow_chat_execution.build_workflow_alert_records_reader',
         lambda workflow, settings: built.append(workflow['id']) or 'reader',
     )
     create_alert = load_alert_creator([], TEAM_DECISION, lambda *args, **kwargs: None)

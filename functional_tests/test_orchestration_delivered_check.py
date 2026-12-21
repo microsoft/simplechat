@@ -549,7 +549,8 @@ def test_what_waits_is_typed_and_a_verdict_must_name_a_step_the_record_lists():
         {"what": "The Word file", "request_parts": ["r1"], "deliverables": [], "delivered": ["d1", "d2"]},
     ]}), [{"id": "r1", "text": "Make both files."}], [], numbered)
     assert "awaits" not in items[0] and items[1]["awaits"] == ["export"]
-    assert claims.CLAIM_CHECK_VERSION == 11
+    # 12 from gap round speed: verdicts are kept by the pieces their call held.
+    assert claims.CLAIM_CHECK_VERSION == 12
     print("Test passed!")
 
 

@@ -420,7 +420,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
 
 
 def test_a_finished_child_hands_over_references_to_its_calculated_records_only():
-    """An alert rule reads the records later, so the result carries their references (from 1.0.412)."""
+    """An alert rule reads the records later, so the result carries their references (from 1.0.333)."""
     from functions_orchestration_result_contracts import (
         Completeness, Coverage, ProducerIdentity, RecordColumn, ResultRef, TaskResult,
     )

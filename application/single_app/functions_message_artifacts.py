@@ -635,6 +635,7 @@ def build_compact_agent_citation(citation: Any, artifact_id: Optional[str] = Non
         'duration_ms': citation.get('duration_ms'),
         'timestamp': citation.get('timestamp'),
         'success': citation.get('success'),
+        'outcome': citation.get('outcome'),
         'error_message': _compact_value(citation.get('error_message')),
         'function_arguments': _compact_function_arguments(
             citation.get('function_arguments'),

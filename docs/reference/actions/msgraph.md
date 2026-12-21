@@ -77,6 +77,8 @@ permission change is needed.
 | Graph calls fail for one user | Delegated permission, consent, or mailbox access is missing for that user. | Confirm Graph scopes and have the user re-consent if required. |
 | Mail sends when drafts were expected | The action is configured for auto-send. | Change mail delivery mode to manual draft or delayed draft. |
 | Calendar invite lacks group members | The prompt or permissions did not include resolvable group context. | Enable invite capability and include group/workspace context. |
+| An orchestrated invite went to only some of a group's members | Since **1.0.325**, an invite that goes out without a card lists the group's members in a form, and only the people the user chose are invited. | Choose everyone meant in the form, or use manual draft delivery so the card shows the attendees. |
+| An orchestrated invite to a group was not made | The group's members could not be read for the user, or there were more than 40 of them. | Check the user's group membership, or use manual draft delivery for large groups. |
 | The agent says it can only read recent mail or upcoming events | The deployment predates **0.261.129**, whose mail and calendar reads added date ranges and search. | Update SimpleChat, then ask for a specific date range, topic, or sender. |
 
 ## Related

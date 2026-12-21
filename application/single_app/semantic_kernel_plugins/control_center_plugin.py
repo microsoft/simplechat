@@ -18,6 +18,7 @@ from typing import Annotated, Any, Callable, Dict, List, Optional
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_control_center_dashboard import (
     CONTROL_CENTER_ACTION_DEFAULT_DESCRIPTION,
     CONTROL_CENTER_ACTION_TYPE,
@@ -204,19 +205,19 @@ class ControlCenterPlugin(BasePlugin):
                 extra={"operation": operation},
                 level=logging.WARNING,
             )
-            return {"success": False, "error": CONTROL_CENTER_ACCESS_DENIED, "error_type": "permission"}
+            return failed_result({"success": False, "error": CONTROL_CENTER_ACCESS_DENIED, "error_type": "permission"})
         try:
             payload = callback(self._stores_factory())
             return {"success": True, **payload}
         except ValueError as ex:
-            return {"success": False, "error": str(ex), "error_type": "validation"}
+            return failed_result({"success": False, "error": str(ex), "error_type": "validation"})
         except Exception as ex:
             log_event(
                 "[CONTROL_CENTER_ACTION] A Control Center tool call failed.",
                 extra={"operation": operation, "error_type": type(ex).__name__},
                 level=logging.ERROR,
             )
-            return {"success": False, "error": CONTROL_CENTER_READ_FAILED, "error_type": "unexpected"}
+            return failed_result({"success": False, "error": CONTROL_CENTER_READ_FAILED, "error_type": "unexpected"})
 
     @staticmethod
     def _describe_filters(stores: DashboardStores, filters: Dict[str, Any]) -> Dict[str, Any]:

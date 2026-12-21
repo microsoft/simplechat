@@ -1,4 +1,4 @@
-# Workflow Alert Partial Output Fix (v1.0.307)
+# Workflow Alert Partial Output Fix (v1.0.322)
 
 ## Issue
 
@@ -24,7 +24,7 @@ so.
   not say whether a model judged rule was judged, skipped, cut or failed. With
   `alert_evaluation.on_error: skip`, the default, a failure left only a log line.
 
-Fixed in version: **1.0.307**, tracked in `application/single_app/config.py`. Found in run 26 of the
+Fixed in version: **1.0.322**, tracked in `application/single_app/config.py`. Found in run 26 of the
 orchestration review (workflow alert follow-up).
 
 ## Root cause
@@ -97,6 +97,8 @@ saves.
   `test_workflow_alert_acknowledgment.py`, `test_workflow_alert_bounded_query.py`.
 - `test_v2_workflow_activity.py` and its Node probe read the **Alerts** line from a snapshot the
   server builds.
+- `test_workflow_plan_replay_off_golden.py` checks the new run-time list of task outputs against the
+  run's task results, then leaves it out of the comparison. The golden file is not recaptured.
 
 ## Validation
 

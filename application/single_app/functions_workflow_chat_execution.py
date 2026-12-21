@@ -237,7 +237,7 @@ def workflow_chat_result(record, answer):
         "orchestration_run_id": record["id"],
         "orchestration_message_id": answer["id"],
         "token_usage": deepcopy(record.get("token_usage") or {}),
-        # References to the records its calculations retained, for this run's alert rules (from 1.0.412).
+        # References to the records its calculations retained, for this run's alert rules (from 1.0.333).
         "retained_records": retained_record_sets(record),
         "execution_status": "succeeded",
         "chat_execution_enabled": True,

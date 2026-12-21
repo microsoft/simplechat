@@ -135,7 +135,6 @@ from functions_orchestration_context import (
     resolve_agent_catalog,
     resolve_conversation_source_messages,
     resolve_elicitation_references,
-    typed_by_person,
     validate_clarification_answers,
     validate_conversation_snapshot,
 )
@@ -175,9 +174,11 @@ from functions_orchestration_approval_items import approval_delivery, approval_f
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
-    FieldRequests, close_run_forms, run_person_words, scheduler_not_before, session_needed_after_forms,
+    FieldRequests, close_run_forms, scheduler_not_before, session_needed_after_forms,
 )
-from functions_orchestration_person_fields import left_out_note, not_made_note, not_made_text, states_person_fields
+from functions_orchestration_person_fields import (
+    left_out_note, not_made_note, not_made_text, states_person_fields, unchecked_note,
+)
 from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
@@ -1870,6 +1871,33 @@ class HarnessExecution:
             # saved on the run instead of being reported as a storage failure that keeps it.
             raise HarnessExecutionError(exc.code) from None
 
+    def _withdraw_waited_run_files(self):
+        """Remove the files written from a waited run's result with the answer that used it.
+
+        The answer is replaced because that result changed or is gone, and so are its files. Every
+        read of such a file asks for the result again and already refuses it, so a file that could
+        not be removed now stays unreadable.
+        """
+        from functions_orchestration_workflow_run_wait import waited_run_file_sources
+
+        plan = self.record["plan"]
+        step_ids = {step["step_id"] for step in plan["steps"] if waited_run_file_sources(plan, step)}
+        if not step_ids or self.services is None:
+            return
+        try:
+            withdrawn = self.services.rendering.withdraw(self.record["id"], step_ids)
+        except Exception as exc:
+            _log_failure("A file of a changed workflow result could not be removed.", self.record, exc)
+            return
+        if withdrawn:
+            log_event("[ORCHESTRATION_EXECUTOR] Files of a changed workflow result were removed.", extra={
+                **workflow_log_context(
+                    run_id=self.record["id"], conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "workflow_result_lineage", "file_output_count": withdrawn,
+            })
+
     def _workflow_results_time_zone(self):
         planning = getattr(self.context, "workflow_planning", None) or (
             self.record.get("workflow_planning") if workflow_planning_configured(self.settings) else None
@@ -1970,30 +1998,6 @@ class HarnessExecution:
             conversation_id=self.record["conversation_id"], run_id=self.record["id"], can_ask=can_ask,
             drafts=self._step_drafts, bridge=getattr(principal, "bridge", None),
         )
-        self.context.person_words = lambda: run_person_words(self.lease.read(), self._typed_messages)
-
-    def _typed_messages(self, message_ids):
-        """The text of these earlier messages that the person typed, as this run's history holds it.
-
-        The history was read and checked when the run began. Nothing is taken from a message whose
-        author cannot be read now (from 1.0.269).
-        """
-        shown = {
-            message.get("id"): message.get("content")
-            for message in (self.context.conversation_context or {}).get("messages") or ()
-        }
-        typed = []
-        for message_id in message_ids:
-            try:
-                message = self.lease.message_container.read_item(
-                    item=message_id, partition_key=self.record["conversation_id"],
-                )
-            except AzureError as exc:
-                _log_failure("An earlier message could not be read.", self.record, exc, stage="person_messages")
-                continue
-            if typed_by_person(message, self.record["user_id"]) and isinstance(shown.get(message_id), str):
-                typed.append(shown[message_id])
-        return typed
 
     def _step_drafts(self, step_ids):
         """The finished results a form concerns, as a reply with no answer would list them."""
@@ -2112,6 +2116,8 @@ class HarnessExecution:
             # 0.261.546): one run's record held 99 copies of one failure.
             if failure not in failures:
                 failures.append(failure)
+            if failure["code"] == "workflow_result_changed" and self._waits_on_workflow_runs():
+                self._withdraw_waited_run_files()
         if held is None and status != "waiting":
             # A run that was stopped or ended with an error may have made cards before it did.
             held = self._cards_of_an_ended_run()
@@ -2229,6 +2235,10 @@ class HarnessExecution:
             left_out = left_out_note(self.record["plan"], current.get("execution_steps"))
             if left_out:
                 content.append(left_out)
+            # And each remote agent step, whose effects nothing here could see (from 1.0.325).
+            unchecked = unchecked_note(current.get("execution_steps"))
+            if unchecked:
+                content.append(unchecked)
             # Deterministic, model-free: the selected sources no step of the plan read. Said
             # only with an answer, which is what did not use them.
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
@@ -2464,9 +2474,14 @@ class HarnessExecution:
             updates["continuation_requires_session"] = self._continuation_requires_session(
                 current, has_execution_state,
             ) or session_needed_after_forms(paused)
-            not_before = scheduler_not_before(paused, updates["continuation_requires_session"])
-            if not_before is not None:
-                # Nothing but the person, or the form's end, moves this run (from 1.0.268).
+            # When the scheduler can next do something for it: the form's end (from 1.0.268), or, for
+            # a run only the person or its session can move, its deadline (from 1.0.324). Written at
+            # every pause, so a moment from an earlier pause never outlives it.
+            not_before = scheduler_not_before(
+                {**paused, "credential_wait_started_at": updates.get("credential_wait_started_at")},
+                updates["continuation_requires_session"],
+            )
+            if not_before is not None or current.get("scheduler_not_before") is not None:
                 updates["scheduler_not_before"] = not_before
         if output_check.blocked:
             # The executor's provisional summary cannot retain text the checkpoint removed.

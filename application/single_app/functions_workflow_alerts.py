@@ -3,7 +3,7 @@
 """
 Workflow alert rule evaluation.
 
-Version: 1.0.412
+Version: 1.0.333
 Implemented in: 0.250.213
 
 Workflow alerts used to fire on every run because a workflow carried a single
@@ -91,7 +91,7 @@ WORKFLOW_ALERT_CONDITION_TYPES = {
 WORKFLOW_ALERT_RUN_STATUSES = {'completed', 'failed', 'cancelled', 'completed_with_task_errors'}
 WORKFLOW_ALERT_TASK_STATUSES = {'succeeded', 'failed'}
 WORKFLOW_ALERT_TEXT_MATCH_MODES = {'contains_any', 'contains_all', 'not_contains', 'regex'}
-# How a record value condition compares a record's field with the rule's value (from 1.0.412).
+# How a record value condition compares a record's field with the rule's value (from 1.0.333).
 WORKFLOW_ALERT_RECORD_OPERATORS = {
     'gt': 'greater than',
     'gte': 'greater than or equal to',
@@ -117,7 +117,7 @@ WORKFLOW_ALERT_REGEX_MAX_LENGTH = 200
 WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH = 2000
 # The same bound a retained record set puts on its column names.
 WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH = 256
-# Fixed server text for a task whose records an alert rule compares (from 1.0.412).
+# Fixed server text for a task whose records an alert rule compares (from 1.0.333).
 WORKFLOW_ALERT_REQUIRED_RECORD_FIELDS_NOTE = (
     'The records calculated for this task must have each column below, named exactly as written and '
     'holding the kind of value shown. State these column names in the request for the spreadsheet '
@@ -125,7 +125,7 @@ WORKFLOW_ALERT_REQUIRED_RECORD_FIELDS_NOTE = (
 )
 # Model judged and contains conditions read the whole scoped output; the evaluator's model
 # budget, not a character count, decides whether a model judged condition can be read
-# (from 1.0.307). Only a regex search keeps a length bound, as a safety limit on matching
+# (from 1.0.322). Only a regex search keeps a length bound, as a safety limit on matching
 # time: a longer text is not searched at all, never in part.
 WORKFLOW_ALERT_REGEX_TEXT_LIMIT = 200000
 WORKFLOW_ALERT_REASON_MAX_LENGTH = 240
@@ -838,7 +838,7 @@ def build_workflow_alert_facts(workflow, run_record, execution_result=None, reco
 
     run_status = str(run_record.get('status') or '').strip().lower() or 'completed'
     # Each task's whole output, as the runner hands it to the rules for this run only
-    # (`alert_task_outputs`, from 1.0.307). The run record's saved task results hold a
+    # (`alert_task_outputs`, from 1.0.322). The run record's saved task results hold a
     # short preview, never the output, so they are not a source for rules.
     alert_task_outputs = execution_result.get('alert_task_outputs')
     if not isinstance(alert_task_outputs, list):
@@ -1578,7 +1578,7 @@ def evaluate_workflow_alert_rules(workflow, facts, model_evaluator=None):
         )
 
     # Added after the model judged rules, so a threshold that was not checked never stands in for
-    # a condition a model could still judge (from 1.0.412).
+    # a condition a model could still judge (from 1.0.333).
     if on_error_alerts:
         for rule, reason_code in unchecked_record_rules:
             matches.append(_build_match(

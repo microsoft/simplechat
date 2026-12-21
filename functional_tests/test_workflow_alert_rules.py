@@ -2,7 +2,7 @@
 # test_workflow_alert_rules.py
 """
 Functional test for conditional workflow alert rules.
-Version: 1.0.307
+Version: 1.0.322
 Implemented in: 0.250.213
 
 This test ensures workflow alerts only fire when a declared condition is met,

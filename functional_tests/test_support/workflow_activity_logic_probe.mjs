@@ -1,5 +1,5 @@
 // workflow_activity_logic_probe.mjs
-// Version: 1.0.307
+// Version: 1.0.322
 // Implemented in: 0.261.448
 // Executes the V2 Workflow Activity page's rules: the address it reads and builds, what it makes of a
 // snapshot, which activity is selected after a new one lands, when it listens for live updates, how
@@ -288,6 +288,20 @@ test('a failed read says what the server said, and the status when it said nothi
 });
 
 /* ------------------------------------- the snapshot ------------------------------------- */
+
+test('a finished call that found nothing is neither done nor failed; anything else keeps its status', () => {
+    const [nothing, old, failed, odd] = normalized(
+        activityRecord({ id: 'n', outcome: 'not_found' }), activityRecord({ id: 'o' }),
+        activityRecord({ id: 'f', status: 'failed', outcome: 'failed' }), activityRecord({ id: 'x', outcome: 'other' }),
+    ).activities;
+    assert.deepEqual([nothing.outcome, old.outcome, failed.outcome, odd.outcome], ['not_found', null, 'failed', null]);
+    const view = snapshots.activityStatusView(nothing.status, nothing.outcome);
+    assert.deepEqual([view.label, view.tone, view.glyph], ['Nothing found', 'neutral', 'nothing']);
+    assert.match(view.description, /^The call worked\./);
+    assert.equal(snapshots.activityStatusView(old.status, old.outcome).tone, 'ok');
+    assert.equal(snapshots.activityStatusView(failed.status, failed.outcome).tone, 'danger');
+    assert.equal(snapshots.activityStatusView('running', 'not_found').glyph, 'running');
+});
 
 test('a snapshot is read defensively, and only ever as text', () => {
     for (const junk of [null, undefined, 'x', 7, [], {}, { activities: 'no', run: 3, workflow: [], conversation: 'c', live: 'yes' }]) {

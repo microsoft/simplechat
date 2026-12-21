@@ -10,7 +10,7 @@ WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE = (
 )
 WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE = "No model evaluator was available for this run."
 WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_CODE = "workflow_alert_evaluator_unavailable"
-# A model judged condition is judged on the whole of its scoped output or not at all (from 1.0.307).
+# A model judged condition is judged on the whole of its scoped output or not at all (from 1.0.322).
 WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_CODE = "workflow_alert_input_exceeds_model"
 WORKFLOW_ALERT_INPUT_EXCEEDS_MODEL_MESSAGE = (
     "The run's output is longer than the alert model can read in one request, so this condition was not judged."
@@ -20,7 +20,7 @@ WORKFLOW_ALERT_REGEX_TEXT_LIMIT_CODE = "workflow_alert_text_exceeds_regex_limit"
 WORKFLOW_ALERT_REGEX_TEXT_LIMIT_MESSAGE = (
     "The output is longer than an output text pattern can search, so this condition was not checked."
 )
-# A record value condition is checked on every retained record of its task or not at all (from 1.0.412).
+# A record value condition is checked on every retained record of its task or not at all (from 1.0.333).
 WORKFLOW_ALERT_RECORDS_NONE_CODE = "workflow_alert_records_none"
 WORKFLOW_ALERT_RECORDS_NONE_MESSAGE = (
     "The task did not calculate records from a spreadsheet in this run, so this condition was not checked."

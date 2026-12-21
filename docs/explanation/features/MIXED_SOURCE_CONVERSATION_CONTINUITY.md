@@ -41,6 +41,12 @@ Related version update: `application/single_app/config.py` moved from **0.250.06
 
 Version **0.250.070** preserves source version, terminal status, bounded coverage, role, and order through continuity normalization. A fresh manifest decision is now evaluated before history-only reuse, so revoked, changed, partial, failed, or truncated prior grounding forces native execution even when the history assessor would otherwise reuse an earlier answer. Chat-upload hints are filtered through fresh conversation ownership.
 
+## Follow-Up Re-Read Decision (1.0.323)
+
+A follow-up re-reads an earlier source when the earlier read itself was not usable: not completed, partial, failed, no longer authorized, or changed since. A size-bounded evidence hand-off packet (`coverage.evidence_envelope_truncated`) is no longer one of those reasons. The packet is a bounded copy made for the answer of that turn and is never kept, so its bounds say nothing about whether a follow-up needs the source again; nearly every narrative source has a search excerpt longer than the packet's 1,024-byte string bound, so the old rule re-read every source on every follow-up.
+
+When no typed fact forces a re-read, the history check decides. It now receives one typed block, `<Prior source read facts>`: for each earlier source its kind, what the read was (`search_excerpts`, `computed_tool_results`, `schema_summary_excerpts`), status, result and tool call counts, and the packet's `envelope_bounds` counts; and what the conversation history kept (earlier answers, no document text, a limited number of citation labels and tool results per turn, and per-turn counts of what was kept and whether the citation context was clipped). The continuity decision records `envelope_bounded_source_count` beside `incomplete_prior_source_count`. See `docs/explanation/fixes/FOLLOW_UP_SOURCE_REREAD_FIX.md`.
+
 ## Settings Update (0.261.266)
 
 `enable_mixed_source_conversation_continuity` now follows `enable_enhanced_citations` on every settings load and save, together with `enable_mixed_source_chat_search`, instead of being a default-off stored switch. `SIMPLECHAT_DISABLE_MIXED_SOURCE` turns both off at read time. See `docs/explanation/fixes/MIXED_SOURCE_ADMIN_SETTINGS_FIX.md`.

@@ -2,7 +2,7 @@
 # test_workflow_alert_acknowledgment.py
 """
 Functional test for must-acknowledge workflow alerts, sound, size and team delivery.
-Version: 1.0.307
+Version: 1.0.322
 Implemented in: 0.261.235
 
 This test ensures that alert rules accept and validate the new pop-up options with reviewed
@@ -338,7 +338,7 @@ def load_alert_creator(captured, decision, log_event):
         "build_workflow_alert_facts": lambda *args: {},
         "enabled_record_value_rules": lambda workflow: [],
         "_workflow_alert_rules_need_model_evaluation": lambda *args: False,
-        # The evaluator is built and called in a budget scope of its own (from 1.0.307).
+        # The evaluator is built and called in a budget scope of its own (from 1.0.322).
         "workflow_context_budget_scope": lambda record: _NoBudgetScope(),
         "_build_workflow_alert_model_evaluator": Mock(),
         "evaluate_workflow_alert_rules": lambda *args, **kwargs: dict(decision),

@@ -103,6 +103,8 @@ from functions_model_endpoint_types import (
 from functions_model_endpoint_urls import routing_schema_version
 from functions_model_endpoint_validation import validate_custom_model_endpoint, validate_model_endpoint_routing
 from functions_mixed_source_orchestration import (
+    EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS,
+    EVIDENCE_ENVELOPE_BOUNDS_FIELD,
     MixedSourceCancellationError,
     MixedSourceFinalizationError,
     build_failed_narrative_evidence_envelopes,
@@ -128,14 +130,17 @@ from functions_requested_length import (
 from functions_request_intent import (
     ACTION_BACKGROUND_RUN,
     ACTION_FILE_EXPORT,
+    REQUEST_INTENT_READ_TIMEOUT_SECONDS,
+    RequestIntentRead,
     RequestIntentWithheldError,
     action_withheld,
     bind_request_intent,
     build_request_intent_system_message,
-    build_request_intent_withheld_notice,
     current_request_intent,
-    normalize_request_intent_check_mode,
-    resolve_request_intent,
+    owed_files,
+    restore_request_intent,
+    start_request_intent_read,
+    summarize_request_intent,
 )
 from functions_agent_stream_retry import (
     apply_agent_stream_retry_mode,
@@ -192,9 +197,6 @@ from functions_tabular_sk_analysis import (
     get_tabular_tool_thought_payloads,
     is_tabular_schema_summary_question,
     run_tabular_analysis_with_thought_tracking,
-)
-from functions_tabular_orchestration import (
-    nominate_side_effect_actions as _shared_nominate_side_effect_actions,
 )
 from functions_tabular_parity_contract import (
     TABULAR_PARITY_STATE_QUEUED,
@@ -462,8 +464,6 @@ from functions_documents import (
 )
 from functions_xsd_schema import XsdSchemaError
 from functions_assistant_table_exports import (
-    TABLE_EXPORT_REQUEST_MARKERS,
-    assistant_table_export_requested,
     has_generated_tabular_csv_output,
 )
 from functions_web_search_results import (
@@ -473,6 +473,7 @@ from functions_generated_file_exports import (
     build_generated_file_artifact_metadata,
     build_generated_file_export,
     build_generated_file_output_guidance,
+    build_owed_files_guidance,
     build_structured_artifact_rows_payload,
     describe_nameable_results,
     earlier_turn_action_results,
@@ -481,13 +482,11 @@ from functions_generated_file_exports import (
     get_assistant_presentation_content,
     get_generated_file_export_content,
     get_requested_generated_file_format,
-    get_requested_structured_artifact_format,
     has_generated_file_output,
     normalize_complete_xml_artifact_payload,
     normalize_json_artifact_payload,
     normalize_generated_output_format,
     normalize_xml_artifact_payload,
-    resolve_pending_generated_file_format,
     serialize_generated_json,
     serialize_generated_xml,
 )
@@ -1618,6 +1617,37 @@ def _load_explicit_xsd_contract_without_mixed_source_search(
     return load_xsd_generation_contract(schema_sources, user_id)
 
 
+def _continuity_count(value):
+    """Return a non-negative int from a saved count, or None when it is not one."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return max(0, value)
+
+
+def _build_continuity_read_facts(coverage):
+    """Typed facts about an earlier source read that a follow-up may weigh.
+
+    Only counts the read itself produced, plus the envelope's bound counts, are kept: no
+    text, ids or arguments.
+    """
+    coverage = coverage if isinstance(coverage, dict) else {}
+    read_facts = {}
+    for key in ('result_count', 'tool_call_count'):
+        count = _continuity_count(coverage.get(key))
+        if count is not None:
+            read_facts[key] = count
+    raw_bounds = coverage.get(EVIDENCE_ENVELOPE_BOUNDS_FIELD)
+    if isinstance(raw_bounds, dict):
+        bounds = {}
+        for key in EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS:
+            count = _continuity_count(raw_bounds.get(key))
+            if count is not None:
+                bounds[key] = count
+        if bounds:
+            read_facts[EVIDENCE_ENVELOPE_BOUNDS_FIELD] = bounds
+    return read_facts
+
+
 def _build_mixed_source_continuity_refs(manifest, evidence_envelopes, selection_origin):
     """Persist only compact source identity and terminal state for later reauthorization."""
     evidence_by_document_id = {
@@ -1648,8 +1678,11 @@ def _build_mixed_source_continuity_refs(manifest, evidence_envelopes, selection_
             'status': envelope.get('status') or 'unavailable',
             'coverage': {
                 'partial_coverage': bool(coverage.get('partial_coverage')),
+                # The hand-off packet was size-bounded. Kept for telemetry and older readers;
+                # it does not describe the read and does not force a later re-read.
                 'evidence_envelope_truncated': bool(coverage.get('evidence_envelope_truncated')),
                 'failed': str(envelope.get('status') or '').strip().lower() in {'failed', 'unavailable'},
+                **_build_continuity_read_facts(coverage),
             },
             'selection_origin': selection_origin,
             'action_mode': 'chat',
@@ -1802,6 +1835,7 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
     unavailable_source_count = 0
     source_version_changed_count = 0
     incomplete_prior_source_count = 0
+    envelope_bounded_source_count = 0
     reauthorized_source_count = 0
     for source in list(manifest or []):
         document_id = str((source or {}).get('document_id') or '').strip()
@@ -1818,13 +1852,18 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
             if isinstance(prior_ref.get('coverage'), dict)
             else {}
         )
+        # A prior read is incomplete when the read itself was: not completed, partial or
+        # failed. A size-bounded hand-off packet is not a fact about the read (the packet is
+        # never kept, and a new read is bounded the same way), so it is counted apart and
+        # left to the history check, which is told what the conversation kept.
         if (
             prior_status not in {'completed'}
             or prior_coverage.get('partial_coverage')
             or prior_coverage.get('failed')
-            or prior_coverage.get('evidence_envelope_truncated')
         ):
             incomplete_prior_source_count += 1
+        elif prior_coverage.get('evidence_envelope_truncated'):
+            envelope_bounded_source_count += 1
         prior_version = prior_ref.get('source_version')
         current_version = source.get('source_version')
         if prior_version is not None and current_version is not None and str(prior_version) != str(current_version):
@@ -1837,6 +1876,7 @@ def _build_reauthorized_continuity_decision(prior_refs, manifest, explicit_selec
         'unavailable_source_count': unavailable_source_count,
         'source_version_changed_count': source_version_changed_count,
         'incomplete_prior_source_count': incomplete_prior_source_count,
+        'envelope_bounded_source_count': envelope_bounded_source_count,
         'requires_native_execution': bool(
             unavailable_source_count
             or source_version_changed_count
@@ -3208,30 +3248,9 @@ def _invoke_saved_analysis_chat_reply(
     }
 
 
-def _resolve_pending_generated_file_format(user_question, conversation_id, user_id):
-    """Return the artifact format still owed from an unanswered schema clarification."""
-    try:
-        _authorize_personal_conversation_access(str(user_id or '').strip(), str(conversation_id or '').strip())
-        recent_assistant_messages = _read_recent_assistant_messages(str(conversation_id or '').strip(), 1)
-    except Exception:
-        return None
-    if not recent_assistant_messages:
-        return None
-    return resolve_pending_generated_file_format(
-        user_question,
-        recent_assistant_messages[0].get('content') or '',
-    )
-
-
-def _resolve_generated_file_guidance_format(user_question, conversation_id, user_id):
-    """Return the artifact format this reply owes, including one carried from a clarification."""
-    requested_format = str(get_tabular_generated_output_format(user_question) or '').strip().lower()
-    if requested_format or not conversation_id:
-        return requested_format
-    # A reply that only answers "which rows and columns?" still owes the originally requested file,
-    # so the publication contract has to reach the model on this turn too.
-    pending_format = _resolve_pending_generated_file_format(user_question, conversation_id, user_id)
-    return str(pending_format or '').strip().lower()
+def chat_turn_owed_files(user_message, conversation_id=None):
+    """The files a chat turn owes, in the order asked: its request-intent record's (from 1.0.332)."""
+    return owed_files(current_request_intent(user_message, conversation_id=conversation_id))
 
 
 def maybe_create_generated_file_output(
@@ -3244,8 +3263,16 @@ def maybe_create_generated_file_output(
     request_correlation_id=None,
     analysis_producer=None,
     analysis_result=None,
+    output_format=None,
 ):
-    """Save a requested CSV, DOCX, or PDF artifact from response and action evidence."""
+    """Save an owed CSV, DOCX, or PDF artifact from response and action evidence.
+
+    ``output_format`` is the file the caller owes: on a chat turn, a format its request-intent
+    record owes (from 1.0.332). The request's wording is not read here.
+    """
+    output_format = str(output_format or '').strip().lower()
+    if output_format not in {'csv', 'docx', 'pdf'}:
+        return None
     if action_withheld(user_question, ACTION_FILE_EXPORT, conversation_id=conversation_id):
         return None
     raise_if_mixed_source_cancelled(
@@ -3253,15 +3280,6 @@ def maybe_create_generated_file_output(
         'artifact_publication',
         request_correlation_id=request_correlation_id,
     )
-    output_format = get_requested_generated_file_format(user_question)
-    if not output_format:
-        output_format = _resolve_pending_generated_file_format(
-            user_question,
-            conversation_id,
-            get_current_user_id(),
-        )
-    if not output_format:
-        return None
     if output_format == 'csv' and _has_generated_tabular_csv_output(existing_outputs):
         return None
     if has_generated_file_output(existing_outputs, output_format):
@@ -3552,12 +3570,17 @@ def maybe_create_assistant_file_generated_output(
     user_id=None,
     analysis_producer=None,
     analysis_result=None,
+    output_format=None,
 ):
-    """Save assistant-generated JSON/XML content as a downloadable chat artifact."""
-    if action_withheld(user_question, ACTION_FILE_EXPORT, conversation_id=conversation_id):
-        return None
-    output_format = get_tabular_generated_output_format(user_question)
+    """Save assistant-generated JSON/XML content as a downloadable chat artifact.
+
+    ``output_format`` is the file the caller owes (from 1.0.332), as for
+    ``maybe_create_generated_file_output``.
+    """
+    output_format = str(output_format or '').strip().lower()
     if output_format not in {'json', 'xml'}:
+        return None
+    if action_withheld(user_question, ACTION_FILE_EXPORT, conversation_id=conversation_id):
         return None
     existing_xsd_output = _find_existing_validated_xsd_output(
         existing_outputs,
@@ -3770,50 +3793,111 @@ def complete_attached_file_formats(outputs):
     })
 
 
-def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_id):
-    """Whether the file a reply owed was made: the typed outcome its saved reply carries.
+def resolve_owed_file_outcome(owed_formats, outputs):
+    """Whether each file a reply owed was made: the typed outcome its saved reply carries.
 
-    ``file_created`` counts only a file in the owed format that is attached to the saved
-    reply (from 1.0.110): a selection or payload that did not become a file never counts. A
-    queued background run is ``file_pending``, and its hand-off names it. A failed export
-    shows its own failure, and a withheld export its own notice, so neither gets the reply's
-    note (from 1.0.90).
+    ``owed_formats`` are the files the turn's request-intent record owes, in order (from
+    1.0.332; one format before). ``files`` holds one entry per owed file. ``file_created``
+    counts only a file in that format attached to the saved reply (from 1.0.110): a selection
+    or payload that did not become a file never counts. A queued background run is
+    ``file_pending``, and its hand-off names it. A failed export shows its own failure, so it
+    gets no note (from 1.0.90). The top-level fields are kept for earlier readers:
+    ``owed_file_format`` is the first owed file's format, ``file_created`` is true when every
+    owed file was made, and the others when any file is pending or failed.
     """
-    owed = str(owed_format or '').strip().lower()
-    if owed not in OWED_FILE_NOTE_FORMATS:
-        owed = ''
-    matching = [
-        output for output in outputs or []
-        if owed and isinstance(output, dict) and has_generated_file_output([output], owed)
-    ]
+    files = []
+    for owed in owed_formats or ():
+        owed = str(owed or '').strip().lower()
+        if owed not in OWED_FILE_NOTE_FORMATS or owed in [entry['format'] for entry in files]:
+            continue
+        matching = [
+            output for output in outputs or []
+            if isinstance(output, dict) and has_generated_file_output([output], owed)
+        ]
+        files.append({
+            'format': owed,
+            'file_created': any(_generated_output_attached(output) for output in matching),
+            'file_pending': any(_generated_output_pending(output) for output in matching),
+            'file_failure_reported': any(_generated_output_failed(output) for output in matching),
+        })
     return {
-        'owed_file_format': owed or None,
-        'file_created': any(_generated_output_attached(output) for output in matching),
-        'file_pending': any(_generated_output_pending(output) for output in matching),
-        'file_failure_reported': any(_generated_output_failed(output) for output in matching),
-        'file_export_withheld': bool(owed) and action_withheld(
-            user_message, ACTION_FILE_EXPORT, conversation_id=conversation_id,
-        ),
+        'owed_file_format': files[0]['format'] if files else None,
+        'file_created': bool(files) and all(entry['file_created'] for entry in files),
+        'file_pending': any(entry['file_pending'] for entry in files),
+        'file_failure_reported': any(entry['file_failure_reported'] for entry in files),
+        'files': files,
     }
+
+
+def owed_files_not_made(outcome):
+    """The owed formats with no file made, none pending and no failure shown, in order."""
+    return [
+        entry['format']
+        for entry in (outcome or {}).get('files') or []
+        if not (entry['file_created'] or entry['file_pending'] or entry['file_failure_reported'])
+    ]
 
 
 def note_owed_file_not_made(content, outcome):
     """A written reply that owed a file the server did not make says so (from 1.0.90).
 
-    In run 18 (NASA-02 turn 3) a reply said its CSV was attached when none was made. An empty
-    reply keeps its own note; ``content`` is returned unchanged when the file was made, failed
-    visibly, was withheld, or was not owed.
+    In run 18 (NASA-02 turn 3) a reply said its CSV was attached when none was made. Each owed
+    file not made gets its note (from 1.0.332). An empty reply keeps its own note; ``content``
+    is returned unchanged when every owed file was made, is pending or failed visibly, or no
+    file was owed.
     """
     text = str(content or '')
-    if (
-        not outcome.get('owed_file_format') or outcome.get('file_created')
-        or outcome.get('file_pending')
-        or outcome.get('file_failure_reported') or outcome.get('file_export_withheld')
-        or not text.strip()
-    ):
+    missing = owed_files_not_made(outcome)
+    if not missing or not text.strip():
         return text
-    note = REPLY_NO_FILE_NOTE.format(output_format=outcome['owed_file_format'].upper())
-    return f'{text.rstrip()}\n\n{note}'
+    notes = '\n\n'.join(REPLY_NO_FILE_NOTE.format(output_format=output_format.upper()) for output_format in missing)
+    return f'{text.rstrip()}\n\n{notes}'
+
+
+def publish_owed_files(owed_formats, *, user_message, assistant_content, conversation_id, function_results,
+                       analysis_artifacts, tabular_outputs, xsd_generation_contract=None, user_id=None,
+                       cancel_requested=None, request_correlation_id=None):
+    """Write each file the turn owes, in the order owed (from 1.0.332; one file before).
+
+    Files are appended to ``analysis_artifacts`` (and a CSV to ``tabular_outputs``) as they are
+    made. Returns the JSON and XML files written from the reply, whose hand-off replaces the
+    reply. A schema-bound XML file that fails validation raises
+    ``XsdGeneratedOutputValidationError``. With a schema contract only the XML file is written.
+    """
+    reply_files = []
+    for output_format in owed_formats or ():
+        if output_format in {'json', 'xml'}:
+            output = maybe_create_assistant_file_generated_output(
+                user_question=user_message,
+                assistant_content=assistant_content,
+                conversation_id=conversation_id,
+                existing_outputs=analysis_artifacts + tabular_outputs,
+                function_results=function_results,
+                xsd_generation_contract=xsd_generation_contract,
+                user_id=user_id,
+                output_format=output_format,
+            )
+            if output:
+                analysis_artifacts.append(output)
+                reply_files.append(output)
+            continue
+        if xsd_generation_contract:
+            continue
+        output = maybe_create_generated_file_output(
+            user_question=user_message,
+            assistant_content=assistant_content,
+            conversation_id=conversation_id,
+            function_results=function_results,
+            existing_outputs=analysis_artifacts + tabular_outputs,
+            cancel_requested=cancel_requested,
+            request_correlation_id=request_correlation_id,
+            output_format=output_format,
+        )
+        if output:
+            analysis_artifacts.append(output)
+            if output.get('output_format') == 'csv':
+                tabular_outputs.append(output)
+    return reply_files
 
 
 def _current_turn_outputs(turn_outputs, user_id):
@@ -3839,7 +3923,7 @@ def _current_turn_outputs(turn_outputs, user_id):
 
 
 def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations,
-                                 turn_outputs=None, earlier_turn_results=None):
+                                 turn_outputs=None, earlier_turn_results=None, request_intent=None):
     """Finish an agent reply written after the person answered the agent's form.
 
     The first part of the turn ran through the streaming chat route, which tells an agent that
@@ -3857,16 +3941,20 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     ``earlier_turn_results`` are the earlier turns' action results the first part of the turn
     kept with the question (from 1.0.319); a file may be built from one the agent named.
 
+    ``request_intent`` is the turn's request-intent record as the question kept it (from
+    1.0.332): the files owed are its files, bound again for this part of the turn. Before, the
+    owed file was read again from the request's wording.
+
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
     ``agent_reply_outcome``) and nothing else; the caller saves the message.
     """
     user_message = str(user_message or '')
     file_function_results = [*(agent_citations or []), *(earlier_turn_results or [])]
     reply = str(reply or '')
-    owed_format = (
-        _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
-        if user_message else ''
-    )
+    record = restore_request_intent(user_message, request_intent) if user_message else None
+    if record:
+        bind_request_intent(record, conversation_id=conversation_id)
+    owed = owed_files(record)
     prior = _current_turn_outputs(turn_outputs, user_id)
     # A background export stays with the tabular outputs, as on a reply that queued it, whatever
     # its run's state now; the page follows its run from there.
@@ -3874,31 +3962,23 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     tabular_outputs = [output for output in prior if output.get('export_run_id')]
     content = reply
     if user_message:
-        generated = maybe_create_generated_file_output(
-            user_question=user_message,
-            assistant_content=reply,
-            conversation_id=conversation_id,
-            function_results=file_function_results,
-            existing_outputs=analysis_artifacts + tabular_outputs,
-        )
-        if generated:
-            analysis_artifacts.append(generated)
-            if generated.get('output_format') == 'csv':
-                tabular_outputs.append(generated)
+        made_before = len(analysis_artifacts)
         try:
-            assistant_file = maybe_create_assistant_file_generated_output(
-                user_question=user_message,
+            reply_files = publish_owed_files(
+                owed,
+                user_message=user_message,
                 assistant_content=reply,
                 conversation_id=conversation_id,
-                existing_outputs=analysis_artifacts + tabular_outputs,
                 function_results=file_function_results,
+                analysis_artifacts=analysis_artifacts,
+                tabular_outputs=tabular_outputs,
                 user_id=user_id,
             )
         except XsdGeneratedOutputValidationError:
-            assistant_file = None
-        if assistant_file:
-            analysis_artifacts.append(assistant_file)
-            content = _build_assistant_file_output_handoff(assistant_file)
+            reply_files = []
+        if reply_files:
+            content = _build_assistant_file_output_handoff(reply_files[0])
+        generated = next((output for output in analysis_artifacts[made_before:] if output not in reply_files), None)
         background_handoff = _build_active_tabular_background_handoff_content(tabular_outputs)
         if background_handoff:
             content = background_handoff
@@ -3911,17 +3991,16 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             made = next((
                 output for output in analysis_artifacts + tabular_outputs
                 if _generated_output_attached(output)
-                and (not owed_format or has_generated_file_output([output], owed_format))
+                and (not owed or any(has_generated_file_output([output], item) for item in owed))
             ), None)
             if made:
                 content = _build_assistant_file_output_handoff(made)
-    outcome = resolve_owed_file_outcome(
-        owed_format, analysis_artifacts + tabular_outputs, user_message, conversation_id,
-    )
+    outcome = resolve_owed_file_outcome(owed, analysis_artifacts + tabular_outputs)
     if not content.strip():
+        missing = [entry['format'] for entry in outcome['files'] if not entry['file_created']]
         content = (
-            AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format=owed_format.upper())
-            if owed_format and not outcome['file_created'] else AGENT_EMPTY_REPLY_NOTE
+            AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format=missing[0].upper())
+            if missing else AGENT_EMPTY_REPLY_NOTE
         )
     else:
         content = note_owed_file_not_made(content, outcome)
@@ -4011,6 +4090,7 @@ def _build_plugin_invocation_agent_citation(invocation):
         'duration_ms': getattr(invocation, 'duration_ms', None),
         'timestamp': timestamp_str,
         'success': getattr(invocation, 'success', None),
+        'outcome': getattr(invocation, 'outcome', None),
         'error_message': make_json_serializable(sanitized_error),
         'user_id': getattr(invocation, 'user_id', None),
         # The name the agent called the tool under, where an agent's kernel made the call.
@@ -4882,9 +4962,6 @@ def build_search_augmentation_system_prompt(retrieved_content):
                         """
 
 
-REQUEST_INTENT_MODEL_TIMEOUT_SECONDS = 12.0
-
-
 def _build_active_tabular_background_handoff_content(generated_tabular_outputs):
     for output_metadata in generated_tabular_outputs or []:
         handoff_content = _build_tabular_background_handoff_content(output_metadata)
@@ -5009,22 +5086,6 @@ def maybe_append_request_intent_system_message(conversation_history, user_messag
     return insert_system_message_after_existing_system_messages(conversation_history, system_message)
 
 
-def append_request_intent_withheld_notice(content, user_message, conversation_id=None, generated_outputs=None):
-    """Append the visible note for actions the app, rather than the user, held back.
-
-    ``generated_outputs`` are the turn's generated files: a withheld background run whose
-    deliverable is attached to this reply, complete, is not reported as held back (1.0.110).
-    """
-    notice = build_request_intent_withheld_notice(
-        current_request_intent(user_message, conversation_id=conversation_id),
-        delivered_file_formats=complete_attached_file_formats(generated_outputs),
-    )
-    normalized_content = str(content or '').rstrip()
-    if not notice or not normalized_content or notice in normalized_content:
-        return content
-    return f'{normalized_content}\n\n{notice}'
-
-
 def _normalize_suppressed_side_effects(request_data):
     raw_value = (request_data or {}).get('suppress_side_effects') if isinstance(request_data, dict) else None
     if raw_value is True:
@@ -5038,67 +5099,71 @@ def _normalize_suppressed_side_effects(request_data):
     return set()
 
 
-def resolve_chat_turn_request_intent(
+def start_chat_turn_request_intent(
     user_message,
     conversation_id,
     user_id,
-    settings,
     gpt_client=None,
     gpt_model=None,
     request_data=None,
 ):
-    """Decide once per chat turn which side-effect actions the user asked for, and record it.
+    """Start reading what the chat turn asks the server to make, and bind it for the turn.
 
-    Never raises: a failure here leaves the turn on the existing keyword behavior.
+    From 1.0.332 (functions_request_intent): one strict-schema read on every chat-route text
+    turn, started as soon as the model client is ready. The record is built when a consumer
+    first needs it, so the read runs alongside the turn's search. Never raises: a read that
+    cannot start leaves the turn's record ``unavailable`` (no file owed, no run).
     """
+    suppressed = _normalize_suppressed_side_effects(request_data)
     try:
-        create_completion = None
-        completions_create = getattr(getattr(getattr(gpt_client, 'chat', None), 'completions', None), 'create', None)
-        if (
-            callable(completions_create)
-            and gpt_model
-            and normalize_request_intent_check_mode(settings) != 'off'
-        ):
-            create_completion = guard_model_callable(
-                bind_callable_with_timeout(
-                    gpt_client,
-                    completions_create,
-                    timeout_seconds=REQUEST_INTENT_MODEL_TIMEOUT_SECONDS,
-                    max_retries=0,
-                ),
-                [{'role': 'user', 'content': user_message}],
-            )
-
-        def read_prior_assistant_text():
-            try:
-                _authorize_personal_conversation_access(
-                    str(user_id or '').strip(),
-                    str(conversation_id or '').strip(),
-                )
-                recent_messages = _read_recent_assistant_messages(str(conversation_id or '').strip(), 1)
-            except Exception:
-                return ''
-            return str((recent_messages[0].get('content') if recent_messages else '') or '')
-
-        decision = resolve_request_intent(
-            user_message,
-            nominate_actions=_shared_nominate_side_effect_actions,
-            settings=settings,
-            create_completion=create_completion,
-            model=gpt_model,
-            prior_assistant_text=read_prior_assistant_text,
-            suppressed_actions=_normalize_suppressed_side_effects(request_data),
+        # The previous reply is read here, on the request's own thread, where the
+        # conversation's access check runs; the read itself runs in the background.
+        _authorize_personal_conversation_access(
+            str(user_id or '').strip(),
+            str(conversation_id or '').strip(),
         )
-        bind_request_intent(decision, conversation_id=conversation_id)
-        return decision
+        recent_messages = _read_recent_assistant_messages(str(conversation_id or '').strip(), 1)
+    except Exception:
+        recent_messages = []
+    previous_reply = recent_messages[0] if recent_messages else {}
+    previous_metadata = previous_reply.get('metadata') or {}
+    try:
+        read = start_request_intent_read(
+            _bound_chat_completion(gpt_client, REQUEST_INTENT_READ_TIMEOUT_SECONDS),
+            gpt_model,
+            user_message,
+            prior_assistant_text=str(previous_reply.get('content') or ''),
+            prior_file_outcome=(
+                previous_metadata.get('generated_file_outcome') or previous_metadata.get('agent_reply_outcome')
+            ),
+            suppressed_actions=suppressed,
+        )
     except Exception as exc:
-        bind_request_intent(None)
         log_event(
-            '[REQUEST_INTENT] Could not resolve side-effect permissions for the turn',
+            '[REQUEST_INTENT] Could not start reading the request',
             {'conversation_id': conversation_id, 'error_type': exc.__class__.__name__},
             level=logging.WARNING,
         )
-        return None
+        read = RequestIntentRead(user_message, suppressed_actions=suppressed)
+    bind_request_intent(read, conversation_id=conversation_id)
+    return read
+
+
+def _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id):
+    """Save the turn's request-intent record on the user message (from 1.0.332)."""
+    record = summarize_request_intent(current_request_intent(user_message, conversation_id=conversation_id))
+    if record and isinstance(user_metadata, dict):
+        user_metadata['request_intent'] = record
+    return user_metadata
+
+
+def chat_turn_file_guidance(user_message, conversation_id):
+    """The owed files' guidance, and whether the reply itself is a JSON or XML file.
+
+    Returns ``(owed, guidance, reply_is_file)``.
+    """
+    owed = chat_turn_owed_files(user_message, conversation_id)
+    return owed, build_owed_files_guidance(owed), bool({'json', 'xml'} & set(owed))
 
 
 def _bound_chat_completion(gpt_client, timeout_seconds):
@@ -8418,6 +8483,9 @@ def register_route_backend_chats(bp):
                     cancel_requested=cancel_requested,
                     request_correlation_id=request_correlation_id,
                     analysis_producer=workflow_like['_analysis_producer'] if final_analysis_rows is not None else None,
+                    # The document-action route has no request-intent read yet: its format
+                    # still comes from the request's wording (tracker follow-up to 1.0.332).
+                    output_format=get_requested_generated_file_format(user_message),
                     **({'analysis_result': execution_result} if final_analysis_rows is not None else {}),
                 )
             if generated_file_output:
@@ -8433,6 +8501,7 @@ def register_route_backend_chats(bp):
                 xsd_generation_contract=document_action_xsd_contract,
                 user_id=user_id,
                 analysis_producer=workflow_like['_analysis_producer'] if final_analysis_rows is not None else None,
+                output_format=get_tabular_generated_output_format(user_message),
                 **({'analysis_result': execution_result} if final_analysis_rows is not None else {}),
             )
             if assistant_file_generated_output:
@@ -9488,19 +9557,9 @@ def register_route_backend_chats(bp):
             generated_analysis_artifacts_list = []
             xsd_generation_contract = None
             system_messages_for_augmentation = [] # Collect system messages from search
-            generated_file_output_guidance = build_generated_file_output_guidance(
-                user_message,
-                requested_format=_resolve_generated_file_guidance_format(
-                    user_message,
-                    conversation_id,
-                    user_id,
-                ),
-            )
-            if generated_file_output_guidance:
-                system_messages_for_augmentation.append({
-                    'role': 'system',
-                    'content': generated_file_output_guidance,
-                })
+            # The files the turn owes come from its request-intent record (from 1.0.332),
+            # collected when the user message is saved; until then none is known.
+            turn_owed_files = []
             search_results = []
             mixed_source_narrative_retrieval_failed = False
             selected_agent = None  # Initialize selected_agent early to prevent NameError
@@ -9720,46 +9779,6 @@ def register_route_backend_chats(bp):
                     or assigned_knowledge_user_context_active
                 )
             )
-            if request_has_explicit_document_selection:
-                try:
-                    xsd_generation_contract = (
-                        _load_explicit_xsd_contract_without_mixed_source_search(
-                            settings,
-                            get_tabular_generated_output_format(user_message),
-                            effective_selected_document_ids,
-                            user_id=user_id,
-                            conversation_id=conversation_id,
-                            active_group_ids=effective_active_group_ids,
-                            active_public_workspace_ids=effective_active_public_workspace_ids,
-                            doc_scope=effective_document_scope,
-                        )
-                    )
-                    if xsd_generation_contract:
-                        system_messages_for_augmentation.append({
-                            'role': 'system',
-                            'content': build_generated_file_output_guidance(
-                                user_message,
-                                requested_format='xml',
-                                xml_schema_guidance=xsd_generation_contract['guidance'],
-                            ),
-                        })
-                except (PermissionError, ValueError, XsdSchemaError) as exc:
-                    log_event(
-                        '[XSD_GENERATION] Selected schema contract could not be loaded.',
-                        extra={
-                            'conversation_id': conversation_id,
-                            'error_type': type(exc).__name__,
-                        },
-                        level=logging.WARNING,
-                        exceptionTraceback=True,
-                    )
-                    return jsonify({
-                        'error': (
-                            'The selected XSD cannot be used for XML generation. '
-                            'Review its readiness, roots, and dependencies, then try again.'
-                        )
-                    }), 400
-
             explicit_external_retrieval_requested = _is_explicit_external_retrieval_requested(
                 web_search_enabled=web_search_enabled,
                 url_access_enabled=url_access_enabled,
@@ -9972,10 +9991,56 @@ def register_route_backend_chats(bp):
             if input_check.blocked:
                 return jsonify(_reject_chat_submission(conversation_item, user_id, input_check)), 200
 
-            resolve_chat_turn_request_intent(
-                user_message, conversation_id, user_id, settings,
-                gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
-            )
+            # What the turn asks the server to make: read once, in the background (from 1.0.332),
+            # after the input check.
+            # An image turn answers with an image, not text, so it owes no file.
+            if not image_gen_enabled:
+                start_chat_turn_request_intent(
+                    user_message, conversation_id, user_id,
+                    gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
+                )
+            # A selected XSD is loaded once the turn's record says an XML file is owed (from
+            # 1.0.332); the record is collected here only when documents were selected.
+            if request_has_explicit_document_selection and not is_mixed_source_chat_search_enabled(settings):
+                try:
+                    xsd_generation_contract = (
+                        _load_explicit_xsd_contract_without_mixed_source_search(
+                            settings,
+                            'xml' if 'xml' in chat_turn_owed_files(user_message, conversation_id) else '',
+                            effective_selected_document_ids,
+                            user_id=user_id,
+                            conversation_id=conversation_id,
+                            active_group_ids=effective_active_group_ids,
+                            active_public_workspace_ids=effective_active_public_workspace_ids,
+                            doc_scope=effective_document_scope,
+                        )
+                    )
+                    if xsd_generation_contract:
+                        system_messages_for_augmentation.append({
+                            'role': 'system',
+                            'content': build_generated_file_output_guidance(
+                                user_message,
+                                requested_format='xml',
+                                xml_schema_guidance=xsd_generation_contract['guidance'],
+                            ),
+                        })
+                except (PermissionError, ValueError, XsdSchemaError) as exc:
+                    log_event(
+                        '[XSD_GENERATION] Selected schema contract could not be loaded.',
+                        extra={
+                            'conversation_id': conversation_id,
+                            'error_type': type(exc).__name__,
+                        },
+                        level=logging.WARNING,
+                        exceptionTraceback=True,
+                    )
+                    return jsonify({
+                        'error': (
+                            'The selected XSD cannot be used for XML generation. '
+                            'Review its readiness, roots, and dependencies, then try again.'
+                        )
+                    }), 400
+
             # An image turn answers with an image, not text, so no reply length is read.
             if not image_gen_enabled:
                 requested_length_read = start_chat_turn_requested_length_read(
@@ -10212,8 +10277,8 @@ def register_route_backend_chats(bp):
                     level=logging.INFO,
                 )
                 if (
-                    get_tabular_generated_output_format(user_message) == 'xml'
-                    and mixed_source_schema_sources
+                    mixed_source_schema_sources
+                    and 'xml' in chat_turn_owed_files(user_message, conversation_id)
                 ):
                     try:
                         xsd_generation_contract = load_xsd_generation_contract(
@@ -10698,6 +10763,9 @@ def register_route_backend_chats(bp):
                             build_history_only_assessment_messages(
                                 preflight_history_segments,
                                 settings.get('default_system_prompt', '').strip(),
+                                prior_source_facts=build_prior_source_read_facts(
+                                    prior_grounded_document_refs
+                                ),
                             ),
                             model_name=gpt_reasoning_model_name,
                         )
@@ -10775,6 +10843,7 @@ def register_route_backend_chats(bp):
                                 'document_count': len(effective_selected_document_ids),
                                 'search_query': search_query,
                             }
+                            _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
                             user_message_doc['metadata'] = user_metadata
                             user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                 else:
@@ -11506,7 +11575,17 @@ def register_route_backend_chats(bp):
             )
 
             # Update the user message document with the final metadata
+            _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
             user_message_doc['metadata'] = user_metadata
+            # The files the turn owes, and the reply model's guidance for them (from 1.0.332).
+            turn_owed_files, generated_file_output_guidance, _ = chat_turn_file_guidance(
+                user_message, conversation_id,
+            )
+            if generated_file_output_guidance:
+                system_messages_for_augmentation.insert(0, {
+                    'role': 'system',
+                    'content': generated_file_output_guidance,
+                })
             debug_print(f"Updated message metadata with chat_type: {message_chat_type}")
 
             # Update the user message in Cosmos DB with the final chat_type information
@@ -11755,6 +11834,7 @@ def register_route_backend_chats(bp):
                 user_metadata['mixed_source_coverage'] = mixed_source_coverage
                 if continuity_decision:
                     user_metadata['source_continuity'] = continuity_decision
+                _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
                 user_message_doc['metadata'] = user_metadata
                 user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                 if continuity_decision:
@@ -11767,6 +11847,7 @@ def register_route_backend_chats(bp):
                             'history_source_count': continuity_decision.get('prior_source_count', 0),
                             'history_rerun_count': int(bool(continuity_decision.get('requires_native_execution'))),
                             'history_reuse_count': int(not continuity_decision.get('requires_native_execution')),
+                            'history_envelope_bounded_source_count': continuity_decision.get('envelope_bounded_source_count', 0),
                         },
                         dimensions={
                             'selection_mode': effective_mixed_source_selection_mode,
@@ -12868,6 +12949,7 @@ def register_route_backend_chats(bp):
                                 'duration_ms': inv.duration_ms,
                                 'timestamp': timestamp_str,
                                 'success': inv.success,
+                                'outcome': getattr(inv, 'outcome', None),
                                 'error_message': make_json_serializable(inv.error_message),
                                 'user_id': inv.user_id,
                                 'delegation': getattr(inv, 'provenance', None),
@@ -13513,29 +13595,19 @@ def register_route_backend_chats(bp):
             )
             if requested_length_usage:
                 token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
-            generated_file_output = None
-            if not xsd_generation_contract:
-                generated_file_output = maybe_create_generated_file_output(
-                    user_question=user_message,
-                    assistant_content=ai_message,
-                    conversation_id=conversation_id,
-                    function_results=agent_citations_list,
-                    existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                )
-            if generated_file_output:
-                generated_analysis_artifacts_list.append(generated_file_output)
-                if generated_file_output.get('output_format') == 'csv':
-                    generated_tabular_outputs_list.append(generated_file_output)
             try:
-                assistant_file_generated_output = maybe_create_assistant_file_generated_output(
-                    user_question=user_message,
+                reply_files = publish_owed_files(
+                    turn_owed_files,
+                    user_message=user_message,
                     assistant_content=ai_message,
                     conversation_id=conversation_id,
-                    existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                     function_results=agent_citations_list,
+                    analysis_artifacts=generated_analysis_artifacts_list,
+                    tabular_outputs=generated_tabular_outputs_list,
                     xsd_generation_contract=xsd_generation_contract,
                     user_id=user_id,
                 )
+                assistant_file_generated_output = reply_files[0] if reply_files else None
             except XsdGeneratedOutputValidationError:
                 log_event(
                     '[XSD_GENERATION] Generated XML failed final schema validation.',
@@ -13549,18 +13621,12 @@ def register_route_backend_chats(bp):
                     'No XML artifact was published.'
                 )
             if assistant_file_generated_output:
-                generated_analysis_artifacts_list.append(assistant_file_generated_output)
                 ai_message = _build_assistant_file_output_handoff(assistant_file_generated_output)
             tabular_background_handoff_content = _build_active_tabular_background_handoff_content(
                 generated_tabular_outputs_list
             )
             if tabular_background_handoff_content:
                 ai_message = tabular_background_handoff_content
-            else:
-                ai_message = append_request_intent_withheld_notice(
-                    ai_message, user_message, conversation_id,
-                    generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                )
             # A web search that gave up is stated by its typed cause, written by the server
             # (from 1.0.162): the person is told why whatever the reply model wrote.
             ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
@@ -14456,24 +14522,12 @@ def register_route_backend_chats(bp):
                 generated_analysis_artifacts_list = []
                 xsd_generation_contract = None
                 system_messages_for_augmentation = []
-                requested_streamed_file_format = _resolve_generated_file_guidance_format(
-                    user_message,
-                    conversation_id,
-                    user_id,
-                )
-                suppress_streamed_file_payload = requested_streamed_file_format in {'json', 'xml'}
-                streamed_file_status_content = _build_streaming_assistant_file_status(
-                    requested_streamed_file_format
-                )
-                generated_file_output_guidance = build_generated_file_output_guidance(
-                    user_message,
-                    requested_format=requested_streamed_file_format,
-                )
-                if generated_file_output_guidance:
-                    system_messages_for_augmentation.append({
-                        'role': 'system',
-                        'content': generated_file_output_guidance,
-                    })
+                # The files the turn owes come from its request-intent record (from 1.0.332),
+                # collected when the user message is saved; until then none is known.
+                turn_owed_files = []
+                requested_streamed_file_format = ''
+                suppress_streamed_file_payload = False
+                streamed_file_status_content = ''
                 search_results = []
                 mixed_source_narrative_retrieval_failed = False
                 selected_agent = None
@@ -14675,45 +14729,6 @@ def register_route_backend_chats(bp):
                         or assigned_knowledge_user_context_active
                     )
                 )
-                if request_has_explicit_document_selection:
-                    try:
-                        xsd_generation_contract = (
-                            _load_explicit_xsd_contract_without_mixed_source_search(
-                                settings,
-                                requested_streamed_file_format,
-                                effective_selected_document_ids,
-                                user_id=user_id,
-                                conversation_id=conversation_id,
-                                active_group_ids=effective_active_group_ids,
-                                active_public_workspace_ids=effective_active_public_workspace_ids,
-                                doc_scope=effective_document_scope,
-                                cancel_requested=stream_cancel_requested,
-                            )
-                        )
-                        if xsd_generation_contract:
-                            system_messages_for_augmentation.append({
-                                'role': 'system',
-                                'content': build_generated_file_output_guidance(
-                                    user_message,
-                                    requested_format='xml',
-                                    xml_schema_guidance=xsd_generation_contract['guidance'],
-                                ),
-                            })
-                    except (PermissionError, ValueError, XsdSchemaError) as exc:
-                        log_event(
-                            '[XSD_GENERATION] Streaming schema contract could not be loaded.',
-                            extra={
-                                'conversation_id': conversation_id,
-                                'error_type': type(exc).__name__,
-                            },
-                            level=logging.WARNING,
-                            exceptionTraceback=True,
-                        )
-                        yield build_stream_error_event(
-                            'The selected XSD cannot be used for XML generation. '
-                            'Review its readiness, roots, and dependencies, then try again.'
-                        )
-                        return
                 mixed_source_document_context_active = request_document_context_enabled
                 mixed_source_has_authorized_evidence_sources = False
                 explicit_external_retrieval_requested = _is_explicit_external_retrieval_requested(
@@ -14940,10 +14955,53 @@ def register_route_backend_chats(bp):
                     yield build_stream_error_event('Failed to initialize AI model')
                     return
 
-                resolve_chat_turn_request_intent(
-                    user_message, conversation_id, user_id, settings,
+                # What the turn asks the server to make: read once, in the background (from
+                # 1.0.332).
+                start_chat_turn_request_intent(
+                    user_message, conversation_id, user_id,
                     gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
                 )
+                # A selected XSD is loaded once the turn's record says an XML file is owed (from
+                # 1.0.332); the record is collected here only when documents were selected.
+                if request_has_explicit_document_selection and not is_mixed_source_chat_search_enabled(settings):
+                    try:
+                        xsd_generation_contract = (
+                            _load_explicit_xsd_contract_without_mixed_source_search(
+                                settings,
+                                'xml' if 'xml' in chat_turn_owed_files(user_message, conversation_id) else '',
+                                effective_selected_document_ids,
+                                user_id=user_id,
+                                conversation_id=conversation_id,
+                                active_group_ids=effective_active_group_ids,
+                                active_public_workspace_ids=effective_active_public_workspace_ids,
+                                doc_scope=effective_document_scope,
+                                cancel_requested=stream_cancel_requested,
+                            )
+                        )
+                        if xsd_generation_contract:
+                            system_messages_for_augmentation.append({
+                                'role': 'system',
+                                'content': build_generated_file_output_guidance(
+                                    user_message,
+                                    requested_format='xml',
+                                    xml_schema_guidance=xsd_generation_contract['guidance'],
+                                ),
+                            })
+                    except (PermissionError, ValueError, XsdSchemaError) as exc:
+                        log_event(
+                            '[XSD_GENERATION] Streaming schema contract could not be loaded.',
+                            extra={
+                                'conversation_id': conversation_id,
+                                'error_type': type(exc).__name__,
+                            },
+                            level=logging.WARNING,
+                            exceptionTraceback=True,
+                        )
+                        yield build_stream_error_event(
+                            'The selected XSD cannot be used for XML generation. '
+                            'Review its readiness, roots, and dependencies, then try again.'
+                        )
+                        return
                 requested_length_read = start_chat_turn_requested_length_read(
                     user_message, gpt_client=gpt_client, gpt_model=gpt_model,
                 )
@@ -15173,8 +15231,8 @@ def register_route_backend_chats(bp):
                         level=logging.INFO,
                     )
                     if (
-                        requested_streamed_file_format == 'xml'
-                        and mixed_source_schema_sources
+                        mixed_source_schema_sources
+                        and 'xml' in chat_turn_owed_files(user_message, conversation_id)
                     ):
                         try:
                             xsd_generation_contract = load_xsd_generation_contract(
@@ -15298,6 +15356,7 @@ def register_route_backend_chats(bp):
                         user_metadata['conversation_references'] = deepcopy(stream_conversation_reference_resolution['references'])
                         if stream_conversation_reference_resolution.get('revision'):
                             user_metadata['conversation_reference_revision'] = stream_conversation_reference_resolution['revision']
+                    _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
                     user_message_doc['metadata'] = user_metadata
 
                     debug_print(
@@ -15698,6 +15757,9 @@ def register_route_backend_chats(bp):
                                 build_history_only_assessment_messages(
                                     preflight_history_segments,
                                     settings.get('default_system_prompt', '').strip(),
+                                    prior_source_facts=build_prior_source_read_facts(
+                                        prior_grounded_document_refs
+                                    ),
                                 ),
                                 model_name=gpt_reasoning_model_name,
                             )
@@ -15775,6 +15837,7 @@ def register_route_backend_chats(bp):
                                     'document_count': len(effective_selected_document_ids),
                                     'search_query': search_query,
                                 }
+                                _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
                                 user_message_doc['metadata'] = user_metadata
                                 user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                     else:
@@ -16428,6 +16491,7 @@ def register_route_backend_chats(bp):
                     user_metadata['mixed_source_coverage'] = mixed_source_coverage
                     if continuity_decision:
                         user_metadata['source_continuity'] = continuity_decision
+                    _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
                     user_message_doc['metadata'] = user_metadata
                     user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                     if continuity_decision:
@@ -16440,6 +16504,7 @@ def register_route_backend_chats(bp):
                                 'history_source_count': continuity_decision.get('prior_source_count', 0),
                                 'history_rerun_count': int(bool(continuity_decision.get('requires_native_execution'))),
                                 'history_reuse_count': int(not continuity_decision.get('requires_native_execution')),
+                                'history_envelope_bounded_source_count': continuity_decision.get('envelope_bounded_source_count', 0),
                             },
                             dimensions={
                                 'selection_mode': effective_mixed_source_selection_mode,
@@ -16851,8 +16916,23 @@ def register_route_backend_chats(bp):
                     deep_research_query_count=_deep_research_query_count(deep_research_query_plan, deep_research_web_search_runs),
                 )
                 user_metadata['chat_context']['chat_type'] = message_chat_type
+                _record_request_intent_on_user_metadata(user_metadata, user_message, conversation_id)
                 user_message_doc['metadata'] = user_metadata
                 user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
+                # The files the turn owes, the reply model's guidance for them, and whether the
+                # reply is itself a JSON or XML file held back from the stream (from 1.0.332).
+                turn_owed_files, generated_file_output_guidance, suppress_streamed_file_payload = (
+                    chat_turn_file_guidance(user_message, conversation_id)
+                )
+                requested_streamed_file_format = turn_owed_files[0] if turn_owed_files else ''
+                streamed_file_status_content = _build_streaming_assistant_file_status(
+                    next((item for item in turn_owed_files if item in {'json', 'xml'}), '')
+                )
+                if generated_file_output_guidance:
+                    system_messages_for_augmentation.insert(0, {
+                        'role': 'system',
+                        'content': generated_file_output_guidance,
+                    })
 
                 # Prepare conversation history
                 conversation_history_for_api = []
@@ -17564,6 +17644,11 @@ def register_route_backend_chats(bp):
                                 len(web_search_citations_list or []) if web_search_enabled else None
                             ),
                             owed_file_format=requested_streamed_file_format or None,
+                            # The turn's request-intent record, kept with a question the agent
+                            # asks so the form's continuation owes the same files (from 1.0.332).
+                            request_intent=summarize_request_intent(
+                                current_request_intent(user_message, conversation_id=conversation_id)
+                            ),
                             # The earlier turns' action results the agent may name for that file
                             # (from 1.0.319; run 26, NASA-02 turn 3).
                             earlier_turn_results=earlier_turn_results,
@@ -17923,6 +18008,7 @@ def register_route_backend_chats(bp):
                                 'duration_ms': inv.duration_ms,
                                 'timestamp': timestamp_str,
                                 'success': inv.success,
+                                'outcome': getattr(inv, 'outcome', None),
                                 'error_message': make_json_serializable(inv.error_message),
                                 'user_id': inv.user_id,
                                 'delegation': getattr(inv, 'provenance', None),
@@ -18329,32 +18415,23 @@ def register_route_backend_chats(bp):
                         'artifact_publication',
                         request_correlation_id=mixed_source_request_correlation_id,
                     )
-                    generated_file_output = None
-                    if not xsd_generation_contract:
-                        generated_file_output = maybe_create_generated_file_output(
-                            user_question=user_message,
+                    try:
+                        # Every file the turn owes, in order (from 1.0.332), from this turn's
+                        # calls and the earlier turns' the agent may have named.
+                        reply_files = publish_owed_files(
+                            turn_owed_files,
+                            user_message=user_message,
                             assistant_content=accumulated_content,
                             conversation_id=conversation_id,
-                            # This turn's calls and the earlier turns' the agent may have named.
                             function_results=[*agent_citations_list, *earlier_turn_results],
-                            existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
+                            analysis_artifacts=generated_analysis_artifacts_list,
+                            tabular_outputs=generated_tabular_outputs_list,
+                            xsd_generation_contract=xsd_generation_contract,
+                            user_id=user_id,
                             cancel_requested=stream_cancel_requested,
                             request_correlation_id=mixed_source_request_correlation_id,
                         )
-                    if generated_file_output:
-                        generated_analysis_artifacts_list.append(generated_file_output)
-                        if generated_file_output.get('output_format') == 'csv':
-                            generated_tabular_outputs_list.append(generated_file_output)
-                    try:
-                        assistant_file_generated_output = maybe_create_assistant_file_generated_output(
-                            user_question=user_message,
-                            assistant_content=accumulated_content,
-                            conversation_id=conversation_id,
-                            existing_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                            function_results=[*agent_citations_list, *earlier_turn_results],
-                            xsd_generation_contract=xsd_generation_contract,
-                            user_id=user_id,
-                        )
+                        assistant_file_generated_output = reply_files[0] if reply_files else None
                     except XsdGeneratedOutputValidationError:
                         log_event(
                             '[XSD_GENERATION] Streamed XML failed final schema validation.',
@@ -18369,7 +18446,6 @@ def register_route_backend_chats(bp):
                         )
                         yield f"data: {json.dumps({'content': accumulated_content})}\n\n"
                     if assistant_file_generated_output:
-                        generated_analysis_artifacts_list.append(assistant_file_generated_output)
                         accumulated_content = _build_assistant_file_output_handoff(assistant_file_generated_output)
                     elif suppress_streamed_file_payload and streamed_file_status_content:
                         log_event(
@@ -18386,11 +18462,6 @@ def register_route_backend_chats(bp):
                     )
                     if tabular_background_handoff_content:
                         accumulated_content = tabular_background_handoff_content
-                    else:
-                        accumulated_content = append_request_intent_withheld_notice(
-                            accumulated_content, user_message, conversation_id,
-                            generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                        )
                     # A web search that gave up is stated by its typed cause, written by the
                     # server (from 1.0.162): the person is told why whatever the model wrote.
                     accumulated_content = note_web_search_unavailable(
@@ -18399,10 +18470,8 @@ def register_route_backend_chats(bp):
                     # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.
                     owed_file_outcome = resolve_owed_file_outcome(
-                        '' if xsd_generation_contract else requested_streamed_file_format,
+                        [] if xsd_generation_contract else turn_owed_files,
                         generated_analysis_artifacts_list + generated_tabular_outputs_list,
-                        user_message,
-                        conversation_id,
                     )
                     accumulated_content = note_owed_file_not_made(accumulated_content, owed_file_outcome)
                     if mixed_source_manifest:
@@ -20458,7 +20527,7 @@ def _serialize_history_citation_value(value, max_chars=1200):
     return _truncate_history_citation_text(compact_serialized, max_chars=max_chars)
 
 
-def _build_agent_citation_history_lines(agent_citations, max_citations=4):
+def _build_agent_citation_history_lines(agent_citations, max_citations=4, counts=None):
     fact_memory_tool_names = {'instruction memory', 'fact memory recall'}
     fact_memory_plugin_names = {'fact_memory', 'factmemoryplugin', 'factmemory'}
 
@@ -20642,6 +20711,9 @@ def _build_agent_citation_history_lines(agent_citations, max_citations=4):
     if remaining > 0:
         lines.append(f"- ... (+{remaining} more prior tool results)")
 
+    if isinstance(counts, dict):
+        counts['tool_results'] = len(eligible_citations)
+        counts['tool_results_kept'] = min(len(eligible_citations), max_citations)
     return lines
 
 
@@ -20991,8 +21063,57 @@ def _merge_prior_grounded_sources_with_current_context(
     }
 
 
-def build_history_only_assessment_messages(history_segments, default_system_prompt=''):
-    """Construct the prompt context used to decide whether history alone is sufficient."""
+# What each saved source read was, by its kind and engine: the facts a follow-up needs to judge
+# whether the conversation already holds what the question asks. Typed, never inferred from text.
+PRIOR_SOURCE_READ_SCOPES = {
+    ('narrative', 'hybrid_search'): 'search_excerpts',
+    ('xml_schema', 'hybrid_search'): 'schema_summary_excerpts',
+    ('tabular', 'tabular_tools'): 'computed_tool_results',
+    ('narrative', 'document_analysis'): 'document_analysis',
+    ('tabular', 'document_analysis'): 'document_analysis',
+}
+PRIOR_SOURCE_READ_FACTS_MAX_SOURCES = 20
+
+
+def build_prior_source_read_facts(prior_refs):
+    """Return typed facts about the earlier source reads a follow-up's history check weighs.
+
+    One entry per prior source, in saved order: its kind, what the read was, the read's
+    status and counts, and the bound counts of the hand-off packet. No ids, names or text.
+    Sources saved before continuity facts existed carry only what was saved.
+    """
+    facts = []
+    for position, ref in enumerate(
+        [ref for ref in list(prior_refs or []) if isinstance(ref, dict)][:PRIOR_SOURCE_READ_FACTS_MAX_SOURCES],
+        start=1,
+    ):
+        coverage = ref.get('coverage') if isinstance(ref.get('coverage'), dict) else {}
+        source_kind = str(ref.get('source_kind') or '').strip().lower() or None
+        engine = str(ref.get('engine') or '').strip().lower() or None
+        entry = {
+            'source': position,
+            'source_kind': source_kind,
+            'read': PRIOR_SOURCE_READ_SCOPES.get((source_kind, engine)),
+            'status': str(ref.get('status') or '').strip().lower() or None,
+            'partial_coverage': bool(coverage.get('partial_coverage')),
+            'citation_count': _safe_metadata_int(ref.get('citation_count')),
+        }
+        entry.update(_build_continuity_read_facts(coverage))
+        facts.append(entry)
+    return facts
+
+
+def build_history_only_assessment_messages(
+    history_segments,
+    default_system_prompt='',
+    prior_source_facts=None,
+):
+    """Construct the prompt context used to decide whether history alone is sufficient.
+
+    ``prior_source_facts`` (from ``build_prior_source_read_facts``) and the segments'
+    ``citation_retention`` are given to the check as one typed block: what each earlier
+    source read was, and what this history kept of the earlier turns' citations.
+    """
     assessment_messages = []
     summary_of_older = str((history_segments or {}).get('summary_of_older') or '').strip()
     if summary_of_older:
@@ -21011,8 +21132,48 @@ def build_history_only_assessment_messages(history_segments, default_system_prom
             'content': normalized_default_system_prompt,
         })
 
+    read_facts_message = _build_prior_source_read_facts_message(
+        prior_source_facts,
+        (history_segments or {}).get('citation_retention'),
+    )
+    if read_facts_message:
+        assessment_messages.append(read_facts_message)
+
     assessment_messages.extend((history_segments or {}).get('history_messages', []))
     return assessment_messages
+
+
+def _build_prior_source_read_facts_message(prior_source_facts, citation_retention):
+    """Return the typed read-facts block for the history check, or None with nothing to say."""
+    prior_source_facts = [
+        fact for fact in list(prior_source_facts or []) if isinstance(fact, dict)
+    ]
+    if not prior_source_facts:
+        return None
+    citation_retention = citation_retention if isinstance(citation_retention, dict) else {}
+    payload = {
+        'prior_sources': prior_source_facts,
+        'history_retains': {
+            'earlier_answers': True,
+            'document_text': False,
+            'document_citation_labels_per_turn': HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN,
+            'tool_results_per_turn': HISTORY_TOOL_RESULTS_PER_TURN,
+            'citation_context_max_chars': HISTORY_CITATION_CONTEXT_MAX_CHARS,
+            'recent_assistant_turns': list(
+                citation_retention.get('recent_assistant_turns') or []
+            )[-10:],
+            'older_assistant_turns': int(citation_retention.get('older_assistant_turns') or 0),
+            'older_summary_used': bool(citation_retention.get('older_summary_used')),
+        },
+    }
+    return {
+        'role': 'system',
+        'content': (
+            "<Prior source read facts>\n"
+            + json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+            + "\n</Prior source read facts>"
+        ),
+    }
 
 
 # Hidden reasoning is spent from max_completion_tokens before any visible text, so a
@@ -21061,6 +21222,13 @@ def assess_history_only_answerability(gpt_client, gpt_model, conversation_histor
         "{\"can_answer_from_history\": true|false, \"search_query\": \"...\", \"reason\": \"...\"}\n\n"
         "Set can_answer_from_history to true only if the conversation already contains enough "
         "grounded information to answer confidently without retrieving any new document excerpts. "
+        "When a <Prior source read facts> block is present, it states as typed data what each "
+        "earlier source read was (read, status, result and tool call counts; envelope_bounds "
+        "counts only describe a bounded hand-off copy, not the read) and what this conversation "
+        "history kept of the earlier turns (history_retains: document text is not kept, only "
+        "the earlier answers, a limited number of citation labels and tool results per turn, "
+        "and per-turn counts of what was kept). Use it with the conversation to judge whether "
+        "what was kept covers the latest question. "
         "If false, produce a concise standalone search_query that resolves pronouns and omitted "
         "references from the conversation for use against the previously grounded documents. "
         "Keep reason short."
@@ -21130,6 +21298,52 @@ def should_apply_history_grounding_message(
         and not bool(current_document_context_requested)
         and bool(prior_grounded_document_refs)
     )
+
+
+HISTORY_CITATION_CONTEXT_MAX_CHARS = 5200
+HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN = 5
+HISTORY_TOOL_RESULTS_PER_TURN = 4
+
+
+def assistant_history_citation_retention(
+    message,
+    tool_results_per_turn=4,
+    document_labels_per_turn=5,
+    context_max_chars=5200,
+):
+    """Typed counts of what an earlier reply's citation context keeps.
+
+    Tool results and document citations made vs. kept, and whether the context was clipped
+    to its character limit. Document citations are kept as labels (file, page, chunk),
+    never as document text. The counts follow ``build_assistant_history_content_with_citations``,
+    which builds the context itself; the defaults are its limits
+    (``HISTORY_TOOL_RESULTS_PER_TURN``, ``HISTORY_DOCUMENT_CITATION_LABELS_PER_TURN``,
+    ``HISTORY_CITATION_CONTEXT_MAX_CHARS``), written as literals so the function stands alone.
+    """
+    message = message if isinstance(message, dict) else {}
+    agent_counts = {}
+    _build_agent_citation_history_lines(
+        message.get('agent_citations', []),
+        max_citations=tool_results_per_turn,
+        counts=agent_counts,
+    )
+    hybrid_citations = [
+        citation for citation in (message.get('hybrid_citations') or [])
+        if isinstance(citation, dict)
+    ]
+    # With no reply text the builder returns the citation context alone; a clipped context
+    # is the limit plus the clipping note, so its length alone says whether it was clipped.
+    citation_context = build_assistant_history_content_with_citations(message, '')
+    return {
+        'tool_results': int(agent_counts.get('tool_results') or 0),
+        'tool_results_kept': int(agent_counts.get('tool_results_kept') or 0),
+        'document_citations': len(hybrid_citations),
+        'document_citations_kept': min(
+            len(hybrid_citations),
+            document_labels_per_turn,
+        ),
+        'citation_context_clipped': len(str(citation_context or '')) > context_max_chars,
+    }
 
 
 def build_assistant_history_content_with_citations(message, content):
@@ -21429,6 +21643,7 @@ def build_conversation_history_segments(
     all_messages = checked_history_messages(all_messages, for_model=True)
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
+    recent_assistant_citation_retention = []
     # Each earlier reply's action results in the history window, hydrated (from 1.0.319).
     earlier_action_results = []
     summary_of_older = ""
@@ -21590,6 +21805,9 @@ def build_conversation_history_segments(
                 earlier_action_results.append(list(message.get('agent_citations') or []))
             if role == 'assistant' and include_assistant_citation_context:
                 content = build_assistant_history_content_with_citations(message, content)
+                recent_assistant_citation_retention.append(
+                    assistant_history_citation_retention(message)
+                )
             conversation_history_messages.append({"role": role, "content": content})
             last_history_user_message_id = message.get('id') if role == 'user' else None
             history_message_source_refs.append(_format_history_message_ref(message))
@@ -21762,6 +21980,17 @@ def build_conversation_history_segments(
         # the agent may build from an earlier turn's result (earlier_turn_action_results).
         'earlier_action_results': list(reversed(earlier_action_results)),
         'debug_info': debug_info,
+        # Typed counts of what earlier assistant turns' citation context kept, oldest first,
+        # and how many earlier assistant turns are outside the recent window (they reach the
+        # model only through the older-history summary, when one was made).
+        'citation_retention': {
+            'recent_assistant_turns': recent_assistant_citation_retention,
+            'older_assistant_turns': sum(
+                1 for message in older_messages_to_summarize
+                if message.get('role') == 'assistant'
+            ),
+            'older_summary_used': bool(summary_of_older),
+        },
     }
 
 

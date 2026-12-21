@@ -31,6 +31,7 @@ from content_screening.contracts import ScreeningError
 
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_appinsights import log_event
+from functions_workflow_answer_check import delivered_with_points_to_confirm
 from functions_workflow_handoff_builder import HANDOFF_REPORT_NODE_ID, HANDOFF_REPORT_OUTPUT
 from functions_workflow_node_results import authorize_workflow_node_result_read, load_node_result, result_selectors
 from functions_workflow_result_masking import WORKFLOW_RESULT_VERSION
@@ -980,8 +981,26 @@ def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_
             "text": text,
             "truncated": cut,
             "note": note,
+            # The task's answer was delivered with points its check could not confirm (from 1.0.320).
+            **({"points_to_confirm": True} if delivered_with_points_to_confirm(row.get("workflow_result")) else {}),
         })
         result["truncated"] = result["truncated"] or cut
+
+
+def final_output_text(result):
+    """The run's final output as the workflow wrote it: ``(text, cut)``, or None when it isn't text.
+
+    ``result`` is a ``read_workflow_result`` answer with excerpts. ``cut`` says the reader returned
+    only the start of the text. Records, JSON and document results have no text to deliver as is.
+    """
+    for excerpt in (result.get("excerpts") if isinstance(result, Mapping) else None) or ():
+        if not isinstance(excerpt, Mapping) or excerpt.get("final") is not True:
+            continue
+        text = excerpt.get("text")
+        if excerpt.get("kind") != "text" or not isinstance(text, str) or not text.strip():
+            return None
+        return text, excerpt.get("truncated") is not False
+    return None
 
 
 def authorize_workflow_result_context(user_id, context, **options):

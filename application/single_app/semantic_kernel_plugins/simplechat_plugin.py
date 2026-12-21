@@ -8,6 +8,7 @@ from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_group import (
     GROUP_WRITE_CONFLICT_CODE,
     GROUP_WRITE_CONFLICT_MESSAGE,
@@ -130,11 +131,12 @@ class SimpleChatPlugin(BasePlugin):
             payload.setdefault("success", True)
             return payload
         except PermissionError as exc:
-            return {"success": False, "error": str(exc), "error_type": "permission"}
+            return failed_result({"success": False, "error": str(exc), "error_type": "permission"})
         except LookupError as exc:
-            return {"success": False, "error": str(exc), "error_type": "not_found"}
+            # A SimpleChat function may write, so a missing target is a failed call.
+            return failed_result({"success": False, "error": str(exc), "error_type": "not_found"})
         except ValueError as exc:
-            return {"success": False, "error": str(exc), "error_type": "validation"}
+            return failed_result({"success": False, "error": str(exc), "error_type": "validation"})
         except GroupDocumentWriteConflict:
             # The group kept changing, so nothing was saved and the request can be
             # repeated: the model gets the shared sentence to relay, and the log
@@ -144,24 +146,24 @@ class SimpleChatPlugin(BasePlugin):
                 extra={"operation": operation_name},
                 level=logging.WARNING,
             )
-            return {
+            return failed_result({
                 "success": False,
                 "error": GROUP_WRITE_CONFLICT_MESSAGE,
                 "error_type": "conflict",
                 "error_code": GROUP_WRITE_CONFLICT_CODE,
-            }
+            })
         except Exception as exc:
             log_event(
                 "[SIMPLE_CHAT_PLUGIN] Operation failed", extra={"operation": operation_name, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
-            return {
+            return failed_result({
                 "success": False,
                 "error": f"Failed to {operation_name.replace('_', ' ')}",
                 "error_type": "unexpected",
                 "details": str(exc),
-            }
+            })
 
     def _normalize_initial_message(self, initial_message: str = "") -> str:
         normalized_initial_message = str(initial_message or "").strip()

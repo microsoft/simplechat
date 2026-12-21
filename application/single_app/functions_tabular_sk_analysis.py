@@ -2864,6 +2864,7 @@ def build_tabular_activity_payload(invocation_or_start, state):
         'lane_label': 'Tabular',
         'plugin_name': plugin_name,
         'function_name': function_name,
+        'outcome': getattr(invocation_or_start, 'outcome', None),
     }
 
     filename = parameters.get('filename')

@@ -168,6 +168,9 @@ TRIMMED_FALLBACK_CHARS = 2000
 EXCERPT_BUDGET_BYTES = 48 * 1024
 TRIMMED_FALLBACK_INTRO = "I couldn't summarize the result, so here's the start of it:"
 FALLBACK_QUESTION = 'Summarize what this workflow run produced.'
+# Under a run's own final text, posted as the workflow wrote it.
+AS_WRITTEN_FOLLOW_UP = 'Ask a follow-up question about it here.'
+AS_WRITTEN_CUT_FOLLOW_UP = 'This is the start of the result. Open the run to see all of it, or ask a follow-up question about it here.'
 WORKFLOW_RUN_DELIVERY_FOLLOW_UP = (
     "I'll post the results here when the run finishes. You can also follow it in the workflow's "
     "run history in Workflows."
@@ -1137,6 +1140,8 @@ __all__ = (
     'TRIMMED_FALLBACK_CHARS',
     'EXCERPT_BUDGET_BYTES',
     'TRIMMED_FALLBACK_INTRO',
+    'AS_WRITTEN_CUT_FOLLOW_UP',
+    'AS_WRITTEN_FOLLOW_UP',
     'FALLBACK_QUESTION',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP_MANY',

@@ -22,7 +22,7 @@ did:
 
 One failure class, three gaps.
 
-1. **A plan couldn't read a saved-analysis result.** Agent and model tasks now always save an
+1. **A plan couldn't read a saved-analysis result.** Agent and model tasks usually save an
    analysis (`workflow_result.analysis_result: true`). The result reader returned such tasks as saved
    analyses for Follow up and made no excerpts, and the plan's reader (`_reader_outcome`) treated any
    saved analysis as `analysis_only`, "a plan can't read yet". So a waited run that finished was
@@ -118,4 +118,5 @@ from the step's sidecar and the turn's catalog, and the catalog flag from the st
 Not changed here, and follow-ups: WF-05's workflow was saved with a Microsoft 365 run-as user although
 none of its tasks uses Microsoft 365, which keeps it from ever being waitable; a `render_file` step
 can't read a waited run's composed answer (WF-02 asked for a Word file); and the post-back for a
-saved-analysis run says only "finished with a saved analysis".
+saved-analysis run says only "finished with a saved analysis". All three are fixed in 1.0.331; see
+["Run It Now" Wait Gaps Fix](RUN_NOW_WAIT_GAPS_FIX.md).
