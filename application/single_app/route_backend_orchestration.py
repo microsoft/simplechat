@@ -61,7 +61,7 @@ from content_screening.contracts import DocumentHeldError, ScreeningError
 from elicitation_typed_choices import (
     ACCEPTED_CHOICES_FIELD, TYPED_CHOICE_SPEC_FIELD, TypedChoiceAnswerError, accepted_choices,
 )
-from functions_activity_logging import log_workflow_creation
+from functions_activity_logging import log_workflow_creation, log_workflow_update
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_interaction_csrf import get_interaction_csrf_token
 from functions_assist_submissions import SubmissionIdError, normalize_submission_id
@@ -340,6 +340,7 @@ from functions_settings import (
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_model_routing import answer_selection, validate_auto_bindings
 from functions_prompt_metadata import build_prompt_selection_metadata
+from functions_source_review import is_url_access_enabled_for_user
 from functions_workflow_definitions import WorkflowPublicValidationError
 from swagger_wrapper import get_auth_security, swagger_route
 
@@ -3406,6 +3407,8 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                         plan, wider=successor.wider, gap=gap_round_facts(
                             round_number, successor.new_gather, gaps, gathered, earlier=facts.get('earlier'),
                             anchors=facts.get('anchors'), rounds=rounds, statements=statements,
+                            # The answer step whose answer the round revises (gap round speed).
+                            held_step_id=facts.get('step_id'),
                         ),
                     )},
                     conversation_id=conversation_id,
@@ -4060,6 +4063,11 @@ def _answer_check_row(step):
         'status': report.get('status'), 'reason_code': report.get('reason_code'),
         'corrections': report.get('corrections'), 'checks': report.get('checks'),
         'delivered_with_gaps': report.get('delivered_with_gaps') is True,
+        # The calls the answer step and its check made, and their milliseconds, by stage; and the
+        # held answer it revised, for a round of the gap loop (gap round speed).
+        **({'timing': report['timing']} if isinstance(report.get('timing'), dict) else {}),
+        **({'continued_from_step_id': report['continued_from_step_id']}
+           if isinstance(report.get('continued_from_step_id'), str) else {}),
         'requirements': [
             {key: item.get(key) for key in ('id', 'status', 'requirement', 'reason', 'aspect') if key in item}
             for item in report.get('requirements') or () if isinstance(item, dict)
@@ -5621,6 +5629,12 @@ def register_route_backend_orchestration(bp):
                         ),
                         # Ranks a workflow the request names first when a plan may start one.
                         request_text=f'{message}\n{effective_request}',
+                        # The links a proposed task that reads linked pages may name, and whether
+                        # this user may read linked pages at all (from 1.0.320).
+                        user_urls=allowed_user_urls,
+                        url_access_allowed=is_url_access_enabled_for_user(
+                            settings, user_roles=identity.get('user_roles') or [],
+                        ),
                         # The workspaces a hand-off's workspace query may search, each rechecked
                         # on the server; only read when hand-offs are open to the user.
                         scope_seeds={
@@ -7007,7 +7021,16 @@ def register_route_backend_orchestration(bp):
                 record, conversation, proposal_id, body, identity=identity, settings=settings,
                 response_removed=lambda: _run_response_removed(record),
             )
-            if created is not None:
+            if created is not None and payload.get('state') == 'applied':
+                # A revision changed the workflow this conversation created (from 1.0.326).
+                log_workflow_update(
+                    user_id=identity['user_id'],
+                    workflow_id=created.get('id', ''),
+                    workflow_name=created.get('name', ''),
+                    runner_type=created.get('runner_type'),
+                    trigger_type=created.get('trigger_type'),
+                )
+            elif created is not None:
                 log_workflow_creation(
                     user_id=identity['user_id'],
                     workflow_id=created.get('id', ''),

@@ -85,7 +85,7 @@ every refusal. Anything it can't read refuses. Every rule must hold:
 | Its flow has no For each or Repeat until node. | Their length depends on the data, so no bound fits them. |
 | It isn't a structured (version 3) workflow. | Its result can't be read back into a chat answer. |
 | No task needs approval. | An approval waits for a person. |
-| It doesn't run as a Microsoft 365 user. | A run-as user can pause the run for that user's sign-in. From 1.0.409 a workflow proposed in chat is saved with one only when a task uses Microsoft 365. |
+| It doesn't run as a Microsoft 365 user. | A run-as user can pause the run for that user's sign-in. From 1.0.331 a workflow proposed in chat is saved with one only when a task uses Microsoft 365. |
 | No task finishes only after a review or indexing (`approved` or `indexed_ready` publication). | Both wait on something outside the run. |
 | It neither starts on File Sync nor runs a File Sync first. | File Sync waits for files to sync. |
 | It has between one and five tasks (`QUICK_RUN_MAX_TASKS`). | Five covers the "gather, analyze, summarize" digests people start from chat and keeps a run's expected length inside the cap. |
@@ -113,7 +113,7 @@ these hold:
   `compose` step. At least one enabled `compose` binds the run's `run` output
   through a required input, and the final response isn't the run step itself.
   It's the same masking rule as `workflow_results`, so no analysis, agent or
-  action can copy the run's result out of the answer. From 1.0.409 a
+  action can copy the run's result out of the answer. From 1.0.331 a
   `render_file` step may be given such a `compose` step's text; it never reads
   the run step itself, and no step names it. See [Files](#files-of-a-waited-result).
 - **Require Membership In WorkflowUser** (`require_member_of_workflow_user`) is
@@ -250,7 +250,7 @@ A timeout, a post and an end never fail the plan.
 
 ### An answer that is the run's own text
 
-From 1.0.409, an answer step whose only input from its plan is the waited run
+From 1.0.331, an answer step whose only input from its plan is the waited run
 states what it does with the result in its `saved_run_result` argument. It may
 also be given results of earlier turns. `as_is` delivers the
 run's final text as the workflow wrote it, and no model writes it again.
@@ -267,7 +267,7 @@ is its result as the workflow wrote it." The step's instruction never decides.
 ### Files of a waited result
 
 A file made from the answer holds the run's result, so it follows the result's
-access (from 1.0.409). `authorize_waited_run_file` is asked on every render,
+access (from 1.0.331). `authorize_waited_run_file` is asked on every render,
 read, download and publication of the file: the chat must still be the user's
 private chat, and the result must still be readable by its digest. Otherwise
 the file is unavailable. If the answer is replaced because its result changed,
@@ -302,7 +302,9 @@ The orchestration scheduler runs every 30 seconds and claims up to four due
 runs per tick, and a claim's lease lasts 45 seconds. A waiting step is checked
 again once its run's lease expires, so after a run finishes the plan notices it
 within about 75 seconds when the scheduler isn't backlogged. With more than
-four due runs per tick, it can take longer. The 120-second hold grace outlasts
+four due runs per tick, it can take longer. Runs waiting on a person's answer or
+credentials are not counted among them (from 1.0.324; see
+[ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). The 120-second hold grace outlasts
 that delay, so the post-back never posts a result a plan is about to use.
 
 ### V2

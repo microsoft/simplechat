@@ -169,7 +169,7 @@ def test_the_argument_is_shown_only_with_a_catalog_that_lists_a_workflow(registr
         # Everything else about compose, and every other capability, is unchanged.
         expected = deepcopy(_compose_inputs(before))
         expected["properties"].pop("workflows")
-        # The other saved workflow argument needs a waitable workflow as well (from 1.0.409).
+        # The other saved workflow argument needs a waitable workflow as well (from 1.0.331).
         expected["properties"].pop("saved_run_result")
         assert inputs == expected
         assert narrowed[1] == before[1]

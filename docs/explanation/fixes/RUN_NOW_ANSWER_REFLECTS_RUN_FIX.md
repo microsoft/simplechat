@@ -118,5 +118,5 @@ from the step's sidecar and the turn's catalog, and the catalog flag from the st
 Not changed here, and follow-ups: WF-05's workflow was saved with a Microsoft 365 run-as user although
 none of its tasks uses Microsoft 365, which keeps it from ever being waitable; a `render_file` step
 can't read a waited run's composed answer (WF-02 asked for a Word file); and the post-back for a
-saved-analysis run says only "finished with a saved analysis". All three are fixed in 1.0.409; see
+saved-analysis run says only "finished with a saved analysis". All three are fixed in 1.0.331; see
 ["Run It Now" Wait Gaps Fix](RUN_NOW_WAIT_GAPS_FIX.md).

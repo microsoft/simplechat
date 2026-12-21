@@ -135,7 +135,6 @@ from functions_orchestration_context import (
     resolve_agent_catalog,
     resolve_conversation_source_messages,
     resolve_elicitation_references,
-    typed_by_person,
     validate_clarification_answers,
     validate_conversation_snapshot,
 )
@@ -175,9 +174,11 @@ from functions_orchestration_approval_items import approval_delivery, approval_f
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
-    FieldRequests, close_run_forms, run_person_words, scheduler_not_before, session_needed_after_forms,
+    FieldRequests, close_run_forms, scheduler_not_before, session_needed_after_forms,
 )
-from functions_orchestration_person_fields import left_out_note, not_made_note, not_made_text, states_person_fields
+from functions_orchestration_person_fields import (
+    left_out_note, not_made_note, not_made_text, states_person_fields, unchecked_note,
+)
 from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
@@ -1997,30 +1998,6 @@ class HarnessExecution:
             conversation_id=self.record["conversation_id"], run_id=self.record["id"], can_ask=can_ask,
             drafts=self._step_drafts, bridge=getattr(principal, "bridge", None),
         )
-        self.context.person_words = lambda: run_person_words(self.lease.read(), self._typed_messages)
-
-    def _typed_messages(self, message_ids):
-        """The text of these earlier messages that the person typed, as this run's history holds it.
-
-        The history was read and checked when the run began. Nothing is taken from a message whose
-        author cannot be read now (from 1.0.269).
-        """
-        shown = {
-            message.get("id"): message.get("content")
-            for message in (self.context.conversation_context or {}).get("messages") or ()
-        }
-        typed = []
-        for message_id in message_ids:
-            try:
-                message = self.lease.message_container.read_item(
-                    item=message_id, partition_key=self.record["conversation_id"],
-                )
-            except AzureError as exc:
-                _log_failure("An earlier message could not be read.", self.record, exc, stage="person_messages")
-                continue
-            if typed_by_person(message, self.record["user_id"]) and isinstance(shown.get(message_id), str):
-                typed.append(shown[message_id])
-        return typed
 
     def _step_drafts(self, step_ids):
         """The finished results a form concerns, as a reply with no answer would list them."""
@@ -2258,6 +2235,10 @@ class HarnessExecution:
             left_out = left_out_note(self.record["plan"], current.get("execution_steps"))
             if left_out:
                 content.append(left_out)
+            # And each remote agent step, whose effects nothing here could see (from 1.0.325).
+            unchecked = unchecked_note(current.get("execution_steps"))
+            if unchecked:
+                content.append(unchecked)
             # Deterministic, model-free: the selected sources no step of the plan read. Said
             # only with an answer, which is what did not use them.
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
@@ -2493,9 +2474,14 @@ class HarnessExecution:
             updates["continuation_requires_session"] = self._continuation_requires_session(
                 current, has_execution_state,
             ) or session_needed_after_forms(paused)
-            not_before = scheduler_not_before(paused, updates["continuation_requires_session"])
-            if not_before is not None:
-                # Nothing but the person, or the form's end, moves this run (from 1.0.268).
+            # When the scheduler can next do something for it: the form's end (from 1.0.268), or, for
+            # a run only the person or its session can move, its deadline (from 1.0.324). Written at
+            # every pause, so a moment from an earlier pause never outlives it.
+            not_before = scheduler_not_before(
+                {**paused, "credential_wait_started_at": updates.get("credential_wait_started_at")},
+                updates["continuation_requires_session"],
+            )
+            if not_before is not None or current.get("scheduler_not_before") is not None:
                 updates["scheduler_not_before"] = not_before
         if output_check.blocked:
             # The executor's provisional summary cannot retain text the checkpoint removed.

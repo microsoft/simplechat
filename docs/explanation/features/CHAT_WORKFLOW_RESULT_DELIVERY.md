@@ -303,7 +303,7 @@ Fixed note bodies from `delivery_note_text` are:
 | `analysis` | `` `{name}` finished with a saved analysis. Ask a follow-up question about it here. `` |
 | `skipped` | `` `{name}` didn't run: no new or changed files were detected. `` |
 
-From 1.0.409 a completed run whose tasks saved analyses, which most agent
+From 1.0.331 a completed run whose tasks saved analyses, which most agent
 and model tasks do, posts its final text as the workflow wrote it, with no model
 call. The post keeps kind `analysis`, its result context, the disclosure line and
 the content check, and ends "Ask a follow-up question about it here." A text

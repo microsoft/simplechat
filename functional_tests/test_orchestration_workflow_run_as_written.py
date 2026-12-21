@@ -2,8 +2,8 @@
 # test_orchestration_workflow_run_as_written.py
 """
 Functional test for a chat answer that is a waited workflow run's own text.
-Version: 1.0.409
-Implemented in: 1.0.409
+Version: 1.0.331
+Implemented in: 1.0.331
 
 This test ensures that a plan which waits for a saved workflow run and adds nothing of its own
 delivers the run's final text as the workflow wrote it, with no model call.

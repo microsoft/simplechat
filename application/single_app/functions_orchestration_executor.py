@@ -76,7 +76,7 @@ from functions_orchestration_output_wait import (
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
 from functions_orchestration_approval_items import approval_functions
-from functions_orchestration_person_fields import asked_points, execution_order, states_person_fields
+from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
 )
@@ -1010,9 +1010,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
         # states each. Server-only: public_step_record does not name it.
         record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
-    if result.get('person_fields_left_out'):
-        # Whom an agent's email or invite went without (from 1.0.269). Server-only, as above.
-        record['person_fields_left_out'] = deepcopy(result['person_fields_left_out'])
+    if result.get(REMOTE_UNCHECKED) is True:
+        # A remote agent's step: what it sent or changed was not checked (from 1.0.325). The reply
+        # says so. Server-only, as above.
+        record[REMOTE_UNCHECKED] = True
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
@@ -1021,7 +1022,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
     if result.get('delivered_as_written') is True:
-        # The answer is a waited run's own final text; the reply's note says so (from 1.0.409).
+        # The answer is a waited run's own final text; the reply's note says so (from 1.0.331).
         # Server-only: public_step_record does not name it.
         record['delivered_as_written'] = True
     observation = result.get('observation')

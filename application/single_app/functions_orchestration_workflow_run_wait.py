@@ -458,7 +458,7 @@ def run_only_answer_input(step, final_step_id):
     visual, saved workflow, calculation or annotation. An earlier turn's result is not the plan's
     work and may be bound too: each run-now turn of run 26 also bound the message that proposed the
     workflow. Whether such an answer shows the result or works on it can't be
-    told from its shape, so the planner states it (``saved_run_result``; from 1.0.409). Only typed
+    told from its shape, so the planner states it (``saved_run_result``; from 1.0.331). Only typed
     plan facts are read, never the step's instruction. The caller checks that the input is a
     waited run.
     """
@@ -484,7 +484,7 @@ def as_written_run_input(step, final_step_id):
 
     Such an answer is the run's own final text, delivered as the workflow wrote it: written again
     by a model, it lost details the workflow had stated (run 26, WF-04). A step that states
-    nothing, as every plan saved before 1.0.409, is written by the answer step.
+    nothing, as every plan saved before 1.0.331, is written by the answer step.
     """
     name = run_only_answer_input(step, final_step_id)
     arguments = step.get('arguments') if name is not None else None

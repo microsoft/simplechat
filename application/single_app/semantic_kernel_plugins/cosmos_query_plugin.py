@@ -15,6 +15,7 @@ from azure.identity import DefaultAzureCredential
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_azure_endpoint_validation import validate_azure_cosmos_endpoint
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
@@ -174,13 +175,13 @@ class CosmosQueryPlugin(BasePlugin):
         validation_result = self._validate_query(query)
         if not validation_result["is_valid"]:
             return ResultWithMetadata(
-                {
+                failed_result({
                     "error": "Invalid Cosmos DB query.",
                     "error_type": "query_invalid",
                     "issues": validation_result["issues"],
                     "recommendations": validation_result["recommendations"],
                     "query": query,
-                },
+                }),
                 self.metadata,
             )
 
@@ -256,14 +257,14 @@ class CosmosQueryPlugin(BasePlugin):
                 exceptionTraceback=True,
             )
             return ResultWithMetadata(
-                {
+                failed_result({
                     "error": str(exc),
                     "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],
                     "item_count": 0,
-                },
+                }),
                 self.metadata,
             )
         except Exception as exc:
@@ -277,14 +278,14 @@ class CosmosQueryPlugin(BasePlugin):
                 exceptionTraceback=True,
             )
             return ResultWithMetadata(
-                {
+                failed_result({
                     "error": str(exc),
                     "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],
                     "item_count": 0,
-                },
+                }),
                 self.metadata,
             )
 

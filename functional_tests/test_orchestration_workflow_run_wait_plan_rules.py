@@ -9,7 +9,7 @@ This test ensures that ``compute_workflow_run_waits`` marks a plan's one workflo
 waiting only when the server-side planning context says the wait is configured, the workflow's
 catalog entry was found quick, every enabled capability is still available without the user's
 sign-in, nothing in the plan needs the user's session, the plan starts exactly one workflow, only
-compose steps read the run (and, from 1.0.409, only a file of the answer reads them), and the final response reaches the run's result through required
+compose steps read the run (and, from 1.0.331, only a file of the answer reads them), and the final response reaches the run's result through required
 compose inputs only. It also ensures a stored marker is kept
 only while it still fits the plan exactly, that model-written fields are never read, and that the
 headless check uses the caller's own request context with roles, email and the native bridge
@@ -191,7 +191,7 @@ def test_consumer_rules():
     _require(compute_workflow_run_waits(extra_reader, final, _planning()) == MARKER,
              'A second reader is harmless while the answer itself needs the result.')
     _require(stored_workflow_run_waits(MARKER, extra_reader, final) == MARKER, 'The stored marker should fit too.')
-    # From 1.0.409 a file of the answer may be made; it is held to the result's access on every read.
+    # From 1.0.331 a file of the answer may be made; it is held to the result's access on every read.
     filed = [_run(), _compose(), {
         **_search(step_id='file', capability_id='render_file'),
         'inputs': {'source': {'binding': {'step_id': 'answer', 'output_name': 'answer'}}},

@@ -2,7 +2,7 @@
 # test_orchestration_step_field_form.py
 """
 Functional test for the form a run raises before a step that needs what only the person can give.
-Version: 1.0.269
+Version: 1.0.325
 Implemented in: 1.0.268
 
 This test ensures, through the production executor, leases, checkpoints, question store and
@@ -637,7 +637,7 @@ def at_call(world, monkeypatch):
             # The step's kernel puts the answer into the paused call (test_orchestration_field_request_at_call).
             parameters.update({field: outcome["value"]} if "value" in outcome else {})
         calls._facts[None] = {"label": "Update"}
-        parameters, refusal, _left_out = calls.check_person_fields(None, "send_mail", parameters)
+        parameters, refusal = calls.check_person_fields(None, "send_mail", parameters)
         if refusal is None:
             world.made.append(("send_mail", parameters))
             calls.gate.made("send_mail", parameters)
@@ -716,26 +716,6 @@ def test_a_form_at_a_call_leaves_the_plans_own_form_to_be_raised(world):
     plan = {"steps": [operate("meeting", ask("create_calendar_invite", "start_datetime", "end_datetime"))]}
     findings = world.person_fields.person_field_findings(plan, world.catalog, asked=told["answers"])
     assert not any(finding["rule"] == world.person_fields.RULE_ALREADY_ASKED for finding in findings)
-
-
-def test_the_words_an_agents_addresses_are_held_to_leave_out_what_others_wrote(world, monkeypatch):
-    """The run's own history, for the messages this person typed."""
-    one_email(world)
-    execution = world.harness.prepare(execution_identity=world.identity())
-    monkeypatch.setattr(execution.context, "conversation_context", {"messages": [
-        {"id": "typed", "role": "user", "content": "Write to ada@example.test."},
-        {"id": "workflow", "role": "user", "content": "Write to bob@example.test."},
-        {"id": "other", "role": "user", "content": "Write to cy@example.test."},
-        {"id": "gone", "role": "user", "content": "Write to dee@example.test."},
-    ]})
-    for message_id, metadata in (
-        ("typed", {}), ("workflow", {"workflow_id": "workflow-1"}), ("other", {"user_info": {"user_id": "another"}}),
-    ):
-        world.harness.messages.create_item({
-            "id": message_id, "conversation_id": "conversation-1", "role": "user", "content": "x", "metadata": metadata,
-        })
-    read = execution._typed_messages(["typed", "workflow", "other", "gone"])
-    assert read == ["Write to ada@example.test."]
 
 
 if __name__ == "__main__":

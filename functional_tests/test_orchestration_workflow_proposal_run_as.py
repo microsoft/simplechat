@@ -2,8 +2,8 @@
 # test_orchestration_workflow_proposal_run_as.py
 """
 Functional test for the Run as user a proposed workflow is saved with.
-Version: 1.0.409
-Implemented in: 1.0.409
+Version: 1.0.331
+Implemented in: 1.0.331
 
 This test ensures that a workflow proposed in chat runs as the user only when one of its tasks
 uses a Microsoft 365 action.

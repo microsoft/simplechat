@@ -1,8 +1,8 @@
 # "Run It Now" Wait Gaps Fix
 
-**Version: 1.0.409**
+**Version: 1.0.331**
 
-Fixed in version: **1.0.409**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.331**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -76,7 +76,7 @@ where it is validated, and a refusal goes back to the planner through the usual 
 | `argument_schema_invalid` | The value is not one of the two. |
 | `run_result_as_is_not_applicable` | `as_is` on any other compose step. `work_on` there says what the step does anyway and is accepted. |
 
-A plan saved before 1.0.409 has no choice and is written by its answer step, also when it is checked again for a
+A plan saved before 1.0.331 has no choice and is written by its answer step, also when it is checked again for a
 revision, where there is no planner to ask.
 
 `as_is` also needs the wait to have ended with the result used, a run that completed in full, and a final text

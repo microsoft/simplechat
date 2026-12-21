@@ -385,7 +385,7 @@ def _legacy_compose_capability_inputs(schema):
 def _compose_inputs_without(schema, argument):
     """Compose's argument contract without ``argument``, for a step that does not use it.
 
-    "workflows" is from 1.0.97 and "saved_run_result" from 1.0.409. Leaving one out keeps the fingerprint of a compose step saved by
+    "workflows" is from 1.0.97 and "saved_run_result" from 1.0.331. Leaving one out keeps the fingerprint of a compose step saved by
     an earlier version, so a run that waits across the upgrade still resumes.
     """
     projected = deepcopy(schema)

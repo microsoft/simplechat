@@ -204,7 +204,7 @@ def test_plan_read_excerpts_every_saved_analysis(case):
 
 @pytest.mark.parametrize("case", sorted(SAVED_RUNS))
 def test_the_final_text_is_the_last_tasks_whole_text(case):
-    """What the chat post-back and an as-written answer deliver (from 1.0.409)."""
+    """What the chat post-back and an as-written answer deliver (from 1.0.331)."""
     workflow, run, _rows, options = _reader_args(case)
     result = reader.read_workflow_result(
         USER, workflow["id"], run["id"], include_excerpts=True, analysis_as_excerpts=True, **options,

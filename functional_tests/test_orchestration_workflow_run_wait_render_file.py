@@ -2,8 +2,8 @@
 # test_orchestration_workflow_run_wait_render_file.py
 """
 Functional test for a file written from a waited workflow run's result.
-Version: 1.0.409
-Implemented in: 1.0.409
+Version: 1.0.331
+Implemented in: 1.0.331
 
 This test ensures that a plan which waits for a saved workflow run may also make a file of its
 answer, and that the file is held to the same access as the answer.
