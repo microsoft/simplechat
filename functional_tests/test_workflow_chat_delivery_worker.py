@@ -29,6 +29,8 @@ import pytest  # noqa: E402
 import functions_workflow_chat_delivery_worker as worker  # noqa: E402
 from functions_conversation_unread import clear_conversation_unread  # noqa: E402
 from functions_workflow_chat_delivery import (  # noqa: E402
+    AS_WRITTEN_CUT_FOLLOW_UP,
+    AS_WRITTEN_FOLLOW_UP,
     COMPOSE_MAX_TOKENS,
     COMPOSE_TEMPERATURE,
     EXPIRED_NOTICE_MESSAGE,
@@ -43,6 +45,7 @@ from functions_workflow_chat_delivery import (  # noqa: E402
     REASON_CONTENT_BLOCKED,
     REASON_RESULT_UNAVAILABLE,
     REASON_RESULTS_OFF,
+    REPLY_MAX_CHARS,
     SWEEP_LOCK_NAME,
     SWEEP_LOCK_SECONDS,
     SWEEP_MAX_RUNS,
@@ -464,7 +467,7 @@ def test_without_use_workflow_results_in_chat_nothing_of_the_result_is_read():
     assert ("results", ["User"]) in world.gates.calls
 
 
-def test_a_saved_analysis_posts_the_analysis_note_with_its_result_context():
+def test_a_saved_analysis_without_a_text_output_posts_the_analysis_note():
     world = make_world()
     world.reader.saved_inputs = [{"name": "report.csv"}]
 
@@ -476,6 +479,63 @@ def test_a_saved_analysis_posts_the_analysis_note_with_its_result_context():
     assert message["metadata"]["workflow_delivery"]["kind"] == KIND_ANALYSIS
     assert message["metadata"]["workflow_result_contexts"] == result_contexts()
     assert world.models.calls == []
+
+
+def analysis_excerpt(text, **changes):
+    return {"label": "Report", "kind": "text", "final": True, "text": text, "truncated": False, "note": None, **changes}
+
+
+def test_a_saved_analysis_posts_the_final_text_as_the_workflow_wrote_it():
+    """Every agent and model task saves an analysis; the post said only "finished with a saved analysis"."""
+    world = make_world()
+    world.reader.saved_inputs = [{"name": "report.csv"}]
+    text = "## Morning note\n\nObserved 18:53 UTC, issued 17:20 UTC.\n\n| Site | Wind |\n| --- | --- |\n| A | 12 kt |"
+    world.reader.analysis_excerpts = [
+        analysis_excerpt(text), analysis_excerpt("An earlier task's text.", final=False, truncated=True),
+    ]
+
+    outcome = deliver(world)
+    assert outcome == worker.OUTCOME_DELIVERED
+
+    message = world.delivery_messages()[0]
+    assert message["content"].startswith(f"{LABEL}\n\n{text}\n\n{AS_WRITTEN_FOLLOW_UP}\n\n")
+    assert "An earlier task's text." not in message["content"]
+    assert "Only part of the result" not in message["content"]
+    assert message["metadata"]["workflow_delivery"]["kind"] == KIND_ANALYSIS
+    assert message["metadata"]["workflow_result_contexts"] == result_contexts()
+    assert world.models.calls == [], "the workflow's own text is not rewritten"
+    assert [call["expected_sha256"] for call in world.reader.calls] == [None, RESULT_SHA]
+
+
+@pytest.mark.parametrize("excerpt", [
+    analysis_excerpt("Paragraph one.\n" + "```\n" + "x\n" * REPLY_MAX_CHARS + "```\n"),
+    analysis_excerpt("Paragraph one.\n```\ncut here", truncated=True),
+])
+def test_a_long_saved_analysis_posts_its_start_and_never_leaves_a_code_block_open(excerpt):
+    world = make_world()
+    world.reader.saved_inputs = [{"name": "report.csv"}]
+    world.reader.analysis_excerpts = [excerpt]
+
+    outcome = deliver(world)
+    assert outcome == worker.OUTCOME_DELIVERED
+
+    content = world.delivery_messages()[0]["content"]
+    assert content.startswith(f"{LABEL}\n\nParagraph one.\n\n{AS_WRITTEN_CUT_FOLLOW_UP}\n\n")
+    assert "```" not in content
+
+
+def test_a_blocked_saved_analysis_posts_the_blocked_note():
+    world = make_world()
+    world.reader.saved_inputs = [{"name": "report.csv"}]
+    world.reader.analysis_excerpts = [analysis_excerpt("Blocked text.")]
+    world.checker.block = True
+
+    outcome = deliver(world)
+    assert outcome == worker.OUTCOME_DELIVERED
+
+    message = world.delivery_messages()[0]
+    assert "Blocked text." not in message["content"]
+    assert "workflow_result" not in message["metadata"]
 
 
 def test_a_closed_result_posts_the_status_note():

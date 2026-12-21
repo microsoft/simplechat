@@ -202,6 +202,22 @@ def test_plan_read_excerpts_every_saved_analysis(case):
     assert "[No output text could be included.]" not in fenced
 
 
+@pytest.mark.parametrize("case", sorted(SAVED_RUNS))
+def test_the_final_text_is_the_last_tasks_whole_text(case):
+    """What the chat post-back and an as-written answer deliver (from 1.0.409)."""
+    workflow, run, _rows, options = _reader_args(case)
+    result = reader.read_workflow_result(
+        USER, workflow["id"], run["id"], include_excerpts=True, analysis_as_excerpts=True, **options,
+    )
+    count = len(SAVED_RUNS[case])
+    text, cut = reader.final_output_text(result)
+    assert text.startswith(f"Synthetic finding text of task {count}. ")
+    assert len(text) >= SAVED_RUNS[case][-1][0] - 5 and cut is False
+    # Without the plan's mode there are only saved analyses, so there is no text to deliver.
+    default = reader.read_workflow_result(USER, workflow["id"], run["id"], include_excerpts=True, **options)
+    assert reader.final_output_text(default) is None
+
+
 def test_follow_up_fence_is_unchanged_without_plan_mode():
     workflow, run, _rows, options = _reader_args("wf10")
     result = reader.read_workflow_result(USER, workflow["id"], run["id"], include_excerpts=True, **options)

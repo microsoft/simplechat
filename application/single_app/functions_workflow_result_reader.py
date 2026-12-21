@@ -984,6 +984,22 @@ def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_
         result["truncated"] = result["truncated"] or cut
 
 
+def final_output_text(result):
+    """The run's final output as the workflow wrote it: ``(text, cut)``, or None when it isn't text.
+
+    ``result`` is a ``read_workflow_result`` answer with excerpts. ``cut`` says the reader returned
+    only the start of the text. Records, JSON and document results have no text to deliver as is.
+    """
+    for excerpt in (result.get("excerpts") if isinstance(result, Mapping) else None) or ():
+        if not isinstance(excerpt, Mapping) or excerpt.get("final") is not True:
+            continue
+        text = excerpt.get("text")
+        if excerpt.get("kind") != "text" or not isinstance(text, str) or not text.strip():
+            return None
+        return text, excerpt.get("truncated") is not False
+    return None
+
+
 def authorize_workflow_result_context(user_id, context, **options):
     """Authorization only: re-check a stored context against its digest, reading no excerpts."""
     context = workflow_result_context(context)
