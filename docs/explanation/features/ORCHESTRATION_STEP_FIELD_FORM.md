@@ -278,7 +278,7 @@ answer is not part of the step's plan or its fingerprint.
 | After a change | The step had made a call that can write, or one that does not say (from 1.0.269) | The same, at once. What was already made stays made |
 
 Once the form is answered or continued without, and its run is being worked on again, the form's
-card leaves the screen and the run's card shows the step running (from 1.0.306,
+card leaves the screen and the run's card shows the step running (from 1.0.314,
 [fix](../fixes/ANSWERED_FORM_RUN_STATE_FIX.md)).
 
 Approval is unchanged. In `draft_manual` the prepared item waits on its card, and answering the form
@@ -385,8 +385,8 @@ question has none of them and behaves as before. The routes are the existing one
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |
 | `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, two emails, invites or tickets in one step, planned emails given each other's addresses, an extra email, a step that starts again, and the order of the filters (1.0.269) |
 | `functional_tests/test_guided_user_input_routes.py` | A refused value explained in the server's words |
-| `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent. From 1.0.306, the answered form's card is not shown while its run is worked on |
-| `functional_tests/test_v2_user_input_card_run_state.mjs` | What an answered form's card shows, from its run's state (1.0.306) |
+| `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent. From 1.0.314, the answered form's card is not shown while its run is worked on |
+| `functional_tests/test_v2_user_input_card_run_state.mjs` | What an answered form's card shows, from its run's state (1.0.314) |
 
 The two saved turns ended as one writing step, with no email or invite planned. They show that a
 plan naming an item without its fields is told of all of them, and that a plan stating `ask`

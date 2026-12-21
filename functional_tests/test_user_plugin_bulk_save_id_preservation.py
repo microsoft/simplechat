@@ -30,6 +30,7 @@ import functions_action_manifest as manifests
 import functions_legacy_action_management as legacy
 import functions_mcp_operations as operations
 import json_schema_validation as schema_validation
+import legacy_action_validation
 from test_mcp_action_route_security import load_route_functions
 
 
@@ -75,6 +76,7 @@ class UserPluginBulkSaveTests(unittest.TestCase):
 
         self.namespace = {
             **vars(schema_validation),
+            **vars(legacy_action_validation),
             **vars(manifests),
             **vars(operations),
             **vars(legacy),
@@ -163,7 +165,7 @@ class UserPluginBulkSaveTests(unittest.TestCase):
         response = self.post([submitted])
         payload = response.get_json()
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(payload["error"], schema_validation.LEGACY_ACTION_CREATION_MESSAGE)
+        self.assertEqual(payload["error"], legacy_action_validation.LEGACY_ACTION_CREATION_MESSAGE)
         point_read.assert_called_once_with(item="missing-legacy-id", partition_key="current-user")
         self.assertEqual(self.saved, [])
         self.assertEqual(self.deleted, [])

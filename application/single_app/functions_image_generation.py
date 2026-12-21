@@ -452,7 +452,7 @@ def _request_image_source(
         capability = resolve_selected_image_capability(settings)
         if operation == 'edit':
             # Editing imports generation helpers lazily; keep the shared projection cycle-free.
-            from functions_image_edit import resolve_image_edit_capability
+            from functions_image_edit_capability import resolve_image_edit_capability
 
             capability = resolve_image_edit_capability(settings)
             if not capability.get('enabled') or not capability.get('editing'):
@@ -559,7 +559,7 @@ def _validated_image_bytes(image_bytes):
     """Validate actual output pixels instead of trusting a provider's MIME label or base64."""
     # The editor's bounded decoder is shared with generation without importing app configuration.
     from PIL import Image
-    from functions_image_edit import MAX_SOURCE_IMAGE_BYTES, ImageEditError, _open_image
+    from functions_image_edit_capability import MAX_SOURCE_IMAGE_BYTES, ImageEditError, _open_image
 
     if not image_bytes or len(image_bytes) > MAX_SOURCE_IMAGE_BYTES:
         raise ImageGenerationError('The image output is empty or exceeds the application size limit.', 'image_output_invalid')
@@ -576,7 +576,7 @@ def _validated_image_bytes(image_bytes):
 def _download_custom_image_bytes(image_url, settings):
     """Fetch provider output without forwarding inference credentials or client certificates."""
     # Reuse the Custom egress boundary for derived URLs as well as model requests.
-    from functions_image_edit import MAX_SOURCE_IMAGE_BYTES
+    from functions_image_edit_capability import MAX_SOURCE_IMAGE_BYTES
     from functions_model_endpoint_validation import ModelEndpointValidationError, custom_endpoint_setting_enabled
     from model_endpoint_clients import build_custom_openai_sync_http_client
 
@@ -611,7 +611,7 @@ def resolve_generated_image_bytes(generated_image_url, settings=None):
         raise ImageGenerationError('The image service returned no usable image.', 'image_output_missing')
 
     if normalized_image_url.startswith('data:image/'):
-        from functions_image_edit import MAX_SOURCE_IMAGE_BYTES
+        from functions_image_edit_capability import MAX_SOURCE_IMAGE_BYTES
 
         if len(normalized_image_url) > ((MAX_SOURCE_IMAGE_BYTES + 2) // 3) * 4 + 128:
             raise ImageGenerationError('The image output exceeds the application size limit.', 'image_output_invalid')
@@ -806,7 +806,7 @@ def generate_chat_image_message(
     stored_image = {}
     if store_in_blob:
         # Lazy import keeps proposal-only helpers free of optional document processing dependencies.
-        from functions_simplechat_operations import upload_chat_image_bytes_for_user
+        from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 
         image_mime_type, image_bytes = resolve_generated_image_bytes(generated_image_url)
         stored_image = {

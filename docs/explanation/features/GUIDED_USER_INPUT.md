@@ -126,7 +126,7 @@ reads its saved record ([fix](../fixes/POLLED_RUN_PERSON_WAIT_FORM_FIX.md)).
 
 Once an answered form's run is being worked on again, the form's card is not shown: the
 run's own card shows the work, with Stop. The card stays, with **Refresh saved status**,
-only when the page cannot tell from the run that the work goes on. From 1.0.306
+only when the page cannot tell from the run that the work goes on. From 1.0.314
 ([fix](../fixes/ANSWERED_FORM_RUN_STATE_FIX.md)).
 
 The composer's Stop action targets the saved standalone input request during

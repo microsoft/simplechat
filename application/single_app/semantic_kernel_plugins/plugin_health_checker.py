@@ -101,7 +101,7 @@ from functions_mcp_operations import (
     normalize_mcp_auth_method,
     validate_mcp_endpoint_for_transport,
 )
-from functions_simplechat_operations import SIMPLECHAT_DEFAULT_ENDPOINT
+from functions_simplechat_endpoint import SIMPLECHAT_DEFAULT_ENDPOINT
 from functions_bitbucket_operations import BitbucketError, normalize_bitbucket_manifest
 from functions_agent_delegation import AGENT_ACTION_VALIDATION_ERROR, AGENT_PLUGIN_TYPE, validate_agent_action_manifest
 from json_schema_validation import validate_plugin_auth_type_allowed

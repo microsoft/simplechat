@@ -63,8 +63,8 @@ from functions_orchestration_artifacts import (
     output_storage_failure,
     render_attempt_scope,
     signed_in_session_required,
-    validate_orchestration_artifact_binding,
 )
+from functions_orchestration_artifact_binding import validate_orchestration_artifact_binding
 from functions_orchestration_export_sources import open_orchestration_export_source
 from functions_orchestration_output_store import (
     OUTPUT_FAILURE_MESSAGES,

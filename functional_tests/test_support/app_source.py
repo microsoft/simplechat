@@ -19,6 +19,7 @@ that later imports another name from the stub still loads.
 import ast
 
 from test_support.agent_delegation import APP_ROOT, module_stub
+from test_support.public_error_names import add_public_error_names
 
 
 def definitions(file_name, names, register=None, nested=()):
@@ -47,6 +48,7 @@ def definitions(file_name, names, register=None, nested=()):
 def run_definitions(file_name, names, namespace, register=None, nested=()):
     """Execute the selected definitions of ``file_name`` in ``namespace`` and return it."""
     module = definitions(file_name, names, register=register, nested=nested)
+    add_public_error_names(namespace)
     exec(compile(module, file_name, "exec"), namespace)
     return namespace
 

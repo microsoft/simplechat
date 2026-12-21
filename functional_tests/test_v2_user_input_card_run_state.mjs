@@ -1,6 +1,6 @@
 // test_v2_user_input_card_run_state.mjs
-// Version: 1.0.306
-// Implemented in: 1.0.306
+// Version: 1.0.314
+// Implemented in: 1.0.314
 // Executes the real chat store, orchestration store, question store and orchestration controller
 // for test run 26's TRE-15. The form before an email step was answered "Continue without" and
 // the run went back to work. The server keeps that form as "continuing" until the run it resumed

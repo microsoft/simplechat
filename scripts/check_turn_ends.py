@@ -249,7 +249,6 @@ def scan(app_dir=APP_DIR):
     terminal_builders = {
         name: nodes for name, nodes in terminal_builders.items() if len(nodes) == names[name]
     }
-    builder_nodes = {id(node) for nodes in terminal_builders.values() for node in nodes}
     builder_returns = {id(function): parts for function, parts in returned}
 
     found, seen = Counter(), set()

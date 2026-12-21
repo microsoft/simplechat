@@ -33,8 +33,6 @@ from functions_generated_export_contracts import (
 )
 from functions_generated_export_registry import (
     PREPARED_SLIDE_DECK_VERSION,
-    get_generated_file_export_catalog,
-    get_prepared_slide_deck_schema,
     prepared_content_schema,
     resolve_generated_file_export_format,
 )

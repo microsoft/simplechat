@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.306)**
+### **(v1.0.314)**
 
 #### Bug Fixes
 
@@ -11,6 +11,86 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The card now takes whether the work goes on from the run. Once the run is being worked on again, the form's card is not shown and the run's plan card shows the progress, with Stop.
     *   The status text and Refresh stay for the case they were written for: the page cannot tell from the run that the work goes on. An agent's own question in chat says "The work is continuing." in the tab that continues it.
     *   (Ref: `UserInputCards.tsx`, `userInput.ts`, `orchestration.ts`, `test_v2_user_input_card_run_state.mjs`, `test_v2_orchestration_step_field_form.py`, `ANSWERED_FORM_RUN_STATE_FIX.md`)
+
+### **(v1.0.313)**
+
+#### Bug Fixes
+
+*   **"Run It Now" Answers Reflect What the Saved Workflow Did**
+    *   A chat plan that waits for a saved workflow now reads runs whose tasks saved analyses, which agent and model tasks always do. Each task's saved text reaches the answer, so the answer is written from the run's result instead of saying the findings are missing while the result arrives as a separate post. Follow up and the chat post-back read results as before.
+    *   Every answer of a plan that starts a saved workflow is given typed facts about it: saved, on or off, its schedule, whether it started, and where its result is (in this answer, posted to this chat, posted when it finishes, or its run page). The answer no longer says a saved workflow is only proposed or not yet created, and the plan runs its workflow starts before writing.
+    *   When a run the plan waited for fails, is cancelled or is left running because you stopped the plan, the answer and the reply's note say so instead of saying nothing or that the workflow was not started. When a start can't be confirmed, the answer says that.
+    *   The planner is told that a plan starting a saved workflow never also does that workflow's work, and its catalog flags a workflow saved earlier in the same conversation, so "run it now" right after saving starts that workflow instead of a one-off agent call.
+    *   (Ref: `functions_workflow_result_reader.py`, `functions_orchestration_workflow_results.py`, `functions_orchestration_workflow_runs.py`, `functions_orchestration_workflow_run_wait.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `test_orchestration_workflow_run_reads_saved_analysis.py`, `test_orchestration_workflow_run_answer_facts.py`, `RUN_NOW_ANSWER_REFLECTS_RUN_FIX.md`)
+
+### **(v1.0.312)**
+
+#### Bug Fixes
+
+*   **Error Messages No Longer Pass Internal Detail to the Browser**
+    *   Errors written for the person are now raised as public errors: shared conversations and their participants, group membership, the SimpleChat actions, generated file publishing, the Review center, chat uploads, feedback review and workflows. A route returns their message as before.
+    *   Any other error that reaches those routes, such as one from a library or a deeper module, now shows a fixed sentence for the action, and its detail goes to the application log.
+    *   The check before extracting a document again no longer shows the storage service's error text.
+    *   (Ref: `public_errors.py`, `route_backend_collaboration.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_workflows.py`, `route_backend_feedback.py`, `route_backend_groups.py`, `route_frontend_chats.py`, `functions_documents.py`, `test_stack_trace_public_errors.py`, `STACK_TRACE_EXPOSURE_PUBLIC_ERRORS_FIX.md`)
+
+### **(v1.0.311)**
+
+#### Bug Fixes
+
+*   **Code Scanning Alerts and a Slow Import Test Fixed Before the Staging Release**
+    *   The agent plugin loader no longer writes plugin details or plugin errors to standard output; its application log records already carry them.
+    *   The GPT and Content Safety connection tests on the admin settings page now show a fixed message when the service call fails, and the service's error goes to the application log instead of the browser.
+    *   The workflow runs module no longer exports a name it does not define, and the conversation memory module reads its Cosmos DB containers when it uses them.
+    *   Unused imports and variables were removed across the application and the tests. Modules that used re-exported names (the legacy action validators, the admin secret placeholder and the generated export catalog) now import them from the modules that define them.
+    *   The hand-off import test, which starts 30 fresh interpreters, is split into a normal-interpreter file and an optimized-interpreter file so each finishes well within the test runner's per-file limit. It keeps all 31 tests.
+    *   (Ref: `semantic_kernel_loader.py`, `route_backend_settings.py`, `functions_orchestration_workflow_runs.py`, `conversation_memory_runtime.py`, `legacy_action_validation.py`, `test_orchestration_workflow_handoff_imports.py`, `test_orchestration_workflow_handoff_imports_optimized.py`, `test_support/handoff_import_probe.py`, `test_development_to_staging_1_0_310_codeql_fixes.py`, `DEVELOPMENT_TO_STAGING_1_0_310_CI_AND_CODEQL_FIX.md`)
+
+### **(v1.0.310)**
+
+#### Bug Fixes
+
+*   **Eight Small Import Cycles Removed**
+    *   Nine small pieces moved to new modules: the native compute callback, the group and public document publication views, the runtime usage recorder, the SimpleChat action endpoint, the chat memory blob client, the Microsoft 365 workflow access checks, the generated chat artifact address and the orchestration output's source binding. Each closed a cycle between two modules that import each other.
+    *   The generated file source dispatch reaches the orchestration, workflow and saved analysis owners through six hooks registered at startup, so it is in no import cycle. A hook that was never registered stops the call with an error instead of being skipped.
+    *   Tabular analysis, document publication, generated file downloads, action usage, plugin checks and Microsoft 365 workflows work as before. The import layering guard's allow-list goes from 8 to 0 links.
+    *   (Ref: `functions_native_tabular_compute_callback.py`, `functions_group_document_publication_view.py`, `functions_public_document_publication_view.py`, `runtime_usage_recording.py`, `functions_m365_workflow_access.py`, `functions_orchestration_artifact_binding.py`, `functions_generated_artifact_sources.py`, `platform_hooks.py`, `import_layers.json`, `test_import_layering_small_links.py`, `IMPORT_LAYERING_SMALL_LINKS_FIX.md`)
+
+### **(v1.0.309)**
+
+#### Bug Fixes
+
+*   **Content Screening Modules No Longer Import the Modules Above Them**
+    *   The scan job runner, the screening service, the review decisions and the screening repository imported each other, and the service imported the document module.
+    *   The job lease fence moved below the screening repository and now takes the repository from its caller. The scan pipeline, the job runner and the review decisions moved above the service into one module. The upload and extraction change entry points moved above the document module, and the approval review check moved above the repository.
+    *   Documents are uploaded, screened, reviewed and released as before. The import layering guard's allow-list goes from 12 to 8 links.
+    *   (Ref: `content_screening/job_fence.py`, `content_screening/document_scans.py`, `content_screening/approval_review.py`, `functions_document_intake.py`, `content_screening/service.py`, `content_screening/jobs.py`, `content_screening/reviews.py`, `import_layers.json`, `test_screening_scan_layering.py`, `IMPORT_LAYERING_C_SCREENING_FIX.md`)
+
+### **(v1.0.308)**
+
+#### Bug Fixes
+
+*   **Saved Analyze and Image Editing No Longer Import the Modules Above Them**
+    *   Saved Analyze imported the workflow runner, workflow reporting and the chat operations. The chat operations imported the workflow runner. Image generation and image editing imported the chat operations, and image editing imported image generation and image instruction options.
+    *   The workflow run item ids, the saved report checks, the alert signals, and the chat image upload moved to four small modules below their users. Saved Analyze export now takes its uploader and its cleanup as required arguments, and the workflow file exports take their uploader. Every caller passes the functions the modules used to import.
+    *   Saved Analyze exports, workflow reports and files, alert signals, chat images and image edits work as before. The import layering guard's allow-list goes from 18 to 12 links.
+    *   (Ref: `functions_workflow_task_run_items.py`, `functions_saved_report_checks.py`, `functions_workflow_alert_signals.py`, `functions_chat_image_uploads.py`, `functions_saved_analysis.py`, `functions_workflow_artifacts.py`, `import_layers.json`, `test_saved_analysis_image_layering.py`, `IMPORT_LAYERING_SAVED_ANALYSIS_IMAGES_FIX.md`)
+### **(v1.0.307)**
+
+#### Bug Fixes
+
+*   **Orchestration Error Contracts Moved Below the Modules That Use Them**
+    *   The planner client and its base error, the checkpoint error, and the external directory and configuration errors now live in their own modules, below the model resolver, the output checks and the source review that use them.
+    *   Plans are made, checked and run as before. The import layering guard's allow-list goes from 23 to 18 links.
+    *   (Ref: `functions_orchestration_planner_client.py`, `functions_orchestration_checkpoint_errors.py`, `functions_orchestration_external_identity_errors.py`, `functions_orchestration_external_configuration_contracts.py`, `import_layers.json`, `test_orchestration_error_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_ERRORS_FIX.md`)
+
+### **(v1.0.306)**
+
+#### Bug Fixes
+
+*   **Orchestration Step Contracts Moved Below the Modules That Use Them**
+    *   Six pieces that orchestration modules took from a module that imports them back now live in their own modules: the source manifest resolver, the document transformation preparation, the native computation contract, the image readiness check, the saved workflow catalog lookup and the workflow run outcomes.
+    *   Plans are described, checked and run as before. The image edit capability and the shared image size limits also have their own module, so the readiness check no longer imports the image editor. The import layering guard's allow-list goes from 33 to 23 links.
+    *   (Ref: `functions_orchestration_source_manifest.py`, `functions_orchestration_native_results_contracts.py`, `functions_orchestration_image_readiness.py`, `functions_orchestration_workflow_run_outcomes.py`, `functions_image_edit_capability.py`, `import_layers.json`, `test_orchestration_contracts_layering.py`, `IMPORT_LAYERING_ORCHESTRATION_CONTRACTS_FIX.md`)
 
 ### **(v1.0.305)**
 

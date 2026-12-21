@@ -73,14 +73,15 @@ from functions_orchestration_schema import (
     STEP_STATUS_CANCELLED,
     STEP_STATUS_COMPLETED,
     STEP_STATUS_FAILED,
+    STEP_STATUS_SKIPPED,
     STEP_STATUS_WAITING,
     WORKFLOW_RUN_INVALID_CODE,
     PlanValidationError,
     build_failure,
     build_step_result,
     failure_from_exception,
-    workflow_run_catalog_entry,
 )
+from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     clean_catalog_text,
@@ -95,6 +96,28 @@ from functions_orchestration_workflow_availability import (
     workflow_run_ready,
     workflow_run_settings_gate,
     workflow_results_gate,
+)
+from functions_orchestration_workflow_run_outcomes import (
+    _STEP_SUMMARIES,
+    WAIT_OUTCOME_CONSUMED,
+    WAIT_OUTCOME_ENDED,
+    WAIT_OUTCOME_POSTED,
+    WAIT_OUTCOME_TIMEOUT,
+    WAIT_OUTCOMES,
+    WORKFLOW_RUN_RESULT_IN_THIS_ANSWER,
+    WORKFLOW_RUN_RESULT_NONE,
+    WORKFLOW_RUN_RESULT_NOT_GIVEN,
+    WORKFLOW_RUN_RESULT_POSTED,
+    WORKFLOW_RUN_RESULT_POSTED_LATER,
+    WORKFLOW_RUN_RESULT_RUN_CANCELLED,
+    WORKFLOW_RUN_RESULT_RUN_FAILED,
+    WORKFLOW_RUN_RESULT_RUN_PAGE,
+    WORKFLOW_RUN_RESULT_UNKNOWN,
+    WORKFLOW_RUN_STATUS_ALREADY_STARTED,
+    WORKFLOW_RUN_STATUS_QUEUED,
+    WORKFLOW_RUN_STATUS_RUNNING,
+    WORKFLOW_RUN_STATUS_UNAVAILABLE,
+    _wait_summary,
 )
 from functions_orchestration_workflow_run_wait import (
     SAVED_WORKFLOW_RUN_WAIT_KIND,
@@ -190,11 +213,6 @@ WORKFLOW_RUN_TRIGGER_SOURCE = 'chat_orchestration'
 # finds the run its first attempt started.
 WORKFLOW_RUN_REQUEST_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, 'urn:simplechat:orchestration-workflow-runs')
 
-# How a workflow_run step ended. The first three mean a run exists and the step links to it.
-WORKFLOW_RUN_STATUS_QUEUED = 'queued'
-WORKFLOW_RUN_STATUS_RUNNING = 'running'
-WORKFLOW_RUN_STATUS_ALREADY_STARTED = 'already_started'
-WORKFLOW_RUN_STATUS_UNAVAILABLE = 'unavailable'
 WORKFLOW_RUN_STARTED_STATUSES = frozenset({
     WORKFLOW_RUN_STATUS_QUEUED, WORKFLOW_RUN_STATUS_RUNNING, WORKFLOW_RUN_STATUS_ALREADY_STARTED,
 })
@@ -263,12 +281,6 @@ FAILURE_SESSION_REQUIRED = 'external_session_required'
 # How many times a waiting plan's write to its run's delivery record reads the run again after
 # another writer, such as the chat post-back worker, changed it first.
 _DELIVERY_WRITE_RETRIES = 5
-_STEP_SUMMARIES = {
-    WORKFLOW_RUN_STATUS_QUEUED: 'Started the saved workflow.',
-    WORKFLOW_RUN_STATUS_RUNNING: 'Started the saved workflow.',
-    WORKFLOW_RUN_STATUS_ALREADY_STARTED: 'Linked the run this plan already started for the saved workflow.',
-    WORKFLOW_RUN_STATUS_UNAVAILABLE: 'The saved workflow was not started.',
-}
 _DEFAULT_WORKFLOW_NAME = 'Workflow'
 
 # The reply's note about the saved workflows a plan started. It says where a run's results appear.
@@ -1047,26 +1059,8 @@ def _failed(failure):
 # Waiting for a quick run
 # ---------------------------------------------------------------------------
 
-# How a run step that the server let wait ended. Recorded in the step's retained ``run`` result
-# and its sidecar, so the reply's note, the plan card and the steps that use the result agree.
-WAIT_OUTCOME_CONSUMED = 'consumed'
-WAIT_OUTCOME_TIMEOUT = 'timeout'
-WAIT_OUTCOME_POSTED = 'posted'
-WAIT_OUTCOME_ENDED = 'ended'
-WAIT_OUTCOMES = frozenset({WAIT_OUTCOME_CONSUMED, WAIT_OUTCOME_TIMEOUT, WAIT_OUTCOME_POSTED, WAIT_OUTCOME_ENDED})
 _WAIT_KEYS = frozenset({'kind', 'run_id', 'workflow_id', 'wait_deadline'})
 _CANCELLED_RUN_STATES = frozenset({'cancelled', 'skipped'})
-# Application-owned step summaries. The waiting one adds the saved name as plain text.
-_WAIT_SUMMARIES = {
-    WAIT_OUTCOME_CONSUMED: 'The saved workflow finished; its result is ready for this plan.',
-    WAIT_OUTCOME_TIMEOUT: 'Still running. Its result will be posted to this chat when it finishes.',
-    WAIT_OUTCOME_POSTED: 'The saved workflow finished; its result is posted to this chat separately.',
-    WAIT_OUTCOME_ENDED: 'The plan stopped waiting for the saved workflow. Its result will be posted to this chat.',
-}
-_WAIT_SUMMARIES_UNPOSTED = {
-    WAIT_OUTCOME_TIMEOUT: 'Still running. Open its run in Workflows to see the result when it finishes.',
-    WAIT_OUTCOME_ENDED: 'The plan stopped waiting for the saved workflow. Open its run in Workflows to see the result.',
-}
 
 
 def _wait_record(outcome, *, run_id, run_status=None, run=None, pointer=None, partial=False, truncated=False,
@@ -1089,20 +1083,6 @@ def _wait_record(outcome, *, run_id, run_status=None, run=None, pointer=None, pa
         'truncated': truncated is True,
         'posts_to_chat': posts_to_chat is True,
     }
-
-
-def _wait_summary(wait):
-    outcome = wait.get('outcome') if isinstance(wait, dict) else None
-    if outcome not in WAIT_OUTCOMES:
-        return _STEP_SUMMARIES[WORKFLOW_RUN_STATUS_QUEUED]
-    if outcome in _WAIT_SUMMARIES_UNPOSTED and wait.get('posts_to_chat') is not True:
-        return _WAIT_SUMMARIES_UNPOSTED[outcome]
-    return _WAIT_SUMMARIES[outcome]
-
-
-def workflow_run_wait_text(wait):
-    """Application-owned text on how a waited run's wait ended, for the step and the steps that use it."""
-    return _wait_summary(wait)
 
 
 def _waiting_summary(name, deadline, now):
@@ -1260,7 +1240,6 @@ def _observe_wait(step, context, *, settings, user_id, wait, name, orchestration
             run = _read_workflow_run(user_id, run_id)
             if not isinstance(run, dict) or run.get('user_id') != user_id or run.get('workflow_id') != workflow_id:
                 return 'pending', {'run_status': state}
-            # Imported here: the results module imports this one.
             from functions_orchestration_workflow_results import (
                 WORKFLOW_RESULTS_OUTCOME_IN_PROGRESS,
                 WORKFLOW_RESULTS_OUTCOME_READ,
@@ -1678,6 +1657,81 @@ def _wait_line(sidecar, *, composed):
     return _step_line(sidecar), 1, 1 if sidecar.get('chat_delivery') is True else 0
 
 
+def _fact_result(sidecar):
+    """Where a started run's result is, from the step's sidecar alone."""
+    wait = sidecar.get('wait') if isinstance(sidecar.get('wait'), dict) else None
+    outcome = wait.get('outcome') if wait else None
+    if outcome == WAIT_OUTCOME_CONSUMED:
+        if wait.get('run_status') in _CANCELLED_RUN_STATES:
+            return WORKFLOW_RUN_RESULT_RUN_CANCELLED
+        if wait.get('run_status') in FAILED_RUN_STATES:
+            return WORKFLOW_RUN_RESULT_RUN_FAILED
+        return WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+    if outcome == WAIT_OUTCOME_POSTED:
+        return WORKFLOW_RUN_RESULT_POSTED
+    if outcome in (WAIT_OUTCOME_TIMEOUT, WAIT_OUTCOME_ENDED):
+        return WORKFLOW_RUN_RESULT_POSTED_LATER if wait.get('posts_to_chat') is True else WORKFLOW_RUN_RESULT_RUN_PAGE
+    if wait:
+        # The plan still waits for the run, so whether it or the post-back reports the result is open.
+        return WORKFLOW_RUN_RESULT_NOT_GIVEN
+    return WORKFLOW_RUN_RESULT_POSTED_LATER if sidecar.get('chat_delivery') is True else WORKFLOW_RUN_RESULT_RUN_PAGE
+
+
+def workflow_run_answer_fact(step, status, result, workflow_planning=None):
+    """What the plan's answer is told about one workflow_run step, or None (run 26).
+
+    ``{'workflow', 'saved', 'enabled', 'schedule', 'started', 'result'}``, plus application-owned
+    text under ``not_started`` when the workflow was not started, or ``not_confirmed`` when nothing
+    recorded says whether it was. The sidecar decides, never the step's status: a waited run that
+    failed, was cancelled or was left running when the user stopped the plan was started, although
+    its step did not complete. A step that ran and left no sidecar may have started the run before
+    it failed, so ``started`` is None, unless it was skipped or stopped at the sign-in check, which
+    comes before anything is queued. ``saved``, ``enabled`` and ``schedule`` come from the turn's
+    workflows catalog, the rest from the step's sidecar. No id or handle. Before run 26 an answer that could not read the run was told nothing of it, and
+    stated from the conversation that the workflow had not been created or that its status was
+    not established.
+    """
+    if not isinstance(step, dict) or step.get('capability_id') != CAPABILITY_WORKFLOW_RUN:
+        return None
+    handle = (step.get('arguments') or {}).get('workflow')
+    entry = workflow_run_catalog_entry(workflow_planning, handle) if isinstance(handle, str) else None
+    sidecar = result.get('workflow_run') if isinstance(result, dict) else None
+    sidecar = sidecar if isinstance(sidecar, dict) else {}
+    name = clean_catalog_text(sidecar.get('name') or (entry or {}).get('name'), NAME_MAX_LENGTH)
+    fact = {'workflow': name or _DEFAULT_WORKFLOW_NAME}
+    if isinstance(entry, dict):
+        fact.update({
+            'saved': True,
+            'enabled': entry.get('enabled') is True,
+            'schedule': clean_catalog_text(entry.get('trigger_summary'), NAME_MAX_LENGTH) or None,
+        })
+    run_status = sidecar.get('status')
+    failure = result.get('failure') if isinstance(result, dict) else None
+    if run_status in WORKFLOW_RUN_STARTED_STATUSES:
+        fact.update({'started': True, 'result': _fact_result(sidecar)})
+    elif run_status in WORKFLOW_RUN_STATUSES:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': workflow_run_reason_text(sidecar.get('reason')),
+        })
+    elif status == STEP_STATUS_SKIPPED:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': 'The step that starts it was skipped.',
+        })
+    elif isinstance(failure, dict) and failure.get('code') == FAILURE_SESSION_REQUIRED:
+        fact.update({
+            'started': False, 'result': WORKFLOW_RUN_RESULT_NONE,
+            'not_started': build_failure(FAILURE_SESSION_REQUIRED)['message'],
+        })
+    else:
+        fact.update({
+            'started': None, 'result': WORKFLOW_RUN_RESULT_UNKNOWN,
+            'not_confirmed': 'Whether it started could not be confirmed. Its runs in Workflows show it.',
+        })
+    return fact
+
+
 def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
     """What the reply says about the saved workflows a plan started, or ''. Never raises.
 
@@ -1750,11 +1804,6 @@ __all__ = [
     'FAILURE_RUNTIME_UNAVAILABLE',
     'NO_WORKFLOW_STARTED',
     'REASON_INVALID',
-    'WAIT_OUTCOMES',
-    'WAIT_OUTCOME_CONSUMED',
-    'WAIT_OUTCOME_ENDED',
-    'WAIT_OUTCOME_POSTED',
-    'WAIT_OUTCOME_TIMEOUT',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP',
     'WORKFLOW_RUN_DELIVERY_FOLLOW_UP_MANY',
     'WORKFLOW_RUN_FOLLOW_UP',
@@ -1767,10 +1816,6 @@ __all__ = [
     'WORKFLOW_RUN_SKIP_REASONS',
     'WORKFLOW_RUN_STARTED_STATUSES',
     'WORKFLOW_RUN_STATUSES',
-    'WORKFLOW_RUN_STATUS_ALREADY_STARTED',
-    'WORKFLOW_RUN_STATUS_QUEUED',
-    'WORKFLOW_RUN_STATUS_RUNNING',
-    'WORKFLOW_RUN_STATUS_UNAVAILABLE',
     'WORKFLOW_RUN_STOPPED',
     'WORKFLOW_RUN_TRIGGER_SOURCE',
     'WORKFLOW_RUN_VERSION',
@@ -1787,9 +1832,9 @@ __all__ = [
     'started_workflow_run_id',
     'workflow_run_failure_message',
     'workflow_run_link',
+    'workflow_run_answer_fact',
     'workflow_run_note',
     'workflow_run_reason_text',
     'workflow_run_repair_text',
     'workflow_run_request_id',
-    'workflow_run_wait_text',
 ]

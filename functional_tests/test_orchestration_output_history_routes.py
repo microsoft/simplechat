@@ -22,7 +22,10 @@ from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
 from content_screening.contracts import ScreeningConfigurationError, ScreeningError
-from functions_orchestration_artifacts import ORCHESTRATION_ARTIFACT_KEY_PREFIX, ORCHESTRATION_ARTIFACT_KIND
+from functions_orchestration_artifact_binding import (
+    ORCHESTRATION_ARTIFACT_KEY_PREFIX,
+    ORCHESTRATION_ARTIFACT_KIND,
+)
 from functions_orchestration_external_identity import ExternalIdentityServiceError
 from test_orchestration_output_lifecycle import lifecycle, production_modules  # noqa: F401
 

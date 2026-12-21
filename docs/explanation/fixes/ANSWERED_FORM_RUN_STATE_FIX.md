@@ -10,7 +10,7 @@ with a **Refresh saved status** button, for the rest of the run, about two and a
 
 Nothing was wrong with the run. The card said it could not tell, in the tab that was doing the work.
 
-**Version:** fixed in 1.0.306.
+**Version:** fixed in 1.0.314.
 
 ## Root cause
 
@@ -50,7 +50,7 @@ sequenceDiagram
 | `application/v2_ui/src/lib/orchestration.ts` | `isOrchestrationRunPastPersonWait`: whether the page's saved read of a run says it is at work, waiting on its own work, or ended. False for a run not read, one whose saved state could not be reached, and one that still waits on the person. |
 | `application/v2_ui/src/lib/userInput.ts` | `answeredFormView`: the one decision of what an answered form's card shows. |
 | `application/v2_ui/src/components/chat/UserInputCards.tsx` | The card reads the run's state from the orchestration store and renders from `answeredFormView`. |
-| `application/single_app/config.py` | Version 1.0.306. |
+| `application/single_app/config.py` | Version 1.0.314. |
 
 No server code changed. The server's list of forms and the form's statuses are as they were.
 
