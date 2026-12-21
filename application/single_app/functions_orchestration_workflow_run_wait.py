@@ -406,6 +406,41 @@ def waited_run_consumers_valid(steps, final_response, run_step_id):
     return final_step_id in readers
 
 
+# Arguments with which a plan asks its answer step for something besides the text it is given.
+_ANSWER_ADDING_ARGUMENTS = ('visuals', 'workflows', 'tabular_requirement', 'annotation_provenance_input')
+_ANSWER_TEXT_KINDS = frozenset({'text-v1', 'markdown-v1'})
+
+
+def as_written_run_input(step, final_step_id):
+    """The input holding the run whose text is this plan's whole answer, or None.
+
+    The plan adds nothing of its own to a run's result when its answer step is given that result
+    and nothing else, writes one plain text or Markdown output, asks for no visual, saved workflow,
+    calculation or annotation beside it, and answers only from its sources. Such an answer is the
+    run's own final text, delivered as the workflow wrote it: written again by a model, it lost
+    details the workflow had stated (run 26, WF-04). Only typed plan facts are read, never the
+    step's instruction. The caller checks that the input is a waited run whose result was used.
+    """
+    if (
+        not isinstance(step, dict) or step.get('capability_id') != 'compose' or not _enabled(step)
+        or not isinstance(final_step_id, str) or step.get('step_id') != final_step_id
+    ):
+        return None
+    inputs, outputs = step.get('inputs'), step.get('outputs')
+    if not isinstance(inputs, dict) or len(inputs) != 1 or not isinstance(outputs, list) or len(outputs) != 1:
+        return None
+    output = outputs[0] if isinstance(outputs[0], dict) else {}
+    if output.get('kind') not in _ANSWER_TEXT_KINDS or output.get('profile'):
+        return None
+    arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+    if arguments.get('knowledge_basis') != 'sources' or any(arguments.get(name) for name in _ANSWER_ADDING_ARGUMENTS):
+        return None
+    bindings = _named_and_bound(step)[1]
+    if len(bindings) != 1 or bindings[0][1] != 'run' or bindings[0][2]:
+        return None
+    return next(iter(inputs))
+
+
 def _single_run_step(steps):
     """The plan's one enabled workflow_run step and its enabled capabilities, or None.
 
@@ -585,6 +620,7 @@ __all__ = [
     'WAIT_MIN_SECONDS',
     'WAIT_RESERVE_SECONDS',
     'WORKFLOW_RUN_WAIT_SETTING',
+    'as_written_run_input',
     'compute_workflow_run_waits',
     'headless_capability_ids',
     'headless_request_context',

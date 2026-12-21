@@ -1036,6 +1036,49 @@ def _waited_run_fence(value, wait, *, nonce):
     return '\n'.join(lines)
 
 
+def _read_used_result(user_id, context, budget):
+    """Read a result a plan used, authorized again and bound to the digest it was used by."""
+    unavailable_type = _reader_unavailable_type()
+    try:
+        context = _workflow_result_context(context)
+        return _read_result(
+            user_id, context['workflow_id'], context['run_id'],
+            expected_sha256=context['result_sha256'], include_excerpts=True,
+            excerpt_budget_bytes=budget, analysis_as_excerpts=True,
+        )
+    except unavailable_type as exc:
+        code = getattr(exc, 'code', None)
+        raise WorkflowResultsComposeError(
+            'workflow_results_unavailable' if code == 'workflow_result_storage_unavailable'
+            else 'workflow_result_changed'
+        ) from exc
+    except ValueError as exc:
+        raise WorkflowResultsComposeError('workflow_result_changed') from exc
+
+
+def waited_run_final_text(reader, *, user_id):
+    """The whole final text of a waited run the plan used, or None when it can't be delivered as written.
+
+    None for any other input, a wait that ended without the result, a run that completed only
+    partially, an output that isn't text, or a text too long to read whole; the answer step then
+    writes from the run's notes as before.
+    """
+    if not _is_workflow_run_reader(reader):
+        return None
+    value = _read_reader_value(reader)
+    wait = value.get('wait') if isinstance(value, dict) else None
+    if not isinstance(wait, dict):
+        return None
+    read, context = _waited_run_read(wait)
+    if not read:
+        return None
+    from functions_workflow_result_reader import MAX_EXCERPT_BUDGET_BYTES, final_output_text
+
+    result = _read_used_result(user_id, context, MAX_EXCERPT_BUDGET_BYTES)
+    final = None if result.get('partial') else final_output_text(result)
+    return None if final is None or final[1] else final[0]
+
+
 def workflow_results_compose_inputs(readers, inputs, *, user_id, time_zone):
     """Replace workflow_results retained values with fenced, untrusted notes for compose.
 
@@ -1044,7 +1087,6 @@ def workflow_results_compose_inputs(readers, inputs, *, user_id, time_zone):
     """
     inputs = deepcopy(inputs) if isinstance(inputs, dict) else {}
     nonces = []
-    unavailable_type = _reader_unavailable_type()
     for name, reader in (readers if isinstance(readers, dict) else {}).items():
         wait = None
         if _is_workflow_results_reader(reader):
@@ -1066,21 +1108,7 @@ def workflow_results_compose_inputs(readers, inputs, *, user_id, time_zone):
             nonce = _new_nonce()
         nonces.append(nonce)
         if read:
-            try:
-                context = _workflow_result_context(context)
-                result = _read_result(
-                    user_id, context['workflow_id'], context['run_id'],
-                    expected_sha256=context['result_sha256'], include_excerpts=True,
-                    excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES, analysis_as_excerpts=True,
-                )
-            except unavailable_type as exc:
-                code = getattr(exc, 'code', None)
-                raise WorkflowResultsComposeError(
-                    'workflow_results_unavailable' if code == 'workflow_result_storage_unavailable'
-                    else 'workflow_result_changed'
-                ) from exc
-            except ValueError as exc:
-                raise WorkflowResultsComposeError('workflow_result_changed') from exc
+            result = _read_used_result(user_id, context, WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES)
             text = _fence_workflow_result(result, time_zone, nonce=nonce)
         elif wait is not None:
             text = _waited_run_fence(value, wait, nonce=nonce)
@@ -1291,6 +1319,7 @@ __all__ = [
     'prepare_workflow_results_arguments',
     'rebuild_workflow_results',
     'run_workflow_results',
+    'waited_run_final_text',
     'workflow_results_compose_inputs',
     'workflow_results_failure_message',
     'workflow_results_lineage',

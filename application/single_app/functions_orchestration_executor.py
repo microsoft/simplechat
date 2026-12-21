@@ -1017,6 +1017,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
+    if result.get('delivered_as_written') is True:
+        # The answer is a waited run's own final text; the reply's note says so (from 1.0.409).
+        # Server-only: public_step_record does not name it.
+        record['delivered_as_written'] = True
     observation = result.get('observation')
     if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
         # Which of a research step's searches returned nothing, by position and the provider's

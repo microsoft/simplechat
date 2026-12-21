@@ -117,7 +117,7 @@ from functions_orchestration_workflow_run_outcomes import (
     WORKFLOW_RUN_RESULT_IN_THIS_ANSWER,
     WORKFLOW_RUN_RESULT_NOT_GIVEN,
 )
-from functions_orchestration_workflow_run_wait import reads_run_step
+from functions_orchestration_workflow_run_wait import as_written_run_input, reads_run_step
 from functions_task_completeness import (
     ANSWER_CHECK_LIMITATION, CANDIDATE_REPLY_POLICY, CANDIDATE_RESPONSE_FORMAT,
     answer_deliverable_with_gaps, ask_for_candidate,
@@ -1663,6 +1663,42 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
     return checked
 
 
+def _as_written_result(step, context, *, service, producer, reader, text, guard_token, input_fingerprint):
+    """Retain a waited run's final text, unchanged, as the answer of a plan that adds nothing to it.
+
+    No model writes or checks it: it holds no claim of this step's. The run's result was just
+    authorized again and read by its digest, and the content check, lineage and masking of the
+    reply apply as to any answer written from the run.
+    """
+    specification = step['outputs'][0]
+    validate_prepared_output(specification, text)
+    checks = ('prepared_output_schema', 'authoritative_input_reads')
+    if uses_available_information(step):
+        checks += (NARRATIVE_READY_CHECK,)
+    task = service.persist_task_result(
+        producer=producer, role='reason', status='complete',
+        outputs=[NamedOutput(
+            specification['name'], specification['kind'], text,
+            Completeness('complete', 1, 1, Coverage(1, 1, 'work_units'), 'valid', checks, ()),
+            _retained_columns(specification, text),
+        )],
+        sources=[], origin='grounded', guard_token=guard_token, upstream=(reader.reference,),
+        allow_partial_inputs=False, input_fingerprint=input_fingerprint,
+    )
+    log_event('[ORCHESTRATION_EXECUTOR] A saved workflow run was delivered as written.', extra={
+        **workflow_log_context(
+            conversation_id=producer.conversation_id, turn_id=getattr(context, 'turn_id', None),
+            run_id=producer.run_id, step_id=producer.step_id,
+        ),
+        'stage': 'compose_retained', 'character_count': len(text),
+    })
+    result = build_step_result(
+        status=STEP_STATUS_COMPLETED, summary="Delivered the saved workflow's result as written.", task_result=task,
+    )
+    result['delivered_as_written'] = True
+    return result
+
+
 def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_requested=None):
     """Prepare declared outputs with bounded, rechecked content-generation corrections.
 
@@ -1798,10 +1834,18 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         ):
             # The workflow result reader loads only when a plan read a saved result.
             from functions_orchestration_workflow_results import (
-                WorkflowResultsComposeError, workflow_results_compose_inputs,
+                WorkflowResultsComposeError, waited_run_final_text, workflow_results_compose_inputs,
             )
 
             workflow_results_error = WorkflowResultsComposeError
+            run_input = as_written_run_input(step, getattr(context, 'completeness_final_step', None))
+            run_text = waited_run_final_text(readers[run_input], user_id=user_id) if run_input in readers else None
+            if run_text is not None:
+                recheck()
+                return _as_written_result(
+                    step, context, service=service, producer=producer, reader=readers[run_input], text=run_text,
+                    guard_token=guard_token, input_fingerprint=input_fingerprint,
+                )
             planning = getattr(context, 'workflow_planning', None)
             inputs, workflow_results_policy = workflow_results_compose_inputs(
                 readers, inputs, user_id=user_id, time_zone=resolve_turn_time_zone(
