@@ -1,7 +1,7 @@
 # test_group_document_collaboration.py
 """
 Functional tests for immutable group document sharing and repair.
-Version: 1.0.304
+Version: 1.0.322
 Implemented in: 0.261.131
 Workflow alert safety fixture updated in: 0.261.259
 Cache helper namespace given log_event in: 1.0.205
@@ -181,17 +181,10 @@ def sharing(management):
         "functions_public_workspaces", find_public_workspace_by_id=Mock(),
         get_user_public_workspaces=Mock(),
     ))
-    patch.setitem(sys.modules, "functions_workflow_alert_safety", module_stub(
-        "functions_workflow_alert_safety",
-        WORKFLOW_ALERT_EVALUATION_ERROR_CODE="workflow_alert_evaluation_failed",
-        WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE=(
-            "Alert conditions could not be evaluated. "
-            "Review the workflow model configuration or contact an administrator."
-        ),
-        WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE="No model evaluator was available for this run.",
-        sanitize_workflow_alert_record=Mock(
-            side_effect=AssertionError("Sharing must not enter workflow alert rendering."),
-        ),
+    # The real module: it imports nothing from the application. Only its record projection is replaced.
+    alert_safety = load_real_module(patch, "functions_workflow_alert_safety")
+    patch.setattr(alert_safety, "sanitize_workflow_alert_record", Mock(
+        side_effect=AssertionError("Sharing must not enter workflow alert rendering."),
     ))
     env.notifications = load_real_module(patch, "functions_notifications")
     patch.setattr(env.collaboration, "create_notification", env.notifications.create_notification)
