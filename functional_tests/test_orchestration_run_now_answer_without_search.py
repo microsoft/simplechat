@@ -32,7 +32,6 @@ from test_orchestration_harness_routes import modules  # noqa: F401,E402
 from test_orchestration_workflow_run_adapter import (  # noqa: F401,E402
     CONVERSATION,
     _harness,
-    _run_to_end,
     _signed_in,
     world,
     wr,
