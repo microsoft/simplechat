@@ -21,7 +21,7 @@ from functions_activity_logging import (
     log_workflow_deletion,
     log_workflow_update,
 )
-from functions_appinsights import log_event, sanitize_log_message
+from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info, login_required, user_required
 from functions_file_sync import (
     FILE_SYNC_MANAGER_ROLES,
@@ -43,7 +43,8 @@ from functions_m365_workflow_binding import (
     workflow_result_is_waiting,
     workflow_result_runtime_status,
 )
-from functions_m365_runtime import cancel_m365_workflow_requests
+from functions_m365_context import M365PolicyError
+from functions_m365_runtime import cancel_m365_workflow_requests, require_m365_workflow_admission
 from functions_personal_workflows import (
     compute_next_run_at,
     delete_personal_workflow,
@@ -93,7 +94,8 @@ from functions_source_review import (
     is_source_review_enabled_for_user,
     validate_url_access_request,
 )
-from functions_workflow_runner import _workflow_task_run_item_id, create_workflow_run_id, run_group_workflow, run_personal_workflow
+from functions_workflow_runner import create_workflow_run_id, run_group_workflow, run_personal_workflow
+from functions_workflow_task_run_items import _workflow_task_run_item_id
 from functions_workflow_result_store import (
     AnalysisWorkUnitConflictError,
     WorkflowResultIntegrityError,
@@ -120,7 +122,10 @@ from functions_workflow_runtime import (
     workflow_runtime_status,
 )
 from functions_workflow_runtime_store import RuntimeUnavailable, WorkflowRuntimeConflict
-from functions_workflow_execution_history import workflow_execution_history, workflow_execution_result_page
+from functions_workflow_execution_history import (
+    workflow_execution_history, workflow_execution_result_page, workflow_execution_summary_entries,
+)
+from functions_workflow_run_steps import MAX_SUMMARY_EXECUTIONS, workflow_run_steps
 from functions_workflow_inspection import (
     WorkflowFlowDetailTooLarge, WorkflowFlowUnsupported, preview_workflow_flow,
     workflow_flow_inspection, workflow_run_flow_inspection,
@@ -139,6 +144,16 @@ from route_backend_agents import (
     _resolve_agent_instruction_client,
 )
 from swagger_wrapper import swagger_route, get_auth_security
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError, public_error_message
+
+
+# Names other modules take from this one, through `from route_backend_workflows import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_workflows",
+]
 
 
 WORKFLOW_INSTRUCTION_FIELD_LIMIT = 6000
@@ -319,9 +334,9 @@ def _request_workflow_run_cancellation(
 
     run_record = get_run(target_run_id)
     if run_record and _normalize_identifier(run_record.get('workflow_id')) != workflow_id:
-        raise LookupError('Workflow run not found.')
+        raise PublicLookupError('Workflow run not found.')
     if not run_record and target_run_id != active_run_id:
-        raise LookupError('Workflow run not found.')
+        raise PublicLookupError('Workflow run not found.')
     if run_record and run_record.get('durable_execution') is True:
         try:
             cancelled = cancel_durable_workflow_run(workflow, target_run_id, actor_user_id=requested_by)
@@ -405,6 +420,9 @@ def _workflow_runtime_response(workflow_id, run_id, *, group=False, action=None)
             allowed = {'expected_version', 'request_id'} | ({'gate_id', 'choice'} if action == 'decision' else set())
             if not isinstance(data, dict) or data.keys() - allowed:
                 return jsonify({'error': 'Invalid workflow decision.'}), 400
+            refusal = _m365_admission_refusal(workflow)
+            if refusal:
+                return refusal
             runtime = decide_workflow_runtime(workflow, run_id, data, actor_user_id=user_id, resume=action == 'resume')
         else:
             runtime = workflow_runtime_status(workflow, run_id, reader_user_id=user_id)
@@ -431,20 +449,20 @@ def _workflow_runtime_response(workflow_id, run_id, *, group=False, action=None)
 
 def _assert_workflow_flow_reader_scope(workflow, workflow_id, user_id, *, group_id=None, run=None, run_id=None):
     if not isinstance(workflow, dict) or workflow.get('id') != workflow_id or workflow.get('deleting'):
-        raise LookupError('Workflow not found.')
+        raise PublicLookupError('Workflow not found.')
     if group_id:
         if workflow.get('group_id') != group_id:
-            raise LookupError('Workflow not found.')
+            raise PublicLookupError('Workflow not found.')
     elif workflow.get('user_id') != user_id or workflow.get('group_id'):
-        raise LookupError('Workflow not found.')
+        raise PublicLookupError('Workflow not found.')
     if run_id is not None:
         if not isinstance(run, dict) or run.get('id') != run_id or run.get('workflow_id') != workflow_id:
-            raise LookupError('Workflow run not found.')
+            raise PublicLookupError('Workflow run not found.')
         if group_id:
             if run.get('group_id') != group_id:
-                raise LookupError('Workflow run not found.')
+                raise PublicLookupError('Workflow run not found.')
         elif run.get('user_id') != user_id or run.get('group_id'):
-            raise LookupError('Workflow run not found.')
+            raise PublicLookupError('Workflow run not found.')
 
 
 def _workflow_inspection_cache_response(response):
@@ -455,7 +473,7 @@ def _workflow_inspection_cache_response(response):
         prefix in {'get_user', 'get_group'} and operation in {
             'flow', 'run_flow', 'executions', 'execution_attempts', 'execution_result',
             'execution_records', 'execution_provenance', 'loop_items',
-            'repeat_iterations', 'repeat_state', 'decisions', 'runtime',
+            'repeat_iterations', 'repeat_state', 'decisions', 'runtime', 'run_steps',
         }
         or prefix in {'preview_user', 'preview_group'} and operation in {'flow', 'document_selection'}
     ):
@@ -467,7 +485,7 @@ def _workflow_flow_response(workflow_id=None, run_id=None, *, group=False, previ
     user_id = get_current_user_id()
     try:
         if group and not request.args.get('group_id'):
-            raise ValueError('An explicit group scope is required.')
+            raise PublicValueError('An explicit group scope is required.')
         group_id = None
         if group:
             resolver = _resolve_active_group_for_workflow_management if preview else _resolve_group_workflow_request_group
@@ -477,15 +495,15 @@ def _workflow_flow_response(workflow_id=None, run_id=None, *, group=False, previ
         allowed = {'node_id', 'section', 'revision', 'cursor', 'limit'}
         if preview:
             if set(request.args) - {'group_id'} or any(len(values) != 1 for _, values in request.args.lists()):
-                raise ValueError('Invalid preview query.')
+                raise PublicValueError('Invalid preview query.')
             data = request.get_json(silent=True)
             if not isinstance(data, dict) or data.keys() - (allowed | {'definition'}) or 'definition' not in data:
-                raise ValueError('Invalid Flow preview.')
+                raise PublicValueError('Invalid Flow preview.')
             selectors = {key: data[key] for key in allowed if key in data}
             response = preview_workflow_flow(data['definition'], user_id=user_id, group_id=group_id, **selectors)
         else:
             if set(request.args) - (allowed | {'group_id'}) or any(len(values) != 1 for _, values in request.args.lists()):
-                raise ValueError('Invalid Flow query.')
+                raise PublicValueError('Invalid Flow query.')
             selectors = {key: request.args[key] for key in allowed if key in request.args}
             if 'limit' in selectors:
                 selectors['limit'] = int(selectors['limit'])
@@ -530,6 +548,61 @@ def _workflow_flow_response(workflow_id=None, run_id=None, *, group=False, previ
         return jsonify({'error': 'Workflow Flow inspection is temporarily unavailable.'}), 503
 
 
+def _workflow_run_steps_response(workflow_id, run_id, *, group=False):
+    """One status per step for a run, read through the run history's own access checks."""
+    user_id = get_current_user_id()
+    try:
+        group_id = None
+        if group:
+            group_id, _ = _resolve_group_workflow_request_group(user_id)
+            workflow = get_group_workflow(group_id, workflow_id)
+            run = get_group_workflow_run(group_id, run_id)
+            list_items = list_group_workflow_run_items
+        else:
+            workflow = get_personal_workflow(user_id, workflow_id)
+            run = get_personal_workflow_run(user_id, run_id)
+            list_items = list_personal_workflow_run_items
+        if not workflow or not run or _normalize_identifier(run.get('workflow_id')) != _normalize_identifier(workflow_id):
+            return jsonify({'error': 'Workflow run not found.'}), 404
+        # The frozen definition is read here, so the run must belong to this reader as on the run's flow.
+        _assert_workflow_flow_reader_scope(workflow, workflow_id, user_id, group_id=group_id, run=run, run_id=run_id)
+
+        def read_items():
+            return [_workflow_run_item_response(item, run) for item in sanitize_workflow_analysis_history(
+                workflow, run, user_id, items=list_items(run_id, limit=1000),
+            )[1]]
+
+        since = request.args.get('since')
+        if since is not None and (len(since) > 64 or not since.isalnum()):
+            raise PublicValueError('Invalid run summary marker.')
+        response = workflow_run_steps(
+            workflow, run,
+            read_journal=lambda since, marker_of: workflow_execution_summary_entries(
+                workflow, run_id, reader_user_id=user_id, limit=MAX_SUMMARY_EXECUTIONS,
+                since=since, marker_of=marker_of,
+            ),
+            read_runtime=lambda: workflow_runtime_status(workflow, run_id, reader_user_id=user_id),
+            read_items=read_items,
+            since=since,
+        )
+        return jsonify({'workflow_id': workflow_id, 'run_id': run_id, **response})
+    except WorkflowRuntimeConflict as exc:
+        return jsonify({'error': exc.public_message, 'code': exc.code}), 409
+    except AnalysisResultUnavailable:
+        return jsonify({'error': 'This saved execution record could not be verified.'}), 409
+    except PermissionError:
+        return jsonify({'error': 'Current access to this run could not be confirmed.'}), 403
+    except (LookupError, CosmosResourceNotFoundError):
+        return jsonify({'error': 'Workflow run not found.'}), 404
+    except (ValueError, TypeError):
+        return jsonify({'error': 'This run cannot be shown step by step.'}), 400
+    except (AzureError, RuntimeUnavailable, WorkflowResultStorageUnavailableError) as exc:
+        log_event('[WORKFLOW_ROUTES] Run steps read failed',
+                  extra={'workflow_id': workflow_id, 'run_id': run_id, 'error_type': type(exc).__name__},
+                  level=logging.ERROR)
+        return jsonify({'error': 'Workflow run steps are temporarily unavailable.'}), 503
+
+
 def _workflow_execution_history_response(workflow_id, run_id, *, group=False, kind='execution',
                                          execution_id=None, attempt=None, representation=None, iteration=None):
     user_id = get_current_user_id()
@@ -554,13 +627,13 @@ def _workflow_execution_history_response(workflow_id, run_id, *, group=False, ki
                 or group and not request.args.get('group_id')
                 or len(request.args['iteration_path']) > 2048
             ):
-                raise ValueError('Invalid exact execution selector.')
+                raise PublicValueError('Invalid exact execution selector.')
             _assert_workflow_flow_reader_scope(
                 workflow, workflow_id, user_id, group_id=group_id, run=run, run_id=run_id,
             )
             selectors = {'node_id': request.args['node_id'], 'iteration_path': json.loads(request.args['iteration_path'])}
             if not isinstance(selectors['iteration_path'], list):
-                raise ValueError('An exact iteration path must be a JSON list.')
+                raise PublicValueError('An exact iteration path must be a JSON list.')
         if kind == 'iterations':
             response = workflow_repeat_iterations_page(
                 workflow, run_id, execution_id, reader_user_id=user_id,
@@ -587,7 +660,7 @@ def _workflow_execution_history_response(workflow_id, run_id, *, group=False, ki
         elif attempt is not None:
             offset, limit = int(request.args.get('offset', '0')), int(request.args.get('limit', '2000'))
             if offset < 0 or not 1 <= limit <= 65536 or attempt < 1:
-                raise ValueError('Invalid result page.')
+                raise PublicValueError('Invalid result page.')
             response = workflow_execution_result_page(
                 workflow, run_id, execution_id, attempt, reader_user_id=user_id,
                 output=request.args.get('output', 'authoritative'), offset=offset, limit=limit,
@@ -700,13 +773,14 @@ def _workflow_document_selection_preview_response(*, group=False):
     from functions_document_actions import get_workflow_document_selection_limit
     from functions_workflow_document_selection import DocumentSelectionError, resolve_document_selection
     from functions_workflow_limits import WorkflowLoopInputError, WorkflowLoopLimitError
+    from functions_workflow_loop_inputs import iter_workflow_loop_documents
 
     user_id = get_current_user_id()
     try:
         if set(request.args) - ({'group_id'} if group else set()) or any(
             len(values) != 1 for _, values in request.args.lists()
         ) or (group and not request.args.get('group_id')):
-            raise ValueError('An explicit, unambiguous workspace scope is required.')
+            raise PublicValueError('An explicit, unambiguous workspace scope is required.')
         if group:
             group_id, settings = _resolve_active_group_for_workflow_management(user_id)
             context = {'user_id': user_id, 'group_id': group_id}
@@ -720,7 +794,9 @@ def _workflow_document_selection_preview_response(*, group=False):
         } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose'}:
             return jsonify({'error': 'Invalid task document selection.'}), 400
         limit = get_workflow_document_selection_limit(action['type'], settings=settings)
-        result = resolve_document_selection(context, action, settings, actor_user_id=user_id, limit=limit)
+        result = resolve_document_selection(
+            context, action, settings, actor_user_id=user_id, limit=limit, iter_documents=iter_workflow_loop_documents,
+        )
         return jsonify({
             'count': result['count'], 'count_exact': True, 'limit': limit, 'within_limit': True,
             'cutoff_ts': result['cutoff_ts'], 'items': [entry['document'] for entry in result['entries'][:50]],
@@ -748,6 +824,24 @@ def _workflow_document_selection_preview_response(*, group=False):
         log_event('[WORKFLOW_ROUTES] Task selection preview unavailable',
                   extra={'error_type': type(exc).__name__}, level=logging.ERROR)
         return jsonify({'error': 'Document selection is temporarily unavailable.'}), 503
+
+
+def _m365_admission_refusal(workflow):
+    """Refuse the signed-in person before a run of a workflow that uses Microsoft 365 starts.
+
+    Checked here because queued, durable and group runs execute later without this person.
+    """
+    try:
+        require_m365_workflow_admission(workflow, (session.get('user') or {}).get('roles', []))
+    except M365PolicyError as exc:
+        return jsonify({'error': exc.payload['message'], 'code': exc.code}), 403
+    except PermissionError:
+        return jsonify({'error': 'You cannot run this workflow.'}), 403
+    except (AzureError, RuntimeUnavailable) as exc:
+        log_event('[WORKFLOW_ROUTES] Microsoft 365 run admission unavailable',
+                  extra={'workflow_id': workflow.get('id'), 'error_type': type(exc).__name__}, level=logging.ERROR)
+        return jsonify({'error': 'The workflow could not be started right now.'}), 503
+    return None
 
 
 def _queue_workflow_response(workflow, user_id):
@@ -826,8 +920,8 @@ def _assert_personal_workflow_draft_access(settings):
     if is_user_workflows_enabled_for_user(settings, user_roles=user_roles):
         return
     if not settings.get('allow_user_workflows', False):
-        raise ValueError('Personal workflows are disabled.')
-    raise PermissionError('Personal workflows require the WorkflowUser app role.')
+        raise PublicValueError('Personal workflows are disabled.')
+    raise PublicPermissionError('Personal workflows require the WorkflowUser app role.')
 
 
 def _get_current_user_info_with_roles():
@@ -842,9 +936,9 @@ def _get_current_user_info_with_roles():
 def _assert_group_workflow_feature_enabled(group_id, settings=None):
     settings = settings or get_settings()
     if not settings.get('allow_group_workflows', False):
-        raise ValueError('Group workflows are disabled.')
+        raise PublicValueError('Group workflows are disabled.')
     if not is_group_workflows_enabled_for_group(settings, group_id):
-        raise PermissionError('This group is not assigned to use workflows.')
+        raise PublicPermissionError('This group is not assigned to use workflows.')
     return settings
 
 
@@ -961,7 +1055,7 @@ def _build_resume_failed_workflow(workflow, failed_items):
         and task['document_action'].get('type') == DOCUMENT_ACTION_TYPE_ANALYZE
     }
     if action_config.get('type') != DOCUMENT_ACTION_TYPE_ANALYZE and not task_analyze_ids:
-        raise ValueError('Resume failed items currently supports Analyze workflows.')
+        raise PublicValueError('Resume failed items currently supports Analyze workflows.')
 
     document_ids = []
     document_ids_by_task = {}
@@ -976,15 +1070,20 @@ def _build_resume_failed_workflow(workflow, failed_items):
             task_documents = document_ids_by_task.setdefault(task_id, [])
             if document_id not in task_documents:
                 task_documents.append(document_id)
-        scope_type = _normalize_identifier(item.get('scope_type')).lower()
-        scope_id = _normalize_identifier(item.get('scope_id'))
+        # The workspace File Sync read the document from: its own fields from 1.0.207, and
+        # ``scope_type`` / ``scope_id`` on items saved before.
+        saved_before = 'file_sync_scope_type' not in item
+        scope_type = _normalize_identifier(
+            item.get('scope_type' if saved_before else 'file_sync_scope_type'),
+        ).lower()
+        scope_id = _normalize_identifier(item.get('scope_id' if saved_before else 'file_sync_scope_id'))
         if scope_type == FILE_SYNC_SCOPE_GROUP and scope_id and scope_id not in group_ids:
             group_ids.append(scope_id)
         elif scope_type == FILE_SYNC_SCOPE_PUBLIC and scope_id and scope_id not in public_workspace_ids:
             public_workspace_ids.append(scope_id)
 
     if not document_ids:
-        raise ValueError('No failed document items are available to resume.')
+        raise PublicValueError('No failed document items are available to resume.')
 
     resume_workflow = dict(workflow)
     resume_action = _narrow_analyze_action_to_documents(
@@ -1062,15 +1161,15 @@ def _prepare_workflow_url_access_payload(payload, user_id):
         payload[f'{prefix}_authorized_by'] = user_id if authorized else ''
         payload[f'{prefix}_authorized_at'] = datetime.now(timezone.utc).isoformat() if authorized else ''
         if capability in selected and not capable:
-            raise PermissionError('A selected chat capability is not available to this user.')
+            raise PublicPermissionError('A selected chat capability is not available to this user.')
     url_access_requested = _normalize_bool(payload.get('url_access_enabled'))
     if not url_access_requested:
         return payload
 
     if not is_url_access_enabled_for_user(settings, user_roles=current_user_roles):
         if is_url_access_enabled(settings):
-            raise PermissionError('URL Access requires the UrlAccessUser app role.')
-        raise PermissionError('URL Access is disabled by an administrator.')
+            raise PublicPermissionError('URL Access requires the UrlAccessUser app role.')
+        raise PublicPermissionError('URL Access is disabled by an administrator.')
 
     validation_result = validate_url_access_request(
         payload.get('task_prompt', ''),
@@ -1081,10 +1180,10 @@ def _prepare_workflow_url_access_payload(payload, user_id):
     if not validation_result.get('allowed'):
         limit = validation_result.get('limit') or get_url_access_max_urls(URL_ACCESS_CONTEXT_WORKFLOW, settings)
         if validation_result.get('reason') == 'url_count_exceeded':
-            raise ValueError(f'URL Access workflows support up to {limit} URL(s) per run.')
+            raise PublicValueError(f'URL Access workflows support up to {limit} URL(s) per run.')
         if validation_result.get('reason') == 'url_access_role_required':
-            raise PermissionError('URL Access requires the UrlAccessUser app role.')
-        raise PermissionError('URL Access is disabled by an administrator.')
+            raise PublicPermissionError('URL Access requires the UrlAccessUser app role.')
+        raise PublicPermissionError('URL Access is disabled by an administrator.')
 
     payload['url_access_authorized'] = has_url_access_app_role(current_user_roles)
     payload['url_access_authorized_by'] = user_id if payload['url_access_authorized'] else ''
@@ -1102,12 +1201,12 @@ def _load_workflow_conversation(user_id, conversation_id):
             partition_key=conversation_id,
         )
     except CosmosResourceNotFoundError as exc:
-        raise ValueError('Workflow conversation not found.') from exc
+        raise PublicValueError('Workflow conversation not found.') from exc
 
     if conversation.get('user_id') != user_id:
-        raise PermissionError('Forbidden')
+        raise PublicPermissionError('Forbidden')
     if conversation.get('chat_type') != 'workflow':
-        raise ValueError('Workflow activity is only available for workflow conversations.')
+        raise PublicValueError('Workflow activity is only available for workflow conversations.')
     return {key: value for key, value in conversation.items() if not str(key).startswith('_')}
 
 
@@ -1121,12 +1220,12 @@ def _load_group_workflow_conversation(group_id, conversation_id):
             partition_key=conversation_id,
         )
     except CosmosResourceNotFoundError as exc:
-        raise ValueError('Workflow conversation not found.') from exc
+        raise PublicValueError('Workflow conversation not found.') from exc
 
     if conversation.get('chat_type') != 'workflow':
-        raise ValueError('Workflow activity is only available for workflow conversations.')
+        raise PublicValueError('Workflow activity is only available for workflow conversations.')
     if _normalize_identifier(conversation.get('group_id')) != _normalize_identifier(group_id):
-        raise PermissionError('Forbidden')
+        raise PublicPermissionError('Forbidden')
     return {key: value for key, value in conversation.items() if not str(key).startswith('_')}
 
 
@@ -1136,16 +1235,16 @@ def _resolve_workflow_activity_context(user_id, conversation_id='', workflow_id=
     run_id = _normalize_identifier(run_id)
 
     if not any([conversation_id, workflow_id, run_id]):
-        raise ValueError('A workflow activity request needs a conversation, workflow, or run identifier.')
+        raise PublicValueError('A workflow activity request needs a conversation, workflow, or run identifier.')
 
     workflow = get_personal_workflow(user_id, workflow_id) if workflow_id else None
     run_record = get_personal_workflow_run(user_id, run_id) if run_id else None
 
     if run_id and not run_record:
-        raise ValueError('Workflow run not found.')
+        raise PublicValueError('Workflow run not found.')
 
     if run_record and workflow_id and _normalize_identifier(run_record.get('workflow_id')) != workflow_id:
-        raise ValueError('The requested run does not belong to this workflow.')
+        raise PublicValueError('The requested run does not belong to this workflow.')
 
     if run_record and not workflow:
         workflow = get_personal_workflow(user_id, run_record.get('workflow_id'))
@@ -1156,7 +1255,7 @@ def _resolve_workflow_activity_context(user_id, conversation_id='', workflow_id=
     conversation = _load_workflow_conversation(user_id, conversation_id) if conversation_id else None
 
     if conversation and workflow_id and _normalize_identifier(conversation.get('workflow_id')) not in {'', workflow_id}:
-        raise ValueError('The requested conversation does not belong to this workflow.')
+        raise PublicValueError('The requested conversation does not belong to this workflow.')
 
     if not workflow and conversation:
         workflow = get_personal_workflow(user_id, conversation.get('workflow_id'))
@@ -1169,7 +1268,7 @@ def _resolve_workflow_activity_context(user_id, conversation_id='', workflow_id=
         )
 
     if run_record and conversation_id and _normalize_identifier(run_record.get('conversation_id')) not in {'', conversation_id}:
-        raise ValueError('The requested run does not belong to this workflow conversation.')
+        raise PublicValueError('The requested run does not belong to this workflow conversation.')
 
     thoughts = []
     if run_record and conversation_id and _normalize_identifier(run_record.get('assistant_message_id')):
@@ -1215,16 +1314,16 @@ def _resolve_group_workflow_activity_context(user_id, group_id, conversation_id=
     run_id = _normalize_identifier(run_id)
 
     if not any([conversation_id, workflow_id, run_id]):
-        raise ValueError('A workflow activity request needs a conversation, workflow, or run identifier.')
+        raise PublicValueError('A workflow activity request needs a conversation, workflow, or run identifier.')
 
     workflow = get_group_workflow(group_id, workflow_id) if workflow_id else None
     run_record = get_group_workflow_run(group_id, run_id) if run_id else None
 
     if run_id and not run_record:
-        raise ValueError('Workflow run not found.')
+        raise PublicValueError('Workflow run not found.')
 
     if run_record and workflow_id and _normalize_identifier(run_record.get('workflow_id')) != workflow_id:
-        raise ValueError('The requested run does not belong to this workflow.')
+        raise PublicValueError('The requested run does not belong to this workflow.')
 
     if run_record and not workflow:
         workflow = get_group_workflow(group_id, run_record.get('workflow_id'))
@@ -1235,7 +1334,7 @@ def _resolve_group_workflow_activity_context(user_id, group_id, conversation_id=
     conversation = _load_group_workflow_conversation(group_id, conversation_id) if conversation_id else None
 
     if conversation and workflow_id and _normalize_identifier(conversation.get('workflow_id')) not in {'', workflow_id}:
-        raise ValueError('The requested conversation does not belong to this workflow.')
+        raise PublicValueError('The requested conversation does not belong to this workflow.')
 
     if not workflow and conversation:
         workflow = get_group_workflow(group_id, conversation.get('workflow_id'))
@@ -1248,7 +1347,7 @@ def _resolve_group_workflow_activity_context(user_id, group_id, conversation_id=
         )
 
     if run_record and conversation_id and _normalize_identifier(run_record.get('conversation_id')) not in {'', conversation_id}:
-        raise ValueError('The requested run does not belong to this workflow conversation.')
+        raise PublicValueError('The requested run does not belong to this workflow conversation.')
 
     run_owner_user_id = _normalize_identifier(
         (run_record or {}).get('user_id')
@@ -1658,6 +1757,24 @@ def register_route_backend_workflows(bp):
         return _workflow_execution_history_response(
             workflow_id, run_id, group=True, execution_id=execution_id, attempt=attempt, representation='provenance',
         )
+
+    @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/steps', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('allow_user_workflows')
+    @workflow_user_required
+    def get_user_workflow_run_steps(workflow_id, run_id):
+        return _workflow_run_steps_response(workflow_id, run_id)
+
+    @bp.route('/api/group/workflows/<workflow_id>/runs/<run_id>/steps', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required('enable_group_workspaces')
+    @enabled_required('allow_group_workflows')
+    def get_group_workflow_run_steps(workflow_id, run_id):
+        return _workflow_run_steps_response(workflow_id, run_id, group=True)
 
     @bp.route('/api/user/workflows/<workflow_id>/runs/<run_id>/executions', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -2152,20 +2269,10 @@ def register_route_backend_workflows(bp):
                 update_runtime_fields=lambda updates: update_personal_workflow_runtime_fields(user_id, workflow_id, updates),
             )
         except LookupError:
-            logging.exception(
-                "LookupError while cancelling personal workflow run. workflow_id=%s run_id=%s user_id=%s",
-                sanitize_log_message(workflow_id),
-                sanitize_log_message(run_id),
-                user_id,
-            )
+            log_event("LookupError while cancelling personal workflow run.", extra={"workflow_id": workflow_id, "run_id": run_id, "user_id": user_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Workflow run not found.'}), 404
         except WorkflowCancellationConflictError as exc:
-            logging.exception(
-                "WorkflowCancellationConflictError while cancelling personal workflow run. workflow_id=%s run_id=%s user_id=%s",
-                sanitize_log_message(workflow_id),
-                sanitize_log_message(run_id),
-                user_id,
-            )
+            log_event("WorkflowCancellationConflictError while cancelling personal workflow run.", extra={"workflow_id": workflow_id, "run_id": run_id, "user_id": user_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': exc.public_message}), 409
 
         return jsonify({'success': True, 'workflow': updated_workflow, 'run': run_record}), 202
@@ -2269,7 +2376,11 @@ def register_route_backend_workflows(bp):
         try:
             resume_workflow = _build_resume_failed_workflow(workflow, failed_items)
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'The failed items could not be resumed. Check the workflow and try again.', context='resume_failed_user_workflow_items')}), 400
+
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
 
         lock_document = acquire_distributed_task_lock(f'workflow_run_{workflow_id}', lease_seconds=900)
         if not lock_document:
@@ -2568,25 +2679,13 @@ def register_route_backend_workflows(bp):
         try:
             group_id, _ = _resolve_group_workflow_request_group(user_id)
         except ValueError as exc:
-            logging.exception(
-                "Invalid group workflow request during cancellation. user_id=%s workflow_id=%s",
-                user_id,
-                sanitize_log_message(workflow_id),
-            )
+            log_event("Invalid group workflow request during cancellation.", extra={"user_id": user_id, "workflow_id": workflow_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Invalid group workflow request.'}), 400
         except LookupError as exc:
-            logging.exception(
-                "Group workspace lookup failed during workflow cancellation. user_id=%s workflow_id=%s",
-                user_id,
-                sanitize_log_message(workflow_id),
-            )
+            log_event("Group workspace lookup failed during workflow cancellation.", extra={"user_id": user_id, "workflow_id": workflow_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Group workspace not found.'}), 404
         except PermissionError as exc:
-            logging.exception(
-                "Unauthorized group workflow cancellation attempt. user_id=%s workflow_id=%s",
-                user_id,
-                sanitize_log_message(workflow_id),
-            )
+            log_event("Unauthorized group workflow cancellation attempt.", extra={"user_id": user_id, "workflow_id": workflow_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Not authorized to access this group workspace.'}), 403
 
         workflow = get_group_workflow(group_id, workflow_id)
@@ -2720,11 +2819,11 @@ def register_route_backend_workflows(bp):
         try:
             group_id, _ = _resolve_active_group_for_workflows(user_id)
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='resume_failed_group_workflow_items')}), 400
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='resume_failed_group_workflow_items')}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='resume_failed_group_workflow_items')}), 403
 
         workflow = get_group_workflow(group_id, workflow_id)
         if not workflow:
@@ -2760,7 +2859,11 @@ def register_route_backend_workflows(bp):
                     for task in resume_workflow['tasks']
                 ]
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'The failed items could not be resumed. Check the workflow and try again.', context='resume_failed_group_workflow_items')}), 400
+
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
 
         lock_document = acquire_distributed_task_lock(f'group_workflow_run_{group_id}_{workflow_id}', lease_seconds=900)
         if not lock_document:
@@ -2942,6 +3045,9 @@ def register_route_backend_workflows(bp):
                 'active_run_id': workflow.get('active_run_id'),
                 'status': workflow.get('status'),
             }), 409
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
         if workflow.get('durable_execution') is True:
             return _queue_workflow_response(workflow, user_id)
 
@@ -3106,6 +3212,9 @@ def register_route_backend_workflows(bp):
                 'active_run_id': workflow.get('active_run_id'),
                 'status': workflow.get('status'),
             }), 409
+        refusal = _m365_admission_refusal(workflow)
+        if refusal:
+            return refusal
         if workflow.get('durable_execution') is True:
             return _queue_workflow_response(workflow, user_id)
 

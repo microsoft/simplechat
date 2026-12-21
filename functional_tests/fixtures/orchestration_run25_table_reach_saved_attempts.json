@@ -1,0 +1,1017 @@
+{
+ "_about": "Run 25 saved attempts of OAGT-04 turn 1 (build 1.0.235), read from the saved runs (read-only) and scrubbed: document ids are doc-N, step ids stepN, input names input-N, deliverable ids deliverable-N, and every other text value (instructions, questions, agent names) is a token t-N, the same token for the same text in every attempt. Closed values of the plan contract are kept. Failures are the saved ones: no execution code and no observation.",
+ "attempts": [
+  {
+   "id": "run-a1",
+   "attempt_index": 1,
+   "status": "failed",
+   "plan": {
+    "planner_contract_version": 2,
+    "deliverables": [
+     {
+      "id": "deliverable-1",
+      "kind": "answer",
+      "description": "t-9"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "step1",
+      "capability_id": "document_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "analysis_prompt": "t-1",
+       "document_ids": [
+        "doc-1"
+       ],
+       "doc_scope": "all"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "findings",
+        "kind": "records-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "report",
+        "kind": "markdown-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step2",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "question": "t-2",
+       "native_operation": "analysis",
+       "document_ids": [
+        "doc-2"
+       ],
+       "task_type": "hierarchical_analysis",
+       "query_expression": "t-3"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "analysis",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step3",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-4",
+       "task": "t-5",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step4",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-6",
+       "task": "t-7",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step5",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step3",
+       "step4"
+      ],
+      "arguments": {
+       "instruction": "t-8",
+       "knowledge_basis": "sources",
+       "response_policy": "available_information",
+       "content_intent": "substantive",
+       "tabular_requirement": {
+        "mode": "overview",
+        "document_ids": [
+         "doc-2"
+        ]
+       }
+      },
+      "inputs": {
+       "input-3": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step3",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       },
+       "input-4": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step4",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "answer",
+        "kind": "markdown-v1"
+       }
+      ],
+      "delivers": [
+       "deliverable-1"
+      ]
+     }
+    ],
+    "final_response": {
+     "version": "orchestration-input-binding-v1",
+     "output_name": "answer",
+     "step_id": "step5"
+    }
+   },
+   "steps": [
+    {
+     "step_id": "step1",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step2",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step3",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step4",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step5",
+     "capability_id": "compose",
+     "status": "failed",
+     "failure": {
+      "code": "result_invalid",
+      "capability_id": "compose",
+      "repeats_on_retry": true,
+      "step_id": "step5"
+     }
+    }
+   ]
+  },
+  {
+   "id": "run-a2",
+   "attempt_index": 2,
+   "status": "failed",
+   "plan": {
+    "planner_contract_version": 2,
+    "deliverables": [
+     {
+      "id": "deliverable-1",
+      "kind": "answer",
+      "description": "t-9"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "step1",
+      "capability_id": "document_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "analysis_prompt": "t-1",
+       "document_ids": [
+        "doc-1"
+       ],
+       "doc_scope": "all"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "findings",
+        "kind": "records-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "report",
+        "kind": "markdown-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step2",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "question": "t-2",
+       "native_operation": "analysis",
+       "document_ids": [
+        "doc-2"
+       ],
+       "task_type": "hierarchical_analysis",
+       "query_expression": "t-3"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "analysis",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step3",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-4",
+       "task": "t-5",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step4",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-6",
+       "task": "t-7",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step6",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step3",
+       "step4"
+      ],
+      "arguments": {
+       "instruction": "t-10",
+       "knowledge_basis": "sources",
+       "response_policy": "available_information",
+       "content_intent": "substantive",
+       "tabular_requirement": {
+        "mode": "overview",
+        "document_ids": [
+         "doc-2"
+        ]
+       }
+      },
+      "inputs": {
+       "input-3": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step3",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       },
+       "input-4": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step4",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "answer",
+        "kind": "markdown-v1"
+       }
+      ],
+      "delivers": [
+       "deliverable-1"
+      ]
+     }
+    ],
+    "final_response": {
+     "version": "orchestration-input-binding-v1",
+     "output_name": "answer",
+     "step_id": "step6"
+    }
+   },
+   "steps": [
+    {
+     "step_id": "step1",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step2",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step3",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step4",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step6",
+     "capability_id": "compose",
+     "status": "failed",
+     "failure": {
+      "code": "result_invalid",
+      "capability_id": "compose",
+      "repeats_on_retry": true,
+      "step_id": "step6"
+     }
+    }
+   ]
+  },
+  {
+   "id": "run-a3",
+   "attempt_index": 3,
+   "status": "failed",
+   "plan": {
+    "planner_contract_version": 2,
+    "deliverables": [
+     {
+      "id": "deliverable-1",
+      "kind": "answer",
+      "description": "t-9"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "step1",
+      "capability_id": "document_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "analysis_prompt": "t-1",
+       "document_ids": [
+        "doc-1"
+       ],
+       "doc_scope": "all"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "findings",
+        "kind": "records-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "report",
+        "kind": "markdown-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step2",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "question": "t-2",
+       "native_operation": "analysis",
+       "document_ids": [
+        "doc-2"
+       ],
+       "task_type": "hierarchical_analysis",
+       "query_expression": "t-3"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "analysis",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step3",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-4",
+       "task": "t-5",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step4",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-6",
+       "task": "t-7",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step7",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step3",
+       "step4"
+      ],
+      "arguments": {
+       "instruction": "t-11",
+       "knowledge_basis": "sources",
+       "response_policy": "available_information",
+       "content_intent": "substantive",
+       "tabular_requirement": {
+        "mode": "overview",
+        "document_ids": [
+         "doc-2"
+        ]
+       }
+      },
+      "inputs": {
+       "input-5": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step3",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       },
+       "input-6": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step4",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "answer",
+        "kind": "markdown-v1"
+       }
+      ],
+      "delivers": [
+       "deliverable-1"
+      ]
+     }
+    ],
+    "final_response": {
+     "version": "orchestration-input-binding-v1",
+     "output_name": "answer",
+     "step_id": "step7"
+    }
+   },
+   "steps": [
+    {
+     "step_id": "step1",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step2",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step3",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step4",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step7",
+     "capability_id": "compose",
+     "status": "failed",
+     "failure": {
+      "code": "result_invalid",
+      "capability_id": "compose",
+      "repeats_on_retry": true,
+      "step_id": "step7"
+     }
+    }
+   ]
+  },
+  {
+   "id": "run-a4",
+   "attempt_index": 4,
+   "status": "failed",
+   "plan": {
+    "planner_contract_version": 2,
+    "deliverables": [
+     {
+      "id": "deliverable-1",
+      "kind": "answer",
+      "description": "t-9"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "step1",
+      "capability_id": "document_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "analysis_prompt": "t-1",
+       "document_ids": [
+        "doc-1"
+       ],
+       "doc_scope": "all"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "findings",
+        "kind": "records-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "report",
+        "kind": "markdown-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step2",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [],
+      "arguments": {
+       "question": "t-2",
+       "native_operation": "analysis",
+       "document_ids": [
+        "doc-2"
+       ],
+       "task_type": "hierarchical_analysis",
+       "query_expression": "t-3"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "name": "analysis",
+        "kind": "structured-v1"
+       },
+       {
+        "name": "coverage",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step3",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-4",
+       "task": "t-5",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step4",
+      "capability_id": "agent_invoke",
+      "role": "gather",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step1",
+       "step2"
+      ],
+      "arguments": {
+       "agent_name": "t-6",
+       "task": "t-7",
+       "execution_intent": "gather"
+      },
+      "inputs": {
+       "input-1": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step1",
+         "output_name": "report",
+         "existing_result": null
+        }
+       },
+       "input-2": {
+        "allow_partial": false,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step2",
+         "output_name": "analysis",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "prepared",
+        "kind": "structured-v1"
+       }
+      ]
+     },
+     {
+      "step_id": "step8",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "optional": false,
+      "depends_on": [
+       "step3",
+       "step4"
+      ],
+      "arguments": {
+       "instruction": "t-12",
+       "knowledge_basis": "sources",
+       "response_policy": "available_information",
+       "content_intent": "substantive",
+       "tabular_requirement": {
+        "mode": "overview",
+        "document_ids": [
+         "doc-2"
+        ]
+       }
+      },
+      "inputs": {
+       "input-5": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step3",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       },
+       "input-6": {
+        "allow_partial": true,
+        "binding": {
+         "version": "orchestration-input-binding-v1",
+         "step_id": "step4",
+         "output_name": "prepared",
+         "existing_result": null
+        }
+       }
+      },
+      "outputs": [
+       {
+        "name": "answer",
+        "kind": "markdown-v1"
+       }
+      ],
+      "delivers": [
+       "deliverable-1"
+      ]
+     }
+    ],
+    "final_response": {
+     "version": "orchestration-input-binding-v1",
+     "output_name": "answer",
+     "step_id": "step8"
+    }
+   },
+   "steps": [
+    {
+     "step_id": "step1",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step2",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step3",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step4",
+     "capability_id": "agent_invoke",
+     "status": "completed",
+     "failure": null
+    },
+    {
+     "step_id": "step8",
+     "capability_id": "compose",
+     "status": "failed",
+     "failure": {
+      "code": "result_invalid",
+      "capability_id": "compose",
+      "repeats_on_retry": true,
+      "step_id": "step8"
+     }
+    }
+   ]
+  }
+ ]
+}

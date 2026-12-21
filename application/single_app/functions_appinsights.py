@@ -1,5 +1,6 @@
 # functions_appinsights.py
 
+import copy
 import hashlib
 import logging
 import os
@@ -17,6 +18,17 @@ from functions_assist_diagnostics import ASSIST_DIAGNOSTIC_TEXT, safe_assist_dia
 from semantic_kernel_plugins.sql_connection_diagnostics import (
     SQL_CONTEXT_KEYS, SQL_ENGINES, valid_native_error, valid_sql_context_property, valid_sqlstate,
 )
+
+# Names other modules take from this one, through `from functions_appinsights import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "configure_diagnostic_context_provider",
+    "ensure_console_error_logging",
+    "setup_appinsights_logging",
+]
+
 
 # Singleton for the logger and Azure Monitor configuration
 _appinsights_logger = None
@@ -79,6 +91,39 @@ SECRET_ASSIGNMENT_RE = re.compile(
 )
 AUTHORIZATION_VALUE_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
 LOG_CONTROL_CHAR_RE = re.compile(r"[\r\n\t]+")
+# Identifier privacy (from 1.0.205). Every identifier this application issues or receives is a
+# GUID or contains one: Entra object ids and conversation, message, agent, document, group,
+# workflow and run ids. In text that leaves for Application Insights, an identifier-shaped run
+# shows as ``id:<first 12 hex of its SHA-256>``, a prefix of the ``sc_<key>_hash`` an ``extra``
+# id key gets, so a record can still be found from an id; an email address leaves as ``[email]``.
+#
+# One rule covers a GUID however it is written (with dashes, without, or cut short): a run of
+# hex digits and dashes, not part of a longer word, holding at least
+# ``IDENTIFIER_MIN_HEX_DIGITS`` hex digits with both a digit and a letter among them. Plain
+# numbers (counts, timestamps) and plain words have no letter or no digit and stay as written.
+IDENTIFIER_HEX_RUN_RE = re.compile(r"[0-9A-Fa-f-]+")
+IDENTIFIER_MIN_HEX_DIGITS = 8
+# An email is found from its "@": the domain run is one character class, the local part is
+# read backwards by hand, and the runs of separate addresses never overlap, so scanning stays
+# linear on any input (a pattern that starts with the local part is quadratic on long runs).
+IDENTIFIER_EMAIL_DOMAIN_RE = re.compile(r"@[A-Za-z0-9.-]+")
+IDENTIFIER_EMAIL_LOCAL_CHARACTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-"
+)
+IDENTIFIER_TOKEN_PREFIX = "id:"
+IDENTIFIER_TOKEN_LENGTH = 12
+REDACTED_EMAIL_VALUE = "[email]"
+# An ``extra`` key naming one identifier (``user_id``, ``agent_id``, ``run_id``...) also leaves
+# as ``sc_<key>_hash``. Values longer than this are not identifiers and are not hashed.
+IDENTIFIER_HASH_MAX_LENGTH = 128
+IDENTIFIER_KEY_RE = re.compile(r"(?i)[a-z][a-z0-9_]{0,76}_id")
+# Kept-text keys holding a reference a service or this application issued (a correlation id a
+# support ticket quotes as issued, an endpoint fingerprint), not a person's or a record's; their
+# ids are not replaced. Emails still are.
+SERVICE_CORRELATION_TEXT_KEYS = frozenset({
+    "correlationid", "diagnosticrunid", "endpointfingerprint", "httpattemptid", "jobid",
+    "providerrequestid",
+})
 LOG_RECORD_RESERVED_ATTRS = {
     "args",
     "asctime",
@@ -112,12 +157,17 @@ LOGGER_SAFE_TEXT_MAX_LENGTH = 1024
 LOGGER_APPLICATION_VERSION_MAX_LENGTH = 64
 EXCEPTION_TYPE_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 EXCEPTION_SITE_MAX_FRAMES = 6
+# ``error_site``: frames as ``file.py:function:line``, innermost first. ``format_error_site``
+# writes it and ``error_site_frames`` reads it.
+ERROR_SITE_SEPARATOR = " < "
+ERROR_SITE_FRAME_RE = re.compile(r"([^:\s]+\.py):([^:\s]+):([0-9]+)")
 _APPLICATION_ROOT = os.path.dirname(os.path.abspath(__file__))
 # Diagnostic keys whose sanitized text may be retained; everything else stays a length.
 LOGGER_SAFE_TEXT_KEYS = frozenset({
     "attempt",
     "container",
     "containername",
+    "correlationid",
     "diagnosticrunid",
     "endpointfingerprint",
     "error",
@@ -235,6 +285,9 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # and whether the request, the default or the classic settings chose it), and the error
     # type and parameter name a provider gave when it refused that edit's request.
     "modelprovider", "modelsource", "providererrortype", "providerparam",
+    # Added in 1.0.205: the application's own activity codes, which replace the values a
+    # message used to name in its text (activity logging and chat activity records).
+    "activitytype", "messagetype",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
@@ -271,17 +324,178 @@ def diagnostic_log_context(*, user_id=None, conversation_id=None):
         _diagnostic_context.reset(token)
 
 
+def identifier_hash(value: str) -> str:
+    """The full SHA-256 hex of an identifier: the value of every ``sc_<key>_hash`` field."""
+    return hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _email_domain_length(run: str) -> int:
+    """The length of the address's domain at the start of ``run``, or 0 when it is not one.
+
+    A domain is dot-separated labels of letters, digits and hyphens that ends in a label of
+    two or more letters. Text after that last label (a sentence's full stop) is not part of it.
+    """
+    labels = run.split(".")
+    # Every label before the last must be non-empty, so the last label is at most one past
+    # the first empty one; the end offset of each label is summed once.
+    first_empty = next((index for index, label in enumerate(labels) if not label), len(labels))
+    ends = []
+    offset = -1
+    for label in labels[:first_empty + 1]:
+        offset += len(label) + 1
+        ends.append(offset)
+    for index in range(min(first_empty, len(labels) - 1), 0, -1):
+        last = labels[index]
+        letters = len(last) - len(last.lstrip("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        if letters >= 2:
+            return ends[index - 1] + 1 + letters
+    return 0
+
+
+def _scrub_emails(text: str) -> str:
+    if "@" not in text:
+        return text
+    pieces = []
+    written = 0
+    for match in IDENTIFIER_EMAIL_DOMAIN_RE.finditer(text):
+        domain_length = _email_domain_length(match.group(0)[1:])
+        start = match.start()
+        while start > written and text[start - 1] in IDENTIFIER_EMAIL_LOCAL_CHARACTERS:
+            start -= 1
+        if not domain_length or start == match.start():
+            continue
+        pieces.append(text[written:start])
+        pieces.append(REDACTED_EMAIL_VALUE)
+        written = match.start() + 1 + domain_length
+    pieces.append(text[written:])
+    return "".join(pieces)
+
+
+def _is_word_character(character: str) -> bool:
+    return character.isalnum()
+
+
+def _scrub_identifier_runs(text: str) -> str:
+    pieces = []
+    written = 0
+    for match in IDENTIFIER_HEX_RUN_RE.finditer(text):
+        run = match.group(0)
+        start = match.start() + (len(run) - len(run.lstrip("-")))
+        end = match.end() - (len(run) - len(run.rstrip("-")))
+        if end - start < IDENTIFIER_MIN_HEX_DIGITS:
+            continue
+        if start > 0 and _is_word_character(text[start - 1]):
+            continue
+        if end < len(text) and _is_word_character(text[end]):
+            continue
+        # A token this scrub wrote (``id:`` and 12 hex) is not an identifier again.
+        if text[max(0, start - len(IDENTIFIER_TOKEN_PREFIX)):start] == IDENTIFIER_TOKEN_PREFIX:
+            continue
+        value = text[start:end]
+        digits = sum(character.isdigit() for character in value)
+        letters = sum(character.isalpha() for character in value)
+        if digits + letters < IDENTIFIER_MIN_HEX_DIGITS or not digits or not letters:
+            continue
+        pieces.append(text[written:start])
+        pieces.append(f"{IDENTIFIER_TOKEN_PREFIX}{identifier_hash(value)[:IDENTIFIER_TOKEN_LENGTH]}")
+        written = end
+    if not pieces:
+        return text
+    pieces.append(text[written:])
+    return "".join(pieces)
+
+
+def scrub_identifiers(text: Any, *, keep_guids: bool = False) -> str:
+    """Replace identifier-shaped runs with their hash token and emails with ``[email]``.
+
+    ``keep_guids`` keeps identifiers (for a service's own correlation reference); email
+    addresses are replaced either way.
+    """
+    text = _scrub_emails(str(text))
+    if not keep_guids:
+        text = _scrub_identifier_runs(text)
+    return text
+
+
+_CLEANED_EXCEPTION_CLASSES: Dict[type, type] = {}
+_CLEANED_EXCEPTION_CHAIN_LIMIT = 16
+
+
+def _cleaned_exception_class(exception_type: type) -> type:
+    """A stand-in class with the original's name, so telemetry still shows the exception type."""
+    cleaned = _CLEANED_EXCEPTION_CLASSES.get(exception_type)
+    if cleaned is None:
+        cleaned = type(exception_type.__name__, (Exception,), {
+            "__module__": exception_type.__module__,
+            "__qualname__": exception_type.__qualname__,
+            "__str__": lambda self: str(self.args[0]) if self.args else "",
+        })
+        _CLEANED_EXCEPTION_CLASSES[exception_type] = cleaned
+    return cleaned
+
+
+def clean_exception(exception: Optional[BaseException], _seen=None) -> Optional[BaseException]:
+    """A copy of ``exception`` and its causes whose text has had ``scrub_identifiers`` applied.
+
+    Keeps each exception's type name, module and traceback; only the text changes. The
+    original exception is not modified.
+    """
+    if exception is None:
+        return None
+    seen = _seen if _seen is not None else {}
+    if id(exception) in seen:
+        return seen[id(exception)]
+    try:
+        text = str(exception)
+    except Exception:
+        text = ""
+    cleaned = _cleaned_exception_class(type(exception))(scrub_identifiers(text))
+    cleaned.__traceback__ = exception.__traceback__
+    seen[id(exception)] = cleaned
+    if len(seen) < _CLEANED_EXCEPTION_CHAIN_LIMIT:
+        cleaned.__cause__ = clean_exception(exception.__cause__, seen)
+        cleaned.__context__ = clean_exception(exception.__context__, seen)
+    cleaned.__suppress_context__ = exception.__suppress_context__
+    return cleaned
+
+
 def _diagnostic_hashes(extra):
     context = dict(_diagnostic_context.get() or {})
     if _diagnostic_context_provider is not None:
         context.update(_diagnostic_context_provider())
     fields = {}
     extra = extra if isinstance(extra, dict) else {}
+    for key, value in extra.items():
+        key_text = str(key)
+        if not IDENTIFIER_KEY_RE.fullmatch(key_text) or _is_sensitive_log_key(key_text):
+            continue
+        if isinstance(value, str) and 0 < len(value) <= IDENTIFIER_HASH_MAX_LENGTH:
+            fields[_normalize_extra_key(f"{key_text}_hash")] = identifier_hash(value)
+    # The request's own user and conversation win over whatever a caller passed.
     for key in ("user_id", "conversation_id"):
-        value = context.get(key) or (extra or {}).get(key)
-        if isinstance(value, str) and 0 < len(value) <= 128:
-            fields[f"sc_{key}_hash"] = hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+        value = context.get(key) or extra.get(key)
+        if isinstance(value, str) and 0 < len(value) <= IDENTIFIER_HASH_MAX_LENGTH:
+            fields[f"sc_{key}_hash"] = identifier_hash(value)
     return fields
+
+
+def format_error_site(frames):
+    """Write ``(file, function, line)`` frames, innermost first, as one ``error_site`` text."""
+    return ERROR_SITE_SEPARATOR.join(f"{file}:{function}:{line}" for file, function, line in frames)
+
+
+def error_site_frames(error_site):
+    """Read an ``error_site`` back into its ``(file, function, line)`` frames, innermost first.
+
+    Raises ``ValueError`` for text ``format_error_site`` did not write.
+    """
+    frames = []
+    for text in str(error_site).split(ERROR_SITE_SEPARATOR):
+        match = ERROR_SITE_FRAME_RE.fullmatch(text)
+        if match is None:
+            raise ValueError(f"Not an error_site frame: {text!r}")
+        frames.append((match.group(1), match.group(2), int(match.group(3))))
+    return tuple(frames)
 
 
 def exception_log_fields(exc, *, frames=EXCEPTION_SITE_MAX_FRAMES):
@@ -297,11 +511,11 @@ def exception_log_fields(exc, *, frames=EXCEPTION_SITE_MAX_FRAMES):
         code = traceback.tb_frame.f_code
         path = os.path.abspath(code.co_filename)
         if path.startswith(_APPLICATION_ROOT + os.sep):
-            site.append(f"{os.path.basename(path)}:{code.co_name}:{traceback.tb_lineno}")
+            site.append((os.path.basename(path), code.co_name, traceback.tb_lineno))
         traceback = traceback.tb_next
     fields = {"error_type": type(exc).__name__}
     if site:
-        fields["error_site"] = " < ".join(reversed(site[-max(1, int(frames)):]))
+        fields["error_site"] = format_error_site(reversed(site[-max(1, int(frames)):]))
     return fields
 
 
@@ -467,10 +681,20 @@ def _logger_safe_scalar(value: Any) -> Any:
 def _build_logger_extra(
     message: Any,
     extra: Optional[Dict[str, Any]] = None,
+    *,
+    scrub: bool = True,
 ) -> Optional[Dict[str, Any]]:
-    """Build log-record properties, keeping only sanitized allowlisted diagnostic text."""
+    """Build log-record properties, keeping only sanitized allowlisted diagnostic text.
+
+    ``scrub`` replaces identifiers in the text that leaves (the message and kept-text values,
+    see ``scrub_identifiers``). Only ``[debug]`` traces pass ``scrub=False``: an administrator
+    turns them on deliberately, for a limited time, to see the values themselves.
+    """
+    message_text = sanitize_log_message(message or "")
+    if scrub:
+        message_text = scrub_identifiers(message_text)
     logger_extra: Dict[str, Any] = {
-        "sc_message": sanitize_log_message(message or "")[:MAX_LOG_STRING_LENGTH],
+        "sc_message": message_text[:MAX_LOG_STRING_LENGTH],
         "sc_message_length": len(str(message or "")),
     }
 
@@ -523,9 +747,12 @@ def _build_logger_extra(
                     if EXCEPTION_TYPE_NAME_RE.fullmatch(value):
                         logger_extra[normalized_key] = value
                 elif _is_safe_log_text_key(key):
-                    logger_extra[normalized_key] = (
-                        sanitize_log_message(value)[:LOGGER_SAFE_TEXT_MAX_LENGTH]
-                    )
+                    kept_text = sanitize_log_message(value)
+                    if scrub:
+                        kept_text = scrub_identifiers(
+                            kept_text, keep_guids=diagnostic_key in SERVICE_CORRELATION_TEXT_KEYS,
+                        )
+                    logger_extra[normalized_key] = kept_text[:LOGGER_SAFE_TEXT_MAX_LENGTH]
             else:
                 logger_extra[normalized_key] = _logger_safe_scalar(value)
 
@@ -727,7 +954,8 @@ def _emit_appinsights_debug_trace(
     trace_properties.setdefault('debug_tag', '[debug]')
     trace_properties.setdefault('debug_category', category)
     trace_message = sanitize_log_message(f"[debug] [{category}] {message}")
-    logger_extra = _build_logger_extra(trace_message, trace_properties)
+    # Debug traces keep their identifiers (explicit bypass of the identifier scrub).
+    logger_extra = _build_logger_extra(trace_message, trace_properties, scrub=False)
 
     try:
         # Use a child logger so DEBUG traces can flow to App Insights even when the
@@ -951,6 +1179,62 @@ def log_external_event(
             level=logging.ERROR,
         )
 
+# Records this module builds already carry scrubbed text (or, for debug traces, deliberately do not).
+_SELF_BUILT_RECORD_MESSAGES = frozenset({
+    LOGGER_EVENT_MESSAGE, LOGGER_DEBUG_MESSAGE, LOGGER_FALLBACK_MESSAGE, LOGGER_EXTERNAL_EVENT_MESSAGE,
+})
+_EXPORT_HANDLER_MODULE_PREFIXES = ("opentelemetry", "azure.monitor")
+
+
+class IdentifierScrubFilter(logging.Filter):
+    """Send the Application Insights exporter a copy of each record with its text scrubbed.
+
+    Direct ``logging`` calls, and third-party loggers when global logging is on, reach the
+    exporter with their text as written: such a record is rendered once, scrubbed, and sent
+    without its arguments. Any record that carries an exception, ``log_event``'s included,
+    is sent with ``clean_exception`` of it, so the exception's text (the telemetry message and
+    the last line of its stack) follows the same rule. The handler gets a copy; other
+    handlers see the original. Never rejects a record.
+    """
+
+    def filter(self, record: logging.LogRecord):
+        try:
+            replacement = None
+            if record.msg not in _SELF_BUILT_RECORD_MESSAGES:
+                rendered = record.getMessage()
+                scrubbed = scrub_identifiers(rendered)
+                if scrubbed != rendered or record.args:
+                    replacement = copy.copy(record)
+                    replacement.msg = scrubbed
+                    replacement.args = None
+            exc_info = record.exc_info
+            if isinstance(exc_info, tuple) and len(exc_info) == 3 and exc_info[1] is not None:
+                cleaned = clean_exception(exc_info[1])
+                replacement = replacement or copy.copy(record)
+                replacement.exc_info = (type(cleaned), cleaned, exc_info[2])
+                replacement.exc_text = None
+            return replacement or True
+        except Exception:
+            return True  # A record that cannot be rendered is left to the handler as it was.
+
+
+def attach_identifier_scrub_filter(logger: Optional[logging.Logger] = None) -> int:
+    """Add the identifier filter to the Application Insights export handlers on ``logger``.
+
+    ``configure_azure_monitor`` attaches its handler to the root logger. Returns how many
+    handlers carry the filter afterwards; calling it again adds no second filter.
+    """
+    logger = logger if logger is not None else logging.getLogger()
+    attached = 0
+    for handler in logger.handlers:
+        if not type(handler).__module__.startswith(_EXPORT_HANDLER_MODULE_PREFIXES):
+            continue
+        if not any(isinstance(existing, IdentifierScrubFilter) for existing in handler.filters):
+            handler.addFilter(IdentifierScrubFilter())
+        attached += 1
+    return attached
+
+
 # --- Modern Azure Monitor Application Insights setup ---
 def setup_appinsights_logging(settings):
     """
@@ -982,6 +1266,7 @@ def setup_appinsights_logging(settings):
         _azure_monitor_configured = True
         # The web app, the scheduler and an admin settings save all configure logging here.
         quiet_azure_sdk_loggers()
+        attach_identifier_scrub_filter()
 
         # Set up logger with proper exception handling
         if enable_global:

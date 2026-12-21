@@ -30,7 +30,7 @@ from config import (
     cosmos_public_documents_container,
     cosmos_search_cache_container
 )
-from functions_appinsights import sanitize_log_message
+from functions_appinsights import log_event, sanitize_log_message
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -156,7 +156,7 @@ def get_personal_document_fingerprint(user_id: str) -> Optional[str]:
         return fingerprint
         
     except Exception as e:
-        logger.error(f"Error generating personal document fingerprint for user {user_id}: {e}")
+        log_event("Error generating personal document fingerprint", extra={"user_id": user_id, "error": str(e)}, level=logging.ERROR)
         _debug_print(f"ERROR generating fingerprint: {e}", "FINGERPRINT", user_id=user_id[:8])
         return None
 
@@ -210,10 +210,7 @@ def get_group_document_fingerprint(group_id: str) -> Optional[str]:
         return fingerprint
         
     except Exception as e:
-        logger.error(
-            f"Error generating group document fingerprint for group {sanitize_log_message(group_id)}: "
-            f"{sanitize_log_message(e)}"
-        )
+        log_event("Error generating group document fingerprint", extra={"group_id": group_id, "error": str(e)}, level=logging.ERROR)
         _debug_print(f"ERROR generating fingerprint: {e}", "FINGERPRINT", group_id=group_id[:8])
         return None
 
@@ -263,10 +260,7 @@ def get_public_workspace_document_fingerprint(public_workspace_id: str) -> Optio
         return fingerprint
         
     except Exception as e:
-        logger.error(
-            "Error generating public workspace document fingerprint for workspace "
-            f"{sanitize_log_message(public_workspace_id)}: {sanitize_log_message(e)}"
-        )
+        log_event("Error generating public workspace document fingerprint", extra={"public_workspace_id": public_workspace_id, "error": str(e)}, level=logging.ERROR)
         _debug_print(f"ERROR generating fingerprint: {e}", "FINGERPRINT", workspace_id=public_workspace_id[:8])
         return None
 
@@ -510,10 +504,7 @@ def get_cached_search_results(
                 partition_key=partition_key[:25],
                 ttl_remaining=f"{seconds_remaining:.1f}s"
             )
-            logger.info(
-                f"Cache hit for key: {sanitize_log_message(cache_key)} "
-                f"(scope: {sanitize_log_message(doc_scope)}, partition: {sanitize_log_message(partition_key[:25])})"
-            )
+            log_event("Search cache hit", extra={"doc_scope": doc_scope})
             return results
         else:
             # Expired - delete from cache
@@ -643,7 +634,7 @@ def invalidate_personal_search_cache(user_id: str) -> int:
                     partition_key=user_id
                 )
             except Exception as e:
-                logger.warning(f"Failed to delete cache item {item['id']}: {e}")
+                log_event("Failed to delete cache item", extra={"cache_item_id": item['id'], "error": str(e)}, level=logging.WARNING)
         
         if count > 0:
             _debug_print(
@@ -651,7 +642,7 @@ def invalidate_personal_search_cache(user_id: str) -> int:
                 "INVALIDATION",
                 user_id=user_id[:8]
             )
-            logger.info(f"Invalidated {count} cache entries for user {sanitize_log_message(user_id)}")
+            log_event("Invalidated cache entries for user", extra={"user_id": user_id, "entry_count": count}, level=logging.INFO)
         
         return count
         
@@ -719,7 +710,7 @@ def invalidate_group_search_cache(group_id: str, *, document_id=None, strict=Fal
                     if getattr(e, "status_code", None) == 404:
                         continue
                     raise
-                logger.warning(f"Failed to delete cache item {item['id']}: {e}")
+                log_event("Failed to delete cache item", extra={"cache_item_id": item['id'], "error": str(e)}, level=logging.WARNING)
         
         if count > 0:
             _debug_print(
@@ -730,7 +721,7 @@ def invalidate_group_search_cache(group_id: str, *, document_id=None, strict=Fal
             # Rebound rather than wrapped inline so the log line keeps its text, and the
             # clear-text CodeQL alert already reported on it keeps its identity.
             group_id = sanitize_log_message(group_id)
-            logger.info(f"Invalidated {count} cache entries for group {group_id}")
+            log_event("Invalidated cache entries for group", extra={"group_id": group_id, "entry_count": count}, level=logging.INFO)
         
         return count
         
@@ -787,7 +778,7 @@ def invalidate_public_workspace_search_cache(public_workspace_id: str) -> int:
                     partition_key=item['user_id']
                 )
             except Exception as e:
-                logger.warning(f"Failed to delete cache item {item['id']}: {e}")
+                log_event("Failed to delete cache item", extra={"cache_item_id": item['id'], "error": str(e)}, level=logging.WARNING)
         
         if count > 0:
             _debug_print(
@@ -795,9 +786,7 @@ def invalidate_public_workspace_search_cache(public_workspace_id: str) -> int:
                 "INVALIDATION",
                 workspace_id=public_workspace_id[:8]
             )
-            logger.info(
-                f"Invalidated {count} cache entries for public workspace {sanitize_log_message(public_workspace_id)}"
-            )
+            log_event("Invalidated cache entries for public workspace", extra={"public_workspace_id": public_workspace_id, "entry_count": count}, level=logging.INFO)
         
         return count
         
@@ -871,7 +860,7 @@ def clear_all_cache() -> int:
                     partition_key=item['user_id']
                 )
             except Exception as e:
-                logger.warning(f"Failed to delete cache item {item['id']}: {e}")
+                log_event("Failed to delete cache item", extra={"cache_item_id": item['id'], "error": str(e)}, level=logging.WARNING)
         
         logger.info(f"Cleared all search cache ({count} entries)")
         _debug_print(f"Cleared {count} cache entries", "ADMIN")

@@ -13,8 +13,12 @@ import uuid
 from flask import Response, jsonify, make_response, request, session, stream_with_context
 
 from action_credential_contracts import ActionCredentialError
-from agent_interaction_contracts import AgentInteractionRequired
+from agent_interaction_contracts import AgentInteractionRequired, QuestionWithheld, find_agent_interaction
+from functions_chat_content_checks import CHECK_METADATA, retract_message_content
+from functions_chat_content_review import record_chat_content_incident
+from functions_chat_turn_end import end_turn_with_failure_reply
 from functions_appinsights import log_event
+from functions_person_wait_alerts import close_person_wait_alerts
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_action_credentials import (
@@ -25,8 +29,15 @@ import functions_action_credential_state as state
 from functions_user_input import (
     UserInputError, answer_request, finish_request, pending_requests, read_request, safe_request, stop_request,
 )
-from route_backend_action_credentials import _orchestration_continue
+from route_backend_action_credentials import _orchestration_continue, finish_chat_turn_wait
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+def _record_question_incident(user_id, item, stamp):
+    """A served question the content check withheld for findings, kept as a chat content incident."""
+    record_chat_content_incident({
+        "conversation_id": item["conversation_id"], "metadata": {CHECK_METADATA: stamp[CHECK_METADATA]},
+    }, user_id)
 
 
 def _input_boundary(function):
@@ -37,7 +48,11 @@ def _input_boundary(function):
         except (PermissionError, LookupError):
             response = jsonify({"error": "This question is unavailable.", "code": "not_found"}), 404
         except (UserInputError, ActionCredentialError) as error:
-            response = jsonify({"error": "This question changed or could not continue. Refresh the conversation.", "code": error.code}), error.status_code
+            response = jsonify({
+                "error": getattr(error, "public_message", None)
+                or "This question changed or could not continue. Refresh the conversation.",
+                "code": error.code,
+            }), error.status_code
         except Exception as error:
             log_event("[PLUGINS] User input could not be processed.", extra={"error_type": type(error).__name__})
             response = jsonify({"error": "Your answers could not be processed. Refresh and retry.", "code": "input_unavailable"}), 503
@@ -134,6 +149,8 @@ def _chat_continue(item, user_id):
 
     @stream_with_context
     def frames():
+        # The turn's reply once it is saved: a failure after that names it (from 1.0.220).
+        saved = None
         try:
             result = asyncio.run(execute())
             if result is None:
@@ -163,6 +180,8 @@ def _chat_continue(item, user_id):
             finished = finalize_resumed_agent_reply(
                 user_message=turn_request, reply=written, conversation_id=item["conversation_id"],
                 user_id=user_id, agent_citations=citations,
+                # What the turn's own steps made or queued before the question (from 1.0.194).
+                turn_outputs=descriptor.get("turn_outputs"),
             )
             outcome_record = finished["metadata"]["agent_reply_outcome"]
             if not written.strip():
@@ -212,18 +231,59 @@ def _chat_continue(item, user_id):
                 "conversation_id": safe_request(item)["conversation_id"], "reload_messages": True,
             }
             finish_request(user_id, item["id"], item["continuation_claim"], "completed", outcome)
+            # The turn that waited on this question ends with its reply (from 1.0.194).
+            finish_chat_turn_wait(item, user_id, "completed")
             yield serialize_sse(outcome)
         except AgentExecutionCancelled:
             finish_request(user_id, item["id"], item["continuation_claim"], "cancelled")
+            finish_chat_turn_wait(item, user_id, "interrupted")
             yield serialize_sse({"done": True, "cancelled": True, "full_content": ""})
         except AgentInteractionRequired as error:
             finish_request(user_id, item["id"], item["continuation_claim"], "superseded")
-            yield serialize_sse(error.event)
+            # Not named frame: that made the execution frame read above local to frames(), so
+            # reading its citations raised UnboundLocalError (from 1.0.220; run 24 NASA-02).
+            for wait_frame in finish_chat_turn_wait(item, user_id, "interrupted", error.event):
+                yield serialize_sse(wait_frame)
         except Exception as error:
+            withheld = find_agent_interaction(error, QuestionWithheld)
+            if withheld is not None:
+                # The agent asked again and its question did not pass the reply's content check,
+                # after it was told (from 1.0.195). The turn ends as a removed reply does.
+                saved = _persist_screened_assistant(retract_message_content({
+                    "id": f"input_answer_{state.key_for(descriptor['checkpoint_id'])}",
+                    "conversation_id": item["conversation_id"],
+                    "timestamp": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
+                    "agent_name": target.get("name"),
+                    "agent_display_name": target.get("display_name") or target.get("name"),
+                }, withheld.decision.result), user_id, settings=settings)
+                outcome = {
+                    "done": True, "blocked": True, "role": "safety", "full_content": saved["content"],
+                    "message_id": saved["id"], "reload_messages": True,
+                    "conversation_id": safe_request(item)["conversation_id"],
+                }
+                finish_request(user_id, item["id"], item["continuation_claim"], "completed", outcome)
+                finish_chat_turn_wait(item, user_id, "completed")
+                yield serialize_sse(outcome)
+                return
             # A post-resume failure may follow a real effect. Never restart this execution.
             finish_request(user_id, item["id"], item["continuation_claim"], "failed")
-            log_event("[PLUGINS] Agent answer continuation stopped.", extra={"error_type": type(error).__name__})
-            yield serialize_sse({"error": "The saved work could not finish. It was not automatically replayed.", "done": True})
+            finish_chat_turn_wait(item, user_id, "failed")
+            log_event("[PLUGINS] Agent answer continuation stopped.", extra={
+                "error_type": type(error).__name__, "reply_saved": saved is not None,
+            })
+            # The turn ends with a saved reply that says it failed, under the id its answer
+            # would have had; an answer saved before the failure is named instead (from 1.0.220).
+            publish = credential_services().publish_chat_result
+            yield serialize_sse(end_turn_with_failure_reply(
+                message_id=f"input_answer_{state.key_for(descriptor['checkpoint_id'])}",
+                conversation_id=item["conversation_id"], user_id=user_id,
+                content="The saved work could not finish. It was not automatically replayed.",
+                code="input_continuation_failed", saved=saved,
+                persist=lambda message, owner: _persist_screened_assistant(message, owner, settings=settings),
+                publish=(lambda reply: publish(user_id, item, reply)) if publish else None,
+                frame_conversation_id=safe_request(item)["conversation_id"],
+                agent_name=target.get("name"), agent_display_name=target.get("display_name"),
+            ))
 
     return Response(frames(), mimetype="text/event-stream", headers={"Cache-Control": "no-store"})
 
@@ -247,7 +307,9 @@ def register_route_backend_user_input(bp):
             raise UserInputError("input_invalid", 400)
         context = authorize_conversation(user_id, conversation_id)
         return jsonify({
-            "requests": pending_requests(user_id, pending_execution_ids(context, conversation_id)),
+            "requests": pending_requests(
+                user_id, pending_execution_ids(context, conversation_id), _record_question_incident,
+            ),
             "csrf_token": _csrf_token(),
         })
 
@@ -259,6 +321,9 @@ def register_route_backend_user_input(bp):
     def user_input_answer(request_id):
         user_id = get_current_user_id()
         item = answer_request(user_id, request_id, _body())
+        if item["status"] == "cancelled" and item["continuation"].get("mode") == "chat":
+            # The person declined the question: the turn that waited on it ends (from 1.0.194).
+            finish_chat_turn_wait(item, user_id, "interrupted")
         if item["status"] == "cancelled" and item["continuation"].get("run_id"):
             from functions_orchestration_recovery import request_cancellation
 
@@ -293,6 +358,8 @@ def register_route_backend_user_input(bp):
         claimed = state.replace(user_id, item, {
             "status": "continuing", "continuation_claim": uuid.uuid4().hex,
         }, item["_etag"])
+        # The person answered: the alert for this question has done its work (from 1.0.194).
+        close_person_wait_alerts(request_id=request_id)
         try:
             return _orchestration_continue(claimed, user_id) if item["continuation"]["mode"] == "orchestration" else _chat_continue(claimed, user_id)
         except Exception:

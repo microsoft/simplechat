@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/static/css/chats.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/openlayers/ol.css') }}">
     {% if app_settings.enable_speech_to_text_input %}
-    <link rel="stylesheet" href="/static/css/chat-speech-input.css">
+    <link rel="stylesheet" href="/static/css/chat-speech-input.css?v={{ config['VERSION'] }}">
     {% endif %}
     <style>
         /* Initial layout styles to prevent chat shell shifting on load */

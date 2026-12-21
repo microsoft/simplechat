@@ -26,6 +26,7 @@ from unittest.mock import Mock, patch
 
 from flask import Blueprint, Flask, jsonify, request, session
 import werkzeug
+from test_support.public_error_names import add_public_error_names
 
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
@@ -227,9 +228,14 @@ def delegation_environment():
         yield helper, services
 
 
+def application_source(filename):
+    """The readable source of an application file; ``chat_sources.CHAT_SOURCES`` is one already."""
+    return filename if hasattr(filename, "read_text") else APP_ROOT / filename
+
+
 def execute_functions(filename, names, namespace, *, blueprint=None):
     """Execute actual definitions/decorators without importing unrelated Azure routes."""
-    tree = ast.parse((APP_ROOT / filename).read_text(encoding="utf-8"))
+    tree = ast.parse(application_source(filename).read_text(encoding="utf-8"))
     selected = []
     found = set()
     for node in tree.body:
@@ -249,6 +255,7 @@ def execute_functions(filename, names, namespace, *, blueprint=None):
             ):
                 selected.append(node)
     assert found == set(names), f"Missing executable definitions: {set(names) - found}"
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), filename, "exec"), namespace)
 
 

@@ -251,7 +251,7 @@ def _normalize_workflow_tasks(
         if structured and raw_task.keys() - {
             'id', 'type', 'name', 'instructions', 'order', 'runner', 'document_action', 'inputs',
             'reference_ids', 'output_contract', 'approval', 'publication', 'input_processing', 'chat_execution',
-            'm365_sources',
+            'm365_sources', 'file_output',
         }:
             raise ValueError('A structured task contains unsupported executable fields.')
 
@@ -884,8 +884,8 @@ def get_personal_workflows(user_id):
         return []
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflows for user {user_id}: {exc}',
-            extra={'user_id': user_id},
+            "[WORKFLOW_STORE] Error fetching workflows for user",
+            extra={"error": str(exc), 'user_id': user_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -901,8 +901,8 @@ def get_personal_workflow(user_id, workflow_id):
         return None
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow {workflow_id}: {exc}',
-            extra={'user_id': user_id, 'workflow_id': workflow_id},
+            "[WORKFLOW_STORE] Error fetching workflow",
+            extra={"error": str(exc), 'user_id': user_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -996,8 +996,8 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
     )
     attach_plan_replay = None
     if has_replay_payload:
-        # Plan replay is a server-owned task envelope; importing here avoids a workflow-store import cycle.
-        from functions_workflow_plan_replay import (
+        # Plan replay is a server-owned task envelope; only a workflow with one loads its contract.
+        from functions_workflow_plan_replay_contract import (
             PlanReplaySaveError,
             attach_plan_replay,
             normalize_plan_replay_update,
@@ -1385,8 +1385,8 @@ def list_personal_workflow_runs(user_id, workflow_id, limit=25):
         return [_strip_cosmos_metadata(item) for item in items[:limit]]
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow runs for {workflow_id}: {exc}',
-            extra={'user_id': user_id, 'workflow_id': workflow_id},
+            "[WORKFLOW_STORE] Error fetching workflow runs",
+            extra={"error": str(exc), 'user_id': user_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1402,8 +1402,8 @@ def get_personal_workflow_run(user_id, run_id):
         return None
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow run {run_id}: {exc}',
-            extra={'user_id': user_id, 'run_id': run_id},
+            "[WORKFLOW_STORE] Error fetching workflow run",
+            extra={"error": str(exc), 'user_id': user_id, 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1438,8 +1438,8 @@ def get_latest_personal_workflow_run_for_conversation(user_id, conversation_id, 
         return _strip_cosmos_metadata(items[0])
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching latest run for conversation {conversation_id}: {exc}',
-            extra={'user_id': user_id, 'conversation_id': conversation_id, 'workflow_id': workflow_id},
+            "[WORKFLOW_STORE] Error fetching latest run for conversation",
+            extra={"error": str(exc), 'user_id': user_id, 'conversation_id': conversation_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1517,8 +1517,8 @@ def get_personal_workflow_run_item(run_id, item_id):
         return None
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow run item {item_id}: {exc}',
-            extra={'run_id': run_id, 'item_id': item_id},
+            "[WORKFLOW_STORE] Error fetching workflow run item",
+            extra={"error": str(exc), 'run_id': run_id, 'item_id': item_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1564,8 +1564,8 @@ def list_personal_workflow_run_items(run_id, limit=1000):
         return [_strip_cosmos_metadata(item) for item in visible_items[:limit]]
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow run items for {run_id}: {exc}',
-            extra={'run_id': run_id},
+            "[WORKFLOW_STORE] Error fetching workflow run items",
+            extra={"error": str(exc), 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )

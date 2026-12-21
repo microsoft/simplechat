@@ -76,6 +76,7 @@ import { choosePlanSubmissionId, rememberPlanSubmission } from './planSubmission
 import { canonicalPlanReferences, PlanReferenceError, type PlanReference } from './planReferences';
 import { announceCompletedReply } from './replyEvents';
 import { currentConversationEpoch, useChatStore } from '../stores/chatStore';
+import { currentConnection, useTokenAllowanceStore } from '../stores/tokenAllowanceStore';
 import { chatPendingActionsStore } from '../stores/m365PendingActionsStore';
 import {
     selectEdits,
@@ -845,6 +846,7 @@ async function dispatchPlan(
                 }
                 errored = true;
                 failure = message;
+                useTokenAllowanceStore.getState().noteFailure(currentConnection(), error, message);
                 if (context.serverManaged) {
                     updateQuestionPlanning({
                         conversation_id: currentConversationId, turn_id: currentTurnId,
@@ -1248,6 +1250,33 @@ export async function approveAndRunPlan(params: {
     ));
 }
 
+/**
+ * Give the thread back while a run waits: the one thing a wait does to the page's busy state.
+ *
+ * Releases only the browser's streaming surface. The attempt stays in flight, without
+ * manufacturing an assistant answer or a new execution for the durable computation.
+ */
+function releaseWaitingSurface(conversationId: string, turnId: string | undefined): void {
+    useChatStore.getState().settleOrchestrationTurn(conversationId, { turnId, status: 'planned', attemptState: 'waiting' });
+}
+
+/**
+ * Release the surface of a run this page follows by reading it, once it waits on the person
+ * (from 1.0.242).
+ *
+ * A run this page streams says so on its stream. One it polls says so on its record, and the
+ * surface stayed up: the person's form showed "Submitting your answers…" with no fields, and
+ * could not be sent, until a reload (run 25, OWEB-06). A run this page is streaming right now is
+ * left alone, so a read that was overtaken by the answer's continuation cannot end it.
+ */
+function releasePolledPersonWait(conversationId: string, record: PersistedRun): void {
+    if (!record.turn_id || activeControllers.has(conversationId) || !isOrchestrationRunWaitingOnPerson(record)) return;
+    const chat = useChatStore.getState();
+    // With no orchestration surface on screen, what is streaming there is some other reply.
+    if (chat.activeConversationId === conversationId && !chat.orchestrationSurface) return;
+    releaseWaitingSurface(conversationId, record.turn_id);
+}
+
 async function executeSavedPlan(
     conversationId: string,
     turnId: string,
@@ -1338,9 +1367,7 @@ async function executeSavedPlan(
         if (selectPlan(current, conversationId, turnId)?.run_id === runId) {
             current.setPlan(conversationId, turnId, waitingPlan);
         }
-        // Release only the browser's streaming surface. Keep the attempt in flight, without
-        // manufacturing an assistant answer or a new execution for the durable computation.
-        useChatStore.getState().settleOrchestrationTurn(conversationId, { turnId, status: 'planned', attemptState: 'waiting' });
+        releaseWaitingSurface(conversationId, turnId);
     };
     const result = await runOrchestration(
         runBody,
@@ -1661,6 +1688,11 @@ function holdFailedAttempt(
         // No attempt follows after all: this attempt is the turn's end, and its reply shows why.
         useOrchestrationStore.getState().updateRunRecovery(runId, { turn_continues: undefined });
         settleFailed();
+        // The streamed reply said the next attempt follows. Once the server stops, it writes the
+        // reply again for what the person can do now (from 1.0.190), so the saved one is read.
+        if (useChatStore.getState().activeConversationId === conversationId) {
+            void useChatStore.getState().reloadMessages();
+        }
     });
 }
 
@@ -1879,6 +1911,7 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
             if (continueUnasked) void continueFailedRunAutomatically(conversationId, runId);
             return;
         }
+        releasePolledPersonWait(conversationId, record);
         current.updateRunRecovery(runId, {
             checking: false, transportUnknown: false,
             error: terminal ? 'The server is saving the final response. Checking saved status; no retry will start.' : null,
@@ -2492,7 +2525,11 @@ export async function submitPlanRevision(
                     );
                 }
             },
-            onError: (message, error) => { failure = message; info = error; },
+            onError: (message, error) => {
+                failure = message;
+                info = error;
+                useTokenAllowanceStore.getState().noteFailure(currentConnection(), error, message);
+            },
         }, controller.signal);
         if (!isEditorRequestCurrent(target, controller)) {
             return stale();

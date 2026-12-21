@@ -1,8 +1,9 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.161
+Version: 1.0.221
 Implemented in: 0.261.437; 0.261.446
+An engine error with no case is an engine fault, in: 1.0.221
 A finding given before goes back with a closer look; a rule its program states keeps a reviewed
 result; a rule stands only for an author with no program; a published figure keeps its value, in: 1.0.161
 A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
@@ -830,14 +831,20 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 logged = json.dumps(failures, default=str)
                 assert "row stacking" not in logged and "outer join" not in logged and "anti" not in logged
             elif mutation == "statement_unnamed":
-                # A statement that names nothing the server can check is returned once; the
-                # same statement again is the same finding, which ends the step.
+                # A statement that names nothing the server can check is returned once, with
+                # what a name of each kind is checked against; the same statement again stands
+                # (from 1.0.189). Its step ends not revisable, so the next attempt is the
+                # planner's, given the author's reason, and not the same plan again (run 23,
+                # TRE-14 t1 and t5).
                 assert result["status"] == "failed", result
                 assert len(calls) == 2
-                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"] * 2
-                assert [item["statement_kind"] for item in checked] == ["not_named"] * 2
-                # The step ended on a finding its author is given, so a next attempt authors again.
-                assert result["failure"].get("calculation_revisable") is True
+                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"]
+                assert [item["statement_kind"] for item in stated] == ["not_named"]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["statement_stands_when_made_again"] is True
+                assert set(feedback["what_each_kind_names"]) == {"operation", "dataset", "column", "limit", "rule"}
+                assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+                assert result["failure"].get("calculation_revisable") is not True
                 assert len(commits(runtime)) == initial_commits
             else:
                 # The program ran and its author then said no program can be written. The
@@ -940,6 +947,16 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert saved["phase"] == "retained" and saved["calls_used"] == 2
                 assert saved["program"]["rules_not_defined"][0]["name"] == "materiality threshold"
                 assert reviews[0]["result_review"]["rules_not_defined"][0]["fields"] == ["material"]
+                # From 1.0.229 the statement that kept the result is kept with it, and the
+                # step states the column the rule leaves empty in every record (run 24, TRE-14 t1).
+                assert saved["statement_at_review"]["kind"] == "rule"
+                assert saved["statement_at_review"]["name"] == "materiality threshold"
+                assert reviews[0]["result_review"]["output_fields_without_a_value_in_any_record"] == ["material"]
+                observation = result["observation"]
+                assert observation["columns_without_a_value"]["columns"] == ["material"]
+                assert observation["statement_at_review"]["name_checked"] == "materiality threshold"
+                assert observation["statement_at_review"]["server_check"] == "rule_already_stated_by_the_kept_program"
+                assert "holds no value in any record" in result["summary"]
             elif mutation == "rule_at_review_then_accepted":
                 # The program ran and does not state the rule its author answers the result
                 # with. The statement is refused with how a program states it, and the result
@@ -1268,7 +1285,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert result["status"] == "failed", result
             assert result["failure"]["native_code"] in {
                 "native_inputs_unsupported", "native_access_unavailable",
-                "native_source_changed", "native_execution_failed",
+                "native_source_changed", "native_engine_fault",
             }
             assert calls == [] and len(commits(runtime)) == initial_commits
             return
@@ -1716,7 +1733,8 @@ def test_preparation_argument_rejects_duplicate_profile_names(monkeypatch):
         "native_role": "join_right_key", "native_category": "name_not_in_prefix",
         "native_step_op": "join", "native_step_index": 0, "native_missing_count": 1,
     }),
-    ("evaluation", "native_execution_failed", {
+    # From 1.0.221 an engine error the bridge has no case for is an engine fault.
+    ("evaluation", "native_engine_fault", {
         "execution_code": "division_by_zero_is_not_allowed", "native_check": "step_evaluation",
         "native_step_op": "derive", "native_step_index": 1,
     }),
@@ -1737,7 +1755,10 @@ def test_runtime_failures_log_a_stable_code_and_location_without_source_values(m
             }
         result = execute(runtime)
         assert result["status"] == "failed" and result["failure"]["native_code"] == native_code
-        assert len(records) == 1 and logged.items() <= records[0].items()
+        # The bridge's record; an engine fault also logs its observation, by codes (from 1.0.221).
+        bridge = [record for record in records if "native_code" in record]
+        assert len(bridge) == 1 and logged.items() <= bridge[0].items()
+        assert len(records) == (2 if native_code == "native_engine_fault" else 1)
         assert "private_marker" not in repr(records) and "007" not in repr(records)
         assert commits(runtime) == [] and runtime.provider.calls == []
 

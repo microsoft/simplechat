@@ -181,6 +181,9 @@ def load_runtime(filename, container):
     spec = importlib.util.spec_from_file_location(f"test_sdk_{filename}", APP / f"{filename}.py")
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, dependencies):
+        # The workflow access checks read config through their own module; load them against
+        # this stub too, so a module cached by an earlier test does not keep its config.
+        sys.modules.pop("functions_m365_workflow_access", None)
         spec.loader.exec_module(module)
     return module
 

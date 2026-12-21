@@ -29,7 +29,8 @@ diagnostic notes in its place. Contributing sources stay attached to derived
 results as provenance, so a later reader can see which documents a result came
 from. They are not looked up again when the result is read or reused.
 
-It uses `functions_workflow_results.py`, `functions_analysis_access.py`, the
+It uses `functions_workflow_results.py`, `functions_workflow_result_sections.py`,
+`functions_analysis_access.py`, the
 existing source resolver, and `functions_workflow_result_store.py`. No new
 database container or execution engine is required.
 

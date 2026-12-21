@@ -1,6 +1,7 @@
 # functions_documents.py that has some changes I need to merge into Development
 
 import glob
+import sys
 import re
 import shutil
 import subprocess
@@ -12,11 +13,10 @@ import pandas
 import ffmpeg as ffmpeg_py
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
 from io import BytesIO
 from flask import make_response
 from azure.core import MatchConditions
-from azure.core.exceptions import AzureError, ResourceExistsError
+from azure.core.exceptions import ResourceExistsError
 from azure.storage.blob import ContentSettings
 from blob_container_readiness import create_missing_blob_container
 from content_screening.contracts import (
@@ -45,14 +45,20 @@ from content_screening.extraction import (
 )
 from content_screening.storage import ScreeningStorage
 from content_screening.service import (
-    document_requires_screening,
     initial_document_marker,
     prepare_document_deletion,
-    prepare_document_upload,
-    process_screened_upload,
-    reprocess_document,
     validate_screened_metadata_update,
 )
+import mimetypes
+import tempfile
+from azure.identity import DefaultAzureCredential
+import base64
+import json
+import logging
+import os
+import threading
+from functions_ai_connections import AIConnectionError
+from typing import Any, Dict
 from config import *
 import fitz
 import math
@@ -63,7 +69,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.identity import get_bearer_token_provider
 from bs4 import BeautifulSoup
 from datetime import datetime, timedelta, timezone
-from flask import current_app, jsonify
+from flask import jsonify
 from langchain_text_splitters import (
     MarkdownHeaderTextSplitter,
     RecursiveCharacterTextSplitter,
@@ -84,24 +90,37 @@ from document_chunk_counts import (
     chunk_count_for_response,
     count_indexed_chunks,
     end_chunk_tracking,
-    record_chunk_deletions,
-    record_chunk_uploads,
     remember_verified_chunk_count,
 )
-from document_metadata_identity import document_family_identity
-from functions_document_provenance import (
+from functions_document_revisions import (
+    DocumentMutationPropagationError,
+    _build_archived_scope_value,
+    _choose_current_document,
+    _document_revision_sort_key,
+    _execute_document_search_write,
+    _get_document_family_key,
+    _get_documents_container,
+    _has_persisted_blob_reference,
+    _normalize_document_enhanced_citations,
+    _query_accessible_documents,
+    _safe_int,
+    _upsert_document_and_sync_access_index,
+    select_current_documents,
+    set_document_chunk_visibility,
+)
+from functions_document_tag_filters import normalize_tag
+from functions_document_origin import (
     ORIGIN_FIELD_NAMES,
-    ORIGIN_KIND_FIELD,
     DocumentOriginError,
     apply_document_provenance,
-    remember_document_origin_summary,
     validate_origin,
 )
 from functions_artifact_publication_readiness import (
-    PUBLICATION_BINDING, begin_publication_processing, finish_publication_processing,
+    PUBLICATION_BINDING,
+    finish_publication_processing,
 )
 from functions_ai_connections import require_model_capability
-from functions_embedding_compatibility import active_embedding_profile, prepare_embedding_search_documents
+from functions_embedding_compatibility import active_embedding_profile
 from functions_model_capabilities import is_vision_capable_model
 from functions_document_access_index import (
     DOCUMENT_ACCESS_SCOPE_GROUP,
@@ -109,19 +128,12 @@ from functions_document_access_index import (
     DOCUMENT_ACCESS_SCOPE_PUBLIC,
     delete_document_access_index_for_document_fail_open,
     is_document_access_shadow_validation_enabled,
-    query_items_with_cosmos_diagnostics,
-    sync_document_access_index_for_document_fail_open,
     validate_document_access_index_shadow,
 )
-from functions_data_management_search_write_fence import (
-    DataManagementSearchWritesFrozenError,
-    hold_data_management_search_write_slot,
-)
+from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
-    GroupDocumentProjectionConflict,
     assert_group_document_source_writable,
-    hold_group_document_projection,
 )
 from utils_cache import (
     invalidate_group_search_cache,
@@ -162,6 +174,8 @@ from functions_search import *
 from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
+# After the star imports: functions_search passes on functions_content's get_settings wrapper.
+from functions_settings import get_settings
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (
@@ -195,9 +209,55 @@ from functions_model_endpoint_types import (
     resolve_model_endpoint_request_model,
 )
 from functions_tabular_csv_query import read_tabular_csv
+from functions_document_origin import ORIGIN_KIND_FIELD
+from functions_document_locations import (
+    ARCHIVED_REVISION_BLOB_PATH_MODE,
+    _get_blob_container_name,
+    _get_document_scope_id,
+    _get_search_client,
+    build_current_blob_path,
+    get_document_blob_storage_info,
+)
 from model_endpoint_clients import MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI, infer_model_endpoint_protocol
 import azure.cognitiveservices.speech as speechsdk
 from functions_route_errors import log_route_exception
+
+# Names other modules take through `from functions_documents import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "ALLOWED_DOCUMENT_SORT_FIELDS",
+    "DEFAULT_DOCUMENT_SORT_FIELD",
+    "DocumentSearchAclProjectionDeferredError",
+    "DocumentSearchAclProjectionError",
+    "XsdIngestionCapabilityError",
+    "allowed_file",
+    "build_chat_upload_workspace_tags",
+    "build_document_download_response",
+    "build_documents_zip_download_response",
+    "create_document",
+    "delete_document_revision",
+    "describe_document_search_acl_error",
+    "get_document",
+    "get_document_metadata",
+    "get_document_record",
+    "get_document_versions",
+    "get_ordered_document_chunks",
+    "get_shared_users_for_document",
+    "peek_audio_runtime_capabilities",
+    "process_metadata_extraction_background",
+    "project_document_acl_to_chunks",
+    "reproject_document_search_acl",
+    "resolve_vision_model_endpoint",
+    "share_document_with_user",
+    "sort_documents",
+    "sync_chat_upload_workspace_document_sharing_for_collaboration",
+    "unshare_document_from_user",
+    "update_document",
+    "upgrade_legacy_documents",
+    "validate_document_reprocess_source",
+]
 
 _AUDIO_RUNTIME_CAPABILITIES_CACHE = None
 
@@ -212,16 +272,6 @@ class DocumentSearchAclProjectionError(RuntimeError):
 
 class DocumentSearchSyncLeaseLostError(RuntimeError):
     """Raised when another worker took over a document's search metadata sync lease."""
-
-
-class DocumentMutationPropagationError(RuntimeError):
-    """The source changed, but a required downstream projection needs repair."""
-
-    def __init__(self, message, *, deleted_document_ids=(), search_writes_frozen=False):
-        super().__init__(message)
-        self.deleted_document_ids = list(deleted_document_ids)
-        # True when the projection waits only on a Data Management migration's Search write freeze.
-        self.search_writes_frozen = bool(search_writes_frozen)
 
 
 class DocumentRevisionDeleteError(RuntimeError):
@@ -245,80 +295,6 @@ MARKDOWN_ORDERED_DICT_MUTATION_MESSAGE = "OrderedDict mutated during iteration"
 MARKDOWN_ORDERED_DICT_RETRY_ATTEMPTS = 2
 MARKDOWN_ORDERED_DICT_RETRY_DELAY_SECONDS = 0.5
 
-
-def _search_indexing_results_succeeded(results):
-    """Return whether Azure AI Search acknowledged every requested document mutation."""
-    normalized_results = list(results or [])
-    return bool(normalized_results) and all(
-        bool(
-            result.get("succeeded", result.get("status", False))
-            if isinstance(result, dict) else
-            getattr(result, "succeeded", getattr(result, "status", False))
-        )
-        for result in normalized_results
-    )
-
-
-def _execute_document_search_write(
-    search_client, operation_name, *args, group_id=None, document_id=None, document_version=None, **kwargs,
-):
-    """Serialize bounded target Search writes with an active Data Management migration fence."""
-    kwargs.update({
-        "connection_timeout": 30,
-        "read_timeout": 30,
-        "retry_total": 0,
-    })
-    documents = kwargs.get("documents")
-    if documents is None and args:
-        documents = args[0]
-    vector_write = operation_name in ("upload_documents", "merge_or_upload_documents") and any(
-            isinstance(document, dict) and document.get("embedding") is not None
-            for document in documents or []
-    )
-    slot_options = {}
-    if vector_write:
-        slot_options["embedding_profile_id"] = next(
-            (getattr(document.get("embedding"), "profile_id", None) for document in documents if document.get("embedding") is not None),
-            None,
-        )
-    if group_id is not None and not document_id:
-        raise GroupDocumentProjectionConflict("The group projection has no document identity.")
-    projection = (
-        hold_group_document_projection(
-            cosmos_group_documents_container, document_id, group_id,
-            expected_version=document_version, log=log_event,
-        ) if group_id is not None else nullcontext(None)
-    )
-    with hold_data_management_search_write_slot(cosmos_data_management_jobs_container, **slot_options):
-        if vector_write:
-            prepare_embedding_search_documents(search_client, documents)
-        with projection as current:
-            if current is not None:
-                allowed = set(current.get("shared_group_ids") or [])
-                for payload in documents or []:
-                    if not isinstance(payload, dict):
-                        raise GroupDocumentProjectionConflict("The group projection payload is invalid.")
-                    if payload.get("document_id", document_id) != document_id:
-                        raise GroupDocumentProjectionConflict("The group projection targets another document.")
-                    if "shared_group_ids" in payload:
-                        payload["shared_group_ids"] = [
-                            entry for entry in payload["shared_group_ids"] or [] if entry in allowed
-                        ]
-                    if current.get("is_current_version") is False and "group_id" in payload:
-                        payload["group_id"] = _build_archived_scope_value(group_id)
-                        payload["shared_group_ids"] = []
-            results = list(getattr(search_client, operation_name)(*args, **kwargs))
-            if vector_write:
-                record_chunk_uploads(search_client, documents, results)
-            if operation_name == "delete_documents":
-                record_chunk_deletions(
-                    search_client, (document["id"] for document in documents), results,
-                )
-    if not _search_indexing_results_succeeded(results):
-        raise RuntimeError(
-            f"Azure AI Search did not acknowledge every {operation_name} document mutation."
-        )
-    return results
 
 def allowed_file(filename, allowed_extensions=None):
     if not allowed_extensions:
@@ -656,9 +632,7 @@ def resolve_metadata_extraction_client(settings, identity_context=None):
 _resolve_metadata_extraction_client = resolve_metadata_extraction_client
 
 
-ARCHIVED_SCOPE_PREFIX = "__archived__::"
 CURRENT_ALIAS_BLOB_PATH_MODE = "current_alias"
-ARCHIVED_REVISION_BLOB_PATH_MODE = "archived_revision"
 CHAT_UPLOAD_WORKSPACE_TAG = "conversations"
 TAG_COLOR_PATTERN = re.compile(r'^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$')
 DI_SELECTION_MARK_PATTERNS = (
@@ -836,8 +810,7 @@ def _build_office_embedded_image_chunks(
                     office_embedded_image_skipped=image_diagnostics.get('skipped', 0),
                 )
                 log_event(
-                    f"[OFFICE_EMBEDDED_IMAGES] {os.path.basename(file_path)}: "
-                    f"{candidate_count} candidate(s), none analyzable. {image_diagnostics}",
+                    "[OFFICE_EMBEDDED_IMAGES] Candidate images found, none analyzable", extra={"candidate_count": candidate_count, "skipped_count": image_diagnostics.get('skipped', 0)},
                     level=logging.WARNING,
                 )
             else:
@@ -873,7 +846,7 @@ def _build_office_embedded_image_chunks(
                 if current_extraction() is not None:
                     raise ScreeningError(code="screening_embedded_image_failed") from image_error
                 log_event(
-                    f"[OFFICE_EMBEDDED_IMAGES] Failed to analyze {embedded_image.get('name')}: {image_error}",
+                    "[OFFICE_EMBEDDED_IMAGES] Failed to analyze an embedded image", extra={"error": str(image_error)},
                     level=logging.WARNING,
                 )
                 analysis_text = ''
@@ -956,8 +929,7 @@ def _build_office_embedded_image_chunks(
             )
             raise ScreeningError(code="screening_embedded_image_failed") from embedded_image_error
         log_event(
-            f"[OFFICE_EMBEDDED_IMAGES] Embedded image analysis failed for "
-            f"{os.path.basename(file_path)}: {embedded_image_error}",
+            "[OFFICE_EMBEDDED_IMAGES] Embedded image analysis failed", extra={"error": str(embedded_image_error)},
             level=logging.WARNING,
         )
     finally:
@@ -1093,8 +1065,7 @@ def _build_word_comment_chunks(file_path, file_ext=None, update_callback=None):
         if current_extraction() is not None:
             raise ScreeningError(code="screening_word_comment_extraction_failed") from comment_error
         log_event(
-            f"[DOCUMENTS] Word comment extraction failed for "
-            f"{os.path.basename(str(file_path or ''))}: {comment_error}",
+            "[DOCUMENTS] Word comment extraction failed", extra={"error": str(comment_error)},
             level=logging.WARNING,
         )
         return [], 0, 0
@@ -1240,9 +1211,7 @@ def _assert_unique_chunk_page_numbers(chunks, document_id):
 
     if duplicates:
         log_event(
-            f"[OFFICE_EMBEDDED_IMAGES] Duplicate chunk page numbers for document {document_id}: "
-            f"{sorted(duplicates)}. Chunk ids are derived from the page number, so these would "
-            "overwrite each other in the search index.",
+            "[OFFICE_EMBEDDED_IMAGES] Duplicate chunk page numbers for document. Chunk ids are derived from the page number, so these would overwrite each other in the search index.", extra={"document_id": document_id, "duplicate_page_count": len(duplicates)},
             level=logging.ERROR,
         )
     return not duplicates
@@ -1299,54 +1268,6 @@ def _resolve_document_intelligence_auto_mode(temp_file_path, is_pdf, is_image, p
     return 'read', 'no tables or selection marks detected in the sampled pages'
 
 
-def _get_blob_container_name(group_id=None, public_workspace_id=None):
-    if public_workspace_id is not None:
-        return storage_account_public_documents_container_name
-    if group_id is not None:
-        return storage_account_group_documents_container_name
-    return storage_account_user_documents_container_name
-
-
-def _get_document_scope_id(document_item=None, user_id=None, group_id=None, public_workspace_id=None):
-    if public_workspace_id is None and document_item is not None:
-        public_workspace_id = document_item.get("public_workspace_id")
-    if group_id is None and document_item is not None:
-        group_id = document_item.get("group_id")
-    if user_id is None and document_item is not None:
-        user_id = document_item.get("user_id")
-
-    return public_workspace_id or group_id or user_id
-
-
-def build_current_blob_path(
-    blob_filename,
-    user_id=None,
-    group_id=None,
-    public_workspace_id=None,
-    xsd_logical_path=None,
-):
-    scope_id = _get_document_scope_id(
-        user_id=user_id,
-        group_id=group_id,
-        public_workspace_id=public_workspace_id,
-    )
-    if not scope_id or not blob_filename:
-        return None
-
-    if xsd_logical_path:
-        logical_path_digest = hashlib.sha256(
-            str(xsd_logical_path).encode("utf-8")
-        ).hexdigest()[:24]
-        safe_blob_filename = secure_filename(
-            str(blob_filename).replace("\\", "/").split("/")[-1]
-        )
-        if not safe_blob_filename:
-            safe_blob_filename = "schema.xsd"
-        return f"{scope_id}/xsd/{logical_path_digest}/{safe_blob_filename}"
-
-    return f"{scope_id}/{blob_filename}"
-
-
 def build_archived_blob_path(document_item):
     scope_id = _get_document_scope_id(document_item=document_item)
     revision_family_id = document_item.get("revision_family_id") or document_item.get("id")
@@ -1357,36 +1278,6 @@ def build_archived_blob_path(document_item):
         return None
 
     return f"{scope_id}/{revision_family_id}/{document_id}/{file_name}"
-
-
-def get_document_blob_storage_info(document_item, user_id=None, group_id=None, public_workspace_id=None, prefer_archived=False):
-    if not document_item:
-        return None, None
-
-    container_name = document_item.get("blob_container") or _get_blob_container_name(
-        group_id=group_id or document_item.get("group_id"),
-        public_workspace_id=public_workspace_id or document_item.get("public_workspace_id"),
-    )
-
-    archived_blob_path = document_item.get("archived_blob_path")
-    blob_path = document_item.get("blob_path")
-
-    if prefer_archived and archived_blob_path:
-        return container_name, archived_blob_path
-
-    if blob_path:
-        return container_name, blob_path
-
-    if document_item.get("blob_path_mode") == ARCHIVED_REVISION_BLOB_PATH_MODE and archived_blob_path:
-        return container_name, archived_blob_path
-
-    return container_name, build_current_blob_path(
-        document_item.get("file_name"),
-        user_id=user_id or document_item.get("user_id"),
-        group_id=group_id or document_item.get("group_id"),
-        public_workspace_id=public_workspace_id or document_item.get("public_workspace_id"),
-        xsd_logical_path=document_item.get("xsd_logical_path"),
-    )
 
 
 def _sanitize_download_file_name(file_name, fallback='document'):
@@ -1480,27 +1371,6 @@ def build_documents_zip_download_response(
     response.headers['Content-Type'] = 'application/zip'
     response.headers['Content-Disposition'] = f'attachment; filename="{safe_archive_name}"'
     return response
-
-
-def _has_persisted_blob_reference(document_item):
-    if not document_item:
-        return False
-
-    if document_item.get("blob_path"):
-        return True
-
-    return (
-        document_item.get("blob_path_mode") == ARCHIVED_REVISION_BLOB_PATH_MODE
-        and bool(document_item.get("archived_blob_path"))
-    )
-
-
-def _normalize_document_enhanced_citations(document_item):
-    if not document_item:
-        return document_item
-
-    document_item["enhanced_citations"] = _has_persisted_blob_reference(document_item)
-    return document_item
 
 
 def get_document_blob_delete_targets(document_item, user_id=None, group_id=None, public_workspace_id=None):
@@ -1957,63 +1827,6 @@ def _promote_document_blob_to_current_alias(promoted_document, user_id=None, gro
     return current_blob_path
 
 
-def _safe_int(value):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0
-
-
-def _get_documents_container(group_id=None, public_workspace_id=None):
-    if public_workspace_id is not None:
-        return cosmos_public_documents_container
-    if group_id is not None:
-        return cosmos_group_documents_container
-    return cosmos_user_documents_container
-
-
-def _get_search_client(group_id=None, public_workspace_id=None):
-    if public_workspace_id is not None:
-        return CLIENTS["search_client_public"]
-    if group_id is not None:
-        return CLIENTS["search_client_group"]
-    return CLIENTS["search_client_user"]
-
-
-def _get_document_family_key(document_item):
-    return document_family_identity(document_item)
-
-
-def _document_revision_sort_key(document_item):
-    return (
-        _safe_int(document_item.get("version")),
-        str(document_item.get("upload_date") or ""),
-        _safe_int(document_item.get("_ts")),
-    )
-
-
-def _choose_current_document(family_documents):
-    explicitly_current = [doc for doc in family_documents if doc.get("is_current_version") is True]
-    candidate_pool = explicitly_current if explicitly_current else family_documents
-    return max(candidate_pool, key=_document_revision_sort_key)
-
-
-def select_current_documents(documents):
-    families = {}
-
-    for document_item in documents or []:
-        family_key = _get_document_family_key(document_item)
-        families.setdefault(family_key, []).append(document_item)
-
-    current_documents = []
-    for family_documents in families.values():
-        current_documents.append(
-            _normalize_document_enhanced_citations(_choose_current_document(family_documents))
-        )
-
-    return current_documents
-
-
 def _safe_float(value):
     try:
         return float(value)
@@ -2074,209 +1887,6 @@ def sort_documents(documents, sort_by=DEFAULT_DOCUMENT_SORT_FIELD, sort_order="D
         return str(value).lower()
 
     return sorted(documents or [], key=sort_key, reverse=reverse)
-
-
-def _query_accessible_documents(user_id, group_id=None, public_workspace_id=None, collect_diagnostics=False):
-    cosmos_container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
-
-    if public_workspace_id is not None:
-        query = """
-            SELECT *
-            FROM c
-            WHERE c.public_workspace_id = @public_workspace_id
-        """
-        parameters = [
-            {"name": "@public_workspace_id", "value": public_workspace_id}
-        ]
-    elif group_id is not None:
-        query = """
-            SELECT *
-            FROM c
-            WHERE c.group_id = @group_id
-                OR ARRAY_CONTAINS(c.shared_group_ids, @group_id)
-                OR EXISTS(SELECT VALUE s FROM s IN c.shared_group_ids WHERE STARTSWITH(s, @group_id_prefix))
-        """
-        parameters = [
-            {"name": "@group_id", "value": group_id},
-            {"name": "@group_id_prefix", "value": f"{group_id},"}
-        ]
-    else:
-        query = """
-            SELECT *
-            FROM c
-            WHERE c.user_id = @user_id
-                OR ARRAY_CONTAINS(c.shared_user_ids, @user_id)
-                OR EXISTS(SELECT VALUE s FROM s IN c.shared_user_ids WHERE STARTSWITH(s, @user_id_prefix))
-        """
-        parameters = [
-            {"name": "@user_id", "value": user_id},
-            {"name": "@user_id_prefix", "value": f"{user_id},"}
-        ]
-
-    documents, diagnostics = query_items_with_cosmos_diagnostics(
-        cosmos_container,
-        diagnostics_label='source_documents',
-        collect_diagnostics=collect_diagnostics,
-        query=query,
-        parameters=parameters,
-        enable_cross_partition_query=True,
-    )
-    if collect_diagnostics:
-        return documents, diagnostics
-    return documents
-
-
-def _upsert_document_and_sync_access_index(cosmos_container, document_item, operation, *, strict=False):
-    try:
-        current_document = cosmos_container.read_item(
-            item=document_item["id"], partition_key=document_item["id"],
-        )
-    except CosmosResourceNotFoundError:
-        current_document = None
-    if (
-        SCREENING_FIELD in document_item and not screening_active()
-        and not (current_document and SCREENING_FIELD in current_document)
-    ):
-        # While screening is withheld a write never brings back a marker that the
-        # release cleanup removed (a stale read written after the cleanup).
-        document_item = {key: value for key, value in document_item.items() if key != SCREENING_FIELD}
-    coordinated_group = bool(document_item.get("group_id")) and not document_item.get("public_workspace_id")
-    if current_document and coordinated_group:
-        assert_group_document_source_writable(current_document)
-    if (strict or coordinated_group) and current_document is None and document_item.get("_etag"):
-        raise ScreeningConflictError()
-    if current_document and (strict or coordinated_group or SCREENING_FIELD in current_document):
-        expected_etag = document_item.get("_etag")
-        if ((strict or coordinated_group) and not expected_etag) or expected_etag != current_document.get("_etag"):
-            raise ScreeningConflictError()
-        if document_item.get("version") != current_document.get("version"):
-            raise ScreeningConflictError()
-        if SCREENING_FIELD in current_document:
-            document_item = {**document_item, SCREENING_FIELD: current_document[SCREENING_FIELD]}
-        persisted_document = cosmos_container.replace_item(
-            item=document_item["id"], body=document_item,
-            etag=expected_etag, match_condition=MatchConditions.IfNotModified,
-        )
-    elif current_document is None and (strict or coordinated_group or SCREENING_FIELD in document_item):
-        persisted_document = cosmos_container.create_item(document_item)
-    else:
-        persisted_document = cosmos_container.upsert_item(document_item)
-    projection = sync_document_access_index_for_document_fail_open(
-        persisted_document if isinstance(persisted_document, dict) else document_item,
-        operation=operation,
-    )
-    if strict and not projection.get("success"):
-        raise DocumentMutationPropagationError("Document saved, but its access projection could not be updated.")
-    return persisted_document if isinstance(persisted_document, dict) else document_item
-
-
-def _build_archived_scope_value(scope_value):
-    return f"{ARCHIVED_SCOPE_PREFIX}{scope_value}"
-
-
-def set_document_chunk_visibility(document_item, active=True):
-    document_id = document_item.get("id")
-    group_id = document_item.get("group_id")
-    public_workspace_id = document_item.get("public_workspace_id")
-    user_id = document_item.get("user_id")
-    is_group = group_id is not None
-    is_public_workspace = public_workspace_id is not None
-
-    if not document_id:
-        return 0
-
-    search_client = _get_search_client(group_id=group_id, public_workspace_id=public_workspace_id)
-    chunk_results = list(
-        search_client.search(
-            search_text="*",
-            filter=f"document_id eq '{document_id}'",
-        )
-    )
-
-    if not chunk_results:
-        return 0
-
-    documents_to_update = []
-    for chunk_item in chunk_results:
-        visibility_update = {"id": chunk_item["id"]}
-        if is_public_workspace:
-            visibility_update["public_workspace_id"] = public_workspace_id if active else _build_archived_scope_value(public_workspace_id)
-        elif is_group:
-            visibility_update["group_id"] = group_id if active else _build_archived_scope_value(group_id)
-            visibility_update["shared_group_ids"] = document_item.get("shared_group_ids", []) if active else []
-        else:
-            visibility_update["user_id"] = user_id if active else _build_archived_scope_value(user_id)
-            visibility_update["shared_user_ids"] = document_item.get("shared_user_ids", []) if active else []
-
-        documents_to_update.append(visibility_update)
-
-    _execute_document_search_write(
-        search_client,
-        "merge_documents",
-        documents=documents_to_update,
-        group_id=group_id if is_group and not is_public_workspace else None,
-        document_id=document_id,
-        document_version=document_item.get("version"),
-    )
-    return len(documents_to_update)
-
-
-def normalize_document_revision_families(user_id, group_id=None, public_workspace_id=None, document_items=None):
-    documents = document_items if document_items is not None else _query_accessible_documents(
-        user_id=user_id,
-        group_id=group_id,
-        public_workspace_id=public_workspace_id,
-    )
-    cosmos_container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
-    families = {}
-    changes_made = False
-
-    for document_item in documents:
-        family_key = _get_document_family_key(document_item)
-        families.setdefault(family_key, []).append(document_item)
-
-    for family_documents in families.values():
-        if len(family_documents) <= 1:
-            continue
-
-        current_document = _choose_current_document(family_documents)
-        revision_family_id = current_document.get("revision_family_id") or current_document.get("id")
-
-        for document_item in family_documents:
-            expected_current = document_item.get("id") == current_document.get("id")
-            update_occurred = False
-
-            if document_item.get("revision_family_id") != revision_family_id:
-                document_item["revision_family_id"] = revision_family_id
-                update_occurred = True
-
-            if document_item.get("is_current_version") != expected_current:
-                document_item["is_current_version"] = expected_current
-                update_occurred = True
-
-            if expected_current:
-                if document_item.get("search_visibility_state") == "archived":
-                    set_document_chunk_visibility(document_item, active=True)
-                    document_item["search_visibility_state"] = "active"
-                    update_occurred = True
-                elif document_item.get("search_visibility_state") != "active":
-                    document_item["search_visibility_state"] = "active"
-                    update_occurred = True
-            else:
-                if document_item.get("search_visibility_state") != "archived":
-                    set_document_chunk_visibility(document_item, active=False)
-                    document_item["search_visibility_state"] = "archived"
-                    update_occurred = True
-
-            if update_occurred:
-                _upsert_document_and_sync_access_index(
-                    cosmos_container,
-                    document_item,
-                    operation='document_revision_normalized',
-                )
-                changes_made = True
-
-    return changes_made
 
 
 def _get_document_family_items_from_document(document_item, user_id, group_id=None, public_workspace_id=None):
@@ -3271,7 +2881,6 @@ def process_video_document(
     debug_print(f"[VIDEO_INDEXER] Video duration: {video_duration} ({video_duration_seconds} seconds)")
 
     # Log raw insights JSON for complete visibility (debug only)
-    import json
     print(f"\n[VIDEO] ===== RAW INSIGHTS JSON =====", flush=True)
     try:
         insights_json = json.dumps(insights, indent=2, ensure_ascii=False)
@@ -4607,7 +4216,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
 
         version = metadata.get("version") if metadata.get("version") else 1
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error retrieving metadata for document {document_id}: {repr(e)}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error retrieving metadata for document", extra={"document_id": document_id, "error": repr(e)}, level=logging.ERROR)
         raise
 
     _require_screening_chunk_write(metadata)
@@ -4638,7 +4247,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
     try:
         embedding_results = generate_embeddings_batch(texts)
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error generating batch embeddings for document {document_id}: {e}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error generating batch embeddings for document", extra={"document_id": document_id, "error": str(e)}, level=logging.ERROR)
         raise
 
     # Build all chunk documents
@@ -4747,7 +4356,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
             )
 
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error uploading batch to AI Search for document {document_id}: {e}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error uploading batch to AI Search for document", extra={"document_id": document_id, "error": str(e)}, level=logging.ERROR)
         raise
 
     return total_token_usage
@@ -6227,7 +5836,7 @@ def _update_failed_document_chunk_count(document_id, user_id, update_callback, g
         )
 
 
-def get_document(user_id, document_id, group_id=None, public_workspace_id=None, include_origin_summary=False):
+def get_document(user_id, document_id, group_id=None, public_workspace_id=None, origin_summary_reader=None):
     try:
         document_record = get_document_record(
             user_id=user_id,
@@ -6245,8 +5854,9 @@ def get_document(user_id, document_id, group_id=None, public_workspace_id=None, 
             payload["num_chunks"] = bookkeeping.get("num_chunks")
             payload["status"] = bookkeeping.get("status")
         # Held documents project no origin_kind, so they never resolve an origin summary.
-        if include_origin_summary and payload.get(ORIGIN_KIND_FIELD):
-            remember_document_origin_summary(user_id, document_record)
+        # The route passes provenance's summary reader when the read asked for one.
+        if origin_summary_reader is not None and payload.get(ORIGIN_KIND_FIELD):
+            origin_summary_reader(user_id, document_record)
         return jsonify(payload), 200
 
     except Exception as e:
@@ -6998,8 +6608,8 @@ def sync_chat_upload_workspace_document_sharing_for_collaboration(conversation_d
             )
         except Exception as chunk_sync_error:
             log_event(
-                f"[CHAT_UPLOAD_COLLABORATION_SHARING] Failed to sync search chunks for document {document_id}: {chunk_sync_error}",
-                extra={
+                "[CHAT_UPLOAD_COLLABORATION_SHARING] Failed to sync search chunks for document",
+                extra={"error": str(chunk_sync_error),
                     'document_id': document_id,
                     'collaboration_conversation_id': normalized_collaboration_conversation_id,
                 },
@@ -10881,7 +10491,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
             update_callback(number_of_pages=1, status=f"Indexing schema summary for {original_filename}...")
         except Exception as schema_error:
             log_event(
-                f"[PROCESS_TABULAR] Error building bounded schema summary for {original_filename}; using compact fallback summary: {schema_error}",
+                "[PROCESS_TABULAR] Error building bounded schema summary; using compact fallback summary", extra={"error": str(schema_error)},
                 level=logging.WARNING,
             )
             schema_summary = _build_minimal_tabular_summary(
@@ -10907,7 +10517,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
                 ) from schema_index_error
 
             log_event(
-                f"[PROCESS_TABULAR] Retrying compact schema summary for {original_filename} after schema summary indexing error: {schema_index_error}",
+                "[PROCESS_TABULAR] Retrying compact schema summary after schema summary indexing error", extra={"error": str(schema_index_error)},
                 level=logging.WARNING,
             )
             update_callback(number_of_pages=1, status=f"Retrying compact schema summary for {original_filename}...")
@@ -10998,7 +10608,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
                 total_chunks_saved = accumulated_total_chunks
 
         except pandas.errors.EmptyDataError:
-            log_event(f"[PROCESS_TABULAR] Warning: Tabular file or sheet is empty: {original_filename}", level=logging.WARNING)
+            log_event("[PROCESS_TABULAR] Warning: Tabular file or sheet is empty", level=logging.WARNING)
             update_callback(status=f"Warning: File/sheet is empty - {original_filename}", number_of_pages=0)
         except Exception as e:
             raise Exception(f"Failed processing Tabular file {original_filename}: {e}")
@@ -11282,7 +10892,7 @@ def process_visio(document_id, user_id, temp_file_path, original_filename, enabl
                     update_callback(status="Final metadata extraction yielded no new info")
         except Exception as metadata_error:
             log_event(
-                f"[PROCESS_VISIO] Error extracting final metadata for Visio document {document_id}: {metadata_error}",
+                "[PROCESS_VISIO] Error extracting final metadata for Visio document", extra={"document_id": document_id, "error": str(metadata_error)},
                 level=logging.WARNING,
             )
             update_callback(status="Processing complete (metadata extraction warning)")
@@ -12050,7 +11660,14 @@ def validate_document_reprocess_source(document_item, user_id=None, group_id=Non
         if not _blob_exists(container_name, blob_path):
             return False, "Stored source file was not found in Blob Storage. Re-upload this document before changing extraction."
     except Exception as e:
-        return False, f"Unable to validate stored source file: {str(e)}"
+        # The storage error can carry account and path details: it goes to the log, and the
+        # person gets a fixed message (from 1.0.312).
+        log_event(
+            "[DOCUMENT_REPROCESS] Could not check the stored source file.",
+            extra={"error_type": type(e).__name__, "error": str(e)},
+            level=logging.WARNING,
+        )
+        return False, "Unable to validate the stored source file. Try again, or re-upload this document."
 
     return True, ""
 
@@ -12082,26 +11699,6 @@ def _download_document_source_to_temp_file(document_item, user_id=None, group_id
         if temp_file_path and os.path.exists(temp_file_path):
             os.remove(temp_file_path)
         raise
-
-
-def process_document_reprocess_extraction_background(
-    document_id, user_id, target_extraction_mode, group_id=None, public_workspace_id=None, *,
-    operation_guard=None, safe_errors=False,
-):
-    """Extract a stored PDF or image again with an explicit Standard/Enhanced mode."""
-    if operation_guard is not None:
-        operation_guard()
-    document = get_document_metadata(document_id, user_id, group_id, public_workspace_id)
-    if document_requires_screening(document, get_settings()):
-        return reprocess_document(
-            subject_from_document(document), user_id,
-            normalize_document_intelligence_manual_extraction_mode(target_extraction_mode),
-        )
-    return _process_document_reprocess_extraction_background_impl(
-        document_id, user_id, target_extraction_mode,
-        group_id=group_id, public_workspace_id=public_workspace_id,
-        operation_guard=operation_guard, safe_errors=safe_errors,
-    )
 
 
 def _process_document_reprocess_extraction_background_impl(
@@ -12970,331 +12567,11 @@ def sync_chat_upload_workspace_attachment_status(document_metadata):
         return True
     except Exception as sync_error:
         log_event(
-            f"[CHAT_UPLOAD] Unable to sync workspace attachment status for document {document_id}: {sync_error}",
+            "[CHAT_UPLOAD] Unable to sync workspace attachment status for document", extra={"document_id": document_id, "error": str(sync_error)},
             level=logging.WARNING,
             exceptionTraceback=True,
         )
         return False
-
-
-def queue_personal_workspace_upload_from_temp_file(
-    *,
-    user_id,
-    temp_file_path,
-    original_filename,
-    document_id=None,
-    tags=None,
-    source_metadata=None,
-    copy_source_file=False,
-    extraction_mode_override=None,
-    ensure_unique_file_name=False,
-    unique_file_name_suffix=None,
-    origin=None,
-):
-    if not user_id:
-        raise ValueError("user_id is required")
-    if not temp_file_path or not os.path.exists(temp_file_path):
-        raise ValueError("temp_file_path must point to an existing file")
-
-    safe_original_filename = str(original_filename or '').strip()
-    if not safe_original_filename:
-        raise ValueError("original_filename is required")
-    if not allowed_file(safe_original_filename):
-        raise ValueError(f"Unsupported workspace file type for {safe_original_filename}")
-
-    workspace_document_id = document_id or str(uuid.uuid4())
-    workspace_file_name = safe_original_filename
-    if ensure_unique_file_name:
-        workspace_file_name = resolve_unique_personal_workspace_file_name(
-            user_id,
-            safe_original_filename,
-            identity_suffix=unique_file_name_suffix or workspace_document_id[:8],
-        )
-
-    workspace_temp_file_path = temp_file_path
-    temp_file_queued = False
-    document_created = False
-
-    if copy_source_file:
-        workspace_temp_file_path = _copy_workspace_upload_source(temp_file_path, workspace_file_name)
-
-    try:
-        create_document(
-            workspace_file_name,
-            user_id,
-            workspace_document_id,
-            num_file_chunks=0,
-            status="Queued for processing",
-            source_file_path=workspace_temp_file_path,
-            origin=origin,
-        )
-        document_created = True
-
-        document_metadata = get_document_metadata(workspace_document_id, user_id) or {}
-        merged_tags = _merge_document_tags(document_metadata.get('tags', []), tags or [])
-        for tag in merged_tags:
-            get_or_create_tag_definition(user_id, tag, workspace_type='personal')
-
-        update_fields = {
-            **(source_metadata or {}),
-            "tags": merged_tags,
-            "status": "Queued for processing",
-            "percentage_complete": 0,
-        }
-        if ensure_unique_file_name:
-            update_fields["source_original_file_name"] = safe_original_filename
-            update_fields["chat_upload_workspace_filename"] = workspace_file_name
-        update_document(
-            document_id=workspace_document_id,
-            user_id=user_id,
-            **update_fields
-        )
-
-        executor = current_app.extensions.get('executor')
-        if not executor:
-            executor = getattr(current_app, 'executor', None)
-        if not executor:
-            raise RuntimeError("Background executor is not configured")
-
-        task_kwargs = {
-            'document_id': workspace_document_id,
-            'user_id': user_id,
-            'temp_file_path': workspace_temp_file_path,
-            'original_filename': workspace_file_name,
-            'extraction_mode_override': extraction_mode_override,
-        }
-        if get_settings().get("enable_content_screening") is True:
-            prepare_document_upload(**task_kwargs)
-        if hasattr(executor, 'submit_stored'):
-            executor.submit_stored(
-                workspace_document_id,
-                process_document_upload_background,
-                **task_kwargs,
-            )
-        elif hasattr(executor, 'submit'):
-            executor.submit(
-                process_document_upload_background,
-                **task_kwargs,
-            )
-        else:
-            raise RuntimeError("Background executor does not support task submission")
-        temp_file_queued = True
-
-        try:
-            from functions_activity_logging import log_document_upload
-
-            file_size = os.path.getsize(workspace_temp_file_path)
-            file_ext = os.path.splitext(workspace_file_name)[-1].lower()
-            log_document_upload(
-                user_id=user_id,
-                document_id=workspace_document_id,
-                container_type='personal',
-                file_size=file_size,
-                file_type=file_ext,
-            )
-        except Exception as log_error:
-            debug_print(f"Activity logging error for chat workspace upload: {log_error}")
-
-        return {
-            'document_id': workspace_document_id,
-            'file_name': workspace_file_name,
-            'original_file_name': safe_original_filename,
-            'tags': merged_tags,
-            'status': 'Queued for processing',
-            'percentage_complete': 0,
-        }
-    except Exception:
-        cleanup_document = (
-            get_document_metadata(workspace_document_id, user_id)
-            if document_created and not temp_file_queued else None
-        )
-        if cleanup_document and SCREENING_FIELD not in cleanup_document:
-            try:
-                cosmos_user_documents_container.delete_item(
-                    item=workspace_document_id,
-                    partition_key=workspace_document_id,
-                )
-                delete_document_access_index_for_document_fail_open(
-                    {
-                        'id': workspace_document_id,
-                        'user_id': user_id,
-                    },
-                    operation='queued_personal_document_cleanup',
-                )
-            except Exception as cleanup_error:
-                debug_print(f"Failed to clean up queued workspace document metadata: {cleanup_error}")
-        if workspace_temp_file_path and os.path.exists(workspace_temp_file_path) and not temp_file_queued:
-            try:
-                os.remove(workspace_temp_file_path)
-            except Exception as cleanup_error:
-                debug_print(f"Failed to clean up queued workspace temp file: {cleanup_error}")
-        raise
-
-
-def queue_group_workspace_upload_from_temp_file(
-    *,
-    user_id,
-    group_id,
-    temp_file_path,
-    original_filename,
-    document_id=None,
-    tags=None,
-    source_metadata=None,
-    copy_source_file=False,
-    extraction_mode_override=None,
-    ensure_unique_file_name=False,
-    unique_file_name_suffix=None,
-    origin=None,
-):
-    if not user_id:
-        raise ValueError("user_id is required")
-    if not group_id:
-        raise ValueError("group_id is required")
-    if not temp_file_path or not os.path.exists(temp_file_path):
-        raise ValueError("temp_file_path must point to an existing file")
-
-    safe_original_filename = str(original_filename or '').strip()
-    if not safe_original_filename:
-        raise ValueError("original_filename is required")
-    if not allowed_file(safe_original_filename):
-        raise ValueError(f"Unsupported workspace file type for {safe_original_filename}")
-
-    workspace_document_id = document_id or str(uuid.uuid4())
-    workspace_file_name = safe_original_filename
-    if ensure_unique_file_name:
-        workspace_file_name = resolve_unique_group_workspace_file_name(
-            group_id,
-            safe_original_filename,
-            identity_suffix=unique_file_name_suffix or workspace_document_id[:8],
-        )
-
-    workspace_temp_file_path = temp_file_path
-    temp_file_queued = False
-    document_created = False
-
-    if copy_source_file:
-        workspace_temp_file_path = _copy_workspace_upload_source(temp_file_path, workspace_file_name)
-
-    try:
-        create_document(
-            workspace_file_name,
-            user_id,
-            workspace_document_id,
-            num_file_chunks=0,
-            status="Queued for processing",
-            group_id=group_id,
-            source_file_path=workspace_temp_file_path,
-            origin=origin,
-        )
-        document_created = True
-
-        document_metadata = get_document_metadata(workspace_document_id, user_id, group_id=group_id) or {}
-        merged_tags = _merge_document_tags(document_metadata.get('tags', []), tags or [])
-        for tag in merged_tags:
-            get_or_create_tag_definition(
-                user_id,
-                tag,
-                workspace_type='group',
-                group_id=group_id,
-            )
-
-        update_fields = {
-            **(source_metadata or {}),
-            "tags": merged_tags,
-            "status": "Queued for processing",
-            "percentage_complete": 0,
-        }
-        if ensure_unique_file_name:
-            update_fields["source_original_file_name"] = safe_original_filename
-            update_fields["chat_upload_workspace_filename"] = workspace_file_name
-        update_document(
-            document_id=workspace_document_id,
-            user_id=user_id,
-            group_id=group_id,
-            **update_fields,
-        )
-
-        executor = current_app.extensions.get('executor')
-        if not executor:
-            executor = getattr(current_app, 'executor', None)
-        if not executor:
-            raise RuntimeError("Background executor is not configured")
-
-        task_kwargs = {
-            'document_id': workspace_document_id,
-            'user_id': user_id,
-            'group_id': group_id,
-            'temp_file_path': workspace_temp_file_path,
-            'original_filename': workspace_file_name,
-            'extraction_mode_override': extraction_mode_override,
-        }
-        if get_settings().get("enable_content_screening") is True:
-            prepare_document_upload(**task_kwargs)
-        if hasattr(executor, 'submit_stored'):
-            executor.submit_stored(
-                workspace_document_id,
-                process_document_upload_background,
-                **task_kwargs,
-            )
-        elif hasattr(executor, 'submit'):
-            executor.submit(
-                process_document_upload_background,
-                **task_kwargs,
-            )
-        else:
-            raise RuntimeError("Background executor does not support task submission")
-        temp_file_queued = True
-
-        try:
-            from functions_activity_logging import log_document_upload
-
-            file_size = os.path.getsize(workspace_temp_file_path)
-            file_ext = os.path.splitext(workspace_file_name)[-1].lower()
-            log_document_upload(
-                user_id=user_id,
-                document_id=workspace_document_id,
-                container_type='group',
-                file_size=file_size,
-                file_type=file_ext,
-            )
-        except Exception as log_error:
-            debug_print(f"Activity logging error for group chat workspace upload: {log_error}")
-
-        return {
-            'document_id': workspace_document_id,
-            'file_name': workspace_file_name,
-            'original_file_name': safe_original_filename,
-            'group_id': group_id,
-            'tags': merged_tags,
-            'status': 'Queued for processing',
-            'percentage_complete': 0,
-        }
-    except Exception:
-        cleanup_document = (
-            get_document_metadata(workspace_document_id, user_id, group_id=group_id)
-            if document_created and not temp_file_queued else None
-        )
-        if cleanup_document and SCREENING_FIELD not in cleanup_document:
-            try:
-                cosmos_group_documents_container.delete_item(
-                    item=workspace_document_id,
-                    partition_key=workspace_document_id,
-                )
-                delete_document_access_index_for_document_fail_open(
-                    {
-                        'id': workspace_document_id,
-                        'group_id': group_id,
-                    },
-                    operation='queued_group_document_cleanup',
-                )
-            except Exception as cleanup_error:
-                debug_print(f"Failed to clean up queued group workspace document metadata: {cleanup_error}")
-        if workspace_temp_file_path and os.path.exists(workspace_temp_file_path) and not temp_file_queued:
-            try:
-                os.remove(workspace_temp_file_path)
-            except Exception as cleanup_error:
-                debug_print(f"Failed to clean up queued group workspace temp file: {cleanup_error}")
-        raise
 
 
 def _run_final_metadata_extraction(
@@ -13418,68 +12695,23 @@ def _process_markdown_with_ordered_dict_retry(processor_args, update_callback):
     raise RuntimeError("Markdown processing retry loop exited unexpectedly.")
 
 
-def process_document_upload_background(
-    document_id, user_id, temp_file_path, original_filename, group_id=None, public_workspace_id=None,
-    extraction_mode_override=None, *, operation_guard=None, safe_errors=False,
-):
-    """Keep screened intake private until its complete, revision-bound decision."""
-    if operation_guard is not None:
-        operation_guard()
-    document = get_document_metadata(document_id, user_id, group_id, public_workspace_id)
-    processor = _process_document_upload_background_impl
-    if operation_guard is not None or safe_errors:
-        processor = partial(processor, operation_guard=operation_guard, safe_errors=safe_errors)
-    if document and document.get(PUBLICATION_BINDING):
-        try:
-            should_process = begin_publication_processing(document, temp_file_path)
-        except (AzureError, OSError, ValueError, RuntimeError) as exc:
-            log_event(
-                "[SIMPLE_CHAT] Publication native processing could not start",
-                extra={"document_id": document_id, "error_type": type(exc).__name__}, level=logging.WARNING,
-            )
-            if temp_file_path and os.path.exists(temp_file_path):
-                os.remove(temp_file_path)
-            raise
-        if not should_process:
-            if temp_file_path and os.path.exists(temp_file_path):
-                os.remove(temp_file_path)
-            return None
-    if document_requires_screening(document, get_settings()):
-        return process_screened_upload(
-            document_id, user_id, temp_file_path, original_filename,
-            processor,
-            group_id=group_id, public_workspace_id=public_workspace_id,
-            extraction_mode_override=extraction_mode_override,
-        )
-    if operation_guard is not None or safe_errors:
-        return processor(
-            document_id, user_id, temp_file_path, original_filename,
-            group_id=group_id, public_workspace_id=public_workspace_id,
-            extraction_mode_override=extraction_mode_override,
-        )
-    return _process_document_upload_background_impl(
-        document_id, user_id, temp_file_path, original_filename,
-        group_id=group_id, public_workspace_id=public_workspace_id,
-        extraction_mode_override=extraction_mode_override,
-    )
-
-
 def _publish_screened_document(document, units, scan, actor_id, *, storage):
     from content_screening.publication import publish_document
 
-    return publish_document(document, units, scan, actor_id, storage=storage)
+    # Publication reads this module's helpers from the module it is given, not by importing it.
+    return publish_document(document, units, scan, actor_id, storage=storage, document_helpers=sys.modules[__name__])
 
 
 def _get_screening_source_bytes(document):
     from content_screening.publication import source_bytes
 
-    return source_bytes(document)
+    return source_bytes(document, document_helpers=sys.modules[__name__])
 
 
 def _get_screening_existing_chunks(document):
     from content_screening.publication import existing_chunks
 
-    return existing_chunks(document)
+    return existing_chunks(document, document_helpers=sys.modules[__name__])
 
 
 def _process_document_upload_background_impl(
@@ -14502,16 +13734,6 @@ def get_documents_shared_with_group(group_id):
 
 # ============= TAG MANAGEMENT FUNCTIONS =============
 
-def normalize_tag(tag):
-    """
-    Normalize a tag by trimming whitespace and converting to lowercase.
-    Returns normalized tag string.
-    """
-    if not isinstance(tag, str):
-        return ""
-    return tag.strip().lower()
-
-
 def validate_tags(tags):
     """
     Validate an array of tags.
@@ -14554,44 +13776,6 @@ def validate_tags(tags):
         normalized.append(normalized_tag)
 
     return True, None, normalized
-
-
-def sanitize_tags_for_filter(raw_tags):
-    """
-    Sanitize and validate tags for use in filter/query operations.
-    Silently skips invalid tags since they can never match stored tags.
-
-    Args:
-        raw_tags: Either a comma-separated string or a list of strings
-    Returns:
-        List of valid, normalized tag strings matching ^[a-z0-9_-]+$
-    """
-    import re
-
-    if isinstance(raw_tags, str):
-        candidates = [t.strip() for t in raw_tags.split(',') if t.strip()]
-    elif isinstance(raw_tags, list):
-        candidates = [t for t in raw_tags if isinstance(t, str)]
-    else:
-        return []
-
-    valid_tags = []
-    seen = set()
-
-    for tag in candidates:
-        normalized = normalize_tag(tag)
-        if not normalized:
-            continue
-        if not re.match(r'^[a-z0-9_-]+$', normalized):
-            continue
-        if len(normalized) > 50:
-            continue
-        if normalized in seen:
-            continue
-        seen.add(normalized)
-        valid_tags.append(normalized)
-
-    return valid_tags
 
 
 def normalize_tag_color(color):

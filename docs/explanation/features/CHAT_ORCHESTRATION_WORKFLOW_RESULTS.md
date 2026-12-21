@@ -200,7 +200,7 @@ The descriptor sits after `workflow_run` in the registry, so the order is
 | Inputs | `workflow`, a catalog handle of 1 to 64 characters; `selector`, `latest` or `completed_on`; `completed_on`, a `YYYY-MM-DD` day; `status`, `completed`, `failed` or `cancelled`. `workflow` and `selector` are required, and nothing else is accepted. |
 | Output | `result` (`structured-v1`) |
 | Cost | Low |
-| Per plan | At most 2 |
+| Per plan | No count from 1.0.209 (at most 2 before); the plan's step budget bounds it, and each read is unique |
 | Retries | One automatic retry on a transient failure |
 | Effects | None. There's no approval floor, so the plan follows the user's approval mode. |
 
@@ -230,7 +230,8 @@ The planner's instructions, added only when the capability is offered, say:
   record id.
 
 The server checks every read in `prepare_workflow_results_arguments`, from
-`validate_dependency_plan`, before the generic per-plan limit. Each rule fails
+`validate_dependency_plan`, before the generic per-plan limit. From 1.0.295 the validator receives
+the preparer in the `WorkflowStepPreparers` its caller passes. Each rule fails
 with the code `workflow_results_invalid`:
 
 | Rule | Fails when |

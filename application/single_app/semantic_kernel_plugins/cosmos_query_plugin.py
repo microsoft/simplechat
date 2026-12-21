@@ -35,6 +35,10 @@ class ResultWithMetadata:
 class CosmosQueryPlugin(BasePlugin):
     """Read-only Azure Cosmos DB for NoSQL query plugin."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "execute_query", "validate_query", "query_container",
+    })
+
     _client_cache: Dict[str, azure_cosmos.CosmosClient] = {}
 
     def __init__(self, manifest: Dict[str, Any]):
@@ -74,7 +78,7 @@ class CosmosQueryPlugin(BasePlugin):
             extra={
                 "endpoint": self.endpoint,
                 "database_name": self.database_name,
-                "container_name": self.container_name,
+                "cosmos_container_name": self.container_name,
                 "partition_key_path": self.partition_key_path,
                 "field_hint_count": len(self.field_hints),
                 "max_items": self.max_items,
@@ -172,6 +176,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": "Invalid Cosmos DB query.",
+                    "error_type": "query_invalid",
                     "issues": validation_result["issues"],
                     "recommendations": validation_result["recommendations"],
                     "query": query,
@@ -229,7 +234,7 @@ class CosmosQueryPlugin(BasePlugin):
                 "[COSMOS_QUERY_PLUGIN] Query executed successfully",
                 extra={
                     "database_name": self.database_name,
-                    "container_name": self.container_name,
+                    "cosmos_container_name": self.container_name,
                     "partition_key_applied": partition_key not in (None, ""),
                     "item_count": len(items),
                     "is_truncated": is_truncated,
@@ -243,7 +248,7 @@ class CosmosQueryPlugin(BasePlugin):
                 f"[COSMOS_QUERY_PLUGIN] Cosmos query failed: {exc}",
                 extra={
                     "database_name": self.database_name,
-                    "container_name": self.container_name,
+                    "cosmos_container_name": self.container_name,
                     "status_code": getattr(exc, "status_code", None),
                     "activity_id": response_headers.get("x-ms-activity-id"),
                 },
@@ -253,6 +258,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": str(exc),
+                    "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],
@@ -265,7 +271,7 @@ class CosmosQueryPlugin(BasePlugin):
                 f"[COSMOS_QUERY_PLUGIN] Unexpected query failure: {exc}",
                 extra={
                     "database_name": self.database_name,
-                    "container_name": self.container_name,
+                    "cosmos_container_name": self.container_name,
                 },
                 level=logging.ERROR,
                 exceptionTraceback=True,
@@ -273,6 +279,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": str(exc),
+                    "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],

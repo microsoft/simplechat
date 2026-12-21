@@ -17,6 +17,7 @@ from azure.core.exceptions import AzureError
 from agent_execution_context import current_agent_execution
 from agent_interaction_contracts import agent_tool_call_id, UserInputError, UserInputRequired
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
+from functions_operation_journal_context import current_step_calls
 from functions_orchestration_correction import finding_identity
 from functions_orchestration_turn_ledger import FINDING_ASKED_AGAIN, FINDING_CEILING, current_ledger
 from functions_user_input import question_run_state, request_user_input
@@ -97,6 +98,10 @@ class UserInputPlugin:
         # One plugin is added to one kernel, and a kernel is built for one invocation.
         self._findings_returned = 0
 
+    def call_only_reads(self, function_name, arguments=None):
+        """A question changes nothing outside the conversation, so a step that asked one may go on (1.0.269)."""
+        return True
+
     def _specification_finding(self, error):
         """A fault in the specification goes back to the model that wrote it, as data.
 
@@ -171,6 +176,11 @@ class UserInputPlugin:
             failure = UserInputError("input_unavailable", 503, rule="request_could_not_be_saved_or_normalized")
             _log_refusal(failure, cause=error, findings_returned=self._findings_returned)
             raise failure from error
+        step = current_step_calls()
+        response = json.loads(answer).get("response") or {}
+        if step is not None and response.get("action") == "accept":
+            # What the person answers is their own words, for an address the agent sends to.
+            step.note_answer(response.get("content"))
         log_event(
             "[USER_INPUT] An agent received the answer to its question.",
             extra=_question_record("user_input_request"),

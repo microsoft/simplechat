@@ -2,8 +2,9 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 1.0.19
+Version: 1.0.223
 Implemented in: 0.261.458
+The delivery of a held answer is a kind of the decision: 1.0.223
 
 This test ensures that a failed attempt is followed by the next one without the user's
 sign-off only while that next attempt stays inside the approved plan: the setting is on, the
@@ -234,7 +235,8 @@ def test_the_client_only_continues_attempts_it_was_following():
     assert "const continueUnasked = status === 'failed' && Boolean(tracked) && !tracked?.resumed;" in controller
     assert '...(submission.automatic ? { automatic: true } : {}),' in controller
     types = _read('v2_ui', 'src', 'lib', 'orchestration.ts')
-    assert "auto_continue?: { kind: 'retry' | 'available_information' };" in types
+    # The delivery of a held answer is a kind of the same decision (from 1.0.223).
+    assert "auto_continue?: { kind: 'retry' | 'available_information' | 'held_answer' };" in types
     # No recovery panel or page load starts work: only the controller calls the helper.
     for name in ('OrchestrationRecoveryNotice.tsx', 'OrchestrationPlanPanel.tsx'):
         assert 'auto_continue' not in _read('v2_ui', 'src', 'components', 'chat', name)

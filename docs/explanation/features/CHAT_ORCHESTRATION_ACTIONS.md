@@ -15,6 +15,7 @@ Canonical plugin discovery and action-stage diagnostics implemented in version: 
 Source defaults and shared corrections fixed/implemented in version: **0.261.422**
 
 Source-aware reading and failed-turn source continuation fixed/implemented in version: **0.261.437**
+(continuation replaced by the source scope record in **1.0.193**)
 
 Application version tracking remains in `application/single_app/config.py`.
 
@@ -57,11 +58,67 @@ and automatic delivery submits it through the existing authorized path. Plan app
 does not turn manual delivery into automatic sending. A draft or schedule is not reported
 as sent, and Graph acceptance does not prove recipient delivery.
 
+From **1.0.270**, an email or invite the user asks to have prepared for approval is a deliverable of
+the plan. Only an action step with manual delivery can produce it, and it reads as prepared only when
+the step's own call made the card. See
+[items for approval](ORCHESTRATION_DELIVERABLES.md#items-for-approval).
+
+From **1.0.268**, a step that sends mail or creates an invite also states where each recipient,
+attendee and time comes from (`person_fields`). What nobody gave is asked for in one form before the
+step runs, and the write is held to the stated values. See
+[a form before a step](ORCHESTRATION_STEP_FIELD_FORM.md).
+
 Private claimed receipts recover confirmed tool results without making the same call
 again. A changed payload, an unfinished effect, or new calls beyond the recovered work
 stop for review rather than being blindly replayed. Remote agents without local tool
 interception use a conservative invocation receipt. This is not provider-independent
 exactly-once delivery.
+
+From **1.0.240**, an OpenAPI action reports a create, update or delete whose answer was lost,
+such as a timeout after the request was sent. An `operate` step then stops for review, and the
+call is not repeated. A `gather` step keeps no receipts.
+
+From **1.0.259**, a step completes only if no call that can write is left failed. Its record
+lists each call that failed, each write that was made and each read that returned. A call the
+service refused with HTTP 4xx is saved as refused, so a retry the person confirms may make it
+again. See the [failed write fix](../fixes/ACTION_STEP_FAILED_WRITE_FIX.md).
+
+### What a continued or retried step may call
+
+An `operate` step claims each tool call before making it, and keeps the claim with the run. A step
+that stops and goes on, for example after the person connects an account, starts a new set of
+claims. Until **1.0.269** it could then make no call it had not already made, even when everything
+before the stop had only read. A step that looked something up, stopped for a sign-in and then had
+to create a ticket could not create it.
+
+From **1.0.269** each claim also keeps `can_write`: whether that call can change anything.
+
+| Calls before the stop | After the stop |
+| --- | --- |
+| Only calls that read | New calls are allowed, and a write is made once |
+| A call that can write, finished or not | No new call. A finished call is answered from its receipt |
+| A read that never finished | That read is made again |
+| A write that never finished | The step stops for review, as before |
+| A call the service refused with HTTP 4xx | Nothing was done, so it doesn't count |
+| A claim saved before 1.0.269 | It counts as a call that can write |
+
+`can_write` is decided once, before the call, from the definition of the function and that call's own
+arguments. `call_operation` (OpenAPI) and `call_tool` (MCP) name the operation they run in their
+arguments, so two calls of the same function can differ.
+
+| Action | What states that a call only reads |
+| --- | --- |
+| OpenAPI | The operation is a `GET` or `HEAD` |
+| MCP | The tool's `readOnlyHint` |
+| Microsoft 365 | Every function outside the closed list of writes |
+| Other actions | The plugin's own list of functions that only read |
+
+Limits:
+
+- **The definition is trusted.** A service that changes something on a `GET`, or an MCP tool marked
+  read-only that isn't, is taken as having only read.
+- **An action that doesn't list its reads counts as able to write**, whatever the call did.
+- **Remote agents count as able to write.** Their tool calls can't be seen.
 
 ## Dependencies
 

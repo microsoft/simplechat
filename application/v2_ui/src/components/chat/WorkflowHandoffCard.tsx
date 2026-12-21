@@ -179,6 +179,18 @@ function HandoffDetails({ item }: { item: WorkflowHandoffItem }) {
                     ))}
                 </ol>
             ) : null}
+            {summary?.deliverables.length ? (
+                <div className="min-w-0 space-y-1">
+                    <p className="font-medium text-text-1">This run will deliver</p>
+                    <ul aria-label="Files this run will deliver" className="list-disc space-y-1 pl-5 text-text-2">
+                        {summary.deliverables.map((item, index) => (
+                            <li key={index} className="break-words">
+                                {item.description ? `${item.description} (${item.format_label})` : item.format_label}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
         </>
     );
 }

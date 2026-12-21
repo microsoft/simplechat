@@ -1,0 +1,903 @@
+{
+ "about": "Run 24 (build 1.0.217), TRE-14 turn 1, attempt 1: the calculation step's saved program, read from the turn ledger route of the beta, read-only, on 2026-12-14. Document ids are replaced with doc_1..doc_10, each literal text value the author wrote with text_N, and the author's reason with a placeholder. Nothing else is changed. The saved result's rows are not readable by any route, so the tables the replay runs the program over are synthetic, with the columns the program reads and 152 rows in all, the count the saved step summary states.",
+ "program": {
+  "datasets": [
+   {
+    "alias": "ledger",
+    "document_id": "doc_1"
+   },
+   {
+    "alias": "settlements",
+    "document_id": "doc_2"
+   },
+   {
+    "alias": "invoices",
+    "document_id": "doc_3"
+   },
+   {
+    "alias": "purchase_orders",
+    "document_id": "doc_4"
+   },
+   {
+    "alias": "contracts",
+    "document_id": "doc_5"
+   },
+   {
+    "alias": "vendors",
+    "document_id": "doc_6"
+   },
+   {
+    "alias": "fx_rates",
+    "document_id": "doc_7"
+   },
+   {
+    "alias": "budget_lines",
+    "document_id": "doc_8"
+   },
+   {
+    "alias": "adjustments",
+    "document_id": "doc_9"
+   },
+   {
+    "alias": "receipts",
+    "document_id": "doc_10"
+   }
+  ],
+  "output": {
+   "fields": [
+    {
+     "expression": {
+      "source": "all_population.exception_category"
+     },
+     "name": "exception_category",
+     "nullable": true,
+     "type": "string"
+    },
+    {
+     "expression": {
+      "source": "all_population.monetary_magnitude_usd"
+     },
+     "name": "monetary_magnitude_usd",
+     "nullable": true,
+     "type": "number"
+    },
+    {
+     "expression": {
+      "source": "all_population.program"
+     },
+     "name": "program",
+     "nullable": true,
+     "type": "string"
+    },
+    {
+     "expression": {
+      "source": "all_population.source_record_id"
+     },
+     "name": "source_record_id",
+     "type": "string"
+    },
+    {
+     "expression": {
+      "source": "all_population.calculation_basis"
+     },
+     "name": "calculation_basis",
+     "type": "string"
+    },
+    {
+     "expression": {
+      "source": "all_population.source_rule_context"
+     },
+     "name": "source_rule_context",
+     "type": "string"
+    },
+    {
+     "expression": {
+      "source": "all_population.priority"
+     },
+     "name": "priority",
+     "nullable": true,
+     "type": "integer"
+    },
+    {
+     "expression": {
+      "source": "all_population.disposition"
+     },
+     "name": "disposition",
+     "nullable": true,
+     "type": "string"
+    },
+    {
+     "expression": {
+      "source": "all_population.population_origin"
+     },
+     "name": "population_origin",
+     "type": "string"
+    }
+   ],
+   "version": "tabular-transform-v2"
+  },
+  "result": "sorted_population",
+  "rules_not_defined": [
+   {
+    "fields": [
+     "exception_category",
+     "monetary_magnitude_usd",
+     "priority",
+     "disposition"
+    ],
+    "name": "materiality and priority-ranking rule",
+    "reason": "<the author's reason, 384 characters, replaced>"
+   }
+  ],
+  "steps": [
+   {
+    "id": "p_ledger",
+    "input": "ledger",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "source": "ledger.program"
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "ledger.posting_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_1"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "ledger.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_settlements",
+    "input": "settlements",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "settlements.allocation_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_2"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "settlements.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_invoices",
+    "input": "invoices",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "invoices.invoice_line_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_3"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "invoices.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_purchase_orders",
+    "input": "purchase_orders",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "source": "purchase_orders.program"
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "purchase_orders.po_line_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_4"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "purchase_orders.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_contracts",
+    "input": "contracts",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "contracts.revision_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_5"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "contracts.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_vendors",
+    "input": "vendors",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "vendors.vendor_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_6"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "vendors.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_fx_rates",
+    "input": "fx_rates",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "fx_rates.rate_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_7"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "fx_rates.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_budget_lines",
+    "input": "budget_lines",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "source": "budget_lines.program"
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "budget_lines.budget_line_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_8"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "budget_lines.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_adjustments",
+    "input": "adjustments",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "source": "adjustments.program_to"
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "adjustments.adjustment_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_9"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "adjustments.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "p_receipts",
+    "input": "receipts",
+    "op": "project",
+    "transform": {
+     "fields": [
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "exception_category",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "monetary_magnitude_usd",
+       "nullable": true,
+       "type": "number"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "program",
+       "nullable": true,
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "receipts.receipt_id"
+       },
+       "name": "source_record_id",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": "text_10"
+       },
+       "name": "calculation_basis",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "source": "receipts.source_rule"
+       },
+       "name": "source_rule_context",
+       "type": "string"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "priority",
+       "nullable": true,
+       "type": "integer"
+      },
+      {
+       "expression": {
+        "value": null
+       },
+       "name": "disposition",
+       "nullable": true,
+       "type": "string"
+      }
+     ],
+     "version": "tabular-transform-v2"
+    }
+   },
+   {
+    "id": "all_population",
+    "inputs": [
+     "p_ledger",
+     "p_settlements",
+     "p_invoices",
+     "p_purchase_orders",
+     "p_contracts",
+     "p_vendors",
+     "p_fx_rates",
+     "p_budget_lines",
+     "p_adjustments",
+     "p_receipts"
+    ],
+    "name": "population_origin",
+    "op": "stack"
+   },
+   {
+    "id": "sorted_population",
+    "input": "all_population",
+    "op": "sort",
+    "order_by": [
+     {
+      "column": "all_population.population_origin",
+      "direction": "asc",
+      "value_type": "text"
+     },
+     {
+      "column": "all_population.source_record_id",
+      "direction": "asc",
+      "value_type": "text"
+     }
+    ]
+   }
+  ],
+  "version": "tabular-relate-v2"
+ },
+ "saved": {
+  "step_status": "completed",
+  "step_summary": "Calculated and retained 152 prepared records.",
+  "author_calls_used": 9,
+  "observation_code": "calculation_rules_not_defined",
+  "review_outcomes": [
+   "asked_again",
+   "rule_already_stated"
+  ],
+  "answer": "No ranked list could be produced (stated gap)."
+ },
+ "replay_rows_per_table": [
+  16,
+  15,
+  15,
+  15,
+  15,
+  15,
+  15,
+  15,
+  15,
+  16
+ ]
+}

@@ -1,7 +1,7 @@
 # functions_orchestration_native_results.py
 """Native computation to retained orchestration results, without publication.
 
-Version: 0.261.446
+Version: 1.0.189
 Implemented in: 0.261.127
 Typed, bounded cross-file computation added in: 0.261.437
 Complete preparation and bounded prepared lowering added in: 0.261.446
@@ -23,22 +23,31 @@ import sys
 import time
 import hashlib
 
-from jsonschema import Draft202012Validator
-
-from blob_container_readiness import STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE
+from blob_container_readiness import STORAGE_FAILURE_CODE
 from content_screening.contracts import ScreeningError
 from functions_analysis_access import analysis_source_snapshot
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_execution_policy import orchestration_file_policy
+from functions_orchestration_failures import (
+    AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, engine_fault_observation, observation_subject,
+    request_names_observation,
+)
+from functions_orchestration_native_results_contracts import (
+    _MESSAGES,
+    NativeOrchestrationBridgeError,
+    _task_type,
+    native_orchestration_output_specs,
+    validate_native_orchestration_arguments,
+)
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
-    OutputSpec,
     ProducerIdentity,
     RecordColumn,
     ResultContractError,
     TaskResult,
     canonical_bytes,
+    holds_value,
 )
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, OrchestrationResults
 
@@ -52,44 +61,52 @@ LOWERING_MAX_CALLS = 24
 # How many findings of one pass go back in one message, and how many earlier ones.
 PASS_FINDINGS_MAX = 12
 EARLIER_FINDINGS_MAX = 12
-_MESSAGES = {
-    "native_binding_required": "The native computation bridge is not configured.",
-    "native_runtime_invalid": "The native computation has no valid owning runtime.",
-    "native_selection_unsupported": "Native computation requires one authorized replayable tabular source. No work was submitted.",
-    "native_source_changed": "A selected source changed after planning. Create and review a fresh plan before running it.",
-    "native_inputs_unsupported": "Native computation accepts an original tabular document, not named result inputs. No work was submitted.",
-    "native_outputs_invalid": "The declared outputs do not match the requested native computation mode.",
-    "native_request_invalid": "The native computation requires a trusted executable request, not a preview or prose-only plan.",
-    "native_arguments_invalid": "Native computation requires an explicit operation and its validated query/schema/transformation arguments.",
-    "native_query_unsupported": "Native query expressions support row-local filtering, not global reductions. Complete matching-row counts are retained in coverage; model-supported analysis requires analysis mode.",
-    "native_model_unavailable": "The selected native computation model is unavailable.",
-    "native_wait_invalid": "The pending native computation could not be matched to this step and attempt.",
-    "native_access_unavailable": "The native computation is unavailable because its ownership or source access changed.",
-    "native_guard_unavailable": "The owning attempt cannot authorize native result retention.",
-    "native_result_invalid": "The native computation did not provide all complete declared outputs.",
-    "native_execution_failed": "Native computation did not complete successfully.",
-    "native_query_name_unknown": (
-        "The step's row expression names something that is not a column of the table it reads."
-    ),
-    "native_filter_outside_data_range": (
-        "The step selected values outside the range its columns hold, so no row was kept. "
-        "No empty result was published."
-    ),
-    "native_storage_unavailable": STORAGE_FAILURE_MESSAGE,
-    "native_retention_failed": "The complete native output could not be retained. No preview was substituted.",
-    "native_cancelled": "Native computation was canceled.",
-    "native_relational_limit": "The complete cross-file calculation exceeds its processing limits. No shortened result was used.",
-    "native_relational_ambiguous": "The selected relationship has duplicate or overlapping matches. Specify the intended relationship before calculating.",
-    "native_relational_invalid": "The cross-file calculation could not use the specified columns, values, or relationship rules. No result was published.",
-    "native_source_schema_mismatch": (
-        "The calculation's column assertion does not match the complete source header. "
-        "Review the source schema and calculation plan; no result was published."
-    ),
-    "native_formula_value_unavailable": (
-        "A selected formula has no saved result. Save recalculated values in Excel before calculating; "
-        "no empty value or zero was substituted."
-    ),
-}
+_CLOSED_CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+# Engine codes that name what a step asked of its table and the table does not hold (from 1.0.189).
+_REQUEST_MISMATCH_CODES = {"column_not_found": "column", "sheet_not_found": "sheet", "table_not_found": "table"}
+# Engine codes about the table itself or how the step asked to read it (from 1.0.189). The
+# engine reads the same bytes the same way, so the same request meets the same refusal.
+_TABLE_INVALID_CODES = frozenset({
+    "sheet_required", "ambiguous_headers", "duplicate_columns", "header_too_long", "too_many_columns",
+    "empty_source", "row_has_extra_values", "invalid_options", "invalid_source", "unsupported_format",
+    "unreadable_csv", "unreadable_workbook", "count_mismatch",
+})
+# Engine codes of a limit on the sources: the same sources exceed it again (from 1.0.189).
+_SOURCE_LIMIT_CODES = frozenset({
+    "too_many_sources", "row_limit_exceeded", "cell_too_large", "source_too_large",
+    "workbook_too_large", "too_many_sheets", "calculation_context_too_large",
+    "calculation_context_work_limit",
+})
+# What the same request meets when it is made again, by the native code its failure is given
+# (from 1.0.189). These fail again: the step's arguments, its sources, or a limit on those
+# sources decide them, and nothing about them changes when the same plan runs again. Every other
+# native code may pass and is left unmarked: a time or memory limit, storage, a model that was
+# unavailable, a wait, an execution the engine did not explain, and the bridge's own checks of
+# what the native service returned (``native_result_invalid``, ``native_binding_required``,
+# ``native_runtime_invalid``), which no author of the plan wrote; those are tried once more and
+# then stop as stalled. A calculation that failed on its program is decided by its own rule:
+# it is authored again on each attempt (``failure_repeats_on_retry``).
+NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({
+    "native_query_name_unknown", "native_filter_outside_data_range", "native_source_request_mismatch",
+    "native_source_table_invalid", "native_source_schema_mismatch", "native_source_changed",
+    "native_formula_value_unavailable", "native_selection_unsupported", "native_inputs_unsupported",
+    "native_outputs_invalid", "native_request_invalid", "native_arguments_invalid",
+    "native_query_unsupported", "native_calculation_bound",
+})
+NATIVE_CODES_MAY_PASS = frozenset({
+    "native_binding_required", "native_runtime_invalid", "native_model_unavailable",
+    "native_wait_invalid", "native_result_invalid", "native_execution_failed", "native_engine_fault",
+    "native_storage_unavailable", "native_retention_failed",
+})
+# Decided elsewhere: by the calculation's own rule, by the recovery's refusal of a changed
+# context or ownership, or by the cancellation.
+NATIVE_CODES_DECIDED_ELSEWHERE = frozenset({
+    "native_relational_ambiguous", "native_relational_invalid", "native_access_unavailable",
+    "native_guard_unavailable", "native_cancelled",
+})
+# Engine codes of a stop that the same request meets again (from 1.0.221): a value of the
+# source the retained result cannot hold is read again from the same rows.
+ENGINE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({"output_value_not_json"})
 # Service codes meaning the approved source no longer matches what would be read.
 _SOURCE_CHANGED_CODES = frozenset({"native_compute_source_identity_mismatch"})
 
@@ -110,13 +127,20 @@ def _failure_rule(error):
 _REPLY_INCOMPLETE_RULES = frozenset({"generation_incomplete", "reply_empty"})
 
 
-class NativeOrchestrationBridgeError(ValueError):
-    def __init__(self, code, *, rule=None, detail=None):
-        self.code = code
-        self.rule = rule or code
-        # Content-free location tokens; they are re-sanitized wherever they are logged or described.
-        self.detail = dict(detail or {})
-        super().__init__(_MESSAGES[code])
+class EngineFaultError(NativeOrchestrationBridgeError):
+    """The engine returned a failed status, with what its record says about it (from 1.0.221).
+
+    ``engine_code`` and ``engine_stage`` are the engine's closed values, None where it stated
+    none; ``column`` is the output column the engine named. They are kept off ``detail`` so no
+    log reads the column, which is the source's own text.
+    """
+
+    def __init__(self, native):
+        super().__init__("native_engine_fault")
+        native = native if isinstance(native, dict) else {}
+        self.engine_code = native.get("failure_code") if isinstance(native.get("failure_code"), str) else None
+        self.engine_stage = native.get("failure_stage") if isinstance(native.get("failure_stage"), str) else None
+        self.column = native.get("failure_column") if isinstance(native.get("failure_column"), str) else None
 
 
 class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
@@ -134,259 +158,49 @@ class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
         self.observation = observation
 
 
+# How many tables a bound's facts list, largest first.
+CALCULATION_BOUND_TABLES_LISTED = 20
+
+
+class CalculationBoundError(NativeOrchestrationBridgeError):
+    """A calculation passed a resource bound: which bound, its limit and the measure (from 1.0.208).
+
+    ``observation`` is typed (``calculation_bound``): ``bound``, ``limit``, ``measure``, the
+    table count, and for the preparation the parts of the largest tables, so the planner can
+    ask for less of each table or give the tables to more than one calculation. Until 1.0.208
+    the step said only "exceeds its processing limits", and a calculation over 10 tables was
+    refused by a count that protected nothing; its correction named hand-off as the way out
+    (run 23, TRIB-10).
+    """
+
+    def __init__(self, observation):
+        super().__init__("native_calculation_bound")
+        self.observation = observation
+
+
+def calculation_bound_observation(bound, limit, measure, *, tables, by_table=None):
+    """The typed facts of one passed calculation bound, largest tables first."""
+    listed = sorted(
+        (dict(item) for item in by_table or () if isinstance(item, dict)),
+        key=lambda item: -int(item.get("bytes") or 0),
+    )
+    observation = {
+        "code": "calculation_bound", "bound": bound, "limit": int(limit), "measure": int(measure),
+        "tables": int(tables),
+    }
+    if listed:
+        observation["by_table"] = listed[:CALCULATION_BOUND_TABLES_LISTED]
+        if len(listed) > CALCULATION_BOUND_TABLES_LISTED:
+            observation["tables_not_listed"] = len(listed) - CALCULATION_BOUND_TABLES_LISTED
+    return observation
+
+
 @dataclass(frozen=True)
 class NativeOrchestrationRequest:
     """A server-built native plan and its full original computation question."""
 
     plan: dict
     user_question: str
-
-
-def _task_type(native_operation, task_type):
-    if native_operation not in ("query", "transform", "analysis", "prepare", "relate"):
-        raise NativeOrchestrationBridgeError("native_request_invalid")
-    selected = task_type if task_type is not None else (
-        "hierarchical_analysis" if native_operation == "analysis" else "structured_export"
-    )
-    allowed = {
-        "query": ("structured_export",),
-        "transform": ("structured_export", "combined"),
-        "analysis": ("hierarchical_analysis",),
-        "prepare": ("structured_export",),
-        "relate": ("structured_export",),
-    }
-    if selected not in allowed[native_operation]:
-        raise NativeOrchestrationBridgeError("native_request_invalid")
-    return selected
-
-
-def native_orchestration_output_specs(native_operation, *, task_type=None):
-    """Exact required OutputSpecs; analysis-only never advertises records."""
-    selected = _task_type(native_operation, task_type)
-    outputs = []
-    if native_operation == "prepare":
-        outputs.append(OutputSpec("context", "structured-v1"))
-    elif selected in ("structured_export", "combined"):
-        outputs.append(OutputSpec("records", "records-v1"))
-    if native_operation == "relate":
-        outputs.append(OutputSpec("lineage", "records-v1"))
-    if selected in ("hierarchical_analysis", "combined"):
-        outputs.append(OutputSpec("analysis", "structured-v1"))
-    outputs.append(OutputSpec("coverage", "structured-v1"))
-    return tuple(outputs)
-
-
-def native_orchestration_arguments_schema():
-    """The production v2 argument shape; expression semantics use native validators."""
-    # The relational grammar is pure and must not bootstrap source/storage clients.
-    from functions_tabular_relational import (
-        MAX_RELATIONAL_SOURCES, RELATIONAL_EXPRESSION_POINTER, relational_spec_schema,
-    )
-
-    column = {
-        "type": "string", "minLength": 1, "maxLength": 128,
-        "pattern": r"^(?!__simplechat)(?!source_row_number$)(?!source_row_identity$)\S(?:[\s\S]*\S)?$",
-    }
-    transformation_field = {
-        "type": "object", "required": ["name"], "additionalProperties": False,
-        "properties": {
-            "name": deepcopy(column),
-            "mode": {"enum": ["deterministic", "semantic", "hybrid"]},
-            "type": {"enum": ["string", "number", "integer", "date", "boolean", "object", "array"]},
-            "nullable": {"type": "boolean"},
-            "expression": {"description": RELATIONAL_EXPRESSION_POINTER},
-            "allowed_values": {"type": "array", "maxItems": 200},
-        },
-    }
-    context_dataset = {
-        "type": "object", "additionalProperties": False,
-        "required": ["alias", "document_id", "context_columns", "key_profiles"],
-        "properties": {
-            "alias": {"type": "string", "pattern": r"^[A-Za-z][A-Za-z0-9_]{0,47}$"},
-            "document_id": {"type": "string", "minLength": 1, "maxLength": 256},
-            "sheet": {"type": "string", "minLength": 1, "maxLength": 128},
-            "header_row": {"type": "integer", "minimum": 1, "maximum": 1000},
-            "cell_range": {
-                "type": "string",
-                "pattern": r"^[A-Z]{1,3}[1-9][0-9]{0,6}:[A-Z]{1,3}[1-9][0-9]{0,6}$",
-            },
-            "table_id": {"type": "string", "minLength": 1, "maxLength": 128},
-            "context_columns": {
-                "type": "array", "maxItems": 256, "uniqueItems": True, "items": deepcopy(column),
-            },
-            "key_profiles": {
-                "type": "array", "maxItems": 8, "items": {
-                    "type": "object", "additionalProperties": False,
-                    "required": ["name", "columns"],
-                    "properties": {
-                        "name": {"type": "string", "pattern": r"^[A-Za-z][A-Za-z0-9_]{0,47}$"},
-                        "columns": {
-                            "type": "array", "minItems": 1, "maxItems": 8,
-                            "uniqueItems": True, "items": deepcopy(column),
-                        },
-                    },
-                },
-            },
-        },
-    }
-
-    schema = {
-        "type": "object", "required": ["question", "native_operation", "document_ids"],
-        "additionalProperties": False,
-        "properties": {
-            "question": {"type": "string", "minLength": 1, "maxLength": 24000, "pattern": r"\S"},
-            "document_ids": {
-                "type": "array", "minItems": 1, "maxItems": MAX_RELATIONAL_SOURCES, "uniqueItems": True,
-                "items": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": r"^\S+$"},
-            },
-            "native_operation": {"enum": ["query", "transform", "analysis", "prepare", "relate"]},
-            "relational_spec": relational_spec_schema(),
-            "calculation_mode": {"const": "prepared-v1"},
-            "preparation_request": {
-                "type": "object", "additionalProperties": False,
-                "required": ["version", "datasets"],
-                "properties": {
-                    "version": {"const": "tabular-context-request-v1"},
-                    "datasets": {
-                        "type": "array", "minItems": 1, "maxItems": MAX_RELATIONAL_SOURCES,
-                        "items": context_dataset,
-                    },
-                },
-            },
-            "task_type": {"enum": ["structured_export", "hierarchical_analysis", "combined"]},
-            "query_expression": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": r"\S"},
-            "columns": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": True, "items": column},
-            "selected_sheet": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": r"^\S(?:[\s\S]*\S)?$"},
-            "transformation_spec": {
-                "type": "object", "required": ["version", "fields"], "additionalProperties": False,
-                "properties": {
-                    "version": {"enum": ["tabular-transform-v1", "tabular-transform-v2"]},
-                    "fields": {"type": "array", "minItems": 1, "maxItems": 50, "items": transformation_field},
-                },
-            },
-        },
-        "oneOf": [
-            {
-                "properties": {"native_operation": {"const": "query"}, "task_type": {"const": "structured_export"}},
-                "required": ["query_expression", "columns"], "not": {"required": ["transformation_spec"]},
-            },
-            {
-                "properties": {
-                    "native_operation": {"const": "transform"}, "task_type": {"enum": ["structured_export", "combined"]},
-                },
-                "required": ["columns"],
-            },
-            {
-                "properties": {
-                    "native_operation": {"const": "analysis"}, "task_type": {"const": "hierarchical_analysis"},
-                },
-                "not": {"anyOf": [{"required": ["columns"]}, {"required": ["transformation_spec"]}]},
-            },
-        ],
-    }
-    for variant in schema["oneOf"]:
-        variant["properties"]["document_ids"] = {"maxItems": 1}
-        variant["allOf"] = [{"not": {"required": ["relational_spec"]}}]
-    schema["oneOf"].append({
-        "properties": {"native_operation": {"const": "prepare"}, "task_type": {"const": "structured_export"}},
-        "required": ["preparation_request"],
-        "not": {"anyOf": [
-            {"required": [name]}
-            for name in (
-                "columns", "query_expression", "selected_sheet", "transformation_spec",
-                "relational_spec", "calculation_mode",
-            )
-        ]},
-    })
-    schema["oneOf"].append({
-        "properties": {
-            "native_operation": {"const": "relate"}, "task_type": {"const": "structured_export"},
-        },
-        "required": ["relational_spec"],
-        "not": {"anyOf": [
-            {"required": [name]}
-            for name in (
-                "columns", "query_expression", "selected_sheet", "transformation_spec",
-                "preparation_request", "calculation_mode",
-            )
-        ]},
-    })
-    schema["oneOf"].append({
-        "properties": {
-            "native_operation": {"const": "relate"}, "task_type": {"const": "structured_export"},
-            "calculation_mode": {"const": "prepared-v1"},
-        },
-        "required": ["calculation_mode"],
-        "not": {"anyOf": [
-            {"required": [name]}
-            for name in (
-                "columns", "query_expression", "selected_sheet", "transformation_spec",
-                "preparation_request", "relational_spec",
-            )
-        ]},
-    })
-    return schema
-
-
-def validate_native_orchestration_arguments(arguments):
-    """Validate an explicit plan without providers, source reads, or query execution."""
-    # Native grammar imports are pure and deferred for registry metadata discovery.
-    from functions_tabular_csv_query import validate_tabular_csv_query_expression
-    from functions_tabular_relational import TabularRelationalError, normalize_relational_spec
-    from functions_tabular_transformations import (
-        TabularTransformationSpecError, normalize_tabular_transformation_spec,
-    )
-
-    if type(arguments) is not dict or next(
-        Draft202012Validator(native_orchestration_arguments_schema()).iter_errors(arguments), None,
-    ) is not None:
-        raise NativeOrchestrationBridgeError("native_arguments_invalid")
-    try:
-        if len(canonical_bytes(arguments)) > 65536:
-            raise NativeOrchestrationBridgeError("native_arguments_invalid")
-        normalized = deepcopy(arguments)
-        normalized["task_type"] = _task_type(normalized["native_operation"], normalized.get("task_type"))
-        if normalized["native_operation"] == "prepare":
-            datasets = normalized["preparation_request"]["datasets"]
-            identifiers = [item["document_id"] for item in datasets]
-            if (
-                identifiers != normalized["document_ids"]
-                or len({item["alias"] for item in datasets}) != len(datasets)
-                or any(
-                    len([profile["name"] for profile in item["key_profiles"]])
-                    != len({profile["name"] for profile in item["key_profiles"]})
-                    for item in datasets
-                )
-            ):
-                raise NativeOrchestrationBridgeError("native_arguments_invalid")
-            return normalized
-        if normalized["native_operation"] == "relate" and "relational_spec" in normalized:
-            normalized["relational_spec"] = normalize_relational_spec(
-                normalized["relational_spec"], normalized["document_ids"],
-            )
-            return normalized
-        if normalized["native_operation"] == "relate":
-            return normalized
-        normalize_tabular_transformation_spec(
-            normalized.get("transformation_spec"), public_output_schema=normalized.get("columns"),
-        )
-    except TabularRelationalError as exc:
-        raise NativeOrchestrationBridgeError("native_arguments_invalid", rule=exc.code, detail=exc.detail) from exc
-    except NativeOrchestrationBridgeError:
-        raise
-    except TabularTransformationSpecError as exc:
-        raise NativeOrchestrationBridgeError(
-            "native_arguments_invalid", detail={"check": "transformation_spec", "transform_code": exc.code},
-        ) from exc
-    except (ValueError, TypeError, RecursionError) as exc:
-        raise NativeOrchestrationBridgeError("native_arguments_invalid") from exc
-    try:
-        normalized["query_expression"] = validate_tabular_csv_query_expression(
-            normalized.get("query_expression", "index == index"),
-        )
-    except ValueError as exc:
-        raise NativeOrchestrationBridgeError("native_query_unsupported") from exc
-    return normalized
 
 
 def build_native_orchestration_request(
@@ -600,14 +414,12 @@ def _failure(step, exc, stage, context=None):
         code = "native_source_schema_mismatch"
     elif service_code and service_code.startswith("relational_"):
         code = "native_relational_limit" if service_code.endswith("_limit") else "native_relational_invalid"
-    elif service_code in {
-        "too_many_sources", "row_limit_exceeded", "cell_too_large", "source_too_large",
-        "workbook_too_large", "too_many_sheets", "calculation_context_too_large",
-        "calculation_context_work_limit",
-    }:
+    elif service_code in _SOURCE_LIMIT_CODES:
         code = "native_relational_limit"
-    elif service_code == "sheet_required":
-        code = "native_relational_invalid"
+    elif service_code in _REQUEST_MISMATCH_CODES:
+        code = "native_source_request_mismatch"
+    elif service_code in _TABLE_INVALID_CODES:
+        code = "native_source_table_invalid"
     elif service_code == "native_compute_query_name_unknown":
         code = "native_query_name_unknown"
     elif service_code == "formula_cache_missing":
@@ -617,7 +429,9 @@ def _failure(step, exc, stage, context=None):
     elif isinstance(exc, ResultContractError) and "guard" in exc.code:
         code = "native_guard_unavailable"
     else:
-        code = "native_retention_failed" if stage == "retention" else "native_execution_failed"
+        # An exception nothing names is the engine's or the bridge's own fault (from 1.0.221):
+        # never ``result_invalid``, whose sentence is about a result the bridge refused.
+        code = "native_retention_failed" if stage == "retention" else "native_engine_fault"
     failure_code = (
         "user_cancelled" if code == "native_cancelled"
         else "context_unavailable" if code == "native_access_unavailable"
@@ -625,7 +439,10 @@ def _failure(step, exc, stage, context=None):
         else "analysis_result_not_saved" if code == "native_retention_failed"
         else "source_schema_mismatch" if code == "native_source_schema_mismatch"
         else "filter_outside_data_range" if code == "native_filter_outside_data_range"
+        else "calculation_bound_passed" if code == "native_calculation_bound"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
+        else "source_request_mismatch" if code == "native_source_request_mismatch"
+        else ENGINE_FAULT if code == "native_engine_fault"
         else "result_invalid"
     )
     step_id = step.get("step_id") if isinstance(step, dict) else None
@@ -656,17 +473,52 @@ def _failure(step, exc, stage, context=None):
         summary=_MESSAGES[code], error=_MESSAGES[code], failure=build_failure(failure_code),
     )
     result["failure"].update({"native_code": code, "retryable": code == "native_storage_unavailable"})
-    if code == "native_query_name_unknown":
-        # The expression is the plan's. The same plan fails the same way, so the next attempt
-        # is the planner's revision of it, which is told this message (from 0.261.553).
+    # The engine's or the bridge's own closed code: with the capability it says what failed,
+    # whatever the step was called (from 1.0.189).
+    result["failure"]["execution_code"] = service_code if service_code and _CLOSED_CODE.fullmatch(service_code) else code
+    if code == "native_engine_fault":
+        # What the engine said, the operation the step asked and the table it read (from
+        # 1.0.221): the step's observation, which the planner's revision is shown, and the
+        # subject of its signature. A stop that stated no code is that, by its own code.
+        engine_code = getattr(exc, "engine_code", None) if isinstance(exc, EngineFaultError) else service_code
+        arguments = (step.get("arguments") if isinstance(step, dict) else None) or {}
+        engine_stage = getattr(exc, "engine_stage", None)
+        observation = engine_fault_observation(
+            engine_code=engine_code,
+            stage=engine_stage if isinstance(exc, EngineFaultError) else engine_stage or stage,
+            operation=arguments.get("native_operation"), document_ids=arguments.get("document_ids") or (),
+            column=getattr(exc, "column", None),
+        )
+        result["failure"]["execution_code"] = observation["engine_code"]
+        if observation["engine_code"] in ENGINE_CODES_SAME_REQUEST_FAILS_AGAIN:
+            result["failure"]["repeats_on_retry"] = True
+        result = _with_engine_fault_observation(result, observation, step, context)
+    if _same_request_fails_again(code, service_code):
+        # The kind is set where the failure is made (from 1.0.189): the same plan fails the
+        # same way, so the next attempt is the planner's revision of it. Before, only an
+        # unknown row expression and a filter outside the data range were marked, and a
+        # preparation that asked for a column its table does not have was run four times.
         result["failure"]["repeats_on_retry"] = True
+    if code == "native_query_name_unknown":
+        # The expression is the plan's; the planner's revision is told this message (from 0.261.553).
         result["failure"]["message"] = _MESSAGES[code]
     if code == "native_filter_outside_data_range":
-        # The values the step selects are the plan's, and the data does not hold them: the
-        # same plan keeps no row again. The planner's revision is given the observation,
-        # which the step record keeps (from 1.0.58).
-        result["failure"]["repeats_on_retry"] = True
+        # The values the step selects are the plan's, and the data does not hold them. The
+        # planner's revision is given the observation, which the step record keeps (from 1.0.58).
         result = _with_step_observation(result, exc.observation, step, context)
+    if code == "native_calculation_bound":
+        # The bound is passed by what the plan asked of these tables: the same plan passes it
+        # again. The planner's revision is given the bound, its limit and the measure.
+        result["failure"]["repeats_on_retry"] = True
+        result = _with_bound_observation(result, exc.observation, step, context)
+    if code == "native_source_request_mismatch":
+        # What the step asked for that the table does not hold, and what it holds (from 1.0.189).
+        details = getattr(exc, "details", None) or {}
+        result = _with_request_observation(result, request_names_observation(
+            _REQUEST_MISMATCH_CODES[service_code], details.get("names_not_found"),
+            details.get("names_that_exist"), document_id=details.get("document_id"),
+            dataset=details.get("dataset"), engine_code=service_code,
+        ), step, context)
     calculation_cause = None
     if _failure_rule(exc) in {"lowering_call_limit", "lowering_call_uncertain", *_REPLY_INCOMPLETE_RULES}:
         calculation_cause = "generation_incomplete"
@@ -691,7 +543,114 @@ def _failure(step, exc, stage, context=None):
             result["failure"]["calculation_revisable"] = True
         result["summary"] = build_failure(calculation_cause)["message"]
         result["error"] = result["summary"]
+    if service_code == PROGRAM_NOT_EXPRESSIBLE and (getattr(exc, "detail", None) or {}).get("check") == "author_statement":
+        # The author's statement stood: it is what the step observed, and the planner's revision
+        # is given it as the step's observation (from 1.0.222). No subject is set: two attempts
+        # that end on a statement are not the same failure by that fact.
+        result = _with_statement_observation(
+            result, author_statement_observation(getattr(exc, "feedback", None)), step, context,
+        )
     return result
+
+
+def _with_statement_observation(result, observation, step, context):
+    """``result`` with an author's standing statement as its observation (from 1.0.222)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    if observation is None:
+        return result
+    step_id = step.get("step_id") if isinstance(step, dict) else None
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation author's statement is the step's observation.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step_id,
+            ),
+            # Closed values and lengths only: the name and the reason are the author's text.
+            "stage": "tabular_program_lowering", "observation_code": observation["code"],
+            "observed_statement_kind": observation["kind"], "server_check": observation["server_check"],
+            "name_given": "name_checked" in observation, "reason_chars": len(observation["author_reason"]),
+        },
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step_id, capability_id=step.get("capability_id") if isinstance(step, dict) else None,
+        code=observation["code"],
+    )
+    return {**result, "observation": observation}
+
+
+def _same_request_fails_again(code, service_code):
+    """Whether the same request fails this way again (``NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN``).
+
+    A limit on the sources fails again; a limit the engine met on its time or memory may pass,
+    and a limit a calculation's program reached is its program's, decided by its own rule.
+    """
+    if code == "native_relational_limit":
+        return not (service_code and service_code.startswith("relational_"))
+    return code in NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN
+
+
+def _with_engine_fault_observation(result, observation, step, context):
+    """``result`` with what its engine said when it stopped (from 1.0.221). Codes only are logged."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    step = step if isinstance(step, dict) else {}
+    log_event(
+        "[ORCHESTRATION_NATIVE] The engine of a step stopped before it produced a result.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step.get("step_id"),
+            ),
+            "stage": "tabular_execution", "observation_code": observation["code"],
+            "engine_code": observation["engine_code"], "engine_stage": observation["stage"],
+            "native_operation": observation.get("operation"),
+            "document_count": len(observation.get("document_ids") or ()),
+            "column_named": "column" in observation,
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step.get("step_id"), capability_id=step.get("capability_id"),
+        code=observation["code"], count=len(observation.get("document_ids") or ()),
+    )
+    result["failure"]["subject_sha256"] = observation_subject(observation)
+    return {**result, "observation": observation}
+
+
+def _with_request_observation(result, observation, step, context):
+    """``result`` with what its request named that the source does not hold (from 1.0.189)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    if observation is None:
+        return result
+    log_event(
+        "[ORCHESTRATION_NATIVE] A step asked its table for names the table does not hold.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step.get("step_id"),
+            ),
+            # Counts and the closed kind only: names are the source's own text.
+            "stage": "tabular_preparation", "observation_code": observation["code"],
+            "name_kind": observation["kind"], "names_not_found_count": len(observation["names_not_found"]),
+            "names_that_exist_count": len(observation["names_that_exist"]),
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step.get("step_id"), capability_id=step.get("capability_id"),
+        code=observation["code"], count=len(observation["names_not_found"]),
+    )
+    result["failure"]["subject_sha256"] = observation_subject(observation)
+    return {**result, "observation": observation}
 
 
 def _runtime(step, context, user_id, binding):
@@ -955,7 +914,8 @@ def _finish(
     if status == "failed":
         if native.get("failure_code") == STORAGE_FAILURE_CODE:
             raise NativeOrchestrationBridgeError("native_storage_unavailable")
-        raise NativeOrchestrationBridgeError("native_execution_failed")
+        # The engine's code, stage and column go on with the failure (from 1.0.221).
+        raise EngineFaultError(native)
     if status != "completed":
         raise NativeOrchestrationBridgeError("native_result_invalid")
     return _retain(
@@ -986,7 +946,7 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
         return None
 
     def observe():
-        from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+        from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
         from functions_tabular_csv_query import tabular_csv_query_conditions
         from functions_tabular_merge import TabularMergeError, read_tabular_source_records
         from functions_tabular_relational import RelationalRow, filter_conditions_observation
@@ -996,7 +956,7 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
                 manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
             )
             with read_tabular_source_records(
-                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_merge_limits(settings),
+                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_calculation_limits(settings),
                 cancel_requested=cancel_requested,
             ) as (columns, records, _selected):
                 condition = tabular_csv_query_conditions(expression, columns)
@@ -1026,14 +986,12 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
 
 def _execute_relational(step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested):
     """Run the bounded deterministic extension without a provider or native job."""
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_tabular_merge import read_tabular_source_records
     from functions_tabular_relational import calculate_relational_sources
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
-    limits = tabular_merge_limits(settings)
-    if len(manifest) > limits.max_sources:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
+    limits = tabular_calculation_limits(settings)
     fingerprint = _input_fingerprint(step, context, binding)
     sources = build_tabular_merge_sources(
         manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
@@ -1060,6 +1018,7 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     checks = ("complete_authorized_tables", "validated_relational_operations", "precise_decimal_values",
               "declared_match_cardinality", "exact_row_lineage")
     count = len(calculated["records"])
+    empty = _state_columns_without_a_value(calculated)
     _refuse_outside_data_range(_calculation_observation(calculated["coverage"]), count)
     complete = Completeness("complete", count, count, coverage, "valid", checks, ())
     columns = tuple(RecordColumn.from_dict(column) for column in calculated["columns"])
@@ -1079,8 +1038,13 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     )
     _check_cancel(cancel_requested)
     return _with_calculation_observation(
-        _step_result(status="completed", summary=f"Calculated and retained {count:,} records from {len(snapshots)} files.",
-                     task_result=task),
+        _step_result(
+            status="completed",
+            summary=_with_columns_without_a_value(
+                f"Calculated and retained {count:,} records from {len(snapshots)} files.", empty, calculated,
+            ),
+            task_result=task,
+        ),
         calculated["coverage"], step, context,
     )
 
@@ -1283,11 +1247,12 @@ def _result_profile(calculated):
         values = [record.get(name) for record in records]
         entry = {
             "name": name,
-            "records_without_a_value": sum(1 for value in values if value is None or value == ""),
+            "records_without_a_value": sum(1 for value in values if not holds_value(value)),
             "different_values": len({json.dumps(value, sort_keys=True, default=str) for value in values}),
         }
-        entry.update(_field_values([value for value in values if value is not None and value != ""]))
+        entry.update(_field_values([value for value in values if holds_value(value)]))
         fields.append(entry)
+    empty = columns_without_a_value(calculated)
     return {
         "rows_read": [
             {"dataset": item.get("dataset"), "rows": item.get("row_count"),
@@ -1300,9 +1265,56 @@ def _result_profile(calculated):
         ],
         "records_returned": len(records),
         "output_fields": fields,
+        # The output fields no record holds a value in, by name (from 1.0.229): the same fact
+        # the result's per-column counts keep once it is retained.
+        **({"output_fields_without_a_value_in_any_record": empty} if empty else {}),
         **({"rules_not_defined": deepcopy(calculated["rules_not_defined"])}
            if calculated.get("rules_not_defined") else {}),
     }
+
+
+def _state_columns_without_a_value(calculated):
+    """Put the columns no record holds a value in into the calculation's coverage; return them.
+
+    From 1.0.229. The coverage is what the answer reads, beside the rules the program states;
+    the step's observation is built from it. The retained records keep the same fact per
+    column, counted as they are written.
+    """
+    empty = columns_without_a_value(calculated)
+    if empty:
+        calculated["coverage"]["columns_without_a_value"] = {
+            "columns": empty, "records": len(calculated["records"]),
+        }
+    return empty
+
+
+def _with_columns_without_a_value(summary, empty, calculated):
+    """The step's summary, stating how many of its columns hold no value (from 1.0.229).
+
+    Before, a result whose columns held nothing read as a full one (run 24, TRE-14 t1:
+    "Calculated and retained 152 prepared records", four of nine columns empty in all 152).
+    """
+    if not empty:
+        return summary
+    columns = len(calculated.get("columns") or ())
+    if len(empty) == 1:
+        return f"{summary} 1 of {columns:,} columns holds no value in any record."
+    return f"{summary} {len(empty):,} of {columns:,} columns hold no value in any record."
+
+
+def columns_without_a_value(calculated):
+    """The output columns no record of a calculation's result holds a value in (from 1.0.229).
+
+    In column order. Empty for a result with no records: a result that returned nothing is
+    already stated by its record count and its filters' observations.
+    """
+    records = calculated.get("records") or []
+    if not records:
+        return []
+    return [
+        column.get("name") for column in calculated.get("columns") or ()
+        if not any(holds_value(record.get(column.get("name"))) for record in records)
+    ]
 
 
 # The most a calculation step's observation holds in its step record, which is saved in the
@@ -1314,14 +1326,74 @@ def _observation_chars(observation):
     return len(json.dumps(observation, ensure_ascii=False, default=str))
 
 
-def _calculation_observation(coverage):
-    """The step result's record of a calculation's filters that kept none of their rows, or None.
+def _calculation_observation(coverage, statement=None):
+    """The step result's record of what a completed calculation's result holds, or None.
 
     From 1.0.46. Each filter's observation is in the coverage the answer reads, by its step.
     The step record carries them to a plan revision, which reads saved step rows and not the
     coverage. A record over ``CALCULATION_OBSERVATION_MAX_CHARS`` keeps each column's range
     and leaves out the values asked for; past that, the codes and counts.
+
+    From 1.0.229 it also states the output columns no record holds a value in
+    (``columns_without_a_value``, from the coverage), and ``statement``, the statement its
+    author kept the result with when it read the result. A step with neither a filter nor a
+    rule observation gets ``calculation_columns_without_a_value`` as its own.
     """
+    observation = _filters_and_rules_observation(coverage)
+    empty = (coverage or {}).get("columns_without_a_value")
+    if not isinstance(empty, dict) or not empty.get("columns"):
+        return observation
+    stated = _statement_at_review_observation(statement)
+    if observation is None:
+        from functions_tabular_relational import COLUMNS_WITHOUT_A_VALUE_OBSERVATION
+
+        observation = {
+            "code": COLUMNS_WITHOUT_A_VALUE_OBSERVATION, "records_returned": coverage.get("output_rows"),
+        }
+    observation = {
+        **observation, "columns_without_a_value": deepcopy(empty),
+        **({"statement_at_review": stated} if stated else {}),
+    }
+    if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS and stated:
+        observation["statement_at_review"] = {
+            key: value for key, value in stated.items() if key != "author_reason"
+        }
+    if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS:
+        observation["columns_without_a_value"] = {
+            "column_count": len(empty["columns"]), "records": empty.get("records"),
+            "columns_not_listed": "larger_than_a_step_record_carries",
+        }
+    return observation
+
+
+# What the server's check established when an author's statement about its own result kept
+# that result: the program that ran already states the rule, with every field the rule names
+# written and free to hold no value (from 1.0.161; recorded from 1.0.229).
+STATEMENT_AT_REVIEW_CHECK = "rule_already_stated_by_the_kept_program"
+
+
+def _statement_at_review_observation(statement):
+    """The author's statement that kept its result, in the shape of a standing statement, or None.
+
+    The kind, the name and what the check established are the server's facts. The reason is
+    the author's own words, marked as such, with its bound.
+    """
+    if not isinstance(statement, dict) or statement.get("kind") not in STATEMENT_KINDS:
+        return None
+    name = statement.get("name") if isinstance(statement.get("name"), str) else ""
+    reason = statement.get("reason") if isinstance(statement.get("reason"), str) else ""
+    return {
+        "stated_by": "calculation_author",
+        "kind": statement["kind"],
+        **({"name_checked": name[:STATEMENT_NAME_CHARS]} if name else {}),
+        "server_check": STATEMENT_AT_REVIEW_CHECK,
+        "author_reason": reason[:AUTHOR_REASON_CHARS],
+        "author_reason_is": "the_author_s_own_words_not_checked_by_the_server",
+    }
+
+
+def _filters_and_rules_observation(coverage):
+    """The observation of filters that kept no rows and of rules not defined, or None."""
     from functions_tabular_relational import (
         FILTER_MATCHED_NO_ROWS, FILTER_OBSERVATION_CODES, FILTER_OUTSIDE_DATA_RANGE,
         RULES_NOT_DEFINED_OBSERVATION,
@@ -1373,12 +1445,12 @@ def _calculation_observation(coverage):
     return observation
 
 
-def _with_calculation_observation(result, coverage, step, context):
-    """``result`` with the observation of filters that kept no rows, logged and in the ledger.
+def _with_calculation_observation(result, coverage, step, context, statement=None):
+    """``result`` with the observation of what its result holds, logged and in the ledger.
 
     Codes and counts only in the log and the ledger: never a column, a value or a range.
     """
-    return _with_step_observation(result, _calculation_observation(coverage), step, context)
+    return _with_step_observation(result, _calculation_observation(coverage, statement), step, context)
 
 
 def _refuse_outside_data_range(observation, record_count):
@@ -1396,6 +1468,32 @@ def _refuse_outside_data_range(observation, record_count):
         raise FilterOutsideDataRangeError(observation)
 
 
+def _with_bound_observation(result, observation, step, context):
+    """``result`` with a passed bound's typed facts, logged and in the ledger (from 1.0.208)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation passed a resource bound.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step["step_id"],
+            ),
+            "stage": "tabular_calculation", "observation_code": observation["code"],
+            "bound": observation["bound"], "bound_limit": observation["limit"],
+            "bound_measure": observation["measure"], "table_count": observation["tables"],
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step["step_id"], capability_id=step.get("capability_id"),
+        code=observation["code"], count=observation["tables"],
+    )
+    return {**result, "observation": observation}
+
+
 def _with_step_observation(result, observation, step, context):
     """``result`` with a filter observation, logged and in the ledger, or as it was for None."""
     from functions_orchestration_turn_ledger import ledger_of
@@ -1404,14 +1502,21 @@ def _with_step_observation(result, observation, step, context):
         return result
     filters = observation.get("filters")
     rules = observation.get("rules_not_defined")
+    empty = observation.get("columns_without_a_value")
+    empty_count = (
+        len(empty["columns"]) if isinstance(empty, dict) and isinstance(empty.get("columns"), list)
+        else empty.get("column_count", 0) if isinstance(empty, dict) else 0
+    )
     count = (
         len(filters) if isinstance(filters, list) else observation["filter_count"]
-        if "filter_count" in observation else len(rules) if isinstance(rules, list) else 0
+        if "filter_count" in observation else len(rules) if isinstance(rules, list) else empty_count
     )
     log_event(
         "[ORCHESTRATION_NATIVE] A calculation filter kept none of the rows it was given."
         if filters is not None or "filter_count" in observation
-        else "[ORCHESTRATION_NATIVE] A calculation stated rules its sources do not define.",
+        else "[ORCHESTRATION_NATIVE] A calculation stated rules its sources do not define."
+        if rules is not None
+        else "[ORCHESTRATION_NATIVE] A calculation result has columns no record holds a value in.",
         extra={
             **workflow_log_context(
                 run_id=getattr(context, "run_id", None),
@@ -1422,8 +1527,13 @@ def _with_step_observation(result, observation, step, context):
             "filter_count": len(filters) if isinstance(filters, list) else observation.get("filter_count", 0),
             "record_count": observation.get("records_returned"),
             "rule_count": len(rules) if isinstance(rules, list) else 0,
+            # From 1.0.229: output columns no record holds a value in, and whether the author
+            # kept the result with a statement when it read it.
+            "columns_without_a_value_count": empty_count,
+            "statement_at_review": "statement_at_review" in observation,
             "observation_complete": "detail_not_kept" not in observation
-            and "values_asked_not_kept" not in observation,
+            and "values_asked_not_kept" not in observation
+            and not (isinstance(empty, dict) and "columns_not_listed" in empty),
         },
     )
     ledger_of(context).append(
@@ -1797,7 +1907,7 @@ def _prepared_program_prompt(
 
 
 def _prepared_state(store, step_id, binding, fingerprint):
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
 
     try:
         return store.load_lowering_state(
@@ -1915,6 +2025,62 @@ STATEMENT_REFUTED = "relational_statement_refuted"
 STATEMENT_KINDS = ("operation", "column", "dataset", "limit", "rule")
 STATEMENT_RULE = "rule"
 STATEMENT_NAME_CHARS = 200
+# A statement of no kind the server checks, made again after it was answered (from 1.0.189).
+STATEMENT_NOT_NAMED = "not_named"
+# What the server's check established when a statement of each kind stands, one value per
+# branch of ``_judge_author_statement`` that returns (from 1.0.222). It is the part of the
+# statement that is a fact; the author's reason is not checked.
+STATEMENT_STANDS_BECAUSE = {
+    # Not an operation of the schema, said again after every operation's contract was given.
+    "operation": "not_an_operation_of_the_schema",
+    # No prepared dataset has that alias.
+    "dataset": "not_a_prepared_dataset",
+    # No prepared dataset holds a column of that name.
+    "column": "not_a_column_of_the_prepared_datasets",
+    # A program of this step reached that limit.
+    "limit": "limit_reached_by_a_program_of_this_step",
+    # The sources may not define a rule, which no schema check can refute. It stands for an
+    # author that holds no program and was told what a program can state.
+    STATEMENT_RULE: "rule_not_checkable_and_no_program_held",
+    # It named nothing, said again after the author was told what each kind names.
+    STATEMENT_NOT_NAMED: "named_nothing_after_told_what_each_kind_names",
+}
+
+
+def author_statement_observation(feedback):
+    """The step's observation for an author's statement that stands (from 1.0.222), or None.
+
+    ``feedback`` is the standing statement's: ``author_reason``, ``missing`` and ``name``. The
+    kind, the name and what the check established are the server's facts. The reason is the
+    author's words, shown to the planner as such and never as a fact; it keeps its bound.
+    """
+    if not isinstance(feedback, dict):
+        return None
+    kind = feedback.get("missing")
+    if kind not in STATEMENT_STANDS_BECAUSE:
+        return None
+    name = feedback.get("name")
+    name = " ".join(name.split())[:STATEMENT_NAME_CHARS] if isinstance(name, str) else ""
+    reason = feedback.get("author_reason")
+    reason = " ".join(reason.split())[:AUTHOR_REASON_CHARS] if isinstance(reason, str) else ""
+    return {
+        "code": AUTHOR_STATEMENT_STANDS,
+        "stated_by": "calculation_author",
+        "kind": kind,
+        **({"name_checked": name} if name else {}),
+        "server_check": STATEMENT_STANDS_BECAUSE[kind],
+        "author_reason": reason,
+        "author_reason_is": "the_author_s_own_words_not_checked_by_the_server",
+    }
+
+
+def _names_nothing_was_answered(told):
+    """Whether this step's author was told once that its statement named nothing (from 1.0.189)."""
+    return any(
+        isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_names_nothing"
+        for item in told or ()
+    )
 
 
 def _operation_contracts_were_given(told):
@@ -2070,10 +2236,28 @@ def _judge_author_statement(
         )
 
     if kind not in STATEMENT_KINDS or not name:
+        if _names_nothing_was_answered(told):
+            # Answered once with what each kind names; made again, it is the author's standing
+            # statement, which the planner is given with its reason (from 1.0.189). Before, the
+            # same refusal came back, the step ended revisable and the same plan ran again: in
+            # run 23 (TRE-14 t1 and t5) each such attempt repeated the same two calls.
+            return {"missing": STATEMENT_NOT_NAMED, "name": ""}
         raise refuted(
             "statement_names_nothing", kinds=list(STATEMENT_KINDS),
             given_kind=kind if isinstance(kind, str) else type(kind).__name__,
             name_given=bool(name),
+            # What a name of each kind is checked against (from 1.0.189).
+            what_each_kind_names={
+                "operation": {"one_of": list(relational_operation_names())},
+                "dataset": {"one_of": sorted(source_headers or {})},
+                "column": {"a_header_of": {
+                    alias: list(names) for alias, names in (source_headers or {}).items()
+                    if isinstance(names, (list, tuple))
+                }},
+                "limit": {"one_of": sorted(relational_program_limits())},
+                "rule": {"stated_in": "rules_not_defined"},
+            },
+            statement_stands_when_made_again=True,
         )
     headers = {
         alias: tuple(names) for alias, names in (source_headers or {}).items()
@@ -2221,7 +2405,7 @@ def _prior_attempt_correction(context, store, step):
     input only: it is shown to the author as rejected and is never run. Nothing is carried when
     the previous attempt left no confirmed program with a finding this code would return.
     """
-    from functions_orchestration_checkpoints import CheckpointError
+    from functions_orchestration_checkpoint_errors import CheckpointError
 
     try:
         prior = store.load_prior_attempt_lowering(step["step_id"])
@@ -2533,8 +2717,9 @@ def _execute_prepared_relational(
     step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested,
 ):
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
-    from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_checkpoint_errors import CheckpointError
+    from functions_orchestration_checkpoints import CheckpointStore
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
     from functions_orchestration_turn_ledger import Exchange, finding_has_detail, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
@@ -2644,7 +2829,7 @@ def _execute_prepared_relational(
         raise NativeOrchestrationBridgeError("native_inputs_unsupported")
     fingerprint = _input_fingerprint(step, context, binding)
     state = _prepared_state(store, step["step_id"], checkpoint_binding, fingerprint)
-    limits = tabular_merge_limits(settings)
+    limits = tabular_calculation_limits(settings)
     if fingerprint is None:
         raise NativeOrchestrationBridgeError("native_runtime_invalid")
     source_headers = {
@@ -2937,9 +3122,22 @@ def _execute_prepared_relational(
                         # reply to its result, keeps the result too (from 1.0.161): the program
                         # says everything the statement does.
                         restated = None if kept else _rule_a_program_states(program, correction["program"])
+                        reply = program
                         if kept or restated:
                             program = deepcopy(correction["program"])
                         outcome = "accepted" if kept else "rule_already_stated" if restated else "revised"
+                        if restated:
+                            # The author answered its result with a statement, and the program
+                            # that ran already states it, so the result is kept. The statement
+                            # is kept with it for the step's observation (from 1.0.229). Before,
+                            # it was recorded as the review's outcome and dropped (run 24,
+                            # TRE-14 t1: four columns empty in all 152 records, kept this way).
+                            state["statement_at_review"] = {
+                                "kind": STATEMENT_RULE, "name": restated[:STATEMENT_NAME_CHARS],
+                                "reason": _author_statement(reply) or "",
+                            }
+                        else:
+                            state.pop("statement_at_review", None)
                         if outcome != "revised" or correction.get("category") == RESULT_REVIEW:
                             exchange.ledger.append(
                                 "step", "program_author", "observation", code=RESULT_REVIEW,
@@ -3360,6 +3558,7 @@ def _execute_prepared_relational(
         "precise_decimal_values", "declared_match_cardinality", "exact_row_lineage",
     )
     count = len(calculated["records"])
+    empty = _state_columns_without_a_value(calculated)
     _refuse_outside_data_range(_calculation_observation(calculated["coverage"]), count)
     complete = Completeness("complete", count, count, coverage, "valid", checks, ())
     outputs = [
@@ -3387,10 +3586,13 @@ def _execute_prepared_relational(
     )
     return _with_calculation_observation(
         _step_result(
-            status="completed", summary=f"Calculated and retained {count:,} prepared records.",
+            status="completed",
+            summary=_with_columns_without_a_value(
+                f"Calculated and retained {count:,} prepared records.", empty, calculated,
+            ),
             task_result=task,
         ),
-        calculated["coverage"], step, context,
+        calculated["coverage"], step, context, statement=state.get("statement_at_review"),
     )
 
 
@@ -3398,17 +3600,16 @@ def _execute_preparation(
     step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested,
 ):
     """Commit complete, exact analytical context before any model authors a program."""
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_tabular_merge import (
-        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, prepare_tabular_source_context, withdraw_text_column_listings,
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, TabularMergeError, prepare_tabular_source_context,
+        prepared_table_parts, withdraw_text_column_listings,
     )
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
     request = arguments["preparation_request"]
-    limits = tabular_merge_limits(settings)
+    limits = tabular_calculation_limits(settings)
     fingerprint = _input_fingerprint(step, context, binding)
-    if len(manifest) > limits.max_sources:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
     sources = build_tabular_merge_sources(
         manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
     )
@@ -3416,9 +3617,28 @@ def _execute_preparation(
     with orchestration_file_policy(allow_generated_files=False):
         for source, requested in zip(sources, request["datasets"]):
             _check_cancel(cancel_requested)
-            datasets.append(prepare_tabular_source_context(
-                source, requested, limits=limits, cancel_requested=cancel_requested,
-            ))
+            try:
+                datasets.append(prepare_tabular_source_context(
+                    source, requested, limits=limits, cancel_requested=cancel_requested,
+                ))
+            except TabularMergeError as exc:
+                details = exc.details if isinstance(getattr(exc, "details", None), dict) else {}
+                if exc.code != "calculation_context_too_large" or "bound" not in details:
+                    # Which dataset of the request was refused (from 1.0.189), for the observation.
+                    exc.details.setdefault("document_id", requested.get("document_id"))
+                    exc.details.setdefault("dataset", requested.get("alias"))
+                    raise
+                # One table's own preparation passed its bound (from 1.0.208).
+                raise CalculationBoundError(calculation_bound_observation(
+                    details["bound"], details["limit"], details["measure"], tables=len(request["datasets"]),
+                    by_table=[{
+                        "dataset": requested.get("alias"), "bytes": details["measure"],
+                        **{name: details[name] for name in (
+                            "rows", "rows_read", "context_columns", "context_column_bytes",
+                            "column_values_bytes", "key_profile_bytes",
+                        ) if name in details},
+                    }],
+                )) from exc
     service.access.authorize_input_sources(snapshots, require_snapshot=True)
     request_digest = _approved_preparation_request_digest(
         context, request, question=arguments["question"],
@@ -3447,8 +3667,20 @@ def _execute_preparation(
             "analytical_request_sha256": request_digest,
         })
     ).hexdigest()
-    if len(canonical_bytes(context_value)) > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
+    measured = len(canonical_bytes(context_value))
+    if measured > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
+        # The tables together passed the preparation's bound once every value list that may
+        # give way had given way (from 1.0.208: with its measure and each table's parts).
+        def size(value):
+            return len(canonical_bytes(value))
+
+        raise CalculationBoundError(calculation_bound_observation(
+            "preparation_bytes", TABULAR_CALCULATION_CONTEXT_MAX_BYTES, measured, tables=len(datasets),
+            by_table=[
+                {"dataset": item["alias"], "bytes": size(item), **prepared_table_parts(item, size)}
+                for item in datasets
+            ],
+        ))
     coverage = {
         "version": "structured-v1",
         "source_snapshots": deepcopy(source_snapshots),
@@ -3550,8 +3782,10 @@ def execute_native_orchestration_step(
                 raise NativeOrchestrationBridgeError("native_request_invalid")
             # These services require bootstrap-owned native clients only when invoked.
             from functions_native_tabular_compute import (
-                NativeTabularComputeError, _compute_request, build_native_tabular_compute_callback,
+                NativeTabularComputeError,
+                _compute_request,
             )
+            from functions_native_tabular_compute_callback import build_native_tabular_compute_callback
             from functions_tabular_orchestration import execute_tabular_plan
 
             try:

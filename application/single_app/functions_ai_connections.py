@@ -26,6 +26,17 @@ from functions_image_capabilities import (
     resolve_image_model_capability,
 )
 from functions_model_endpoint_types import get_model_endpoint_api_type
+from functions_speech_capabilities import (
+    SPEECH_CAPABILITIES,
+    SPEECH_PROVIDERS,
+    TEXT_TO_SPEECH_CAPABILITY,
+    TEXT_TO_SPEECH_SELECTION_KEY,
+    TRANSCRIPTION_CAPABILITY,
+    TRANSCRIPTION_SELECTION_KEY,
+    is_speech_only_model,
+    text_to_speech_support,
+    transcription_support,
+)
 
 
 CHAT_CAPABILITY = "chat"
@@ -85,6 +96,28 @@ CAPABILITY_DEFINITIONS = {
         "generatesEmbeddings",
         EMBEDDING_PROVIDERS,
         api_routes=("azure_openai", "openai"),
+    ),
+    # Spoken replies and dictation transcription. Leaving either unselected keeps the Azure
+    # Speech settings in Voice settings (functions_speech_capabilities.py).
+    TEXT_TO_SPEECH_CAPABILITY: CapabilityDefinition(
+        TEXT_TO_SPEECH_CAPABILITY,
+        "Spoken replies",
+        TEXT_TO_SPEECH_SELECTION_KEY,
+        "generatesAudio",
+        SPEECH_PROVIDERS,
+        feature_flag="enable_text_to_speech",
+        api_routes=("azure_speech", "openai_audio"),
+        support_resolver=text_to_speech_support,
+    ),
+    TRANSCRIPTION_CAPABILITY: CapabilityDefinition(
+        TRANSCRIPTION_CAPABILITY,
+        "Dictation transcription",
+        TRANSCRIPTION_SELECTION_KEY,
+        "processesAudio",
+        SPEECH_PROVIDERS,
+        feature_flag="enable_speech_to_text_input",
+        api_routes=("azure_speech", "openai_audio"),
+        support_resolver=transcription_support,
     ),
 }
 _CLIENT_FACTORIES = {}
@@ -222,6 +255,10 @@ def resolve_model_capability(model, capability, provider="aoai", *, endpoint=Non
         return _support(False, "provider", "This connection type has no supported adapter for this capability.")
     if capability == CHAT_CAPABILITY and provider == "openai_compatible":
         return _support(False, "provider", "Custom OpenAI-compatible connections support embeddings only.")
+    if capability not in SPEECH_CAPABILITIES and is_speech_only_model(model, provider):
+        # Azure Speech connections and audio models read aloud or transcribe; they never chat,
+        # draw or embed, whatever a model's name suggests.
+        return _support(False, "model", "This is a speech model. It is used for spoken replies or dictation only.")
 
     if definition.support_resolver is not None:
         result = definition.support_resolver(model, provider)

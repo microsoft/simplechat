@@ -714,9 +714,9 @@ def test_nested_output_history_without_any_cards_uses_only_current_authority(cle
     with fixture.app.test_request_context():
         if condition == "storage":
             with pytest.raises(OutputStorageError):
-                fixture.modules.sources.sanitize_generated_artifact_history(message, "owner")
+                fixture.modules.history.sanitize_generated_artifact_history(message, "owner")
         else:
-            refreshed = fixture.modules.sources.sanitize_generated_artifact_history(message, "owner")
+            refreshed = fixture.modules.history.sanitize_generated_artifact_history(message, "owner")
             outputs = refreshed["metadata"]["orchestration"]["outputs"]
             if condition == "deleted":
                 assert outputs == []

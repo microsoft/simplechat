@@ -57,6 +57,7 @@ from test_orchestration_workflow_setting_off_golden import IDENTITY
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 FLOOR = {"mode": "manual", "reason": WORKFLOW_RUN}
@@ -82,6 +83,7 @@ def _plan(schema, planning, steps, final="answer", *, approval_mode=None, settin
         _raw_plan(steps, final), CONVERSATION, OWNER, settings=deepcopy(settings),
         approval_mode=approval_mode, contract_version=2, turn_id=TURN_CONTEXT["turn_id"],
         available_capability_ids=["compose", "web_search", WORKFLOW_RUN], workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

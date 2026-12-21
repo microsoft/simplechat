@@ -33,9 +33,10 @@ import type { MutableRefObject, ReactNode, Ref } from 'react';
  * surface that puts two panes side by side, where a narrower dialog would leave each half too
  * cramped to be worth splitting. `2xl` is for an `xl` surface that opens a side panel beside
  * its panes, such as the workflow editor's Changes panel. `full` is a full-screen takeover
- * for operational alerts that still keep the same Escape and backdrop-close semantics.
+ * for operational alerts that still keep the same Escape and backdrop-close semantics. `screen`
+ * fills the window edge to edge, for a canvas that is a workspace of its own while it is open.
  */
-export type ModalSize = 'md' | 'lg' | 'xl' | '2xl' | 'full';
+export type ModalSize = 'md' | 'lg' | 'xl' | '2xl' | 'full' | 'screen';
 
 const SIZE_CLASS: Record<ModalSize, string> = {
     md: 'max-w-lg',
@@ -43,6 +44,7 @@ const SIZE_CLASS: Record<ModalSize, string> = {
     xl: 'max-w-5xl',
     '2xl': 'max-w-7xl',
     full: 'h-[calc(100vh_-_2rem)] max-w-[calc(100vw_-_2rem)]',
+    screen: 'h-full max-w-none',
 };
 
 // What Tab can reach: enabled, shown, and not taken out of the tab order.
@@ -193,7 +195,7 @@ export function Modal({
     return createPortal(
         <div
             className={clsx('fixed inset-0 z-50 flex bg-black/40',
-                placement === 'drawer' ? 'justify-end' : 'items-center justify-center p-4')}
+                placement === 'drawer' ? 'justify-end' : ['items-center justify-center', size !== 'screen' && 'p-4'])}
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -206,7 +208,8 @@ export function Modal({
                 className={clsx(
                     'glass-modal flex w-full flex-col outline-none',
                     placement === 'drawer' ? 'h-full max-w-xl border-l border-edge'
-                        : ['rounded-2xl', size === 'full' ? 'max-h-[calc(100vh_-_2rem)]' : 'max-h-[85vh]', SIZE_CLASS[size]],
+                        : size === 'screen' ? SIZE_CLASS.screen
+                            : ['rounded-2xl', size === 'full' ? 'max-h-[calc(100vh_-_2rem)]' : 'max-h-[85vh]', SIZE_CLASS[size]],
                     tall && placement !== 'drawer' && 'h-[85vh]',
                 )}
             >

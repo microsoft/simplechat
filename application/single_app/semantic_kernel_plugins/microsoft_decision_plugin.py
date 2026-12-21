@@ -27,6 +27,11 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 class MicrosoftDecisionPlugin(BasePlugin):
     """Invoke Microsoft Decision-1 for bounded, typed decisions only."""
 
+    # Each asks a model for a decision and stores nothing.
+    READ_ONLY_FUNCTIONS = frozenset({
+        "check_condition", "choose_option", "score_state",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}

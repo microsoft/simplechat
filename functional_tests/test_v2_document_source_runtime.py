@@ -1,7 +1,7 @@
 # test_v2_document_source_runtime.py
 """
 Real-owner retrieval, direct-read and replay regressions for workspace sources.
-Version: 0.261.395
+Version: 1.0.304
 Implemented in: 0.261.395
 
 Only storage, identity and embedding/search transport boundaries are replaced.
@@ -51,7 +51,9 @@ def runtime(monkeypatch):
         search = importlib.import_module("functions_search")
         discovery = importlib.import_module("functions_document_source_discovery")
         access = importlib.import_module("content_screening.access")
-        documents = importlib.import_module("functions_documents")
+        importlib.import_module("functions_documents")
+        # Revision-family repair lives below functions_documents (import layering part C).
+        revisions = importlib.import_module("functions_document_revisions")
         contract = importlib.import_module("document_source_selection")
         catalog = [
             {"kind": "personal", "id": None, "name": "My workspace"},
@@ -59,7 +61,7 @@ def runtime(monkeypatch):
             {"kind": "public", "id": "public-1", "name": "Public"},
         ]
         monkeypatch.setattr(discovery, "source_catalog", lambda *args, **kwargs: list(catalog))
-        monkeypatch.setattr(documents, "normalize_document_revision_families", lambda **kwargs: False)
+        monkeypatch.setattr(revisions, "normalize_document_revision_families", lambda **kwargs: False)
         monkeypatch.setattr(search, "read_embedding_settings", lambda: {})
         monkeypatch.setattr(search, "active_embedding_profile", lambda settings: SimpleNamespace(profile_id="offline"))
         monkeypatch.setattr(search, "embedding_query_slot", lambda profile: nullcontext())

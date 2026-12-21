@@ -2,7 +2,7 @@
 # test_content_screening_withheld_does_nothing.py
 """
 Functional test for Content Screening doing nothing while it is withheld from 1.0.
-Version: 1.0.181
+Version: 1.0.309
 Implemented in: 1.0.164
 
 This test ensures that, while ``CONTENT_SCREENING_AVAILABLE`` is False:
@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(APP))
 
 from content_screening import access, contracts, release_cleanup, repository, service  # noqa: E402
+document_scans = importlib.import_module("content_screening.document_scans")
 from content_screening.contracts import (  # noqa: E402
     SCREENING_FIELD,
     DocumentHeldError,
@@ -277,9 +278,9 @@ class AccessHarness:
             "functions_public_workspaces": module("functions_public_workspaces", find_public_workspace_by_id=lambda _id: None),
             "functions_settings": Tripwire("functions_settings"),
             "content_screening.storage": Tripwire("content_screening.storage"),
-            "functions_document_provenance": module("functions_document_provenance", document_origin_kind=lambda _doc: None),
-            "functions_documents": module(
-                "functions_documents",
+            "functions_document_origin": module("functions_document_origin", document_origin_kind=lambda _doc: None),
+            "functions_document_locations": module(
+                "functions_document_locations",
                 get_document_blob_storage_info=lambda document, **_kwargs: (
                     document.get("blob_container"), document.get("blob_path"),
                 ),
@@ -562,7 +563,7 @@ def test_upload_settings_and_chat_checks_make_no_screening_calls():
         "content_screening.storage": Tripwire("content_screening.storage"),
     }
     with withheld(), patch.dict(sys.modules, stores):
-        assert service.prepare_document_upload("doc-held", "user-1", "upload.tmp", "brief.pdf") is None
+        assert document_scans.prepare_document_upload("doc-held", "user-1", "upload.tmp", "brief.pdf") is None
         assert service.document_requires_screening(held_upload(), {"enable_content_screening": True}) is False
         assert service.initial_document_marker({"id": "new", "user_id": "user-1"}, {"enable_content_screening": True}) is None
         try:

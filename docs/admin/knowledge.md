@@ -385,12 +385,59 @@ first and the capabilities follow:
 
 - **Audio file upload and transcription** transcribes and indexes uploaded recordings, so
   meetings, interviews and lectures become searchable.
-- **Voice input** lets users record up to 90 seconds in the chat box instead of typing.
+- **Voice input** lets users dictate in the chat box, Ask AI and text fields. Words appear
+  as they speak and stay editable while they talk.
 - **Voice responses** adds a speaker button to each message that reads the response aloud.
 
 Configure the Speech resource once and turn on whichever of the three you need. Key
 authentication needs only the key; managed identity needs the resource id, which can be
 built from the subscription, resource group and resource name rather than typed by hand.
+
+Voice input is live: the browser streams the microphone to SimpleChat over a WebSocket, and
+SimpleChat recognizes it with the Speech resource configured here, using the same key or
+managed identity as everything else. The browser never connects to the Speech resource, so
+live dictation works when Speech is reachable only on a private network.
+
+Live dictation needs no App Service setting: App Service on Linux always accepts WebSockets. If
+SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there:
+API Management needs a WebSocket API, and Application Gateway supports WebSockets by default.
+Where they can't connect, voice input records and uploads each clip instead, and words appear
+after each pause.
+
+To check, select **Test live dictation** in the Voice section. It opens a WebSocket from your
+browser to SimpleChat the way users' dictation does, so a gateway in front of SimpleChat is part
+of the test, and reports one of:
+
+- **Connected**: live dictation is available.
+- **Blocked**: the WebSocket was refused or never opened, so voice input records and uploads.
+  The result lists the steps above; fix them and select **Test again**.
+- **Not configured**: voice input is off or there is no Speech endpoint. The test uses saved
+  settings, so save first.
+
+Live sessions last at most three minutes, and a user can run two at once. They don't tie up
+request threads: each worker process runs all of its sessions on one thread, up to 64 per
+process (128 per instance with the default two workers). Set
+`SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change the per-process limit. A user over a limit
+records and uploads instead.
+
+#### Choose the speech models
+
+By default, replies are read and dictation is transcribed by the Speech resource above. You can
+choose other models from [AI Connections]({{ '/guides/configure-ai-connections/#spoken-replies-and-dictation' | relative_url }})
+instead, each independently:
+
+- **Spoken replies model**: a MAI voice on an Azure Speech connection, or a text-to-speech
+  deployment such as `gpt-4o-mini-tts` on an Azure OpenAI or Foundry connection. MAI voices
+  keep the HD and SD choice (HD reads with MAI-Voice 2.1, SD with its Flash model); an OpenAI
+  voice has one quality, so users see no HD or SD choice.
+- **Dictation transcription model**: MAI-Transcribe on an Azure Speech connection, or a
+  transcription deployment such as `gpt-4o-transcribe`. Live dictation runs only on the Speech
+  resource above, so with a model chosen here voice input records and uploads each clip to that
+  model. **Test live dictation** reports this.
+
+Leave either on **Azure Speech settings above** to keep the Speech resource. SimpleChat makes
+every call, so the browser still talks only to SimpleChat. Audio file transcription keeps using
+the Speech resource above.
 
 How many audio formats can be accepted depends on whether FFmpeg is present in the
 deployment. The tab reports what the current runtime supports; without FFmpeg, only formats
@@ -416,7 +463,7 @@ resource, so it lives with the other notification settings under
 | ARM API Version | Default for : | Not specified in defaults | `video_indexer_arm_api_version` |
 | Timeout (seconds) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 600 | `video_index_timeout` |
 | Enable Audio File Upload & Processing | Allows users to upload audio files for transcription through the configured Speech service. | Off | `enable_audio_file_support`; capability toggle |
-| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and sends captured speech to the configured Speech service. | Off | `enable_speech_to_text_input`; capability toggle |
+| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live when a WebSocket can reach SimpleChat and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
 | Enable Voice Responses (Text-to-Speech) | Allows voice responses from chat output through the configured Speech service. | Off | `enable_text_to_speech`; capability toggle |
 | Endpoint | Use the resource-specific custom-domain endpoint when selecting Managed Identity. | Empty | `speech_service_endpoint` |
 | Location | Required for speech recognition locale defaults and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
@@ -427,6 +474,8 @@ resource, so it lives with the other notification settings under
 | Locale | Defines behavior for the related admin workflow; verify the affected feature after saving. | en-US | `speech_service_locale` |
 | Authentication Type | Chooses whether SimpleChat authenticates to this service with a key, managed identity, or another supported method. | key | `speech_service_authentication_type` |
 | API Key | Provides the secret credential used when the selected authentication mode requires one. | Empty | `speech_service_key` |
+| Spoken replies model | Reads replies aloud with a model from AI Connections instead of the Speech settings. Saves immediately. | Azure Speech settings | `text_to_speech_model_selection`; new interface only |
+| Dictation transcription model | Transcribes recorded dictation with a model from AI Connections instead of the Speech settings; live dictation is not used while one is chosen. Saves immediately. | Azure Speech settings | `transcription_model_selection`; new interface only |
 
 ## File Sync {#file-sync}
 

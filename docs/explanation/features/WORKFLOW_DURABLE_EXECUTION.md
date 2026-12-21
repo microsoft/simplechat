@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **0.261.379**.
+Updated in version: **1.0.282**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -109,6 +109,18 @@ provider response or make an arbitrary external tool transactional.
 | `cancelled` | Cancellation fenced further checkpoint/publication work. |
 | `skipped` | File Sync found no changes and the existing continuation policy skipped execution. |
 
+### Waiting on the person
+
+From 1.0.194 every state that waits on a person's decision is reported as one typed
+wait ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)): `waiting_approval` and the
+Microsoft 365 approval states are `approval`, `waiting_recovery` is
+`recovery_decision` (choices `retry` and `cancel`), `waiting_output` is
+`output_review`, `paused` is `paused` and `awaiting_sign_in` is `sign_in`. The
+chat status row reports each as waiting on the person, and the run card offers
+**Review and decide** for a recovery gate. When a run reaches a new gate, its owner
+gets one `waiting_on_you` notification that links to the run; it is removed when
+the gate changes or the run stops waiting.
+
 ### Human approval
 
 Approving a task queues continuation of the same run. Rejecting it cancels that
@@ -175,6 +187,20 @@ Worker interruption, unclassified operation failures, approval waits, and
 uncertain external effects retain their existing explicit recovery safeguards.
 Correcting the saved workflow and explicitly starting a new run leaves the
 original failed run intact. Existing waiting runs are not migrated automatically.
+
+Since **1.0.207**, every failed operation is recorded with typed facts
+(`error_code`, `exception_type`, `failure_phase`, `effect_certainty`,
+`terminal_failure`) on the unit, execution, attempt and any gate, and with one
+`[WORKFLOW_RUNTIME] Task unit failed.` log record, before any gate opens. Whether
+a failed task may be repeated is derived from the task: a model task with no chat
+capabilities and no Microsoft 365 source, with no document action or an Analyze
+or Compare action, a Merge, a runtime document choice and a chat-execution child
+act only inside the run's checkpoints. Their failures finish the task (a failure
+that repeats on the same inputs) or retry within the workflow's retry setting (one
+that may pass) instead of opening a recovery gate. A unit that is about to queue
+work the run does not own, such as a background tabular output run, first records
+`effect_certainty: possible` and keeps the gate. See
+[Workflow document run item identity and task failure facts](../fixes/WORKFLOW_DOCUMENT_RUN_ITEM_IDENTITY_AND_TASK_FAILURE_FACTS_FIX.md).
 See [Workflow budget failure recovery](../fixes/WORKFLOW_BUDGET_FAILURE_RECOVERY_FIX.md)
 and [Workflow tool failure status fix](../fixes/WORKFLOW_TOOL_FAILURE_STATUS_FIX.md).
 
@@ -190,7 +216,10 @@ and decision history. **Run memory** is a read-only projection of durable state,
 not an editable Markdown file and not an authority for validation or approval.
 
 Full task results continue to use their scoped, lineage-verified readers. Since
-0.261.231 those readers don't re-check the documents a run read.
+0.261.231 those readers don't re-check the documents a run read. Since 1.0.282 a
+record reader verifies a result's lineage once, when it is opened, and checks
+current access before every read. See
+[For each and Collect](WORKFLOW_FOR_EACH_COLLECT.md).
 Internal journal rows, lease tokens, request payloads, and checkpoint control
 records are excluded from ordinary task-item lists.
 
@@ -238,7 +267,9 @@ editing types.
 `functions_workflow_runtime_store.py` owns the Cosmos journal and renewable
 lease. `functions_workflow_execution.py` provides operation-boundary checkpoints
 around the existing dispatcher. `functions_workflow_runtime.py` handles
-submission, continuation, runtime controls, and progress projections.
+submission, runtime controls, and progress projections. From 1.0.283, the scheduler's
+continuation of a run is in `functions_workflow_runtime_worker.py`, and the access
+check both repeat is in `functions_workflow_execution_access.py`.
 
 Functional coverage exercises recreated workers/stores, approval persistence,
 input changes, interrupted external actions, stale decisions, cancellation,

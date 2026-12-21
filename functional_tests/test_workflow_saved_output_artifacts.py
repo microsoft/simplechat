@@ -1,7 +1,7 @@
 # test_workflow_saved_output_artifacts.py
 """
 Functional tests for immutable, source-authorized workflow saved-output files.
-Version: 0.261.127
+Version: 1.0.236
 Implemented in: 0.261.119
 
 Use real Collect, journal, result stores, shared renderer/uploader, and authorized
@@ -32,11 +32,13 @@ import pytest
 from werkzeug.utils import secure_filename
 
 from test_analysis_artifact_publication import (
-    artifact_sources, load_functions, publication, saved_analysis,
+    artifact_sources, generated_chat_artifact_address, load_functions, publication, saved_analysis,
 )
 from test_workflow_for_each_execution import execute_loop, loop_definition, loop_runtime
 from test_workflow_result_store import FakeBlobService
 from functions_analysis_access import AnalysisResultUnavailable
+import functions_generated_artifact_history as artifact_history
+from functions_orchestration_artifacts import orchestration_artifact_file_extensions
 from content_screening.contracts import DocumentHeldError
 from functions_temp_files import scratch_file_dir
 from functions_workflow_artifacts import (
@@ -94,6 +96,11 @@ class ArtifactBlobs:
         return Blob()
 
 
+def operations_upload(*args, **kwargs):
+    """The chat artifact uploader the fixtures install on the operations module, read at call time."""
+    return sys.modules["functions_simplechat_operations"].upload_generated_file_artifact_stream_for_user(*args, **kwargs)
+
+
 @pytest.fixture
 def artifact_services(publication, monkeypatch):
     services = publication
@@ -144,11 +151,14 @@ def artifact_services(publication, monkeypatch):
         "_build_generated_chat_artifact_lifecycle_response": lambda *args: {},
         "_generated_artifact_has_lifecycle_contract": lambda metadata: False,
         "_normalize_generated_document_file_name": lambda value: value,
-        "allowed_file": lambda name: name.endswith(".json"),
+        # Upload types are JSON only here; a workflow file checks its registry format's extensions (1.0.210).
+        "allowed_file": lambda name, allowed_extensions=None: name.rsplit(".", 1)[-1] in (allowed_extensions or {"json"}),
+        "orchestration_artifact_file_extensions": orchestration_artifact_file_extensions,
         "get_settings": lambda: settings,
         "TABULAR_EXTENSIONS": {"csv", "json"}, "log_event": lambda *args, **kwargs: None,
+        "generated_chat_artifact_address": generated_chat_artifact_address,
         **{name: getattr(artifact_sources, name) for name in (
-            "generated_chat_artifact_address", "generated_artifact_source_metadata",
+            "generated_artifact_source_metadata",
             "authorize_generated_artifact_preparation", "authorize_generated_artifact_source",
             "has_generated_artifact_source",
         )},
@@ -197,6 +207,9 @@ def artifact_services(publication, monkeypatch):
         "mimetypes": mimetypes, "quote": quote, "secure_filename": secure_filename,
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "cosmos_conversations_container": services.conversations, "cosmos_messages_container": services.messages,
+        "config": SimpleNamespace(
+            cosmos_conversations_container=services.conversations, cosmos_messages_container=services.messages,
+        ),
         "build_conversation_participation_context": conversation_access,
         "assert_generated_file_approval_allows_download": services.module.assert_generated_file_approval_allows_download,
         "assert_generated_chat_artifact_is_published_for_user": operations["assert_generated_chat_artifact_is_published_for_user"],
@@ -205,13 +218,15 @@ def artifact_services(publication, monkeypatch):
         "is_orchestration_artifact_source": artifact_sources.is_orchestration_artifact_source,
         "download_blob_content": lambda *args: pytest.fail("Generic files must not use a whole-byte download."),
     }
+    load_functions("functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, route_namespace)
     routes = load_functions("route_enhanced_citations.py", {
-        "_get_authorized_chat_artifact_message", "_serve_chat_artifact_download",
+        "_serve_chat_artifact_download",
         "_normalize_response_file_name", "_build_content_disposition", "_resolve_generated_artifact_file_name",
     }, route_namespace)
-    monkeypatch.setitem(sys.modules, "route_enhanced_citations", SimpleNamespace(
-        _get_authorized_chat_artifact_message=routes["_get_authorized_chat_artifact_message"],
-    ))
+    monkeypatch.setitem(sys.modules, "functions_generated_artifact_history", artifact_history)
+    monkeypatch.setattr(
+        artifact_history, "_get_authorized_chat_artifact_message", routes["_get_authorized_chat_artifact_message"],
+    )
     monkeypatch.setitem(sys.modules, "functions_artifact_publication", services.module)
 
     def bind(workflow, store):
@@ -254,7 +269,8 @@ def saved_output_artifact(artifact_services, monkeypatch, request):
             execution = StructuredWorkflowExecution(store, lease, workflow, "run", settings=artifact_services.settings)
             with workflow_execution_scope(execution):
                 return materialize_workflow_saved_output(
-                    execution, receipt, actor_user_id="owner", conversation_id="conversation-1", **kwargs,
+                    execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
+                    **{"upload": operations_upload, **kwargs},
                 )
 
     return SimpleNamespace(
@@ -486,7 +502,7 @@ def test_duplicate_business_keys_remain_saved_but_are_never_exported(artifact_se
             with workflow_execution_scope(execution), pytest.raises((ValueError, AnalysisResultUnavailable)):
                 materialize_workflow_saved_output(
                     execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
-                    allow_partial=accepted_partial,
+                    allow_partial=accepted_partial, upload=operations_upload,
                 )
     original = open_workflow_record_input(
         workflow, "run", receipt["producer"], receipt["result_ref"], output_name="records", inspection=True,
@@ -512,11 +528,13 @@ def test_real_export_quota_is_exact_and_never_publishes_a_prefix(artifact_servic
                 with pytest.raises(ValueError, match="size limit"):
                     materialize_workflow_saved_output(
                         execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
+                        upload=operations_upload,
                     )
                 assert artifact_services.blobs.writes == 0
             else:
                 artifact = materialize_workflow_saved_output(
                     execution, receipt, actor_user_id="owner", conversation_id="conversation-1",
+                    upload=operations_upload,
                 )
                 assert artifact_services.blobs.data[(artifact["blob_container"], artifact["blob_path"])] == encoded()
     reader = open_workflow_record_input(workflow, "run", receipt["producer"], receipt["result_ref"], output_name="records")
@@ -631,7 +649,7 @@ def test_deleted_file_message_is_not_recreated_by_ready_checkpoint_replay(saved_
 
 
 def history_messages(services, messages):
-    history = load_functions("content_screening/access.py", {"public_history_messages"}, {
+    history = load_functions("content_screening/history.py", {"public_history_messages"}, {
         "Mapping": Mapping, "deepcopy": deepcopy, "import_module": import_module,
         "_current_user_id": lambda user: user,
         "refresh_workspace_attachment": lambda message, user: message,
@@ -705,11 +723,11 @@ def test_withheld_card_restores_request_screening_context(saved_output_artifact,
         g.content_screening_sources["withheld"] = {"unavailable": True}
         raise g.content_screening_error
 
-    monkeypatch.setattr(sys.modules["route_enhanced_citations"], "_get_authorized_chat_artifact_message", held)
+    monkeypatch.setattr(artifact_history, "_get_authorized_chat_artifact_message", held)
     with Flask(__name__).test_request_context():
         g.content_screening_error = None
         g.content_screening_sources = {"existing": {"available": True}}
-        safe = artifact_sources.sanitize_generated_artifact_history(message, "owner")
+        safe = artifact_history.sanitize_generated_artifact_history(message, "owner")
         assert safe["metadata"]["generated_tabular_outputs"][0]["status"] == "unavailable"
         assert g.content_screening_error is None
         assert g.content_screening_sources == {"existing": {"available": True}}

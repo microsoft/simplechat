@@ -53,9 +53,8 @@ from functions_workflow_bindings import load_workflow_reference  # noqa: E402
 from functions_workflow_execution_history import workflow_execution_history, workflow_execution_result_page  # noqa: E402
 from functions_workflow_identity import workflow_execution_id  # noqa: E402
 from functions_workflow_inspection import workflow_flow_inspection  # noqa: E402
-from functions_workflow_iterations import (  # noqa: E402
-    load_frozen_item_value, load_frozen_loop, loop_execution_identity, read_frozen_item,
-)
+from functions_workflow_iterations import load_frozen_item_value, load_frozen_loop, loop_execution_identity
+from functions_workflow_loop_proofs import read_frozen_item
 from functions_workflow_loop_history import (  # noqa: E402
     workflow_execution_provenance_page, workflow_execution_records_page, workflow_loop_items_page,
 )

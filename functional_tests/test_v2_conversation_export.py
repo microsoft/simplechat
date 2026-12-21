@@ -3,7 +3,7 @@
 """
 Functional test for conversation export in the V2 (React) interface.
 
-Version: 0.261.040
+Version: 1.0.236
 Implemented in: 0.261.040
 
 The V2 interface could export a single message as Word, PowerPoint or an email draft, but it
@@ -209,7 +209,7 @@ def test_the_conversation_cap_matches_the_conversation_route():
     print("Testing visual asset cap...")
 
     visuals = _read(VISUALS_TS)
-    server_cap = _read(APP_DIR / "functions_export_visuals.py")
+    server_cap = _read(APP_DIR / "functions_export_visual_markup.py")
 
     assert "EXPORT_VISUAL_ASSET_MAX_COUNT = 60" in server_cap, (
         "the server budget changed; the client cap below must follow it"

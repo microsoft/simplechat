@@ -44,7 +44,7 @@ sys.path.insert(0, str(APP_DIR))
 try:
     import functions_yamcs_operations as operations
     from action_credential_contracts import (
-        ADAPTERS, ActionCredentialError, credential_slots, validate_credential_requirements,
+        ADAPTERS, ActionCredentialError, SafeCredentialPause, credential_slots, validate_credential_requirements,
     )
     from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
     from functions_outbound_http import (
@@ -172,6 +172,11 @@ class YamcsTlsVerifyTests(unittest.TestCase):
         plugin_namespace = {
             **globals(),
             "BasePlugin": OfflineBasePlugin,
+            "SafeCredentialPause": SafeCredentialPause,
+            # The plugin's source is run here, so the names it imports come from this namespace.
+            "ADAPTERS": ADAPTERS,
+            "credential_slots": credential_slots,
+            "validate_credential_requirements": validate_credential_requirements,
             "kernel_function": noop_decorator,
             "plugin_function_logger": noop_decorator,
             "log_event": Mock(),

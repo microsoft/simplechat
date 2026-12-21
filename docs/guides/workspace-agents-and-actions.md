@@ -162,7 +162,8 @@ stored Basic authentication, enter both the username and password.
 Connection tests and discovery are separate commands. Saving configuration
 does not run the action. If a test fails, resolve the connection or permission
 problem rather than assuming that a successful configuration save proves the
-remote service is reachable.
+remote service is reachable. When a setting is missing or not valid, the test names
+it and does not connect. Correct the named settings, then test again.
 
 ### Connection destinations and compatibility
 

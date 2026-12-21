@@ -1,5 +1,7 @@
 # route_backend_user_agreement.py
 
+import logging
+from functions_appinsights import log_event
 from config import *
 from flask import jsonify, request
 from functions_authentication import *

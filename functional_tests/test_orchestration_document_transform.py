@@ -200,7 +200,7 @@ def test_inspection_runtime_discovery_needs_owner_callbacks(runtime):
 
 
 def test_preparation_image_sources_are_exact_authorized_assets(runtime):
-    from functions_orchestration_document_transform import validate_transform_preparation
+    from functions_orchestration_transform_preparation import validate_transform_preparation
 
     value = prepared(reference_bytes())
     value['operations'] = [{'op': 'replace_image', 'target': 'image:1', 'source': 'asset:generated-1'}]

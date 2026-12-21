@@ -1,0 +1,73 @@
+{
+  "description": "Run 24 (build 1.0.217), TRE-15 turn 1: three attempts, each ended on the calculation author's standing statement. Read from the saved runs and the turn ledger's authoring records. Step ids are the plan's role names; run ids, step names, questions and the authors' reasons are replaced. Each reason is a paraphrase of the saved one; its saved length is kept beside it.",
+  "plan": {
+    "deliverables": [{"id": "answer", "kind": "answer", "description": "The close reconciliation answer."}],
+    "steps": [
+      {"step_id": "read_guidance", "capability_id": "document_analyze", "role": "reason", "enabled": true,
+       "inputs": {}, "outputs": [{"name": "findings", "kind": "records-v1"}, {"name": "coverage", "kind": "structured-v1"}]},
+      {"step_id": "prepare", "capability_id": "tabular_analyze", "role": "reason", "enabled": true,
+       "inputs": {}, "outputs": [{"name": "context", "kind": "structured-v1"}, {"name": "coverage", "kind": "structured-v1"}]},
+      {"step_id": "calculate", "capability_id": "tabular_analyze", "role": "reason", "enabled": true,
+       "inputs": {"preparation": {"allow_partial": false, "binding": {"step_id": "prepare", "output_name": "context", "existing_result": null, "version": "orchestration-input-binding-v1"}}},
+       "outputs": [{"name": "records", "kind": "records-v1"}, {"name": "lineage", "kind": "records-v1"}, {"name": "coverage", "kind": "structured-v1"}]},
+      {"step_id": "answer", "capability_id": "compose", "role": "reason", "enabled": true, "delivers": ["answer"],
+       "inputs": {"records": {"allow_partial": false, "binding": {"step_id": "calculate", "output_name": "records", "existing_result": null, "version": "orchestration-input-binding-v1"}}},
+       "outputs": [{"name": "answer", "kind": "markdown-v1"}]}
+    ]
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "question_changed_to": "every reconciliation area of the close, in full",
+      "author_calls": 5,
+      "told_last": {"category": "relational_column_missing", "check": "column_missing"},
+      "statement": {
+        "missing": "not_named", "name": "",
+        "saved_reason_chars": 455,
+        "author_reason": "Comparing invoice amounts with order amounts needs a conversion rule for lines in other currencies, and the sources define none for those lines, so computing the differences would mean inventing a rule."
+      }
+    },
+    {
+      "attempt": 2,
+      "question_changed_to": "the same areas, leaving the other-currency comparisons as stated gaps with no conversion",
+      "author_calls": 7,
+      "told_last": {"category": "relational_column_missing", "check": "column_missing"},
+      "statement": {
+        "missing": "operation", "name": "multi_result_output",
+        "saved_reason_chars": 505,
+        "author_reason": "The question asks for complete records at several different grains in one result, and the schema produces one result relation with no operation that keeps records of different shapes whole."
+      }
+    },
+    {
+      "attempt": 3,
+      "question_changed_to": "one row per control at a single grain, with exception references only",
+      "author_calls": 2,
+      "told_last": {"category": "relational_statement_refuted", "check": "statement_names_nothing"},
+      "statement": {
+        "missing": "not_named", "name": "",
+        "saved_reason_chars": 280,
+        "author_reason": "The receipts source says how to join receipts to order lines but defines no threshold or disposition rule for deciding which are matched and which are exceptions."
+      }
+    }
+  ],
+  "attempt_4": "completed: the question asked for factual results and comparisons only, without assigning matched or exception where no source defines the rule",
+  "expected_attempt_2_failed_step": {
+    "step_id": "calculate",
+    "capability_id": "tabular_analyze",
+    "failure": {
+      "code": "calculation_program_invalid",
+      "message": "The complete calculation could not be expressed by a valid deterministic program, so no calculated result was published.",
+      "calculation_cause": "calculation_program_invalid",
+      "execution_code": "relational_not_expressible"
+    },
+    "observation": {
+      "code": "author_statement_stands",
+      "stated_by": "calculation_author",
+      "kind": "operation",
+      "name_checked": "multi_result_output",
+      "server_check": "not_an_operation_of_the_schema",
+      "author_reason": "The question asks for complete records at several different grains in one result, and the schema produces one result relation with no operation that keeps records of different shapes whole.",
+      "author_reason_is": "the_author_s_own_words_not_checked_by_the_server"
+    }
+  }
+}

@@ -40,9 +40,7 @@ The URL and agent adapters below exist precisely because the classic chat path f
 work leans on ``g``; they re-express it against the context instead.
 
 The heavy wrapped functions are imported lazily inside each adapter body. Several would
-otherwise make this module unimportable without Azure and config -- and ``perform_web_search``
-lives in ``route_backend_chats``, importing which at module load would be a circular import --
-so the same lazy pattern is used uniformly rather than only where it is strictly forced.
+otherwise make this module unimportable without Azure and config, so the same lazy pattern is used uniformly rather than only where it is strictly forced.
 
 Every gathering adapter's notes, evidence and citations are retained by the executor as a
 typed result (``retain_gather_result``); later steps read them only through named inputs.
@@ -50,7 +48,7 @@ Charts, Mermaid diagrams and image proposals follow ``functions_orchestration_vi
 gathering steps keep what a planned visual needs, an action step can chart its exact
 results, and the compose step places those charts and writes the diagrams and proposals.
 
-Version: 0.261.437
+Version: 1.0.189
 Source-aware action admission and format rechecks added in: 0.261.437
 """
 
@@ -60,7 +58,9 @@ import logging
 import re
 from copy import deepcopy
 
+from agent_interaction_contracts import UserInputRequired
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_m365_pending_review import iana_time_zone
 from functions_orchestration_context import (
     build_current_message_search_text,
     build_elicitation_user_request,
@@ -75,16 +75,31 @@ from functions_orchestration_invocation_capture import (
     OrchestrationInvocationHeldError,
     OrchestrationInvocationServiceError,
 )
+from functions_orchestration_operations import IntegrationInputError, integration_inputs
+from functions_orchestration_person_fields import (
+    PersonFieldGate, PersonWords, WrittenAddressGate, asked_points, gate_items, left_out_texts, not_held,
+    not_made_text, prepared_content, step_functions,
+)
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, digest as validate_result_digest,
 )
-from functions_orchestration_result_runtime import retain_document_search_result, source_selection_provenance
+from functions_orchestration_result_runtime import (
+    retain_document_search_result, retain_step_statement, source_selection_provenance,
+)
+from functions_orchestration_source_manifest import (
+    _ctx,
+    _document_scope,
+    _public_workspace_ids,
+    _selection_mode,
+    _string_list,
+    _text,
+    resolve_context_source_manifest,
+)
 from functions_orchestration_timing import OrchestrationExecutionStopped
 from functions_orchestration_turn_ledger import ledger_of
 from functions_mixed_source_orchestration import (
     AUTHORIZATION_STATUS_AUTHORIZED,
     MixedSourceCancellationError,
-    SELECTION_MODE_SELECTED,
     build_narrative_evidence_envelopes,
     partition_source_manifest,
     raise_if_mixed_source_cancelled,
@@ -105,16 +120,18 @@ from functions_orchestration_registry import (
     CAPABILITY_TABULAR_MERGE,
     CAPABILITY_URL_FETCH,
     CAPABILITY_WEB_SEARCH,
-    CAPABILITY_WORKFLOW_HANDOFF,
-    CAPABILITY_WORKFLOW_PROPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     DEPENDENCY_PLAN_CONTRACT_VERSION,
     DOCUMENT_ACTION_TYPE_COMPARISON,
     VISUAL_CHART,
     VISUAL_DIAGRAM,
     VISUAL_IMAGE_PROPOSAL,
     get_capability,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_schema import (
     STEP_STATUS_CANCELLED,
@@ -144,10 +161,6 @@ _LOG_PREFIX = '[ORCHESTRATION_ADAPTERS]'
 # executor's RunContext, which would be a circular import; anything the context does not
 # carry simply falls back to a default.
 # --------------------------------------------------------------------------------------
-
-def _ctx(context, name, default=None):
-    return getattr(context, name, default)
-
 
 def _external_invocation_capture(
     step, context, settings, *, user_id, capability_id, selector=None, invocation_check=None,
@@ -262,32 +275,6 @@ def _capture_external_execution_settings(
         raise ResultContractError('result_external_configuration_unavailable') from exc
 
 
-def _text(value, limit=None):
-    if value is None:
-        return ''
-    text = str(value).strip()
-    if limit is not None and len(text) > limit:
-        text = text[:limit].rstrip()
-    return text
-
-
-def _string_list(value):
-    if value is None:
-        return []
-    if isinstance(value, (str, bytes)):
-        value = [value]
-    if not isinstance(value, (list, tuple, set)):
-        return []
-    out = []
-    seen = set()
-    for item in value:
-        text = _text(item)
-        if text and text not in seen:
-            seen.add(text)
-            out.append(text)
-    return out
-
-
 def _coerce_int(value, default=0):
     try:
         return int(value)
@@ -327,19 +314,6 @@ def _current_message_search_text(context):
         _ctx(context, 'web_search_request', None) or _ctx(context, 'user_message', ''),
         _ctx(context, 'answered_questions', None),
     )
-
-
-def _public_workspace_ids(context):
-    return _ctx(context, 'active_public_workspace_ids', None) or _ctx(context, 'active_public_workspace_id', None)
-
-
-def _document_scope(context, arguments):
-    if (_ctx(context, 'seeds', {}) or {}).get('public_workspace_selection'):
-        return 'public'
-    standing_scope = _ctx(context, 'doc_scope', 'all')
-    if _ctx(context, 'elicitation_references', None) and standing_scope in ('personal', 'group', 'public'):
-        return standing_scope
-    return _text(arguments.get('doc_scope')) or standing_scope
 
 
 def _workspace_search_scopes(context, arguments, requested_ids, workspace_ids):
@@ -438,10 +412,6 @@ def _request_urls(context, extract_urls):
     return _string_list([
         url for text in source_texts for url in extract_urls(text)
     ])
-
-
-def _selection_mode(context):
-    return _text(_ctx(context, 'selection_mode', None)) or SELECTION_MODE_SELECTED
 
 
 def _is_cancelled(cancel_requested):
@@ -558,64 +528,6 @@ def _progress(step, capability_id, label, status='running'):
 # --------------------------------------------------------------------------------------
 # Source manifest resolution, shared with the executor's re-authorization.
 # --------------------------------------------------------------------------------------
-
-def resolve_context_source_manifest(
-    context,
-    document_ids,
-    *,
-    settings=None,
-    user_id=None,
-    cancel_requested=None,
-    selection_mode=None,
-):
-    """Resolve document ids into an authorized source manifest.
-
-    A resolver injected on the context wins, which is how the route hands in a pre-scoped
-    resolver and how the executor's tests simulate access being revoked mid-run without an
-    Azure round trip. Only when none is present does this fall back to the real resolver,
-    imported lazily so this module stays importable without config.
-    """
-    ids = _string_list(document_ids)
-    if not ids:
-        return []
-    seeds = _ctx(context, 'seeds', {}) or {}
-    resolved_ids = set(seeds.get('resolved_attachment_ids') or [])
-    for attachment in seeds.get('conversation_attachments') or []:
-        if attachment['document_id'] in resolved_ids.intersection(ids):
-            # Attachment masks/deletions can change independently of workspace revisions.
-            from functions_orchestration_context import validate_conversation_attachment
-
-            message = validate_conversation_attachment(
-                attachment['message_id'], user_id or _ctx(context, 'user_id'),
-                _ctx(context, 'conversation_id'),
-            )
-            linked = message.get('workspace_document_id') or (message.get('metadata') or {}).get('workspace_document_id')
-            if (linked or message['id']) != attachment['document_id']:
-                raise PermissionError('The selected attachment changed.')
-
-    # Source readers run both before execution and in independent worker threads.
-    from public_chat_scope import public_chat_execution_scope
-
-    with public_chat_execution_scope(context, user_id or _ctx(context, 'user_id', None), settings):
-        resolver = _ctx(context, 'resolve_source_manifest', None)
-        selection = selection_mode or _selection_mode(context)
-        if callable(resolver):
-            return list(resolver(ids) or [])
-
-        from functions_analysis_access import resolve_analysis_source_manifest
-
-        return list(resolve_analysis_source_manifest(
-            ids,
-            user_id or _ctx(context, 'user_id', None),
-            selection_mode=selection,
-            conversation_id=_ctx(context, 'conversation_id', None),
-            active_group_ids=_ctx(context, 'active_group_ids', None),
-            active_public_workspace_ids=_public_workspace_ids(context),
-            doc_scope=_document_scope(context, {}),
-            cancel_requested=cancel_requested,
-            request_correlation_id=_ctx(context, 'request_correlation_id', None),
-        ) or [])
-
 
 # --------------------------------------------------------------------------------------
 # document_search -> functions_search.hybrid_search
@@ -1408,13 +1320,30 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
 # tabular_inspect and tabular_merge -> functions_tabular_merge through functions_orchestration_merge
 # --------------------------------------------------------------------------------------
 
-def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type=None):
-    """The result for a refused or failed merge step; only catalog text reaches the user."""
+def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type=None, repeats=None):
+    """The result for a refused or failed merge step; only catalog text reaches the user.
+
+    ``repeats(exc)`` says whether the same request fails this way again; the failure is marked
+    where it is made (``repeats_on_retry``; from 1.0.189). A name the step asked for that the
+    files do not hold is kept as the step's observation, with the names they do hold.
+    """
     if error_type is None:
         from functions_tabular_merge import TabularMergeError as error_type
 
     if isinstance(exc, error_type):
-        failure = build_failure(failure_code(exc))
+        from functions_orchestration_failures import observation_subject, request_names_observation
+        from functions_orchestration_merge import MERGE_REQUEST_NAME_KINDS
+
+        engine_code = exc.code if isinstance(exc.code, str) else None
+        details = getattr(exc, 'details', None) or {}
+        observation = request_names_observation(
+            MERGE_REQUEST_NAME_KINDS.get(engine_code), details.get('names_not_found'),
+            details.get('names_that_exist'), engine_code=engine_code,
+        ) if engine_code in MERGE_REQUEST_NAME_KINDS else None
+        failure = build_failure(
+            failure_code(exc), repeats_on_retry=True if callable(repeats) and repeats(exc) else None,
+            execution_code=engine_code, subject_sha256=observation_subject(observation),
+        )
         log_event(
             f'{_LOG_PREFIX} {label} was refused.',
             extra={
@@ -1423,9 +1352,12 @@ def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type
             },
             level=logging.WARNING,
         )
-        return build_step_result(
+        result = build_step_result(
             status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'], failure=failure,
         )
+        if observation is not None:
+            result['observation'] = observation
+        return result
     # Typed authority, cancellation and lifecycle controls belong to the owning runtime.
     from functions_orchestration_result_runtime import raise_source_service_failure
 
@@ -1496,10 +1428,11 @@ def run_tabular_inspect(step, context, *, settings, user_id, emit, cancel_reques
     except (MixedSourceCancellationError, TabularMergeCancelled):
         return _cancelled_result('Inspecting spreadsheets was cancelled.')
     except Exception as exc:
-        from functions_orchestration_merge import inspect_failure_code
+        from functions_orchestration_merge import inspect_failure_code, inspect_failure_repeats
 
         return _tabular_step_failure(
             exc, step, user_id, failure_code=inspect_failure_code, label='Spreadsheet inspection',
+            repeats=inspect_failure_repeats,
         )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
@@ -1567,9 +1500,12 @@ def run_tabular_merge(step, context, *, settings, user_id, emit, cancel_requeste
     except (MixedSourceCancellationError, TabularMergeCancelled):
         return _cancelled_result('Merging spreadsheets was cancelled.')
     except Exception as exc:
-        from functions_orchestration_merge import merge_failure_code
+        from functions_orchestration_merge import merge_failure_code, merge_failure_repeats
 
-        return _tabular_step_failure(exc, step, user_id, failure_code=merge_failure_code, label='Spreadsheet merge')
+        return _tabular_step_failure(
+            exc, step, user_id, failure_code=merge_failure_code, label='Spreadsheet merge',
+            repeats=merge_failure_repeats,
+        )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
 
@@ -1629,11 +1565,13 @@ def run_document_merge(step, context, *, settings, user_id, emit, cancel_request
     except (MixedSourceCancellationError, DocumentMergeCancelled):
         return _cancelled_result('Merging documents was cancelled.')
     except Exception as exc:
-        from functions_orchestration_document_merge import document_merge_failure_code
+        from functions_orchestration_document_merge import (
+            document_merge_failure_code, document_merge_failure_repeats,
+        )
 
         return _tabular_step_failure(
             exc, step, user_id, failure_code=document_merge_failure_code, label='Document merge',
-            error_type=DocumentMergeError,
+            error_type=DocumentMergeError, repeats=document_merge_failure_repeats,
         )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
@@ -1676,7 +1614,7 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 
 
 # --------------------------------------------------------------------------------------
-# web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
+# web_search -> functions_chat_web_search.perform_web_search
 # --------------------------------------------------------------------------------------
 
 def _web_search_failure(run):
@@ -1822,7 +1760,7 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
             invocation_kwargs['_execution_control'] = execution_control
         settings = deepcopy(settings)
         invocation_kwargs['invocation_capture']('web', settings=settings)
-        from route_backend_chats import perform_web_search
+        from functions_chat_web_search import perform_web_search
 
         ok = perform_web_search(
             settings=settings,
@@ -2218,8 +2156,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
     query_results = []
     failed_searches = []
     if settings.get('enable_web_search'):
-        # Lazy for the same circular-import boundary as run_web_search.
-        from route_backend_chats import build_web_search_query_text, perform_research_web_searches
+        from functions_chat_web_search import build_web_search_query_text, perform_research_web_searches
 
         def query_progress(query_index, total_queries):
             _emit(emit, _progress(
@@ -2536,6 +2473,9 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             'user_id': getattr(inv, 'user_id', None),
             'delegation': getattr(inv, 'provenance', None),
         })
+        called_plugin_name = getattr(inv, 'called_plugin_name', None)
+        if called_plugin_name:
+            citations[-1]['called_plugin_name'] = called_plugin_name
         captured = getattr(inv, 'm365_items', None)
         if isinstance(captured, list) and captured:
             # Read from the raw result before truncation, so the answer can still cite each item.
@@ -2553,14 +2493,17 @@ def _credential_step_continuation(step, context):
         "user_input_enabled": bool(getattr(_ctx(context, "agent_execution_identity"), "supports_user_input", False)),
     }
     wait = (_ctx(context, "pending_results", {}) or {}).get(step["step_id"])
-    if isinstance(wait, dict) and wait.get("kind") in {"action_credentials", "user_input"}:
+    requests = _ctx(context, "field_requests")
+    if isinstance(wait, dict) and wait.get("kind") in {"action_credentials", "user_input"} and not (
+        # The server's form before the step's work left no paused call to resume. One raised at a
+        # call did (from 1.0.269).
+        requests is not None and requests.asked_before_step(wait.get("request_id"), step["step_id"])
+    ):
         descriptor["resume"] = True
     return descriptor
 
 
 def _credential_wait_result(error, emit):
-    from agent_interaction_contracts import UserInputRequired
-
     _emit(emit, error.event)
     if isinstance(error, UserInputRequired):
         return build_step_result(
@@ -2573,15 +2516,111 @@ def _credential_wait_result(error, emit):
     )
 
 
+def _person_field_gate(step, context, emit):
+    """``(gate, result)``: what this step may send or create, or the result to end it with now.
+
+    For a step whose plan states its person fields (from 1.0.268). The result is the wait on the
+    form, or the step's finished result when none of its emails or invites is to be made.
+    """
+    if _ctx(context, 'person_fields_stated') is not True or not isinstance(step.get('person_fields'), list):
+        return None, None
+    modes = step_functions(step, _ctx(context, 'action_catalog', []) or [])
+    if not modes:
+        return None, None
+    requests = _ctx(context, 'field_requests')
+    resolved = requests.resolve(step) if requests is not None else {}
+    for_approval = (_ctx(context, 'approval_functions') or {}).get(step['step_id'], ())
+    # An item promised for approval that its action no longer holds is not made, so nobody is asked about it.
+    if requests is not None and any(
+        point['key'] not in resolved and point['function'] not in not_held(for_approval, modes)
+        for point in asked_points(step)
+    ):
+        question = requests.ask(
+            step, context, descriptor=_credential_step_continuation(step, context), modes=modes,
+        )
+        if question is not None:
+            return None, _credential_wait_result(UserInputRequired(question), emit)
+        resolved = requests.resolve(step)
+    try:
+        named_inputs = integration_inputs(step, context)
+    except IntegrationInputError as error:
+        return None, _failed_result('The action could not complete.', error)
+    gate = PersonFieldGate(
+        gate_items(step, resolved), named_inputs=named_inputs, self_address=_ctx(context, 'user_email'),
+        time_zone=_ctx(context, 'time_zone'), zone_name=iana_time_zone, modes=modes,
+        for_approval=for_approval,
+    )
+    if gate.items and all(item['reason'] for item in gate.items):
+        return gate, _not_made_result(step, context, gate, named_inputs)
+    return gate, None
+
+
+def _step_calls(step, context, gate):
+    """What this step may ask its person at a call (from 1.0.269), or None for a plan without these rules."""
+    requests = _ctx(context, 'field_requests')
+    if requests is None or _ctx(context, 'person_fields_stated') is not True:
+        return None
+    from functions_orchestration_call_requests import StepCalls
+
+    return StepCalls(step, context, requests, descriptor=_credential_step_continuation(step, context), gate=gate)
+
+
+def _with_person_outcomes(result, calls, gate=None):
+    """The step's result with what it did not make, and whom an agent's email went without.
+
+    A failed step states only the second: its last call may have gone out after one it refused.
+    """
+    completed = result['status'] == STEP_STATUS_COMPLETED
+    not_made = (calls or gate).not_made() if completed and (calls or gate) is not None else []
+    left_out = calls.left_out() if calls is not None else []
+    if not_made:
+        result['person_fields_not_made'] = not_made
+    if left_out:
+        result['person_fields_left_out'] = left_out
+    return result
+
+
+def _not_made_notes(gate, named_inputs):
+    """What the step did not make and why, with the content it held, for the step that answers."""
+    lines = [not_made_text(entry) for entry in gate.not_made()]
+    if not lines:
+        return []
+    content = prepared_content(named_inputs)
+    return ['Recorded by the server: ' + ' '.join(lines) + (
+        ' Give the user the prepared content in the reply, and say why it was not sent or created.\n'
+        f'Prepared content:\n{content}' if content else ' Say why in the reply.'
+    )]
+
+
+def _left_out_notes(step, gate):
+    """Who the step's emails and invites went without, for the step that answers."""
+    lines = left_out_texts(step, gate.not_made())
+    return ['Recorded by the server: ' + ' '.join(lines) + ' Do not say that they received it.'] if lines else []
+
+
+def _not_made_result(step, context, gate, named_inputs):
+    """The finished result of a step that had nothing to make: no model ran and nothing was called."""
+    notes = _not_made_notes(gate, named_inputs)
+    result = build_step_result(
+        status=STEP_STATUS_COMPLETED, notes=notes,
+        summary=' '.join(not_made_text(entry) for entry in gate.not_made()),
+        task_result=retain_step_statement(step, context, notes),
+    )
+    result['person_fields_not_made'] = gate.not_made()
+    return result
+
+
 def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requested):
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Action execution was cancelled.')
+    person_gate, person_result = _person_field_gate(step, context, emit)
+    if person_result is not None:
+        return person_result
     # Action dependencies initialize SK/Azure; keep them out of the adapter import path.
     import asyncio
     from agent_execution_context import AgentExecutionCancelled
     from agent_interaction_contracts import AgentInteractionRequired
     from functions_action_credentials import credential_continuation
-    from functions_action_manifest import action_type_is_read_only
 
     arguments = _arguments(step)
     action_ref = _text(arguments.get('action_ref'))
@@ -2597,20 +2636,26 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
         )
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before using the action.')
-    if action_type_is_read_only(selected):
+
+    def record_read_only():
         # Recorded with the step, whatever it then does: a step of an action that only reads
-        # may be run again without confirmation (from 0.261.553).
+        # may be run again without confirmation (from 0.261.553). The action's stored record
+        # says so, which ``invoke_action`` reads; the catalog entry here does not hold it.
         read_only = getattr(context, 'read_only_action_steps', None)
         if isinstance(read_only, set):
             read_only.add(step['step_id'])
+
+    calls = _step_calls(step, context, person_gate)
     display_name = _text(selected.get('display_name') or selected.get('name'), 200)
     _emit(emit, _progress(step, CAPABILITY_ACTION_INVOKE, f'Using action {display_name}'))
     visual_request = _step_visuals(context, settings, task, step=step)
     task = _with_conversation_reference(task, context)
+    if person_gate is not None:
+        task = f'{task}\n\n{json.dumps({"person_fields": person_gate.task()}, ensure_ascii=False)}'
     try:
         from functions_orchestration_operations import integration_inputs, operation_step_scope
 
-        named_inputs = integration_inputs(step, context)
+        named_inputs = person_gate.named_inputs if person_gate is not None else integration_inputs(step, context)
         # The step trusts the signed-in session, like classic chat: current access to the
         # conversation, the run's step and this exact action is rechecked here, and the action
         # then runs without configuration attestation.
@@ -2688,6 +2733,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             invocation_kwargs.update(
                 named_inputs=named_inputs, execution_intent=arguments.get('execution_intent', 'gather'),
             )
+        from functions_operation_journal_context import step_calls_scope
         from functions_orchestration_actions import invoke_action
         from semantic_kernel_plugins.plugin_invocation_logger import sanitize_plugin_invocation_value
         from functions_m365_citations import m365_display_time_zone
@@ -2698,11 +2744,13 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             credential_continuation(_credential_step_continuation(step, context)),
             orchestration_action_card_events(_m365_card_callback(step, context, emit)),
             m365_display_time_zone(_ctx(context, 'time_zone')),
-            operation_step_scope(step, context, user_id, named_inputs),
+            operation_step_scope(step, context, user_id, named_inputs, person_gate),
+            step_calls_scope(calls),
         ):
             result = asyncio.run(invoke_action(
                 action_ref, task, context, settings=settings, user_id=user_id,
                 cancel_requested=lambda: _is_cancelled(cancel_requested),
+                on_read_only=record_read_only,
                 **invocation_kwargs,
             ))
     except (AgentExecutionCancelled, OrchestrationInvocationCancelledError):
@@ -2724,6 +2772,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             'document_action_read_failed': 'document_action_read',
             'document_action_read_unsupported': 'document_action_admission',
             'action_results_missing': 'action_results',
+            'action_write_not_done': 'action_results',
         }.get(failure_code, 'action_invocation')
         log_event(
             f'{_LOG_PREFIX} Direct action execution failed.',
@@ -2742,7 +2791,10 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
                 **(getattr(exc, 'orchestration_diagnostics', None) or {}),
             },
         )
-        return failed_result
+        if isinstance(getattr(exc, 'orchestration_observation', None), dict):
+            # Which calls failed and the status each was answered with, for the plan revision.
+            failed_result['observation'] = exc.orchestration_observation
+        return _with_person_outcomes(failed_result, calls, person_gate)
     citations = _agent_citations(
         None, user_id, _ctx(context, 'conversation_id'), set(),
         root_id=result['root_id'], scoped_invocations=result['invocations'],
@@ -2768,14 +2820,58 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             f'{summary} {chart_summary}' if arguments.get('execution_intent') == 'operate'
             else f'Used {display_name} ({result["calls"]} function calls) and {chart_summary[0].lower()}{chart_summary[1:]}'
         )
-    return build_step_result(
+    observation = result.get('observation')
+    completed = build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=summary,
-        notes=[f'Action "{display_name}" findings:\n{result["findings"]}', *_m365_sources_notes(citations)],
+        notes=[
+            f'Action "{display_name}" findings:\n{result["findings"]}',
+            *_action_call_notes(display_name, observation), *_m365_sources_notes(citations),
+            *(_not_made_notes(calls or person_gate, named_inputs) if (calls or person_gate) is not None else ()),
+            *(_left_out_notes(step, person_gate) if person_gate is not None else ()),
+        ],
         citations=citations,
         artifacts=result['artifacts'],
         operation_receipts=result.get('operation_receipts'),
     )
+    if observation:
+        completed['observation'] = observation
+    return _with_person_outcomes(completed, calls, person_gate)
+
+
+def _action_call_notes(display_name, observation):
+    """What the server observed of the step's calls that returned no data, for the answer.
+
+    Written from the typed outcomes, beside the action's own findings, so the answer step has
+    it as a fact whatever the action's model wrote (from 1.0.249).
+    """
+    from functions_orchestration_failures import CALL_NOT_FOUND, CALL_OUTCOME_UNKNOWN, CALL_RETURNED
+
+    if not isinstance(observation, dict):
+        return []
+    lines = []
+    for call in observation.get('calls') or ():
+        if call['outcome'] == CALL_RETURNED or call.get('corrected'):
+            continue
+        stated = f'HTTP {call["status_code"]}' if 'status_code' in call else call.get('error_type') or 'no type'
+        outcome = (
+            'the service answered that what was asked for was not found'
+            if call['outcome'] == CALL_NOT_FOUND
+            # A write whose answer was lost: the plugin cannot say that it was not done.
+            else 'the request was sent but its answer was lost, so it may or may not have been carried out'
+            if call.get('error_type') == CALL_OUTCOME_UNKNOWN else 'the call failed'
+        )
+        function = ' '.join(filter(None, (call.get('method'), call.get('function') or 'function')))
+        lines.append(
+            f'- Call {call["position"]}, {function} with arguments '
+            f'{json.dumps(call["arguments"], ensure_ascii=False)}: {outcome} ({stated}).'
+        )
+    if observation.get('calls_not_all_listed'):
+        lines.append('- Further calls that returned no data are not listed.')
+    return [
+        f'Recorded by the server for action "{display_name}": of {observation["call_count"]} calls, '
+        'these returned no data.\n' + '\n'.join(lines)
+    ]
 
 
 def _m365_sources_notes(citations):
@@ -2859,7 +2955,13 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
     from agent_execution_context import AgentExecutionCancelled, DelegationBudget
     from agent_interaction_contracts import AgentInteractionRequired
     from functions_action_credentials import credential_continuation
+    from functions_operation_journal_context import step_calls_scope
 
+    # A plan cannot state an agent's recipients, so what it sends is held to the person's words.
+    # A remote agent's calls are not made here: nothing of this can see or hold them.
+    calls = _step_calls(step, context, WrittenAddressGate(
+        _ctx(context, 'person_words') or PersonWords, self_address=_ctx(context, 'user_email'),
+    )) if agent_cfg.get('agent_type', 'local') == 'local' else None
     try:
         from functions_agent_delegation import agent_reference
         from functions_orchestration_operations import (
@@ -2918,6 +3020,7 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
             orchestration_action_card_events(_m365_card_callback(step, context, emit)),
             m365_display_time_zone(_ctx(context, 'time_zone')),
             operation_step_scope(step, context, user_id, named_inputs) as journal,
+            step_calls_scope(calls),
         ):
             async def invoke():
                 return await invoke_scoped_agent(
@@ -2944,7 +3047,7 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
     except Exception as exc:
         log_event('[AGENT_DELEGATION] Orchestration agent execution failed.',
                   extra={'error_type': type(exc).__name__, 'step_id': (step or {}).get('step_id')})
-        return _failed_result('The agent invocation failed.', exc)
+        return _with_person_outcomes(_failed_result('The agent invocation failed.', exc), calls)
     new_records = [record for record in budget.snapshot() if record['invocation_id'] not in prior_ids]
     usage = _ctx(context, 'token_usage', None)
     if isinstance(usage, dict):
@@ -2972,7 +3075,8 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
         plugin_logger, user_id, conversation_id, seen_before,
         root_id=budget.root_id, scoped_invocations=budget.invocations(),
     ))
-    return build_step_result(
+    left_out = left_out_texts({'person_fields': calls.left_out()}) if calls is not None else []
+    return _with_person_outcomes(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=(
             operation_summary(operation_receipts, 'The agent returned operation results.')
@@ -2981,10 +3085,13 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
         notes=[
             f'Agent "{agent_cfg.get("display_name") or agent_name}" replied:\n{result["response"]}',
             *_m365_sources_notes(citations),
+            *(_not_made_notes(calls, named_inputs) if calls is not None else ()),
+            *(['Recorded by the server: ' + ' '.join(left_out) + ' Do not say that they received it.']
+              if left_out else ()),
         ],
         citations=citations,
         operation_receipts=operation_receipts,
-    )
+    ), calls)
 
 
 # --------------------------------------------------------------------------------------

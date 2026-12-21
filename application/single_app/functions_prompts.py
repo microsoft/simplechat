@@ -15,6 +15,21 @@ from functions_chat_bootstrap_cache import (
 )
 
 
+# Names other modules take from this one, through `from functions_prompts import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "build_prompt_create_options",
+    "build_prompt_updates",
+    "create_prompt_doc",
+    "delete_prompt_doc",
+    "get_prompt_doc",
+    "list_prompts",
+    "update_prompt_doc",
+]
+
+
 class PromptConflictError(Exception):
     """A conditional prompt write lost a race with a concurrent edit.
 

@@ -481,7 +481,7 @@ def group_endpoint_environment():
         foundry_namespace = _extract("foundry_agent_runtime.py", {
             "FOUNDRY_DELEGATED_AUTH_REQUIRED_MESSAGE", "FoundryAgentInvocationError",
             "FoundryAgentUserAuthenticationRequired", "_get_delegated_foundry_user_token",
-            "resolve_foundry_project_base", "resolve_foundry_project_api_version", "resolve_authority",
+            "resolve_foundry_project_base", "resolve_foundry_project_api_version",
         }, {
             "Any": typing.Any, "Dict": typing.Dict, "Optional": typing.Optional,
             "re": re, "quote": quote, "unquote": unquote,
@@ -500,7 +500,7 @@ def group_endpoint_environment():
             resolve_foundry_project_base=foundry_namespace["resolve_foundry_project_base"],
             resolve_foundry_project_api_version=foundry_namespace["resolve_foundry_project_api_version"],
             build_project_credential=env._build_project_credential,
-            resolve_authority=foundry_namespace["resolve_authority"],
+            resolve_authority=_extract("functions_foundry_authority.py", {"resolve_authority"}, {})["resolve_authority"],
         )
         env.raise_delegated_auth_required = foundry_namespace["_get_delegated_foundry_user_token"]
         env.FoundryAgentUserAuthenticationRequired = foundry_namespace["FoundryAgentUserAuthenticationRequired"]

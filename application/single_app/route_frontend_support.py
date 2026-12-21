@@ -11,6 +11,15 @@ from support_menu_config import (
 )
 
 
+# Names other modules take from this one, through `from route_frontend_support import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_support",
+]
+
+
 def _support_menu_access_allowed():
     user = session.get('user', {})
     roles = user.get('roles', []) if isinstance(user.get('roles', []), list) else []

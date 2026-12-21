@@ -1,7 +1,7 @@
 # test_content_screening_access.py
 """
 Behavioral regression tests for authoritative document quarantine access.
-Version: 1.0.164
+Version: 1.0.304
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Same-name revision location ownership added in: 0.261.189 (the React V2 branch's 0.261.141)
@@ -154,12 +154,20 @@ class ScreeningAccessFixture(unittest.TestCase):
                 find_public_workspace_by_id=lambda workspace_id: {"id": workspace_id} if workspace_id in self.workspace_ids else None,
                 get_user_visible_public_workspace_ids_from_settings=lambda _user: [],
             ),
-            "functions_collaboration": fake_module(
-                "functions_collaboration", build_conversation_participation_context=self.authorize_conversation,
+            "functions_collaboration_participation": fake_module(
+                "functions_collaboration_participation", build_conversation_participation_context=self.authorize_conversation,
+            ),
+            "functions_document_locations": fake_module(
+                "functions_document_locations",
+                get_document_blob_storage_info=lambda document, **_kwargs: (document["blob_container"], document["blob_path"]),
             ),
             "functions_documents": fake_module(
                 "functions_documents",
-                get_document_blob_storage_info=lambda document, **_kwargs: (document["blob_container"], document["blob_path"]),
+                normalize_document_revision_families=lambda **_kwargs: False,
+            ),
+            # Search repairs revision families through the module that owns them (import layering part C).
+            "functions_document_revisions": fake_module(
+                "functions_document_revisions",
                 normalize_document_revision_families=lambda **_kwargs: False,
             ),
             "functions_settings": fake_module("functions_settings", get_settings=lambda: {"enable_content_screening": False}),

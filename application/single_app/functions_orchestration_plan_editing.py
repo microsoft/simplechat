@@ -22,6 +22,7 @@ from functions_conversation_references import (
     normalize_conversation_references,
 )
 from functions_mixed_source_orchestration import resolve_authorized_source_manifest
+from functions_orchestration_acts_on import STANDING_RULES
 from functions_orchestration_context import (
     ELICITATION_REFERENCE_LIMIT,
     ScopeReferenceError,
@@ -32,6 +33,7 @@ from functions_orchestration_context import (
     conversation_user_urls,
     conversation_workspace_lock,
     merge_elicitation_context,
+    answered_question_record,
     normalize_elicitation_answer,
     resolve_action_catalog,
     resolve_agent_catalog,
@@ -44,6 +46,7 @@ from functions_orchestration_context import (
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_model_routing import assign_step_models, authorized_routing_candidates
 from functions_orchestration_models import OrchestrationModelError, resolve_orchestration_model
+from functions_orchestration_field_requests import person_field_answers
 from functions_orchestration_memory import load_orchestration_memory, validate_memory_audience
 from functions_orchestration_events import merge_reasoning_adjustments
 from functions_orchestration_plan_revisions import (
@@ -52,6 +55,10 @@ from functions_orchestration_plan_revisions import (
     read_revision_run,
     resolve_revision_export_catalog,
     resolve_revision_result_aliases,
+)
+from functions_orchestration_person_fields import (
+    PERSON_FIELDS_VERSION, PERSON_FIELDS_VERSION_KEY, given_addresses, left_out_findings,
+    states_person_fields,
 )
 from functions_orchestration_planner import conversation_retrieval_allowed, plan_request
 from functions_orchestration_registry import required_capability_ids, resolve_available_capabilities
@@ -67,6 +74,7 @@ from functions_orchestration_schema import (
 )
 from functions_orchestration_workflow_context import workflow_planning_configured, workflow_planning_option
 from functions_orchestration_workflow_run_wait import with_headless_capability_ids
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 TURN_CONTEXT_FIELDS = (
     'conversation_id', 'turn_id', 'user_message', 'user_message_id',
@@ -499,6 +507,7 @@ def validate_edited_plan(
             agent_names=[item['name'] for item in agents], actions=actions,
             contract_version=contract_version, existing_results=existing_results,
             composition_profiles=composition_profiles, export_catalog=admitted_catalog,
+            workflow_step_preparers=build_workflow_step_preparers(),
             **workflow_planning_option(workflow_planning),
         )
         validate_plan_document_source_kinds(checked, {
@@ -527,7 +536,12 @@ def validate_edited_plan(
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
         result_documents=result_documents, result_producers=result_producers,
+        # No planner is asked here: a saved plan that stood without these stands again.
+        standing_rules=STANDING_RULES,
     )
+    if states_person_fields(plan):
+        # normalize_plan makes a plan anew; one that states its person fields is still held to them.
+        checked[PERSON_FIELDS_VERSION_KEY] = PERSON_FIELDS_VERSION
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current
         # authorized inventory instead of letting an edit silently turn Auto routing off.
@@ -552,7 +566,7 @@ def build_plan_edit_outcome(
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
     selected_source_context_reader=None,
-    successor=None, turn_ledger=None, result_alias_facts=None, phase_seconds=None,
+    successor=None, turn_ledger=None, result_alias_facts=None, phase_seconds=None, person_messages=None,
 ):
     """Prepare a revision without changing its admitted contract or executing work.
 
@@ -571,6 +585,9 @@ def build_plan_edit_outcome(
     ``references`` are an Ask request's `#` documents and tags as returned by
     ``resolve_plan_edit_references``: already authorized for this user. They are merged
     into this revision's seeds, and shown on its user turn, exactly once.
+
+    ``person_messages`` returns the text of the given messages that the person typed, for the plan's
+    rule on addresses (from 1.0.268).
 
     ``phase_seconds``, a dict, receives how long each part of the build took before the
     planner is called (``plan_inputs``, ``memory``, ``sources``, ``catalogs``,
@@ -662,19 +679,19 @@ def build_plan_edit_outcome(
             }
         context['answered_questions'] = [
             *(context.get('answered_questions') or []),
-            {
-                'elicitation_id': question['elicitation_id'], 'revision': question['revision'],
-                'question': question['message'], 'action': validated['action'],
-                'answer': validated['content'], 'context': answer_context,
-            },
+            answered_question_record(question, validated, answer_context),
         ]
         if validated['action'] == 'accept':
             context['seeds'] = merge_elicitation_context(context.get('seeds'), answer_context)
+            # Sources an answer adds restate the turn's source scope (from 1.0.193).
+            if any((item or {}).get('references') for item in (answer_context or {}).values()):
+                context['source_scope_restated'] = True
         allow_elicitation = validated['action'] == 'accept'
         answer_text = json.dumps(validated['content'], ensure_ascii=False)
         user_content = (
             'Declined to provide more information.' if validated['action'] == 'decline'
-            else f"Answer: {answer_text[:1900]}" + (' (excerpt)' if len(answer_text) > 1900 else '')
+            # The ellipsis marks the cut, so an address cut there is never read as a whole one.
+            else f"Answer: {answer_text[:1900]}" + ('\u2026 (excerpt)' if len(answer_text) > 1900 else '')
         )
 
     if plan_revision_contract_version(current_plan, context) != contract_version:
@@ -695,6 +712,7 @@ def build_plan_edit_outcome(
     validate_clarification_answers(context.get('answered_questions') or [])
     if ask_references:
         context['seeds'] = _merge_ask_references(context, current_plan, ask_references, user_id)
+        context['source_scope_restated'] = True
     ask_conversation_refs = (
         conversation_references if conversation_references is not None else data.get('conversation_references')
     ) if action == 'ask' else None
@@ -794,7 +812,19 @@ def build_plan_edit_outcome(
         memory_context=memory_context,
         # The turn's own zone, so a revised plan reads the same calendar as the plan it revises.
         time_zone=context.get('time_zone'),
+        # What this turn's forms asked before a step, and what they were given (from 1.0.268).
+        person_field_answers=person_field_answers(record),
     )
+    # An address the person types while changing the plan is one they gave: what they asked for in
+    # the editor is their own turn there. One the plan being changed already holds was compared then.
+    # Except one only a form gave, which is for the item it was asked for (from 1.0.269).
+    planner_context['person_words'] = {
+        'texts': [instruction, *(turn['content'] for turn in chat if turn.get('role') == 'user')],
+        'addresses': given_addresses(current_plan, (planner_context.get('person_field_answers') or {}).get('answers')),
+        'read_messages': person_messages,
+        # Whom that plan went without, which the reply still says if the changed plan does not.
+        'left_out': left_out_findings(current_plan),
+    }
     if callable(result_alias_facts) and existing_results:
         # What each earlier result is and the documents behind it, for the plan's rules and
         # its source coverage (from 0.261.553). Server-supplied, like the aliases themselves.
@@ -891,6 +921,12 @@ def build_plan_edit_outcome(
             'chat': [*chat, _chat_turn('assistant', document['message'], submission_id)],
         }
     context['resolved_message'] = document.pop('revised_request').strip()
+    if isinstance(context.get('request_resolution'), dict):
+        # The edit is the person's later instruction: what the first request acted on no longer
+        # holds the plan, or a revision of it after a failed attempt (from 1.0.262).
+        context['request_resolution'] = {
+            key: value for key, value in context['request_resolution'].items() if key != 'acts_on'
+        }
     count = sum(step.get('enabled', True) for step in document['steps'])
     summary = f"Updated the plan to {count} {'step' if count == 1 else 'steps'}. Review it before running."
     if document['validation']['repairs']:

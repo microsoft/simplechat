@@ -1,7 +1,7 @@
 # test_orchestration_plan_revision_routes.py
 """
 Functional tests for conversational, pre-execution plan revisions.
-Version: 0.261.505
+Version: 1.0.224
 Implemented in: 0.261.102
 Authorized model routing through revisions and clarification: 0.261.103
 Unroutable Auto revisions report model_unavailable: 0.261.134
@@ -68,6 +68,7 @@ def revised_plan(task='Compare pricing for the wineries near Grants Pass.', sear
 def question():
     return {
         'kind': 'elicitation', 'message': 'Which weekday should the comparison cover?',
+        'clarification_context': {'reason': 'business_rule', 'document_ids': []},
         'requested_schema': {
             'type': 'object', 'properties': {'day': {'type': 'string', 'title': 'Weekday'}},
             'required': ['day'],
@@ -268,6 +269,25 @@ class PlanRevisionRouteTests(unittest.TestCase):
         self.assertIsNone(restored['pending'])
         self.assertEqual(len(self.model_clients), client_count)
         self.assertEqual(len(self.edit_calls), 1)
+
+    def test_what_the_person_types_in_the_editor_is_given_to_the_rule_on_addresses(self):
+        """Version 1.0.268: their changes count as their words; the planner's replies do not."""
+        editor = self.open_editor()
+        seen, real = [], self.route.build_plan_edit_outcome.__globals__['plan_request']
+
+        def planner(message, context, *args, **kwargs):
+            seen.append((dict(context['person_words']), context['original_message'], message))
+            return real(message, context, *args, **kwargs)
+
+        with patch.dict(self.route.build_plan_edit_outcome.__globals__, {'plan_request': planner}):
+            changed, _body = self.revise(editor, revised_plan(), instruction='Email it to ann@example.test.')
+            self.revise(changed, revised_plan(), instruction='Make it shorter.')
+        (first, original, rewritten), (second, _original, _rewritten) = seen
+        self.assertEqual(first['texts'], ['Email it to ann@example.test.'])
+        self.assertEqual(second['texts'], ['Make it shorter.', 'Email it to ann@example.test.'])
+        self.assertTrue(callable(first['read_messages']))
+        self.assertNotIn('ann@example.test', original)
+        self.assertNotEqual(original, rewritten)
 
     def test_revoked_model_does_not_replace_the_plan_and_releases_its_edit_claim(self):
         self.use_modern_models()

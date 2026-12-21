@@ -43,6 +43,7 @@ from semantic_kernel.contents import ChatMessageContent
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -114,6 +115,7 @@ def test_a_condition_is_typed_from_facts_and_never_from_text():
     )
     assert facts == {
         "status": None, "provider_code": None, "retry_after_seconds": None, "timeout": False, "connection": False,
+        "quota_exceeded": False,
     }
     # An error whose text talks of a limit carries no fact of one: it is not a limit.
     worded = RuntimeError("429 Too Many Requests: rate limit exceeded, throttled")
@@ -588,7 +590,7 @@ def test_a_foundry_http_failure_carries_its_status_as_a_value():
 
 
 def test_the_fixed_waits_and_text_checks_are_gone_from_classic_chat():
-    source = (APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8")
+    source = CHAT_SOURCES.read_text(encoding="utf-8")
     assert "WEB_SEARCH_RETRY_WAIT_SECONDS" not in source
     search = source[source.index("def perform_web_search("):]
     following = search.find("\ndef ", 1)

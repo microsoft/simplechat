@@ -1,7 +1,7 @@
 # test_v2_orchestration_dependency_plans.py
 """
 Real-component tests for version-aware orchestration plans and durable waiting.
-Version: 0.261.293
+Version: 1.0.270
 Implemented in: 0.261.127
 Server chart and diagram checks in the plan panel added in: 0.261.293
 Refs: microsoft/simplechat#1509
@@ -336,6 +336,74 @@ def test_the_servers_chart_check_wins_over_its_steps_status(editor_ui, width):
     expect(chart).to_have_attribute("data-deliverable-state", "not_delivered")
     expect(chart).to_contain_text("Not delivered: The chart could not be created from the retrieved data.")
     expect(section.locator("[data-deliverable-id='answer']")).to_have_attribute("data-deliverable-state", "delivered")
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    assert not overflow
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_an_email_for_approval_reads_as_prepared_only_once_its_card_was_made(editor_ui, width):
+    """Version 1.0.270: the step finished, and only the server's check says whether a card was made."""
+    page, api = editor_ui
+    page.set_viewport_size({"width": width, "height": 900})
+    plan = _deliverables_plan()
+    plan["deliverables"].extend([
+        {"id": "note", "kind": "approval_item", "item": "email", "requested": "explicit", "status": "planned",
+         "description": "The summary email"},
+        {"id": "review", "kind": "approval_item", "item": "meeting", "requested": "explicit", "status": "planned",
+         "description": "The review meeting"},
+    ])
+    plan["steps"][3]["delivers"].extend(["note", "review"])
+    plan["steps"][3]["status"] = "completed"
+    view = mount_run_view(page, api, plan)
+    section = view.get_by_test_id("orchestration-deliverables")
+    note = section.locator("[data-deliverable-id='note']")
+    review = section.locator("[data-deliverable-id='review']")
+    expect(note).to_contain_text("Email for approval — The summary email")
+    expect(review).to_contain_text("Meeting for approval — The review meeting")
+    expect(note).to_have_attribute("data-deliverable-state", "running")
+
+    page.evaluate(
+        """(runId) => window.OrchHarness.stores.orchestration.useOrchestrationStore.getState()
+            .updateRunRecovery(runId, { deliverable_states: [
+                { id: 'note', kind: 'approval_item', state: 'delivered' },
+                { id: 'review', kind: 'approval_item', state: 'not_delivered',
+                  message: 'No approval card was made for it.' },
+            ] })""",
+        plan["run_id"],
+    )
+    expect(note).to_contain_text("Prepared for approval")
+    expect(review).to_contain_text("Not delivered: No approval card was made for it.")
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    assert not overflow
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_an_ended_run_does_not_leave_an_email_for_approval_in_progress(editor_ui, width):
+    """Version 1.0.270: without the server's check the row says the run ended, and denies no card."""
+    page, api = editor_ui
+    page.set_viewport_size({"width": width, "height": 900})
+    plan = _deliverables_plan()
+    plan["deliverables"].append({
+        "id": "note", "kind": "approval_item", "item": "email", "requested": "explicit", "status": "planned",
+        "description": "The summary email",
+    })
+    plan["steps"][3]["delivers"].append("note")
+    plan["steps"][3]["status"] = "completed"
+    view = mount_run_view(page, api, plan)
+    note = view.get_by_test_id("orchestration-deliverables").locator("[data-deliverable-id='note']")
+    expect(note).to_have_attribute("data-deliverable-state", "running")
+    page.evaluate(
+        """(runId) => {
+            const store = window.OrchHarness.stores.orchestration.useOrchestrationStore;
+            const plans = Object.entries(store.getState().plans).map(
+                ([key, plan]) => [key, plan.run_id === runId ? { ...plan, status: 'cancelled' } : plan],
+            );
+            store.setState({ plans: Object.fromEntries(plans) });
+        }""",
+        plan["run_id"],
+    )
+    expect(note).to_have_attribute("data-deliverable-state", "run_ended")
+    expect(note).to_contain_text("Run ended: A card it already made is still yours to approve or cancel.")
     overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
     assert not overflow
 

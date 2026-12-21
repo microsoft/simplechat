@@ -39,7 +39,7 @@ import { promptUrls, resolveGating } from '../../lib/composerGating';
 import { resolveDocumentScope } from '../../lib/documentScope';
 import {
     conversationSourceDocuments, DOCUMENT_DETAILS_UNAVAILABLE,
-    documentSourceSelection, restoreDocumentSources, isDocumentSourceSelection,
+    documentSourceSelection, restoreDocumentSources, isDocumentSourceSelection, restorableSourceSelection,
 } from '../../lib/documentSourceSelection';
 import { fetchDocumentSources, fetchPersonalDocument } from '../../lib/endpoints';
 import { fetchScopedGroupDocument, fetchScopedPublicDocument } from '../../lib/documentReadAdapter';
@@ -152,8 +152,9 @@ import { ContextUsageButton } from './ContextUsage';
 import { useContextUsageStore } from '../../stores/contextUsageStore';
 import { ActionRecoveryNotice } from './ActionRecoveryNotice';
 import { requestDesktopNotificationPermission } from '../../lib/desktopNotifications';
-import { appendDictatedText, revertDictatedSegments } from '../../lib/voice';
+import { useDictation } from '../../lib/useDictation';
 import { VoiceInput, type RecordingState } from './VoiceInput';
+import { VoiceReplyControl } from './VoiceReplyControl';
 import { WebSearchNotice } from './WebSearchNotice';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { useImageEditCapability } from '../../lib/imageRevisions';
@@ -312,7 +313,6 @@ export function Composer({
     );
     const { text, attachedPrompt } = draft;
     const [voiceStatus, setVoiceStatus] = useState<RecordingState>('idle');
-    const voiceBaselineRef = useRef('');
     // A message made only of mention chips is a ping, which typing `@Name` alone always allowed.
     const hasMentionChips = (draft.mentions?.length ?? 0) > 0;
     const promptInstance = draft.promptInstance ?? 0;
@@ -348,6 +348,7 @@ export function Composer({
             contextItems: reconcileContextItems(value, current.contextItems),
         };
     });
+    const dictation = useDictation({ text, setText, textareaRef });
     const chatWidth = useUiStore((state) => state.chatWidth);
 
     /** Set while a prompt is waiting on its large-run confirmation. */
@@ -459,14 +460,7 @@ export function Composer({
             return;
         }
         if (!activeConversationId || shared || messagesLoading || attachments.initialized) return;
-        const latest = [...messages].reverse().find((message) =>
-            message.role === 'user' && message.conversation_id === activeConversationId);
-        const metadata = latest?.metadata;
-        const workspaceSearch = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
-            ? metadata.workspace_search : undefined;
-        const saved = workspaceSearch && typeof workspaceSearch === 'object' && !Array.isArray(workspaceSearch)
-            && 'document_source_selection' in workspaceSearch
-            ? workspaceSearch.document_source_selection : undefined;
+        const saved = restorableSourceSelection(messages, activeConversationId);
         const workspaces = [
             ...(bootstrap?.scope?.groups ?? []).map((item) => ({ kind: 'group', ...item })),
             ...(bootstrap?.scope?.public_workspaces ?? []).map((item) => ({ kind: 'public', ...item })),
@@ -1157,6 +1151,8 @@ export function Composer({
     const contextModelLabel = selectedModel?.display_name || contextModelName;
     const contextModelLimits = selectedModel?.context_limits;
     const contextModelSelectionKey = activeModelSelection || '';
+    // Models without a saved connection of their own share the app's default one.
+    const contextModelConnection = selectedModel?.endpoint_id || 'default';
     useEffect(() => {
         setContextModel(
             agentActive || !contextModelName
@@ -1166,6 +1162,7 @@ export function Composer({
                       label: contextModelLabel,
                       limits: contextModelLimits,
                       selectionKey: contextModelSelectionKey,
+                      connection: contextModelConnection,
                   },
         );
         return () => setContextModel(null);
@@ -1175,6 +1172,7 @@ export function Composer({
         contextModelLabel,
         contextModelLimits,
         contextModelSelectionKey,
+        contextModelConnection,
         setContextModel,
     ]);
 
@@ -1657,6 +1655,10 @@ export function Composer({
         }
         const sourceSelection = !shared && !publicWorkspaceSelection
             ? documentSourceSelection(options.documentSearch, contextItems) : undefined;
+        if (!sourceSelection && !shared && !publicWorkspaceSelection && attachments.sourcesCleared) {
+            // The person removed the chat's sources: say so, so they are not continued.
+            seeds.source_scope = 'cleared';
+        }
         if (sourceSelection) {
             seeds.document_source_selection = sourceSelection;
             for (const field of ['doc_scope', 'selected_document_ids', 'tags', 'document_filter_mode',
@@ -2195,10 +2197,16 @@ export function Composer({
                         label="Message"
                         draft={draft}
                         onChange={setDraft}
+                        onContextEmptied={() => {
+                            // The person removed the chat's last source: the next orchestrated
+                            // request says so, so its earlier sources are not continued.
+                            if (!options.documentSearch) composerAttachmentDrafts.markSourcesCleared(owner);
+                        }}
                         conversationId={activeConversationId}
                         draftOwnerKey={`${owner.key}:${owner.epoch}`}
                         disabled={!canPost}
                         voiceStatus={voiceStatus}
+                        provisionalRange={dictation.provisional}
                         rows={1}
                         promptContext={promptContext()}
                         actionsRef={editorActionsRef}
@@ -2233,6 +2241,9 @@ export function Composer({
                             clearAnalysisResultContext();
                             if (publicWorkspaceSelection) setPublicWorkspaceSelection(null);
                             setDocumentSearch(!options.documentSearch);
+                            if (options.documentSearch && contextItems.length === 0) {
+                                composerAttachmentDrafts.markSourcesCleared(owner);
+                            }
                         }}
                         mentionsEnabled={shared && canPost}
                         onMentionSelected={applySuggestion}
@@ -2589,21 +2600,12 @@ export function Composer({
                             <ContextUsageButton />
                             {features.enable_speech_to_text_input && (
                                 <VoiceInput
+                                    dictation={dictation}
                                     disabled={!canPost}
-                                    onSessionStart={() => {
-                                        voiceBaselineRef.current = text;
-                                    }}
                                     onStateChange={setVoiceStatus}
-                                    onCancelSession={(segments) =>
-                                        setText((current) =>
-                                            revertDictatedSegments(current, voiceBaselineRef.current, segments),
-                                        )
-                                    }
-                                    onTranscribed={(transcript) =>
-                                        setText((current) => appendDictatedText(current, transcript))
-                                    }
                                 />
                             )}
+                            {features.enable_text_to_speech && <VoiceReplyControl />}
 
                             <button
                                 type="button"

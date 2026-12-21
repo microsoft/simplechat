@@ -1,11 +1,12 @@
 # test_v2_orchestration_elicitation.py
 """
 UI test for the V2 chat orchestration elicitation card: paged schema form and the MCP answer shape.
-Version: 0.261.411
+Version: 1.0.224
 Implemented in: 0.261.085
 Rich answers implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
 Focus flow and reviewed submission updated in: 0.261.411
+A suggested list collects its minimum, one own answer per line: 1.0.224
 
 When the planner cannot plan without more from the user it returns an elicitation -- a flat
 JSON-Schema object of primitives -- instead of a plan. The card renders it as a short, paged
@@ -390,12 +391,64 @@ def test_accepting_carries_the_answer():
         return False
 
 
+def test_a_suggested_list_collects_its_minimum_one_line_each():
+    """Run 24, TRE-14: three items from one suggestion and own answers, one per line."""
+    print("Testing a suggested list collects its minimum...")
+    page = _PAGE
+    try:
+        conv, turn = "c-elic", "t-el"
+        elicitation = {
+            "elicitation_id": "el-list",
+            "turn_id": "t-el",
+            "message": "Provide the remaining item identifiers.",
+            "requested_schema": {
+                "type": "object",
+                "properties": {"items": {
+                    "type": "array", "title": "Item identifiers", "items": {"type": "string"},
+                    "minItems": 3, "maxItems": 3,
+                }},
+                "required": ["items"],
+            },
+            "ui_hints": {
+                "pages": [["items"]], "order": ["items"],
+                "fields": {"items": {
+                    "input": "choices", "allow_custom": True,
+                    "choices": [{"value": "N7-PO11", "label": "N7-PO11", "description": ""}],
+                }},
+            },
+        }
+        page.evaluate(_SEED_ELICITATION, {"conv": conv, "turn": turn, "elicitation": elicitation})
+        assert "Give 3 answers." in page.inner_text("#mount-a"), "the list must say how many answers it takes"
+        submit = "#mount-a button[type='submit']"
+        page.get_by_role("checkbox", name="N7-PO11").check()
+        page.get_by_role("checkbox", name="Write my own").check()
+        own = page.get_by_role("textbox", name="Your answers for Item identifiers")
+        own.fill("N7-PO13")
+        assert page.eval_on_selector(submit, "el => el.disabled") is True, "two answers must not be enough"
+        own.fill("N7-PO13\nN7-PO14")
+        page.wait_for_function(
+            "() => !document.querySelector(\"#mount-a button[type='submit']\").disabled",
+            timeout=5000,
+        )
+        page.click(submit)
+        assert "N7-PO11, N7-PO13, N7-PO14" in page.inner_text("#mount-a"), page.inner_text("#mount-a")
+        print("  ok  one suggestion and two own lines made the three answers")
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"Test failed: {exc}")
+        import traceback
+
+        traceback.print_exc()
+        return False
+
+
 PAGE_TESTS = [
     test_enum_renders_as_a_choice_and_text_as_a_box,
     test_required_field_gates_finish,
     test_paging_next_back_and_finish,
     test_declining_sends_no_content,
     test_accepting_carries_the_answer,
+    test_a_suggested_list_collects_its_minimum_one_line_each,
 ]
 
 

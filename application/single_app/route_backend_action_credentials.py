@@ -15,7 +15,10 @@ from action_runtime_contracts import ActionRecoveryError
 from functions_action_recovery import check_chat_actions, read_recovery, report_action_failure
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_appinsights import log_event, workflow_log_context
+from functions_chat_turn_end import end_turn_with_failure_reply
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
+from functions_person_wait import interaction_person_wait, waiting_frames
+from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
 from functions_action_credentials import (
     authorize_conversation, authorize_request, credential_continuation, credential_services,
     pending_execution_ids, request_conversation, safe_request, submit_credentials,
@@ -120,6 +123,50 @@ def _finish_request(user_id, request_id, claim, status, record_type="credential_
     current = state.read(user_id, request_id, record_type=record_type)
     if current["status"] == "continuing" and current.get("continuation_claim") == claim:
         state.replace(user_id, current, {"status": status}, current["_etag"])
+
+
+def finish_chat_turn_wait(item, user_id, end_state, event=None):
+    """The chat turn that waited on this request ends as its continuation did (from 1.0.194).
+
+    ``end_state`` is the turn's end: completed, failed, or interrupted when the person stopped it.
+    ``event`` is the interaction the continuation stopped on, when it stopped for the person
+    again. Returns the frames that continuation sends for it: the interaction frame with its
+    typed wait and the waiting frame. The alert for the ended wait is removed. Never raises:
+    the saved answer is not undone by a status write.
+    """
+    waiting = None
+    try:
+        # Storage and the chat route are composed only after runtime initialization, as in the
+        # continuations below. Inside the guard: a missing one is logged like any other failure.
+        from config import cosmos_conversation_handoffs_container, cosmos_messages_container
+        from functions_chat_retry import end_chat_turn_wait
+        from functions_personal_conversation_access import _authorize_personal_conversation_access
+
+        context = request_conversation(item)
+        visible_id = context.get("credential_visible_conversation_id", item["conversation_id"])
+        _record, waiting = end_chat_turn_wait(
+            cosmos_conversation_handoffs_container, cosmos_messages_container,
+            actor_id=user_id, conversation_id=item["conversation_id"],
+            destination_ids=(item["conversation_id"], visible_id), request_id=item["id"],
+            state=end_state, next_event=event,
+            authorize=lambda: _authorize_personal_conversation_access(user_id, item["conversation_id"]),
+        )
+        # The ended wait's alert goes; a new wait gets its own below.
+        close_person_wait_alerts(request_id=item["id"])
+        if event is not None and waiting is None:
+            # No saved turn waits on this request: the new wait belongs to the conversation.
+            waiting = interaction_person_wait(event, subject_type="chat_turn", subject_id=item["conversation_id"])
+        if waiting is not None and context.get("credential_conversation_kind", "personal") == "personal":
+            alert_person_wait(
+                user_id, waiting, link_url=f"/chats?conversationId={visible_id}",
+            )
+    except Exception as error:
+        log_event("[PLUGINS] The waiting turn's end could not be recorded.", level=logging.WARNING, extra={
+            "stage": "chat_turn_wait_end", "error_type": type(error).__name__,
+        })
+    return waiting_frames(event, waiting) if event is not None and waiting is not None else (
+        [event] if event is not None else []
+    )
 
 
 class _CredentialExecution:
@@ -236,6 +283,10 @@ def _chat_continue(item, user_id):
     @stream_with_context
     def frames():
         stage = "credential_tool_resume"
+        # The turn's reply once it is saved: a failure after that names it (from 1.0.220).
+        saved = None
+        context = None
+        delivered = False
         try:
             result = asyncio.run(execute())
             stage = "credential_response_persistence"
@@ -256,8 +307,10 @@ def _chat_continue(item, user_id):
             publish = credential_services().publish_chat_result
             if publish:
                 saved = publish(user_id, item, saved)
+            delivered = True
             stage = "credential_continuation_finalization"
             _finish_request(user_id, item["id"], item["continuation_claim"], "completed")
+            finish_chat_turn_wait(item, user_id, "completed")
             yield serialize_sse({"content": saved["content"]})
             yield serialize_sse({
                 "done": True,
@@ -268,7 +321,8 @@ def _chat_continue(item, user_id):
             })
         except AgentInteractionRequired as error:
             _finish_request(user_id, item["id"], item["continuation_claim"], "superseded")
-            yield serialize_sse(error.event)
+            for frame in finish_chat_turn_wait(item, user_id, "interrupted", error.event):
+                yield serialize_sse(frame)
         except Exception as error:
             status = "failed"
             if descriptor.get("visible_conversation_id") and stage in {
@@ -278,8 +332,28 @@ def _chat_continue(item, user_id):
                 # saved response, but must not invoke the external operation again.
                 status = "ready"
             _finish_request(user_id, item["id"], item["continuation_claim"], status)
+            if status == "failed":
+                finish_chat_turn_wait(item, user_id, "failed")
             _log_continuation_failure(error, item, stage)
-            yield serialize_sse({"error": "Saved work could not be continued. Refresh this conversation."})
+            if status == "ready" and not delivered:
+                # The reply is saved and waits for the person's explicit retry, which delivers
+                # it to the shared conversation without running the work again.
+                yield serialize_sse({"error": "Saved work could not be continued. Refresh this conversation."})
+                return
+            # The turn ends with a saved reply that says it failed; a reply delivered before
+            # the failure is named instead (from 1.0.220). Before, the frame was an error with
+            # no done and no message.
+            publish = credential_services().publish_chat_result
+            yield serialize_sse(end_turn_with_failure_reply(
+                message_id="credential_answer_" + hashlib.sha256(item["id"].encode()).hexdigest(),
+                conversation_id=item["conversation_id"], user_id=user_id,
+                content="The saved work could not be continued. It was not automatically replayed.",
+                code="credential_continuation_failed", saved=saved,
+                persist=lambda message, owner: _persist_screened_assistant(message, owner, settings=settings),
+                publish=(lambda reply: publish(user_id, item, reply)) if publish else None,
+                frame_conversation_id=(context or {}).get("credential_visible_conversation_id"),
+                agent_name=target.get("name"), agent_display_name=target.get("display_name"),
+            ))
 
     return Response(frames(), mimetype="text/event-stream", headers={"Cache-Control": "no-store"})
 
@@ -392,6 +466,8 @@ def register_route_backend_action_credentials(bp):
         if descriptor.get("mode") not in {"chat", "orchestration"}:
             raise ActionCredentialError("credential_continuation_unavailable")
         claimed = state.claim_request(user_id, item, body["expected_etag"])
+        # The person gave the credentials: the alert for this request has done its work (from 1.0.194).
+        close_person_wait_alerts(request_id=request_id)
         try:
             return _orchestration_continue(claimed, user_id) if descriptor["mode"] == "orchestration" else _chat_continue(claimed, user_id)
         except Exception:

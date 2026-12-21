@@ -37,6 +37,7 @@ from test_native_audit_reliability import audit_fact, native_inputs, preparation
 from test_orchestration_dependency_runtime import SETTINGS, binding, compose, runtime  # noqa: E402,F401
 from test_support.orchestration_harness_execution import render_step  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 
 def canonical_sha256(value):
@@ -199,6 +200,7 @@ def normalize(runtime, steps, final_step="answer"):
     return runtime.schema.normalize_plan(
         raw,
         "conversation-1", "owner", settings=SETTINGS, available_capability_ids=["compose", "render_file"],
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 

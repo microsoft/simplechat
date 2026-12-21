@@ -192,6 +192,11 @@ reopens the referenced saved message with current access and content checks.
 An earlier AI answer can be rewritten as text, but it is not independently
 verified evidence for new factual claims.
 
+Since **1.0.262**, you can ask for a change to something an earlier answer showed, such as a map,
+an image or a file: "label the whole plan", "use darker colors". The plan makes that output again
+from the earlier one. If what made it is turned off, the answer's **Delivery notes** say that it
+was not changed and why.
+
 Since **0.261.370**, a formatting-only follow-up can reuse the selected answer's
 retained result and original passage references. For example, ask to turn an
 existing comparison into an old/new/change table without searching again.
@@ -599,6 +604,14 @@ Run view. The explanation distinguishes a measured timeout from a user-requested
 Stop and describes the work that could not finish. If answering also fails, a
 status explanation still reports the incomplete request.
 
+From **1.0.255**, when a request ends with no answer, the reply also names the
+steps that finished and the steps that did not. Each result you can read has a
+card under the reply. Select a card to open it: an agent's reply, an action's
+result, an analysis or comparison report, prepared text, or the links a web step
+found. Opening a card reads a saved result. It runs nothing again, and it does not
+affect **Retry from failed step**. A result marked as withheld or no longer
+readable has no card.
+
 For checkpoint-based runs without individual file recovery, use **Retry from
 failed step** when the run has recoverable saved progress.
 Review which steps will be reused and which work will execute. Completed steps
@@ -609,6 +622,16 @@ An agent step may have performed several tool calls before failing. If retry
 could repeat external effects, read and confirm the warning before continuing.
 The retry resumes at the orchestration-step boundary, not inside that agent's
 tool loop.
+
+A step of an action that only reads is retried without this warning. That covers
+Document Search and Yamcs and, from **1.0.249**, an OpenAPI action whose
+operations are all GET or HEAD.
+
+From **1.0.259**, an action step that was to make a change and did not is a failed step, even
+when its other calls returned data. The reply says what was not done, whether the step made any
+other change, and that steps which need it did not run. If you confirm a retry, changes that
+were made are not made again. A change the service refused is tried again; one whose answer was
+lost is not, so check the service first.
 
 A step that starts a saved workflow asks for the same confirmation, because its
 workflow may already have started. Its retry never starts the workflow twice: if

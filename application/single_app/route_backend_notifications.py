@@ -1,5 +1,6 @@
 # route_backend_notifications.py
 
+import logging
 from config import *
 from flask import jsonify, request, session
 from functions_authentication import *
@@ -9,6 +10,15 @@ from functions_settings import *
 from functions_notifications import *
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
+
+# Names other modules take from this one, through `from route_backend_notifications import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_notifications",
+]
+
 
 def register_route_backend_notifications(bp):
 

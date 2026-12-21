@@ -1,7 +1,7 @@
 # test_orchestration_document_loader_reliability.py
 """
 Functional tests for shared document-action loading and safe failure outcomes.
-Version: 1.0.180
+Version: 1.0.304
 Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.421
@@ -34,7 +34,6 @@ from openpyxl import Workbook
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
-from functions_task_completeness import NARRATIVE_OBLIGATIONS
 from test_orchestration_document_action_end_to_end import (
     LEFT, PRIVATE, frames, modules, native_http, real_http_harness, source_runtime,
 )
@@ -86,11 +85,8 @@ def submit_action_turn(
             "requires_retrieval": True, "clarification": "",
         }),
         json.dumps(proposal),
+        # The answer check's calls are answered by the claim check stand-in (from 1.0.201).
         compose_reply or answer,
-        json.dumps({"requirements": [{
-            "id": identifier, "requirement": requirement, "status": "satisfied",
-            "reason": "", "evidence_refs": [], "answer_quote": answer, "aspect": "content",
-        } for identifier, requirement in NARRATIVE_OBLIGATIONS]}),
     ]
     response = state.runtime.client.post("/api/v2/orchestration/plan", json={
         "conversation_id": "conversation-1", "turn_id": turn_id, "message": message,
@@ -121,6 +117,8 @@ def test_tabular_content_reads_keep_every_authorized_source_and_exclude_native_i
     read_ids = []
     markers = []
     monkeypatch.setattr(owner, "cosmos_user_documents_container", documents)
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container", documents)
     for index, identifier in enumerate(identifiers):
         document = documents.read_item(identifier, identifier)
         document.update({
@@ -270,6 +268,8 @@ def test_mixed_csv_content_and_pdf_native_inspection_use_separate_compatible_rea
     documents.upsert_item(tabular)
     owner = importlib.import_module("functions_documents")
     monkeypatch.setattr(owner, "cosmos_user_documents_container", documents)
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container", documents)
     monkeypatch.setattr(owner, "_get_search_client", lambda **kwargs: SimpleNamespace(
         search=lambda **kwargs: [source_chunk(tabular)],
     ))
@@ -407,6 +407,8 @@ def test_every_supported_format_reaches_a_saved_cited_stored_chunk_answer(native
     search_calls = []
     native_attempts = []
     monkeypatch.setattr(owner, "cosmos_user_documents_container", documents)
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container", documents)
     plugin = importlib.import_module("semantic_kernel_plugins.document_search_plugin")
 
     def reject_native_report(**kwargs):
@@ -504,6 +506,8 @@ def test_an_action_reply_without_a_function_call_is_corrected_by_its_model(nativ
     owner = importlib.import_module("functions_documents")
     citations = importlib.import_module("functions_agent_document_citations")
     monkeypatch.setattr(owner, "cosmos_user_documents_container", documents)
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container", documents)
     document = documents.read_item(LEFT, LEFT)
     document.update({
         "file_name": "selected.txt", "num_chunks": 1, "indexed_chunk_count_version": document["version"],
@@ -598,7 +602,7 @@ def test_owned_action_failure_survives_saved_steps_and_private_logging(
     assert saved.get("task_results") == {}
     assert len(state.native_calls) == model_calls
     assert len(state.report_reads) == report_reads
-    assert len(harness.model_calls) == 2 and len(harness.replies) == 2
+    assert len(harness.model_calls) == 2 and len(harness.replies) == 1
     steps_response = state.runtime.client.get(
         f"/api/v2/orchestration/runs/{plan['run_id']}/steps",
         query_string={"conversation_id": "conversation-1"},

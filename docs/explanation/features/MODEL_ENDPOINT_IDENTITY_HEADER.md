@@ -69,7 +69,7 @@ Header names are validated before use. Reserved authentication and protocol head
 6. Optionally edit individual model endpoints and set an Identity Header Override.
 7. Configure APIM or backend policy logic to read the selected header.
 
-If a background or workflow call has an owning user id, SimpleChat uses that owner identity. If the selected identity fields are unavailable, the header is omitted for that request.
+If a background or workflow call has an owning user id, SimpleChat uses that owner identity. From **1.0.277** it also fills in the tenant from the deployment's `TENANT_ID`, when that is a tenant ID. If the selected identity fields are unavailable, the header is omitted for that request.
 
 ## Testing and Validation
 

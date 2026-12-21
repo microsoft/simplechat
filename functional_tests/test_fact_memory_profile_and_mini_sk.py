@@ -16,13 +16,14 @@ import os
 import types
 import uuid
 from datetime import datetime, timezone
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
 STORE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'semantic_kernel_fact_memory_store.py')
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 CONTEXT_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'functions_fact_memory_context.py')
 PROFILE_ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_frontend_profile.py')
 FEATURE_DOC = os.path.join(
@@ -84,7 +85,7 @@ def load_store_class():
 
 
 def load_tabular_fact_memory_helpers():
-    route_source = read_file_text(ROUTE_FILE)
+    route_source = ROUTE_FILE.read_text(encoding="utf-8")
     parsed = ast.parse(read_file_text(CONTEXT_FILE) + '\n' + route_source, filename=CONTEXT_FILE)
     selected_nodes = []
     selected_constant_names = {
@@ -354,7 +355,7 @@ def test_route_sources_wire_chat_and_profile_fact_memory_paths():
     """Verify chat/profile sources include the new fact-memory wiring."""
     print('🔍 Testing route wiring for chat and profile fact-memory paths...')
 
-    route_source = read_file_text(ROUTE_FILE)
+    route_source = ROUTE_FILE.read_text(encoding="utf-8")
     profile_route_source = read_file_text(PROFILE_ROUTE_FILE)
 
     assert 'build_tabular_fact_memory_messages(' in route_source

@@ -1167,7 +1167,8 @@ def test_the_hand_off_schema_is_closed_and_separate(harness):
     _same(again["$id"], "urn:simplechat:workflow-handoff-blueprint:1", "the hand-off schema id")
     _same(again["title"], "Workflow hand-off blueprint", "a copy of the hand-off schema")
     _require(again["additionalProperties"] is False, "The hand-off schema must be closed.")
-    _same(sorted(again["properties"]), ["description", "loop", "name", "tasks"], "the hand-off fields")
+    # outputs, the files a hand-off makes, from 1.0.210.
+    _same(sorted(again["properties"]), ["description", "loop", "name", "outputs", "tasks"], "the hand-off fields")
     _require("loop" not in phase4["properties"], "The Phase 4 schema must not gain a loop.")
 
 

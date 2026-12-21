@@ -23,12 +23,14 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Callable, Optional
 
 from azure.core import MatchConditions
 
+from functions_rate_limit import LIMIT_CODES, build_rate_limit_message
 from functions_workflow_chat_delivery import (
     CHAT_DELIVERY_KEY,
     COMPOSE_MAX_TOKENS,
@@ -231,8 +233,8 @@ def _default_stream_activity_probe(user_id, conversation_id, now):
     """Whether a reply may be streaming into this chat right now (D7 signals 1 and 2)."""
     import sys
 
-    chats = sys.modules.get('route_backend_chats')
-    registry = getattr(chats, 'CHAT_STREAM_REGISTRY', None) if chats is not None else None
+    streams = sys.modules.get('functions_chat_stream_registry')
+    registry = getattr(streams, 'CHAT_STREAM_REGISTRY', None) if streams is not None else None
     if registry is not None:
         try:
             if registry.get_session(user_id, conversation_id, active_only=True):
@@ -864,6 +866,44 @@ class _Content:
     token_usage: Optional[dict] = None
     check: Any = None
     blocked_check: Any = None
+    # Public cards of the files the run delivered (from 1.0.210).
+    artifacts: Optional[list] = None
+
+
+def _with_files(delivery, content):
+    """Add what a run's file tasks delivered: their cards, and chat's "Not delivered" lines (from 1.0.210).
+
+    A completed run reports its own outcomes. A run that failed or was cancelled made none of its
+    files, so each file task in the workflow is reported as not delivered. Nothing is added when
+    results in chat are off (only the status note is posted) or when the reply was withheld.
+    """
+    if content.kind in {KIND_CONTENT_BLOCKED, KIND_STATUS}:
+        return content
+    outcomes = delivery.run.get('deliverable_outcomes')
+    workflow = delivery.workflow if isinstance(delivery.workflow, dict) else {}
+    if not isinstance(outcomes, list):
+        if not any(isinstance(task, dict) and isinstance(task.get('file_output'), dict)
+                   for task in workflow.get('tasks') or ()):
+            return content
+        # The deliverables module reads the export registry, so it loads only for a run with files.
+        from functions_workflow_deliverables import workflow_undelivered_outcomes
+
+        outcomes = workflow_undelivered_outcomes(workflow)
+    if not outcomes:
+        return content
+    from functions_workflow_deliverables import workflow_delivered_cards, workflow_delivery_notes
+
+    notes = workflow_delivery_notes(outcomes)
+    if notes:
+        content.text = f'{content.text}\n\n{notes}' if content.text else notes
+    cards = workflow_delivered_cards(outcomes) if content.kind in {KIND_RESULT, KIND_ANALYSIS} else []
+    if cards:
+        content.artifacts = cards
+    delivery_log(
+        'Delivery reports the run\'s files.', level=logging.INFO, run_id=delivery.run_id,
+        delivered=len(cards), not_delivered=sum(1 for item in outcomes if item.get('state') == 'not_delivered'),
+    )
+    return content
 
 
 def _note(delivery, label, kind, *, reason=None, reason_code=None, descriptor=None, contexts=None):
@@ -1209,7 +1249,9 @@ def _failure_code(delivery):
         summary = _read_control_summary(delivery.services, delivery.user_id, delivery.run)
     except _Transient:
         summary = {}
-    return summary.get('gate_reason_code') or delivery.record.get('run_status')
+    run_error_code = delivery.run.get('error_code') if isinstance(delivery.run, Mapping) else None
+    limit = run_error_code if run_error_code in LIMIT_CODES else None
+    return summary.get('gate_reason_code') or limit or delivery.record.get('run_status')
 
 
 def _content(delivery, label, time_zone):
@@ -1217,7 +1259,12 @@ def _content(delivery, label, time_zone):
     if kind == KIND_RESULT:
         return _result_content(delivery, label, time_zone)
     if kind == KIND_FAILED:
-        return _note(delivery, label, KIND_FAILED, reason_code=_failure_code(delivery))
+        reason_code = _failure_code(delivery)
+        note = _note(delivery, label, KIND_FAILED, reason_code=reason_code)
+        if reason_code in LIMIT_CODES:
+            # The administrator's own message, as a chat reply that met the limit shows it.
+            note.text = f'{note.text}\n\n{build_rate_limit_message(delivery.settings)}'
+        return note
     if kind in {KIND_CANCELLED, KIND_SKIPPED}:
         return _note(delivery, label, kind)
     raise _Transient('unsupported_kind')
@@ -1242,6 +1289,10 @@ def _message_builder(delivery, content):
             'user_info': {'user_id': delivery.user_id},
             'thread_info': thread_info,
         }
+        if content.artifacts:
+            # Each card names the run's own conversation, where the file is; every history read
+            # and download authorizes it there again (functions_generated_artifact_sources).
+            metadata['generated_analysis_artifacts'] = [dict(card) for card in content.artifacts]
         if content.kind in RESULT_CONTEXT_KINDS and content.descriptor and content.contexts:
             # The same lineage keys a 6a answer carries, so Follow up and masking treat it alike.
             metadata['workflow_result'] = dict(content.descriptor)
@@ -1588,7 +1639,7 @@ def _deliver(delivery):
 
     time_zone = record.get('time_zone')
     label = delivery_label(delivery.workflow_name(), _asked_when(delivery, time_zone))
-    content = _content(delivery, label, time_zone)
+    content = _with_files(delivery, _content(delivery, label, time_zone))
     if not phase_at_least(delivery.record.get('phase'), PHASE_UNREAD_MARKED):
         _mark_unread(delivery)
     _create_message(delivery, _message_builder(delivery, content), reason=content.reason)

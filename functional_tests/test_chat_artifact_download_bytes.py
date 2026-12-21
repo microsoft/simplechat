@@ -46,7 +46,8 @@ from test_content_screening_access import ScreeningAccessFixture, access as scre
 from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_conversation_memory import is_conversation_memory_blob_path
 from functions_generated_artifact_sources import has_generated_artifact_source
-from functions_orchestration_artifacts import is_orchestration_artifact_source
+from functions_orchestration_artifact_binding import is_orchestration_artifact_source
+from test_support.public_error_names import add_public_error_names
 
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -65,6 +66,7 @@ def load_definitions(filename, names, namespace):
             node.decorator_list = []
             definitions.append(node)
     assert {node.name for node in definitions} == names
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=definitions, type_ignores=[]), filename, "exec"), namespace)
 
 
@@ -141,6 +143,7 @@ def artifact_download(saved_chat):
         "CosmosResourceNotFoundError": FakeNotFound,
         "CLIENTS": {"storage_account_office_docs_client": SimpleNamespace(get_blob_client=get_blob_client)},
         "cosmos_conversations_container": conversations, "cosmos_messages_container": messages,
+        "config": SimpleNamespace(cosmos_conversations_container=conversations, cosmos_messages_container=messages),
         "build_conversation_participation_context": participate,
         "assert_generated_file_approval_allows_download": approval,
         "assert_generated_chat_artifact_is_published_for_user": publication["assert_generated_chat_artifact_is_published_for_user"],
@@ -156,8 +159,9 @@ def artifact_download(saved_chat):
         ),
     }
     load_definitions("functions_simplechat_operations.py", {"download_blob_content"}, namespace)
+    load_definitions("functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, namespace)
     load_definitions("route_enhanced_citations.py", {
-        "_get_authorized_chat_artifact_message", "_resolve_generated_artifact_file_name",
+        "_resolve_generated_artifact_file_name",
         "_normalize_response_file_name", "_build_content_disposition",
         "_serve_chat_artifact_download", "download_chat_artifact", "enforce_screened_citation_response",
     }, namespace)

@@ -13,10 +13,11 @@ the 100K handoff guardrail.
 import ast
 import os
 import sys
+from test_support.chat_sources import CHAT_SOURCES
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 
 TARGET_ASSIGNMENTS = {
     'TABULAR_COMPUTED_RESULTS_HANDOFF_MAX_CHARS',
@@ -28,7 +29,7 @@ TARGET_FUNCTIONS = {
 
 def load_handoff_helper():
     """Load the handoff helper and constants without importing the full route module."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         route_content = file_handle.read()
 
     parsed = ast.parse(route_content, filename=ROUTE_FILE)

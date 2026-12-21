@@ -6,7 +6,8 @@ import time
 import uuid
 from copy import deepcopy
 
-from content_screening.access import build_available_document_response, public_history_messages
+from content_screening.access import build_available_document_response
+from content_screening.history import public_history_messages
 from content_screening.contracts import ScreeningError
 import app_settings_cache
 from azure.core.exceptions import AzureError
@@ -14,6 +15,7 @@ from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosAccessConditionFailedError
 from flask import Response, current_app, jsonify, redirect, request, session, stream_with_context
 
+import logging
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from collaboration_models import (
@@ -164,9 +166,11 @@ from functions_simplechat_operations import (
     list_pending_generated_file_approvals_for_user,
     resolve_generated_file_approval_for_user,
 )
+from functions_orchestration_backing_deletion import delete_orchestration_backing
 from functions_settings import get_settings
 from functions_prompt_metadata import build_prompt_selection_metadata
 from swagger_wrapper import swagger_route, get_auth_security
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError, public_error_message
 
 
 COLLABORATION_EVENT_HEARTBEAT_SECONDS = 15
@@ -183,7 +187,7 @@ def _stream_blob_backed_image_message(message_doc, cache_control='private, max-a
     blob_path = str(message_doc.get('blob_path') or '').strip()
     mime_type = str(message_doc.get('mime_type') or '').strip() or 'image/png'
     if not blob_container or not blob_path:
-        raise LookupError('Image not found')
+        raise PublicLookupError('Image not found')
 
     blob_service_client = CLIENTS.get("storage_account_office_docs_client")
     if not blob_service_client:
@@ -423,7 +427,7 @@ class CollaborationAiActivity:
             )
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Could not publish {event_type} for {self.conversation_id}: {exc}',
+                "[COLLABORATION] Could not publish event", extra={"event_type": event_type, "conversation_id": self.conversation_id, "error": str(exc)},
                 level=logging.WARNING,
             )
 
@@ -458,7 +462,7 @@ def _hydrate_collaboration_stream_actions(payload, viewer_user_id, conversation_
     if snapshots is None and not creation:
         return payload
     if not isinstance(snapshots, list):
-        raise ValueError('Invalid Microsoft 365 action references.')
+        raise PublicValueError('Invalid Microsoft 365 action references.')
     action_ids = [card.get('id') if isinstance(card, dict) else None for card in snapshots]
     cards = {}
     for offset in range(0, len(action_ids), 100):
@@ -513,7 +517,7 @@ def _collaboration_events_for_viewer(events, viewer_user_id, conversation_id):
 def _require_collaboration_feature_enabled():
     settings = get_settings()
     if not settings.get('enable_collaborative_conversations', False):
-        raise PermissionError('Collaborative conversations are disabled by configuration')
+        raise PublicPermissionError('Collaborative conversations are disabled by configuration')
     return settings
 
 
@@ -545,7 +549,7 @@ def _read_matching_collaboration_chat_submission(conversation_id, source_id, use
         current = get_collaboration_conversation(conversation_id)
         assert_user_can_participate_in_collaboration_conversation(user_id, current)
         if current.get('source_conversation_id') != source_id:
-            raise PermissionError('This shared response is unavailable.')
+            raise PublicPermissionError('This shared response is unavailable.')
 
     record = ChatAttemptStore(
         cosmos_conversation_handoffs_container, cosmos_messages_container,
@@ -592,7 +596,7 @@ def _recover_collaboration_chat_attempts(conversation_doc, viewer_id):
             or source.get('collaboration_conversation_id') != destination_id
             or source.get('id') != source_id
         ):
-            raise PermissionError('This shared response is unavailable.')
+            raise PublicPermissionError('This shared response is unavailable.')
         return current
 
     def publish_destination(store, source_message):
@@ -619,7 +623,7 @@ def _recover_collaboration_chat_attempts(conversation_doc, viewer_id):
                 or (question.get('metadata') or {}).get('source_conversation_id') != source_id
                 or ((question.get('metadata') or {}).get('sender') or {}).get('user_id') != record['user_id']
             ):
-                raise PermissionError('This shared question is unavailable.')
+                raise PublicPermissionError('This shared question is unavailable.')
             if is_soft_deleted_message(question):
                 store._acknowledge(
                     destination_question_state=record['state'], destination_materialized=True,
@@ -773,7 +777,7 @@ def _assert_user_can_mask_collaboration_message(current_user_id, message_doc):
     if sender_user_id and sender_user_id == current_user_id:
         return
 
-    raise PermissionError('You can only mask your own shared messages or assistant responses')
+    raise PublicPermissionError('You can only mask your own shared messages or assistant responses')
 
 
 def _sync_collaboration_mask_metadata_to_source(message_doc):
@@ -897,7 +901,7 @@ def _load_collaboration_image_revision_message(user_id, conversation_id, message
         str(metadata.get('source_role') or '').strip().lower(),
     }
     if 'image' not in roles:
-        raise ValueError('That message is not an image')
+        raise PublicValueError('That message is not an image')
 
     source_conversation_id = str(metadata.get('source_conversation_id') or '').strip()
     source_message_id = str(metadata.get('source_message_id') or '').strip()
@@ -1230,7 +1234,7 @@ def register_route_backend_collaboration(bp):
             )
             return jsonify({'conversations': conversations}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='list_collaboration_conversations_api')}), 403
         except Exception as exc:
             log_event(
                 f'[COLLABORATION] Failed to list conversations: {exc}',
@@ -1336,9 +1340,9 @@ def register_route_backend_collaboration(bp):
 
             return jsonify({'error': 'conversation_type must be personal or group'}), 400
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='create_collaboration_conversation_api')}), 403
         except (LookupError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='create_collaboration_conversation_api')}), 400
         except Exception as exc:
             log_event(
                 f'[COLLABORATION] Failed to create conversation: {exc}',
@@ -1373,10 +1377,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='get_collaboration_conversation_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to load conversation {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to load conversation", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1424,10 +1428,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except (LookupError, PermissionError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 403 if isinstance(exc, PermissionError) else 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='respond_to_collaboration_invite_api')}), 403 if isinstance(exc, PermissionError) else 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to respond to invite for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to respond to invite", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1484,12 +1488,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='invite_collaboration_members_api')}), 403
         except (LookupError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='invite_collaboration_members_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to invite members for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to invite members", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1569,10 +1573,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='convert_personal_conversation_to_collaboration_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to convert personal conversation {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to convert personal conversation", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1653,12 +1657,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='convert_group_conversation_to_collaboration_api')}), 403
         except (LookupError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='convert_group_conversation_to_collaboration_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to convert group conversation {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to convert group conversation", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1699,12 +1703,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='remove_collaboration_member_api')}), 403
         except (LookupError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='remove_collaboration_member_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to remove member for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to remove member", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1752,12 +1756,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='update_collaboration_member_role_api')}), 403
         except (LookupError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='update_collaboration_member_role_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to update member role for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to update member role", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1801,12 +1805,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='update_collaboration_conversation_title_api')}), 403
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='update_collaboration_conversation_title_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to update title for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to update title", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1828,10 +1832,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='toggle_collaboration_conversation_pin_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to toggle pin for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to toggle pin", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1853,10 +1857,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='toggle_collaboration_conversation_hide_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to toggle hide for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to toggle hide", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1895,7 +1899,10 @@ def register_route_backend_collaboration(bp):
                         },
                     ),
                 )
-                delete_personal_collaboration_conversation(conversation_id, current_user['user_id'])
+                delete_personal_collaboration_conversation(
+                    conversation_id, current_user['user_id'],
+                    delete_orchestration_backing=delete_orchestration_backing,
+                )
                 return jsonify({'success': True, 'action': 'delete', 'conversation_id': conversation_id}), 200
 
             if action == 'leave':
@@ -1933,12 +1940,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='collaboration_delete_action_api')}), 403
         except (LookupError, ValueError) as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='collaboration_delete_action_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to complete delete action for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to complete delete action", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1980,10 +1987,10 @@ def register_route_backend_collaboration(bp):
                 'code': 'chat_attempt_storage_unavailable',
             }), 503
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='get_collaboration_messages_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to load messages for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to load messages", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2026,13 +2033,13 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
             log_event(
-                f'[COLLABORATION] Permission denied while listing generated documents for {conversation_id}: {exc}',
+                "[COLLABORATION] Permission denied while listing generated documents", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.WARNING,
             )
             return jsonify({'error': 'You do not have access to this conversation'}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to list generated documents for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to list generated documents", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2087,13 +2094,13 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
             log_event(
-                f'[COLLABORATION] Permission denied while downloading a generated document for {conversation_id}: {exc}',
+                "[COLLABORATION] Permission denied while downloading a generated document", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.WARNING,
             )
             return jsonify({'error': 'You do not have permission to download this document'}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to download generated document for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to download generated document", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2141,7 +2148,7 @@ def register_route_backend_collaboration(bp):
                     user_display_name,
                 )
             except ValueError as exc:
-                return jsonify({'error': str(exc)}), 400
+                return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='mask_collaboration_message_api')}), 400
 
             cosmos_collaboration_messages_container.upsert_item(message_doc)
             _sync_collaboration_mask_metadata_to_source(message_doc)
@@ -2173,10 +2180,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='mask_collaboration_message_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_MASKING] Failed to update mask state for {message_id}: {exc}',
+                "[COLLABORATION_MASKING] Failed to update mask state", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2249,10 +2256,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='add_collaboration_block_revision_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_BLOCK_REVISION] Failed to store a revision for {message_id}: {exc}',
+                "[COLLABORATION_BLOCK_REVISION] Failed to store a revision", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2306,10 +2313,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='set_collaboration_block_revision_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_BLOCK_REVISION] Failed to restore a revision for {message_id}: {exc}',
+                "[COLLABORATION_BLOCK_REVISION] Failed to restore a revision", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2472,10 +2479,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='assist_collaboration_block_revision_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_BLOCK_REVISION] Assist raised for {message_id}: {exc}',
+                "[COLLABORATION_BLOCK_REVISION] Assist raised", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2635,12 +2642,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative image not found'}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='add_collaboration_image_revision_api')}), 400
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='add_collaboration_image_revision_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_IMAGE_REVISION] Failed to store a version for {message_id}: {exc}',
+                "[COLLABORATION_IMAGE_REVISION] Failed to store a version", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2696,12 +2703,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative image not found'}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='set_collaboration_image_revision_api')}), 400
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='set_collaboration_image_revision_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_IMAGE_REVISION] Failed to restore a version for {message_id}: {exc}',
+                "[COLLABORATION_IMAGE_REVISION] Failed to restore a version", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2795,10 +2802,10 @@ def register_route_backend_collaboration(bp):
             # indistinguishable from it not being there as far as this request is concerned.
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='set_collaboration_message_visual_style_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_VISUAL_STYLE] Failed to update block style for {message_id}: {exc}',
+                "[COLLABORATION_VISUAL_STYLE] Failed to update block style", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2879,12 +2886,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative image not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='get_collaboration_image_api')}), 403
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This request could not be completed. Check the details and try again.', context='get_collaboration_image_api')}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to load image {message_id} for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to load image", extra={"conversation_id": conversation_id, "message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2950,10 +2957,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='post_collaboration_message_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to post message for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to post message", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3408,7 +3415,7 @@ def register_route_backend_collaboration(bp):
                                 yield transformed_block
                 except Exception as exc:
                     log_event(
-                        f'[COLLABORATION] Failed to stream AI message for {conversation_id}: {exc}',
+                        "[COLLABORATION] Failed to stream AI message", extra={"conversation_id": conversation_id, "error": str(exc)},
                         level=logging.ERROR,
                         exceptionTraceback=True,
                     )
@@ -3426,10 +3433,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='stream_collaboration_message_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to start AI stream for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to start AI stream", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3457,7 +3464,7 @@ def register_route_backend_collaboration(bp):
                 return jsonify({'error': 'No active AI stream is available for this collaboration'}), 404
             cancel_reason = str(data.get('reason') or 'user_requested').strip() or 'user_requested'
 
-            from route_backend_chats import CHAT_STREAM_REGISTRY
+            from functions_chat_stream_registry import CHAT_STREAM_REGISTRY
 
             if data.get('submission_id'):
                 def authorize_attempt():
@@ -3509,10 +3516,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='cancel_collaboration_message_stream_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to cancel AI stream for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to cancel AI stream", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3566,12 +3573,12 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='delete_collaboration_message_api')}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='delete_collaboration_message_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to delete message {message_id} for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to delete message", extra={"conversation_id": conversation_id, "message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3608,10 +3615,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='mark_collaboration_conversation_read_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to mark conversation {conversation_id} read: {exc}',
+                "[COLLABORATION] Failed to mark conversation read", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3650,10 +3657,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='collaboration_typing_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to publish typing event for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to publish typing event", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3693,10 +3700,10 @@ def register_route_backend_collaboration(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='collaboration_events_api')}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to attach event stream for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to attach event stream", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )

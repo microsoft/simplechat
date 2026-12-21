@@ -14,6 +14,8 @@ Approval modes and states seeded from the approval module in: 1.0.50
 Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 Native evidence output constants seeded in: 1.0.180
 Failure vocabulary module seeded for the schema in: 1.0.181
+Earlier-output notes seeded for the planner in: 1.0.262
+Planner base error seeded from the planner client module in: 1.0.307
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -31,13 +33,14 @@ import os
 import re
 import sys
 import types
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, ClassVar, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Callable, ClassVar, Dict, Iterable, List, Mapping, Optional
 from unittest.mock import patch
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from jsonschema import Draft202012Validator
@@ -70,7 +73,7 @@ class _OfflineDraftValidator:
         return self._validator.iter_errors(value)
 
 
-def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None):
+def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None, actions=None):
     available = {capability["id"] for capability in capabilities or ()}
     return {
         "answer": {"status": "available"} if "compose" in available else {
@@ -129,6 +132,46 @@ def _assignment(tree, name):
     )
 
 
+def _person_field_definitions():
+    return _definitions("functions_orchestration_person_fields.py", seed={
+        "unicodedata": unicodedata, "datetime": datetime,
+        "ZoneInfo": ZoneInfo, "ZoneInfoNotFoundError": ZoneInfoNotFoundError,
+    })
+
+
+def _capability_allowlist_definitions():
+    """The workflow capability ids, settings keys and allowlist, below the registry (from 1.0.295)."""
+    return _definitions("functions_orchestration_capability_allowlist.py")
+
+
+def _workflow_availability_definitions():
+    """The workflow availability checks, with the names they import from the allowlist module."""
+    allowlist = _capability_allowlist_definitions()
+    return _definitions("functions_orchestration_workflow_availability.py", seed={
+        **allowlist,
+        "WORKFLOW_HANDOFF_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_HANDOFF"],
+        "WORKFLOW_PROPOSE_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_PROPOSE"],
+        "WORKFLOW_RESULTS_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_RESULTS"],
+        "WORKFLOW_RUN_CAPABILITY_ID": allowlist["CAPABILITY_WORKFLOW_RUN"],
+    })
+
+
+@functools.lru_cache(maxsize=None)
+def _workflow_step_preparer_definitions():
+    """The plan validator's workflow step preparers object and its builder, loaded real.
+
+    Loaded once, so the planner's builder and the schema's type check share one class.
+    """
+    preparers = _definitions("functions_orchestration_step_preparers.py", seed={"Callable": Callable})
+    builder = _definitions("functions_orchestration_workflow_step_preparers.py", seed={
+        "WorkflowStepPreparers": preparers["WorkflowStepPreparers"],
+    })
+    return {
+        "require_workflow_step_preparers": preparers["require_workflow_step_preparers"],
+        "build_workflow_step_preparers": builder["build_workflow_step_preparers"],
+    }
+
+
 def _definitions(filename, seed=None, names=None):
     """Load real functions/constants with only explicitly supplied, offline dependencies."""
     if filename == REGISTRY_FILE:
@@ -137,11 +180,13 @@ def _definitions(filename, seed=None, names=None):
             RESULT_CONTRACTS_FILE, names={"IMAGE_ASSET_KIND", "RESULT_KINDS"},
         )
         merge = _definitions("functions_tabular_merge.py", names={"TABULAR_COLUMN_MAPPING_PROFILE"})
-        web_iq = _definitions("functions_web_iq.py")
+        web_iq = _definitions("functions_web_iq.py", seed=_definitions("functions_web_iq_policy.py"))
         seed = {
             "IMAGE_ASSET_KIND": contracts["IMAGE_ASSET_KIND"], "RESULT_KINDS": contracts["RESULT_KINDS"],
             "TABULAR_COLUMN_MAPPING_PROFILE": merge["TABULAR_COLUMN_MAPPING_PROFILE"],
             "deepcopy": copy.deepcopy, **web_iq,
+            # The workflow capability ids and the allowlist sit below the registry (from 1.0.295).
+            **_capability_allowlist_definitions(),
             # Document search follows the real readiness answer, a pure function of the settings.
             **_definitions(
                 "functions_document_readiness.py",
@@ -155,7 +200,7 @@ def _definitions(filename, seed=None, names=None):
             "blob_container_readiness.py",
             names={"STORAGE_FAILURE_CODE", "STORAGE_FAILURE_MESSAGE"},
         )
-        web_iq = _definitions("functions_web_iq.py")
+        web_iq = _definitions("functions_web_iq.py", seed=_definitions("functions_web_iq_policy.py"))
         analysis = _definitions(
             "functions_document_analysis_results.py",
             seed=_definitions(
@@ -164,8 +209,13 @@ def _definitions(filename, seed=None, names=None):
             ),
         )
         # Every plan validation asks the real, import-light wait rules whether a workflow run waits.
+        availability = _workflow_availability_definitions()
         run_wait = _definitions(
-            "functions_orchestration_workflow_run_wait.py", seed={"datetime": datetime, "timedelta": timedelta},
+            "functions_orchestration_workflow_run_wait.py", seed={
+                "datetime": datetime, "timedelta": timedelta,
+                "workflow_results_configured": availability["workflow_results_configured"],
+                "workflow_runs_configured": availability["workflow_runs_configured"],
+            },
         )
         # The failure vocabulary is its own module (from 1.0.181); the schema binds its names
         # from it. Loaded from source with the storage code it reads, like the schema itself.
@@ -175,6 +225,8 @@ def _definitions(filename, seed=None, names=None):
         seed = {
             **contracts, **storage, **web_iq, **analysis, **failures,
             "orchestration_failures": failures_module,
+            # The saved workflow catalog lookup is its own module (from 1.0.306).
+            **_definitions("functions_orchestration_workflow_run_catalog.py"),
             # The plan's check states which selected sources a plan does not read. Pure
             # functions of the standard library, so the real ones are loaded.
             **{
@@ -194,7 +246,19 @@ def _definitions(filename, seed=None, names=None):
                 "functions_native_audit.py",
                 names={"NATIVE_EVIDENCE_COLUMNS", "NATIVE_EVIDENCE_KIND", "NATIVE_EVIDENCE_OUTPUT"},
             ),
+            # The question shapes the page collects, and the typed question reasons (from 1.0.224).
+            # Both are pure, so the real ones are loaded.
+            **_definitions("elicitation_shapes.py"),
+            **_definitions(
+                "functions_orchestration_source_context.py",
+                seed=_definitions("elicitation_choices.py"), names={"CLARIFICATION_REASONS"},
+            ),
+            # Where each field only a person gives comes from (from 1.0.268). Pure, so loaded real.
+            **_person_field_definitions(),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
+            # The validator requires the workflow step preparers its caller passes (from 1.0.295).
+            "require_workflow_step_preparers": _workflow_step_preparer_definitions()[
+                "require_workflow_step_preparers"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,
             "SchemaError": ValueError,
@@ -209,6 +273,8 @@ def _definitions(filename, seed=None, names=None):
         }
     elif filename == PLANNER_FILE:
         seed = {
+            # The planner's base error moved below the planner and its model resolver (from 1.0.307).
+            **_definitions("functions_orchestration_planner_client.py", names={"PlannerError"}),
             "build_deliverable_availability": _deliverable_availability,
             "TASKS": {},
             "ROUTING_INSTRUCTIONS": "",
@@ -235,13 +301,19 @@ def _definitions(filename, seed=None, names=None):
             "exception_log_fields": _definitions(
                 "functions_appinsights.py",
                 seed={"os": os, "__file__": str(APP_ROOT / "functions_appinsights.py")},
-                names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
+                names={
+                    "exception_log_fields", "format_error_site", "ERROR_SITE_SEPARATOR",
+                    "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT",
+                },
             )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
             # The record of an accepted plan is telemetry only, which this evaluation disables
             # (see ``log_event`` below); it never changes the plan. Its own behaviour is
             # checked in test_orchestration_plan_shape_logging.py.
             "log_accepted_plan": lambda *_args, **_kwargs: None,
+            # The planner builds the workflow step preparers it passes the validator (from 1.0.295).
+            "build_workflow_step_preparers": _workflow_step_preparer_definitions()[
+                "build_workflow_step_preparers"],
             # The wait after a provider's rate limit or outage. No evaluation call meets one,
             # so the call is made once. Its own behaviour is checked in
             # test_orchestration_run18_transient_waits.py.
@@ -254,7 +326,7 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
                 if name in (
                     "SOURCE_COVERAGE_OBSERVATION", "ActionNames", "BoundaryNames", "SourceNames",
-                    "sources_by_name_enabled",
+                    "sources_by_name_enabled", "scope_continued",
                 )
             },
             # The reply the planner may give about a gap an answer states (from 1.0.145). The
@@ -263,6 +335,11 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_gap_loop.py").items()
                 if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
             },
+            # What an earlier output the request acts on was made by (from 1.0.262). No evaluation
+            # request acts on one; the module is pure, so the real one is loaded.
+            **_definitions("functions_orchestration_acts_on.py"),
+            # The rules for fields only a person gives (from 1.0.268), loaded real as well.
+            **_person_field_definitions(),
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(
@@ -307,12 +384,13 @@ def _definitions(filename, seed=None, names=None):
 
 def document_action_policy_module():
     """Load the actual pure settings policy without importing its execution engines."""
-    limits = _definitions("functions_document_analysis.py", names={
-        "CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS", "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS",
-    })
+    # The defaults, limits and action types live in their own leaf module (1.0.228);
+    # functions_document_actions imports them back, so the stand-in exposes both.
+    defaults = _definitions("functions_document_action_defaults.py")
     module = types.ModuleType("functions_document_actions")
+    module.__dict__.update({name: value for name, value in defaults.items() if not name.startswith("__")})
     module.__dict__.update(_definitions(
-        "functions_document_actions.py", seed={**limits, "copy": copy},
+        "functions_document_actions.py", seed={**defaults, "copy": copy},
     ))
     return module
 
@@ -350,12 +428,18 @@ def planner_runtime():
     registry["_build_capabilities"] = lambda candidate_ids=None: _offline_registry_capabilities(
         registry, candidate_ids,
     )
-    schema = _definitions("functions_orchestration_schema.py", seed=registry)
+    # Typed choice questions and the plan rule that holds a plan to their answers (from 1.0.231),
+    # loaded real: they need only the choice and shape tables and the registry's capability ids.
+    typed_choices = _definitions("elicitation_typed_choices.py", seed={
+        **registry, **_definitions("elicitation_choices.py"), **_definitions("elicitation_shapes.py"),
+    })
+    schema = _definitions("functions_orchestration_schema.py", seed={**registry, **typed_choices})
     events = _definitions("functions_orchestration_events.py")
     delegation = _definitions("functions_agent_delegation.py", names={"AGENT_PLUGIN_TYPE"})
     catalog = _definitions("functions_action_catalog.py", seed=delegation)
     context = _definitions("functions_orchestration_context.py", seed={
-        **registry, "build_action_planner_projection": catalog["build_action_planner_projection"],
+        **registry, **typed_choices,
+        "build_action_planner_projection": catalog["build_action_planner_projection"],
         "deepcopy": copy.deepcopy, "datetime": datetime, "timezone": timezone,
         # The planner's calendar facts, loaded real: they need only the standard library.
         **_definitions("functions_request_calendar.py", seed={
@@ -379,14 +463,15 @@ def planner_runtime():
         "SELECTED_PROMPT_LENGTH", "_text", "_string_list", "_history_text",
         "_extract_urls", "_selected_prompt", "build_conversation_signals", "resolve_seeds",
         "build_planner_context", "conversation_reference_messages",
-        "_elicitation_answer_text", "build_elicitation_user_request", "exact_requested_source_matches",
+        "_elicitation_answer_text", "build_elicitation_user_request", "referenced_source_scopes",
+        "source_scope_summary", "_scope_counts",
     })
     planner = _definitions(PLANNER_FILE, seed={
-        **registry, **schema,
+        **registry, **schema, **typed_choices,
         **_visual_output_seed(),
         "build_model_reasoning_metadata": events["build_model_reasoning_metadata"],
         "conversation_reference_messages": context["conversation_reference_messages"],
-        "exact_requested_source_matches": context["exact_requested_source_matches"],
+        "referenced_source_scopes": context["referenced_source_scopes"],
         "APIError": getattr(sys.modules.get("openai"), "APIError", OfflineAPIError),
         "BadRequestError": getattr(sys.modules.get("openai"), "BadRequestError", OfflineBadRequestError),
         "AzureError": OfflineAzureError,
@@ -442,6 +527,8 @@ def capture_baseline():
                 # A renderable question ends planning without invoking any execution path.
                 return json.dumps({
                     "kind": "elicitation", "message": "Synthetic capture only.",
+                    # Every question states its typed reason (from 1.0.224).
+                    "clarification_context": {"reason": "user_intent", "document_ids": []},
                     "requested_schema": {
                         "type": "object", "properties": {"detail": {"type": "string"}},
                     },

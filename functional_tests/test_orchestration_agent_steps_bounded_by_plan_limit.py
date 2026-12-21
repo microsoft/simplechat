@@ -2,7 +2,7 @@
 # test_orchestration_agent_steps_bounded_by_plan_limit.py
 """
 Functional test for agent steps bounded only by the plan's step limit.
-Version: 1.0.178
+Version: 1.0.209
 Implemented in: 1.0.178
 
 This test ensures that a plan may hold more than one agent_invoke step, that the plan's own
@@ -32,6 +32,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.app_stubs import stubbed_app_imports, stubbed_config  # noqa: E402
 from test_support.orchestration_research import document_action_policy_module  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 
 SETTINGS = {
@@ -92,6 +93,7 @@ def normalize(modules, raw, settings=SETTINGS):
     return modules.schema.normalize_plan(
         raw, 'conversation', 'actor', settings=settings,
         available_capability_ids=CAPABILITIES, agent_names=AGENTS,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -130,8 +132,11 @@ def test_the_planner_is_shown_no_agent_limit(modules):
     projection = registry.build_planner_capability_projection([capability])
     assert projection[0]['id'] == 'agent_invoke' and projection[0]['max_per_plan'] is None
 
-    assert registry.get_capability('document_inspect')['max_per_plan'] == 4
+    # From 1.0.209 only capabilities whose steps spend something the person agrees to, or act
+    # outside the conversation, keep a per-plan limit; reading has none.
+    assert registry.get_capability('document_inspect')['max_per_plan'] is None
     assert registry.get_capability('workflow_propose')['max_per_plan'] == 1
+    assert registry.get_capability('generate_image')['max_per_plan'] == registry.MAX_GENERATED_IMAGES_PER_PLAN
 
 
 def _module(name, **attributes):
@@ -165,7 +170,10 @@ def test_each_agent_kernel_build_is_recorded_with_its_time(monkeypatch):
             kernel.plugins['sql_schema'] = object()
             return kernel, {target['name']: SimpleNamespace(name=target['name'])}
 
-        monkeypatch.setitem(sys.modules, 'semantic_kernel', _module('semantic_kernel', Kernel=Kernel))
+        # An agent of a step is built on the step's kernel (from 1.0.269).
+        monkeypatch.setitem(sys.modules, 'functions_orchestration_step_kernel', _module(
+            'functions_orchestration_step_kernel', StepKernel=Kernel,
+        ))
         monkeypatch.setitem(sys.modules, 'semantic_kernel_loader', _module(
             'semantic_kernel_loader', load_agent_core_plugins=load_core, load_single_agent_for_kernel=load_agent,
         ))

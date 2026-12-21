@@ -9,6 +9,7 @@ from azure.core.exceptions import AzureError
 from azure.cosmos.exceptions import CosmosAccessConditionFailedError, CosmosResourceNotFoundError
 from flask import make_response
 
+from azure.cosmos import exceptions
 from config import *
 from datetime import datetime, timedelta
 from flask import jsonify, request, session
@@ -102,6 +103,15 @@ from functions_activity_logging import log_general_admin_action
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_route_errors import log_route_exception
+
+
+# Names other modules take from this one, through `from route_backend_safety import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_safety",
+]
 
 
 ALLOWED_SAFETY_PAGE_SIZES = {10, 20, 50, 100}

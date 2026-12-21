@@ -10,7 +10,8 @@ from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_identity import canonical_digest, workflow_execution_id
 from functions_workflow_loop_history import _next_cursor, _page_position
 from functions_workflow_node_results import WorkflowLineageAuthorization
-from functions_workflow_repeat_state import load_repeat_admission, load_repeat_head, repeat_summary
+from functions_workflow_repeat_state import repeat_summary
+from functions_workflow_repeat_proofs import load_repeat_admission, load_repeat_head
 from functions_workflow_runtime_store import workflow_runtime_store
 
 

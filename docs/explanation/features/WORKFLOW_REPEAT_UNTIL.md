@@ -1,5 +1,7 @@
 # Repeat until with saved typed state
 
+> From **1.0.284** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
+
 Implemented in version: **0.261.120**.
 
 Application version tracking: `application\single_app\config.py`.
@@ -225,6 +227,16 @@ round with its before-state receipt. A syntactically valid frame, current head,
 or cached digest is not historical authorization. State and selected-producer
 lineage use bounded, cycle-detecting traversal rather than starting an
 unbounded recursive walk for each preceding round.
+
+Since **1.0.238** a worker walks each earlier round once. It keeps, for its own
+run only, which sources and publications each verified proof contributes, so a
+round costs the same at round 10 and at round 1,000. What it keeps is never a
+permission: every kept publication is checked again for the reader on each
+later check. One check reads the run's control row and each journal row once, and the
+next check reads them again. A page view or continuation of a late round runs
+outside that worker and still reads every earlier round, about 10 point reads
+a round. See the
+[round cost fix](../fixes/WORKFLOW_REPEAT_ROUND_COST_FIX.md) for measurements.
 
 Cancellation or deletion fences later state, transition, result, continuation,
 and publication writes. It does not undo an email, upload, or other completed
@@ -464,6 +476,7 @@ the linked workflow features; Repeat does not replace those services.
 
 `functions_workflow_repeat_execution.py` supplies the serial body transitions,
 `functions_workflow_repeat_state.py` binds saved state to sealed admissions,
+`functions_workflow_repeat_proofs.py` checks saved state against the journal,
 and `functions_workflow_repeat_history.py` serves the bounded inspection
 pages. The existing Flow runner and runtime decision transaction call these
 helpers. The existing journal's `journal_commit_many` and `journal_decide`
@@ -523,7 +536,8 @@ python -m pytest -q .\functional_tests\test_workflow_repeat_execution.py -k real
 The first selection passed **64 tests**, with the threshold case deselected.
 The separate threshold selection passed **1 test** in approximately **402
 seconds**. That duration is local test evidence, not a production performance
-guarantee.
+guarantee. Version 1.0.238 made each round cost the same however many came before it;
+see the [round cost fix](../fixes/WORKFLOW_REPEAT_ROUND_COST_FIX.md) for current timings.
 
 **These are fictional, closed fixtures, not live Azure, Cosmos, Blob, model,
 or publication-service validation.** They exercise the production runner,

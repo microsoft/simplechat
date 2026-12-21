@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_control_pins.py
 """
 Functional test for workflow chat delivery control generation pins.
-Version: 0.261.227
+Version: 1.0.296
 Implemented in: 0.261.227
 
 This test pins that terminal workflow runtime controls only advance delivery generation on resume
@@ -41,6 +41,7 @@ from functions_workflow_runtime_store import (  # noqa: E402
     RuntimeUnavailable,
     TERMINAL_STATES,
 )
+from functions_workflow_repeat_state import prepare_repeat_grant  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.workflow_chat_delivery_fakes import (  # noqa: E402
     NOW,
@@ -59,6 +60,8 @@ READ_ONLY = {
     "assert_owned",
     "journal_page",
     "journal_read",
+    "journal_row",
+    "journal_rows",
     "read",
     "run_definition",
 }
@@ -180,6 +183,7 @@ def non_resume_calls(store, token, control, schema_id, state):
             choice="approve",
             actor_user_id=USER,
             request_id=request_id("decide", schema_id, state, 1),
+            prepare_repeat_grant=prepare_repeat_grant,
         )),
         ("expire_deadline", store.expire_deadline),
         ("heartbeat", lambda: store.heartbeat(token, ttl_seconds=1)),
@@ -201,6 +205,7 @@ def non_resume_calls(store, token, control, schema_id, state):
             choice="approve",
             actor_user_id=USER,
             request_id=request_id("journal-decide", schema_id, state, 1),
+            prepare_repeat_grant=prepare_repeat_grant,
         )),
         ("journal_request_cancel", lambda: store.journal_request(
             "cancel",

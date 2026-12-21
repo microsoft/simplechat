@@ -258,6 +258,11 @@ function describeType(type: string, category: string | undefined): Omit<Notifica
     if (type === 'workflow_chat_delivery') {
         return { kind: 'workflow', label: 'Workflow results' };
     }
+    // Work that stopped for the person: an agent's question, credentials, or a workflow's
+    // approval, review or decision (functions_person_wait.py, from 1.0.194).
+    if (type === 'waiting_on_you') {
+        return { kind: 'approval', label: 'Waiting on you' };
+    }
     if (type.startsWith('m365_approval_')) {
         return { kind: 'approval', label: 'Microsoft 365 approval' };
     }

@@ -83,7 +83,7 @@ def prepare_wait(runtime):
         raise AssertionError("Native continuation must not plan, select a model or submit work.")
 
     runtime.bound = replace(runtime.bound, request_builder=forbidden, model_resolver=forbidden)
-    runtime.native.patcher.setattr(runtime.native.service, "build_native_tabular_compute_callback", forbidden)
+    runtime.native.patcher.setattr(runtime.native.callback, "build_native_tabular_compute_callback", forbidden)
     return pending
 
 
@@ -337,8 +337,9 @@ def metadata_import(name, globals=None, locals=None, fromlist=(), level=0):
     return real_import(name, globals, locals, fromlist, level)
 with patch.object(builtins, '__import__', metadata_import):
     bridge = importlib.import_module('functions_orchestration_native_results')
-    bridge.native_orchestration_arguments_schema()
-    bridge.native_orchestration_output_specs('transform')
+    contracts = importlib.import_module('functions_orchestration_native_results_contracts')
+    contracts.native_orchestration_arguments_schema()
+    contracts.native_orchestration_output_specs('transform')
 from functions_orchestration_output_store import OutputStorageError
 failure = PermissionError('Private outer authorization wrapper')
 failure.__cause__ = TimeoutError('Private backing store')

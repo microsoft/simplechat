@@ -22,10 +22,10 @@ from app_settings_store import (
 )
 from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
+from azure.cosmos import exceptions
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from bs4 import BeautifulSoup
-from cryptography.fernet import Fernet, InvalidToken
 from content_screening.contracts import (
     CONTENT_SCREENING_AVAILABLE,
     ScreeningCitationsRequiredError,
@@ -36,7 +36,7 @@ from content_screening.contracts import (
     ScreeningValidationError,
 )
 from functions_appinsights import log_event
-from functions_web_iq import get_web_search_provider, get_web_iq_config, web_iq_policy
+from functions_web_iq_policy import get_web_search_provider, get_web_iq_config, web_iq_policy
 from functions_ai_connections import (
     AIConnectionError,
     CAPABILITY_DEFINITIONS,
@@ -55,8 +55,8 @@ from functions_content_safety import (
     CONTENT_SAFETY_CATEGORY_THRESHOLD_DEFAULT,
     CONTENT_SAFETY_VIOLATION_MESSAGE_DEFAULT,
 )
-from functions_cosmos_throughput import get_default_cosmos_throughput_settings
-from functions_document_actions import get_default_document_action_capabilities
+from functions_cosmos_throughput_defaults import get_default_cosmos_throughput_settings
+from functions_document_action_defaults import get_default_document_action_capabilities
 # Re-exported so callers keep importing these from functions_settings. They live
 # in a leaf module because admin_settings_fields needs them and cannot import
 # this one, which builds a Cosmos client at import time through config.
@@ -123,10 +123,11 @@ from functions_rate_limit import (
     build_rate_limit_error_payload,
     build_rate_limit_message,
 )
-from functions_service_health import get_default_service_health
+from functions_service_health_defaults import get_default_service_health
+from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
-from json_schema_validation import validate_legacy_plugin_settings_update
-from functions_workflow_limits import (
+from legacy_action_validation import validate_legacy_plugin_settings_update
+from functions_workflow_limit_policy import (
     CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
     CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
     CHAT_ORCHESTRATION_WORKFLOW_RUN_WAIT_SECONDS_DEFAULT,
@@ -152,6 +153,100 @@ from support_menu_config import (
     has_visible_support_latest_features,
     normalize_support_latest_features_visibility,
 )
+
+# Names other modules take through `from functions_settings import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "AGENTS_PAGE_PROMOTED_POPULAR_TAG_LABEL_DEFAULT",
+    "CHAT_COMPLETION_AUDIO_SOUND_IDS",
+    "CONTENT_UNDERSTANDING_API_VERSION_DEFAULT",
+    "CONTENT_UNDERSTANDING_DOCUMENT_ANALYZER_DEFAULT",
+    "CONTENT_UNDERSTANDING_IMAGE_ANALYZER_DEFAULT",
+    "DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES",
+    "EMBEDDING_CHARS_PER_TOKEN",
+    "EMBEDDING_CHUNK_UTILIZATION",
+    "EMBEDDING_CONTEXT_FALLBACK_TOKENS",
+    "EXTRACTION_ENGINE_CONTENT_UNDERSTANDING",
+    "EXTRACTION_ENGINE_DOCUMENT_INTELLIGENCE",
+    "FONT_SIZE_PREFERENCES",
+    "WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT",
+    "add_search_to_history",
+    "build_migrated_model_endpoints_from_legacy",
+    "clear_user_search_history",
+    "coerce_multi_model_endpoint_enablement",
+    "configure_application_cache",
+    "configure_model_catalog_runtime",
+    "enabled_required",
+    "get_application_update_status",
+    "get_chunk_size_cap",
+    "get_chunk_size_caps_by_key",
+    "get_chunk_size_config",
+    "get_chunk_size_defaults",
+    "get_document_intelligence_auto_sample_pages",
+    "get_effective_document_intelligence_pdf_image_extraction_mode",
+    "get_embedding_safe_chunk_characters",
+    "get_embedding_safe_chunk_words",
+    "get_model_endpoint_default_custom_authority",
+    "get_model_endpoint_management_cloud_for_environment",
+    "get_rate_limit_message",
+    "get_settings",
+    "get_user_search_history",
+    "get_user_settings",
+    "has_chat_file_upload_app_role",
+    "invalidate_user_settings_caches",
+    "is_admin_review_assistant_enabled",
+    "is_chat_file_upload_enabled_for_user",
+    "is_content_understanding_supported_environment",
+    "is_enhanced_extraction_enabled",
+    "is_group_workflows_enabled_for_group",
+    "is_group_workspace_file_download_enabled",
+    "is_mixed_source_chat_search_enabled",
+    "is_mixed_source_conversation_continuity_enabled",
+    "is_mixed_source_relevance_candidates_enabled",
+    "is_personal_workspace_file_download_enabled",
+    "is_public_workspace_file_download_enabled",
+    "is_tabular_processing_enabled",
+    "is_user_workflows_enabled_for_user",
+    "is_workflow_assistant_enabled_for_user",
+    "merge_model_endpoint_payload",
+    "merge_model_endpoints_with_existing",
+    "normalize_agents_page_promoted_popular_agents",
+    "normalize_agents_page_promoted_popular_order",
+    "normalize_agents_page_promoted_popular_tag_label",
+    "normalize_content_understanding_analyzer_id",
+    "normalize_content_understanding_api_version",
+    "normalize_content_understanding_authentication_type",
+    "normalize_content_understanding_endpoint",
+    "normalize_document_intelligence_auto_sample_pages",
+    "normalize_document_intelligence_manual_extraction_mode",
+    "normalize_document_intelligence_pdf_image_extraction_mode",
+    "normalize_file_download_allowed_group_ids",
+    "normalize_file_download_allowed_public_workspace_ids",
+    "normalize_file_sync_allowed_group_ids",
+    "normalize_file_sync_allowed_public_workspace_ids",
+    "normalize_key_vault_reminder_settings",
+    "normalize_model_endpoint_identity_header_settings",
+    "normalize_model_endpoints",
+    "normalize_model_response_length",
+    "normalize_model_response_length_from_model",
+    "normalize_office_embedded_image_max_per_document",
+    "normalize_office_embedded_image_min_pixels",
+    "normalize_public_workspace_display_name",
+    "read_user_settings_snapshot",
+    "redact_admin_settings_secrets_for_form",
+    "resolve_admin_settings_secret_value",
+    "resolve_default_model_selection",
+    "resolve_model_endpoint_foundry_scope",
+    "sanitize_model_endpoints_for_frontend",
+    "sanitize_settings_for_logging",
+    "sanitize_settings_for_user",
+    "save_model_catalog_change",
+    "update_settings",
+    "update_user_settings",
+    "validate_model_endpoint_ca_choices",
+]
 
 
 USER_SETTINGS_REQUEST_CACHE_ATTR = "simplechat_user_settings_request_cache"
@@ -228,10 +323,6 @@ USER_UI_SETTINGS_KEYS = (
     "chatCompletionAudioSound",
     "chatCompletionAudioVolume",
 )
-ADMIN_SETTINGS_SECRET_REDACTED_VALUE = _secret_utils.ADMIN_SETTINGS_SECRET_REDACTED_VALUE
-ADMIN_SETTINGS_FORM_SECRET_FIELDS = _secret_utils.ADMIN_SETTINGS_FORM_SECRET_FIELDS
-ADMIN_SETTINGS_NESTED_SECRET_FIELDS = _secret_utils.ADMIN_SETTINGS_NESTED_SECRET_FIELDS
-ADMIN_SETTINGS_API_ONLY_SECRET_FIELDS = _secret_utils.ADMIN_SETTINGS_API_ONLY_SECRET_FIELDS
 TABULAR_GENERATION_BACKEND_SETTING_KEYS = {
     'enable_analysis_deliverable_contract_telemetry',
     'analysis_deliverable_contract_mode',
@@ -386,6 +477,11 @@ RETIRED_SETTING_KEYS = (
     # mixed-source Chat and Search all resolve their manifests for real now. Same one-time
     # fingerprint change as above.
     "enable_mixed_source_manifest",
+    # The answer check is made claim by claim, for chat and saved workflows (from 1.0.201).
+    # The check made on the whole answer, which the switch's off position chose, was removed
+    # with the word lists it read a requirement's wording with. Same one-time fingerprint
+    # change as above.
+    "enable_chat_orchestration_claim_check",
 )
 
 
@@ -863,6 +959,7 @@ def _apply_mixed_source_env_kill_switch(settings_payload):
 CHAT_FILE_UPLOAD_APP_ROLE = "ChatFileUploadUser"
 WORKFLOW_USER_APP_ROLE = "WorkflowUser"
 ORCHESTRATION_USER_APP_ROLE = "OrchestrationUser"
+M365_USER_APP_ROLE = "M365User"
 DOCUMENT_INTELLIGENCE_PDF_IMAGE_EXTRACTION_MODES = {"read", "layout", "auto"}
 DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES = {"read", "layout"}
 DOCUMENT_INTELLIGENCE_AUTO_SAMPLE_PAGES_DEFAULT = 3
@@ -1240,6 +1337,12 @@ def has_orchestration_user_app_role(user_roles):
     return ORCHESTRATION_USER_APP_ROLE.lower() in normalized_roles
 
 
+def has_m365_user_app_role(user_roles):
+    """Return True when authenticated claims include the Microsoft 365 user app role."""
+    normalized_roles = {role.lower() for role in normalize_app_role_claims(user_roles)}
+    return M365_USER_APP_ROLE.lower() in normalized_roles
+
+
 def normalize_group_workflow_assignment_settings(settings):
     """Normalize persisted group workflow assignment settings in-place."""
     if not isinstance(settings, dict):
@@ -1428,6 +1531,23 @@ def is_chat_orchestration_enabled_for_user(settings, user_roles=None):
     return True
 
 
+def is_m365_enabled_for_user(settings, user_roles=None):
+    """Return True when the optional app role policy admits the user to Microsoft 365.
+
+    Which Microsoft 365 sources exist is decided by Admin Settings > Enterprise Connections;
+    ``require_member_of_m365_user`` narrows who may use them to holders of the M365User
+    app role. This answers only the role half: a user it admits still gets only the
+    sources an administrator turned on.
+    """
+    source_settings = settings or {}
+    if (
+        source_settings.get('require_member_of_m365_user', False)
+        and not has_m365_user_app_role(user_roles)
+    ):
+        return False
+    return True
+
+
 def is_user_workflows_enabled_for_user(settings, user_roles=None, authorization_prechecked=False):
     """Return True when app settings and optional app role policy allow personal workflows."""
     source_settings = settings or {}
@@ -1495,13 +1615,7 @@ def _authorize_user_settings_access(user_id, operation, allow_cross_user=False):
     if allow_cross_user or not has_request_context():
         return None
 
-    try:
-        # Import locally to avoid a circular dependency during app startup.
-        from functions_authentication import get_current_user_id
-    except ImportError:
-        from application.single_app.functions_authentication import get_current_user_id
-
-    actor_user_id = str(get_current_user_id() or '').strip()
+    actor_user_id = str(platform_hook('get_current_user_id')() or '').strip()
     if actor_user_id and normalized_user_id and actor_user_id != normalized_user_id:
         log_event(
             f"[USER_SETTINGS] Denied cross-user {operation}",
@@ -1774,6 +1888,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_time_plugin': True,
         'm365_retrieval_provider': 'auto',
         'm365_trusted_download_hosts': [],
+        # Narrows Microsoft 365 to holders of the M365User app role (from 1.0.294).
+        'require_member_of_m365_user': False,
         'enable_http_plugin': True,
         'enable_wait_plugin': True,
         'enable_math_plugin': True,
@@ -1869,12 +1985,6 @@ def get_settings(use_cosmos=False, include_source=False):
         # is held for its plan that does (from 0.261.555; the planner decides from 1.0.145).
         # On from 1.0.4 by the project owner's decision. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
-        # The answer check asks about each claim of the answer in turn (loop proposal,
-        # section 6.3), corrections act on its findings (6.4) and the answer step writes from
-        # its inputs in as many calls as they need (6.5). On from 1.0.8 by the project owner's
-        # decision; no test run had measured it. A deployment that saved this setting off
-        # keeps it off.
-        'enable_chat_orchestration_claim_check': True,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.
@@ -2802,8 +2912,8 @@ def validate_content_screening_settings(new_settings, current_settings, *, repos
         for field in storage_fields
     )
     if activating or storage_changed or any(key.startswith('enable_content_screening') for key in new_settings):
-        # Import at the operation boundary; the service itself reads settings.
-        from content_screening.service import validate_screening_configuration
+        # The screening service reads settings, so it is a platform hook.
+        validate_screening_configuration = platform_hook('validate_screening_configuration')
 
         try:
             validate_screening_configuration(
@@ -2956,7 +3066,7 @@ def update_settings(new_settings, *, expected_etag=None):
 
     try:
         # Compatibility checks initialize storage clients only for settings writes.
-        from functions_embedding_compatibility import embedding_settings_write_guard
+        embedding_settings_write_guard = platform_hook('embedding_settings_write_guard')
 
         @contextmanager
         def guard_settings_write(current, candidate):
@@ -2966,13 +3076,8 @@ def update_settings(new_settings, *, expected_etag=None):
                 force_check=EMBEDDING_SELECTION_KEY in updates,
             ):
                 if new_settings.get('enable_content_screening') is True:
-                    from content_screening.service import (
-                        initialize_screening_policy,
-                        validate_screening_configuration,
-                    )
-
-                    initialize_screening_policy()
-                    validate_screening_configuration(
+                    platform_hook('initialize_screening_policy')()
+                    platform_hook('validate_screening_configuration')(
                         candidate,
                         proposed_settings=True,
                         document_operation=(
@@ -3901,6 +4006,8 @@ def is_frontend_visible_model_endpoint_provider(provider):
         "new_foundry",
         "openai_compatible",
         MODEL_ENDPOINT_PROVIDER_CUSTOM,
+        # Azure Speech connections hold speech-only models (MAI voices and MAI-Transcribe).
+        "azure_speech",
     }
 
 
@@ -4352,25 +4459,6 @@ def build_migrated_model_endpoints_from_legacy(settings):
     }]
 
 
-
-def encrypt_key(key):
-    cipher_suite = Fernet(app.config['SECRET_KEY'])
-    encrypted_key = cipher_suite.encrypt(key.encode())
-    return encrypted_key.decode()
-
-def decrypt_key(encrypted_key):
-    cipher_suite = Fernet(app.config['SECRET_KEY'])
-    try:
-        encrypted_key_bytes = base64.urlsafe_b64decode(encrypted_key.encode())
-        decrypted_key = cipher_suite.decrypt(encrypted_key_bytes).decode()
-        return decrypted_key
-    except InvalidToken:
-        log_event(
-            "Decryption failed due to invalid token.",
-            level=logging.WARNING
-        )
-        return None
-
 def get_user_settings(user_id, allow_cross_user=False):
     """Fetches the user settings document from Cosmos DB, ensuring email and display_name are present if possible."""
     actor_user_id = _authorize_user_settings_access(user_id, "read", allow_cross_user=allow_cross_user)
@@ -4421,7 +4509,7 @@ def get_user_settings(user_id, allow_cross_user=False):
 
             # Check if profile image needs to be fetched
             if 'profileImage' not in doc['settings']:
-                from functions_authentication import get_user_profile_image
+                get_user_profile_image = platform_hook('get_user_profile_image')
                 try:
                     profile_image = get_user_profile_image()
                     doc['settings']['profileImage'] = profile_image
@@ -4460,7 +4548,7 @@ def get_user_settings(user_id, allow_cross_user=False):
                 doc["display_name"] = display_name
 
             # Try to fetch profile image for new user
-            from functions_authentication import get_user_profile_image
+            get_user_profile_image = platform_hook('get_user_profile_image')
             try:
                 profile_image = get_user_profile_image()
                 doc['settings']['profileImage'] = profile_image
@@ -4725,7 +4813,7 @@ def update_user_settings(
                 settings = get_settings()
                 if settings.get('merge_global_semantic_kernel_with_workspace', False):
                     # Use new container-based storage for global agents
-                    from functions_global_agents import get_all_global_agents
+                    get_all_global_agents = platform_hook('get_all_global_agents')
                     try:
                         global_agents = get_all_global_agents()
                         if global_agents:
