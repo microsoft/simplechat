@@ -514,14 +514,6 @@
     },
     "source_keys": {
      "source-contracts-folder-5cbe95": "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
-    },
-    "model_capabilities": {
-     "action_kinds": [
-      "web_search"
-     ],
-     "m365_sources": [],
-     "can_send": false,
-     "needs_run_as": false
     }
    },
    "reads": [
@@ -1197,11 +1189,6 @@
    "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
    "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
    "the user's access.",
-   "A run sees only its task's instructions and inputs, so a task whose work is on the public web says",
-   "so in task_actions: \"web_search\" to look pages up, \"url_fetch\" to read pages by the full links its",
-   "instructions name, which must be links the user gave in this turn. Run such a task on the default",
-   "model when workflow_planning.default_model.action_kinds include the kind; each run then searches or",
-   "reads for itself. A model task with no kinds and no inputs works from its instructions alone.",
    "",
    "catalog.workflows are the user's existing workflows. When one already does what the user asks and",
    "the user has not said whether to use it or to create another, ask before planning with the workflow",
@@ -5202,13 +5189,11 @@
             "directory",
             "openapi",
             "mcp",
-            "other",
-            "web_search",
-            "url_fetch"
+            "other"
            ]
           },
           "uniqueItems": true,
-          "maxItems": 10
+          "maxItems": 8
          }
         }
        },
@@ -6651,11 +6636,6 @@
         "enabled": true,
         "durable": false
        }
-      ]
-     },
-     "default_model": {
-      "action_kinds": [
-       "web_search"
       ]
      }
     }

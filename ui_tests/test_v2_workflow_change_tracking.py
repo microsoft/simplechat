@@ -656,7 +656,7 @@ def test_arrow_keys_on_repeats_keep_focus_as_the_highlight_appears_and_goes(auth
 
 def test_run_when_toggled_with_space_keeps_focus_and_shows_its_condition(authoring_ui):
     ui, page = authoring_ui, authoring_ui.page
-    editor = authoring.open_editor(ui)
+    authoring.open_editor(ui)
     finish = steps.Step(page, "finish")
     toggle = finish.get_by_role("checkbox", name=re.compile("^Run when"))
     condition = finish.get_by_label("Run when for Finish left input", exact=True)
@@ -714,7 +714,7 @@ def test_other_highlights_around_several_controls_keep_focus(authoring_ui, field
         page.keyboard.press("ArrowDown")
         expect(control).to_have_value("any")
     else:
-        editor = authoring.open_editor(ui)
+        authoring.open_editor(ui)
         item = steps.finish(page)
         control, key = item.get_by_label("Final outputs input 1 name", exact=True), "region:root:outputs"
         expect(control).to_have_value("report")

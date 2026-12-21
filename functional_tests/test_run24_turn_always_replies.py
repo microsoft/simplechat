@@ -18,7 +18,6 @@ ensures that:
   functional_tests/turn_end_without_reply.json, and that list may only shrink.
 """
 
-import asyncio
 import importlib
 import json
 import sys

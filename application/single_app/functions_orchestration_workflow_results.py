@@ -532,6 +532,8 @@ def _read_result(user_id, workflow_id, run_id, **options):
 def _authorize_result_context(user_id, context, **options):
     from functions_workflow_result_reader import authorize_workflow_result_context
 
+    # A plan reads a saved analysis as excerpts, so it authorizes the result the same way.
+    options.setdefault('analysis_as_excerpts', True)
     return authorize_workflow_result_context(user_id, context, **options)
 
 
@@ -789,7 +791,7 @@ def _reader_outcome(user_id, workflow_id, run, *, name, newer_in_progress):
     try:
         result = _read_result(
             user_id, workflow_id, run['id'], include_excerpts=True,
-            excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES,
+            excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES, analysis_as_excerpts=True,
         )
     except unavailable_type as exc:
         code = getattr(exc, 'code', None)
@@ -1069,7 +1071,7 @@ def workflow_results_compose_inputs(readers, inputs, *, user_id, time_zone):
                 result = _read_result(
                     user_id, context['workflow_id'], context['run_id'],
                     expected_sha256=context['result_sha256'], include_excerpts=True,
-                    excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES,
+                    excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES, analysis_as_excerpts=True,
                 )
             except unavailable_type as exc:
                 code = getattr(exc, 'code', None)

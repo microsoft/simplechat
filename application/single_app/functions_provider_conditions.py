@@ -1,7 +1,7 @@
 # functions_provider_conditions.py
 """One policy for a provider condition met on any outside call.
 
-Version: 1.0.307
+Version: 1.0.320
 Implemented in: 1.0.162
 
 An outside call is a request this application makes to a service it does not run: a model
@@ -68,7 +68,7 @@ _LOG_PREFIX = '[PROVIDER_CONDITION]'
 PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
 PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
 # Why a provider's run ended incomplete, as the provider names it (``incomplete_details.reason``),
-# when the same request would end the same way: its content filter stopped it (from 1.0.307).
+# when the same request would end the same way: its content filter stopped it (from 1.0.320).
 # Before, such a run read as a failure the provider did not explain, was made again, and the
 # plan was told the service failed (run 26, WF-09: eight searches for one query).
 PROVIDER_REFUSED_INCOMPLETE_REASONS = frozenset({'content_filter'})
@@ -111,7 +111,7 @@ def provider_facts(
     whole seconds; ``timeout`` and ``connection`` say the call timed out or never connected;
     ``quota_exceeded`` says a gateway marked its 403 as a used-up token quota (from 1.0.277);
     ``incomplete_reason`` is the provider's own short name for why its run ended incomplete
-    (from 1.0.307).
+    (from 1.0.320).
     """
     return {
         'status': status if type(status) is int and 400 <= status <= 599 else None,

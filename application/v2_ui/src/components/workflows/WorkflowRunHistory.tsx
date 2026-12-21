@@ -617,7 +617,7 @@ export function WorkflowRunHistory({
                             }}
                                 className="flex min-w-[9rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg text-left hover:text-text-1">
                                 <Pill tone={statusTone(status)}>{workflowStatusLabel(status)}</Pill>
-                                {/* A finished run whose answer was delivered with points still to confirm (from 1.0.307). */}
+                                {/* A finished run whose answer was delivered with points still to confirm (from 1.0.320). */}
                                 {workflowRunPointsToConfirm(run) ? <Pill tone="warn">{workflowRunPointsToConfirmLabel(workflowRunPointsToConfirm(run))}</Pill> : null}
                                 {/* The links wrap under the time when the row is narrow, so the run stays identifiable. */}
                                 <span data-run-time className="min-w-[9rem] flex-1 max-sm:whitespace-normal sm:truncate">

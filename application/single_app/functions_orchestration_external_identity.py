@@ -18,8 +18,8 @@ from azure.core.exceptions import AzureError, ClientAuthenticationError, HttpRes
 from requests.exceptions import RequestException, Timeout
 
 from functions_orchestration_external_sources import CurrentExternalSourceIdentity
-from functions_orchestration_invocation_capture import (
-    OrchestrationInvocationCancelledError, OrchestrationInvocationServiceError,
+from functions_orchestration_external_identity_errors import (
+    ExternalIdentityCancelledError, ExternalIdentityServiceError,
 )
 from functions_orchestration_result_contracts import (
     EXTERNAL_SESSION_UNAVAILABLE_REASON, ResultContractError, identifier,
@@ -28,40 +28,6 @@ from functions_orchestration_results import ResultUnavailableError
 
 
 MAX_SESSION_ROLES = 64
-_SERVICE_ERRORS = {
-    "external_identity_service_unavailable": True,
-    "external_identity_timeout": True,
-    "external_identity_throttled": True,
-    "external_identity_incomplete": True,
-    "external_identity_response_invalid": False,
-    "external_identity_pagination_invalid": False,
-    "external_identity_limit_exceeded": False,
-    "external_identity_callback_invalid": False,
-}
-
-
-class ExternalIdentityServiceError(OrchestrationInvocationServiceError):
-    """Safe operational failure, never an empty/denied identity.
-
-    The owner may map retryable failures to a temporary service response rather
-    than reporting revoked access. Provider exception text is never retained.
-    """
-
-    def __init__(self, code="external_identity_service_unavailable"):
-        if type(code) is not str or code not in _SERVICE_ERRORS:
-            raise ValueError("Invalid external identity error code.")
-        self.code = code
-        self.retryable = _SERVICE_ERRORS[code]
-        super().__init__("Current user authorization could not be verified.")
-
-
-class ExternalIdentityCancelledError(OrchestrationInvocationCancelledError):
-    """An owning execution check explicitly stopped current authorization."""
-
-    code = "external_identity_cancelled"
-
-    def __init__(self):
-        super().__init__("Current user authorization was cancelled.")
 
 
 def _http_error(status):

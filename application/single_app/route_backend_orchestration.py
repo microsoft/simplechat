@@ -178,8 +178,9 @@ from functions_orchestration_services import (
     selected_conversation_results,
 )
 from functions_orchestration_checkpoints import (
-    CheckpointError, fingerprint, orchestration_answer_message_id,
+    fingerprint, orchestration_answer_message_id,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_approval import attempt_approval_row
 from functions_orchestration_recovery import (
     ExecutionLease, RecoveryError, accepted_plan_revision, checkpoint_store, close_server_continuation,
@@ -219,8 +220,8 @@ from functions_orchestration_collaboration import (
     shared_conversation,
 )
 from collaboration_models import normalize_collaboration_user
-from functions_orchestration_external_configuration import ExternalConfigurationServiceError
-from functions_orchestration_external_identity import ExternalIdentityServiceError
+from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
+from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
 from functions_orchestration_workflow_context import (
     build_workflow_planning_context,
     refresh_workflow_planning_privacy,
@@ -255,13 +256,13 @@ from functions_orchestration_plan_revisions import (
 from functions_assist_submissions import SubmissionIdError, normalize_submission_id
 from functions_orchestration_planner import (
     ConversationResolutionError,
-    PlannerError,
     conversation_retrieval_allowed,
     plan_request,
     resolve_conversation_request,
 )
 from functions_orchestration_model_failures import model_limit_failure, model_limit_stop
 from functions_orchestration_models import resolve_orchestration_model
+from functions_orchestration_planner_client import PlannerError
 from functions_orchestration_progress import (
     ANSWER_STATES_GAP_CODE, HELD_ANSWER_KIND, HOLD_ENDING_REASONS, OFFER_PATH_RETRY_REQUEST,
     OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
@@ -5622,7 +5623,7 @@ def register_route_backend_orchestration(bp):
                         # Ranks a workflow the request names first when a plan may start one.
                         request_text=f'{message}\n{effective_request}',
                         # The links a proposed task that reads linked pages may name, and whether
-                        # this user may read linked pages at all (from 1.0.307).
+                        # this user may read linked pages at all (from 1.0.320).
                         user_urls=allowed_user_urls,
                         url_access_allowed=is_url_access_enabled_for_user(
                             settings, user_roles=identity.get('user_roles') or [],

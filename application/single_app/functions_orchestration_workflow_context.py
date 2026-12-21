@@ -339,6 +339,9 @@ WORKFLOW_CATALOG_COLUMNS = (
     ('created_at', 'c.created_at'),
     ('file_sync', 'c.file_sync'),
     ('one_time', 'c.origin.one_time AS one_time'),
+    # The conversation a proposal saved the workflow from (run 26), so the planner knows which
+    # workflow "run it now" means. Server-side: the catalog shows only a flag, never the id.
+    ('origin_conversation_id', 'c.origin.conversation_id AS origin_conversation_id'),
     (
         'reference_document_ids',
         'ARRAY(SELECT VALUE r.document_id FROM r IN c.reference_inputs) AS reference_document_ids',
@@ -600,7 +603,7 @@ def _model_capabilities(user_id, readers, settings=None, url_access_allowed=Fals
 
     Each source an administrator turned on in Enterprise Connections serves a model task
     through the global action behind its switch, when this user may use that action. From
-    1.0.307 the web kinds this user's workflow task may use come after them
+    1.0.320 the web kinds this user's workflow task may use come after them
     (``workflow_task_web_kinds``); a task that names one runs through the chat runtime with that
     capability required. Returns None when there is none, so the planning context is then
     exactly what it was before.
@@ -896,7 +899,13 @@ def _named_by(request_text):
     return named
 
 
-def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None):
+def _saved_here(workflow, conversation_id):
+    """Whether a proposal in this conversation saved the workflow (run 26)."""
+    origin = workflow.get('origin_conversation_id')
+    return isinstance(conversation_id, str) and bool(conversation_id) and origin == conversation_id
+
+
+def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None, conversation_id=None):
     workflows = [
         _workflow_catalog_row(workflow) for workflow in readers['workflows'](user_id) or ()
         if isinstance(workflow, dict) and _record_id(workflow.get('id')) and workflow.get('deleting') is not True
@@ -906,9 +915,13 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
     )
     if rank_for_runs:
         # Only the first CATALOG_MAX_WORKFLOWS can be started, so a workflow the request names comes
-        # first, then durable ones; the sort is stable, so each group stays newest first.
+        # first, then one saved from this conversation (run 26), then durable ones; the sort is
+        # stable, so each group stays newest first.
         named = _named_by(request_text)
-        workflows.sort(key=lambda workflow: (not named(workflow), workflow.get('durable_execution') is not True))
+        workflows.sort(key=lambda workflow: (
+            not named(workflow), not _saved_here(workflow, conversation_id),
+            workflow.get('durable_execution') is not True,
+        ))
     entries = []
     for workflow in workflows[:CATALOG_MAX_WORKFLOWS]:
         workflow_id = _record_id(workflow.get('id'))
@@ -926,6 +939,10 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
         # workflow, so the catalog of a user with no hand-offs is unchanged.
         if workflow.get('one_time') is True:
             entry['one_time'] = True
+        # A workflow a proposal in this conversation saved. Absent for every other workflow, so a
+        # catalog with none is unchanged (run 26).
+        if _saved_here(workflow, conversation_id):
+            entry['saved_in_this_conversation'] = True
         entries.append({
             'entry': entry,
             'record': {'id': workflow_id, 'document_ids': _workflow_document_ids(workflow)},
@@ -1038,7 +1055,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
         url_access_allowed=url_access_allowed,
     )
     if workflow_planning_ready(context) and user_urls:
-        # Server-only (from 1.0.307): the links the user gave this turn. A proposed task that
+        # Server-only (from 1.0.320): the links the user gave this turn. A proposed task that
         # reads linked pages may name only these; the planner never sees this list.
         context['user_urls'] = [url for url in user_urls if isinstance(url, str) and url][:WORKFLOW_USER_URLS_MAX]
     context = _with_run_wait(context, settings=settings, user_id=user_id, readers=readers)
@@ -1066,10 +1083,12 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
 
     # Starting a workflow and reading its results both name a workflow the user already has.
     names_workflows = runs or results
+    conversation_id = conversation.get('id') if isinstance(conversation, dict) else None
     if proposals:
         context = _proposal_planning_context(
             settings, context, user_id=user_id, user_info=user_info, time_zone=time_zone, now=now,
             documents=documents, readers=readers, rank_for_runs=names_workflows, request_text=request_text,
+            conversation_id=conversation_id,
             url_access_allowed=url_access_allowed,
         )
         if not names_workflows:
@@ -1078,7 +1097,7 @@ def _planning_context(settings, *, user_id, user_info, conversation, time_zone, 
             return _with_workflow_markers(context, runs=runs, results=results, time_zone=time_zone, now=now)
     return _with_run_catalog(
         context, user_id=user_id, readers=readers, request_text=request_text,
-        runs=runs, results=results, time_zone=time_zone, now=now,
+        runs=runs, results=results, time_zone=time_zone, now=now, conversation_id=conversation_id,
     )
 
 
@@ -1150,7 +1169,7 @@ def _with_workflow_markers(context, *, runs, results, time_zone=None, now=None):
 
 
 def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, results=False, time_zone=None,
-                      now=None):
+                      now=None, conversation_id=None):
     """Add the saved workflows a plan may start or read to a context that has no ready proposal catalog.
 
     Proposals may be off, unavailable to this user, at the per-user cap or unreadable; starting an
@@ -1160,7 +1179,10 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
     """
     started = time.monotonic()
     try:
-        entries = _workflow_entries(user_id, readers, set(), rank_for_runs=True, request_text=request_text)
+        entries = _workflow_entries(
+            user_id, readers, set(), rank_for_runs=True, request_text=request_text,
+            conversation_id=conversation_id,
+        )
     except Exception as exc:
         _log_context(
             'The workflows could not be read; starting a workflow is unavailable for this turn.',
@@ -1182,7 +1204,7 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
 
 
 def _proposal_planning_context(settings, context, *, user_id, user_info, time_zone, now, documents, readers,
-                               rank_for_runs, request_text, url_access_allowed=False):
+                               rank_for_runs, request_text, conversation_id=None, url_access_allowed=False):
     """The proposal planning context: exactly what it was before workflow runs existed.
 
     ``rank_for_runs`` orders the workflows catalog for starting a workflow, and is only set when
@@ -1220,6 +1242,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'documents': _document_entries(user_id, documents, taken),
             'workflows': _workflow_entries(
                 user_id, readers, taken, rank_for_runs=rank_for_runs, request_text=request_text,
+                conversation_id=conversation_id,
             ),
         }
     except Exception as exc:
@@ -1450,7 +1473,7 @@ def workflow_planner_projection(context):
     model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
     if model_kinds:
         # The Microsoft 365 a task on the default model can read, from Enterprise Connections, and
-        # the web kinds it may use (from 1.0.307).
+        # the web kinds it may use (from 1.0.320).
         projection['default_model'] = {'action_kinds': list(model_kinds)}
     # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
     # none, so a conversation without proposals plans exactly as before.

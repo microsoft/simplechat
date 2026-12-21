@@ -9,7 +9,7 @@ Native rules-mode alert blueprints implemented in version: **0.261.315**.
 Shared schedule policy implemented in version: **0.261.317**.
 
 Tasks that read the web (`tasks[].web_access`) and the URL Access grant at accept implemented
-in version: **1.0.307**.
+in version: **1.0.320**.
 
 Related issue: #1545, part of #1543. Builds on
 [Workflow calendar schedules](WORKFLOW_CALENDAR_SCHEDULES.md) (#1544).
@@ -142,7 +142,7 @@ The schema is JSON Schema Draft 2020-12, `$id`
 | `tasks[].instructions` | Required. 1 to 4,000 characters. |
 | `tasks[].runner` | Optional. `{"type": "agent", "agent_ref": <handle>}` or `{"type": "model"}`. Omitted means the default model. |
 | `tasks[].inputs` | Optional. Up to 10 distinct document handles. |
-| `tasks[].web_access` | Optional, from 1.0.307. 1 or 2 distinct kinds: `web_search`, `url_fetch`. Only on a task on the default model; the planner never writes it, the proposal step does from `task_actions`. |
+| `tasks[].web_access` | Optional, from 1.0.320. 1 or 2 distinct kinds: `web_search`, `url_fetch`. Only on a task on the default model; the planner never writes it, the proposal step does from `task_actions`. |
 | `alerts.mode` | Optional. `every_run` (the default), `failures_only`, or explicit `rules`. |
 | `alerts.severity` | Optional for legacy modes. `info` (the default) or `low`; not accepted with `rules`. |
 | `alerts.rules` | Required only in `rules` mode. 1 to 20 bounded, ID-free native personal alert rules. Each requires a condition and severity; task scope uses a 1-based blueprint task position. |
@@ -512,7 +512,7 @@ proof of the user's **UrlAccessUser** role, and only the server may grant it
 from the user's roles, so the payload create also drops any authorization
 fields the caller sent.
 
-From 1.0.307 both creates write that grant themselves when a task reads linked
+From 1.0.320 both creates write that grant themselves when a task reads linked
 pages (`web_access` with `url_fetch`, or an edited task whose `chat_execution`
 requires `url_fetch`): from the accepting user's roles, as the save route does.
 A user with the role gets `url_access_authorized`, `_by` and `_at`; where the

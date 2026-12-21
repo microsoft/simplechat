@@ -254,7 +254,12 @@ line against the fixture, and every difference is one of these deliberate change
   and states that a step using an earlier output's maker reads it or what it was made from;
 - error_site in planner logs: line numbers in the orchestration modules this change edits.
 
-Recaptured in 1.0.307 (workflow tasks that read the web). The capture was diffed line by line
+Recaptured in 1.0.313 (run 26: a "run it now" answer reflects the run). The capture was diffed
+line by line against the fixture, and every difference is the deliberate planner prompt change: the
+workflow run instructions say every compose step is given started_workflows, and that a plan
+starting a saved workflow never also does that workflow's own work.
+
+Recaptured in 1.0.320 (workflow tasks that read the web). The capture was diffed line by line
 against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
   the user gave, in task_actions and runs on the default model.

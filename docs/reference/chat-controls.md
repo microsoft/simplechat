@@ -412,7 +412,7 @@ custom input avoid forcing an answer into an unsuitable empty field.
 | Use these answers | Submits the full set once and continues the saved request. | Resume planning or local-agent work; not approve outgoing operations. |
 | Continue without answers / Cancel | Declines without forwarding draft content, or abandons the request. Completed actions are not undone. | Make refusal explicit rather than hiding a pending decision. |
 | Minimize / Show questions | Hides or restores a local-agent interview without answering it. | Keep conversation context visible while deciding. |
-| Continue saved work / Refresh saved status | Continues already accepted answers, or checks an existing continuation rather than replaying it. | Recover after a connection loss. |
+| Continue saved work / Refresh saved status | Continues already accepted answers, or checks an existing continuation rather than replaying it. Once an orchestrated run is working on your answers again, this card leaves the screen and the run's plan card shows the progress (from 1.0.314). | Recover after a connection loss. |
 | Stop / Stop saved work | Targets the active saved standalone request, including while its provider is waiting. Orchestration keeps its run-level Stop control. | Stop remaining work without repeating or undoing completed operations. |
 
 See [Answer an agent's follow-up questions]({{ '/guides/answer-agent-questions/' | relative_url }}).
@@ -1318,7 +1318,7 @@ for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in
 your profile, and while a run waits for Run as approval, it links to Approvals.
 
-From **1.0.307**, each task lists what the agent or the default model can use,
+From **1.0.320**, each task lists what the agent or the default model can use,
 for example "The default model can use: Web search" or "Reading linked pages"
 for a task that reads links you gave. When web search or reading linked pages
 isn't available to workflows, the card says the proposal can't be created.

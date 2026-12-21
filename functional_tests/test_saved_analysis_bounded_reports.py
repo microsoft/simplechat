@@ -228,6 +228,7 @@ def test_format_only_reads_saved_values_without_any_model_or_source_extraction(o
         [fixture.reader], output_format, conversation_id="conversation-1",
         producer=fixture.descriptor["binding"], contexts=[fixture.context],
         upload_artifact=upload, bind_contexts=lambda *args: bindings.append(args),
+        delete_artifact=lambda *args: pytest.fail("A formatted export that binds must not be deleted."),
     )
     assert result["analysis_consumption"]["model_calls"] == 0
     assert len(fixture.source_model.calls) == before

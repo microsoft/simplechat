@@ -244,15 +244,18 @@ def _route_import_stubs():
     orchestration_recovery_module.conversation_cleanup_failure_context = lambda *args, **kwargs: {}
     stub_modules['functions_orchestration_recovery'] = orchestration_recovery_module
 
+    orchestration_artifact_binding_module = types.ModuleType('functions_orchestration_artifact_binding')
+    orchestration_artifact_binding_module.ORCHESTRATION_ARTIFACT_KIND = 'orchestration_output'
+    orchestration_artifact_binding_module.ORCHESTRATION_ARTIFACT_KEY_PREFIX = 'orchestration-output:v1:'
+    orchestration_artifact_binding_module.is_orchestration_artifact_source = lambda *args, **kwargs: False
+    orchestration_artifact_binding_module.validate_orchestration_artifact_binding = lambda *args, **kwargs: None
+    stub_modules['functions_orchestration_artifact_binding'] = orchestration_artifact_binding_module
+
     orchestration_artifacts_module = types.ModuleType('functions_orchestration_artifacts')
-    orchestration_artifacts_module.ORCHESTRATION_ARTIFACT_KIND = 'orchestration_output'
-    orchestration_artifacts_module.ORCHESTRATION_ARTIFACT_KEY_PREFIX = 'orchestration-output:v1:'
     orchestration_artifacts_module.authorize_orchestration_output_artifact = lambda *args, **kwargs: None
-    orchestration_artifacts_module.is_orchestration_artifact_source = lambda *args, **kwargs: False
     orchestration_artifacts_module.is_retained_orchestration_file = lambda *args, **kwargs: False
     orchestration_artifacts_module.load_orchestration_artifact_binding = lambda *args, **kwargs: None
     orchestration_artifacts_module.load_orchestration_output_history = lambda *args, **kwargs: []
-    orchestration_artifacts_module.validate_orchestration_artifact_binding = lambda *args, **kwargs: None
     stub_modules['functions_orchestration_artifacts'] = orchestration_artifacts_module
 
     orchestration_external_configuration_module = types.ModuleType('functions_orchestration_external_configuration')

@@ -33,7 +33,7 @@ private conversation in their scope. Existing saved definitions retain their
 legacy behavior until changed. Specialized frozen-plan and chat-origin
 producers keep their existing contracts.
 
-From 1.0.307 a chat-origin task that reads the web is the exception: a proposal
+From 1.0.320 a chat-origin task that reads the web is the exception: a proposal
 whose task lists `web_search` or `url_fetch` saves that task with its own
 `chat_execution` in `selected` mode, those capabilities required. Other
 chat-origin tasks keep their earlier shape. See
@@ -67,6 +67,15 @@ retain their canonical workflow output and a document-operation checkpoint.
 Additional requested chat work consumes that completed outcome without
 repeating the document operation. Saved-analysis-only and runtime-choice
 restrictions remain intact.
+
+From **1.0.318**, a task with a spreadsheet shared reference always uses chat
+execution: its effective configuration becomes **Selected capabilities** with
+`tabular_analyze` added to any capabilities and visuals it already required,
+and `build_workflow_chat_seeds` adds the spreadsheets to the child's selected
+documents, each in its own authorized workspace and labelled with its file
+name. This applies to saved workflows on their next run, including workflows
+proposed from chat, which are saved without chat execution. A task whose chat
+execution is **Off** fails with `workflow_spreadsheet_reference_unreadable`.
 
 Waiting output releases the workflow worker. Polling does not count as another
 task attempt. Required incomplete output remains a visible failure, not a

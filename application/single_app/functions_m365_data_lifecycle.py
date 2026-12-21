@@ -4,12 +4,12 @@
 from datetime import timezone
 
 from functions_m365_action_cards import strip_pending_action_references
-from json_schema_validation import (
+from legacy_action_validation import (
     ACTION_MIGRATION_ID_PREFIX,
-    is_legacy_msgraph_type,
     validate_legacy_action_update,
     validate_legacy_plugin_settings_update,
 )
+from json_schema_validation import is_legacy_msgraph_type
 
 
 def _is_retired_action(document):

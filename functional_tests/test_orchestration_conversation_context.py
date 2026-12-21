@@ -71,7 +71,7 @@ def load_modules():
     with stubbed_config(cognitive_services_scope='https://cognitiveservices.azure.com/.default'):
         return SimpleNamespace(**{
             name: importlib.import_module(f'functions_orchestration_{name}')
-            for name in ('context', 'planner', 'adapters', 'executor')
+            for name in ('context', 'planner', 'planner_client', 'adapters', 'executor')
         })
 
 

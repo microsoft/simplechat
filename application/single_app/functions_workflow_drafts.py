@@ -224,7 +224,7 @@ DRAFT_ERROR_MESSAGES = {
 DRAFT_UNAVAILABLE_REFERENCE_MESSAGE = 'A document or source in this blueprint is not available to you.'
 DRAFT_HANDLE_MAP_ERROR = 'The workflow draft handle map is malformed.'
 DRAFT_URL_ACCESS_MESSAGE = 'URL Access is not available for workflows created from chat. Turn it off.'
-# The web kinds a blueprint task may require (from 1.0.307), the chat capabilities of the same ids.
+# The web kinds a blueprint task may require (from 1.0.320), the chat capabilities of the same ids.
 # A literal like BLUEPRINT_MAX_TASKS, so the draft service does not import the registry; a test
 # keeps it equal to functions_orchestration_registry.WORKFLOW_WEB_TASK_KINDS.
 BLUEPRINT_WEB_ACCESS_KINDS = ('web_search', 'url_fetch')
@@ -602,7 +602,7 @@ def _build_blueprint_schema():
                             'type': 'array', 'minItems': 1, 'maxItems': len(M365_SOURCE_ORDER), 'uniqueItems': True,
                             'items': {'enum': list(M365_SOURCE_ORDER)},
                         },
-                        # Written by the server from task_actions (from 1.0.307): the web kinds a
+                        # Written by the server from task_actions (from 1.0.320): the web kinds a
                         # task on the default model requires, which it runs through the chat runtime.
                         'web_access': {
                             'type': 'array', 'minItems': 1, 'maxItems': len(BLUEPRINT_WEB_ACCESS_KINDS),
@@ -1853,7 +1853,7 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
     the personal workflow gate, the per-user cap and the schedule minimum for workflows created
     from chat. URL Access is refused (``unsupported_field``), and the URL Access authorization
     fields are dropped, because only the server may authorize URL Access from the user's roles.
-    From 1.0.307 a task whose chat execution reads linked pages gets that grant here, from
+    From 1.0.320 a task whose chat execution reads linked pages gets that grant here, from
     ``user_info``'s roles. Returns ``{'ok', 'workflow', 'created', 'errors'}``.
     """
     user_id = _required_id(user_id, 'user id')
@@ -1883,7 +1883,7 @@ def create_personal_workflow_from_payload(user_id, workflow_data, *, origin, set
         return _log_draft_outcome('create_from_payload', user_id, _failure(
             [draft_error('unsupported_field', ('url_access_enabled',), DRAFT_URL_ACCESS_MESSAGE)], created=False,
         ))
-    # A task that reads linked pages gets the grant from the accepting user's roles (from 1.0.307),
+    # A task that reads linked pages gets the grant from the accepting user's roles (from 1.0.320),
     # never from the payload, whose authorization fields were dropped above.
     grant, grant_errors = _url_access_grant(
         _payload_web_access_blueprint(payload), user_id=user_id, settings=settings, user_info=user_info,

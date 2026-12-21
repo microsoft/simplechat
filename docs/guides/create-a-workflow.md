@@ -37,7 +37,7 @@ completes, and a note below the answer lists the points to confirm. Its details 
 **Delivered with points to confirm**. If the check could not finish, the answer is delivered and
 its note says that. Chat answers follow the same rules. A run still ends **Incomplete** when the
 answer is in the wrong format. If an earlier run ended **Incomplete** only because of the check, choose **Resume run** to get the answer it had already written.
-From **1.0.307**, such a run also shows **Points to confirm** next to its status in the run
+From **1.0.320**, such a run also shows **Points to confirm** next to its status in the run
 list, its alert says "Delivered with points to confirm", and when you ask about the run in chat,
 the answer knows those points weren't confirmed.
 See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
@@ -140,6 +140,14 @@ path where supported. Existing saved workflows keep their former behavior
 until you change their selection; a saved, frozen chat plan keeps its separate
 replay rules.
 
+From version **1.0.318**, a task with a CSV or Excel file under **Shared
+references** reads every row of it with spreadsheet analysis, as chat does,
+even when its chat capabilities are inherited or not set. The task gets the
+file's columns and first rows as a preview and analyzes the full file. Such a
+task needs chat orchestration and spreadsheet analysis enabled by your
+administrator; if its chat capabilities are set to **Off**, the run stops at
+that task and asks you to turn chat execution on.
+
 Ask AI can change the workflow default, a task override, or restore inheritance.
 For example: "Search the web for current Washington, DC events every Friday,
 and create a personal conversation with the results." Review the capability
@@ -210,7 +218,12 @@ adds a document it found by searching, even one that helped answer your question
 To have the workflow read other documents, choose **Edit** and add them to the
 task.
 
-From **1.0.307**, a proposed task can read the public web on each run. When the
+From **1.0.315**, a selected document that a proposed task reads counts as used.
+The card lists it under that task, and the answer doesn't list it among the
+selected sources it did not use. Selected documents that no task reads are
+still listed after the answer.
+
+From **1.0.320**, a proposed task can read the public web on each run. When the
 task needs to look something up online, it uses **Web search**; when you gave
 links in your request, it can read those pages (**Reading linked pages**). The
 card lists what the task uses, for example "The default model can use: Web
@@ -262,7 +275,7 @@ later, **Create again** creates it again, paused. A proposal expires 14 days
 after chat made it; after that, ask in chat again.
 
 A workflow created from chat can't turn on URL Access through the editor's
-switch. From **1.0.307**, when a proposed task reads linked pages, creating it
+switch. From **1.0.320**, when a proposed task reads linked pages, creating it
 gives the workflow URL Access from your own roles, as saving it in the
 workflow editor would. Otherwise create it first, then turn on URL Access in the
 workflow editor. A task that uses Microsoft 365 needs

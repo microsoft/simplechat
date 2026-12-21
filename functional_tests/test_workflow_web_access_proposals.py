@@ -2,8 +2,8 @@
 # test_workflow_web_access_proposals.py
 """
 Functional test for workflow proposals that read the web, and for runs delivered with gaps.
-Version: 1.0.307
-Implemented in: 1.0.307
+Version: 1.0.320
+Implemented in: 1.0.320
 
 This test ensures that (run 26, WF-09):
 

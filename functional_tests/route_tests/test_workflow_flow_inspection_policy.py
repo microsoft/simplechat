@@ -42,6 +42,7 @@ from functions_workflow_node_results import WorkflowRecordPageTooLarge
 from functions_workflow_result_store import WorkflowResultStorageUnavailableError, WorkflowResultStore
 from functions_workflow_runtime_store import CONTROL_ID, RuntimeUnavailable, WorkflowRuntimeConflict, WorkflowRuntimeStore
 from test_workflow_structured_flow import create_structured_runtime, definition, run_flow
+from test_support.public_error_names import add_public_error_names
 
 
 ROUTES = ROOT / "application" / "single_app" / "route_backend_workflows.py"
@@ -202,6 +203,7 @@ def api(monkeypatch):
         )
         or isinstance(node, ast.Expr) and ast.unparse(node) == "bp.after_request(_workflow_inspection_cache_response)"
     ]
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=[*functions, registrar], type_ignores=[]), str(ROUTES), "exec"), namespace)
     app = Flask("workflow-flow")
     app.config.update(TESTING=True, SECRET_KEY="fictional-closed-test")

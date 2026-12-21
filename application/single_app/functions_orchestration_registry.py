@@ -169,7 +169,7 @@ WORKFLOW_TASK_ACTION_KINDS = (
     'web_search', 'url_fetch',
 )
 # The kinds that name the public web, which a task on the default model reads through the chat
-# runtime's own capability of the same id (from 1.0.307). Before, a proposed task had no way to
+# runtime's own capability of the same id (from 1.0.320). Before, a proposed task had no way to
 # say it reads the web, so a monitoring workflow ran as one model call with no tool (run 26, WF-09).
 WORKFLOW_WEB_TASK_KINDS = ('web_search', 'url_fetch')
 # How many distinct saved workflows one plan may start, and the shape of the catalog handle that
