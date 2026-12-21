@@ -4483,8 +4483,7 @@ def failure_repeats_on_retry(failure):
 
 
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
-# Failures that say what a delivered answer left out, or a file it goes without: its note states them
-# (from 1.0.86).
+# Failures that say what a delivered answer, or its file, was left without: its note states them.
 ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out', 'workflow_run_file_not_made'})
 
 # How the person takes a next step: through the run's Retry control, or by asking again.

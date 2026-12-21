@@ -47,7 +47,7 @@ from test run 26:
 | `functions_orchestration_execution.py`, `functions_orchestration_rendering.py` | Files are removed with an answer whose result changed. |
 | `functions_orchestration_services.py` | A later turn gets no reference to a result of a plan that waited for a run. |
 | `functions_orchestration_workflow_runs.py` | The reply's note for an answer delivered as written. |
-| `functions_orchestration_planner.py` | Says that a file of the answer may use a waited run, and that the server clears an unused Run as. |
+| `functions_orchestration_planner.py` | Tells the planner that a file of the answer may use a waited run. |
 
 ### When the plan adds nothing
 
