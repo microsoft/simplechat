@@ -184,10 +184,8 @@ ALERT_RULES = {
     "WorkflowAlertValidationError": WorkflowAlertValidationError,
     "WorkflowPublicValidationError": WorkflowPublicValidationError,
     **{
-        name: getattr(functions_workflow_alert_safety, name) for name in (
-            "WORKFLOW_ALERT_EVALUATION_ERROR_CODE", "WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE",
-            "WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE",
-        )
+        name: value for name, value in vars(functions_workflow_alert_safety).items()
+        if name.startswith("WORKFLOW_ALERT_")
     },
 }
 exec(ALERT_SAVE_CODE, ALERT_RULES)
