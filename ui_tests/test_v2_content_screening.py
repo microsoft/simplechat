@@ -5,7 +5,7 @@ Version: 0.261.133
 Implemented in: 0.261.106
 Empty-policy activation coverage: 0.261.114
 Separate admin release-check request: 0.261.133
-Updated for the current V2 UI: 1.0.309 (Documents gated on documents_available,
+Updated for the current V2 UI: 1.0.414 (Documents gated on documents_available,
 picker sources read from /api/v2/document-sources, workspace screening controls
 drawn only while screening is on, the Enhanced
 Citations requirement follows the Screen workspace uploads switch).

@@ -3,7 +3,7 @@
 Owner-only pending email/calendar editor, durable history and rendered preview.
 Version: 0.261.325
 Implemented in: 0.261.325
-Updated for the current chat (the preview alert is told apart from the chat's background-read alerts): 1.0.309
+Updated for the current chat (the preview alert is told apart from the chat's background-read alerts): 1.0.414
 
 Runs the real React components with a mocked HTTP boundary. No Graph send or
 event creation occurs. Uses the shared local/Azure Playwright connection.

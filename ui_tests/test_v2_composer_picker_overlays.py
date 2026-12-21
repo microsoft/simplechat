@@ -4,7 +4,7 @@ Real-component regressions for anchored composer picker overlays.
 Version: 0.261.395
 Implemented in: 0.261.327
 Searchable picker focus updated in: 0.261.395
-Updated for the current composer (Documents gated on documents_available; new chats follow the last mode; searchable model picker tab-out): 1.0.309
+Updated for the current composer (Documents gated on documents_available; new chats follow the last mode; searchable model picker tab-out): 1.0.414
 
 Production Composer, Dropdown, stores and theme CSS; only HTTP is synthetic.
 Local Chromium by default, Azure Playwright through the shared connection fixture.

@@ -357,7 +357,8 @@ def test_a_finished_answer_without_its_chart_is_reported_not_redrawn():
 
 
 def test_finalization_fails_only_for_a_visual_of_a_step_that_did_not_answer():
-    source = open(os.path.join(APP_ROOT, 'functions_orchestration_execution.py'), encoding='utf-8').read()
+    with open(os.path.join(APP_ROOT, 'functions_orchestration_execution.py'), encoding='utf-8') as handle:
+        source = handle.read()
     assert 'state.get("reason") not in VISUAL_REASONS_OF_A_FINISHED_ANSWER' in source
     assert 'self._record_visuals_delivered_with_note(missing_visuals)' in source
 

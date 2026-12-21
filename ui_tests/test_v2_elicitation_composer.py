@@ -6,7 +6,7 @@ Implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
 Updated for the current question card (Finish replaced by Review answers then Use these answers;
 choice details behind "Add context or a file"; cancel confirmed with the server; coded refusals;
-documents_available): 1.0.309
+documents_available): 1.0.414
 
 Exercise the real cards, composer, stores, controller, and request builders.
 Only API responses are replaced. The existing Azure Playwright connection fixture

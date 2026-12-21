@@ -6,7 +6,7 @@ Implemented in: 0.250.195
 
 These tests ensure newly linked configuration cards are searchable and open
 the matching tab and section from the Admin Settings left sidebar.
-Updated for the current Admin Settings navigation: 1.0.309 (sidebar renders
+Updated for the current Admin Settings navigation: 1.0.414 (sidebar renders
 from admin_settings_nav, cards moved to the reworked tabs, two labels renamed).
 """
 

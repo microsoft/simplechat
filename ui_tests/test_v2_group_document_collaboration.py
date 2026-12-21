@@ -3,7 +3,7 @@
 Production-SPA M2C sharing and publication browser scenarios.
 Version: 0.261.161
 Implemented in: 0.261.130
-Updated for the current group switch: 1.0.309 (entering another group confirms the switch with
+Updated for the current group switch: 1.0.414 (entering another group confirms the switch with
 GET /api/v2/scope, which the shared shell answers; this file lets that read through).
 Every scripted refusal and partial outcome is the server's (fixtures/group_document_collaboration.py,
 pinned by functional_tests/test_group_document_fixture_parity.py), except the deliberately malformed

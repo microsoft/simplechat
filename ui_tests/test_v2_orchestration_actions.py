@@ -5,7 +5,7 @@ Version: 0.261.423
 Implemented in: 0.261.098
 Operation intent added in: 0.261.321
 Document action source binding coverage added in: 0.261.419
-Updated for the current run view: 1.0.309 (role headings read "Gather evidence" and "Prepare
+Updated for the current run view: 1.0.414 (role headings read "Gather evidence" and "Prepare
 answer"; a running gather step reads "Reading evidence").
 
 Use the existing orchestration harness and real stores/components. Serve its

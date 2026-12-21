@@ -4,7 +4,7 @@ UI tests for native V2 workflow alert editing, in personal and group workflows.
 Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.144
-Updated for the current workflow editor: a task is removed in the task builder (1.0.284), and a group's Workflows on a phone is opened at its address: 1.0.309
+Updated for the current workflow editor: a task is removed in the task builder (1.0.284), and a group's Workflows on a phone is opened at its address: 1.0.414
 
 These tests use the real V2 SPA bundle with the closed workflow fixture. Both save routes run
 the REAL `normalize_workflow_alert_settings`, compiled from `functions_workflow_alerts.py`. A

@@ -3,7 +3,7 @@
 Explicit action recovery in both production chat transports and UI surfaces.
 Version: 0.261.356
 Implemented in: 0.261.347
-Updated for the current V2 composer: 1.0.309 (a late failed send recovers its text only into the
+Updated for the current V2 composer: 1.0.414 (a late failed send recovers its text only into the
 draft it came from, not into the new chat's empty composer; see
 docs/explanation/fixes/V2_CONVERSATION_ATTACHMENT_ISOLATION_FIX.md).
 

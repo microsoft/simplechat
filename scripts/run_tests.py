@@ -1,9 +1,9 @@
 # run_tests.py
 """Run the SimpleChat test suites with the flags each one needs.
 
-Version: 1.0.309
+Version: 1.0.414
 Implemented in: 0.261.491
-UI tests run one file per process, sharded, with their own known-failures list: 1.0.309
+UI tests run one file per process, sharded, with their own known-failures list: 1.0.414
 
 Usage (from the repository root, with the app and dev requirements installed):
 

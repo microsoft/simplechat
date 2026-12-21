@@ -9,7 +9,7 @@ Selectable sections, Model Catalog, and AI Connections stubs: 0.261.258
 Seeded user preferences on open: 0.261.267
 Test-supplied routes for operational APIs such as the Scale group's: 0.261.274
 Help group: catalogue tabs, Latest Features, Send Feedback and registration stubs: 0.261.276
-Standing background reads answered from v2_pending_action_stubs: 1.0.309
+Standing background reads answered from v2_pending_action_stubs: 1.0.414
 
 Serve the real built SPA through Playwright request interception, using the real
 Agents field schema and synthetic settings. No application server, signed-in

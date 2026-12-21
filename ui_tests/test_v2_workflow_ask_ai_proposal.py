@@ -6,7 +6,7 @@ The Workflows workbench and the routed editor page replace the list rows and the
 Implemented in: 0.261.213
 Shared schedule policy and save-error coverage implemented in: 0.261.317
 Refs: microsoft/simplechat#1548
-Updated for the current Ask AI threads, keyed by scope (workflow:personal:...): 1.0.309
+Updated for the current Ask AI threads, keyed by scope (workflow:personal:...): 1.0.414
 
 Phase 4's proposal card opens the workflow editor on the proposal's draft through Edit. Ask AI
 works there too: the draft has no saved workflow behind it, so a turn sends `base: null` and a

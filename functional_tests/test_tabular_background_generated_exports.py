@@ -195,8 +195,8 @@ def test_export_runner_module():
     simplechat_operations_source = read_text(APP_ROOT / 'functions_simplechat_operations.py')
     assert_contains(simplechat_operations_source, 'artifact_idempotency_key', 'idempotent artifact key')
     assert_contains(simplechat_operations_source, 'generated_chat_artifact_address', 'shared artifact identity helper')
-    artifact_sources = read_text(APP_ROOT / 'functions_generated_artifact_sources.py')
-    assert_contains(artifact_sources, 'uuid.uuid5', 'deterministic artifact message identity')
+    artifact_address = read_text(APP_ROOT / 'functions_generated_artifact_address.py')
+    assert_contains(artifact_address, 'uuid.uuid5', 'deterministic artifact message identity')
 
 
 def test_background_xml_stream_is_well_formed_xml():

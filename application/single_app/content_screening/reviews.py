@@ -13,7 +13,6 @@ and keep local tests independent of Azure and Flask application initialization.
 import base64
 import copy
 import json
-import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -23,7 +22,6 @@ from content_screening.contracts import (
     AVAILABLE_STATES,
     SCREENING_FIELD,
     ContentUnit,
-    DocumentHeldError,
     ScreeningConflictError,
     ScreeningError,
     ScreeningValidationError,
@@ -726,123 +724,3 @@ def preview_remediation(scan_id, actor_id, etag, edits, *, repository=None, stor
         "removed_unit_ids": removed[:MAX_PAGE_SIZE], "removed_unit_count": len(removed),
         "warnings": warnings,
     }
-
-
-def remediate_review(scan_id, actor_id, etag, edits, *, repository=None, storage=None):
-    from content_screening.service import create_candidate_scan
-    from functions_approvals import resolve_content_screening_approval
-
-    repository, storage = _repository(repository), _storage(storage)
-    scan, subject, document = _authorized_scan(scan_id, actor_id, repository)
-    _require_current(scan, document, etag)
-    if scan.get("state") not in MUTABLE_STATES:
-        raise ScreeningConflictError()
-    units = _read_units(scan, subject, storage)
-    candidate, _removed, _warnings = apply_edits(units, edits)
-    scan = _replace_scan(
-        repository, scan, state="remediating", review_decision=None,
-        review_operation_id=uuid.uuid4().hex, review_operation_started_at=_timestamp(),
-    )
-    try:
-        _mark_document(repository, subject, document, scan, "remediating")
-        _audit(repository, scan, actor_id, "remediate")
-        assert_subject_access(subject, actor_id, repository=repository)
-        result = create_candidate_scan(
-            scan_id, candidate, actor_id, repository=repository, storage=storage,
-        )
-    except Exception:
-        _hold_failed_review(repository, scan_id, scan["review_operation_id"])
-        raise
-    if (
-        result.get("parent_scan_id") != scan_id or result.get("review_required") is not True
-        or result.get("state") in AVAILABLE_STATES
-    ):
-        raise ScreeningConflictError()
-    resolve_content_screening_approval(scan, actor_id, "remediate")
-    return get_review(result["id"], actor_id, repository=repository)
-
-
-def decide_review(scan_id, actor_id, etag, action, reason, *, acknowledge_flags=False,
-                  repository=None, storage=None):
-    if not isinstance(action, str) or action not in {
-        "approve_with_flags", "approve_clean", "reject", "delete", "retry_publication",
-    }:
-        raise ScreeningValidationError()
-    if not isinstance(reason, str) or not reason.strip() or len(reason) > MAX_REASON_CHARACTERS:
-        raise ScreeningValidationError()
-    if type(acknowledge_flags) is not bool:
-        raise ScreeningValidationError()
-    if action == "approve_with_flags" and acknowledge_flags is not True:
-        raise ScreeningValidationError(code="screening_acknowledgement_required")
-    from content_screening.service import (
-        delete_screened_document,
-        get_effective_policy,
-        publish_scan,
-    )
-    from functions_approvals import resolve_content_screening_approval
-
-    repository = _repository(repository)
-    scan, subject, document = _authorized_scan(
-        scan_id, actor_id, repository, metadata_only=action == "delete",
-    )
-    if document is None:
-        if action != "delete" or not isinstance(etag, str) or not etag or etag != scan.get("_etag"):
-            raise ScreeningConflictError()
-        result = delete_screened_document(scan_id, actor_id, repository=repository, storage=storage)
-        resolve_content_screening_approval(result, actor_id, "delete")
-        return review_summary(result)
-    _require_current(scan, document, etag)
-    retry = action == "retry_publication"
-    if retry:
-        if not _retryable_publication(scan) or (scan.get("review_decision") or {}).get("actor_id") != actor_id:
-            raise ScreeningConflictError()
-    elif scan.get("state") not in MUTABLE_STATES and not (
-        action == "delete" and scan.get("state") in {"rejected", "deleting"}
-    ):
-        raise ScreeningConflictError()
-    if action.startswith("approve") or retry:
-        if not retry and scan.get("state") != "pending_review":
-            raise DocumentHeldError()
-        storage = _storage(storage)
-        units = _read_units(scan, subject, storage)
-        result = _read_result(scan, subject, storage)
-        if not _complete_result(scan, units, result):
-            raise DocumentHeldError()
-        if hash_payload(get_effective_policy(subject, repository=repository)) != scan["policy_fingerprint"]:
-            raise ScreeningConflictError()
-        release_action = scan["review_decision"]["action"] if retry else action
-        if release_action == "approve_clean" and (
-            result["status"] != "pass" or result["findings"]
-            or not scan.get("parent_scan_id") or scan.get("sanitized") is not True
-        ):
-            raise DocumentHeldError()
-    decision = copy.deepcopy(scan["review_decision"]) if retry else {
-        "scan_id": scan_id, "source_revision": subject.source_revision,
-        "content_fingerprint": scan.get("content_fingerprint"),
-        "policy_fingerprint": scan.get("policy_fingerprint"),
-        "policy_snapshot_hash": hash_payload(scan.get("policy")),
-        "actor_id": actor_id, "action": action, "reason": reason.strip(),
-        "decided_at": _timestamp(), "acknowledged_flags": acknowledge_flags,
-    }
-    state = "rejected" if action == "reject" else "deleting" if action == "delete" else "publishing"
-    scan = _replace_scan(
-        repository, scan, state=state, review_decision=decision,
-        review_operation_id=uuid.uuid4().hex, review_operation_started_at=_timestamp(),
-    )
-    try:
-        _mark_document(repository, subject, document, scan, state)
-        _audit(repository, scan, actor_id, action)
-        assert_subject_access(subject, actor_id, repository=repository)
-        if action.startswith("approve") or retry:
-            result = publish_scan(scan_id, actor_id, repository=repository, storage=storage)
-        elif action == "delete":
-            result = delete_screened_document(scan_id, actor_id, repository=repository, storage=storage)
-        else:
-            result = scan
-    except Exception:
-        _hold_failed_review(repository, scan_id, scan["review_operation_id"])
-        raise
-    resolve_content_screening_approval(result, actor_id, decision["action"])
-    if action == "delete":
-        return review_summary(result)
-    return get_review(scan_id, actor_id, repository=repository)

@@ -5,7 +5,7 @@ Version: 0.261.188
 Implemented in: 0.261.137
 Group retired MCP remote reconfiguration requirement: 0.261.178
 On a phone the actions and the Call agent tools share one scrolling column: 0.261.188
-Updated for the current MCP Server template picker: 1.0.309 (one Server template select;
+Updated for the current MCP Server template picker: 1.0.414 (one Server template select;
 group scope drops its Ready-to-use servers and keeps the vendor compatibility profiles).
 
 Exercises the real action collection, editor and connection-test path against closed

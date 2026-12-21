@@ -42,6 +42,12 @@ line against the fixture, and every difference is one of these deliberate change
 - planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
   and states that a step using an earlier output's maker reads it or what it was made from.
 
+Recaptured in 1.0.313 (run 26: a "run it now" answer reflects the run). The capture was diffed
+line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow run instructions say every compose step is given started_workflows,
+  and that a plan starting a saved workflow never also does that workflow's own work;
+- plans: a workflow_run step is ordered before the compose step.
+
 Never regenerate it to make this test pass. After merging an upstream change to these paths, regenerate
 it from the upstream commit itself, without this feature:
 

@@ -7,7 +7,7 @@ Implemented in: 0.261.325
 Only closed synthetic HTTP is replaced. Test direct actions, permitted directory
 controls, tour lifetime, category refresh, status/loading, bounded overflow and
 keyboard dismissal with production CSS, including the 767/768 breakpoint.
-Updated for the current public directory header: 1.0.309 (it adds Chat with all public, so on a
+Updated for the current public directory header: 1.0.414 (it adds Chat with all public, so on a
 phone Create public workspace sits in More actions; navigation waits for the directory's header).
 """
 

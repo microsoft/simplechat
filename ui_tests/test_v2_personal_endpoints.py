@@ -5,7 +5,7 @@ Version: 0.261.315
 Implemented in: 0.261.315
 
 Exercise the shared connection editor with personal APIs, not an admin session.
-Updated for the current connection editor: 1.0.309 (the process registers the platform hooks the
+Updated for the current connection editor: 1.0.414 (the process registers the platform hooks the
 real routes call; a classic Foundry connection's URL is "Foundry endpoint"; a new Custom
 connection picks each model's Request API instead of one connection-level Custom API type).
 The closed fixture uses Azure Playwright when configured, or the established

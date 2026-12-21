@@ -6,7 +6,7 @@ Implemented in: 0.261.161
 The workflow editor is a routed page whose draft freezes the group switcher, as Settings does: 0.261.271
 No journey hands off to classic any more: the group is deleted natively and an inactive group's
 managers keep their Manage sections: 0.261.448
-Updated for the current workspace pages: 1.0.309 (Upload needs the deployment to report documents
+Updated for the current workspace pages: 1.0.414 (Upload needs the deployment to report documents
 ready, a refocus re-reads the bootstrap only 15 seconds after the last read, and a group's
 overview reads every section's count, so the off-page group gets empty document stores).
 

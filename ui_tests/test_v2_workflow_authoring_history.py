@@ -4,7 +4,7 @@ Offline real-bundle cross-surface workflow Undo/Redo regressions.
 Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.123
-Updated for the current Execution card, where Chat capabilities is a mode choice: 1.0.309
+Updated for the current Execution card, where Chat capabilities is a mode choice: 1.0.414
 
 Reuses the closed M5B authoring harness, local production assets, and actual
 compiler. No live app, model, workflow admission, publication, or Azure browser.

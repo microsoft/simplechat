@@ -32,7 +32,7 @@ import pytest
 from werkzeug.utils import secure_filename
 
 from test_analysis_artifact_publication import (
-    artifact_sources, load_functions, publication, saved_analysis,
+    artifact_sources, generated_chat_artifact_address, load_functions, publication, saved_analysis,
 )
 from test_workflow_for_each_execution import execute_loop, loop_definition, loop_runtime
 from test_workflow_result_store import FakeBlobService
@@ -156,8 +156,9 @@ def artifact_services(publication, monkeypatch):
         "orchestration_artifact_file_extensions": orchestration_artifact_file_extensions,
         "get_settings": lambda: settings,
         "TABULAR_EXTENSIONS": {"csv", "json"}, "log_event": lambda *args, **kwargs: None,
+        "generated_chat_artifact_address": generated_chat_artifact_address,
         **{name: getattr(artifact_sources, name) for name in (
-            "generated_chat_artifact_address", "generated_artifact_source_metadata",
+            "generated_artifact_source_metadata",
             "authorize_generated_artifact_preparation", "authorize_generated_artifact_source",
             "has_generated_artifact_source",
         )},

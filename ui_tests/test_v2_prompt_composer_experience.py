@@ -6,7 +6,7 @@ Implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
 Picker search regression fixture updated in: 0.261.395
 Updated for the current composer (documents_available; sources picker read through
-/api/v2/document-sources with per-workspace tags; sends carry document_source_selection): 1.0.309
+/api/v2/document-sources with per-workspace tags; sends carry document_source_selection): 1.0.414
 
 The existing harness bundles the real Composer, MessageList, editors, and stores.
 Only HTTP boundaries are mocked. Canonical messages use the real Python metadata
@@ -49,8 +49,11 @@ import harness_build as hb  # noqa: E402
 from functions_prompt_metadata import build_prompt_selection_metadata  # noqa: E402
 from test_v2_chat_context_selection import ContextApi, open_picker, pick_context  # noqa: E402
 from composer_helpers import open_composer_tools  # noqa: E402
-from v2_admin_settings import connect_options  # noqa: E402, F401
+from v2_admin_settings import connect_options  # noqa: E402
 from v2_pending_action_stubs import answer_background_poll  # noqa: E402
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui

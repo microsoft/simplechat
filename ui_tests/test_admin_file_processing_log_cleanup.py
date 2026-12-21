@@ -3,7 +3,7 @@
 UI test for Admin Settings file processing log cleanup.
 Version: 0.250.075
 Implemented in: 0.250.075
-Updated for the current Admin Settings layout: 1.0.309 (the card moved to the
+Updated for the current Admin Settings layout: 1.0.414 (the card moved to the
 Logging & Health pane partial and the General pane no longer exists).
 
 This test validates safe cleanup controls, confirmation behavior, request

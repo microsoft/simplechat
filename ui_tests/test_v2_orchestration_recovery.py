@@ -12,7 +12,7 @@ Empty pending-credential polling fixture updated in: 0.261.341
 Delayed detail, list and reconciliation reads fenced in: 0.261.356
 Available-information completion and explicit output-only continuation covered in: 0.261.399
 Qualified calculation output/action gap guards covered in: 0.261.446
-Updated for the current review drawer: 1.0.309 (the drawer can redraw its recovery notice after
+Updated for the current review drawer: 1.0.414 (the drawer can redraw its recovery notice after
 the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
 
 The production controller, SSE reader, stores, message list, and Run drawer execute
@@ -359,14 +359,17 @@ def start_failure(page, api):
     expect(page.get_by_role("button", name="Retry from failed step").first).to_be_enabled()
 
 def open_recovery_details(scope):
-    """Advanced controls are explicit disclosures, never default diagnostic panels."""
+    """Advanced controls are explicit disclosures, never default diagnostic panels.
+
+    An open disclosure has open="", which is falsy, so only a missing attribute means closed.
+    """
     activity = scope.locator('[data-testid="quiet-activity"] > details')
-    if activity.count() and not activity.first.get_attribute("open"):
+    if activity.count() and activity.first.get_attribute("open") is None:
         activity.first.locator("summary").first.click()
     details = scope.locator('section[aria-label="Orchestration recovery"] > details')
     for index in range(details.count()):
         item = details.nth(index)
-        if not item.get_attribute("open"):
+        if item.get_attribute("open") is None:
             item.locator("summary").first.click()
 
 
@@ -1010,8 +1013,13 @@ def test_stop_on_a_legacy_run_releases_it_with_the_server_message(recovery_ui):
     page.get_by_role("button", name="Approve and run the plan").click()
     expect(page.get_by_test_id("quiet-activity").get_by_role("status")).to_be_visible()
     run_id = api.plan["run_id"]
+    # Refuse the run only once Stop can be pressed: a status poll that is refused first would end
+    # the run and take the button away.
+    page.evaluate("() => window.OrchHarness.mount('mount-b', 'Composer')")
+    stop = page.get_by_role("button", name="Stop generating")
+    expect(stop).to_be_visible()
     api.legacy.add(run_id)
-    stop_from_composer(page)
+    stop.click()
     expect(page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first).to_be_visible()
     assert run_id not in main_state(page)["inFlight"]
     assert not has_active_orchestration(page)

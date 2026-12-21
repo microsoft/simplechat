@@ -12,7 +12,7 @@ Workspace chat deep-link launch and creation: 0.261.473
 Whole-workspace launch and reasoning roundtrip: 0.261.474
 Links are created in the workspaces' Links sections, not from the chat: 0.261.523
 Shared-editor upload lifecycle stabilization: 0.261.484
-Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.309
+Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.414
 
 The real Composer, DocumentExplorer, stores, router, and request builders run in the
 existing Playwright harness. The shared connection fixture supports a configured Azure
@@ -41,9 +41,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import harness_build as hb  # noqa: E402
-from playwright_connection import connect_options  # noqa: E402,F401
+from playwright_connection import connect_options  # noqa: E402
 from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from ui_tests.fixtures.public_documents import chat_list  # noqa: E402
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui

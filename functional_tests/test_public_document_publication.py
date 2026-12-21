@@ -347,9 +347,11 @@ def publication(publication_modules):
     patch.setattr(canonical, "CosmosHttpResponseError", StoreFailure)
     env.canonical = canonical
 
+    env.publication_view = load_real_module(patch, "functions_public_document_publication_view")
     env.publication_module = load_real_module(patch, "functions_public_document_publication")
     env.collaboration_module = load_real_module(patch, "functions_public_document_collaboration")
     route = load_real_module(patch, "route_backend_public_document_collaboration")
+    patch.setattr(env.publication_view, "publication", canonical)
     patch.setattr(env.publication_module, "publication", canonical)
     patch.setattr(env.publication_module, "delete_document_revision", delete_revision)
     patch.setattr(env.publication_module, "delete_notifications_by_metadata", cleanup_notices)

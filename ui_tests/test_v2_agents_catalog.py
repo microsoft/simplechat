@@ -3,7 +3,7 @@
 Browser coverage for the native V2 Agents catalogue (Refs #1722, row 1).
 Version: 0.261.305
 Implemented in: 0.261.305
-Updated for the current chat send path: 1.0.309 (an agent send first reads the
+Updated for the current chat send path: 1.0.414 (an agent send first reads the
 action-recovery CSRF context and checks action health, so the fixture answers both).
 
 Load the real production SPA and local assets using the shared Azure-capable

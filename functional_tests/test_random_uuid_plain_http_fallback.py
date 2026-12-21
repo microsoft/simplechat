@@ -2,8 +2,8 @@
 # test_random_uuid_plain_http_fallback.py
 """
 Functional test for random ids on a plain-HTTP host.
-Version: 1.0.309
-Implemented in: 1.0.309
+Version: 1.0.414
+Implemented in: 1.0.414
 
 This test ensures that sending a chat message does not depend on
 `crypto.randomUUID`, which browsers offer only in secure contexts (HTTPS and
@@ -43,7 +43,7 @@ EXISTENCE_CHECK = re.compile(
     r"|&&\s*[\w.]+\.randomUUID\b(?!\()"
 )
 
-# The files whose send, retry, edit and save paths called randomUUID() unguarded before 1.0.309.
+# The files whose send, retry, edit and save paths called randomUUID() unguarded before 1.0.414.
 V2_CALLERS = (
     "stores/chatStore.ts",
     "lib/endpoints.ts",

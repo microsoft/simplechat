@@ -4,7 +4,7 @@ UI test for Admin Settings multi-modal Vision Model options.
 
 Version: 0.250.066
 Implemented in: 0.250.066
-Updated for the current Admin Settings layout: 1.0.309 (the Vision Model select
+Updated for the current Admin Settings layout: 1.0.414 (the Vision Model select
 lives in a pane partial, so the template is read composed).
 
 This test ensures enabled GPT 5.6 and later models are recognized across

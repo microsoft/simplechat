@@ -5,7 +5,7 @@ Version: 1.0.257
 Implemented in: 0.261.308
 Session recovery coverage added in: 0.261.338
 Calendar message action implemented in: 0.261.338
-Updated for the current run history, which draws the picked run from its steps read: 1.0.309
+Updated for the current run history, which draws the picked run from its steps read: 1.0.414
 Refs: microsoft/simplechat#1550, microsoft/simplechat#1543
 
 The production MessageList, PlanReplaySaveCard, WorkflowEditorDialog and WorkflowRunHistory run in

@@ -1,7 +1,7 @@
 # test_orchestration_harness_routes.py
 """
 Real authenticated routes and bootstrap for orchestration file admission.
-Version: 1.0.236
+Version: 1.0.324
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Paused run continued by the request that started it: 0.261.482
@@ -734,8 +734,8 @@ def test_the_request_hook_continues_a_paused_run_before_following_a_failed_one()
     scheduler_source = (APP / "functions_orchestration_scheduler.py").read_text(encoding="utf-8")
     # The run's own deferral is the last one: from 0.261.554 the scheduler's pass over a run's
     # files defers the same way, earlier in the file.
-    deferral = scheduler_source.rindex('"state": "session_required"')
-    assert scheduler_source.count('"state": "session_required"') == 2
+    deferral = scheduler_source.rindex('self.deferred(selector, "session_required")')
+    assert scheduler_source.count('self.deferred(selector, "session_required")') == 2
     assert scheduler_source.index("terminal = self.terminal_condition(record)") < deferral < scheduler_source.index(
         "owned = self.claim(selector, mode)"
     )
@@ -997,7 +997,7 @@ def test_real_http_execution_renders_two_files_from_one_retained_result(real_htt
     assert len(harness.model_calls) == 1 and harness.blobs.file_uploads == 2
 
     services = harness.services()
-    screening = importlib.import_module("content_screening.access")
+    importlib.import_module("content_screening.access")
     screening_history = importlib.import_module("content_screening.history")
     with harness.publication_only(services):
         detail = runtime.client.get(

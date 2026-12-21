@@ -4,7 +4,7 @@ Classic and V2 screening policy editor parity, using their real browser assets.
 Version: 0.261.127
 Implemented in: 0.261.108
 Empty-policy activation coverage: 0.261.114
-Updated for the current V2 workspace controls: 1.0.309 (the Screening scans button
+Updated for the current V2 workspace controls: 1.0.414 (the Screening scans button
 renders only while Content Screening is enabled).
 
 Validate custom rules, shared packs, disabled AI settings, independent model

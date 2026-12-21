@@ -5,7 +5,7 @@ Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.213
 Refs: microsoft/simplechat#1548
-Updated for the current composer, which offers # documents only when documents_available is set: 1.0.309
+Updated for the current composer, which offers # documents only when documents_available is set: 1.0.414
 
 Covers the "Done when" instruction end to end (highlights, Previously, Undo this change, a single
 field Revert and Confirm and save, with the Run as case), the three `#` placement outcomes and a

@@ -4,7 +4,7 @@ Offline real-bundle browser tests for editing a structured workflow's steps in t
 Version: 1.0.296
 Implemented in: 0.261.122
 The task builder replaces List and Flow authoring: 1.0.284
-Updated for the current task builder canvas: a drag waits for the canvas to stop moving: 1.0.309
+Updated for the current task builder canvas: a drag waits for the canvas to stop moving: 1.0.414
 
 Uses the existing fictional, closed API harness and real Python compiler.
 Only explicit scoped Save and data-only compiler previews may write requests.

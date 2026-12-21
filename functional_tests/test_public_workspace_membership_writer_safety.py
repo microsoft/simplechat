@@ -42,6 +42,7 @@ from azure.cosmos import exceptions as cosmos_exceptions
 
 from test_file_sync_concurrent_write_safety import FakeContainer
 from test_support.agent_delegation import APP_ROOT
+from test_support.public_error_names import add_public_error_names
 
 
 APP_DIR = Path(APP_ROOT)
@@ -142,6 +143,7 @@ def _exec_names(filename, names, namespace):
                 selected.append(node)
                 found.update(t for t in targets if t in names)
     assert found == set(names), f"Missing definitions in {filename}: {set(names) - found}"
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), filename, "exec"), namespace)
 
 
@@ -157,6 +159,7 @@ def _exec_nested_handlers(filename, container_func, names, namespace):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names:
             stripped = copy.deepcopy(node)
             stripped.decorator_list = []
+            add_public_error_names(namespace)
             exec(compile(ast.Module(body=[stripped], type_ignores=[]), filename, "exec"), namespace)
             found.add(node.name)
     assert found == set(names), f"Missing nested handlers: {set(names) - found}"

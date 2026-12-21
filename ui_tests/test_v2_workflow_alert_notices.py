@@ -8,7 +8,7 @@ Must-acknowledge alerts, sounds and team delivery: 0.261.235
 Hanging from the bell rather than My Workspace, whatever the chat rail's scroll, with a row of
 its own under the rail's header for an alert that needs acknowledgment: 0.261.236
 Open run in Open workflow's place for an alert that names its run: 0.261.251
-Updated for the current shell: on a phone the notice drops from the header bell, the glass colour is compared whatever syntax the browser serialises, and the Preferences tab's fact memory and Microsoft 365 reads are answered: 1.0.309
+Updated for the current shell: on a phone the notice drops from the header bell, the glass colour is compared whatever syntax the browser serialises, and the Preferences tab's fact memory and Microsoft 365 reads are answered: 1.0.414
 
 Exercises the real rail, bell, notice, card, live region, stores and both notification
 runtimes, bundled by fixtures/workflow_alerts. Only HTTP answers and the browser APIs a

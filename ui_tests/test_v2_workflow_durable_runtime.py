@@ -6,7 +6,7 @@ Implemented in: 0.261.111
 Workflow status freshness and readable run labels: 0.261.362
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 All new and durable workflows are durable without a toggle, with legacy upgrade in Execution: 0.261.381
-Updated for the current workflow editor: a task's approval is set in its task builder settings (1.0.284): 1.0.309
+Updated for the current workflow editor: a task's approval is set in its task builder settings (1.0.284): 1.0.414
 
 These tests use the real V2 SPA bundle with a closed API fixture. They cover
 durable authoring defaults, pre-task approval payloads, queued run responses,

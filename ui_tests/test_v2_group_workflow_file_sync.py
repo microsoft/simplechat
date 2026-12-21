@@ -4,7 +4,7 @@ UI tests for group workflow File Sync triggers, stored alerts and approvals in n
 Version: 1.0.296
 Implemented in: 0.261.141
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
-Updated for the task builder, where a task's document action is edited, and the phone's sections button: 1.0.309
+Updated for the task builder, where a task's document action is edited, and the phone's sections button: 1.0.414
 
 These tests use the real V2 SPA bundle with the closed workflow fixture. The fixture answers the
 group File Sync source list with the real `_serialize_workflow_file_sync_source`, and validates

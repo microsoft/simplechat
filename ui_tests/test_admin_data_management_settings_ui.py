@@ -10,7 +10,7 @@ Updated in: 0.250.104
 Updated in: 0.250.105
 Updated in: 0.250.106
 Updated in: 0.250.108
-Updated for the current Admin Settings layout: 1.0.309 (Data Management split into the
+Updated for the current Admin Settings layout: 1.0.414 (Data Management split into the
 Backup & Recovery group's Backup, Migrate, Restore, Cosmos Editor and Jobs tabs).
 
 This test ensures admins can discover the Data Management tab, see the

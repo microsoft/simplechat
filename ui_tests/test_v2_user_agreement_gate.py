@@ -5,7 +5,7 @@ user uploads files, shown before the chat composer or the documents explorer sen
 Version: 0.261.448
 Implemented in: 0.261.448
 Send held while a file waits on the agreement (the race a reviewer found): 0.261.448
-Updated for the current documents readiness gate: 1.0.309 (the seeded bootstrap reports
+Updated for the current documents readiness gate: 1.0.414 (the seeded bootstrap reports
 documents_available, without which the explorer offers no Upload and the editor no Attach file).
 
 The real chat composer editor, the whole chat composer with its Send control, and the real documents

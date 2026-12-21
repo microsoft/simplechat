@@ -1,10 +1,10 @@
 # check_known_failures_shrink.py
 """Fail when a known-failures list gains an entry.
 
-Version: 1.0.309
+Version: 1.0.414
 Implemented in: 0.261.494
-``--list`` names the list, so ui_tests/known_failures.txt is checked too: 1.0.309
-The change that creates a list passes, since there is no earlier list to compare with: 1.0.309
+``--list`` names the list, so ui_tests/known_failures.txt is checked too: 1.0.414
+The change that creates a list passes, since there is no earlier list to compare with: 1.0.414
 
 The known-failures list records tests that fell behind the application before the
 suite was normalized. It may only shrink: a change that breaks a test must fix the

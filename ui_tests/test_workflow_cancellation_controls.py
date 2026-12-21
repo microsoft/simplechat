@@ -3,7 +3,7 @@
 UI test for workflow cancellation controls.
 Version: 0.261.111
 Implemented in: 0.250.062
-Updated for the current classic workflow modules: the modules they now import are served from the application: 1.0.309
+Updated for the current classic workflow modules: the modules they now import are served from the application: 1.0.414
 
 This test ensures personal and group workflow views expose a cancel control for
 active runs, send the cancellation request to the scoped API, and keep the

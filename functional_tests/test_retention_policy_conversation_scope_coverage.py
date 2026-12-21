@@ -19,6 +19,7 @@ import os
 import sys
 import types
 import uuid
+from test_support.public_error_names import add_public_error_names
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -134,6 +135,7 @@ def load_source_members(path, function_names, assignment_names=None, namespace=N
     loaded_namespace = dict(namespace or {})
     loaded_namespace.setdefault('__builtins__', __builtins__)
     module = ast.Module(body=selected_nodes, type_ignores=[])
+    add_public_error_names(loaded_namespace)
     exec(compile(module, path, 'exec'), loaded_namespace)
     return loaded_namespace
 

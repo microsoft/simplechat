@@ -11,7 +11,7 @@ Conversation cache metrics updated in: 0.250.034
 Cosmos maintenance cleanup updated in: 0.250.038
 Cosmos index apply action updated in: 0.250.039
 Scale left navigation updated in: 0.250.045
-Updated for the current Admin Settings layout: 1.0.309 (Scale split into Redis & Caching
+Updated for the current Admin Settings layout: 1.0.414 (Scale split into Redis & Caching
 and Cosmos tabs with Front Door under Network, sidebar rendered from admin_settings_nav,
 DAI debug gate reads settings.enable_dai_debug).
 

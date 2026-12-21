@@ -3,7 +3,7 @@
 UI test for the V2 app-shell workflow run tracker in the real production SPA.
 Version: 0.261.251
 Implemented in: 0.261.251
-Updated for the current bootstrap refresh: a focus refresh within 15 seconds of the last read is skipped, so the failed-start test moves the page clock past it: 1.0.309
+Updated for the current bootstrap refresh: a focus refresh within 15 seconds of the last read is skipped, so the failed-start test moves the page clock past it: 1.0.414
 
 This test ensures that the one run tracker the V2 app shell owns starts and stops at the right
 moments in the real built SPA, served from `application/single_app/static/v2` with every server

@@ -3,7 +3,7 @@
 Production-SPA browser coverage for React v2 OneNote workspace uploads.
 Version: 0.261.142
 Implemented in: 0.261.142
-Updated for the current workspace documents page: 1.0.309 (the bootstrap marks documents available, which now gates the upload picker)
+Updated for the current workspace documents page: 1.0.414 (the bootstrap marks documents available, which now gates the upload picker)
 
 Use the existing closed-API SPA fixture and Azure Playwright connection support.
 Only synthetic file bytes enter the browser; no application login, Azure writes,

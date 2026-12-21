@@ -8,7 +8,7 @@ Independent Profile chat reconnect coverage implemented in: 0.261.034
 Shared pending-action renderer coverage implemented in: 0.261.038
 Self-authored Run as binding coverage implemented in: 0.261.229
 Workflow authorization names and navigation implemented in: 0.261.374
-Updated for the current Admin Settings: 1.0.309 (retrieval card is read from the Enterprise Connections pane; preferences return the administrator's available sources;
+Updated for the current Admin Settings: 1.0.414 (retrieval card is read from the Enterprise Connections pane; preferences return the administrator's available sources;
 the workflow activity module is loaded as an ES module; Profile permission help states one rule for every source)
 
 Uses the real local templates, Bootstrap, and browser modules with deterministic

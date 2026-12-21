@@ -3,7 +3,7 @@
 Browser tests for `#` document and tag references in the plan editor's Ask AI.
 Version: 0.261.201
 Implemented in: 0.261.201
-Updated for the current composer: 1.0.309 (`#` references and Add context need the bootstrap's
+Updated for the current composer: 1.0.414 (`#` references and Add context need the bootstrap's
 documents_available feature, so the seeded features include it).
 
 The plan editor's input is restricted: it offers `#` documents and tags and Add context, but no

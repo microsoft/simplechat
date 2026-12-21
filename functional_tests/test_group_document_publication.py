@@ -279,6 +279,7 @@ def publication(publication_modules):
     patch.setattr(canonical, "CosmosHttpResponseError", StoreFailure)
     for module in (env.collaboration, env.group_publication):
         patch.setattr(module, "cosmos_group_documents_container", env.source)
+    patch.setattr(env.group_publication_view, "publication", canonical)
     patch.setattr(env.group_publication, "publication", canonical)
     patch.setattr(env.group_publication, "delete_document_revision", docs.delete_document_revision)
     patch.setattr(env.group_publication, "delete_notifications_by_metadata", cleanup_notices)
