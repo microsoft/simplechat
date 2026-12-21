@@ -2,7 +2,7 @@
 # test_workflow_store_layering.py
 """
 Functional test for the workflow stores that no longer import the modules above them.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.235
 
 This test ensures that the definitions, the journal, the runtime store, the result store and the

@@ -47,6 +47,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 from public_chat_scope_state import PublicChatScopeError
 from functions_document_readiness import documents_ready_required
 from functions_route_errors import log_route_exception
+from public_errors import public_error_message
 
 
 # Names other modules take from this one, through `from route_backend_public_documents import *` or by name.
@@ -1027,11 +1028,11 @@ def register_route_backend_public_documents(bp):
                 'document_id': doc_id,
             }), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_approve_public_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_approve_public_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be approved.', context='api_approve_public_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_approve_public_generated_artifact', e)
             return jsonify({'error': 'Error approving generated artifact.'}), 500
@@ -1107,11 +1108,11 @@ def register_route_backend_public_documents(bp):
 
             return jsonify({'message': 'Generated artifact request denied and removed from the public workspace.'}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_deny_public_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_deny_public_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be denied.', context='api_deny_public_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_deny_public_generated_artifact', e)
             return jsonify({'error': 'Error denying generated artifact.'}), 500
@@ -1166,11 +1167,11 @@ def register_route_backend_public_documents(bp):
 
             return jsonify({'message': 'Generated artifact request canceled.'}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_cancel_public_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_cancel_public_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be cancelled.', context='api_cancel_public_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_cancel_public_generated_artifact', e)
             return jsonify({'error': 'Error canceling generated artifact.'}), 500

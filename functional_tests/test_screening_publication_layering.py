@@ -2,7 +2,7 @@
 # test_screening_publication_layering.py
 """
 Functional test for import layering part C: screening publication receives the document helpers.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.305
 
 This test ensures that content_screening.publication does not import functions_documents, that its

@@ -2,7 +2,7 @@
 # test_document_layering.py
 """
 Functional test for import layering part C: document search, source discovery and provenance.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.304
 
 This test ensures that search and source discovery read the revision-family and tag-filter helpers

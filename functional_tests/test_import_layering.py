@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the import layering guard of application/single_app.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.214
 
 This test ensures that application modules import only from their own band or a

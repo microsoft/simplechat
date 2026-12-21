@@ -58,6 +58,7 @@ from functions_orchestration_acts_on import (
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_person_fields import (
     PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    agent_send_entries,
     answer_texts, clarification_values, person_field_findings, settle_person_fields,
 )
 from functions_orchestration_context import (
@@ -519,6 +520,11 @@ model ({"type":"model"}) when workflow_planning.default_model.action_kinds inclu
 the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as
 "self" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with
 the user's access.
+A run sees only its task's instructions and inputs, so a task whose work is on the public web says
+so in task_actions: "web_search" to look pages up, "url_fetch" to read pages by the full links its
+instructions name, which must be links the user gave in this turn. Run such a task on the default
+model when workflow_planning.default_model.action_kinds include the kind; each run then searches or
+reads for itself. A model task with no kinds and no inputs works from its instructions alone.
 
 catalog.workflows are the user's existing workflows. When one already does what the user asks and
 the user has not said whether to use it or to create another, ask before planning with the workflow
@@ -555,9 +561,26 @@ Starting a workflow is not a deliverable, so declare none for a workflow_run ste
 only starts workflows, declare no deliverables, plan only the workflow_run steps and set no
 final_response: the server writes the reply. Otherwise answer the rest of the request as usual and
 select that answer as final_response. The plan always waits for the user to approve it, and the
-server adds to the reply whether each workflow started. Never say that a workflow started, ran or
-finished, and never promise its results in this conversation: they appear on the workflow's run
-page, in its own conversation and in its alerts.
+server adds to the reply whether each workflow started. Every compose step is given
+started_workflows, what became of each workflow the plan started and where its result is, so
+never write in an instruction whether a workflow started, ran or finished, or what it found.
+
+A plan that starts a saved workflow never also does that workflow's own work: plan no other step
+that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see
+what it produces. The workflow's run does that work and its result reaches this chat. When a
+compose step may not read the run (its catalog entry is not "waitable"), the answer says the
+workflow started and where its result will appear.
+"""
+
+# Appended after the run instructions only when the catalog marks a workflow
+# "saved_in_this_conversation": a proposal in this conversation saved it (run 26). Without such an
+# entry the prompt is exactly what it was.
+WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS = """Workflows saved in this conversation. A catalog.workflows entry whose "saved_in_this_conversation" is
+true was saved from a proposal in this conversation. When the user asks to run or start "it", "the
+workflow" or "that workflow" now, and exactly one entry has "saved_in_this_conversation" true, that
+is the workflow named: plan a workflow_run step for it. What the user adds about this run (for
+example that an earlier period has no data yet) is said in the answer; it does not replace starting
+the saved workflow with steps of your own.
 """
 
 # Appended after the run instructions only when the planner's catalog marks a workflow "waitable":
@@ -575,6 +598,15 @@ answer says its result will be posted to this chat later. Never say that the wor
 never invent its results: the compose step receives them. When the user only asks to start a
 workflow, or its "waitable" is not true, follow the rule above and let no step read it.
 """
+
+def projection_saved_here(projection):
+    """Whether the planner's projection marks any workflow as saved from this conversation (run 26)."""
+    catalog = projection.get('catalog') if isinstance(projection, dict) else None
+    entries = catalog.get('workflows') if isinstance(catalog, dict) else None
+    return isinstance(entries, list) and any(
+        isinstance(entry, dict) and entry.get('saved_in_this_conversation') is True for entry in entries
+    )
+
 
 # Appended to the system prompt only when the request offers the workflow_results capability, so a
 # request that cannot read a stored workflow result sees exactly the prompt it always did.
@@ -621,7 +653,9 @@ a "loop" and exactly two "tasks":
   each document and reviews it; the second runs once, after every review, and writes the report from
   them. Instructions must stand alone: a run sees no part of this conversation. runner is
   {"type":"agent","agent_ref":<agent handle>} only for a catalog agent whose "local" is true, or
-  {"type":"model"}; leave it out to use the default model.
+  {"type":"model"}; leave it out to use the default model. A hand-off task has no "task_actions":
+  workflow_planning.default_model, when present, describes workflow_propose tasks only, so a
+  hand-off task on the default model cannot search the web, read links or read Microsoft 365.
 - "outputs" is optional: one entry for each file the request asks the run to make. Declare each file
   as a file deliverable of the plan, list it in the workflow_handoff step's "delivers", and give it
   an output {"deliverable":<its id>,"output_format","profile"}, with "title", "sheet_name" or
@@ -778,7 +812,7 @@ Gather placement describes planning purpose, not a read-only promise; charting r
 rows remains part of that knowledge step.
 
 """),
-    (('action_invoke',), PERSON_FIELD_INSTRUCTIONS),
+    (('action_invoke', 'agent_invoke'), PERSON_FIELD_INSTRUCTIONS),
     (('action_invoke',), """An action whose catalog says document_binding_supported can read selected workspace
 documents directly, including their available native metadata. Bind its exact source IDs
 in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly
@@ -1165,6 +1199,8 @@ def build_planner_messages(
             workflow_instructions += '\n\n' + WORKFLOW_RUN_INSTRUCTIONS
             if projection_offers_wait(payload['workflow_planning']):
                 workflow_instructions += '\n\n' + WORKFLOW_RUN_WAIT_INSTRUCTIONS
+            if projection_saved_here(payload['workflow_planning']):
+                workflow_instructions += '\n\n' + WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_RESULTS in offered:
             workflow_instructions += '\n\n' + WORKFLOW_RESULTS_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_HANDOFF in offered:
@@ -2334,7 +2370,9 @@ def plan_request(
     person_fields = {
         'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
         'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
-        'actions': context.get('actions') or (), 'kept': frozenset(getattr(successor, 'kept', None) or ()),
+        # An agent's steps are held to the same fields as an action's (from 1.0.325).
+        'actions': [*(context.get('actions') or ()), *agent_send_entries(context.get('agents'))],
+        'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }
     # The person's own words, which an address in an item nobody sees first is compared with. Never
     # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.

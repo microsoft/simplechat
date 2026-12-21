@@ -2,7 +2,7 @@
 # test_orchestration_collaboration_layering.py
 """
 Functional test for the orchestration collaboration import layering (part B, first group).
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.303
 
 This test ensures that collaboration storage, orchestrating in a shared conversation, plan revision

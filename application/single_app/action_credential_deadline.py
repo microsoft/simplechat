@@ -8,6 +8,17 @@ import math
 
 MAX_HUMAN_WAIT_SECONDS = 86400
 OUTCOME_PENDING = "pending"
+# The waits only the person can end: an answer to a question, or credentials for an action.
+PERSON_WAIT_KINDS = frozenset({"action_credentials", "user_input"})
+
+
+def person_waits(record):
+    """Whether this run waits on its person for anything: an agent's question, a form, credentials."""
+    getter = record.get if isinstance(record, Mapping) else lambda key, default=None: getattr(record, key, default)
+    return any(
+        isinstance(wait, Mapping) and wait.get("kind") in PERSON_WAIT_KINDS
+        for wait in (getter("pending_results", None) or {}).values()
+    )
 
 
 def run_form_waits(record, *, waiting_only=True):
@@ -75,6 +86,40 @@ def execution_deadline(value, *, now=None):
             # wait is the person's. Any other wait keeps its bound, beside what is already credited.
             seconds = waited if run_form_waits(value) else max(seconds, min(MAX_HUMAN_WAIT_SECONDS, waited))
     return deadline + timedelta(seconds=seconds)
+
+
+def execution_timeout_at(record):
+    """The first moment ``execution_deadline`` is passed for a run that pauses now (from 1.0.324).
+
+    For a run that waits on the person for something other than only its own forms. While such a
+    wait is under its bound the credited time grows as fast as the clock, so the deadline moves away
+    as fast as it is approached; once the bound is reached it stands still. Every input is a saved
+    field of the run, so the moment is fixed when the run pauses. A run that waits on nobody has
+    the deadline with what was credited before. None when the saved deadline cannot be read: the
+    scheduler then looks at the run, and reports the saved state it cannot read, as before.
+    """
+    try:
+        deadline = datetime.fromisoformat(record["execution_deadline_at"])
+        if deadline.tzinfo is None:
+            return None
+        credited = record.get("credential_wait_seconds", 0) or 0
+        if type(credited) not in (int, float) or not math.isfinite(credited) or credited < 0:
+            return None
+        started = record.get("credential_wait_started_at")
+        if record.get("status") != "waiting" or not started or not person_waits(record):
+            moment = deadline + timedelta(seconds=credited)
+        else:
+            started = datetime.fromisoformat(started)
+            if started.tzinfo is None:
+                return None
+            if credited >= MAX_HUMAN_WAIT_SECONDS or started >= deadline + timedelta(seconds=credited):
+                # The bound was reached before, or the run was past its deadline when it began to wait.
+                moment = deadline + timedelta(seconds=credited)
+            else:
+                moment = deadline + timedelta(seconds=MAX_HUMAN_WAIT_SECONDS)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return moment.astimezone(timezone.utc)
 
 
 def finish_human_wait(record, *, now):

@@ -2,7 +2,7 @@
 # test_agent_plugin_layering.py
 """
 Functional test for the agent runtimes and plugins that no longer import the modules above them.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.267
 
 This test ensures that the definitions moved below the kernel loader, the agent runtimes and the

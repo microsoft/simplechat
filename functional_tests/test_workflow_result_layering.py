@@ -2,7 +2,7 @@
 # test_workflow_result_layering.py
 """
 Functional test for the workflow result readers that no longer import the modules above them.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.274
 
 This test ensures that the definitions moved below the workflow result readers, the loop and Repeat

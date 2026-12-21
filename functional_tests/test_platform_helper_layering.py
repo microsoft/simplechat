@@ -2,7 +2,7 @@
 # test_platform_helper_layering.py
 """
 Functional test for the shared helpers that no longer import the modules built on them.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.236
 
 This test ensures that the document access checks, the mixed-source reader, the endpoint routing

@@ -2,7 +2,7 @@
 # test_plugin_error_results_typed.py
 """
 Functional test for the types of the error results action plugins return.
-Version: 1.0.249
+Version: 1.0.316
 Implemented in: 1.0.249
 
 This test ensures that every error result an action plugin builds says what kind of error it is
@@ -112,10 +112,25 @@ def call(module, monkeypatch, reply, method="get"):
     return plugin._call_api_operation("reports", "/reports", method, operation)
 
 
-@pytest.mark.parametrize("status", [400, 404, 410, 429, 500])
+@pytest.mark.parametrize("status", [400, 429, 500])
 def test_an_http_error_states_its_status_and_method_as_fields(openapi, monkeypatch, status):
     result = call(openapi, monkeypatch, Reply(status, "anything the service says"))
     assert (result["error_type"], result["status_code"], result["method"]) == ("http_status", status, "GET")
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_a_read_answered_not_found_is_a_typed_result_and_a_write_an_error(openapi, monkeypatch, status):
+    """From 1.0.316 a read the service answers "not there" is no error; a write so answered is."""
+    for method in ("get", "head"):
+        result = call(openapi, monkeypatch, Reply(status, "anything the service says"), method)
+        assert "error" not in result and "error_type" not in result
+        assert (result["outcome"], result["reads_only"], result["status_code"], result["method"]) == (
+            "not_found", True, status, method.upper(),
+        )
+        assert result["response"] == "anything the service says", "the reply is passed on, unread"
+    for method in ("post", "put", "patch", "delete"):
+        result = call(openapi, monkeypatch, Reply(status), method)
+        assert (result["error_type"], result["status_code"], result["method"]) == ("http_status", status, method.upper())
 
 
 def test_a_write_whose_answer_was_lost_keeps_its_own_type_and_its_status(openapi, monkeypatch):

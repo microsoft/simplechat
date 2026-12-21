@@ -2,7 +2,7 @@
 # test_orchestration_contracts_layering.py
 """
 Functional test for the orchestration step contracts that moved below the modules that use them.
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.306
 
 This test ensures that the source manifest resolver, the document transformation preparation, the

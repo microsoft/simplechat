@@ -26,6 +26,7 @@ from unittest.mock import Mock, patch
 
 from flask import Blueprint, Flask, jsonify, request, session
 import werkzeug
+from test_support.public_error_names import add_public_error_names
 
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
@@ -254,6 +255,7 @@ def execute_functions(filename, names, namespace, *, blueprint=None):
             ):
                 selected.append(node)
     assert found == set(names), f"Missing executable definitions: {set(names) - found}"
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), filename, "exec"), namespace)
 
 

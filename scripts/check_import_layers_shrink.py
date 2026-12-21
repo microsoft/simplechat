@@ -1,7 +1,7 @@
 # check_import_layers_shrink.py
 """Fail when functional_tests/import_layers.json gains a loader.
 
-Version: 1.0.404
+Version: 1.0.327
 Implemented in: 1.0.214
 
 import_layers.json gives every module of application/single_app a band and lists
