@@ -252,6 +252,9 @@ While a plan is validated, the blueprint must pass:
   instructions, each one the user gave in this turn
   (`workflow_linked_pages_invalid`).
 
+From 1.0.331 the server clears `run_as` when no task uses Microsoft 365, because
+a chat plan never waits for a workflow with a Run as user.
+
 The planner gets one repair. If the blueprint still fails, the step is dropped
 along with every binding, delivery and final-response reference to it, and the
 `workflow` deliverable becomes unavailable with `workflow_draft_invalid`. The

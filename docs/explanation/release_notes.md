@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.331)**
+
+#### Bug Fixes
+
+*   **More Saved Workflows Answer in Chat, in Their Own Words**
+    *   A chat plan that waits for a saved workflow now states whether its answer shows the result or works on it. A shown result is the workflow's final text, unchanged. Before, a model wrote it again and could drop details such as observation times. A request to translate, shorten or otherwise change the result is still written by the answer step.
+    *   A result that is posted to the chat later now holds the workflow's final text, instead of saying only that it finished with a saved analysis.
+    *   "Run it now and give me a file" can wait for the workflow and make the file from its result. The file stays available only while the result does, and only in your own private chat. When the wait ends without the result, no file is made and the answer says so.
+    *   A workflow proposed in chat is saved with a Microsoft 365 Run as user only when one of its tasks uses Microsoft 365. An unused one kept chat from ever waiting for the workflow.
+    *   (Ref: `functions_orchestration_workflow_run_wait.py`, `functions_orchestration_composition.py`, `functions_orchestration_workflow_results.py`, `functions_workflow_chat_delivery_worker.py`, `functions_orchestration_bootstrap.py`, `functions_orchestration_workflows.py`, `test_orchestration_workflow_run_as_written.py`, `test_orchestration_workflow_run_wait_render_file.py`, `test_orchestration_workflow_proposal_run_as.py`, `RUN_NOW_WAIT_GAPS_FIX.md`)
+
 ### **(v1.0.330)**
 
 #### User Interface Enhancements

@@ -153,7 +153,8 @@ hold:
 - The workflow is quick: **Durable execution** is on, it has one to five tasks, it has
   no For each or Repeat until, and no task in it waits for an approval, a Microsoft 365
   sign-in, a File Sync or a review.
-- The plan starts only that workflow and uses its result only to write the answer.
+- The plan starts only that workflow and uses its result only to write the answer, and a
+  file of that answer when you ask for one.
 - The plan doesn't also search the web, read a link, run Deep Research, or use an agent
   or action. A waiting plan carries on in the background without your sign-in, and
   those steps need it.
@@ -168,13 +169,18 @@ the answer says why. You can still start it in a new message.
    finishes.
 3. Read the answer. It ends with a note on how the wait went.
 
-- **The run finished in time.** The answer uses its results and says so. Under the
+- **The run finished in time.** The answer uses its results and says so. When you only asked
+  to see the result, the answer is the workflow's own text, unchanged. Under the
   answer, the run's card says **Its results were used in a chat answer.** The results
   aren't posted to the chat again, and you get no bell notification for them.
 - **The run failed or was cancelled.** The answer says so, and the plan skips the steps
   that needed its results. Open the run in Workflows to see why.
 - **The wait ran out.** The answer says the workflow was still running. Its results are
-  posted to the chat once when it finishes, as described above.
+  posted to the chat once when it finishes, as described above. A file you asked for isn't
+  made, and the answer says so.
+
+A file made from the workflow's result stays available only while that result does, and only
+in your own private chat.
 
 If you stop the plan while it waits, the workflow keeps going and its results are
 posted to the chat when it finishes. The plan also stops waiting if the chat is shared,

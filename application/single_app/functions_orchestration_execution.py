@@ -1871,6 +1871,33 @@ class HarnessExecution:
             # saved on the run instead of being reported as a storage failure that keeps it.
             raise HarnessExecutionError(exc.code) from None
 
+    def _withdraw_waited_run_files(self):
+        """Remove the files written from a waited run's result with the answer that used it.
+
+        The answer is replaced because that result changed or is gone, and so are its files. Every
+        read of such a file asks for the result again and already refuses it, so a file that could
+        not be removed now stays unreadable.
+        """
+        from functions_orchestration_workflow_run_wait import waited_run_file_sources
+
+        plan = self.record["plan"]
+        step_ids = {step["step_id"] for step in plan["steps"] if waited_run_file_sources(plan, step)}
+        if not step_ids or self.services is None:
+            return
+        try:
+            withdrawn = self.services.rendering.withdraw(self.record["id"], step_ids)
+        except Exception as exc:
+            _log_failure("A file of a changed workflow result could not be removed.", self.record, exc)
+            return
+        if withdrawn:
+            log_event("[ORCHESTRATION_EXECUTOR] Files of a changed workflow result were removed.", extra={
+                **workflow_log_context(
+                    run_id=self.record["id"], conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "workflow_result_lineage", "file_output_count": withdrawn,
+            })
+
     def _workflow_results_time_zone(self):
         planning = getattr(self.context, "workflow_planning", None) or (
             self.record.get("workflow_planning") if workflow_planning_configured(self.settings) else None
@@ -2089,6 +2116,8 @@ class HarnessExecution:
             # 0.261.546): one run's record held 99 copies of one failure.
             if failure not in failures:
                 failures.append(failure)
+            if failure["code"] == "workflow_result_changed" and self._waits_on_workflow_runs():
+                self._withdraw_waited_run_files()
         if held is None and status != "waiting":
             # A run that was stopped or ended with an error may have made cards before it did.
             held = self._cards_of_an_ended_run()

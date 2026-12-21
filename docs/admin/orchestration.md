@@ -487,7 +487,7 @@ run starts and every time the plan checks on the run. A quick workflow:
   of those can pause the run for a person or for outside work.
 
 The plan itself must start just that one workflow, let only answer-writing
-steps read its result, and use no web search, URL reads, Deep Research, agents,
+steps and files of the answer use its result, and use no web search, URL reads, Deep Research, agents,
 actions, or other workflow proposals or hand-offs. A waiting plan resumes in
 the background without the user's sign-in, and those steps need it. For the
 same reason, no plan waits while **Require WorkflowUser App Role** is on.
@@ -498,7 +498,8 @@ seconds plus a **Step timeout** for each step that uses the result. If less
 than a minute would be left, it doesn't wait. While it waits, the plan card
 names the workflow and how long the plan waits for it.
 
-- **The run finishes in time.** The answer uses its result. The run's chat
+- **The run finishes in time.** The answer uses its result, or is the
+  workflow's own text when the plan only shows it. The run's chat
   post-back is marked as used in the answer, so it never posts and sends no
   bell notification.
 - **The run fails or is cancelled.** The answer says so, and the steps that

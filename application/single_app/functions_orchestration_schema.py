@@ -111,7 +111,7 @@ from functions_orchestration_result_contracts import (
 )
 from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, DeliverableError, compile_deliverables
 from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
-from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
+from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, run_result_choice_problem, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 from functions_orchestration_step_preparers import require_workflow_step_preparers
 from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
@@ -2466,7 +2466,7 @@ def validate_dependency_plan(
         # Whether a run step waits is the server's decision: computed from the server-side planning
         # context when there is one, and otherwise kept from the stored plan only while it still fits.
         if workflow_planning is not None:
-            waits = compute_workflow_run_waits(accepted, plan.get('final_response'), workflow_planning)
+            waits = _new_plan_run_waits(accepted, plan.get('final_response'), workflow_planning)
         else:
             waits = stored_workflow_run_waits(plan.get('workflow_run_waits'), accepted, plan.get('final_response'))
         _reject_workflow_run_consumers(accepted, plan.get('final_response'), waits=waits)
@@ -4538,8 +4538,8 @@ def failure_repeats_on_retry(failure):
 
 
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
-# Failures that say what a delivered answer left out: its note states them (from 1.0.86).
-ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
+# Failures that say what a delivered answer, or its file, was left without: its note states them.
+ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out', 'workflow_run_file_not_made'})
 
 # How the person takes a next step: through the run's Retry control, or by asking again.
 NEXT_STEP_THROUGH_RETRY = 'retry'
@@ -5368,3 +5368,40 @@ def validate_person_fields(
                 'correction': ' '.join(_PERSON_FIELD_CORRECTIONS[rule] for rule in unmet),
             },
         )
+
+
+def _new_plan_run_waits(steps, final_response, workflow_planning):
+    """The waits of a new or edited plan, once its answer states what it does with a waited result.
+
+    A step that reads a run the plan does not wait for is left to ``_reject_workflow_run_consumers``.
+    A saved plan checked again (``standing_plan``) has no planner to ask, so it stands as it is.
+    """
+    waits = compute_workflow_run_waits(steps, final_response, workflow_planning)
+    marker = workflow_planning.get('workflow_run_wait') if isinstance(workflow_planning, dict) else None
+    if isinstance(marker, dict) and marker.get('standing_plan') is True:
+        return waits
+    runs = {step['step_id'] for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_RUN}
+    if not waits and any(spec.binding.step_id in runs for step in steps for spec in step_input_specs(step)):
+        return waits
+    problem = run_result_choice_problem(steps, final_response, waits)
+    if problem is None:
+        return waits
+    step, rule = problem
+    raise _step_contract_error(
+        "A compose step must state correctly what it does with a saved workflow's result.", step,
+        code='plan_arguments_invalid', rule=rule,
+        feedback={
+            'step': step.get('step_id'),
+            'correction': (
+                'This step is the answer and its only input from this plan is the result of the workflow it '
+                'waits for. Set arguments.saved_run_result: "as_is" delivers the final text of the run unchanged '
+                'and ignores the instruction and any other input; "work_on" writes the answer from the result by following '
+                'the instruction.'
+                if rule == 'run_result_choice_missing' else
+                'arguments.saved_run_result "as_is" is only for the final_response compose step whose one '
+                'input from this plan is the required "run" output of a workflow it waits for, with one plain text '
+                'or Markdown output and no visuals, workflows, tabular_requirement or '
+                'annotation_provenance_input. Remove the argument, or set it to "work_on".'
+            ),
+        },
+    )

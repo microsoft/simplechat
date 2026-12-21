@@ -495,6 +495,29 @@ def _catalog_handles(planning, kind):
     ]
 
 
+def _run_as_need(blueprint, task_actions, planning):
+    """Whether a run of this blueprint needs a Microsoft 365 Run as user; None when that can't be told.
+
+    A run needs one when a task on the default model reads a Microsoft 365 source, or a task's
+    agent loads a Microsoft 365 action, the same actions the run resolves before it starts.
+    """
+    capabilities = planning.get('agent_capabilities')
+    capabilities = capabilities if isinstance(capabilities, dict) else {}
+    unknown = False
+    for index, task in enumerate(blueprint['tasks']):
+        if _model_task_sources(task, task_actions[index]):
+            return True
+        agent_ref = _runner_agent(task)
+        if not agent_ref:
+            continue
+        entry = capabilities.get(agent_ref)
+        needs = entry.get('needs_run_as') if isinstance(entry, dict) else None
+        if needs is True:
+            return True
+        unknown = unknown or needs is not False
+    return None if unknown else False
+
+
 def _capability_errors(blueprint, task_actions, planning):
     """Tasks whose actions another offered agent has, and Microsoft 365 agents not run as the user."""
     capabilities = planning.get('agent_capabilities')
@@ -502,14 +525,8 @@ def _capability_errors(blueprint, task_actions, planning):
     model_kinds = set(_model_capabilities(planning).get('action_kinds') or ())
     agents = _catalog_handles(planning, 'agents')
     errors = []
-    used_agents = []
-    model_reads_m365 = False
     for index, task in enumerate(blueprint['tasks']):
-        agent_ref = _runner_agent(task)
-        if agent_ref and agent_ref not in used_agents:
-            used_agents.append(agent_ref)
         needed = set(task_actions[index])
-        model_reads_m365 = model_reads_m365 or bool(_model_task_sources(task, needed))
         if not needed or needed <= _runner_kinds(planning, task):
             continue
         covering = [handle for handle in agents if needed <= _agent_kinds(capabilities, handle)]
@@ -523,11 +540,7 @@ def _capability_errors(blueprint, task_actions, planning):
                 f'This task needs actions its runner does not have. Run it on a runner whose '
                 f'action_kinds include every kind task_actions lists for it, such as {named}.',
             ))
-    needs_run_as = model_reads_m365 or any(
-        isinstance(capabilities.get(agent_ref), dict) and capabilities[agent_ref].get('needs_run_as') is True
-        for agent_ref in used_agents
-    )
-    if needs_run_as and blueprint.get('run_as') != 'self':
+    if _run_as_need(blueprint, task_actions, planning) and blueprint.get('run_as') != 'self':
         errors.append(_plan_error(
             RULE_RUN_AS_REQUIRED, '/run_as',
             'A task in this workflow uses Microsoft 365 actions, which run with the user\'s access. '
@@ -547,7 +560,8 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     unchanged. With it (a new plan or a plan revision), a calendar schedule without a time zone
     takes the request's zone, the blueprint must pass every draft rule that reads nothing and name
     only the handles offered with the request, a task that needs actions must run on an agent
-    that has them when an offered agent does, and a Microsoft 365 agent must run as the user.
+    that has them when an offered agent does, and a Microsoft 365 agent must run as the user. A
+    Run as that no task needs is cleared.
 
     Raises ``PlanValidationError`` with code ``workflow_blueprint_invalid``. Its rule is
     ``workflow_context_unavailable`` when the check itself could not run, which no repair can fix.
@@ -599,6 +613,10 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     )
     if errors:
         raise _blueprint_error(errors)
+    if prepared.get('run_as') == 'self' and _run_as_need(prepared, task_actions, workflow_planning) is False:
+        # No task uses Microsoft 365, so a Run as user would only keep a chat plan from ever
+        # waiting for this workflow (run 26, WF-05).
+        prepared['run_as'] = 'none'
     for index, task in enumerate(prepared['tasks']):
         sources = _model_task_sources(task, task_actions[index])
         if sources:
