@@ -1,6 +1,6 @@
 # Plan Reply Context Fill Record Fix
 
-**Version:** 1.0.405
+**Version:** 1.0.334
 
 ## Issue
 
@@ -55,8 +55,8 @@ On a step record and in a run's `answer_context_fills`:
 ### Limitations
 
 - A reply with no answer request has no size: a clarifying question, a failed turn, or a plan whose answer comes from an agent step. The ring then shows the last reply that has one.
-- Replies saved before 1.0.405 without `context_fill` stay without it. The ring appears with the next plan reply in that conversation.
-- An attempt that reuses a step from an attempt made before 1.0.405 inherits no size for it.
+- Replies saved before 1.0.334 without `context_fill` stay without it. The ring appears with the next plan reply in that conversation.
+- An attempt that reuses a step from an attempt made before 1.0.334 inherits no size for it.
 
 ## Validation
 

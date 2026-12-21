@@ -9,7 +9,8 @@
 
 import { clsx } from 'clsx';
 import type { LucideIcon } from 'lucide-react';
-import { CircleCheck, CircleDashed, CircleSlash, CircleX, Clock, Loader2 } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleSlash, CircleX, Clock, Loader2, SearchX } from 'lucide-react';
+import type { ToolCallOutcome } from '../../lib/toolCallOutcome';
 import {
     activityStatusView,
     type ActivityStatusView,
@@ -30,19 +31,23 @@ const GLYPH: Record<ActivityStatusView['glyph'], LucideIcon> = {
     done: CircleCheck,
     failed: CircleX,
     cancelled: CircleSlash,
+    nothing: SearchX,
     idle: CircleDashed,
 };
 
 export function ActivityStatusBadge({
     status,
+    outcome,
     className,
     testId,
 }: {
     status: string;
+    /** What a finished tool call came to; a run has none. */
+    outcome?: ToolCallOutcome | null;
     className?: string;
     testId?: string;
 }) {
-    const view = activityStatusView(status);
+    const view = activityStatusView(status, outcome);
     const Icon = GLYPH[view.glyph];
     const tone = TONE_CLASS[view.tone];
     return (
@@ -50,6 +55,7 @@ export function ActivityStatusBadge({
             data-testid={testId}
             data-status={status || 'idle'}
             data-tone={view.tone}
+            title={view.description}
             className={clsx(
                 'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium text-text-1',
                 tone.badge,
@@ -62,6 +68,7 @@ export function ActivityStatusBadge({
                 className={clsx('shrink-0', tone.glyph, view.glyph === 'running' && 'animate-spin motion-reduce:animate-none')}
             />
             <span className="min-w-0 break-words">{view.label}</span>
+            {view.description && <span className="sr-only">. {view.description}</span>}
         </span>
     );
 }

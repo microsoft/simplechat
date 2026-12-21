@@ -152,7 +152,7 @@ def test_plugin_function_is_registered_and_gated():
     assert 'definition.get("default_enabled", True)' in operations_content
     assert 'def raise_workflow_alert_for_current_user(' in operations_content
     assert 'if not is_workflow_alert_signal_scope_active():' in operations_content
-    assert 'raise PermissionError(' in operations_content
+    assert 'raise PublicPermissionError(' in operations_content
     assert 'Workflow alerts can only be raised while a workflow run is executing.' in operations_content
     # The signal scope is imported from below the runner, which imports this module (1.0.308).
     assert 'from functions_workflow_alert_signals import is_workflow_alert_signal_scope_active, record_workflow_alert_signal' in operations_content

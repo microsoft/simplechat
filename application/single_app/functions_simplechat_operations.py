@@ -127,6 +127,7 @@ from functions_settings import get_settings, is_user_workflows_enabled_for_user
 from functions_saved_analysis import analysis_artifact_metadata, authorize_analysis_artifact
 from functions_temp_files import scratch_file_dir
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
 SIMPLECHAT_PLUGIN_TYPE = "simplechat"
@@ -483,11 +484,11 @@ def _collect_fork_documents(
         None,
     )
     if selected_index is None:
-        raise LookupError("Selected assistant message was not found on the active conversation timeline")
+        raise PublicLookupError("Selected assistant message was not found on the active conversation timeline")
 
     selected_document = timeline_documents[selected_index]
     if str(selected_document.get("role") or "").strip().lower() != "assistant":
-        raise ValueError("Selected message must be a persisted assistant message")
+        raise PublicValueError("Selected message must be a persisted assistant message")
 
     included_documents = timeline_documents[:selected_index + 1]
     included_ids = {
@@ -714,7 +715,7 @@ def _copy_fork_blob_files(
         blob_container = str(source_document.get("blob_container") or "").strip()
         source_blob_path = str(source_document.get("blob_path") or "").strip()
         if is_conversation_memory_blob_path(source_blob_path):
-            raise PermissionError("Internal conversation evidence cannot be copied as an ordinary attachment.")
+            raise PublicPermissionError("Internal conversation evidence cannot be copied as an ordinary attachment.")
         if not blob_container or not source_blob_path:
             continue
         if not blob_service_client:
@@ -820,9 +821,9 @@ def fork_personal_conversation_for_user(
     normalized_message_id = str(selected_message_id or "").strip()
     normalized_user_id = str(user_id or "").strip()
     if not source_conversation_id or not normalized_message_id or not normalized_user_id:
-        raise ValueError("Source conversation, assistant message, and user are required")
+        raise PublicValueError("Source conversation, assistant message, and user are required")
     if source_conversation.get("user_id") != normalized_user_id:
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
     destination_chat_type = _authorize_fork_conversation_context(
         source_conversation,
         normalized_user_id,
@@ -1000,7 +1001,7 @@ def create_personal_conversation_for_current_user(
         )
         allowed, reason = check_group_status_allows_operation(group_doc, "chat")
         if not allowed:
-            raise PermissionError(reason)
+            raise PublicPermissionError(reason)
     conversation_item = {
         "id": conversation_id,
         "user_id": current_user["userId"],
@@ -1040,7 +1041,7 @@ def create_personal_conversation_for_current_user(
                 or str(existing.get("group_id") or "") != group_id
                 or existing.get("workflow_provenance") != workflow_provenance
             ):
-                raise PermissionError("The result conversation does not belong to this workflow run.")
+                raise PublicPermissionError("The result conversation does not belong to this workflow run.")
             return existing
     else:
         cosmos_conversations_container.upsert_item(conversation_item)
@@ -1144,7 +1145,7 @@ def raise_workflow_alert_for_current_user(
     call is refused so a normal chat cannot fabricate a workflow notification.
     """
     if not is_workflow_alert_signal_scope_active():
-        raise PermissionError(
+        raise PublicPermissionError(
             "Workflow alerts can only be raised while a workflow run is executing."
         )
 
@@ -1155,7 +1156,7 @@ def raise_workflow_alert_for_current_user(
         signal_name=signal_name,
     )
     if not signal:
-        raise PermissionError(
+        raise PublicPermissionError(
             "Workflow alerts can only be raised while a workflow run is executing."
         )
 
@@ -1185,9 +1186,9 @@ def add_conversation_message_for_current_user(
     normalized_reply_to_message_id = str(reply_to_message_id or "").strip() or None
 
     if not normalized_conversation_id:
-        raise ValueError("conversation_id is required")
+        raise PublicValueError("conversation_id is required")
     if not normalized_content:
-        raise ValueError("content is required")
+        raise PublicValueError("content is required")
 
     try:
         conversation_item = cosmos_conversations_container.read_item(
@@ -1202,7 +1203,7 @@ def add_conversation_message_for_current_user(
 
     if conversation_item is not None:
         if str(conversation_item.get("user_id") or "").strip() != current_user_info["userId"]:
-            raise LookupError(CONVERSATION_ACCESS_ERROR)
+            raise PublicLookupError(CONVERSATION_ACCESS_ERROR)
 
         message_doc, updated_conversation = _persist_personal_conversation_message(
             conversation_item=conversation_item,
@@ -1219,12 +1220,12 @@ def add_conversation_message_for_current_user(
 
     current_user = normalize_collaboration_user(current_user_info)
     if not current_user:
-        raise PermissionError("User not authenticated")
+        raise PublicPermissionError("User not authenticated")
 
     try:
         collaboration_conversation = get_collaboration_conversation(normalized_conversation_id)
     except CosmosResourceNotFoundError as exc:
-        raise LookupError(CONVERSATION_ACCESS_ERROR) from exc
+        raise PublicLookupError(CONVERSATION_ACCESS_ERROR) from exc
 
     try:
         assert_user_can_participate_in_collaboration_conversation(
@@ -1232,7 +1233,7 @@ def add_conversation_message_for_current_user(
             collaboration_conversation,
         )
     except (LookupError, PermissionError) as exc:
-        raise LookupError(CONVERSATION_ACCESS_ERROR) from exc
+        raise PublicLookupError(CONVERSATION_ACCESS_ERROR) from exc
     message_doc, updated_conversation = persist_collaboration_message(
         collaboration_conversation,
         current_user,
@@ -1263,9 +1264,9 @@ def upload_markdown_document_for_current_user(
     raw_markdown_content = str(markdown_content or "")
 
     if not raw_markdown_content.strip():
-        raise ValueError("markdown_content is required")
+        raise PublicValueError("markdown_content is required")
     if not allowed_file(normalized_file_name, allowed_extensions={"md"}):
-        raise ValueError("Only Markdown files are supported")
+        raise PublicValueError("Only Markdown files are supported")
 
     return _upload_generated_document_for_current_user(
         current_user_id=current_user_id,
@@ -1299,9 +1300,9 @@ def upload_generated_document_for_current_user(
         file_content_bytes = str(file_content or "").encode("utf-8")
 
     if not file_content_bytes.strip():
-        raise ValueError("file_content is required")
+        raise PublicValueError("file_content is required")
     if not allowed_file(normalized_file_name):
-        raise ValueError("Generated file type is not supported")
+        raise PublicValueError("Generated file type is not supported")
 
     return _upload_generated_document_for_current_user(
         current_user_id=current_user_id,
@@ -1334,7 +1335,7 @@ def upload_word_document_for_current_user(
     normalized_title = str(title or os.path.splitext(normalized_file_name)[0] or "Generated Document").strip()
     normalized_content = str(markdown_content or "").strip()
     if not normalized_content:
-        raise ValueError("markdown_content is required")
+        raise PublicValueError("markdown_content is required")
 
     document = DocxDocument()
     if normalized_title:
@@ -1373,7 +1374,7 @@ def upload_powerpoint_document_for_current_user(
     normalized_title = str(title or os.path.splitext(normalized_file_name)[0] or "Generated Presentation").strip()
     normalized_content = str(markdown_content or "").strip()
     if not normalized_content:
-        raise ValueError("markdown_content is required")
+        raise PublicValueError("markdown_content is required")
 
     presentation = Presentation()
     _populate_simple_presentation(presentation, normalized_title, normalized_content)
@@ -1429,11 +1430,11 @@ def upload_generated_analysis_artifact_for_current_user(
         file_content_bytes = str(file_content or "").encode("utf-8")
 
     if not normalized_conversation_id:
-        raise ValueError("conversation_id is required")
+        raise PublicValueError("conversation_id is required")
     if not file_content_bytes.strip():
-        raise ValueError("file_content is required")
+        raise PublicValueError("file_content is required")
     if not allowed_file(normalized_file_name):
-        raise ValueError("Generated file type is not supported")
+        raise PublicValueError("Generated file type is not supported")
 
     settings = get_settings()
     max_artifact_size_mb = settings.get("max_generated_chat_artifact_size_mb", 500)
@@ -1444,7 +1445,7 @@ def upload_generated_analysis_artifact_for_current_user(
 
     max_artifact_size_bytes = max_artifact_size_mb * 1024 * 1024
     if len(file_content_bytes) > max_artifact_size_bytes:
-        raise ValueError(
+        raise PublicValueError(
             f"Generated artifact exceeds the {max_artifact_size_mb} MB size limit"
         )
 
@@ -1509,7 +1510,7 @@ def delete_generated_chat_artifact_for_user(
         or message_item.get("role") != "file"
         or not message_metadata.get("is_generated_chat_artifact")
     ):
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
 
     source_binding = message_metadata.get("generated_artifact_source")
     if isinstance(source_binding, dict) and source_binding.get("kind") == "orchestration_retained_output":
@@ -1543,11 +1544,11 @@ def delete_staged_orchestration_chat_artifact_for_user(
     descriptor = context["descriptor"]
     address = descriptor["artifact"]
     if address["conversation_id"] != conversation_id or address["artifact_message_id"] != artifact_message_id:
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
     conversation = cosmos_conversations_container.read_item(item=conversation_id, partition_key=conversation_id)
     build_conversation_participation_context(current_user_id, conversation)
     if conversation.get("user_id") != current_user_id:
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
     try:
         message = cosmos_messages_container.read_item(item=artifact_message_id, partition_key=conversation_id)
     except CosmosResourceNotFoundError:
@@ -1602,13 +1603,13 @@ def upload_generated_analysis_artifact_for_user(
         file_content_bytes = str(file_content or "").encode("utf-8")
 
     if not normalized_user_id:
-        raise ValueError("current_user_id is required")
+        raise PublicValueError("current_user_id is required")
     if not normalized_conversation_id:
-        raise ValueError("conversation_id is required")
+        raise PublicValueError("conversation_id is required")
     if not file_content_bytes.strip():
-        raise ValueError("file_content is required")
+        raise PublicValueError("file_content is required")
     if not allowed_file(normalized_file_name):
-        raise ValueError("Generated file type is not supported")
+        raise PublicValueError("Generated file type is not supported")
 
     settings = get_settings()
     max_artifact_size_mb = settings.get("max_generated_chat_artifact_size_mb", 500)
@@ -1619,7 +1620,7 @@ def upload_generated_analysis_artifact_for_user(
 
     max_artifact_size_bytes = max_artifact_size_mb * 1024 * 1024
     if len(file_content_bytes) > max_artifact_size_bytes:
-        raise ValueError(
+        raise PublicValueError(
             f"Generated artifact exceeds the {max_artifact_size_mb} MB size limit"
         )
 
@@ -1685,13 +1686,13 @@ def upload_generated_file_artifact_stream_for_user(
     normalized_summary = str(summary or "").strip()
 
     if not normalized_user_id:
-        raise ValueError("current_user_id is required")
+        raise PublicValueError("current_user_id is required")
     if not normalized_conversation_id:
-        raise ValueError("conversation_id is required")
+        raise PublicValueError("conversation_id is required")
     if not hasattr(file_stream, "read") or not hasattr(file_stream, "seek"):
-        raise ValueError("file_stream must be seekable and readable")
+        raise PublicValueError("file_stream must be seekable and readable")
     if generated_artifact_source is not None and analysis_producer is not None:
-        raise ValueError("A generated artifact must have exactly one producer binding.")
+        raise PublicValueError("A generated artifact must have exactly one producer binding.")
 
     source_metadata = (
         generated_artifact_source_metadata(generated_artifact_source)
@@ -1712,17 +1713,17 @@ def upload_generated_file_artifact_stream_for_user(
         ) if is_registry_render else allowed_file(normalized_file_name)
     )
     if not supported_file_name:
-        raise ValueError("Generated file type is not supported")
+        raise PublicValueError("Generated file type is not supported")
     if is_orchestration_source and (
         type(file_size) is not int or file_size < 0
         or artifact_lifecycle_metadata or not callable(execution_check)
     ):
-        raise ValueError("The orchestration artifact admission is invalid.")
+        raise PublicValueError("The orchestration artifact admission is invalid.")
     normalized_file_size = max(0, int(file_size or 0))
     if normalized_file_size <= 0 and not (
         is_orchestration_source and normalized_output_format in {"txt", "md"}
     ):
-        raise ValueError("Generated artifact is empty")
+        raise PublicValueError("Generated artifact is empty")
 
     settings = get_settings()
     max_artifact_size_mb = settings.get("max_generated_chat_artifact_size_mb", 500)
@@ -1733,7 +1734,7 @@ def upload_generated_file_artifact_stream_for_user(
 
     max_artifact_size_bytes = max_artifact_size_mb * 1024 * 1024
     if normalized_file_size > max_artifact_size_bytes:
-        raise ValueError(
+        raise PublicValueError(
             f"Generated artifact exceeds the {max_artifact_size_mb} MB size limit"
         )
 
@@ -1762,9 +1763,9 @@ def download_blob_content(blob_container: str, blob_path: str) -> bytes:
     normalized_blob_path = str(blob_path or "").strip()
 
     if not normalized_blob_container or not normalized_blob_path:
-        raise ValueError("blob_container and blob_path are required")
+        raise PublicValueError("blob_container and blob_path are required")
     if is_conversation_memory_blob_path(normalized_blob_path):
-        raise PermissionError("Use the authorized evidence reader for conversation working memory.")
+        raise PublicPermissionError("Use the authorized evidence reader for conversation working memory.")
 
     blob_service_client = CLIENTS.get("storage_account_office_docs_client")
     if not blob_service_client:
@@ -1857,7 +1858,7 @@ def make_group_inactive_for_current_user(
             "message": f"Group '{group_doc.get('name', 'Unknown')}' is already inactive.",
         }
     if updated_group_doc is None:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
     old_status = transition["old_status"]
 
     log_group_status_change(
@@ -1899,7 +1900,7 @@ def create_group_collaboration_conversation_for_current_user(
     current_user_info = _require_current_user_info()
     current_user = normalize_collaboration_user(current_user_info)
     if not current_user:
-        raise PermissionError("User not authenticated")
+        raise PublicPermissionError("User not authenticated")
 
     group_doc = _resolve_group_doc_for_current_user(
         current_user_info["userId"],
@@ -1910,7 +1911,7 @@ def create_group_collaboration_conversation_for_current_user(
     )
     allowed, reason = check_group_status_allows_operation(group_doc, "chat")
     if not allowed:
-        raise PermissionError(reason)
+        raise PublicPermissionError(reason)
 
     conversation_doc, _ = create_group_collaboration_conversation_record(
         title=str(title or "").strip(),
@@ -1934,18 +1935,18 @@ def invite_group_conversation_members_for_current_user(
     current_user_info = _require_current_user_info()
     current_user = normalize_collaboration_user(current_user_info)
     if not current_user:
-        raise PermissionError("User not authenticated")
+        raise PublicPermissionError("User not authenticated")
 
     normalized_conversation_id = str(conversation_id or "").strip()
     if not normalized_conversation_id:
-        raise ValueError("conversation_id is required")
+        raise PublicValueError("conversation_id is required")
 
     try:
         conversation_doc = get_collaboration_conversation(normalized_conversation_id)
     except CosmosResourceNotFoundError as exc:
-        raise LookupError(CONVERSATION_ACCESS_ERROR) from exc
+        raise PublicLookupError(CONVERSATION_ACCESS_ERROR) from exc
     if not is_group_collaboration_conversation(conversation_doc):
-        raise LookupError(CONVERSATION_ACCESS_ERROR)
+        raise PublicLookupError(CONVERSATION_ACCESS_ERROR)
 
     group_id = str(((conversation_doc.get("scope") or {}).get("group_id")) or "").strip()
     participants_to_add = _build_invited_participants(
@@ -1955,7 +1956,7 @@ def invite_group_conversation_members_for_current_user(
         group_members=_group_member_summaries(find_group_by_id(group_id) if group_id else None),
     )
     if not participants_to_add:
-        raise ValueError("At least one participant identifier is required")
+        raise PublicValueError("At least one participant identifier is required")
 
     try:
         updated_conversation_doc, invited_state_docs = invite_personal_collaboration_participants(
@@ -1964,7 +1965,7 @@ def invite_group_conversation_members_for_current_user(
             participants_to_add,
         )
     except (LookupError, PermissionError) as exc:
-        raise LookupError(CONVERSATION_ACCESS_ERROR) from exc
+        raise PublicLookupError(CONVERSATION_ACCESS_ERROR) from exc
 
     conversation_title = str((updated_conversation_doc or {}).get("title") or "Group Conversation").strip() or "Group Conversation"
     scope = (updated_conversation_doc or {}).get("scope") if isinstance((updated_conversation_doc or {}).get("scope"), dict) else {}
@@ -2010,7 +2011,7 @@ def create_personal_collaboration_conversation_for_current_user(
     current_user_info = _require_current_user_info()
     creator_user = normalize_collaboration_user(current_user_info)
     if not creator_user:
-        raise PermissionError("User not authenticated")
+        raise PublicPermissionError("User not authenticated")
 
     invited_participants = _build_invited_participants(
         creator_user=creator_user,
@@ -2049,12 +2050,12 @@ def add_group_member_for_current_user(
     )
     actor_role = get_user_role_in_group(group_doc, current_user["userId"])
     if actor_role not in ["Owner", "Admin"]:
-        raise PermissionError("Only the owner or admin can add members")
+        raise PublicPermissionError("Only the owner or admin can add members")
 
     member_role = str(role or "user").strip().lower()
     valid_roles = ["admin", "document_manager", "user"]
     if member_role not in valid_roles:
-        raise ValueError(f"Invalid role. Must be: {', '.join(valid_roles)}")
+        raise PublicValueError(f"Invalid role. Must be: {', '.join(valid_roles)}")
 
     resolved_user = resolve_directory_user(
         user_id=user_id,
@@ -2064,7 +2065,7 @@ def add_group_member_for_current_user(
     )
     target_user_id = resolved_user["id"]
     if get_user_role_in_group(group_doc, target_user_id):
-        raise ValueError("User is already a member")
+        raise PublicValueError("User is already a member")
 
     new_member_doc = {
         "userId": target_user_id,
@@ -2078,9 +2079,9 @@ def add_group_member_for_current_user(
         # demotion or an approval that lands first refuses the add.
         fresh_actor_role = get_user_role_in_group(fresh_group_doc, current_user["userId"])
         if fresh_actor_role not in ["Owner", "Admin"]:
-            raise PermissionError("Only the owner or admin can add members")
+            raise PublicPermissionError("Only the owner or admin can add members")
         if get_user_role_in_group(fresh_group_doc, target_user_id):
-            raise ValueError("User is already a member")
+            raise PublicValueError("User is already a member")
 
         fresh_group_doc.setdefault("users", []).append(dict(new_member_doc))
         if member_role == "admin":
@@ -2107,7 +2108,7 @@ def add_group_member_for_current_user(
         group_doc.get("id"), apply, cache_reason="group_member_added",
     )
     if updated_group_doc is None:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
 
     _log_group_member_addition(
         actor_user=current_user,
@@ -2173,15 +2174,15 @@ def resolve_directory_user(
         if len(exact_matches) == 1:
             return exact_matches[0]
         if len(exact_matches) > 1:
-            raise ValueError(f"Multiple directory users matched '{lookup_value}'")
+            raise PublicValueError(f"Multiple directory users matched '{lookup_value}'")
 
     lookup_query = normalized_identifier or normalized_display_name or normalized_email or normalized_user_id
     if not lookup_query:
-        raise ValueError("Missing userId or user identifier")
+        raise PublicValueError("Missing userId or user identifier")
 
     search_results = search_directory_users(lookup_query, limit=10)
     if not search_results:
-        raise LookupError(f"User '{lookup_query}' was not found in the directory")
+        raise PublicLookupError(f"User '{lookup_query}' was not found in the directory")
 
     exact_matches = []
     lowered_lookup = lookup_query.lower()
@@ -2195,11 +2196,11 @@ def resolve_directory_user(
     if len(exact_matches) == 1:
         return exact_matches[0]
     if len(exact_matches) > 1:
-        raise ValueError(f"Multiple directory users matched '{lookup_query}'")
+        raise PublicValueError(f"Multiple directory users matched '{lookup_query}'")
     if len(search_results) == 1:
         return search_results[0]
 
-    raise ValueError(
+    raise PublicValueError(
         f"Multiple directory users matched '{lookup_query}'. Provide a more specific email or user ID."
     )
 
@@ -2321,7 +2322,7 @@ def _persist_personal_conversation_message(
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     conversation_id = str(conversation_item.get("id") or "").strip()
     if not conversation_id:
-        raise ValueError("Conversation is missing an id")
+        raise PublicValueError("Conversation is missing an id")
 
     timestamp = datetime.now(timezone.utc).isoformat()
     current_thread_id = str(uuid.uuid4())
@@ -2407,7 +2408,7 @@ def _get_latest_personal_thread_id(conversation_id: str) -> Optional[str]:
 def _normalize_document_workspace_scope(workspace_scope: str = "personal") -> str:
     normalized_workspace_scope = str(workspace_scope or "personal").strip().lower()
     if normalized_workspace_scope not in {"personal", "group"}:
-        raise ValueError("workspace_scope must be 'personal' or 'group'")
+        raise PublicValueError("workspace_scope must be 'personal' or 'group'")
     return normalized_workspace_scope
 
 
@@ -2543,12 +2544,12 @@ def _write_temp_generated_file(file_content_bytes: Any, suffix: str) -> str:
                 file_content_bytes.seek(0)
                 for chunk in iter(lambda: file_content_bytes.read(1024 * 1024), b""):
                     if not isinstance(chunk, bytes):
-                        raise ValueError("A generated file stream must contain bytes.")
+                        raise PublicValueError("A generated file stream must contain bytes.")
                     temp_file.write(chunk)
             else:
                 temp_file.write(file_content_bytes)
             if temp_file.tell() == 0:
-                raise ValueError("Generated file content is empty.")
+                raise PublicValueError("Generated file content is empty.")
             complete = True
             return path
         finally:
@@ -2615,11 +2616,11 @@ def queue_generated_document_processing(
     normalized_name = str(normalized_file_name or "").strip()
 
     if not normalized_document_id:
-        raise ValueError("document_id is required")
+        raise PublicValueError("document_id is required")
     if not normalized_owner_user_id:
-        raise ValueError("owner_user_id is required")
+        raise PublicValueError("owner_user_id is required")
     if not normalized_name:
-        raise ValueError("normalized_file_name is required")
+        raise PublicValueError("normalized_file_name is required")
 
     if hasattr(file_content_bytes, "read") and hasattr(file_content_bytes, "seek"):
         normalized_file_content_bytes = file_content_bytes
@@ -2629,7 +2630,7 @@ def queue_generated_document_processing(
         normalized_file_content_bytes = str(file_content_bytes or "").encode("utf-8")
 
     if isinstance(normalized_file_content_bytes, bytes) and not normalized_file_content_bytes.strip():
-        raise ValueError("file_content_bytes is required")
+        raise PublicValueError("file_content_bytes is required")
 
     file_extension = os.path.splitext(normalized_name)[1].lower() or ".json"
     temp_file_path = _write_temp_generated_file(normalized_file_content_bytes, file_extension)
@@ -2969,9 +2970,9 @@ def resolve_generated_file_approval_for_user(
     normalized_decision = str(decision or "").strip().lower()
 
     if not normalized_user_id or not normalized_conversation_id or not normalized_message_id:
-        raise ValueError("Approval target is incomplete")
+        raise PublicValueError("Approval target is incomplete")
     if normalized_decision not in {APPROVAL_STATE_APPROVED, APPROVAL_STATE_DENIED}:
-        raise ValueError("Approval decision must be approved or denied")
+        raise PublicValueError("Approval decision must be approved or denied")
 
     try:
         message_item = cosmos_messages_container.read_item(
@@ -2979,7 +2980,7 @@ def resolve_generated_file_approval_for_user(
             partition_key=normalized_conversation_id,
         )
     except CosmosResourceNotFoundError as exc:
-        raise LookupError("Generated file approval not found") from exc
+        raise PublicLookupError("Generated file approval not found") from exc
 
     metadata = message_item.get("metadata") if isinstance(message_item.get("metadata"), dict) else {}
     if (
@@ -2988,12 +2989,12 @@ def resolve_generated_file_approval_for_user(
         or not metadata.get("is_generated_chat_artifact")
         or not metadata.get("generated_artifact_approval_required")
     ):
-        raise LookupError("Generated file approval not found")
+        raise PublicLookupError("Generated file approval not found")
 
     # Re-authorize against the stored approval scope on every call so a client can never
     # nominate itself as the approver.
     if not user_can_approve_generated_file(normalized_user_id, message_item):
-        raise PermissionError("You are not allowed to approve this file")
+        raise PublicPermissionError("You are not allowed to approve this file")
 
     resolver_summary = _get_current_user_summary_or_none(normalized_user_id)
     updated_message = apply_generated_file_approval_decision(
@@ -3211,11 +3212,11 @@ def _verify_generated_artifact_blob(blob_client, expected_digest, expected_size,
         digest.update(chunk)
         size += len(chunk)
         if size > expected_size:
-            raise ValueError("The existing generated artifact contains different bytes.")
+            raise PublicValueError("The existing generated artifact contains different bytes.")
         if check is not None:
             check()
     if size != expected_size or digest.hexdigest() != expected_digest:
-        raise ValueError("The existing generated artifact contains different bytes.")
+        raise PublicValueError("The existing generated artifact contains different bytes.")
 
 
 @contextmanager
@@ -3230,7 +3231,7 @@ def open_generated_chat_artifact_stream(artifact, *, check=None):
         and metadata.get("generated_artifact_output_format") in {"txt", "md"}
     )
     if type(expected_size) is not int or expected_size < (0 if permits_empty_text else 1) or not expected_digest:
-        raise ValueError("The generated artifact byte binding is unavailable.")
+        raise PublicValueError("The generated artifact byte binding is unavailable.")
     blob_service_client = CLIENTS.get("storage_account_office_docs_client")
     if not blob_service_client:
         if isinstance(binding, dict) and binding.get("kind") == "orchestration_retained_output":
@@ -3245,13 +3246,13 @@ def open_generated_chat_artifact_stream(artifact, *, check=None):
             for chunk in blob_client.download_blob().chunks():
                 size += len(chunk)
                 if size > expected_size:
-                    raise ValueError("The generated artifact bytes changed.")
+                    raise PublicValueError("The generated artifact bytes changed.")
                 content.write(chunk)
                 digest.update(chunk)
                 if check is not None:
                     check()
             if size != expected_size or digest.hexdigest() != expected_digest:
-                raise ValueError("The generated artifact bytes changed.")
+                raise PublicValueError("The generated artifact bytes changed.")
             if check is not None:
                 check()
             content.seek(0)
@@ -3281,7 +3282,7 @@ def _upload_generated_chat_artifact_for_current_user(
             partition_key=conversation_id,
         )
     except CosmosResourceNotFoundError as exc:
-        raise LookupError(f"Conversation {conversation_id} not found") from exc
+        raise PublicLookupError(f"Conversation {conversation_id} not found") from exc
 
     # Shared conversations are backed by a source conversation owned by their creator, so a
     # participant can never satisfy a plain ownership comparison even though they are a
@@ -3292,7 +3293,7 @@ def _upload_generated_chat_artifact_for_current_user(
     artifact_metadata = artifact_metadata if isinstance(artifact_metadata, dict) else {}
     analysis_metadata = analysis_artifact_metadata(artifact_metadata.get("analysis_producer"))
     if artifact_metadata.get("analysis_result_required") and not analysis_metadata:
-        raise ValueError("The analysis artifact has no producer binding.")
+        raise PublicValueError("The analysis artifact has no producer binding.")
     source_context = (
         authorize_generated_artifact_preparation(current_user_id, artifact_metadata)
         if has_generated_artifact_source(artifact_metadata) else None
@@ -3306,7 +3307,7 @@ def _upload_generated_chat_artifact_for_current_user(
     if is_orchestration_source and (
         conversation_item.get("user_id") != current_user_id or not callable(execution_check)
     ):
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
     content_digest = hashlib.sha256()
     content_size = 0
     if hasattr(file_content_bytes, "read") and hasattr(file_content_bytes, "seek"):
@@ -3325,7 +3326,7 @@ def _upload_generated_chat_artifact_for_current_user(
         content_sha256 != source_context["descriptor"]["content_sha256"]
         or content_size != source_context["descriptor"]["size_bytes"]
     ):
-        raise ValueError("The prepared generated artifact contains different bytes.")
+        raise PublicValueError("The prepared generated artifact contains different bytes.")
     approval_metadata = {}
     if requires_generated_file_approval(
         access_context,
@@ -3360,7 +3361,7 @@ def _upload_generated_chat_artifact_for_current_user(
         or normalized_idempotency_key != expected_idempotency_key
         or artifact_metadata.get("output_format") != expected_output_format
     ):
-        raise ValueError("The generated artifact does not match its prepared address.")
+        raise PublicValueError("The generated artifact does not match its prepared address.")
     artifact_message_id, blob_path = address["artifact_message_id"], address["blob_path"]
     blob_container = address["blob_container"]
     blob_client = blob_service_client.get_blob_client(
@@ -3391,7 +3392,7 @@ def _upload_generated_chat_artifact_for_current_user(
             or metadata.get("generated_artifact_idempotency_key") != normalized_idempotency_key
             or metadata.get("generated_artifact_output_format") != expected_output_format
         ):
-            raise ValueError("The existing generated artifact has a different immutable binding.")
+            raise PublicValueError("The existing generated artifact has a different immutable binding.")
         _verify_generated_artifact_blob(blob_client, content_sha256, content_size, check=execution_check)
         reauthorize_write()
 
@@ -3414,9 +3415,9 @@ def _upload_generated_chat_artifact_for_current_user(
         ):
             existing_metadata = existing_message.get("metadata") or {}
             if existing_metadata.get("analysis_producer") != analysis_metadata.get("analysis_producer"):
-                raise ValueError("The existing artifact belongs to a different analysis.")
+                raise PublicValueError("The existing artifact belongs to a different analysis.")
             if existing_metadata.get("generated_artifact_content_sha256") not in (None, content_sha256):
-                raise ValueError("The existing artifact contains different bytes.")
+                raise PublicValueError("The existing artifact contains different bytes.")
             return {
                 "message": {
                     "id": artifact_message_id,
@@ -3635,7 +3636,7 @@ def assert_generated_chat_artifact_is_published_for_user(current_user_id: str, m
         or validation_state != GENERATED_CHAT_ARTIFACT_VALIDATION_VALIDATED
         or publication_generation <= 0
     ):
-        raise PermissionError("Artifact is not published")
+        raise PublicPermissionError("Artifact is not published")
 
     run_id = str(metadata.get("generated_artifact_run_id") or "").strip()
     set_id = str(metadata.get("generated_artifact_set_id") or "").strip()
@@ -3646,7 +3647,7 @@ def assert_generated_chat_artifact_is_published_for_user(current_user_id: str, m
         metadata.get("generated_artifact_run_user_id") or current_user_id or ""
     ).strip()
     if not run_id or not set_id or not member_id or not conversation_id:
-        raise PermissionError("Artifact publication metadata is incomplete")
+        raise PublicPermissionError("Artifact publication metadata is incomplete")
 
     try:
         run = cosmos_tabular_export_runs_container.read_item(
@@ -3654,7 +3655,7 @@ def assert_generated_chat_artifact_is_published_for_user(current_user_id: str, m
             partition_key=run_user_id,
         )
     except CosmosResourceNotFoundError as exc:
-        raise PermissionError("Artifact publication run is unavailable") from exc
+        raise PublicPermissionError("Artifact publication run is unavailable") from exc
 
     manifest = run.get("artifact_set_manifest") if isinstance(run.get("artifact_set_manifest"), dict) else {}
     if (
@@ -3665,7 +3666,7 @@ def assert_generated_chat_artifact_is_published_for_user(current_user_id: str, m
         or str(manifest.get("validation_state") or "").strip().lower() != GENERATED_CHAT_ARTIFACT_VALIDATION_VALIDATED
         or _safe_positive_int(manifest.get("publication_generation")) != publication_generation
     ):
-        raise PermissionError("Artifact is not published")
+        raise PublicPermissionError("Artifact is not published")
 
     for member in list(manifest.get("members") or []):
         if not isinstance(member, dict) or str(member.get("member_id") or "").strip() != member_id:
@@ -3677,7 +3678,7 @@ def assert_generated_chat_artifact_is_published_for_user(current_user_id: str, m
         ):
             return
         break
-    raise PermissionError("Artifact is not published")
+    raise PublicPermissionError("Artifact is not published")
 
 
 def commit_generated_chat_artifact_publication_for_user(
@@ -3696,7 +3697,7 @@ def commit_generated_chat_artifact_publication_for_user(
     normalized_set_id = str(artifact_set_id or "").strip()
     normalized_member_id = str(artifact_member_id or "").strip()
     if not current_user_id or not normalized_conversation_id or not normalized_message_id:
-        raise ValueError("Artifact publication target is incomplete")
+        raise PublicValueError("Artifact publication target is incomplete")
 
     conversation_item = cosmos_conversations_container.read_item(
         item=normalized_conversation_id,
@@ -3717,7 +3718,7 @@ def commit_generated_chat_artifact_publication_for_user(
         or str(metadata.get("generated_artifact_set_id") or "").strip() != normalized_set_id
         or str(metadata.get("generated_artifact_member_id") or "").strip() != normalized_member_id
     ):
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
 
     metadata.update({
         "generated_artifact_lifecycle_state": GENERATED_CHAT_ARTIFACT_LIFECYCLE_PUBLISHED,
@@ -3741,11 +3742,11 @@ def _resolve_group_upload_target_for_current_user(
 
     group_doc = find_group_by_id(normalized_group_id)
     if not group_doc:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
 
     allowed, reason = check_group_status_allows_operation(group_doc, "upload")
     if not allowed:
-        raise PermissionError(reason)
+        raise PublicPermissionError(reason)
 
     try:
         assert_group_role(
@@ -3757,7 +3758,7 @@ def _resolve_group_upload_target_for_current_user(
         # Workspace writes feed the group search index, so they cannot be staged the way chat
         # deliverables are. Tell the requester who can complete it instead of failing blankly.
         group_name = str(group_doc.get("name") or "this group").strip() or "this group"
-        raise PermissionError(
+        raise PublicPermissionError(
             f"Saving documents to the {group_name} workspace requires the Owner, Admin, or "
             "Document Manager role. Ask a document manager to add this file, or request it as "
             "a downloadable file in the conversation instead."
@@ -3785,11 +3786,11 @@ def _resolve_group_doc_for_current_user(
         )
 
     if not resolved_group_id:
-        raise ValueError(missing_group_message)
+        raise PublicValueError(missing_group_message)
 
     group_doc = find_group_by_id(resolved_group_id)
     if not group_doc:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
 
     assert_group_role(current_user_id, resolved_group_id, allowed_roles=allowed_roles)
     return group_doc
@@ -3798,26 +3799,26 @@ def _resolve_group_doc_for_current_user(
 def _require_current_user_info() -> Dict[str, str]:
     current_user = get_current_user_info()
     if not current_user or not current_user.get("userId"):
-        raise PermissionError("User not authenticated")
+        raise PublicPermissionError("User not authenticated")
     return current_user
 
 
 def _require_group_workspaces_enabled() -> Dict[str, Any]:
     settings = get_settings() or {}
     if not settings.get("enable_group_workspaces", False):
-        raise PermissionError("Group workspaces are disabled by configuration")
+        raise PublicPermissionError("Group workspaces are disabled by configuration")
     return settings
 
 
 def _require_group_creation_enabled(settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     settings = settings or get_settings() or {}
     if not settings.get("enable_group_creation", False):
-        raise PermissionError("Group creation is disabled by configuration")
+        raise PublicPermissionError("Group creation is disabled by configuration")
 
     if settings.get("require_member_of_create_group", False):
         user_roles = (session.get("user") or {}).get("roles") or []
         if "CreateGroups" not in user_roles:
-            raise PermissionError("Insufficient permissions (CreateGroups role required)")
+            raise PublicPermissionError("Insufficient permissions (CreateGroups role required)")
     return settings
 
 
@@ -3826,8 +3827,8 @@ def _require_user_workflows_enabled() -> Dict[str, Any]:
     user_roles = (session.get("user") or {}).get("roles") or []
     if not is_user_workflows_enabled_for_user(settings, user_roles=user_roles):
         if settings.get("allow_user_workflows", False):
-            raise PermissionError("Insufficient permissions (WorkflowUser role required)")
-        raise PermissionError("Personal workflows are disabled by configuration")
+            raise PublicPermissionError("Insufficient permissions (WorkflowUser role required)")
+        raise PublicPermissionError("Personal workflows are disabled by configuration")
     return settings
 
 
@@ -3842,25 +3843,25 @@ def _require_control_center_admin_access(settings: Optional[Dict[str, Any]] = No
 
     if require_member_of_control_center_admin:
         if not has_control_center_admin_role:
-            raise PermissionError("Insufficient permissions (ControlCenterAdmin role required)")
+            raise PublicPermissionError("Insufficient permissions (ControlCenterAdmin role required)")
         return session_user
 
     if not has_regular_admin_role:
-        raise PermissionError("Insufficient permissions (Admin role required)")
+        raise PublicPermissionError("Insufficient permissions (Admin role required)")
     return session_user
 
 
 def _require_collaboration_feature_enabled() -> Dict[str, Any]:
     settings = get_settings() or {}
     if not settings.get("enable_collaborative_conversations", False):
-        raise PermissionError("Collaborative conversations are disabled by configuration")
+        raise PublicPermissionError("Collaborative conversations are disabled by configuration")
     return settings
 
 
 def _graph_get_json(path: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     token = get_valid_access_token()
     if not token:
-        raise PermissionError("Could not acquire access token")
+        raise PublicPermissionError("Could not acquire access token")
 
     response = requests.get(
         get_graph_endpoint(path),
@@ -3886,7 +3887,7 @@ def _get_directory_user_by_id(user_id: str) -> Optional[Dict[str, str]]:
     user_endpoint = get_graph_endpoint(f"/users/{quote(normalized_user_id, safe='')}")
     token = get_valid_access_token()
     if not token:
-        raise PermissionError("Could not acquire access token")
+        raise PublicPermissionError("Could not acquire access token")
 
     response = requests.get(
         user_endpoint,

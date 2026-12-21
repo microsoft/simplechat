@@ -6,6 +6,9 @@ order: 120
 category: Version History
 ---
 
+- ["Run It Now" Wait Gaps Fix](RUN_NOW_WAIT_GAPS_FIX.md)
+- ["Run It Now" Answer Without an Unavailable Search Fix](RUN_NOW_ANSWER_WITHOUT_SEARCH_FIX.md)
+- ["Run It Now" Answer Reflects the Workflow Run Fix](RUN_NOW_ANSWER_REFLECTS_RUN_FIX.md)
 - [Inbound MCP Probe Failure Logging Fix](INBOUND_MCP_PROBE_FAILURE_LOGGING_FIX.md)
 - [Agent Steps Bounded by the Plan Step Limit Fix](AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md)
 - [An Agent's Own Sources Read From Its Registered Actions Fix](AGENT_SOURCES_FROM_REGISTERED_ACTIONS_FIX.md)

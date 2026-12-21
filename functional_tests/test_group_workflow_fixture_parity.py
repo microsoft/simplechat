@@ -59,6 +59,7 @@ from ui_tests.fixtures.group_workspace import GroupWorkspaceFixture  # noqa: E40
 from ui_tests.fixtures.workflow_editor import GROUP_ID as EDITOR_GROUP_ID  # noqa: E402
 from ui_tests.fixtures.workflow_editor import WorkflowEditorFixture  # noqa: E402
 from ui_tests.fixtures.workspace_authoring import ApiRequest, ORIGIN  # noqa: E402
+from test_support.public_error_names import add_public_error_names
 
 
 SHELL_GROUP_ID = "group-a"
@@ -115,6 +116,7 @@ def _nodes(source_file, names):
 
 def _compile_into(source_file, names, namespace):
     module = ast.Module(body=_nodes(source_file, names), type_ignores=[])
+    add_public_error_names(namespace)
     exec(compile(module, str(source_file), "exec"), namespace)
     return namespace
 

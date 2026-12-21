@@ -14,6 +14,7 @@ from requests import RequestException
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_outbound_http import guarded_request
@@ -452,13 +453,13 @@ class DatabricksPlugin(BasePlugin):
             return self._error_response("Databricks statement execution failed.", error_type="unexpected", query=statement)
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     @plugin_function_logger("DatabricksPlugin")
     @kernel_function(description="Execute a read-only SQL query against the configured Databricks SQL Warehouse.", name="execute_sql_query")

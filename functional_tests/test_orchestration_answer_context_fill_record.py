@@ -2,12 +2,12 @@
 # test_orchestration_answer_context_fill_record.py
 """
 Functional test for the context ring on orchestration plan replies.
-Version: 1.0.405
-Implemented in: 1.0.405
+Version: 1.0.334
+Implemented in: 1.0.334
 
 This test ensures that the size of the request that wrote a plan's answer reaches the reply
 (`metadata.context_fill`) when the answer step ran under its own model binding (Auto routing)
-and when an attempt used the step's saved result instead of running it. Before 1.0.405 the size
+and when an attempt used the step's saved result instead of running it. Before 1.0.334 the size
 was kept on the model-call function of the run, so a step given its own function lost it and
 an attempt that made no answer request had none.
 

@@ -10,7 +10,7 @@ the REAL `normalize_workflow_alert_settings`, compiled from `functions_workflow_
 refusal returns the route's reviewed 400 (`{"error": ..., "code": "invalid_workflow_alerts"}`), and
 the fixture stores the server's normalization. Tests cover, in both scopes:
 
-* authoring each of the seven condition types, checked on the POST body, with the fixture's real
+* authoring each of the eight condition types, checked on the POST body, with the fixture's real
   normalizer accepting it;
 * editing, disabling, deleting and reordering rules;
 * an untouched alert configuration sent back exactly as loaded;
@@ -113,7 +113,7 @@ def rule(name, condition, **fields):
 
 @pytest.mark.parametrize("scope", SCOPES)
 def test_authoring_every_condition_type_posts_the_server_shape(workflow_ui, scope):
-    """Each of the seven condition types is authored natively and accepted by the real normalizer."""
+    """Each of the eight condition types is authored natively and accepted by the real normalizer."""
     ui, page = workflow_ui, workflow_ui.page
     open_workflows(ui, scope)
     dialog = edit(ui, NAMES[scope])
@@ -125,9 +125,9 @@ def test_authoring_every_condition_type_posts_the_server_shape(workflow_ui, scop
     message = "Add at least one alert rule, or choose a different alert mode."
     expect(page.get_by_role("status").filter(has_text=message)).to_be_visible()
     expect(region.get_by_text("No alert rules yet.", exact=False)).to_be_visible()
-    for _ in range(8):
+    for _ in range(9):
         region.get_by_role("button", name="Add alert rule", exact=True).click()
-    expect(rule_rows(page)).to_have_count(8)
+    expect(rule_rows(page)).to_have_count(9)
     expect(page.get_by_role("status").filter(has_text=message)).to_have_count(0)
     expect(region.get_by_role("heading", name="Rule 1: Run status is failed", exact=True)).to_be_visible()
 
@@ -162,7 +162,7 @@ def test_authoring_every_condition_type_posts_the_server_shape(workflow_ui, scop
     field(region, "Alert rule 6 delivery").select_option("popup")
     expect(rule_rows(page).nth(5).get_by_text("Opens the pop-up alert", exact=True)).to_be_visible()
     # 7. A model-judged condition, which brings the evaluation error choice.
-    evaluation = field(region, "If a model evaluated condition cannot be judged")
+    evaluation = field(region, "If a condition cannot be checked")
     expect(evaluation).to_have_count(0)
     field(region, "Alert rule 7 condition").select_option("model_evaluation")
     field(region, "Alert rule 7 model condition").fill("Any certificate expires within 14 days.")
@@ -172,6 +172,18 @@ def test_authoring_every_condition_type_posts_the_server_shape(workflow_ui, scop
     field(region, "Alert rule 8 condition").select_option("agent_signal")
     field(region, "Alert rule 8 signal name").fill("expiring")
     field(region, "Alert rule 8 minimum signal severity").select_option("high")
+    # 9. A record value: it always looks at one task, and only equality compares with true or false.
+    field(region, "Alert rule 9 condition").select_option("record_value")
+    expect(field(region, "Alert rule 9 looks at")).to_have_value("task")
+    field(region, "Alert rule 9 task").select_option(label="Summarize evidence")
+    field(region, "Alert rule 9 compares with").select_option("true")
+    expect(field(region, "Alert rule 9 number")).to_have_count(0)
+    expect(field(region, "Alert rule 9 comparison")).to_have_value("eq")
+    expect(field(region, "Alert rule 9 comparison").locator("option")).to_have_count(2)
+    field(region, "Alert rule 9 compares with").select_option("number")
+    field(region, "Alert rule 9 comparison").select_option("gt")
+    field(region, "Alert rule 9 record field").fill("occupancy_percentage")
+    field(region, "Alert rule 9 number").fill("90")
 
     body = save(ui, dialog).body
     assert not ui.alert_refusals
@@ -188,17 +200,19 @@ def test_authoring_every_condition_type_posts_the_server_shape(workflow_ui, scop
         {"type": "no_output"},
         {"type": "model_evaluation", "prompt": "Any certificate expires within 14 days."},
         {"type": "agent_signal", "signal_name": "expiring", "min_severity": "high"},
+        {"type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90},
     ]
+    assert sent[8]["scope"] == {"type": "task", "task_id": "task-b"}
     assert [item["scope"] for item in sent][:3] == [
         {"type": "final", "task_id": ""}, {"type": "task", "task_id": "task-b"}, {"type": "any_task", "task_id": ""},
     ]
     assert (sent[5]["severity"], sent[5]["delivery"]) == ("info", "popup")
     assert all(item["severity"] == "high" for index, item in enumerate(sent) if index != 5)
-    assert len({item["id"] for item in sent}) == 8
+    assert len({item["id"] for item in sent}) == 9
 
     # The fixture stored the real normalizer's output: unnamed rules are named from their condition.
     saved = stored(ui, scope, WORKFLOW_ID if scope == "personal" else "group-workflow")["alert_rules"]
-    assert [item["order"] for item in saved] == list(range(1, 9))
+    assert [item["order"] for item in saved] == list(range(1, 10))
     assert [item["name"] for item in saved][:3] == [
         "Run failed or finished", "Task status is failed, succeeded", "Output text contains any of penalty, breach",
     ]
@@ -592,7 +606,7 @@ def test_the_alert_editor_fits_desktop_and_mobile(workflow_ui, theme, width, hei
     region = alerts_region(page)
     region.scroll_into_view_if_needed()
     expect(rule_rows(page)).to_have_count(2)
-    expect(field(region, "If a model evaluated condition cannot be judged")).to_be_visible()
+    expect(field(region, "If a condition cannot be checked")).to_be_visible()
     # Text controls scroll their own value by design; every other element must fit the dialog.
     clipped = page.evaluate("""() => [...document.querySelectorAll('[role="region"][aria-label="Edit workflow"] *')]
         .filter((element) => !['INPUT', 'TEXTAREA'].includes(element.tagName))

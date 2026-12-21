@@ -95,6 +95,15 @@ credentials are not recorded. The existing correction allowance is unchanged.
 request rejected before source reading from a failed read. One format correction
 uses the existing call budget; a read/access failure is not silently retried.
 
+`[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.` records
+`deferral_state` (`owned_or_not_due`, `session_required`, `waiting_outputs` or
+`workflow_replay`), `stage: scheduler` and the run and conversation hashes, once
+for each run a scheduler pass selects and leaves as it was. It is a harness
+summary record, sent whether or not Orchestration Harness Telemetry Logging is
+on. From 1.0.324 runs that only their person can move are not selected before
+their deadline, so the record should be rare
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../explanation/fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)).
+
 `[ORCHESTRATION_RUNS] A retained result alias could not be admitted.` records
 `result_alias_hash`, producer/consumer run hashes, stage, result kind and the
 actual safe `authority_reason`. Headless preparation failures also retain their

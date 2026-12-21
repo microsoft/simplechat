@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional tests for the Yamcs action's TLS verification setting.
-Version: 1.0.98
+Version: 1.0.329
 Implemented in: 0.261.442
 
 Runs real plugin and connection-test bodies with the pinned Yamcs/Requests
@@ -167,6 +167,13 @@ def offline_requests(environment, **transport_options):
         yield transport
 
 
+
+def _failed_result():
+    sys.path.insert(0, str(APP_DIR))
+    from functions_call_outcomes import failed_result
+
+    return failed_result
+
 class YamcsTlsVerifyTests(unittest.TestCase):
     def setUp(self):
         plugin_namespace = {
@@ -181,6 +188,8 @@ class YamcsTlsVerifyTests(unittest.TestCase):
             "plugin_function_logger": noop_decorator,
             "log_event": Mock(),
             "debug_print": Mock(),
+            # The plugin types its errors as failed calls (from 1.0.329).
+            "failed_result": _failed_result(),
         }
         load_definitions(
             APP_DIR / "semantic_kernel_plugins" / "yamcs_plugin.py",

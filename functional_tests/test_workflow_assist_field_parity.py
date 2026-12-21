@@ -272,6 +272,7 @@ def test_operation_limits_stay_within_the_editors():
     assert operations.ASSIST_ALERT_VALUE_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_TEXT_VALUE_MAX_LENGTH")
     assert operations.ASSIST_ALERT_REGEX_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_REGEX_MAX_LENGTH")
     assert operations.ASSIST_ALERT_PROMPT_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH")
+    assert operations.ASSIST_ALERT_FIELD_MAX_LENGTH == _number(alerts, "WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH")
     assert operations.ASSIST_TASK_INSTRUCTIONS_MAX_LENGTH == _number(_source(EDITOR_TS), "WORKFLOW_TASK_INSTRUCTIONS_LIMIT")
 
 

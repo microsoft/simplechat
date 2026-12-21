@@ -101,6 +101,13 @@ evidence: it removed what it could not confirm and left empty tables, charts and
 behind. A correction that empties a structure of the answer is now a finding of its own
 (``emptied_structures``). After a correction a claim whose wording did not change keeps its
 verdicts while the evidence is the same, so only new or reworded claims are asked again.
+
+From check version 12 a verdict is kept by the pieces its call held (``carried_verdicts``): each
+evidence call records the digest of every piece it was given, and a claim whose wording did not
+change keeps the verdicts of every earlier call whose pieces are all unchanged. It is asked only
+of the pieces no kept call held: a piece a later round of the gap loop added, or one whose content
+changed. Before, one new piece changed the digest of the whole evidence and every claim was asked
+again. Every claim of a checked answer still has a verdict about every piece it is checked with.
 """
 
 import hashlib
@@ -125,9 +132,11 @@ from copy import deepcopy
 # that rests on one names it. 10 from 1.0.262: the app's reading of a follow-up is given beside the
 # person's own words, and a verdict the run's record contradicts names the step and the field of
 # the record it rests on. 11 from 1.0.273: an item keeps the condition the request puts on it, and
-# the labels say which part of the answer shows that condition is not the case. A record saved
-# under an earlier version is not used.
-CLAIM_CHECK_VERSION = 11
+# the labels say which part of the answer shows that condition is not the case. 12 (gap round
+# speed): each evidence call records the digest of every piece it held, and a verdict is kept per
+# call while those pieces are unchanged, not while the whole evidence is. A record saved under an
+# earlier version is not used.
+CLAIM_CHECK_VERSION = 12
 # How a satisfied requirement was met. The answer check reads these from here.
 MET_BY_ANSWER = "answer"
 MET_BY_STATED_GAP = "stated_gap"
@@ -2149,36 +2158,95 @@ def _claim_key(claim, by_id):
 
 
 def _prior_of(saved):
-    """What an earlier check of this request leaves for this one: its claims and verdicts."""
+    """What an earlier check of this request leaves for this one: its claims and verdicts.
+
+    Each verdict set is given with the pieces its call held, by digest (``call_pieces``; from
+    check version 12), so a later check keeps it while those pieces are unchanged.
+    """
     if (
         not isinstance(saved, dict) or saved.get("version") != CLAIM_CHECK_VERSION
         or not isinstance(saved.get("claims"), list)
     ):
         return None
+    pieces = saved.get("call_pieces") if isinstance(saved.get("call_pieces"), dict) else {}
     return {
-        "version": CLAIM_CHECK_VERSION, "evidence_digest": saved.get("evidence_digest"),
+        "version": CLAIM_CHECK_VERSION,
+        **({"items": deepcopy(saved["items"]), "items_scope": saved.get("items_scope")}
+           if isinstance(saved.get("items"), list) and isinstance(saved.get("items_scope"), str) else {}),
         "claims": [
             {key: claim[key] for key in ("id", "text", "kind", "where", "rests_on") if key in claim}
             for claim in saved["claims"]
         ],
-        "verdicts": [*(saved.get("verdicts") or {}).values(), *(saved.get("carried") or [])],
+        "verdicts": [
+            *(
+                {"verdicts": verdicts, "pieces": pieces[key]}
+                for key, verdicts in (saved.get("verdicts") or {}).items() if isinstance(pieces.get(key), dict)
+            ),
+            *(saved.get("carried") or []),
+        ],
         "conclusions": {**(saved.get("conclusions") or {}), **(saved.get("carried_conclusions") or {})},
     }
 
 
-def carried_verdicts(prior, claims, evidence_digest):
+def piece_digests(evidence, run_record=None, web=()):
+    """The digest of each piece a check may ask with, by name (from check version 12).
+
+    A piece is what it holds and whether it is a page of the public web, which changes what a
+    call asks of it. The run's own record is a piece of the calls about the run's own work.
+    """
+    pieces = {**(evidence if isinstance(evidence, dict) else {})}
+    if run_record:
+        pieces[RUN_RECORD_PIECE] = run_record
+    return {name: _digest({"value": value, "web": name in web}) for name, value in pieces.items()}
+
+
+def _renamed(pieces, digests):
+    """``{earlier name: name now}`` for an earlier call's pieces, or None when one changed.
+
+    A piece keeps its name when it holds what it held. One the answer step now names otherwise
+    is found by its digest, when exactly one piece holds it. The rest is a changed piece.
+    """
+    by_digest = {}
+    for name, digest in digests.items():
+        by_digest.setdefault(digest, []).append(name)
+    names, used = {}, set()
+    for name, digest in pieces.items():
+        if digests.get(name) == digest and name not in used:
+            names[name] = name
+        elif len(by_digest.get(digest) or ()) == 1 and by_digest[digest][0] not in used:
+            names[name] = by_digest[digest][0]
+        else:
+            return None
+        used.add(names[name])
+    return names
+
+
+def _verdict_renamed(verdict, names):
+    renamed = deepcopy(verdict)
+    for field in ("piece", "link", "unlinked"):
+        if renamed.get(field):
+            renamed[field] = names.get(renamed[field], renamed[field])
+    return renamed
+
+
+def carried_verdicts(prior, claims, digests):
     """The verdicts of an earlier check of this request that still stand for these claims.
 
     A claim whose wording, kind and place did not change, and for a conclusion the claims it
-    rests on, keeps its verdicts while the evidence is the same by digest (section 6.4). A key
-    the earlier check held twice is asked again. Returns ``(verdict sets, conclusions)`` keyed
-    by these claims' ids.
+    rests on, keeps the verdicts of every earlier call whose pieces are all unchanged by digest
+    (section 6.4; from check version 12, before which every verdict was kept or none, by the
+    digest of the whole evidence). A piece the answer step now names otherwise is matched by its
+    digest. A key the earlier check held twice is asked again. ``digests`` are this check's
+    pieces (``piece_digests``). Returns ``(verdict sets, conclusions)``: each set is
+    ``{"verdicts": {claim id: verdict}, "pieces": {name: digest}}``, keyed by these claims' ids
+    and named as these pieces are.
     """
     if (
         not isinstance(prior, dict) or prior.get("version") != CLAIM_CHECK_VERSION
-        or prior.get("evidence_digest") != evidence_digest or not isinstance(prior.get("claims"), list)
+        or not isinstance(prior.get("claims"), list)
     ):
         return [], {}
+    digests = digests if isinstance(digests, dict) else {}
 
     def keys(entries):
         by_id = {entry["id"]: entry for entry in entries}
@@ -2189,11 +2257,25 @@ def carried_verdicts(prior, claims, evidence_digest):
     found = {key: claim_id for claim_id, key in earlier.items() if counted[key] == 1}
     mapping = {claim_id: found[key] for claim_id, key in keys(claims).items() if key in found}
     sets = []
-    for verdicts in prior.get("verdicts") or ():
-        mapped = {claim_id: deepcopy(verdicts[old]) for claim_id, old in mapping.items() if old in verdicts}
+    for entry in prior.get("verdicts") or ():
+        if (
+            not isinstance(entry, dict) or not isinstance(entry.get("verdicts"), dict)
+            or not isinstance(entry.get("pieces"), dict) or not entry["pieces"]
+        ):
+            continue
+        names = _renamed(entry["pieces"], digests)
+        if names is None:
+            # A piece of this call changed, or is no longer given: its verdicts are asked again.
+            continue
+        verdicts = entry["verdicts"]
+        mapped = {
+            claim_id: _verdict_renamed(verdicts[old], names) for claim_id, old in mapping.items() if old in verdicts
+        }
         if mapped:
-            sets.append(mapped)
-    answered = {claim_id for verdicts in sets for claim_id in verdicts}
+            sets.append({
+                "verdicts": mapped, "pieces": {names[name]: digest for name, digest in entry["pieces"].items()},
+            })
+    answered = {claim_id for entry in sets for claim_id in entry["verdicts"]}
     judged = prior.get("conclusions") or {}
     kinds = {claim["id"]: claim["kind"] for claim in claims}
     # A proposal is never asked of the evidence (from 1.0.83), so its judgment stands with its key.
@@ -2203,6 +2285,41 @@ def carried_verdicts(prior, claims, evidence_digest):
     }
     # A claim no earlier call answered is asked again.
     return sets, conclusions
+
+
+def _kept_for_asking(sets, claims, pool_of, web):
+    """The kept verdict sets, less the claims that are asked of their whole pool again.
+
+    A claim is asked only of the pieces no kept verdict of it held (check version 12), except:
+
+    - one with a kept verdict that a web page stated it of something else (``unlinked``): a piece
+      that was not in that call may be the one that links the two, and only a call that holds
+      both can say so;
+    - one still to be asked of a page of the public web: a piece a kept call held may be the one
+      that links that page to what the claim names.
+
+    Each is asked of its whole pool, as a claim no earlier check held is. Typed facts only.
+    """
+    by_id = {claim["id"]: claim for claim in claims}
+    covered, unlinked = {}, set()
+    for entry in sets:
+        for claim_id, verdict in entry["verdicts"].items():
+            covered.setdefault(claim_id, set()).update(entry["pieces"])
+            if verdict.get("unlinked"):
+                unlinked.add(claim_id)
+    again = {
+        claim_id for claim_id, pieces in covered.items()
+        if claim_id in by_id and (
+            claim_id in unlinked
+            or any(name in web and name not in pieces for name in pool_of(by_id[claim_id]))
+        )
+    }
+    kept = []
+    for entry in sets:
+        verdicts = {claim_id: verdict for claim_id, verdict in entry["verdicts"].items() if claim_id not in again}
+        if verdicts:
+            kept.append({"verdicts": verdicts, "pieces": dict(entry["pieces"])})
+    return kept
 
 
 def call_model(invoke, messages, stage, *, response_format=None, copies=None):
@@ -2284,11 +2401,14 @@ def awaited_steps(run_record):
 
 def _ask_claims(
     pieces, claims, ask, record, marked, evidence, remember, web=frozenset(), awaited=(), run_record=None,
+    digests=None,
 ):
     """Ask what ``pieces`` say about ``claims``, in as many calls as they need.
 
     Each answer is kept in ``record["verdicts"]`` by the pieces and claims it was asked about,
-    so a check entered again does not ask it twice. ``web`` names the pieces that are pages of
+    so a check entered again does not ask it twice, and the digest of each piece the call held is
+    kept in ``record["call_pieces"]`` under the same key (``digests``; from check version 12), so
+    a later check keeps its verdicts while those pieces are unchanged. ``web`` names the pieces that are pages of
     the public web: a call that holds one, or a part of one, names them in ``web_pieces`` and
     asks ``WEB_PIECES_POLICY`` of each verdict (from 1.0.96). ``awaited`` are the ids of the
     steps of the run's record that run after the answer step: a call that holds the record, or
@@ -2352,6 +2472,11 @@ def _ask_claims(
                     if verdict.get(field):
                         verdict[field] = origins.get(verdict[field], verdict[field])
             record["verdicts"][key] = verdicts
+            # The pieces this call held, a part by the piece it belongs to (check version 12).
+            record.setdefault("call_pieces", {})[key] = {
+                origins.get(name, name): (digests or {}).get(origins.get(name, name), "")
+                for name in names
+            }
             remember()
             return verdicts
 
@@ -2420,6 +2545,8 @@ def assess_claims(
     # The pages of the web are part of what the evidence is: the same evidence asked with them
     # is asked other questions. An answer with none keeps the digest it always had.
     evidence_digest = _digest([evidence, run_record, own, *([sorted(web)] if web else [])])
+    # Each piece by digest, which a verdict is kept by (check version 12).
+    digests = piece_digests(evidence, run_record, web)
     json_text = json_candidate(contract)
     content = answer_content(contract) if json_text else None
     markers = tuple(sorted({value for value in markers or () if isinstance(value, str) and value}))
@@ -2477,6 +2604,19 @@ def assess_claims(
 
     request, delivers, others, unavailable = _request_scope(instruction)
     reading = _request_reading(instruction)
+    # What the items are listed from, by digest (check version 12). An earlier check of an answer
+    # to the same request, deliverables and delivered outputs listed the same items: a later
+    # round's answer step is given them, as a correction of the same answer always was.
+    scope = _digest({
+        "request": request, **reading, "delivers": delivers, "others": others,
+        "unavailable": unavailable, "delivered": outputs,
+    })
+    record["items_scope"] = scope
+    prior = record.get("prior") if isinstance(record.get("prior"), dict) else {}
+    if record["items"] is None and prior.get("items_scope") == scope and isinstance(prior.get("items"), list):
+        record["items"] = deepcopy(prior["items"])
+        record["items_reused"] = True
+        remember()
     if record["items"] is None:
         # What the request asks for, listed once from the person's own words and the plan's
         # deliverables, never from the instruction the planner wrote for this step.
@@ -2532,24 +2672,6 @@ def assess_claims(
                     ]
                 remember()
             labels.update(record["labels"][key])
-        claims, parts, dropped = claims_from_labels(units, labels)
-        person = {unit_id for named in record["person_only"].values() for unit_id in named}
-        for claim in claims:
-            if claim["kind"] == "absence" and person.intersection(claim["units"]):
-                claim["person_only"] = True
-        record.update(claims=claims, parts=parts, rests_on_dropped_count=dropped)
-        record["carried"], record["carried_conclusions"] = carried_verdicts(
-            record.pop("prior", None), claims, evidence_digest,
-        )
-        remember()
-    claims, parts = record["claims"], record["parts"]
-    carried_ids = {claim_id for verdicts in record["carried"] for claim_id in verdicts}
-    # A proposal is never asked of the evidence (from 1.0.83): it is the answer's own
-    # recommendation, which no source states or states otherwise. Before, a change the person asked
-    # for, such as a new owner for each item of a register, was "contradicted" by the register
-    # it changes, and a record the answer said to request by the source that lacks it.
-    asked = [claim for claim in claims if claim["id"] not in carried_ids and claim["kind"] != PROPOSAL]
-    divided = set()
     # A statement about the run's own work is asked with the run's record and the results the step
     # reads, which are the run's own outputs (from 1.0.83; from 1.0.56 with the record alone, whose
     # file list was empty while a run's files were still to be made). Every other claim is asked
@@ -2559,21 +2681,53 @@ def assess_claims(
     turn = {TURN_PIECE: evidence[TURN_PIECE]} if isinstance(evidence, dict) and TURN_PIECE in evidence else {}
     # The steps that run after the answer step, with the file each makes (from 1.0.147).
     later = awaited_steps(run_record)
-    for judged_by, judged in (
-        (evidence, [claim for claim in asked if claim["kind"] != WORK]),
-        (
-            {
-                **({RUN_RECORD_PIECE: run_record} if run_record else {}), **{name: evidence[name] for name in own},
-                **turn,
-            },
-            [claim for claim in asked if claim["kind"] == WORK],
-        ),
-    ):
+    work_pool = {
+        **({RUN_RECORD_PIECE: run_record} if run_record else {}), **{name: evidence[name] for name in own}, **turn,
+    }
+
+    def pool_of(claim):
+        return work_pool if claim["kind"] == WORK else evidence
+
+    if record["claims"] is None:
+        claims, parts, dropped = claims_from_labels(units, labels)
+        person = {unit_id for named in record["person_only"].values() for unit_id in named}
+        for claim in claims:
+            if claim["kind"] == "absence" and person.intersection(claim["units"]):
+                claim["person_only"] = True
+        record.update(claims=claims, parts=parts, rests_on_dropped_count=dropped)
+        carried, record["carried_conclusions"] = carried_verdicts(record.pop("prior", None), claims, digests)
+        record["carried"] = _kept_for_asking(carried, claims, pool_of, web)
+        remember()
+    claims, parts = record["claims"], record["parts"]
+    # The pieces each claim's kept verdicts were given (check version 12). A claim is asked only of
+    # the pieces of its pool none of them held, and not at all when they held every one.
+    covered = {}
+    for entry in record["carried"]:
+        for claim_id in entry["verdicts"]:
+            covered.setdefault(claim_id, set()).update(entry["pieces"])
+    needed = {
+        claim["id"]: [name for name in pool_of(claim) if name not in covered.get(claim["id"], ())]
+        for claim in claims
+    }
+    carried_ids = {claim_id for claim_id in covered if not needed.get(claim_id)}
+    # A proposal is never asked of the evidence (from 1.0.83): it is the answer's own
+    # recommendation, which no source states or states otherwise. Before, a change the person asked
+    # for, such as a new owner for each item of a register, was "contradicted" by the register
+    # it changes, and a record the answer said to request by the source that lacks it.
+    asked = [claim for claim in claims if claim["id"] not in carried_ids and claim["kind"] != PROPOSAL]
+    divided = set()
+    # The claims asked of the same pieces are asked together, in the order of the answer.
+    groups = {}
+    for claim in asked:
+        if needed[claim["id"]]:
+            groups.setdefault((claim["kind"] == WORK, tuple(needed[claim["id"]])), []).append(claim)
+    for (of_work, names), judged in groups.items():
+        pool = work_pool if of_work else evidence
         divided.update(_ask_claims(
-            judged_by, judged, ask, record, marked, evidence, remember, web=web, awaited=tuple(later),
-            run_record=run_record,
+            {name: pool[name] for name in names}, judged, ask, record, marked, evidence, remember, web=web,
+            awaited=tuple(later), run_record=run_record, digests=digests,
         ))
-    verdict_sets = [*record["verdicts"].values(), *record["carried"]]
+    verdict_sets = [*record["verdicts"].values(), *(entry["verdicts"] for entry in record["carried"])]
     answered = {
         claim_id for verdicts in verdict_sets for claim_id, verdict in verdicts.items()
         if verdict["verdict"] in ("supports", "contradicts")
@@ -2623,6 +2777,13 @@ def assess_claims(
         "label_call_count": len(record["labels"]), "evidence_call_count": len(record["verdicts"]),
         "call_count": record["calls"],
         "carried_claim_count": sum(1 for claim in claims if claim["id"] in carried_ids),
+        # Claims with kept verdicts that were asked only of the pieces those did not hold, and the
+        # kept verdict sets (check version 12). The items, when an earlier check's were given.
+        "partly_carried_claim_count": sum(
+            1 for claim in asked if claim["id"] in covered and needed.get(claim["id"])
+        ),
+        "carried_verdict_set_count": len(record["carried"]),
+        "reused_item_count": len(listed_items) if record.get("items_reused") is True else 0,
         "asked_claim_count": len(asked), "rests_on_dropped_count": record.get("rests_on_dropped_count", 0),
         "item_unreferenced_count": record.get("item_unreferenced_count", 0),
         "divided_piece_count": len(divided),
