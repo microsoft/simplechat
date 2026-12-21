@@ -1,11 +1,12 @@
 # test_v2_orchestration_workflow_proposal_card.py
 """
 Real-component browser tests for the workflow proposal card under an orchestration answer.
-Version: 1.0.257
+Version: 1.0.326
 Implemented in: 0.261.207; merge task wording added in 0.261.241; merge kinds in 0.261.242; Word in 0.261.243; PowerPoint in 0.261.244
 Shared schedule policy coverage implemented in: 0.261.317; merge task wording added in 0.261.241; merge kinds in 0.261.242; Word in 0.261.243; PowerPoint in 0.261.244
 Next and last run on a created card: 0.261.251 (microsoft/simplechat#1546)
 Microsoft 365 links stay in V2 Settings and V2 Approvals: 0.261.302
+Changes to a workflow this conversation created: 1.0.326
 Refs: microsoft/simplechat#1547, microsoft/simplechat#1619
 
 The production MessageList, WorkflowProposalCards, ConfirmDialog and WorkflowEditorDialog run in
@@ -355,6 +356,12 @@ class ProposalApi:
             status, message, code = self.accept_errors.pop(0)
             self.error(route, status, message, code)
             return
+        if self.proposal.get("kind") == "revision":
+            self.expect(body == {"conversation_id": CONVERSATION}, f"apply body {body}")
+            self.proposal.update(state="applied", actions={**NO_ACTIONS, "open_workflow": True})
+            route.fulfill(json={"proposal_id": PROPOSAL_ID, "applied": True, "state": "applied",
+                                "workflow": copy.deepcopy(self.proposal["workflow"])})
+            return
         workflow = body.get("workflow")
         enabled = body.get("mode") == "enabled" if workflow is None else workflow.get("is_enabled") is True
         state = "created_enabled" if enabled else "created_paused"
@@ -703,6 +710,59 @@ def test_trigger_wording_matches_what_the_workflow_will_do(card_ui, trigger, whe
     expect(article.get_by_role("status")).to_have_text("Created")
     expect(article).to_contain_text(created_note)
     assert [call["body"] for call in api.writes()] == [{"conversation_id": CONVERSATION, "mode": "enabled"}]
+
+
+def revision_proposal():
+    """Changes to the created workflow: a new first task, the saved one kept."""
+    value = proposal()
+    value.update(
+        kind="revision", workflow={"id": WORKFLOW_ID, "name": NAME, "is_enabled": True},
+        actions={**NO_ACTIONS, "accept": True, "deny": True, "open_workflow": True},
+    )
+    kept = {**value["summary"]["tasks"][0], "changed": False}
+    added = {**copy.deepcopy(kept), "title": "Read the readings", "changed": True}
+    value["summary"]["tasks"] = [added, kept]
+    value["summary"]["revision"] = {"trigger_changed": False, "removed_tasks": 0}
+    return value
+
+
+def test_a_revision_marks_what_changes_and_applies_it(card_ui):
+    page, api = card_ui
+    api.proposal = revision_proposal()
+    mount(page, api)
+    article = card(page, name=f"Changes to {NAME}")
+    expect(article).to_contain_text("Proposed changes")
+    expect(article).to_contain_text("1 task is new or changed.")
+    tasks = article.get_by_role("list", name="Workflow tasks").locator("> li")
+    expect(tasks.nth(0)).to_contain_text("New or changed")
+    expect(tasks.nth(1)).not_to_contain_text("New or changed")
+    for name in ("Create & start", "Create paused", "Edit"):
+        expect(article.get_by_role("button", name=name, exact=True)).to_have_count(0)
+    expect(article.get_by_role("link", name="Edit in workflow editor", exact=True)).to_have_attribute(
+        "href", f"/workspace/workflows?workflow_id={WORKFLOW_ID}")
+    article.get_by_role("button", name="Apply changes", exact=True).click()
+    expect(article.get_by_role("status")).to_have_text("Changes applied")
+    expect(article.get_by_role("link", name="Open workflow", exact=True)).to_be_visible()
+    expect(article.get_by_role("button", name="Apply changes")).to_have_count(0)
+    assert [call["body"] for call in api.writes()] == [{"conversation_id": CONVERSATION}]
+    expect(article).to_be_focused()
+
+
+def test_a_refused_revision_says_why_and_changes_nothing(card_ui):
+    page, api = card_ui
+    api.proposal = revision_proposal()
+    message = "Wait for the active run to finish or cancel it before editing this workflow."
+    api.accept_errors = [(409, message, "workflow_definition_conflict")]
+    mount(page, api)
+    article = card(page, name=f"Changes to {NAME}")
+    article.get_by_role("button", name="Apply changes", exact=True).click()
+    expect(article.get_by_role("alert")).to_have_text(message)
+    expect(article.get_by_role("button", name="Apply changes", exact=True)).to_be_enabled()
+    article.get_by_role("button", name="Deny", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Deny these changes?")
+    expect(dialog).to_contain_text(f"{NAME} stays as it is.")
+    dialog.get_by_role("button", name="Deny", exact=True).click()
+    expect(article.get_by_role("status")).to_have_text("Denied")
 
 
 def test_deny_is_confirmed_and_focus_follows_the_decision(card_ui):
