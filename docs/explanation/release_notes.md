@@ -13,6 +13,21 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A workflow proposed in chat is saved with a Microsoft 365 Run as user only when one of its tasks uses Microsoft 365. An unused one kept chat from ever waiting for the workflow.
     *   (Ref: `functions_orchestration_workflow_run_wait.py`, `functions_orchestration_composition.py`, `functions_orchestration_workflow_results.py`, `functions_workflow_chat_delivery_worker.py`, `functions_orchestration_bootstrap.py`, `functions_orchestration_workflows.py`, `test_orchestration_workflow_run_as_written.py`, `test_orchestration_workflow_run_wait_render_file.py`, `test_orchestration_workflow_proposal_run_as.py`, `RUN_NOW_WAIT_GAPS_FIX.md`)
 
+### **(v1.0.319)**
+
+#### Bug Fixes
+
+*   **Chat Says Where Scheduled Work Is Set Up**
+    *   Every chat turn's conversation context states that the reply runs once, now, and whether this user can make saved workflows on Workspace > Workflows or propose one from chat with Orchestrate, with the reason when either is unavailable.
+    *   An agent asked for hourly monitoring can point to the place instead of only saying it cannot schedule.
+    *   (Ref: `functions_scheduled_work_facts.py`, `functions_conversation_context.py`, `route_backend_chats.py`, `test_conversation_context_scheduled_work.py`, `AGENT_MODE_SCHEDULING_FACTS_AND_FOLLOW_UP_FILE_ROWS_FIX.md`)
+
+*   **Follow-Up Files Can Hold What an Earlier Turn Read**
+    *   The chat's table step reads the conversation's earlier messages, so "put the exceptions in a CSV" is analyzed with what the exceptions were.
+    *   An agent can name an action result of one of the last three replies as the file's rows, giving its turn. When a file is owed, the turn's context lists what can be named across turns.
+    *   Memory and conversation context records are never nameable, and a read answered "not found" holds no row for a file.
+    *   (Ref: `functions_tabular_sk_analysis.py`, `functions_tabular_generated_outputs.py`, `functions_generated_file_exports.py`, `generated_file_plugin.py`, `agent_delegation_runtime.py`, `route_backend_user_input.py`, `test_table_step_conversation_history.py`, `test_generated_file_earlier_turn_results.py`)
+
 ### **(v1.0.318)**
 
 #### Bug Fixes
