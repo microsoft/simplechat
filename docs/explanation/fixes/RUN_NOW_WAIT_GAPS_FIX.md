@@ -25,7 +25,7 @@ from test run 26:
 2. **Only `compose` could use a waited run's result.** `waited_run_consumers_valid` refused every other
    reader, because an answer written from a workflow result is masked once that result is gone or the chat is
    no longer private, and a file would have carried the text past that masking.
-3. **The post-back had no text for a saved analysis.** Agent and model tasks always save an analysis, and
+3. **The post-back had no text for a saved analysis.** Most agent and model tasks save an analysis, and
    `_result_content` returned a fixed note for any result with one.
 4. **The answer step always had a model write.** `adapter_compose` was given the run's text as notes and wrote
    an answer from them, also when the plan asked for nothing but that text.
@@ -54,7 +54,8 @@ from test run 26:
 
 The answer step the final response selects can only show or work on the result when it:
 
-1. is a `compose` step whose only input is a required binding to the waited run's `run` output;
+1. is a `compose` step whose only input from this plan is a required binding to the waited run's `run` output.
+   Results of earlier turns may be bound beside it;
 2. declares one `text-v1` or `markdown-v1` output with no profile;
 3. has no `visuals`, `workflows`, `tabular_requirement` or `annotation_provenance_input`.
 
@@ -103,8 +104,11 @@ stays a fault and can be tried again.
 - `test_orchestration_workflow_run_wait_render_file.py`: which plans wait, and the file's access, removal and
   skip, through whole plans.
 
-The WF-02, WF-04 and WF-05 shapes in these tests are synthetic. They follow the recorded plan steps and tasks
-of those runs, not the saved records themselves.
+The WF-02, WF-04 and WF-05 plans in these tests are the saved ones, scrubbed: step roles, inputs, outputs,
+arguments and task facts are kept, and every id, name and text is replaced. They showed that each run-now
+answer step also binds the earlier message that proposed the workflow, which is why rule 1 allows earlier
+results. WF-02's saved plan also called the agent again, which 1.0.313 told the planner not to do and which
+still keeps a plan from waiting, so its test plan leaves that step out.
 
 ## Validation
 

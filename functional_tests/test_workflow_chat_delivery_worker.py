@@ -486,7 +486,7 @@ def analysis_excerpt(text, **changes):
 
 
 def test_a_saved_analysis_posts_the_final_text_as_the_workflow_wrote_it():
-    """Every agent and model task saves an analysis; the post said only "finished with a saved analysis"."""
+    """Most agent and model tasks save an analysis; the post said only "finished with a saved analysis"."""
     world = make_world()
     world.reader.saved_inputs = [{"name": "report.csv"}]
     text = "## Morning note\n\nObserved 18:53 UTC, issued 17:20 UTC.\n\n| Site | Wind |\n| --- | --- |\n| A | 12 kt |"

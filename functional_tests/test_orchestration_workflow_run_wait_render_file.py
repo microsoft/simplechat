@@ -56,6 +56,35 @@ def test_a_file_of_the_answer_keeps_the_wait(wait):
     assert wait.waited_run_consumers_valid([ordered, RUN, _answer()], FINAL, "run_digest")
 
 
+def test_the_saved_wf02_plan_can_wait_without_the_work_it_did_again(wait):
+    """WF-02's saved run-now plan, scrubbed: a run, an agent call, an answer with a document, and its file.
+
+    The saved workflow is quick (durable, two tasks, no Run as), so only two things kept the plan
+    from waiting: the agent call, which redid the workflow's work, and the file.
+    """
+    def earlier(name):
+        return {name: {"binding": {"step_id": None, "existing_result": f"saved_{name}", "output_name": None},
+                       "allow_partial": True}}
+
+    answer = {
+        "step_id": "summary", "capability_id": "compose", "enabled": True,
+        "arguments": {"instruction": "x", "knowledge_basis": "sources", "response_policy": "available_information"},
+        "inputs": {**earlier("confirmation"), **earlier("template"),
+                   "readings": {"binding": {"step_id": "run_digest", "output_name": "run"}}},
+        "outputs": [{"name": "summary_document", "kind": "markdown-v1"}, {"name": "answer", "kind": "markdown-v1"}],
+    }
+    steps = [{**RUN, "enabled": True}, answer, {**_file("summary", "summary_document"), "enabled": True}]
+    final = {"step_id": "summary", "output_name": "answer"}
+    planning = {
+        "handles": {"workflows": {"w": {"id": "workflow-1"}}},
+        "catalog": {"workflows": [{"handle": "w", "name": "W", "durable": True, "waitable": True}]},
+        "workflow_run_wait": {"ready": True, "headless_capability_ids": ["compose", "render_file", "workflow_run"]},
+    }
+    assert set(wait.compute_workflow_run_waits(steps, final, planning)) == {"run_digest"}
+    agent = {"step_id": "readings", "capability_id": "agent_invoke", "enabled": True, "inputs": {}, "arguments": {}}
+    assert wait.compute_workflow_run_waits([*steps, agent], final, planning) == {}
+
+
 @pytest.mark.parametrize("steps", [
     [_file("run_digest", "run")],
     [_file(), _names("notes", "compose", "file")],

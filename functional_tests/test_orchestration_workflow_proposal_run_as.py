@@ -45,7 +45,7 @@ def _prepared(schema, planning, tasks, task_actions, run_as="self"):
 
 
 def test_run_as_is_cleared_when_no_task_uses_microsoft_365(schema, planning):  # noqa: F811
-    """WF-05's shape: an agent with no Microsoft 365 action, then the default model."""
+    """WF-05's saved proposal: ``run_as: self``, an agent with one non-Microsoft 365 kind, the default model."""
     researcher = _task(_handle(planning, "agents", "Researcher"))
     prepared = _prepared(schema, planning, [researcher, MODEL_TASK], [["mcp"], []])
     assert prepared["run_as"] == "none"

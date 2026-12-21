@@ -250,8 +250,9 @@ A timeout, a post and an end never fail the plan.
 
 ### An answer that is the run's own text
 
-From 1.0.409, an answer step whose only input is the waited run states what it
-does with the result in its `saved_run_result` argument. `as_is` delivers the
+From 1.0.409, an answer step whose only input from its plan is the waited run
+states what it does with the result in its `saved_run_result` argument. It may
+also be given results of earlier turns. `as_is` delivers the
 run's final text as the workflow wrote it, and no model writes it again.
 `work_on` writes the answer from the result. The rule covers a step with one
 plain text or Markdown output that asks for no visual, saved workflow,

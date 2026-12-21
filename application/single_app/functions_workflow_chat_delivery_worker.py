@@ -1219,7 +1219,7 @@ def _clip_markdown(text, limit):
 def _as_written_content(delivery, label, descriptor, contexts, time_zone):
     """A saved-analysis run's final text, posted as the workflow wrote it with no model call.
 
-    Every agent and model task saves an analysis, so this is most runs. The result is read again,
+    Most agent and model tasks save an analysis, so this is most runs. The result is read again,
     bound to the digest first read, as excerpts. Returns None when the final output isn't text.
     """
     result = _read_result(

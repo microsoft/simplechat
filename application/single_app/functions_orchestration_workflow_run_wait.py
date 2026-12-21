@@ -432,12 +432,32 @@ _ANSWER_ADDING_ARGUMENTS = ('visuals', 'workflows', 'tabular_requirement', 'anno
 _ANSWER_TEXT_KINDS = frozenset({'text-v1', 'markdown-v1'})
 
 
-def run_only_answer_input(step, final_step_id):
-    """The input holding the run an answer step is given and nothing else, or None.
+def _run_input_beside_earlier_results(step):
+    """The one required input bound to a step's ``run`` output, when every other is an earlier turn's result."""
+    found = None
+    for name, value in step['inputs'].items():
+        binding = value.get('binding') if isinstance(value, dict) else None
+        if not isinstance(binding, dict):
+            return None
+        if isinstance(binding.get('existing_result'), str) and binding.get('step_id') is None:
+            continue
+        if (
+            found is not None or not isinstance(binding.get('step_id'), str)
+            or binding.get('output_name') != 'run' or value.get('optional') is True
+        ):
+            return None
+        found = name
+    return found
 
-    The plan adds nothing beside a run's result when its answer step is given that result and
-    nothing else, writes one plain text or Markdown output, and asks for no visual, saved workflow,
-    calculation or annotation. Whether such an answer shows the result or works on it can't be
+
+def run_only_answer_input(step, final_step_id):
+    """The input holding the run an answer step is given and no other work of its plan, or None.
+
+    The plan adds nothing beside a run's result when that result is the only thing of the plan its
+    answer step is given, the step writes one plain text or Markdown output, and it asks for no
+    visual, saved workflow, calculation or annotation. An earlier turn's result is not the plan's
+    work and may be bound too: each run-now turn of run 26 also bound the message that proposed the
+    workflow. Whether such an answer shows the result or works on it can't be
     told from its shape, so the planner states it (``saved_run_result``; from 1.0.409). Only typed
     plan facts are read, never the step's instruction. The caller checks that the input is a
     waited run.
@@ -448,7 +468,7 @@ def run_only_answer_input(step, final_step_id):
     ):
         return None
     inputs, outputs = step.get('inputs'), step.get('outputs')
-    if not isinstance(inputs, dict) or len(inputs) != 1 or not isinstance(outputs, list) or len(outputs) != 1:
+    if not isinstance(inputs, dict) or not isinstance(outputs, list) or len(outputs) != 1:
         return None
     output = outputs[0] if isinstance(outputs[0], dict) else {}
     if output.get('kind') not in _ANSWER_TEXT_KINDS or output.get('profile'):
@@ -456,10 +476,7 @@ def run_only_answer_input(step, final_step_id):
     arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
     if any(arguments.get(name) for name in _ANSWER_ADDING_ARGUMENTS):
         return None
-    bindings = _named_and_bound(step)[1]
-    if len(bindings) != 1 or bindings[0][1] != 'run' or bindings[0][2]:
-        return None
-    return next(iter(inputs))
+    return _run_input_beside_earlier_results(step)
 
 
 def as_written_run_input(step, final_step_id):
@@ -477,7 +494,7 @@ def as_written_run_input(step, final_step_id):
 def run_result_choice_problem(steps, final_response, waits):
     """Which compose step's ``saved_run_result`` choice a new plan has to correct: ``(step, rule)`` or None.
 
-    An answer step given only a waited run states the choice (``run_result_choice_missing``); its
+    An answer step given a waited run and no other work of the plan states the choice (``run_result_choice_missing``); its
     values are the closed set the argument's schema checks. ``as_is`` on any other step would be a
     promise the plan can't keep, so it is refused (``run_result_as_is_not_applicable``).
     ``work_on`` there says what the step does anyway and is accepted.

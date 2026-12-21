@@ -22,7 +22,7 @@ did:
 
 One failure class, three gaps.
 
-1. **A plan couldn't read a saved-analysis result.** Agent and model tasks now always save an
+1. **A plan couldn't read a saved-analysis result.** Agent and model tasks usually save an
    analysis (`workflow_result.analysis_result: true`). The result reader returned such tasks as saved
    analyses for Follow up and made no excerpts, and the plan's reader (`_reader_outcome`) treated any
    saved analysis as `analysis_only`, "a plan can't read yet". So a waited run that finished was

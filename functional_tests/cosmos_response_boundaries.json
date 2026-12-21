@@ -26913,7 +26913,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -26934,7 +26934,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "response-unused",
       "contract": "_create_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -26953,7 +26953,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -26974,7 +26974,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -26995,7 +26995,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -27016,7 +27016,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -27037,7 +27037,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -27058,7 +27058,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -27079,7 +27079,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",
@@ -27100,7 +27100,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0c7ec8216da170fe980e0ba20370aa9d9be8dc7c6e280b810f44620d13de7f84"
+        "module_sha256": "ec7387c2b2c7cc670cbcc0af74099decc2c2c03b0790ca74725982156bd16783"
       },
       "classification": "sdk-compatible",
       "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.291: only the module changed: a failed note names a model limit and adds the administrator's rate limit message; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Review 1.0.409: only other code in the module changed (saved workflow runs answer in chat in their own words, as a file too, and an unused Run as is cleared); this code and its Cosmos calls are unchanged.",

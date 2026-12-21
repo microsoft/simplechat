@@ -5375,13 +5375,13 @@ def _new_plan_run_waits(steps, final_response, workflow_planning):
         feedback={
             'step': step.get('step_id'),
             'correction': (
-                'This step is the answer and its only input is the result of the workflow the plan waits '
-                'for. Set arguments.saved_run_result: "as_is" delivers the final text of the run unchanged '
-                'and ignores the instruction; "work_on" writes the answer from the result by following '
+                'This step is the answer and its only input from this plan is the result of the workflow it '
+                'waits for. Set arguments.saved_run_result: "as_is" delivers the final text of the run unchanged '
+                'and ignores the instruction and any other input; "work_on" writes the answer from the result by following '
                 'the instruction.'
                 if rule == 'run_result_choice_missing' else
                 'arguments.saved_run_result "as_is" is only for the final_response compose step whose one '
-                'required input is the "run" output of a workflow the plan waits for, with one plain text '
+                'input from this plan is the required "run" output of a workflow it waits for, with one plain text '
                 'or Markdown output and no visuals, workflows, tabular_requirement or '
                 'annotation_provenance_input. Remove the argument, or set it to "work_on".'
             ),

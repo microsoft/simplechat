@@ -1740,10 +1740,11 @@ CAPABILITY_REGISTRY = (
                 COMPOSE_RUN_RESULT_ARGUMENT: {
                     'type': 'string', 'enum': [RUN_RESULT_AS_IS, RUN_RESULT_WORK_ON],
                     'description': (
-                        'Required on the final_response compose step when its only input is a '
-                        'workflow_run step\'s "run" output; not used on any other step. as_is delivers '
-                        "the run's final text unchanged: no model reads the instruction and nothing is "
-                        'added, removed, reworded or translated. work_on has this step write the answer '
+                        'Required on the final_response compose step when a workflow_run step\'s "run" '
+                        'output is its only input from this plan, with or without earlier retained '
+                        'results beside it; not used on any other step. as_is delivers '
+                        "the run's final text unchanged: no model reads the instruction or the other "
+                        'inputs, and nothing is added, removed, reworded or translated. work_on has this step write the answer '
                         'from the result by following its instruction. Choose as_is only when that '
                         'unchanged text is everything the user asked to receive.'
                     ),
