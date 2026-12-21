@@ -26,6 +26,9 @@ from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import APP_ROOT
 from test_support.agent_delegation import execute_functions
 
+# The tests below take this fixture by name.
+IMPORTED_FIXTURES = (runtime,)
+
 
 def test_identity_bridge_isolates_parallel_children_and_preserves_parent(runtime):
     app = Flask("delegation-test")

@@ -49,6 +49,7 @@ async def _exercise():
     from flask import Flask, g, session
     from mcp.types import CallToolResult, TextContent
     import runtime_usage
+    import runtime_usage_recording
     from semantic_kernel import Kernel
     from semantic_kernel.functions import KernelArguments, kernel_function
     from semantic_kernel_plugins.mcp_plugin import McpPlugin
@@ -90,7 +91,7 @@ async def _exercise():
         def sync(self, content: str = CANARY) -> str:
             return content
 
-    with patch.object(runtime_usage, "emit_usage", side_effect=sink), \
+    with patch.object(runtime_usage_recording, "emit_usage", side_effect=sink), \
             patch.object(logger, "log_event"), \
             patch.object(logger, "_plugin_logger", logger.PluginInvocationLogger()):
         first, second = manifest(), manifest("owner-b", "action-a")
@@ -182,7 +183,7 @@ async def _exercise():
             pending()
             _check(len(events) == baseline, "credential continuation inflated successful use")
 
-            with patch.object(runtime_usage, "emit_usage", side_effect=RuntimeError(CANARY)), \
+            with patch.object(runtime_usage_recording, "emit_usage", side_effect=RuntimeError(CANARY)), \
                     patch("functions_appinsights.log_event") as diagnostic:
                 value = sync_method(CANARY)
                 try:

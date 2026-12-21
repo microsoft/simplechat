@@ -14,7 +14,12 @@ from content_screening.contracts import ScreeningError
 import tempfile
 import os
 from content_screening.contracts import ScreeningConflictError
+from content_screening.document_scans import prepare_document_upload
 from functions_document_access_index import validate_document_access_index_shadow
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
 from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from config import *
 import uuid
@@ -62,7 +67,6 @@ from functions_group_document_collaboration import (
 from functions_group_document_access import require_group_document_management_context
 from functions_group_document_publication import decide_group_document_publication
 from functions_legacy_document_upgrade import upgrade_legacy_scope_documents
-from content_screening.service import prepare_document_upload
 from functions_appinsights import log_event
 from functions_artifact_publication import decide_artifact_publication
 from functions_file_sync import (
@@ -94,6 +98,7 @@ from flask import current_app, g
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_document_readiness import documents_ready_required
 from functions_route_errors import log_route_exception
+from public_errors import public_error_message
 
 
 # Names other modules take from this one, through `from route_backend_group_documents import *` or by name.
@@ -2207,11 +2212,11 @@ def register_route_backend_group_documents(bp):
                 'document_id': document_id,
             }), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_approve_group_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_approve_group_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be approved.', context='api_approve_group_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_approve_group_generated_artifact', e)
             return jsonify({'error': 'Error approving generated artifact.'}), 500
@@ -2296,11 +2301,11 @@ def register_route_backend_group_documents(bp):
 
             return jsonify({'message': 'Generated artifact request denied and removed from the group workspace.'}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_deny_group_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_deny_group_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be denied.', context='api_deny_group_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_deny_group_generated_artifact', e)
             return jsonify({'error': 'Error denying generated artifact.'}), 500
@@ -2363,11 +2368,11 @@ def register_route_backend_group_documents(bp):
 
             return jsonify({'message': 'Generated artifact request canceled.'}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_cancel_group_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_cancel_group_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be cancelled.', context='api_cancel_group_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_cancel_group_generated_artifact', e)
             return jsonify({'error': 'Error canceling generated artifact.'}), 500

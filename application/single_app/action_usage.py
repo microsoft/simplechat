@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from action_usage_context import action_usage_identity, current_action_usage_identity
 from functions_action_manifest import get_action_origin, resolve_action_type
 import runtime_usage
+import runtime_usage_recording
 
 
 _attempt = ContextVar("action_usage_attempt", default=None)
@@ -170,7 +171,7 @@ def _emit(attempt, error=None):
         "failed" if attempt.failed else "succeeded"
     )
     try:
-        runtime_usage.emit_usage(
+        runtime_usage_recording.emit_usage(
             attempt.target, **attempt.identity, attempt_id=attempt.attempt_id, outcome=outcome,
             duration_ms=(time.perf_counter() - attempt.started) * 1000,
         )

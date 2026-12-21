@@ -105,10 +105,12 @@ from json_schema_validation import (
     normalize_plugin_definition_type,
     normalize_m365_action_payload,
     is_legacy_msgraph_type,
-    LegacyActionCreationError,
-    LEGACY_ACTION_CREATION_MESSAGE,
-    validate_legacy_action_update,
     validate_plugin,
+)
+from legacy_action_validation import (
+    LEGACY_ACTION_CREATION_MESSAGE,
+    LegacyActionCreationError,
+    validate_legacy_action_update,
 )
 from functions_activity_logging import (
     log_action_creation,
@@ -207,7 +209,8 @@ from functions_msgraph_operations import (
 )
 from functions_m365_operations import M365_PLUGIN_TYPES, get_m365_action_definition, get_m365_default_config
 from functions_m365_enterprise import get_m365_source_policy
-from functions_simplechat_operations import SIMPLECHAT_DEFAULT_ENDPOINT, SIMPLECHAT_PLUGIN_TYPE
+from functions_simplechat_operations import SIMPLECHAT_PLUGIN_TYPE
+from functions_simplechat_endpoint import SIMPLECHAT_DEFAULT_ENDPOINT
 from functions_control_center_dashboard import (
     CONTROL_CENTER_ACTION_DEFAULT_DESCRIPTION,
     CONTROL_CENTER_ACTION_DEFAULT_ENDPOINT,

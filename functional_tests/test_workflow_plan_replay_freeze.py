@@ -489,8 +489,8 @@ def test_an_unknown_task_or_allowlist_version_is_refused(replay, key, value):
 
 
 def test_a_capability_the_admin_removed_or_turned_off_is_refused(replay, monkeypatch):
-    images = importlib.import_module("functions_orchestration_images")
-    monkeypatch.setattr(images, "image_generation_readiness",
+    image_readiness = importlib.import_module("functions_orchestration_image_readiness")
+    monkeypatch.setattr(image_readiness, "image_generation_readiness",
                         lambda settings: {"status": "available", "max_reference_images": 0})
     record = _record(plan=_plan(_step("document_search", query="notes"), _step("compose", 2)))
     task = _task(replay, record)

@@ -90,7 +90,7 @@ _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
 FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 
 
-# A function's result as an object, when it is one or is the JSON text of one (shared from 1.0.XXX).
+# A function's result as an object, when it is one or is the JSON text of one (shared from 1.0.316).
 _result_object = result_object
 
 
@@ -131,7 +131,7 @@ def _call_only_reads(value, function_name=None, manifest=None, plugins=(), argum
 def _function_result_outcome(value, function_name=None, manifest=None, plugins=(), arguments=None):
     """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
-    A service that says the thing a read asked for is not there has answered it. From 1.0.XXX
+    A service that says the thing a read asked for is not there has answered it. From 1.0.316
     the plugin states that at the source, as a result typed ``outcome: not_found`` that is not
     an error (``functions_call_outcomes.not_found_result``); Microsoft 365 states it by its
     closed ``error`` code, which its own functions read. Either is a result only for a call

@@ -77,7 +77,7 @@ class BitbucketPlugin(BasePlugin):
                 resolve_personal_credentials(credential_manifest, rejected_slots=["service"])
             if error.code == "not_found":
                 # Every Bitbucket operation is a GET, so this is the service's answer to a
-                # read, not a failed call (from 1.0.XXX).
+                # read, not a failed call (from 1.0.316).
                 return not_found_result(error.public_message)
             result = {
                 "error": error.code, "error_type": error.code, "message": error.public_message,

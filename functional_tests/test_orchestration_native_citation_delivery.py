@@ -13,6 +13,7 @@ import json
 import pytest
 
 from functions_citation_tracking import build_cited_source_subsets
+from functions_orchestration_checkpoints import fingerprint
 from functions_orchestration_execution import refresh_harness_delivery
 from functions_orchestration_result_contracts import ResultRef
 from functions_orchestration_result_runtime import read_native_citation_evidence
@@ -68,7 +69,7 @@ def test_native_evidence_identity_survives_composition_saved_publication_and_rec
         else:
             result = harness.run_engine(execution)
             assert result["status"] == "completed", result
-            message_id = f'assistant_orchestration_{harness.execution.fingerprint("run-1")[:40]}'
+            message_id = f'assistant_orchestration_{fingerprint("run-1")[:40]}'
             execution.lease.publish_message({
                 "id": message_id, "conversation_id": "conversation-1", "role": "assistant",
                 "content": "Awaiting retained delivery.", "timestamp": "2026-11-06T12:00:00+00:00",

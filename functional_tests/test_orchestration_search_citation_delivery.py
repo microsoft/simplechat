@@ -15,6 +15,7 @@ import json
 import pytest
 
 from functions_citation_tracking import build_cited_source_subsets
+from functions_orchestration_checkpoints import fingerprint
 from functions_orchestration_execution import refresh_harness_delivery
 from test_orchestration_harness_execution import harness, initialized_application
 from test_orchestration_reason_render_pipeline import narrative_io
@@ -78,7 +79,7 @@ def test_search_citations_reach_model_message_and_done_frame(harness, narrative_
         else:
             result = harness.run_engine(execution)
             assert result['status'] == 'completed', result
-            message_id = f'assistant_orchestration_{harness.execution.fingerprint("run-1")[:40]}'
+            message_id = f'assistant_orchestration_{fingerprint("run-1")[:40]}'
             execution.lease.publish_message({
                 'id': message_id, 'conversation_id': 'conversation-1', 'role': 'assistant',
                 'content': 'Saved answer awaiting delivery.', 'timestamp': '2026-10-21T00:00:00+00:00',

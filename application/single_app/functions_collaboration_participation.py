@@ -23,6 +23,7 @@ from collaboration_models import (
 )
 from config import cosmos_collaboration_conversations_container, cosmos_collaboration_user_state_container
 from functions_group import assert_group_role, check_group_status_allows_operation, find_group_by_id
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
 def is_collaboration_conversation(conversation_doc):
@@ -86,11 +87,11 @@ def ensure_collaboration_user_state_for_participant(
 ):
     normalized_participant = normalize_collaboration_user(participant_summary)
     if not normalized_participant:
-        raise ValueError('participant_summary is required')
+        raise PublicValueError('participant_summary is required')
 
     normalized_conversation_id = str((conversation_doc or {}).get('id') or '').strip()
     if not normalized_conversation_id:
-        raise ValueError('conversation_id is required')
+        raise PublicValueError('conversation_id is required')
 
     timestamp = str(created_at or '').strip() or utc_now_iso()
     state_doc = get_collaboration_user_state_or_none(
@@ -166,13 +167,13 @@ def _bootstrap_collaboration_user_state_from_participant(
 
 def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, allow_pending=False, *, read_only=False):
     if not is_collaboration_conversation(conversation_doc):
-        raise LookupError('Collaboration conversation not found')
+        raise PublicLookupError('Collaboration conversation not found')
 
     if is_personal_collaboration_conversation(conversation_doc):
         try:
             user_state = get_collaboration_user_state(user_id, conversation_doc.get('id'))
         except CosmosResourceNotFoundError as exc:
-            raise PermissionError('You are not a participant in this collaborative conversation') from exc
+            raise PublicPermissionError('You are not a participant in this collaborative conversation') from exc
 
         membership_status = user_state.get('membership_status')
         if membership_status == MEMBERSHIP_STATUS_ACCEPTED:
@@ -185,16 +186,16 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
                 'user_state': user_state,
                 'membership_status': membership_status,
             }
-        raise PermissionError('You do not have access to this collaborative conversation')
+        raise PublicPermissionError('You do not have access to this collaborative conversation')
 
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str((conversation_doc.get('scope') or {}).get('group_id') or '').strip()
         if not group_id:
-            raise LookupError('Group collaborative conversation is missing group context')
+            raise PublicLookupError('Group collaborative conversation is missing group context')
 
         group_doc = find_group_by_id(group_id)
         if not group_doc:
-            raise LookupError('Group not found')
+            raise PublicLookupError('Group not found')
 
         group_role = assert_group_role(
             user_id,
@@ -203,7 +204,7 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
         )
         allowed, reason = check_group_status_allows_operation(group_doc, 'view')
         if not allowed:
-            raise PermissionError(reason)
+            raise PublicPermissionError(reason)
 
         if get_collaboration_visibility_mode(conversation_doc) == 'group_membership':
             return {
@@ -224,7 +225,7 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
             )
 
         if user_state is None:
-            raise PermissionError('You are not a participant in this shared group conversation')
+            raise PublicPermissionError('You are not a participant in this shared group conversation')
 
         membership_status = user_state.get('membership_status')
         if membership_status == MEMBERSHIP_STATUS_ACCEPTED:
@@ -241,9 +242,9 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
                 'user_state': user_state,
                 'membership_status': membership_status,
             }
-        raise PermissionError('You do not have access to this shared group conversation')
+        raise PublicPermissionError('You do not have access to this shared group conversation')
 
-    raise PermissionError('Unsupported collaboration conversation type')
+    raise PublicPermissionError('Unsupported collaboration conversation type')
 
 
 def assert_user_can_participate_in_collaboration_conversation(user_id, conversation_doc, *, read_only=False):
@@ -258,7 +259,7 @@ def assert_user_can_participate_in_collaboration_conversation(user_id, conversat
         group_doc = access_context.get('group_doc')
         allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
         if not allowed:
-            raise PermissionError(reason)
+            raise PublicPermissionError(reason)
 
     return access_context
 
@@ -321,7 +322,7 @@ def build_conversation_participation_context(user_id, conversation_item):
 
     collaboration_conversation = get_collaboration_conversation_for_source(normalized_item)
     if not collaboration_conversation:
-        raise PermissionError('You can only access your own conversations')
+        raise PublicPermissionError('You can only access your own conversations')
 
     collaboration_access = assert_user_can_participate_in_collaboration_conversation(
         normalized_user_id,

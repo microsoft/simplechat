@@ -31,8 +31,8 @@ from functions_agent_delegation import agent_reference
 from functions_action_catalog import _action_ref
 from functions_action_manifest import get_action_origin
 from functions_orchestration_external_sources import ExternalSourceConfiguration
-from functions_orchestration_invocation_capture import (
-    OrchestrationInvocationCancelledError, OrchestrationInvocationServiceError,
+from functions_orchestration_external_configuration_contracts import (
+    EXTERNAL_ACQUISITION_VERSION, ExternalConfigurationCancelledError, ExternalConfigurationServiceError,
 )
 from functions_orchestration_result_contracts import (
     EXTERNAL_INVOCATION_UNRESOLVED_REASON, ProducerIdentity, ResultContractError, canonical_bytes,
@@ -46,7 +46,6 @@ from functions_web_iq import get_web_search_provider, web_iq_configuration_snaps
 
 
 EXTERNAL_CONFIGURATION_VERSION = "orchestration-external-configuration-v1"
-EXTERNAL_ACQUISITION_VERSION = "orchestration-external-acquisition-v1"
 FOUNDRY_OBSERVED_RUN = "observed-run-v1"
 FOUNDRY_PINNED_REQUEST = "pinned-request-v1"
 MAX_CONFIGURATION_BYTES = 1048576
@@ -69,13 +68,6 @@ _FETCH_POLICY_KEYS = (
     "source_review_allow_js_rendering", "source_review_js_load_more_clicks",
     "source_review_respect_robots_txt",
 )
-_SERVICE_CODES = {
-    "external_configuration_service_unavailable": True,
-    "external_configuration_timeout": True,
-    "external_configuration_throttled": True,
-    "external_configuration_metadata_invalid": False,
-    "external_configuration_limit_exceeded": False,
-}
 _RECORD_METADATA = frozenset({
     "_rid", "_self", "_etag", "_attachments", "_ts", "created_at", "updated_at",
     "created_date", "last_updated", "lastUpdated", "last_used", "last_used_at",
@@ -92,25 +84,6 @@ _MODEL_PARAMETER_FIELDS = frozenset({
     "response_length", "reasoning_effort", "response_format", "parallel_tool_calls",
     "presence_penalty", "frequency_penalty", "seed", "tool_choice",
 })
-
-
-class ExternalConfigurationServiceError(OrchestrationInvocationServiceError):
-    """Safe inability to verify metadata, distinct from revoked configuration."""
-
-    def __init__(self, code="external_configuration_service_unavailable"):
-        if type(code) is not str or code not in _SERVICE_CODES:
-            raise ValueError("Invalid external configuration error code.")
-        self.code = code
-        self.retryable = _SERVICE_CODES[code]
-        super().__init__("Current source configuration could not be verified.")
-
-
-class ExternalConfigurationCancelledError(OrchestrationInvocationCancelledError):
-    """Execution stopped; this is not a source authorization decision."""
-
-    def __init__(self):
-        self.code = "external_configuration_cancelled"
-        super().__init__("Current source configuration verification was cancelled.")
 
 
 def _http_failure(status):

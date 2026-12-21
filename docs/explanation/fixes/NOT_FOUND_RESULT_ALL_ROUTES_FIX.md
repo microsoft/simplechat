@@ -1,7 +1,7 @@
 # A Read Answered "Not Found" Is an Answer in Every Route
 
-Version: 1.0.XXX
-Fixed in: 1.0.XXX
+Version: 1.0.316
+Fixed in: 1.0.316
 
 ## Issue
 

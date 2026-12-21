@@ -1,9 +1,9 @@
 # functions_call_outcomes.py
-"""What one tool call came to, as its plugin states it (from 1.0.XXX).
+"""What one tool call came to, as its plugin states it (from 1.0.316).
 
 A service that answers a read with "the thing asked for is not there" has answered it: the
 search matched nothing, or the file or record does not exist. That is a result, not a failed
-call. Before 1.0.XXX every plugin returned it as an error (OpenAPI: ``HTTP 404``; Blob Storage,
+call. Before 1.0.316 every plugin returned it as an error (OpenAPI: ``HTTP 404``; Blob Storage,
 Bitbucket and Log Analytics: ``error_type: not_found``), and the OpenAPI plugin also reported
 the call as failed. Only the orchestration action step read those errors back as "not found"
 (from 1.0.249). An agent step, a chat agent and a saved workflow saw a failed call: in run 26
@@ -35,7 +35,7 @@ NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
 
 
 def not_found_result(message, **typed_parts):
-    """The result of a read the service answered "not there" (from 1.0.XXX).
+    """The result of a read the service answered "not there" (from 1.0.316).
 
     ``message`` is the plugin's own sentence for the model. ``typed_parts`` are what the plugin
     knows of the call, such as ``status_code``, ``method`` and ``operation_id``, and may carry

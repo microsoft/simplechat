@@ -2,8 +2,8 @@
 # test_not_found_result_all_routes.py
 """
 Functional test for a read the service answers "not there", in every route that reads a call.
-Version: 1.0.XXX
-Implemented in: 1.0.XXX
+Version: 1.0.316
+Implemented in: 1.0.316
 
 This test ensures that a plugin states at the source, as a typed result that is not an error,
 that a read was answered "the thing asked for is not there" (``functions_call_outcomes``), and

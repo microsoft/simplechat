@@ -2,7 +2,7 @@
 # test_orchestration_action_call_outcomes.py
 """
 Functional test for how an action step reads its calls and its action's definition.
-Version: 1.0.XXX
+Version: 1.0.316
 Implemented in: 1.0.249
 
 This test ensures that one rule says what a function call came to (returned, not found or
@@ -29,7 +29,7 @@ from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fi
 @pytest.mark.parametrize("value, outcome", [
     ({"rows": []}, "returned"), ("plain text", "returned"), (None, "returned"), ([1], "returned"),
     ({"success": True, "rows": []}, "returned"),
-    # A read whose plugin typed its result "not found" (from 1.0.XXX: not_found_result).
+    # A read whose plugin typed its result "not found" (from 1.0.316: not_found_result).
     ({"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "GET", "message": "x"}, "not_found"),
     ({"outcome": "not_found", "reads_only": True, "status_code": 410, "method": "HEAD", "message": "x"}, "not_found"),
     ({"outcome": "not_found", "reads_only": True, "message": "x"}, "not_found"),
@@ -39,7 +39,7 @@ from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fi
     ({"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "DELETE"}, "failed"),
     ({"outcome": "not_found", "status_code": 404}, "failed"),
     ({"outcome": "not_found"}, "failed"),
-    # Before 1.0.XXX plugins stated it as an error; no plugin does now, and the rule reads one field.
+    # Before 1.0.316 plugins stated it as an error; no plugin does now, and the rule reads one field.
     ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}, "failed"),
     ({"success": False, "error": "x", "error_type": "not_found", "reads_only": True}, "failed"),
     ({"success": False, "error": "x", "error_type": "not_found"}, "failed"),
@@ -72,7 +72,7 @@ def test_microsoft_365_says_by_function_which_calls_write(runtime):  # noqa: F81
 
 def test_only_the_reads_of_a_plugin_state_that_they_only_read():
     """A typed "not found" (which states ``reads_only``) is built only where a plugin's read found
-    nothing, never in a function that writes. From 1.0.XXX it is built by ``not_found_result``."""
+    nothing, never in a function that writes. From 1.0.316 it is built by ``not_found_result``."""
     import ast
     from pathlib import Path
 
