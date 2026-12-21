@@ -2343,6 +2343,7 @@ def _build_agent_citations_from_plugin_invocations(plugin_invocations):
             'duration_ms': invocation.duration_ms,
             'timestamp': _normalize_invocation_timestamp(invocation.timestamp),
             'success': invocation.success,
+            'outcome': getattr(invocation, 'outcome', None),
             'error_message': make_json_serializable(sanitized_error),
             'user_id': invocation.user_id,
             'delegation': getattr(invocation, 'provenance', None),

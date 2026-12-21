@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.330)**
+
+#### User Interface Enhancements
+
+*   **A Tool Call That Found Nothing Says So**
+    *   A read that a service answered "not found" was listed as **Tool call succeeded**, the same as a call that returned data. It now has its own state, **Nothing found**, with a line that says the call worked and what the service answered.
+    *   The state is shown in a reply's sources, in the workflow activity timeline, in the classic chat's tool window, in live progress and in exported conversations. The classic tool window now shows an outcome for every newly recorded call.
+    *   Exports print an outcome in place of "Success: Yes" or "Success: No". JSON exports keep `success` and add `outcome`.
+    *   Calls saved before this version are shown as they were.
+    *   (Ref: `functions_call_outcomes.py`, `plugin_invocation_logger.py`, `toolCallOutcome.ts`, `tool-call-outcome.js`, `route_backend_conversation_export.py`, `test_tool_call_outcome_state.py`, `TOOL_CALL_NOTHING_FOUND_STATE.md`)
+
 ### **(v1.0.329)**
 
 #### Bug Fixes

@@ -2469,6 +2469,7 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             'duration_ms': getattr(inv, 'duration_ms', None),
             'timestamp': timestamp_str,
             'success': getattr(inv, 'success', None),
+            'outcome': getattr(inv, 'outcome', None),
             'error_message': build_failure()['message'] if getattr(inv, 'success', None) is False else None,
             'user_id': getattr(inv, 'user_id', None),
             'delegation': getattr(inv, 'provenance', None),

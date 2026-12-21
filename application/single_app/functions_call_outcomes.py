@@ -41,6 +41,25 @@ CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED = 'returned', 'not_found', 'failed'
 # The HTTP statuses that answer the thing asked: it is not there, or no longer there.
 NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
 
+# The words a person reads for each outcome, in an exported conversation (from 1.0.330). The
+# browser's are in ``static/js/tool-call-outcome.js`` and V2's ``lib/toolCallOutcome.ts``.
+CALL_OUTCOME_LABELS = {
+    CALL_RETURNED: 'Tool call succeeded',
+    CALL_NOT_FOUND: 'Nothing found',
+    CALL_FAILED: 'Tool call failed',
+}
+
+
+def recorded_outcome(record):
+    """The outcome a saved call record states, or ``None`` when it states none (from 1.0.330).
+
+    The invocation logger sets it once, and every record of the call copies it. A record saved
+    before 1.0.330, or of something the logger never saw, has none: its ``success`` is all it
+    says, and nothing is read from its result.
+    """
+    outcome = record.get('outcome') if isinstance(record, dict) else None
+    return outcome if isinstance(outcome, str) and outcome in CALL_OUTCOME_LABELS else None
+
 
 def not_found_result(message, **typed_parts):
     """The result of a read the service answered "not there" (from 1.0.316).

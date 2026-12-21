@@ -1419,7 +1419,7 @@ message-details:
         In V2, inspect Details, Sources, and recorded processing information
         for the selected reply. Read document passages, web or tool references,
         and Microsoft 365 evidence where recorded, keeping failed operations
-        distinct from successful results. Opening these panels does not rerun
+        distinct from successful results and from calls that found nothing. Opening these panels does not rerun
         tools or reconstruct missing history. Processing information is not a
         model's hidden chain of thought or a guarantee of factual completeness.
       media_id: slide-message-details
