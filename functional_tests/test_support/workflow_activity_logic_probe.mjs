@@ -1,5 +1,5 @@
 // workflow_activity_logic_probe.mjs
-// Version: 0.261.526
+// Version: 1.0.322
 // Implemented in: 0.261.448
 // Executes the V2 Workflow Activity page's rules: the address it reads and builds, what it makes of a
 // snapshot, which activity is selected after a new one lands, when it listens for live updates, how
@@ -473,6 +473,24 @@ test('the response panel shows the run error, else the preview, and the checks t
     for (const status of labelled) {
         assert.equal(snapshots.activityChecks(run({ task_results: [{ task_name: 'T', workflow_result: { task_completeness: { version: 2, status } } }] })).length, 1, status);
     }
+});
+
+test('the run says what its alert rules decided, and names each rule that was not checked', () => {
+    const run = (extra) => snapshots.normalizeWorkflowActivitySnapshot({ run: { id: 'r', ...extra } }).run;
+    assert.equal(run({}).alert, null);
+    assert.equal(run({ alert_decision: {} }).alert, null);
+    assert.deepEqual(run({ alert_decision: { summary: ' No alert rule matched this run. ' } }).alert, {
+        summary: 'No alert rule matched this run.', unchecked: [],
+    });
+    // Built by the server: the saved decision, projected with its reviewed sentence per reason code.
+    const alerted = snapshots.normalizeWorkflowActivitySnapshot(serverSnapshots().alertNotChecked).run.alert;
+    assert.equal(alerted.summary, 'No alert rule matched this run; 1 rule was not checked.');
+    assert.deepEqual(alerted.unchecked.map((rule) => [rule.name, rule.reasonCode]), [
+        ['Occupancy over 90 percent', 'workflow_alert_input_exceeds_model'],
+    ]);
+    assert.match(alerted.unchecked[0].reason, /not judged/);
+    // A rule with no reviewed sentence is not drawn.
+    assert.deepEqual(run({ alert_decision: { summary: 'S', unevaluated_rules: [{ rule_name: 'X' }, 'bad'] } }).alert.unchecked, []);
 });
 
 /* ---------------------------- selection and following ---------------------------- */

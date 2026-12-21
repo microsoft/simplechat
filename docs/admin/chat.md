@@ -113,6 +113,11 @@ itself:
 Both cost an extra model call per affected turn, which is why they are off by
 default.
 
+The history limit also decides what a follow-up can build on. When a user asks
+for a file such as "put the exceptions in a CSV", an agent can name what one of
+the last three replies in the history window read as the file's rows, and the
+table step that runs before the agent sees the same earlier messages.
+
 ### Default System Prompt {#default-system-prompt-section}
 
 The default system prompt is the instruction applied to conversations that do not

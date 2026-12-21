@@ -252,6 +252,7 @@ def test_cleared_sources_are_not_continued_and_a_reference_back_asks_with_candid
     response, events = post_turn(runtime, "turn-2", message, [
         resolution(message), json.dumps(read_plan([])),
     ], **page_default(), source_scope="cleared")
+    assert response.status_code == 200 and not any(event.get("error") for event in events), events
     assert scope_record(harness, "turn-2") == {"version": 1, "state": "cleared"}
     assert planner_context(harness)["selected_sources"] == []
     message = "Redo the first review on those files."
@@ -341,6 +342,7 @@ def test_a_shared_conversation_turn_inherits_nothing(source_runtime, monkeypatch
     response, events = post_turn(runtime, "turn-2", message, [
         resolution(message), json.dumps(read_plan([])),
     ], **page_default())
+    assert response.status_code == 200 and not any(event.get("error") for event in events), events
     assert scope_record(harness, "turn-2") == {"version": 1, "state": "none"}
     assert planner_context(harness)["selected_sources"] == []
 
@@ -358,6 +360,7 @@ def test_a_hidden_stated_turn_supplies_no_sources(source_runtime, hidden):
     response, events = post_turn(runtime, "turn-2", message, [
         resolution(message), json.dumps(read_plan([])),
     ], **page_default())
+    assert response.status_code == 200 and not any(event.get("error") for event in events), events
     assert scope_record(harness, "turn-2") == {"version": 1, "state": "none"}
     assert planner_context(harness)["selected_sources"] == []
 

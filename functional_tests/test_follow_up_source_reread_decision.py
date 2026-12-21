@@ -2,8 +2,8 @@
 # test_follow_up_source_reread_decision.py
 """
 Functional test for the follow-up source re-read decision.
-Version: 1.0.396
-Implemented in: 1.0.396
+Version: 1.0.323
+Implemented in: 1.0.323
 
 This test ensures that a follow-up re-reads earlier sources only for typed facts about the
 read (not completed, partial, failed, unavailable or changed), never because the evidence

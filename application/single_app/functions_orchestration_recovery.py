@@ -2153,7 +2153,36 @@ def validate_resume(record, context, settings, authorize, *, source_run_id=None,
             for step in record['plan'].get('steps') or []
         ):
             raise CheckpointError('checkpoint_unavailable')
+    context.gap_held_check = _gap_held_check(record, continuation_parent, parent_binding, authorize)
     return payloads
+
+
+def _gap_held_check(record, parent, parent_binding, authorize):
+    """The saved check of the answer a round of the gap loop revises, or None (gap round speed).
+
+    The attempt that runs a round is the planner's revised plan for the attempt that held the
+    answer (``available_information_continuation``), and the round names the answer step whose
+    answer it set out to fill (``gap_round.held``; functions_gap_loop.gap_round_facts). That
+    step's check is read from the held attempt's own store, under the binding the attempt was
+    run with, and only when the step is held there (``ANSWER_STATES_GAP_CODE``). Anything else
+    is no held answer, and the round's answer step writes from its inputs.
+    """
+    gap_round = record.get('gap_round') if isinstance(record.get('gap_round'), dict) else {}
+    held = gap_round.get('held') if isinstance(gap_round.get('held'), dict) else {}
+    step_id = held.get('step_id')
+    if (
+        not isinstance(parent, dict) or record.get('available_information_continuation') is not True
+        or not isinstance(step_id, str) or not step_id
+    ):
+        return None
+    row = next((step for step in _execution_steps(parent) if step.get('step_id') == step_id), None)
+    if (
+        not isinstance(row, dict) or row.get('status') != 'failed'
+        or (row.get('failure') or {}).get('code') != ANSWER_STATES_GAP_CODE
+    ):
+        return None
+    state = checkpoint_store(parent, authorize).load_completeness(step_id, binding=parent_binding)
+    return {'step_id': step_id, 'state': state} if isinstance(state, dict) else None
 
 
 def reconcile_for_reading(record, authorize):

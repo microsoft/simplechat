@@ -38,7 +38,6 @@ import functions_orchestration_schema as schema  # noqa: E402
 import functions_orchestration_services as services  # noqa: E402
 import functions_orchestration_shown_outputs as shown  # noqa: E402
 from functions_orchestration_registry import CAPABILITY_REGISTRY, CAPABILITY_RENDER_FILE  # noqa: E402
-from functions_orchestration_schema import PlanValidationError  # noqa: E402
 from functions_orchestration_turn_ledger import TurnLedger  # noqa: E402
 
 MAP = {"render_type": "azure_maps_openlayers", "map_payload": {"markers": [{"label": "a"}]}}
@@ -259,7 +258,7 @@ def _bound_to(alias):
 
 def test_a_step_with_the_maker_of_an_earlier_output_and_no_input_is_refused():
     references, producers = _producers()
-    with pytest.raises(PlanValidationError) as error:
+    with pytest.raises(schema.PlanValidationError) as error:
         schema.validate_earlier_output_bindings(_plan(_action("label")), producers)
     assert error.value.rule == "earlier_output_not_bound" and error.value.code == "plan_inputs_invalid"
     feedback = error.value.feedback
@@ -292,7 +291,7 @@ def test_an_output_read_through_a_plan_step_is_admitted():
 def test_an_unrelated_earlier_result_does_not_satisfy_the_rule():
     references, producers = _producers()
     step = _action("label", inputs={"answer": _bound_to(shown.result_alias(references[(2, "summary", "answer")]))})
-    with pytest.raises(PlanValidationError) as error:
+    with pytest.raises(schema.PlanValidationError) as error:
         schema.validate_earlier_output_bindings(_plan(step), producers)
     assert error.value.feedback["the_step_reads"] == [shown.result_alias(references[(2, "summary", "answer")])]
 
@@ -337,6 +336,6 @@ def test_an_earlier_result_of_the_same_maker_that_showed_nothing_is_not_an_outpu
 def test_the_rule_runs_inside_the_plan_requirements():
     _references, producers = _producers()
     plan = {"steps": [{**_action("label"), "role": "gather", "outputs": []}]}
-    with pytest.raises(PlanValidationError) as error:
+    with pytest.raises(schema.PlanValidationError) as error:
         schema.validate_plan_requirements(plan, {}, result_producers=producers)
     assert error.value.rule == "earlier_output_not_bound"

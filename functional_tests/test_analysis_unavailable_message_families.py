@@ -316,9 +316,7 @@ def test_former_bare_raises_name_the_container_that_failed(monkeypatch):
         "functions_personal_workflows", get_personal_workflow=lambda *args: None,
         get_personal_workflow_run=lambda *args: None, get_personal_workflow_run_item=lambda *args: None,
     ))
-    monkeypatch.setitem(sys.modules, "functions_workflow_runner", _module(
-        "functions_workflow_runner", _workflow_task_run_item_id=lambda run_id, task_id, *args: f"{run_id}:{task_id}",
-    ))
+    monkeypatch.setattr(saved, "_workflow_task_run_item_id", lambda run_id, task_id, *args: f"{run_id}:{task_id}")
     with stubbed_config(cosmos_conversations_container=conversations, cosmos_messages_container=messages):
         with pytest.raises(AnalysisResultUnavailable) as message:
             saved._load_authorized_message("owner", "conversation-1", "message-1")

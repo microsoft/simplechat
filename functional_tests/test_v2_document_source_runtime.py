@@ -51,7 +51,7 @@ def runtime(monkeypatch):
         search = importlib.import_module("functions_search")
         discovery = importlib.import_module("functions_document_source_discovery")
         access = importlib.import_module("content_screening.access")
-        documents = importlib.import_module("functions_documents")
+        importlib.import_module("functions_documents")
         # Revision-family repair lives below functions_documents (import layering part C).
         revisions = importlib.import_module("functions_document_revisions")
         contract = importlib.import_module("document_source_selection")

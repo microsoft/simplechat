@@ -12,6 +12,21 @@ module still reaches the stub. The imports are written out so the layering guard
 from platform_hooks import register_platform_hooks, unregistered_platform_hooks
 
 
+def authorize_analysis_artifact(*args, **kwargs):
+    from functions_saved_analysis import authorize_analysis_artifact as owner
+    return owner(*args, **kwargs)
+
+
+def authorize_orchestration_output_artifact(*args, **kwargs):
+    from functions_orchestration_artifacts import authorize_orchestration_output_artifact as owner
+    return owner(*args, **kwargs)
+
+
+def authorize_workflow_saved_output_artifact(*args, **kwargs):
+    from functions_workflow_artifacts import authorize_workflow_saved_output_artifact as owner
+    return owner(*args, **kwargs)
+
+
 def embedding_settings_write_guard(*args, **kwargs):
     from functions_embedding_compatibility import embedding_settings_write_guard as owner
     return owner(*args, **kwargs)
@@ -34,6 +49,16 @@ def get_user_profile_image(*args, **kwargs):
 
 def initialize_screening_policy(*args, **kwargs):
     from content_screening.service import initialize_screening_policy as owner
+    return owner(*args, **kwargs)
+
+
+def load_orchestration_artifact_binding(*args, **kwargs):
+    from functions_orchestration_artifacts import load_orchestration_artifact_binding as owner
+    return owner(*args, **kwargs)
+
+
+def load_workflow_artifact_binding(*args, **kwargs):
+    from functions_workflow_artifacts import load_workflow_artifact_binding as owner
     return owner(*args, **kwargs)
 
 
@@ -62,17 +87,28 @@ def validate_screening_configuration(*args, **kwargs):
     return owner(*args, **kwargs)
 
 
+def validate_workflow_artifact_binding(*args, **kwargs):
+    from functions_workflow_artifacts import validate_workflow_artifact_binding as owner
+    return owner(*args, **kwargs)
+
+
 register_platform_hooks(
+    authorize_analysis_artifact=authorize_analysis_artifact,
+    authorize_orchestration_output_artifact=authorize_orchestration_output_artifact,
+    authorize_workflow_saved_output_artifact=authorize_workflow_saved_output_artifact,
     embedding_settings_write_guard=embedding_settings_write_guard,
     get_all_global_agents=get_all_global_agents,
     get_current_user_id=get_current_user_id,
     get_user_profile_image=get_user_profile_image,
     initialize_screening_policy=initialize_screening_policy,
+    load_orchestration_artifact_binding=load_orchestration_artifact_binding,
+    load_workflow_artifact_binding=load_workflow_artifact_binding,
     mark_key_vault_secret_reminder_disabled=mark_key_vault_secret_reminder_disabled,
     resolve_application_identity_for_use=resolve_application_identity_for_use,
     resolve_key_vault_secret_reminder_config=resolve_key_vault_secret_reminder_config,
     upsert_key_vault_secret_reminder=upsert_key_vault_secret_reminder,
     validate_screening_configuration=validate_screening_configuration,
+    validate_workflow_artifact_binding=validate_workflow_artifact_binding,
 )
 
 

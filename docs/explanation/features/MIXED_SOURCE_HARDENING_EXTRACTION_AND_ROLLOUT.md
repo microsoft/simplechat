@@ -68,7 +68,7 @@ The flag remains default off. The workflow selector is not newly exposed in this
 - The existing authorized source manifest remains the sole source resolver and authorization model.
 - Personal ownership and exact approved shares, group membership, public workspace visibility, and chat-upload conversation ownership are rechecked at execution and finalization boundaries.
 - Caller scope, active settings, selected metadata, and continuity records remain untrusted hints.
-- Continuity status, version, coverage, role, and order survive normalization. Partial, failed, not completed, changed, or revoked history forces fresh native work even if the history assessor would otherwise reuse an earlier answer. A size-bounded evidence hand-off packet does not (1.0.396): the history assessor decides, given typed facts about the earlier reads and what history kept.
+- Continuity status, version, coverage, role, and order survive normalization. Partial, failed, not completed, changed, or revoked history forces fresh native work even if the history assessor would otherwise reuse an earlier answer. A size-bounded evidence hand-off packet does not (1.0.323): the history assessor decides, given typed facts about the earlier reads and what history kept.
 - Foundry `include_document_context=false` filtering remains unchanged and continues to remove mixed-source evidence and file inputs.
 - No raw settings, evidence, prompts, filenames, document IDs, blob paths, or authorization snapshots are added to frontend responses or telemetry.
 

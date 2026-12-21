@@ -42,7 +42,7 @@ def _load_route_helpers():
         if isinstance(node, ast.FunctionDef) and node.name in target_names
     ]
     assert len(nodes) == len(target_names)
-    # The continuity ref keeps the envelope's typed bound counts (1.0.396).
+    # The continuity ref keeps the envelope's typed bound counts (1.0.323).
     namespace = {
         'EVIDENCE_ENVELOPE_BOUNDS_FIELD': 'envelope_bounds',
         'EVIDENCE_ENVELOPE_BOUND_COUNT_KEYS': ('values_shortened', 'items_omitted'),

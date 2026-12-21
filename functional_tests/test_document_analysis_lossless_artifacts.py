@@ -23,6 +23,7 @@ analysis artifact.
 
 import ast
 import csv
+import importlib
 import io
 import json
 import logging
@@ -122,6 +123,17 @@ def load_module_functions(file_path, extra_globals=None):
             'functions_orchestration_execution_policy'
         ).generated_file_publication_allowed,
         'PROVENANCE_FIELD': import_app_module('content_screening.access').PROVENANCE_FIELD,
+        # The runner imports these from their own modules (1.0.308).
+        '_workflow_task_run_item_id': import_app_module(
+            'functions_workflow_task_run_items'
+        )._workflow_task_run_item_id,
+        'get_workflow_alert_signals': import_app_module('functions_workflow_alert_signals').get_workflow_alert_signals,
+        'workflow_alert_signal_scope': import_app_module('functions_workflow_alert_signals').workflow_alert_signal_scope,
+        # The runner passes the operations uploader to the workflow file exports (1.0.308). Read at
+        # call time, as the exports' removed default did, so fixtures that replace it still reach it.
+        'upload_generated_file_artifact_stream_for_user': lambda *args, **kwargs: importlib.import_module(
+            'functions_simplechat_operations'
+        ).upload_generated_file_artifact_stream_for_user(*args, **kwargs),
     }
     if extra_globals:
         namespace.update(extra_globals)

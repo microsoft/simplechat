@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO_ROOT / "ui_tests" / "fixtures"))
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 import harness_build as hb  # noqa: E402
 from functions_chat_content_checks import strip_private_chat_checks  # noqa: E402
-from playwright_connection import connect_options  # noqa: E402,F401
+from playwright_connection import connect_options  # noqa: E402
 from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from test_group_collaboration_source_storage_fix import (  # noqa: E402
     COLLABORATION_FILE,
@@ -48,6 +48,9 @@ from test_group_collaboration_source_storage_fix import (  # noqa: E402
     load_source_members,
     production_functions,
 )
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui

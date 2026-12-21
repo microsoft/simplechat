@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** Every follow-up re-read every earlier source
-- **Version:** 1.0.396
+- **Version:** 1.0.323
 - **Issue:** A follow-up question with no new selection searched every earlier narrative source again and ran the table step on every earlier spreadsheet again, on every turn, even when the earlier answer already held what the question asked. On a test deployment, 117 of 118 conversations with saved sources were set to re-read on their next follow-up, and all 29 saved follow-ups with a continuity decision did re-read.
 - **Root cause:** Two things with the same name were joined.
   - `coverage.evidence_envelope_truncated` is set when a size bound of the **evidence envelope** is applied: the bounded hand-off packet built for one turn's answer. A string over 1,024 bytes, an item over 1,536 bytes or more than 10 items sets it. The envelope contract (`MIXED_SOURCE_MANIFEST_AND_EVIDENCE_CONTRACTS.md`) says exhaustive output belongs to artifacts or checkpoints, not the packet.
@@ -26,7 +26,7 @@
   - Both chat paths (non-streaming and streaming) call the same helpers.
 - `functional_tests/test_follow_up_source_reread_decision.py` (new), `functional_tests/fixtures/follow_up_source_reread_saved_refs.json` (new, scrubbed), `functional_tests/test_chat_history_grounded_follow_up_fix.py`, `functional_tests/test_analyze_backend_saved_integration.py`.
 - Docs: `MIXED_SOURCE_CONVERSATION_CONTINUITY.md`, `MIXED_SOURCE_HARDENING_EXTRACTION_AND_ROLLOUT.md`, `MIXED_SOURCE_MANIFEST_AND_EVIDENCE_CONTRACTS.md`, `docs/admin/chat.md`.
-- `application/single_app/config.py`: version 1.0.396.
+- `application/single_app/config.py`: version 1.0.323.
 
 ### Behavior changes
 

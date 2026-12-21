@@ -41,7 +41,7 @@ Related version update: `application/single_app/config.py` moved from **0.250.06
 
 Version **0.250.070** preserves source version, terminal status, bounded coverage, role, and order through continuity normalization. A fresh manifest decision is now evaluated before history-only reuse, so revoked, changed, partial, failed, or truncated prior grounding forces native execution even when the history assessor would otherwise reuse an earlier answer. Chat-upload hints are filtered through fresh conversation ownership.
 
-## Follow-Up Re-Read Decision (1.0.396)
+## Follow-Up Re-Read Decision (1.0.323)
 
 A follow-up re-reads an earlier source when the earlier read itself was not usable: not completed, partial, failed, no longer authorized, or changed since. A size-bounded evidence hand-off packet (`coverage.evidence_envelope_truncated`) is no longer one of those reasons. The packet is a bounded copy made for the answer of that turn and is never kept, so its bounds say nothing about whether a follow-up needs the source again; nearly every narrative source has a search excerpt longer than the packet's 1,024-byte string bound, so the old rule re-read every source on every follow-up.
 
@@ -50,3 +50,19 @@ When no typed fact forces a re-read, the history check decides. It now receives 
 ## Settings Update (0.261.266)
 
 `enable_mixed_source_conversation_continuity` now follows `enable_enhanced_citations` on every settings load and save, together with `enable_mixed_source_chat_search`, instead of being a default-off stored switch. `SIMPLECHAT_DISABLE_MIXED_SOURCE` turns both off at read time. See `docs/explanation/fixes/MIXED_SOURCE_ADMIN_SETTINGS_FIX.md`.
+## The Table Step Reads The Conversation (1.0.319)
+
+The chat's table step (`run_tabular_sk_analysis`), run before the agent or model answers, now
+receives the earlier messages of the conversation as well as the current question. A follow-up
+such as "put the exceptions in a CSV" is analyzed with what "the exceptions" referred to.
+
+- Every route call of the table step passes `earlier_turns`: the user and assistant messages the
+  turn's history segments hold, without the current message. When the turn did not build segments
+  before the table step, they are read once, without summarization.
+- `bounded_earlier_turns` keeps the last 8 messages, each cut to 6,000 characters.
+- The mixed-source evidence envelope's coverage records `computed_for`: the question it answered
+  (`current_message`) and how many earlier messages were included.
+
+In run 26 (NASA-02 turn 3) the table step read only "Put the exceptions in a CSV so the engineer
+can review them." and filtered the contact register for its one unusual row, while the
+exceptions the conversation meant were battery telemetry warnings from the first turn.

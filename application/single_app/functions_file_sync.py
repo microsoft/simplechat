@@ -41,7 +41,6 @@ from config import (
     cosmos_public_file_sync_sources_container,
 )
 from functions_appinsights import log_event
-from content_screening.service import prepare_document_upload
 from functions_authentication import get_graph_authority, get_graph_base_url, get_graph_endpoint
 from functions_azure_endpoint_validation import (
     AZURE_STORAGE_ENDPOINT_SUFFIXES,
@@ -49,13 +48,13 @@ from functions_azure_endpoint_validation import (
     validate_azure_file_endpoint,
 )
 from functions_debug import debug_print
+from functions_document_intake import process_document_upload_background
 from functions_documents import (
     allowed_file,
     create_document,
     delete_document_revision,
     get_document_metadata,
     get_or_create_tag_definition,
-    process_document_upload_background,
     update_document,
     validate_tags,
 )
@@ -86,6 +85,7 @@ from utils_cache import (
     invalidate_personal_search_cache,
     invalidate_public_workspace_search_cache,
 )
+from content_screening.document_scans import prepare_document_upload
 
 
 FILE_SYNC_SCOPE_PERSONAL = "personal"

@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List
 from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
+from test_support.public_error_names import add_public_error_names
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -124,6 +125,7 @@ def load_functions(file_path, function_names, namespace=None):
     )
     module = ast.Module(body=selected_nodes, type_ignores=[])
     exec_namespace = dict(namespace or {})
+    add_public_error_names(exec_namespace)
     exec(compile(module, file_path, "exec"), exec_namespace)
     return exec_namespace, source
 
@@ -144,6 +146,7 @@ def load_workspace_branding():
     ]
     assert len(nodes) == len(wanted)
     namespace = {"re": sys.modules["re"]}
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), path, "exec"), namespace)
     return namespace
 

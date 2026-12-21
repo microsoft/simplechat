@@ -908,8 +908,13 @@ def test_direct_saved_format_request_never_invokes_the_selected_model(chat):
         uploads.append(kwargs)
         return {"message": {"id": "formatted-file", "file_name": kwargs["file_name"]}}
 
+    # The route passes the operations uploader and deletion to the formatter (1.0.308).
+    chat.namespace["upload_generated_analysis_artifact_for_current_user"] = upload
+    chat.namespace["delete_generated_chat_artifact_for_current_user"] = lambda *args: pytest.fail(
+        "A bound export must not be deleted.",
+    )
     chat.namespace["format_saved_analysis"] = lambda inputs, output_format, **kwargs: saved.format_saved_analysis(
-        inputs, output_format, upload_artifact=upload, bind_contexts=lambda *args: None, **kwargs,
+        inputs, output_format, **{**kwargs, "bind_contexts": lambda *args: None},
     )
     body = followup_body(chat)
     body["message"] = "Export this saved result as JSON."
