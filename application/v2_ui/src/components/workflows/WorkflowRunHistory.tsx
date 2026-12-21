@@ -35,7 +35,7 @@ import {
 import { readPlanReplayResult, type PlanReplayResult } from '../../lib/workflowPlanReplay';
 
 /** How many of a run's task answers were delivered with points to confirm; 0 when none or unknown. */
-export function workflowRunPointsToConfirm(run: { points_to_confirm?: unknown }): number {
+export function workflowRunPointsToConfirm(run: Pick<WorkflowRunSummary, 'points_to_confirm'>): number {
     const count = run.points_to_confirm;
     return typeof count === 'number' && Number.isInteger(count) && count > 0 ? count : 0;
 }
