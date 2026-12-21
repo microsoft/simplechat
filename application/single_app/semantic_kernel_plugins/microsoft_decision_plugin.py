@@ -291,7 +291,7 @@ class MicrosoftDecisionPlugin(BasePlugin):
 
     @staticmethod
     def _error_result(message: str, error_type: str, **extra: Any) -> Dict[str, Any]:
-        # An error this plugin returns is a failed call, in every route (from 1.0.410).
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
         return failed_result({"success": False, "error": message, "error_type": error_type, **extra})
 
     @plugin_function_logger("MicrosoftDecisionPlugin")

@@ -21,7 +21,7 @@ from the results of the Graph reads they make inside a write, so it cannot leave
 shape. Its calls are never reported as failed, and the action step reads that code as before.
 
 A plugin that returns an error states as well that the call failed, with ``failed_result``
-(from 1.0.410): its error result as it was, typed ``outcome: failed``. Before, only the OpenAPI
+(from 1.0.329): its error result as it was, typed ``outcome: failed``. Before, only the OpenAPI
 and MCP plugins reported a failed call to the invocation logger; every other plugin returned its
 error unreported. The orchestration action step read any error-shaped result as failed, and an
 agent step, a chat agent and a saved workflow read the logger's flag, so the same Blob Storage or
@@ -41,7 +41,7 @@ CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED = 'returned', 'not_found', 'failed'
 # The HTTP statuses that answer the thing asked: it is not there, or no longer there.
 NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
 
-# The words a person reads for each outcome, in an exported conversation (from 1.0.411). The
+# The words a person reads for each outcome, in an exported conversation (from 1.0.330). The
 # browser's are in ``static/js/tool-call-outcome.js`` and V2's ``lib/toolCallOutcome.ts``.
 CALL_OUTCOME_LABELS = {
     CALL_RETURNED: 'Tool call succeeded',
@@ -51,10 +51,10 @@ CALL_OUTCOME_LABELS = {
 
 
 def recorded_outcome(record):
-    """The outcome a saved call record states, or ``None`` when it states none (from 1.0.411).
+    """The outcome a saved call record states, or ``None`` when it states none (from 1.0.330).
 
     The invocation logger sets it once, and every record of the call copies it. A record saved
-    before 1.0.411, or of something the logger never saw, has none: its ``success`` is all it
+    before 1.0.330, or of something the logger never saw, has none: its ``success`` is all it
     says, and nothing is read from its result.
     """
     outcome = record.get('outcome') if isinstance(record, dict) else None
@@ -78,7 +78,7 @@ def not_found_result(message, **typed_parts):
 
 
 def failed_result(result):
-    """The error result of a call that failed, as the plugin that made it states it (from 1.0.410).
+    """The error result of a call that failed, as the plugin that made it states it (from 1.0.329).
 
     ``result`` is the plugin's error result in its own shape, kept as it is: its ``error``,
     ``error_type``, ``error_code``, ``success: false`` and any other part. It must say what went
@@ -168,7 +168,7 @@ def is_refused_result(value):
 
 
 def made_good(records, position):
-    """Whether a later call made good the failed call at ``position`` (from 1.0.410).
+    """Whether a later call made good the failed call at ``position`` (from 1.0.329).
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made

@@ -140,6 +140,7 @@ from functions_tabular_sk_analysis import (
     is_tabular_entity_lookup_question,
     is_tabular_schema_summary_question,
     question_requests_tabular_exhaustive_results,
+    bounded_earlier_turns,
     run_tabular_analysis_with_thought_tracking,
     split_tabular_analysis_invocations,
     summarize_tabular_invocation_errors,
@@ -2861,8 +2862,16 @@ def _execute_mixed_source_tabular_evidence(
     cancel_requested=None,
     request_correlation_id=None,
     suppress_generated_output=False,
+    earlier_turns=None,
 ):
-    """Run the existing tabular engine once per manifest source with terminal coverage."""
+    """Run the existing tabular engine once per manifest source with terminal coverage.
+
+    ``earlier_turns`` are the conversation's earlier messages, read before the question so a
+    follow-up is analysed as one. Each computed envelope's coverage says what it was computed for
+    (``computed_for``): the current message, with how many earlier messages.
+    """
+    table_step_turns = bounded_earlier_turns(earlier_turns)
+    computed_for = {'question': 'current_message', 'earlier_turns_included': len(table_step_turns)}
     if is_excel_native_inspection_question(
         user_question, file_names=[source.get('file_name') for source in tabular_sources],
     ):
@@ -3030,6 +3039,7 @@ def _execute_mixed_source_tabular_evidence(
                 live_thought_callback=live_thought_callback,
                 model_context=model_context,
                 token_usage_callback=record_token_usage,
+                earlier_turns=table_step_turns,
             )
         )
         if not str(tabular_analysis or '').strip():
@@ -3142,6 +3152,7 @@ def _execute_mixed_source_tabular_evidence(
             'coverage': {
                 'tool_call_count': len(source_invocations),
                 'execution_mode': execution_mode,
+                'computed_for': dict(computed_for),
             },
         }
 

@@ -232,7 +232,7 @@ class McpPlugin(BasePlugin):
 
     @staticmethod
     def _report_tool_outcome(result: dict) -> dict:
-        """Report a tool's own failure, and type it as a failed call for every route (1.0.410).
+        """Report a tool's own failure, and type it as a failed call for every route (1.0.329).
 
         MCP states a tool's failure as ``success: false`` (``McpConnector``); there is no
         not-found type in the protocol, so every failure is a failed call.

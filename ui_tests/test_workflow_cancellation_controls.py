@@ -6,7 +6,7 @@ Implemented in: 0.250.062
 
 This test ensures personal and group workflow views expose a cancel control for
 active runs, send the cancellation request to the scoped API, and keep the
-control disabled while cancellation is in progress. From 1.0.411 it also covers the
+control disabled while cancellation is in progress. From 1.0.330 it also covers the
 activity page's "Nothing found" state of a tool call.
 """
 
@@ -310,7 +310,7 @@ def test_activity_cancel_control_uses_scoped_api(scope):
 
 @pytest.mark.ui
 def test_activity_page_names_a_call_that_found_nothing():
-    """A finished call the service answered "not found" is neither Completed nor Failed (1.0.411)."""
+    """A finished call the service answered "not found" is neither Completed nor Failed (1.0.330)."""
     playwright_sync = _require_playwright()
     expect = playwright_sync.expect
 

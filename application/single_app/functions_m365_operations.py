@@ -511,7 +511,7 @@ def get_m365_operation_source(operation_name: str, action_type: str = "msgraph")
 
 
 def m365_typed_result(result):
-    """A Microsoft 365 function's result, its error typed as a failed call (from 1.0.410).
+    """A Microsoft 365 function's result, its error typed as a failed call (from 1.0.329).
 
     Every ``error`` a Microsoft 365 function returns is one of its closed codes (or an object
     holding one), which its own functions read from the Graph reads they make. The result keeps
@@ -549,7 +549,7 @@ def guarded_m365_operation(function):
             if journal is not None and function.__name__ in M365_WRITE_FUNCTIONS:
                 parameters = {key: value for key, value in arguments.items() if key != "self"}
                 result = journal.call_m365(
-                    # Given again only for a call the journal changed: people nobody gave are left off.
+                    # Given again only for a call the journal changed: the people of a group the person chose from.
                     self, function.__name__, parameters, lambda given=parameters: function(self, **given),
                 )
             else:

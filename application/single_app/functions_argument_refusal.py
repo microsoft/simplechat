@@ -66,7 +66,7 @@ def argument_refusal(message, *, code, argument, **facts):
     for name, kind in VALID_FIELDS.items():
         if name in facts and not isinstance(facts[name], kind):
             raise ValueError(f"An argument refusal's {name} is a {kind.__name__}.")
-    # A refused call failed and did nothing (typed for every route from 1.0.410).
+    # A refused call failed and did nothing (typed for every route from 1.0.329).
     return failed_result({
         "success": False,
         "error": message,
@@ -106,6 +106,6 @@ def refusal_correction(refusal):
     """What a refusal told its caller: the code, the argument, why, and what is valid.
 
     The refusal's own facts, as the plugin gave them, without the fields that only say it is a
-    refusal (``outcome``, from 1.0.410, says the call failed).
+    refusal (``outcome``, from 1.0.329, says the call failed).
     """
     return {key: value for key, value in refusal.items() if key not in ("success", "error_type", "outcome")}

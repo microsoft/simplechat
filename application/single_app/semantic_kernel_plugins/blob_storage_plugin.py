@@ -290,7 +290,7 @@ class BlobStoragePlugin(BasePlugin):
         }
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        # An error this plugin returns is a failed call, in every route (from 1.0.410).
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
         return failed_result({
             "success": False,
             "error": message,

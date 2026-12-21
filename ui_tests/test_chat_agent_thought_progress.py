@@ -6,7 +6,7 @@ Implemented in: 0.241.073
 
 This test ensures live agent thought updates render a progress card while
 tool activity is running and finish at 100% when the agent response is ready.
-From 1.0.411 the finished call found nothing: it is counted as finished, never as failed.
+From 1.0.330 the finished call found nothing: it is counted as finished, never as failed.
 """
 
 from contextlib import contextmanager

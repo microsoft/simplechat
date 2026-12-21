@@ -93,7 +93,7 @@ def failed_workflow_tool_citation_count(citations):
 
     Each citation's ``success`` is its invocation record's, set by the one rule of every route
     (``functions_call_outcomes.call_outcome``). A failed call is made good by a later call that
-    succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.410): the
+    succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.329): the
     same function with the same arguments, or the same function at all when the failed call was
     refused for what it asked. Before, only the same arguments made it good, so an agent that
     corrected a refused query would have left its task failed. Calls with the same function and

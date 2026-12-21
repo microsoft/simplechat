@@ -127,7 +127,7 @@ The records on the code before match the two records saved in the run.
   what the service answered to which call, as it has since 1.0.249.
 - The wording of a final answer is not tested here. It is checked in the next run through the app.
 - An error result that a plugin returned without reporting the call as failed was still a
-  returned call in every route but the action step. From 1.0.410 every plugin types its errors
+  returned call in every route but the action step. From 1.0.329 every plugin types its errors
   as failed calls (`PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`).
-- From 1.0.411 the tool-call list in chat shows a "not found" call as **Nothing found**
+- From 1.0.330 the tool-call list in chat shows a "not found" call as **Nothing found**
   (`TOOL_CALL_NOTHING_FOUND_STATE.md`). Before, it showed the call as succeeded.

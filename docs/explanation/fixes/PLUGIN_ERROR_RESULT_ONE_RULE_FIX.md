@@ -1,7 +1,7 @@
 # An Error a Plugin Returns Is a Failed Call in Every Route
 
-Version: 1.0.410
-Fixed in: 1.0.410
+Version: 1.0.329
+Fixed in: 1.0.329
 
 ## Issue
 

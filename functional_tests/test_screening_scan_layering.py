@@ -2,7 +2,7 @@
 # test_screening_scan_layering.py
 """
 Functional test for import layering part C: the screening scan pipeline moves above the service.
-Version: 1.0.309
+Version: 1.0.327
 Implemented in: 1.0.309
 
 This test ensures that the scan job lease fence sits below the screening repository and takes the
@@ -108,8 +108,8 @@ def _imported_modules(tree, *, top_level_only=False):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    for link in REMOVED_LINKS:
-        assert link not in layers["allowed_links"], link
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 @pytest.mark.parametrize("relative", LOWER_MODULES)

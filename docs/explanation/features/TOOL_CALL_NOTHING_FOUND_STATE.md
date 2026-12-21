@@ -1,9 +1,9 @@
 # A "Nothing Found" State for Tool Calls
 
-Version: 1.0.411
-Implemented in: 1.0.411
+Version: 1.0.330
+Implemented in: 1.0.330
 Depends on: the typed "not found" result (1.0.316, `NOT_FOUND_RESULT_ALL_ROUTES_FIX.md`) and the one
-rule for action errors (1.0.410, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
+rule for action errors (1.0.329, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
 
 ## Overview
 
@@ -53,7 +53,7 @@ carried by colour alone.
 
 ### Records without the field
 
-A call saved before 1.0.411 has no `outcome` and is shown from `success`, as before. A record of
+A call saved before 1.0.330 has no `outcome` and is shown from `success`, as before. A record of
 something the logger never saw, such as a web search source, has none either. The classic tool window
 shows no outcome row for these.
 
