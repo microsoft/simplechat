@@ -164,7 +164,7 @@ def export(content, prepared, *, source_value=None, reader=None, output_format=N
 
 
 def test_catalog_advertises_only_explicit_office_transform_sources(adapters):
-    catalog = {item['format_id']: item for item in exports.get_generated_file_export_catalog()}
+    catalog = {item['format_id']: item for item in registry.get_generated_file_export_catalog()}
     formats = [
         name for name, entry in catalog.items()
         if any(profile['profile'] == PROFILE for profile in entry['profiles'])

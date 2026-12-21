@@ -40,6 +40,11 @@ coverage check can ask it the same way.
   was given one quoted summary and nothing of the rounds before it: in run 25 (OWEB-09) it chose
   ``gather`` three times for gaps most of which were in files already read whole.
 
+- From gap round speed a round names the answer step whose answer it set out to fill (``held``).
+  The attempt that runs the round revises that answer, from its saved check, instead of writing
+  and checking a whole answer again: in run 25 (OWEB-09) each round took 360 to 442 seconds, of
+  which the search it ran for was 26 to 28 (functions_orchestration_composition.held_answer).
+
 Design: docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md.
 """
 
@@ -299,6 +304,7 @@ def _covers(anchor, cover):
 
 def gap_round_facts(
     round_number, gather_step_ids, gaps, gathered, *, earlier=None, anchors=None, rounds=(), statements=None,
+    held_step_id=None,
 ):
     """What is saved with a round's accepted plan, for the attempt that runs it.
 
@@ -309,7 +315,9 @@ def gap_round_facts(
     returned until now, by step ID, so a step the next attempt reuses keeps its count.
     ``seen``: the digests of every source returned. ``rounds``: the turn's rounds before this one
     (``turn_rounds``), and ``statements``: how many statements of what was not found each step's
-    result showed when this round was planned (both from 1.0.253).
+    result showed when this round was planned (both from 1.0.253). ``held``: the answer step
+    whose answer the round set out to fill (gap round speed): the attempt that runs the round
+    loads that answer's saved check, and its answer step revises the answer from it.
     """
     evidence = {}
     for source in ((earlier or {}).get('evidence') or {}, gathered or {}):
@@ -336,6 +344,7 @@ def gap_round_facts(
         'seen': sorted({key for facts in evidence.values() for key in facts['keys']}),
         **({'rounds': [dict(item) for item in rounds if isinstance(item, dict)]} if rounds else {}),
         **({'statements': dict(statements)} if isinstance(statements, dict) else {}),
+        **({'held': {'step_id': held_step_id}} if isinstance(held_step_id, str) and held_step_id else {}),
     }
 
 

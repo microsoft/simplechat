@@ -186,6 +186,7 @@ def env():
             adapters=importlib.import_module("functions_orchestration_adapters"),
             orchestration=importlib.import_module("functions_orchestration_m365"),
             runtime=importlib.import_module("functions_m365_runtime"),
+            access=importlib.import_module("functions_m365_workflow_access"),
             execution=importlib.import_module("functions_m365_execution"),
             connections=importlib.import_module("functions_m365_connections"),
             approvals=importlib.import_module("functions_m365_approvals"),
@@ -458,7 +459,8 @@ def test_shared_conversation_step_still_needs_a_current_participant(env, world):
     def removed(*args):
         raise PermissionError("You are no longer a participant in this conversation.")
 
-    with patch.object(env.runtime, "assert_user_can_participate_in_collaboration_conversation", removed):
+    with patch.object(env.runtime, "assert_user_can_participate_in_collaboration_conversation", removed), \
+            patch.object(env.access, "assert_user_can_participate_in_collaboration_conversation", removed):
         with pytest.raises(PermissionError):
             run_step(env, world)
     assert world.token_requests == [] and world.requests == [] and world.graph_calls == []

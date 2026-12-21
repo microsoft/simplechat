@@ -21,6 +21,7 @@ APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(APP))
 
 checks = importlib.import_module("functions_chat_content_checks")
+display = importlib.import_module("functions_display_check")
 
 MODE = {
     "chat_content_output_mode": "check_before_display",
@@ -99,8 +100,8 @@ def test_a_check_withholds_as_a_reply_is_withheld(scanner, status, action, state
     assert (decision.state, decision.reason, decision.checked) == (state, reason, True)
     assert len(stub.calls) == 1
     assert decision.stamp["state"] == state and decision.stamp["chat_content_checks"] == {"status": status}
-    assert checks.public_display_check(decision.stamp)["state"] == state
-    assert "chat_content_checks" not in checks.public_display_check(decision.stamp)
+    assert display.public_display_check(decision.stamp)["state"] == state
+    assert "chat_content_checks" not in display.public_display_check(decision.stamp)
     if state == "withheld":
         assert decision.notice == (
             checks.REMOVED_REPLY_MESSAGE if reason == "findings" else checks.UNCHECKED_REPLY_MESSAGE

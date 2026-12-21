@@ -298,6 +298,7 @@ def native_runtime(
                 for identifier in kwargs["document_ids"]
             ])
             service = importlib.import_module("functions_native_tabular_compute")
+            callback = importlib.import_module("functions_native_tabular_compute_callback")
             results = importlib.import_module("functions_native_analysis_results")
             planner = importlib.import_module("functions_tabular_orchestration")
             engine = importlib.import_module("functions_tabular_generated_exports")
@@ -309,7 +310,7 @@ def native_runtime(
                 active_public_workspace_ids=[scope_id] if scope == "public" else [],
             )
             yield SimpleNamespace(
-                service=service, results=results, planner=planner, engine=engine,
+                service=service, callback=callback, results=results, planner=planner, engine=engine,
                 producer=producer, source_manifest=source_manifest, document=document, state=state,
                 settings=settings, jobs=jobs, parents=parents, conversations=conversations,
                 blobs=blobs, publications=publications, patcher=patcher, screening=screening,
@@ -360,7 +361,7 @@ def compute_plan(runtime, *, durable=False, query="index == index"):
 
 
 def submit(runtime, plan, **factory_options):
-    callback = runtime.service.build_native_tabular_compute_callback(
+    callback = runtime.callback.build_native_tabular_compute_callback(
         user_id=USER, conversation_id=CONVERSATION, producer=runtime.producer,
         source_manifest=runtime.source_manifest, gpt_model="gpt-4o", settings=runtime.settings,
         **factory_options,
@@ -584,7 +585,7 @@ def test_partial_or_corrupted_outputs_are_not_complete_results(monkeypatch):
 def test_unsupported_selection_and_missing_callbacks_fail_before_work(monkeypatch):
     with native_runtime(monkeypatch) as runtime:
         with pytest.raises(runtime.service.NativeTabularComputeError) as error:
-            runtime.service.build_native_tabular_compute_callback(
+            runtime.callback.build_native_tabular_compute_callback(
                 user_id=USER, conversation_id=CONVERSATION, producer=runtime.producer,
                 source_manifest=runtime.source_manifest * 2, gpt_model="gpt-4o", settings=runtime.settings,
             )
@@ -892,7 +893,7 @@ def test_stale_workers_cannot_checkpoint_or_resurrect_results(monkeypatch, chang
 def test_planner_callback_runs_computation_and_does_not_accept_a_preview(monkeypatch):
     with native_runtime(monkeypatch) as runtime:
         plan = compute_plan(runtime)
-        callback = runtime.service.build_native_tabular_compute_callback(
+        callback = runtime.callback.build_native_tabular_compute_callback(
             user_id=USER, conversation_id=CONVERSATION, producer=runtime.producer,
             source_manifest=runtime.source_manifest, gpt_model="gpt-4o", settings=runtime.settings,
         )

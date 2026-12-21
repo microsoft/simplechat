@@ -2,8 +2,8 @@
 # test_workflow_alert_evaluation_input.py
 """
 Functional test for whole-output workflow alert evaluation.
-Version: 1.0.307
-Implemented in: 1.0.307
+Version: 1.0.322
+Implemented in: 1.0.322
 
 This test ensures that workflow alert rules read each task's whole output and the run's whole
 final reply: a model judged rule is judged on its own scope's output, sent whole, or it is not
@@ -49,6 +49,7 @@ from functions_workflow_alerts import (  # noqa: E402
     normalize_alert_rules,
     summarize_alert_decision,
 )
+from functions_workflow_answer_check import run_points_to_confirm  # noqa: E402
 from functions_workflow_policy_errors import WorkflowContextBudgetError  # noqa: E402
 
 DECIDING = 'One shelter is at 96 percent of its adjusted capacity.'
@@ -91,6 +92,7 @@ def merge(task_results):
         '_merge_token_usage_summaries': lambda items: {},
         'WORKFLOW_FAILURE_FIELDS': (),
         'workflow_run_outcome': lambda items: {},
+        'run_points_to_confirm': run_points_to_confirm,
     })
     return namespace['_merge_workflow_task_execution_results'](task_results)
 

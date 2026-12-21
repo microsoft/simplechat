@@ -2,7 +2,7 @@
 # test_v2_workflow_activity.py
 """
 Functional test for the V2 Workflow Activity page (/v2/workflow-activity).
-Version: 1.0.307
+Version: 1.0.322
 Implemented in: 0.261.448
 
 This test ensures the V2 page is what the classic `/workflow-activity` page is, in React: it takes the
@@ -382,7 +382,7 @@ def _snapshots():
     conversation_only = build_workflow_activity_snapshot(
         conversation={"id": conversation_id, "title": "Workflow: Security Events", "chat_type": "workflow"},
     )
-    # A run whose model judged rule was not judged: the decision as the runner saves it (from 1.0.307),
+    # A run whose model judged rule was not judged: the decision as the runner saves it (from 1.0.322),
     # without the reviewed sentence, which the server's projection adds.
     alert_not_checked = build_workflow_activity_snapshot(
         run_record={

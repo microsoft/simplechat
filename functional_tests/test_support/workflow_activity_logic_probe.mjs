@@ -1,5 +1,5 @@
 // workflow_activity_logic_probe.mjs
-// Version: 1.0.307
+// Version: 1.0.322
 // Implemented in: 0.261.448
 // Executes the V2 Workflow Activity page's rules: the address it reads and builds, what it makes of a
 // snapshot, which activity is selected after a new one lands, when it listens for live updates, how

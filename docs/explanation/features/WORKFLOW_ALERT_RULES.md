@@ -3,7 +3,7 @@
 Conditional, severity-graded notifications for personal and group workflows.
 
 - **Implemented in version:** `0.250.213`
-- **Updated in version:** `1.0.307` (rules read whole outputs; not-checked rules are recorded and shown)
+- **Updated in version:** `1.0.322` (rules read whole outputs; not-checked rules are recorded and shown)
 - **Applies to:** personal workflows and group workflows
 - **Dependencies:** existing workflow runner, notification center, Semantic Kernel SimpleChat plugin
 
@@ -125,11 +125,11 @@ condition honors the rule's scope.
 `contains_all` is evaluated per candidate, so `any_task` means "one task output contains all of the
 values" rather than "the values appear somewhere across the run."
 
-From 1.0.307 every scope reads whole text. The runner's merge keeps a run-time list,
+From 1.0.322 every scope reads whole text. The runner's merge keeps a run-time list,
 `alert_task_outputs` (task id, name, status, error and the task's whole reply), on the execution
 result and hands it to `build_workflow_alert_facts`. It is not saved: the run record's
 `task_results` keep a 220-character `response_preview`, which is never read by a rule. Before
-1.0.307 the facts read a nested `task` / `result` shape the runner never passed, so `task` and
+1.0.322 the facts read a nested `task` / `result` shape the runner never passed, so `task` and
 `any_task` rules read no task text (see the fix document below).
 
 ### Severity, category and delivery
@@ -197,7 +197,7 @@ tightly bounded:
   `calculate_workflow_context_budget` against the model's own input budget and the response length
   is reserved from it. A request that does not fit raises `WorkflowAlertInputExceedsModel`; the
   rules are recorded as not judged with `workflow_alert_input_exceeds_model`, and `on_error`
-  decides whether that alerts. Before 1.0.307 the pooled text was cut at 12,000 characters
+  decides whether that alerts. Before 1.0.322 the pooled text was cut at 12,000 characters
   without any record of the cut.
 - **Typed state.** `decision.model_evaluation.state` is `judged`, `not_judged` or `not_needed`,
   with `error_code` (`workflow_alert_evaluation_failed`, `workflow_alert_evaluator_unavailable`,
@@ -282,7 +282,7 @@ winning severity and category, and every matched rule with its reason. This is s
 `functions_workflow_activity.py` alongside the workflow's configured rules, so an owner can see why
 a run did or did not alert. The decision is also written to App Insights through `log_event`.
 
-From 1.0.307 the record also keeps `unevaluated_rules` (rule id, name, condition type and a reviewed
+From 1.0.322 the record also keeps `unevaluated_rules` (rule id, name, condition type and a reviewed
 `reason_code`) and `model_evaluation` (`state`, rule ids, `error_code`, `input` counts). The public
 projection (`sanitize_workflow_alert_record`) keeps only reviewed reason codes and adds the reviewed
 sentence for each. The V2 Workflow activity page shows an **Alerts** line under the run's figures:
@@ -296,7 +296,7 @@ each rule that was not checked with its reason.
   catastrophic backtracking shape. A pattern searches each scoped text whole, up to
   `WORKFLOW_ALERT_REGEX_TEXT_LIMIT` (200,000 characters); a longer text is not searched at all and
   the rule is recorded as not checked (`workflow_alert_text_exceeds_regex_limit`). Contains and
-  not-contains modes search the whole text (they were cut at 20,000 characters before 1.0.307).
+  not-contains modes search the whole text (they were cut at 20,000 characters before 1.0.322).
 - **Rule count.** A workflow supports up to 20 alert rules.
 - **One notification per run.** Multiple matches raise the severity and add reasons, they do not
   multiply notifications.
@@ -321,5 +321,5 @@ each rule that was not checked with its reason.
 ## Related documentation
 
 - `docs/explanation/features/WORKFLOW_PRIORITY_ALERTS.md` — the original alert modal and deep links
-- `docs/explanation/fixes/WORKFLOW_ALERT_PARTIAL_OUTPUT_FIX.md` — whole-output rules, task scopes and the not-checked state (1.0.307)
+- `docs/explanation/fixes/WORKFLOW_ALERT_PARTIAL_OUTPUT_FIX.md` — whole-output rules, task scopes and the not-checked state (1.0.322)
 - `docs/explanation/release_notes.md` — release entry for `0.250.213`

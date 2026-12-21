@@ -2,7 +2,7 @@
 # test_workflow_alert_model_evaluation.py
 """
 Functional test for model evaluated workflow alert conditions.
-Version: 1.0.307
+Version: 1.0.322
 Implemented in: 0.250.213
 
 This test ensures plain-English alert conditions are judged in a single batched

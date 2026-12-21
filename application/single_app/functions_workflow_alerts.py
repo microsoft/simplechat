@@ -3,7 +3,7 @@
 """
 Workflow alert rule evaluation.
 
-Version: 1.0.307
+Version: 1.0.322
 Implemented in: 0.250.213
 
 Workflow alerts used to fire on every run because a workflow carried a single
@@ -95,7 +95,7 @@ WORKFLOW_ALERT_REGEX_MAX_LENGTH = 200
 WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH = 2000
 # Model judged and contains conditions read the whole scoped output; the evaluator's model
 # budget, not a character count, decides whether a model judged condition can be read
-# (from 1.0.307). Only a regex search keeps a length bound, as a safety limit on matching
+# (from 1.0.322). Only a regex search keeps a length bound, as a safety limit on matching
 # time: a longer text is not searched at all, never in part.
 WORKFLOW_ALERT_REGEX_TEXT_LIMIT = 200000
 WORKFLOW_ALERT_REASON_MAX_LENGTH = 240
@@ -715,7 +715,7 @@ def build_workflow_alert_facts(workflow, run_record, execution_result=None):
 
     run_status = str(run_record.get('status') or '').strip().lower() or 'completed'
     # Each task's whole output, as the runner hands it to the rules for this run only
-    # (`alert_task_outputs`, from 1.0.307). The run record's saved task results hold a
+    # (`alert_task_outputs`, from 1.0.322). The run record's saved task results hold a
     # short preview, never the output, so they are not a source for rules.
     alert_task_outputs = execution_result.get('alert_task_outputs')
     if not isinstance(alert_task_outputs, list):

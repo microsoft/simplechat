@@ -2,7 +2,7 @@
 # test_orchestration_action_call_outcomes.py
 """
 Functional test for how an action step reads its calls and its action's definition.
-Version: 1.0.249
+Version: 1.0.316
 Implemented in: 1.0.249
 
 This test ensures that one rule says what a function call came to (returned, not found or
@@ -29,15 +29,19 @@ from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fi
 @pytest.mark.parametrize("value, outcome", [
     ({"rows": []}, "returned"), ("plain text", "returned"), (None, "returned"), ([1], "returned"),
     ({"success": True, "rows": []}, "returned"),
-    # A read whose result states in a typed way that the thing asked for is not there.
-    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}, "not_found"),
-    ({"error": "HTTP 410", "error_type": "http_status", "status_code": 410, "method": "HEAD"}, "not_found"),
-    ({"success": False, "error": "x", "error_type": "not_found", "reads_only": True}, "not_found"),
-    ('{"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}', "not_found"),
+    # A read whose plugin typed its result "not found" (from 1.0.316: not_found_result).
+    ({"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "GET", "message": "x"}, "not_found"),
+    ({"outcome": "not_found", "reads_only": True, "status_code": 410, "method": "HEAD", "message": "x"}, "not_found"),
+    ({"outcome": "not_found", "reads_only": True, "message": "x"}, "not_found"),
+    ('{"outcome": "not_found", "reads_only": true, "status_code": 404, "method": "GET"}', "not_found"),
     # The same from a write, or from a call that does not say it only read.
-    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "POST"}, "failed"),
-    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "DELETE"}, "failed"),
-    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404}, "failed"),
+    ({"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "POST"}, "failed"),
+    ({"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "DELETE"}, "failed"),
+    ({"outcome": "not_found", "status_code": 404}, "failed"),
+    ({"outcome": "not_found"}, "failed"),
+    # Before 1.0.316 plugins stated it as an error; no plugin does now, and the rule reads one field.
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}, "failed"),
+    ({"success": False, "error": "x", "error_type": "not_found", "reads_only": True}, "failed"),
     ({"success": False, "error": "x", "error_type": "not_found"}, "failed"),
     ({"error": "not_found", "message": "x"}, "failed"),
     # Every other error is a call that failed, whatever its message says.
@@ -67,7 +71,8 @@ def test_microsoft_365_says_by_function_which_calls_write(runtime):  # noqa: F81
 
 
 def test_only_the_reads_of_a_plugin_state_that_they_only_read():
-    """``reads_only`` is written where a plugin's read found nothing, never in one that writes."""
+    """A typed "not found" (which states ``reads_only``) is built only where a plugin's read found
+    nothing, never in a function that writes. From 1.0.316 it is built by ``not_found_result``."""
     import ast
     from pathlib import Path
 
@@ -76,12 +81,16 @@ def test_only_the_reads_of_a_plugin_state_that_they_only_read():
         for function in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(function, ast.FunctionDef) and any(
                 (isinstance(node, ast.keyword) and node.arg == "reads_only")
-                or (isinstance(node, ast.Constant) and node.value == "reads_only") for node in ast.walk(function)
+                or (isinstance(node, ast.Constant) and node.value == "reads_only")
+                or (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "not_found_result")
+                for node in ast.walk(function)
             ):
                 stated.setdefault(path.name, set()).add(function.name)
     assert stated == {
         "blob_storage_plugin.py": {"list_container_contents", "read_file_content"},
         "bitbucket_plugin.py": {"_invoke"}, "log_analytics_plugin.py": {"run_query"},
+        # The plugin's one HTTP call; it builds one only for a GET or HEAD.
+        "openapi_plugin.py": {"_call_api_operation"},
     }
 
 
@@ -115,7 +124,7 @@ def test_a_write_whose_answer_was_lost_is_not_stated_as_failed(runtime):  # noqa
 
     lost = {"error": "HTTP 502", "error_type": "outcome_unknown", "status_code": 502, "method": "POST"}
     assert actions._function_result_outcome(lost) == "failed", "it returned nothing and found nothing"
-    missing = {"outcome": "not_found", "error_type": "http_status", "status_code": 404, "method": "GET"}
+    missing = {"outcome": "not_found", "status_code": 404, "method": "GET"}
     [note] = adapters._action_call_notes("Reports", failures.action_calls_observation([
         {**lost, "outcome": "failed", "function": "createReport"}, {**missing, "function": "readReport"},
     ]))

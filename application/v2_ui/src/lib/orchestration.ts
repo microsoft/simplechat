@@ -386,6 +386,22 @@ export function isOrchestrationRunWaitingOnPerson(
 }
 
 /**
+ * Whether the page's saved read of a run says it is past its wait on the person: being worked
+ * on again, waiting on its own work, or ended.
+ *
+ * False for a run the page has not read, one whose saved state could not be reached, and one
+ * that still waits on the person. An answered form of such a run keeps its own card.
+ */
+export function isOrchestrationRunPastPersonWait(
+    run: (OrchestrationAttempt & { status?: string | null; transportUnknown?: boolean }) | null | undefined,
+): boolean {
+    if (!run || run.transportUnknown) return false;
+    if (isOrchestrationRunWaiting(run)) return run.waiting_on === 'work';
+    return run.status === 'running' || run.status === 'completed' || run.status === 'failed'
+        || run.status === 'cancelled';
+}
+
+/**
  * Whether the server still has the run open (from 1.0.82): pending, or a failed attempt the
  * server goes on from with another. The page follows such a run until the server settles it.
  */

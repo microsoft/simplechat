@@ -26,14 +26,6 @@ from test_workflow_handoff_builder import DOC_HANDLES, DOCS, _dry_run  # noqa: E
 from test_workflow_draft_service import DraftHarness  # noqa: E402
 import functions_generated_export_registry as registry  # noqa: E402
 import functions_workflow_file_output as file_output  # noqa: E402
-from functions_generated_export_registry import (  # noqa: E402
-    ASSEMBLED_DOCUMENT_PROFILE,
-    DOCUMENT_TRANSFORM_PROFILE,
-    GeneratedFileExportFormat,
-    GeneratedFileExportProfile,
-    PREPARED_SLIDE_DECK_VERSION,
-    get_generated_file_export_catalog,
-)
 from functions_workflow_definitions import normalize_workflow_output_contract  # noqa: E402
 
 
@@ -43,7 +35,7 @@ OPTION_VALUES = {"columns": ["project", "status"], "sheet_name": "Tracker"}
 def _catalogue_pairs():
     return [
         (entry["format_id"], profile["profile"], tuple(profile["required_options"]))
-        for entry in get_generated_file_export_catalog() for profile in entry["profiles"]
+        for entry in registry.get_generated_file_export_catalog() for profile in entry["profiles"]
     ]
 
 
@@ -63,7 +55,7 @@ def harness():
 
 
 def test_the_only_profiles_a_hand_off_does_not_make_read_workspace_documents():
-    assert set(file_output.WORKFLOW_FILE_DOCUMENT_PROFILES) == {ASSEMBLED_DOCUMENT_PROFILE, DOCUMENT_TRANSFORM_PROFILE}
+    assert set(file_output.WORKFLOW_FILE_DOCUMENT_PROFILES) == {registry.ASSEMBLED_DOCUMENT_PROFILE, registry.DOCUMENT_TRANSFORM_PROFILE}
     readable = {kind for kinds in file_output.WORKFLOW_FILE_INPUT_KINDS.values() for kind in kinds}
     for output_format, profile, _options in _catalogue_pairs():
         entry = next(item for item in registry.GENERATED_FILE_EXPORT_REGISTRY if item.format_id == output_format)
@@ -106,11 +98,11 @@ def test_every_chat_composition_file_profile_can_be_written_for_its_file():
 
     file_profiles = {
         (entry["format_id"], profile["profile"])
-        for entry in get_generated_file_export_catalog() for profile in entry["profiles"]
+        for entry in registry.get_generated_file_export_catalog() for profile in entry["profiles"]
         if "structured_value" in profile["source_kinds"]
     }
     written = [pair for pair in file_profiles if pair[1] in composition_profiles()]
-    assert ("pptx", PREPARED_SLIDE_DECK_VERSION) in written
+    assert ("pptx", registry.PREPARED_SLIDE_DECK_VERSION) in written
     for output_format, profile in written:
         contract = {"kind": "json", "prepared_for": {"output_format": output_format, "profile": profile}}
         if profile in file_output.WORKFLOW_FILE_DOCUMENT_PROFILES:
@@ -122,14 +114,14 @@ def test_every_chat_composition_file_profile_can_be_written_for_its_file():
 
 def test_a_new_registry_format_needs_no_hand_off_change(monkeypatch):
     added = (
-        GeneratedFileExportFormat(
+        registry.GeneratedFileExportFormat(
             "deckx", ("deckx",), "deckx", "application/x-test-deck",
-            (GeneratedFileExportProfile(PREPARED_SLIDE_DECK_VERSION, ("structured_value",)),),
+            (registry.GeneratedFileExportProfile(registry.PREPARED_SLIDE_DECK_VERSION, ("structured_value",)),),
             "office", streaming=False, rich_media=True,
         ),
-        GeneratedFileExportFormat(
+        registry.GeneratedFileExportFormat(
             "tsvx", ("tsvx",), "tsv", "text/tab-separated-values",
-            (GeneratedFileExportProfile("exact_tabular_records_v1", ("records",)),), "csv",
+            (registry.GeneratedFileExportProfile("exact_tabular_records_v1", ("records",)),), "csv",
         ),
     )
     extended = registry.GENERATED_FILE_EXPORT_REGISTRY + added
@@ -140,7 +132,7 @@ def test_a_new_registry_format_needs_no_hand_off_change(monkeypatch):
     harness = DraftHarness()
     outputs = [
         {"deliverable": "deck", "description": "Briefing deck", "output_format": "deckx",
-         "profile": PREPARED_SLIDE_DECK_VERSION, "instructions": "Make a briefing deck from the report."},
+         "profile": registry.PREPARED_SLIDE_DECK_VERSION, "instructions": "Make a briefing deck from the report."},
         {"deliverable": "rows", "description": "Review rows", "output_format": "tsvx",
          "profile": "exact_tabular_records_v1"},
     ]
@@ -152,7 +144,7 @@ def test_a_new_registry_format_needs_no_hand_off_change(monkeypatch):
         task["output_contract"]["prepared_for"] for task in result["workflow"]["tasks"]
         if (task.get("output_contract") or {}).get("prepared_for") is not None
     ]
-    assert content == [{"output_format": "deckx", "profile": PREPARED_SLIDE_DECK_VERSION}]
+    assert content == [{"output_format": "deckx", "profile": registry.PREPARED_SLIDE_DECK_VERSION}]
 
 
 if __name__ == "__main__":
