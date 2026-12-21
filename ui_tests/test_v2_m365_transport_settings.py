@@ -3,7 +3,7 @@
 Native Microsoft 365 settings controls using the production schema and validator.
 Version: 0.261.122
 Implemented in: 0.261.122
-Updated for the current Admin Settings: 1.0.415 (the retrieval section lives under Agents & Actions > Enterprise Connections)
+Updated for the current Admin Settings: 1.0.336 (the retrieval section lives under Agents & Actions > Enterprise Connections)
 
 Uses the shared Azure Playwright/local browser fixture and local built assets.
 All API traffic is isolated; no account, settings store, or cloud is modified.

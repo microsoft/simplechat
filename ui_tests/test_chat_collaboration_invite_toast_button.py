@@ -6,7 +6,7 @@ Implemented in: 0.241.153
 
 This test ensures DOM-based chat toast messages can render a clickable Review
 invite button while untrusted conversation title text remains inert.
-Updated for the current toast code: 1.0.415 (chat-toast.js now delegates to the
+Updated for the current toast code: 1.0.336 (chat-toast.js now delegates to the
 global window.showToast from static/js/toast.js, so both are loaded as shipped).
 """
 

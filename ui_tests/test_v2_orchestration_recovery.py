@@ -12,7 +12,7 @@ Empty pending-credential polling fixture updated in: 0.261.341
 Delayed detail, list and reconciliation reads fenced in: 0.261.356
 Available-information completion and explicit output-only continuation covered in: 0.261.399
 Qualified calculation output/action gap guards covered in: 0.261.446
-Updated for the current review drawer: 1.0.415 (the drawer can redraw its recovery notice after
+Updated for the current review drawer: 1.0.336 (the drawer can redraw its recovery notice after
 the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
 
 The production controller, SSE reader, stores, message list, and Run drawer execute

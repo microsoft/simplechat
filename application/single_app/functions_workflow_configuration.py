@@ -73,6 +73,14 @@ def resolve_workflow_chat_execution(workflow, task=None):
     return None
 
 
+def workflow_requires_capability(workflow, capability_id):
+    """Whether any task of a normalized definition requires a capability, itself or by the workflow default."""
+    return any(
+        capability_id in (resolve_workflow_chat_execution(workflow, task) or {}).get("required_capabilities", ())
+        for task in workflow.get("tasks") or ()
+    )
+
+
 def chat_execution_reading_spreadsheets(configuration):
     """The chat execution a task needs to read its spreadsheet references in full (from 1.0.318).
 

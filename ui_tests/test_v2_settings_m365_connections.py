@@ -4,7 +4,7 @@ Real-component browser tests for the Microsoft 365 connection cards in V2 Settin
 Version: 0.261.374
 Implemented in: 0.261.302
 Workflow authorization names and navigation implemented in: 0.261.374
-Updated for the current Settings page: 1.0.415 (preferences stub returns the administrator's available sources)
+Updated for the current Settings page: 1.0.336 (preferences stub returns the administrator's available sources)
 
 The production M365Cards, Toaster and connect flow run in Chromium with the production CSS;
 only HTTP responses are deterministic. The sign-in window ends on the real callback result

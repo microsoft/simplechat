@@ -6,7 +6,7 @@ Implemented in: 0.250.102
 
 This test ensures user and assistant message text is synthesized with the
 active TTS voice and speed and downloaded as MP3 files in the browser.
-Updated for the current message export module: 1.0.415 (stubs the diagram
+Updated for the current message export module: 1.0.336 (stubs the diagram
 rasterizer import and returns a toast handle from the stand-in showToast).
 """
 

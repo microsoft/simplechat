@@ -4,7 +4,7 @@
 Browser coverage for the V2 Control Center section rail after Data health was removed.
 Version: 0.261.292
 Implemented in: 0.261.292
-Updated for the current Control Center rail: 1.0.415 (Chat Links section added).
+Updated for the current Control Center rail: 1.0.336 (Chat Links section added).
 
 Validates that the rail offers no Data health section even to maintenance-capable
 administrators, that an old data-health bookmark opens the Dashboard without calling the

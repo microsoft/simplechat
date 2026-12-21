@@ -4,7 +4,7 @@ UI test for the V2 workflow run card, the app-shell run tracker and delivered-me
 Version: 1.0.194
 Implemented in: 0.261.251
 A failed task's recovery gate reads as needing the person's decision from: 1.0.194
-Updated for the current chat: Reconnect links to the V2 Settings Microsoft 365 card, an orchestration answer's Retry is labelled Retry, and a plain Retry of a delivery reaches the regenerate route and reports its refusal on the retry: 1.0.415
+Updated for the current chat: Reconnect links to the V2 Settings Microsoft 365 card, an orchestration answer's Retry is labelled Retry, and a plain Retry of a delivery reaches the regenerate route and reports its refusal on the retry: 1.0.336
 
 This test ensures that a saved workflow run a chat-orchestration plan started is shown and settled
 correctly in V2. It mounts the real app shell, chat list and chat page with the real stores and the

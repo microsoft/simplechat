@@ -1,9 +1,9 @@
 # known_failures.py
 """Expect the failures listed in ``functional_tests/known_failures.txt``.
 
-Version: 1.0.415
+Version: 1.0.336
 Implemented in: 0.261.491
-Also applied to ``ui_tests/known_failures.txt``, by ui_tests/conftest.py: 1.0.415
+Also applied to ``ui_tests/known_failures.txt``, by ui_tests/conftest.py: 1.0.336
 
 Many functional tests fell behind the application before the suite was
 normalized. Until each is fixed, the list keeps the suite usable: a run passes

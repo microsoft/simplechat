@@ -7,7 +7,7 @@ Implemented in: 0.241.163
 Fixed in: 0.241.164
 UI terminology updated in: 0.241.166
 Extraction action terminology updated in: 0.241.167
-Updated for the current Admin Settings layout: 1.0.415 (the Document Intelligence card
+Updated for the current Admin Settings layout: 1.0.336 (the Document Intelligence card
 now opens with the Enhanced extraction switch; the render stops at the APIM switch).
 
 This test ensures the admin Auto guidance, workspace Standard/Enhanced badges, and

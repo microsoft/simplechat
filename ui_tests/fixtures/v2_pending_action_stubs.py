@@ -4,7 +4,7 @@ The saved-action list request the V2 chat makes whenever a conversation is open.
 Version: 1.0.257
 Implemented in: 0.261.307
 One call for every closed-API fixture, and one message for a request none answers: 1.0.257
-The Admin Settings page's document readiness read answered here too: 1.0.415
+The Admin Settings page's document readiness read answered here too: 1.0.336
 
 The chat reads a conversation's saved Microsoft 365 actions (an email or a calendar change
 waiting behind Send, Send now and Cancel) when the conversation opens, when the window comes back

@@ -4,7 +4,7 @@ Fresh three-source Analyze, saved evidence, downloads, and cross-UI reuse.
 Version: 0.261.139
 Implemented in: 0.261.115
 Single orchestration contract updated in: 0.261.139
-Updated for the current chat: 1.0.415 (saved analysis details open from Sources
+Updated for the current chat: 1.0.336 (saved analysis details open from Sources
 in both UIs; V2 offers Documents only when features.documents_available, lists them
 from /api/v2/document-sources, and sends them as document_source_selection; the
 download route now also needs the generated and orchestration artifact source checks).

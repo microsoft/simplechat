@@ -4,7 +4,7 @@ Browser regressions for Documents-style search in V2 chat catalog pickers.
 Version: 0.261.465
 Implemented in: 0.261.395
 Model persona inspection added in: 0.261.465
-Updated for the current composer (Documents field gated on documents_available): 1.0.415
+Updated for the current composer (Documents field gated on documents_available): 1.0.336
 
 Runs the real Composer, Dropdown, stores, and production theme CSS; only HTTP is
 synthetic. Reuses local Chromium or configured Azure Playwright through the shared

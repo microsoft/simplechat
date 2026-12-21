@@ -5,7 +5,7 @@ Version: 0.261.230
 Implemented in: 0.261.106
 Empty-policy scan feedback implemented in: 0.261.114
 Approvals screening notice follows the screening setting from: 0.261.230
-Updated for the current classic UI: 1.0.415 (the workspace toolbar renders only while
+Updated for the current classic UI: 1.0.336 (the workspace toolbar renders only while
 app_settings.enable_content_screening is on, the master switch stays editable without
 Enhanced Citations for chat-only checks, configuration writes carry the uploads
 checkpoint, and the Approvals page also reads support-data consent requests).

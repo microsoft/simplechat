@@ -4,7 +4,7 @@ Real-component tests for version-aware orchestration plans and durable waiting.
 Version: 1.0.270
 Implemented in: 0.261.127
 Server chart and diagram checks in the plan panel added in: 0.261.293
-Updated for the current run view: 1.0.415 (role headings read "Gather evidence"/"Prepare
+Updated for the current run view: 1.0.336 (role headings read "Gather evidence"/"Prepare
 answer", a running file step reads "Preparing file", the only selects are per-step Semantic
 review choices, and the running card is a collapsed activity line reading "Waiting for results"
 with Run details and Check saved status inside its disclosures; a partial step reads "Results

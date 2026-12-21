@@ -3,7 +3,7 @@
 UI contract test for workspace tab descriptions.
 Version: 0.250.014
 Implemented in: 0.250.014
-Updated for the current templates: 1.0.415 (public workspace titles name the configurable
+Updated for the current templates: 1.0.336 (public workspace titles name the configurable
 Public Workspace label, checked with its default wording, and the sidebar lists the workspace
 sections in their current order).
 

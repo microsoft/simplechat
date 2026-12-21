@@ -5,7 +5,7 @@ Version: 0.261.522
 Implemented in: 0.261.341
 Starting mode preference added in: 0.261.522
 Updated for the current composer (Documents gated on documents_available; waits for the remounted
-composer before opening mobile tools; agent sends answer the action preflight): 1.0.415
+composer before opening mobile tools; agent sends answer the action preflight): 1.0.336
 
 Most tests here pin the starting mode to Orchestrate, so they test per-conversation
 memory alone. The starting-mode tests at the end cover the account preference.

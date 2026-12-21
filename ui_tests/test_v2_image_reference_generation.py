@@ -3,7 +3,7 @@
 UI coverage for v2 direct Image mode reference-image generation.
 Version: 0.261.368
 Implemented in: 0.261.192
-Updated for the current composer (Documents gated on documents_available): 1.0.415
+Updated for the current composer (Documents gated on documents_available): 1.0.336
 
 This test ensures reference uploads, "Use as reference", sent thumbnails, and capability
 gating are wired through the real v2 composer and message list.

@@ -6,7 +6,7 @@ Implemented in: 0.239.176
 
 This test ensures that the agent modal exposes both Foundry modes and that the
 mode-specific form sections toggle correctly in the browser.
-Updated for the current browser and agent modal: 1.0.415 (Chromium blocks
+Updated for the current browser and agent modal: 1.0.336 (Chromium blocks
 file:// module imports from a set_content page, so the auth-link test serves the
 modal and static modules from a routed test origin).
 """

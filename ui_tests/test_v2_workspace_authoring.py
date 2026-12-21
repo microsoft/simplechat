@@ -5,7 +5,7 @@ Version: 0.261.438
 Implemented in: 0.261.096
 Contextual action return labels extended in: 0.261.333
 Native model menu contrast regression added in: 0.261.438
-Updated for the current agent and action editors: 1.0.415 (saved references no longer show raw
+Updated for the current agent and action editors: 1.0.336 (saved references no longer show raw
 ids, an action type is chosen after authoring permissions load, MCP edits are discovered before
 saving, MCP server templates share one select, and sending with an agent reads the
 action-recovery context and action health first and names the agent's catalog_key).

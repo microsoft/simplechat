@@ -4,8 +4,8 @@ Browser regressions for asking chat about a finished workflow run's stored resul
 Version: 1.0.296
 Implemented in: 0.261.214
 A run's own post hidden once its reply is mirrored in: 0.261.253
-The chat's background polls are answered from v2_pending_action_stubs: 1.0.415
-Updated for the current chat, which saves Orchestrate on or off as a user setting: 1.0.415
+The chat's background polls are answered from v2_pending_action_stubs: 1.0.336
+Updated for the current chat, which saves Orchestrate on or off as a user setting: 1.0.336
 
 Exercises the real V2 chat page, composer, chat store, run history and workflow alert card,
 bundled by fixtures/workflow_results, against a fake server. The fake answers with the real

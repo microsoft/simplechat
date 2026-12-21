@@ -305,6 +305,8 @@ from functions_notifications import create_workflow_priority_notification
 from functions_workflow_task_run_items import _workflow_task_run_item_id
 from functions_workflow_alert_signals import get_workflow_alert_signals, workflow_alert_signal_scope
 from functions_workflow_alerts import (
+    describe_required_record_fields,
+    enabled_record_value_rules,
     WorkflowAlertInputExceedsModel,
     build_workflow_alert_facts,
     evaluate_workflow_alert_rules,
@@ -2343,6 +2345,7 @@ def _build_agent_citations_from_plugin_invocations(plugin_invocations):
             'duration_ms': invocation.duration_ms,
             'timestamp': _normalize_invocation_timestamp(invocation.timestamp),
             'success': invocation.success,
+            'outcome': getattr(invocation, 'outcome', None),
             'error_message': make_json_serializable(sanitized_error),
             'user_id': invocation.user_id,
             'delegation': getattr(invocation, 'provenance', None),
@@ -6207,7 +6210,13 @@ def _create_workflow_priority_alert(workflow, run_record, conversation, executio
         return None
 
     try:
-        facts = build_workflow_alert_facts(workflow, run_record, execution_result)
+        records_reader = None
+        if enabled_record_value_rules(workflow):
+            # Resolved only for a rule that compares records, after application bootstrap.
+            from functions_workflow_chat_execution import build_workflow_alert_records_reader
+
+            records_reader = build_workflow_alert_records_reader(workflow, settings)
+        facts = build_workflow_alert_facts(workflow, run_record, execution_result, records_reader)
         model_evaluator = None
         # The judging request is budgeted on its own record, apart from the run's task budgets.
         alert_budget_record = {}
@@ -12419,6 +12428,8 @@ def _merge_workflow_task_execution_results(task_results):
             'status': str(item.get('status') or '').strip().lower(),
             'output': str((item.get('result') or {}).get('reply') or '').strip(),
             'error': str(item.get('error') or ''),
+            # References to the records its calculations retained (from 1.0.333).
+            'record_sets': list((item.get('result') or {}).get('retained_records') or []),
         }
         for item in task_results
     ]
@@ -12660,6 +12671,9 @@ def _execute_workflow_task_sequence(
             )
         if tabular_reference_documents:
             attempt_workflow['task_prompt'] += f'\n\n{WORKFLOW_SPREADSHEET_REFERENCE_NOTE}'
+        required_record_fields = describe_required_record_fields(workflow, task_id)
+        if required_record_fields:
+            attempt_workflow['task_prompt'] += f'\n\n{required_record_fields}'
         output_instruction = workflow_output_contract_instruction(task.get('output_contract'))
         if output_instruction:
             attempt_workflow['task_prompt'] += f'\n\n{output_instruction}'

@@ -3,7 +3,7 @@
 Browser workflows for V2 Control Center Groups.
 Version: 0.261.282
 Implemented in: 0.261.282
-Updated for the current Groups refresh: 1.0.415 (waits for the forced reload before
+Updated for the current Groups refresh: 1.0.336 (waits for the forced reload before
 changing the filter, since an aborted forced reload rightly carries force_refresh over).
 
 Uses the built local bundle with intercepted APIs. Shared Azure Playwright

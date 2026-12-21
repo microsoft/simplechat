@@ -58,6 +58,7 @@ from functions_orchestration_acts_on import (
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_person_fields import (
     PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    agent_send_entries,
     answer_texts, clarification_values, person_field_findings, settle_person_fields,
 )
 from functions_orchestration_context import (
@@ -417,13 +418,20 @@ requested schedule is allowed.
 
 workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals
 and their state: pending (its card is still open), created_enabled or created_paused (the user
-accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one
-is pending or accepted, the workflow_propose step states its "relation":
-{"kind":"replaces","proposal":"<handle>"} when the user is changing an open proposal, with the whole
-revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did
-not ask to change), or {"kind":"new"} for a separate workflow. A proposal cannot change an accepted
-workflow: when the user asks to change one, say that the change is made in the workflow editor, and
-propose a separate workflow only if the user wants another one.
+accepted it and the workflow exists), applied (the user applied a change to that workflow), or
+denied, expired, replaced, deleted or unavailable. An entry whose "kind" is "revision" proposes a
+change to a workflow this conversation created. When one is pending, accepted or applied, the
+workflow_propose step states its "relation": {"kind":"replaces","proposal":"<handle>"} when the user
+is changing an open proposal that is not a revision, {"kind":"revises","proposal":"<handle>"} when
+the user is changing the workflow of an entry whose "revisable" is true, or {"kind":"new"} for a
+separate workflow. Replaces and revises both take the whole revised blueprint: start from the
+blueprint the entry carries (the newest open or accepted entry and every revisable entry carry
+one) and keep what the user did not ask to change. A revision's card applies the change to the
+saved workflow when the user approves it, so the answer says the change is proposed and waits on
+the card, never that the workflow was changed. A workflow whose entry has "revisable" false, or a
+saved workflow with no entry here, was not made from this conversation's current proposal or was
+edited in the workflow editor since: when the user asks to change one, say that the change is made
+in the workflow editor, and propose a separate workflow only if the user wants another one.
 
 The workflow_propose step takes no "depends_on" and no "inputs", and no other step, input binding
 or final_response may name it or its output. When the request also wants a result now, answer it
@@ -464,10 +472,17 @@ Its arguments are {"blueprint":{...},"task_actions":[[...],...]}. The blueprint 
   completed_with_task_errors); {"type":"task_status","statuses":[...]} (succeeded, failed);
   {"type":"text_match","mode":"contains_any"|"contains_all"|"not_contains","values":[...],
   "case_sensitive":false}, or {"type":"text_match","mode":"regex","pattern":"..."};
+  {"type":"record_value","field":"...","operator":"gt"|"gte"|"lt"|"lte"|"eq"|"ne","value":number}, or
+  with "operator":"eq"|"ne" and "value":true|false;
   {"type":"model_evaluation","prompt":"..."}; {"type":"agent_signal","signal_name":"...",
   "min_severity":"info"|"low"|"medium"|"high"|"critical"}; {"type":"no_output"};
   or {"type":"file_sync","outcome":"changes_found"|"no_changes"|"sync_failed"}.
   run_status, file_sync and agent_signal conditions must use final scope.
+  record_value: the server compares one named field of the records a task calculates from its
+  spreadsheets, exactly and without a model, and matches when any record meets the comparison. Its
+  scope must be that task, and that task's instructions must say to calculate the field under
+  exactly that name. model_evaluation: a model reads the output text and judges a condition written
+  in prose, for conditions that are not a comparison of one calculated field with a value.
   Native alerts require no email action or Microsoft 365 connection. Normally info/low go to the
   bell, medium/high/critical pop up. Acknowledgment, sound and larger size require pop-up delivery;
   repeat sound requires acknowledgment. These settings respect device sound preferences.
@@ -590,7 +605,9 @@ workflow. When the user asks to run one AND to use what it produces in this same
 step may read its workflow_run step, as the only exception to the rule above: bind the workflow_run
 step's "run" output to a required input of a compose step, and select a compose step, never the
 workflow_run step, as final_response. Only compose steps may read it, directly or through another
-compose step. Such a plan starts exactly one workflow and uses no web_search, url_fetch,
+compose step. When the user also wants that result as a file, bind a render_file step to such a
+compose step's text; it is the only other step that may use it, and no step reads the file. A final_response compose
+step whose only input from this plan is the run states arguments.saved_run_result. Such a plan starts exactly one workflow and uses no web_search, url_fetch,
 deep_research, agent_invoke, action_invoke, workflow_propose or workflow_handoff step. The server
 alone decides whether the plan waits, and for how long; if the run hasn't finished by then, the
 answer says its result will be posted to this chat later. Never say that the workflow finished and
@@ -811,7 +828,7 @@ Gather placement describes planning purpose, not a read-only promise; charting r
 rows remains part of that knowledge step.
 
 """),
-    (('action_invoke',), PERSON_FIELD_INSTRUCTIONS),
+    (('action_invoke', 'agent_invoke'), PERSON_FIELD_INSTRUCTIONS),
     (('action_invoke',), """An action whose catalog says document_binding_supported can read selected workspace
 documents directly, including their available native metadata. Bind its exact source IDs
 in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly
@@ -2369,7 +2386,9 @@ def plan_request(
     person_fields = {
         'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
         'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
-        'actions': context.get('actions') or (), 'kept': frozenset(getattr(successor, 'kept', None) or ()),
+        # An agent's steps are held to the same fields as an action's (from 1.0.325).
+        'actions': [*(context.get('actions') or ()), *agent_send_entries(context.get('agents'))],
+        'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }
     # The person's own words, which an address in an item nobody sees first is compared with. Never
     # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.

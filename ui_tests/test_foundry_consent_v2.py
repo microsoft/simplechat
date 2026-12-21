@@ -3,7 +3,7 @@
 Foundry consent errors through the real V2 SSE reader, chat store and MessageList.
 Version: 0.261.093
 Implemented in: 0.261.093
-Updated for the current V2 chat: 1.0.415 (every background poll is answered from the shared stubs, not only pending actions; the message reload returns the saved question and the retry answer carries the confirmed new attempt)
+Updated for the current V2 chat: 1.0.336 (every background poll is answered from the shared stubs, not only pending actions; the message reload returns the saved question and the retry answer carries the confirmed new attempt)
 
 Deterministic local Playwright tests. HTTP responses are mocked, not stream handlers,
 store transitions or the rendered notice. No model, Azure credentials or remote browser

@@ -2,7 +2,7 @@
 # test_orchestration_contracts_layering.py
 """
 Functional test for the orchestration step contracts that moved below the modules that use them.
-Version: 1.0.306
+Version: 1.0.327
 Implemented in: 1.0.306
 
 This test ensures that the source manifest resolver, the document transformation preparation, the
@@ -91,7 +91,8 @@ def _imports(name):
 
 def test_the_removed_links_stay_off_the_allow_list():
     layers = json.loads((ROOT / "functional_tests" / "import_layers.json").read_text(encoding="utf-8"))
-    assert [link for link in layers["allowed_links"] if link in REMOVED_LINKS] == []
+    # The guard has no allow-list since stage 9; an upward link fails test_import_layering.
+    assert "allowed_links" not in layers
 
 
 def test_the_compose_and_transform_steps_do_not_import_the_adapters():

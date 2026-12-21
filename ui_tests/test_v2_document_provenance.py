@@ -7,7 +7,7 @@ A workflow alert's Open workflow, followed while that workflows list is already 
 One more list read, and no more, for a workflow the open list lacks: 0.261.199
 Open run in Open workflow's place, for an alert that names its run: 0.261.251
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
-Updated for the current run history, whose own status read of the list follows its runs read: 1.0.415
+Updated for the current run history, whose own status read of the list follows its runs read: 1.0.336
 
 The real SPA runs against closed synthetic document, workflow and chat APIs, with no live data.
 A list row says only which kind of origin a document has (`origin_kind`). The details pane asks

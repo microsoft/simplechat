@@ -3,7 +3,7 @@
 Production-SPA mobile workspace/document layout and permission regressions.
 Version: 0.261.325
 Implemented in: 0.261.323
-Updated for the current documents readiness gate: 1.0.415 (the bootstrap reports documents_available,
+Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
 without which the SPA offers no Upload, upload explanation or Documents composer control).
 
 Reuses closed group/public HTTP fixtures and the shared Azure Playwright connection.

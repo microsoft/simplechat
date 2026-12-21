@@ -3,7 +3,7 @@
 UI test for the modern standalone pages.
 Version: 0.261.448
 Implemented in: 0.261.448
-Updated for the current landing page: 1.0.415 (the landing panel follows the home page
+Updated for the current landing page: 1.0.336 (the landing panel follows the home page
 content width, whose default "standard" is 48rem rather than the old 40rem column).
 
 The signed-out and no-role landing pages, the Acceptable Use Policy, the rate-limit (429)

@@ -3,7 +3,7 @@
 Browser coverage for the V2 idle-session warning.
 Version: 0.261.448
 Implemented in: 0.261.448
-Updated for the current client (writes after half an hour renew the platform session at /.auth/refresh): 1.0.415
+Updated for the current client (writes after half an hour renew the platform session at /.auth/refresh): 1.0.336
 
 Serve the real built SPA through Playwright request interception with a closed API boundary,
 and control the page's clock. Check that the warning opens at the administrator's warning

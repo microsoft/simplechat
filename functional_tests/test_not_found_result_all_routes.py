@@ -2,7 +2,7 @@
 # test_not_found_result_all_routes.py
 """
 Functional test for a read the service answers "not there", in every route that reads a call.
-Version: 1.0.316
+Version: 1.0.329
 Implemented in: 1.0.316
 
 This test ensures that a plugin states at the source, as a typed result that is not an error,
@@ -167,8 +167,10 @@ def test_the_typed_result_is_not_an_error_and_only_its_plugin_sets_its_kind(app)
     ({"outcome": "not_found", "reads_only": True}, False, "not_found"),
     ('{"outcome": "not_found", "reads_only": true}', False, "not_found"),
     ({"results": []}, False, "returned"), ("text", False, "returned"), (None, False, "returned"),
-    # A call its plugin did not report keeps its result, as every route has always shown it.
+    # A result no plugin typed keeps its result, whatever its keys; a plugin types its errors
+    # as failed calls (failed_result, from 1.0.329).
     ({"error": "x", "error_type": "query_failed"}, False, "returned"),
+    ({"error": "x", "error_type": "query_failed", "outcome": "failed"}, False, "failed"),
     # Not typed by a read: not a "not found".
     ({"outcome": "not_found"}, False, "returned"),
     # The record's own flag: the plugin reported the call as failed.
@@ -329,7 +331,8 @@ def test_the_action_step_reads_the_same_typed_result(app):
     assert app.actions._function_result_outcome(found_nothing) == "not_found"
     # Microsoft 365 keeps its closed code, read for its own actions only.
     assert app.actions._function_result_outcome({"error": "not_found"}, "read_mail_message", {"type": "msgraph"}) == "not_found"
-    assert app.actions._function_result_outcome({"error": "not_found"}, "read_mail_message") == "failed"
+    # Another plugin's untyped result is its data: nothing reads its shape (from 1.0.329).
+    assert app.actions._function_result_outcome({"error": "not_found"}, "read_mail_message") == "returned"
 
 
 def test_a_read_answered_not_found_is_read_again_on_a_retry(app):

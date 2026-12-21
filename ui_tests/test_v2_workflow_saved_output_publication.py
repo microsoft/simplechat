@@ -4,7 +4,7 @@ Closed V2 List coverage for exact saved-record file publication.
 Version: 1.0.296
 Implemented in: 0.261.119
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
-Updated for the current workflow editor: the publication fields are the Publish artifact step's settings in the task builder (1.0.284), and a group's pages on a phone are opened at their address: 1.0.415
+Updated for the current workflow editor: the publication fields are the Publish artifact step's settings in the task builder (1.0.284), and a group's pages on a phone are opened at their address: 1.0.336
 
 The real production SPA saves through production definition validation. Fictional
 HTTP fixtures exercise scoped authoring, capability fallback, safe readback,

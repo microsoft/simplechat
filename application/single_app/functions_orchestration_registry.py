@@ -54,6 +54,7 @@ from functions_orchestration_capability_allowlist import (
     WORKFLOW_RESULTS_SETTING,
     WORKFLOW_RUNS_SETTING,
 )
+from functions_orchestration_person_fields import agent_may_send
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, RESULT_KINDS, ResultContractError, canonical_bytes,
 )
@@ -181,6 +182,10 @@ WORKFLOW_HANDLE_PATTERN = '^[a-z][a-z0-9_-]{0,63}$'
 # How many saved workflows one compose step may name in its "workflows" argument: the most the
 # planner's workflows catalog lists (functions_orchestration_workflow_context.CATALOG_MAX_WORKFLOWS).
 COMPOSE_WORKFLOWS_ARGUMENT = 'workflows'
+# What an answer does with the result of the one saved workflow it waited for (from 1.0.331).
+COMPOSE_RUN_RESULT_ARGUMENT = 'saved_run_result'
+RUN_RESULT_AS_IS = 'as_is'
+RUN_RESULT_WORK_ON = 'work_on'
 COMPOSE_WORKFLOWS_MAX = 20
 # Which run of the workflow a results step reads, and the run statuses a step may ask for.
 # ``completed_on`` is a date in the user's own time zone. A plan reads as many saved results as its
@@ -1738,6 +1743,20 @@ CAPABILITY_REGISTRY = (
                     'type': 'array', 'items': {'type': 'string', 'enum': list(VISUAL_KINDS)},
                     'uniqueItems': True, 'maxItems': len(VISUAL_KINDS),
                 },
+                # Shown to the planner only when its catalog marks a workflow waitable
+                # (planner_capabilities_for_workflows; from 1.0.331).
+                COMPOSE_RUN_RESULT_ARGUMENT: {
+                    'type': 'string', 'enum': [RUN_RESULT_AS_IS, RUN_RESULT_WORK_ON],
+                    'description': (
+                        'Required on the final_response compose step when a workflow_run step\'s "run" '
+                        'output is its only input from this plan, with or without earlier retained '
+                        'results beside it; not used on any other step. as_is delivers '
+                        "the run's final text unchanged: no model reads the instruction or the other "
+                        'inputs, and nothing is added, removed, reworded or translated. work_on has this step write the answer '
+                        'from the result by following its instruction. Choose as_is only when that '
+                        'unchanged text is everything the user asked to receive.'
+                    ),
+                },
                 # Shown to the planner only when its workflows catalog lists a workflow
                 # (planner_capabilities_for_workflows; from 1.0.97).
                 COMPOSE_WORKFLOWS_ARGUMENT: {
@@ -1832,11 +1851,12 @@ CAPABILITY_REGISTRY = (
             'properties': {
                 'blueprint': {'type': 'object'},
                 # How this proposal relates to an open or accepted proposal of this conversation
-                # (from 1.0.179): {"kind":"replaces","proposal":<handle>} or {"kind":"new"}.
+                # (from 1.0.179): {"kind":"replaces","proposal":<handle>} or {"kind":"new"}; from 1.0.326
+                # adds {"kind":"revises","proposal":<handle>} for a workflow chat may still change.
                 'relation': {
                     'type': 'object',
                     'properties': {
-                        'kind': {'type': 'string', 'enum': ['replaces', 'new']},
+                        'kind': {'type': 'string', 'enum': ['replaces', 'revises', 'new']},
                         'proposal': {'type': 'string'},
                     },
                     'required': ['kind'],
@@ -2616,17 +2636,21 @@ def build_planner_capability_projection(capabilities):
 
 
 def planner_capabilities_for_workflows(projection, workflow_planning):
-    """The planner's capability projection, with compose's "workflows" argument only when it can be used.
+    """The planner's capability projection, with compose's saved workflow arguments only when usable.
 
     ``projection`` is ``build_planner_capability_projection``'s list and ``workflow_planning`` the
     workflow planning projection the planner is shown. Compose names saved workflows by their
     catalog handles, so the argument stays in its contract only when that projection lists at
-    least one workflow; a request without one sees compose exactly as it did before 1.0.97.
+    least one workflow; a request without one sees compose exactly as it did before 1.0.97. The
+    "saved_run_result" argument stays only when the projection marks a workflow ``waitable``.
     Returns a new list; ``projection`` is not changed.
     """
     catalog = workflow_planning.get('catalog') if isinstance(workflow_planning, dict) else None
     workflows = catalog.get('workflows') if isinstance(catalog, dict) else None
-    if isinstance(workflows, list) and workflows:
+    hidden = set() if isinstance(workflows, list) and workflows else {COMPOSE_WORKFLOWS_ARGUMENT}
+    if hidden or not any(isinstance(entry, dict) and entry.get('waitable') is True for entry in workflows):
+        hidden.add(COMPOSE_RUN_RESULT_ARGUMENT)
+    if not hidden:
         return list(projection or ())
     narrowed = []
     for capability in projection or ():
@@ -2636,7 +2660,7 @@ def planner_capabilities_for_workflows(projection, workflow_planning):
                 **inputs,
                 'properties': {
                     name: rule for name, rule in inputs['properties'].items()
-                    if name != COMPOSE_WORKFLOWS_ARGUMENT
+                    if name not in hidden
                 },
             }}
         narrowed.append(capability)
@@ -2670,7 +2694,9 @@ def build_capability_client_projection(capabilities):
 # `assigned_knowledge`, `model_endpoint_id` and `scope_id` are withheld on the same
 # principle as the capability projection -- the planner is given what it needs to pick, not
 # the internals of what it picked.
-AGENT_PLANNER_FIELDS = ('name', 'display_name', 'description', 'tags', 'action_labels')
+# The fields copied from an agent's record, and ``may_send``, which the server writes (from 1.0.325).
+_AGENT_RECORD_FIELDS = ('name', 'display_name', 'description', 'tags', 'action_labels')
+AGENT_PLANNER_FIELDS = (*_AGENT_RECORD_FIELDS, 'may_send')
 
 
 def build_agent_planner_projection(agents, limit=None):
@@ -2683,10 +2709,16 @@ def build_agent_planner_projection(agents, limit=None):
         if not name:
             continue
         entry = {'name': name}
-        for field in AGENT_PLANNER_FIELDS[1:]:
+        for field in _AGENT_RECORD_FIELDS[1:]:
             value = agent.get(field)
             if value:
                 entry[field] = value
+        if agent.get('agent_type', 'local') == 'local' and any(
+            isinstance(action, str) and action for action in agent.get('actions_to_load') or ()
+        ):
+            # A local agent that loads actions may send email or create invites through them, and
+            # its operate step then states their person fields (from 1.0.325).
+            entry['may_send'] = agent_may_send()
         projection.append(entry)
         if limit is not None and len(projection) >= limit:
             break

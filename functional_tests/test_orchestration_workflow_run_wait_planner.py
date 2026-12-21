@@ -105,7 +105,8 @@ def _ready(wf, **options):
 def _reader_answer(step_id="answer", producer="run_digest", **extra):
     step = {
         "step_id": step_id, "capability_id": "compose",
-        "arguments": {"instruction": "Compare the digest's totals with last week.", "knowledge_basis": "general_knowledge"},
+        "arguments": {"instruction": "Compare the digest's totals with last week.",
+                      "knowledge_basis": "general_knowledge", "saved_run_result": "work_on"},
         "inputs": {"digest": {"binding": input_binding(producer, "run")}},
         "outputs": [{"name": "answer", "kind": "markdown-v1"}],
     }

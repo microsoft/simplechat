@@ -6,8 +6,8 @@ Implemented in: 0.261.195
 Notices about a chat-started run's results open the run in V2: 0.261.251
 Workflow-activity links open the V2 workflow-activity page, with the query they carry: 0.261.448
 Notices about a Microsoft 365 pending action open its card in V2 chat, not classic chat: 0.261.307
-The chat's background polls are answered from v2_pending_action_stubs: 1.0.415
-Updated for the current Preferences tab and phone header bell (fact memory and Microsoft 365 reads answered, the phone bell checked in the header): 1.0.415
+The chat's background polls are answered from v2_pending_action_stubs: 1.0.336
+Updated for the current Preferences tab and phone header bell (fact memory and Microsoft 365 reads answered, the phone bell checked in the header): 1.0.336
 
 Exercises the real rail, bell, panel, chat page, preferences tab, stores and notification
 runtime, bundled by fixtures/notification_bell. Only HTTP answers and the browser APIs a

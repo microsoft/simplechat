@@ -204,8 +204,7 @@ The **Functional test suite** workflow
 * `known-failures-shrink-only` runs `scripts/check_known_failures_shrink.py`,
   which fails the pull request when `functional_tests/known_failures.txt` gains
   an entry, and `scripts/check_import_layers_shrink.py`, which fails it when
-  `functional_tests/import_layers.json` gains an allowed import link, a
-  star-imported module without `__all__`, or a loader;
+  `functional_tests/import_layers.json` gains a loader;
 * `functional tests` passes only when all the others passed. It is the one
   check to require in branch protection, since the number of Python jobs varies.
 
@@ -259,7 +258,7 @@ who did it, in the change that finishes it.
   tests from merging. Only a repository administrator can change this.
 - [ ] **Require the `ui tests` check.** The same setting for the UI test suite
   workflow, once it has run on a few pull requests.
-- [ ] **Empty `ui_tests/known_failures.txt`.** 16 entries in 1.0.415. 15 catch
+- [ ] **Empty `ui_tests/known_failures.txt`.** 16 entries in 1.0.336. 15 catch
   an application bug and go when it is fixed; one waits for a functional test on
   the other list. See the reason on each line.
 - [ ] **Confirm the first Development pull request runs a subset.** The first
@@ -420,8 +419,8 @@ time; name the files a change touches instead.
 every module in `application/single_app` from the source, including imports
 inside functions and `importlib.import_module("name")` calls, and checks them
 against `functional_tests/import_layers.json`: five bands (base, platform,
-services, routes, app), the band of every module, and the imports that break the
-rule today. It fails when:
+services, routes, app) and the band of every module. It has no allow-list. It
+fails when:
 
 * a new module has no band. Run
   `python functional_tests/test_import_layering.py --update`, which gives it the
@@ -431,14 +430,14 @@ rule today. It fails when:
   move what the lower module needs down to a module in its band, pass it in as
   an argument, or (for settings, secrets and sign-in calling up) register it once
   at startup;
-* an allow-listed import is gone or no longer needed. Take it off the list in
-  the same change (`--update` does this);
 * a module calls `import_module` with a computed name and is not a declared
-  loader, or a star-imported module has no `__all__`.
+  loader, or a star-imported module has no `__all__`;
+* `import_layers.json` has a key the guard does not know, such as an
+  `allowed_links` list.
 
-The allow-list, the star targets without `__all__` and the loaders may only
-shrink: `scripts/check_import_layers_shrink.py` fails the pull request when one
-gains an entry. Details are in
+The loaders may only shrink: `scripts/check_import_layers_shrink.py` fails the
+pull request when the list gains an entry. Which band a new module goes in is in
+the contributor guide (`CONTRIBUTING.md`). Details are in
 [IMPORT_LAYERING_GUARD.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/IMPORT_LAYERING_GUARD.md).
 
 ## Writing and updating tests

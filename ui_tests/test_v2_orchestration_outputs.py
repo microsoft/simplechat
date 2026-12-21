@@ -6,7 +6,7 @@ Implemented in: 0.261.127
 Simplified file cards covered in: 0.261.141
 Container-only file access messages covered in: 0.261.232
 Compact file row with a type icon and per-type details covered in: 0.261.481
-Updated for the current run recovery: 1.0.415 (saved files show before a lost stream's run is
+Updated for the current run recovery: 1.0.336 (saved files show before a lost stream's run is
 settled into history, so the stream-loss check waits for the history entry).
 Refs: microsoft/simplechat#1509, microsoft/simplechat#1621
 

@@ -1,8 +1,8 @@
 # UI Test Suite Repair and Random Ids on Plain-HTTP Hosts Fix
 
-**Version: 1.0.415**
+**Version: 1.0.336**
 
-Fixed in version: **1.0.415**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.336**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

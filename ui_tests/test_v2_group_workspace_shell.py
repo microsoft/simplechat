@@ -3,7 +3,7 @@
 Real-SPA group selection, navigation, scope, and draft safety.
 Version: 0.261.323
 Implemented in: 0.261.127
-Updated for the current documents readiness gate: 1.0.415 (the bootstrap reports documents_available,
+Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
 without which the SPA offers no Upload, upload explanation or Documents composer control), and a
 failed workflow read announces the workbench's own retry sentence.
 Group workflow member run/cancel, status gates, delete, and search coverage: 0.261.178

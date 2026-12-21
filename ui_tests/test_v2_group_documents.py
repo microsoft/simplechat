@@ -3,7 +3,7 @@
 Production-SPA coverage for native read-only V2 group document browsing.
 Version: 0.261.400
 Implemented in: 0.261.128
-Updated for the current documents readiness gate: 1.0.415 (the bootstrap reports documents_available,
+Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
 without which the SPA offers no Upload, upload explanation or Documents composer control), and a
 chat handoff now sends one document_source_selection instead of the id lists and scope fields.
 A member's empty explorer and refused change say who manages documents, never classic: 0.261.167

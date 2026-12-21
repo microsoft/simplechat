@@ -5,7 +5,7 @@ Version: 1.0.296
 Implemented in: 0.261.120
 source_snapshot_changed stopped being authoritative in: 0.261.231
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
-Updated for the current mobile workspace, whose sections sit behind a Workspace sections button: 1.0.415
+Updated for the current mobile workspace, whose sections sit behind a Workspace sections button: 1.0.336
 
 Exercises the actual built V2 SPA, strict guards, scoped API requests and production
 definition normalization. Fixtures intercept every request; no live workflow runs.

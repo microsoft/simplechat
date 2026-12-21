@@ -4,7 +4,7 @@ Azure Playwright-ready chat, workflow, and Approvals pending-delivery regression
 
 Version: 0.261.038
 Implemented in: 0.261.038
-Updated for the current chat and workflow pages: 1.0.415 (workflow activity loads as an ES module; a chat with
+Updated for the current chat and workflow pages: 1.0.336 (workflow activity loads as an ES module; a chat with
 no known action stays quiet on a background storage error; shared action events no longer trigger list reads)
 
 Reuses the M365 suite's DefaultAzureCredential / azure-mgmt-playwright workspace

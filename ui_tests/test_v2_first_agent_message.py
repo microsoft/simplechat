@@ -5,7 +5,7 @@ Version: 0.261.356
 Implemented in: 0.261.355
 Creation ownership updated in: 0.261.356
 Updated for the current composer (generic agent action notice removed; upload adoption through a real upload;
-New chat during creation stays empty under attachment isolation): 1.0.415
+New chat during creation stays empty under attachment isolation): 1.0.336
 
 Only HTTP responses are synthetic. Production React, conversation creation,
 action preflight, stores, and the SSE reader execute in Chromium. No live model,

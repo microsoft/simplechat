@@ -4,7 +4,7 @@ UI coverage for publication completion authoring and exact run inspection.
 Version: 1.0.296
 Implemented in: 0.261.118
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
-Updated for the current workflow editor: the publication fields are the Publish artifact step's settings in the task builder (1.0.284): 1.0.415
+Updated for the current workflow editor: the publication fields are the Publish artifact step's settings in the task builder (1.0.284): 1.0.336
 
 The production SPA uses a closed API fixture with serialized public publication
 status. Tests never publish a document, invoke a model, or contact a live service.

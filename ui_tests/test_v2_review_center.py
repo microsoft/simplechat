@@ -3,7 +3,7 @@
 Browser coverage for the V2 admin Review center.
 Version: 0.261.298
 Implemented in: 0.261.298
-Updated for the current editor (the record changes elsewhere only after the editor's own read): 1.0.415
+Updated for the current editor (the record changes elsewhere only after the editor's own read): 1.0.336
 
 Serve the real built SPA through Playwright request interception with a closed API
 boundary. Check that each role sees only the Review center sections it may open, with a

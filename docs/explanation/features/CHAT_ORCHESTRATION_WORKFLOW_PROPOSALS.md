@@ -63,7 +63,9 @@ deterministic guarantee of a live model's response.
 
 The closed blueprint accepts `alerts: {mode: "rules", rules: [...]}` with up to 20 rules.
 Rules use native severities, conditions and pop-up options; a task scope uses its 1-based
-position in the blueprint, never a stored task ID. The server checks native alert validation
+position in the blueprint, never a stored task ID. From 1.0.333 a rule can be a `record_value`
+condition: when the requested threshold is on a figure a task calculates from its spreadsheets, the
+server compares the calculated records and no model judges the report's text. The server checks native alert validation
 and maps positions to deterministic saved IDs. Existing `every_run`/`failures_only` blueprint
 shapes retain their quiet, bell-only behavior. One-shot large-work hand-offs are unchanged.
 
@@ -251,6 +253,9 @@ While a plan is validated, the blueprint must pass:
 - for a task that reads linked pages (`url_fetch`), full links in its
   instructions, each one the user gave in this turn
   (`workflow_linked_pages_invalid`).
+
+From 1.0.331 the server clears `run_as` when no task uses Microsoft 365, because
+a chat plan never waits for a workflow with a Run as user.
 
 The planner gets one repair. If the blueprint still fails, the step is dropped
 along with every binding, delivery and final-response reference to it, and the
@@ -449,7 +454,9 @@ Access grant (`url_access_authorized`, `_by`, `_at`) from the accepting user's
 roles, as the workflow editor's save does. A user with the URL Access role gets
 the grant, so a run restores that role. Where the role isn't required, no grant
 is needed. When URL Access isn't available to the user, the accept is refused
-with `web_access_unavailable`.
+with `web_access_unavailable`. From 1.0.326 the save keeps the grant; before, it
+was cleared because `url_access_enabled` stays off. A later save in the workflow
+editor grants it again from the saving user's roles.
 
 ### Logging
 

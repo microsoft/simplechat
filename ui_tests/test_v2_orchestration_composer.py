@@ -4,7 +4,7 @@ UI test for the V2 Composer's orchestration mode: the toggle, the manual-control
 Version: 0.261.315
 Implemented in: 0.261.085; Image requests orchestration image proposals since 0.261.132;
 the Orchestrate model picker folds under Manual controls since 0.261.137
-Updated for the current composer: 1.0.415 (the Documents toggle now needs the bootstrap's
+Updated for the current composer: 1.0.336 (the Documents toggle now needs the bootstrap's
 documents_available feature, so the seeded features include it; the public scope is the single
 'all' selection labelled "All public workspaces", and Documents opens the workspace source
 picker, which has no "Search in" select).

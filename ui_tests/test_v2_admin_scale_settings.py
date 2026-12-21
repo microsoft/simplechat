@@ -4,7 +4,7 @@ Browser coverage for the V2 Admin Settings Scale group.
 Version: 0.261.472
 Implemented in: 0.261.274
 Durable indexing failure diagnostics updated in: 0.261.396
-Updated for the current Cosmos autoscaling defaults: 1.0.415 (the global scale-up
+Updated for the current Cosmos autoscaling defaults: 1.0.336 (the global scale-up
 threshold defaults to 65% and the step to 3,000 RU/s; the manual-scale scenario
 pins a 1,000 RU/s step so its target stays below the maximum).
 

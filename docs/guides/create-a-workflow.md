@@ -261,8 +261,18 @@ workflow** proposes one as described above.
 
 To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
-then reads **Replaced** and can't be created. A workflow you already created is
-changed in the workflow editor, not by a new proposal.
+then reads **Replaced** and can't be created.
+
+From **1.0.326**, you can also ask in the same conversation to change a workflow
+that conversation created, for example "add a first step that reads the current
+readings". A **Proposed changes** card shows the workflow as it would be and marks
+each task that's new or changed. Nothing changes until you choose **Apply
+changes**; the workflow keeps whether it's on or paused, and its run history and
+alerts stay with the tasks you kept. **Edit in workflow editor** opens the saved
+workflow instead, and **Deny** leaves it as it is. Once you or anyone else edits
+that workflow in the workflow editor, chat no longer changes it: ask, and chat
+points you to the editor. Workflows created elsewhere, or in another
+conversation, are changed in the workflow editor.
 
 Use **Edit**, then **Ask AI**, to change the schedule. Review the AI changes and
 choose **Confirm and save**. If the interval is below policy, the error names the
@@ -571,6 +581,7 @@ V2 editor, under **Alerts** after the tasks. The alert settings are:
   - a File Sync result;
   - the run produced no output;
   - a model judges a condition you describe;
+  - a record value passes a threshold;
   - the agent raised an alert.
 
   A rule that reads output (task status, output text, no output, or a model's
@@ -580,8 +591,8 @@ V2 editor, under **Alerts** after the tasks. The alert settings are:
   notification bell, and medium and above open the pop-up alert, unless you
   choose the delivery yourself. A new rule is named after its condition until you
   give it a name.
-- **If a model evaluated condition cannot be judged** appears when a rule asks a
-  model to judge. It either skips the rule, or alerts anyway so a failure isn't
+- **If a condition cannot be checked** appears when a rule asks a model to judge
+  or compares a record value. It either skips the rule, or alerts anyway so a failure isn't
   missed. Either way the run's activity page names the rule and says why.
 
 A rule reads the whole of the output it looks at: the whole final output, or the
@@ -592,6 +603,28 @@ are alerted. To keep a long run's rule small, point it at the one task whose
 output it needs. An output text pattern (regex) searches up to 200,000 characters
 of each output; a longer output is not searched, and the rule is reported as not
 checked.
+
+### Alert when a calculated number passes a threshold
+
+Use **A record value passes a threshold** when the condition is about a figure a
+task calculates from a spreadsheet, such as "any shelter is over 90% full". The
+numbers themselves are compared, exactly, and no model is asked.
+
+1. Give the workflow a task that reads the spreadsheets as shared references and
+   calculates one record for each item, for example one per shelter.
+2. In that task's instructions, name the field to calculate, for example "Give
+   every shelter an `occupancy_percentage`, from 0 to 100".
+3. Add an alert rule with the condition **A record value passes a threshold**.
+   For **Record field**, enter the same name, then choose the comparison and the
+   number. A field that is true or false can be compared with **Is equal to** or
+   **Is not equal to**.
+4. Choose the task that calculates the records.
+5. Set **If a condition cannot be checked** to alert if you want to hear about a
+   run whose records don't have the field.
+
+The rule matches when any record meets the comparison. A record with no value in
+the field never matches. Write the number in the field's own units: 90 for a
+percentage from 0 to 100, or 0.9 for a share from 0 to 1.
 
 When several rules match one run, the highest severity wins and every matched
 rule is listed. Rules you keep while alerts are off, or on every run, are still

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.262
+Version: 1.0.333
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -20,6 +20,11 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 - the capability list the V2 bootstrap sends the browser.
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
+
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
 
 Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
 contract's description of request_resolution.acts_on and acts_on_not_offered.
@@ -174,6 +179,17 @@ against the fixture, and every difference is one of these deliberate changes:
 - workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
 - workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
   web_search where the deployment offers it to orchestration.
+
+Recaptured in 1.0.326 (changing from chat a workflow this conversation created). The capture
+was diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow proposal instructions describe the "revises" relation, the
+  "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change
+  an accepted workflow";
+- capability schema: the workflow_propose relation kind enum adds "revises".
+
+Recaptured in 1.0.333 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):

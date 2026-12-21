@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for assistant-rendered table CSV artifacts.
-Version: 1.0.319
+Version: 1.0.332
 Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005; action rows only when the reply names them in 1.0.90
 
 This test ensures that explicit table-format requests with assistant-rendered
@@ -1118,7 +1118,7 @@ def test_csv_artifact_card_appends_below_assistant_response():
 
     chat_route_content = read_text(CHAT_ROUTE_FILE)
     assert_true(
-        "suppress_streamed_file_payload = requested_streamed_file_format in {'json', 'xml'}" in chat_route_content,
+        "return owed, build_owed_files_guidance(owed), bool({'json', 'xml'} & set(owed))" in chat_route_content,
         'Expected only JSON/XML payloads to be withheld from the streamed assistant text.',
     )
 
@@ -1129,9 +1129,11 @@ def test_chat_route_wires_assistant_table_artifacts():
     chat_route_content = read_text(CHAT_ROUTE_FILE)
 
     assert_app_version_at_least(IMPLEMENTED_VERSION)
+    # From 1.0.332 a chat turn's files come from its request-intent record, never from the
+    # wording predicate, which stays for callers with no chat turn.
     assert_true(
-        'assistant_table_export_requested' in chat_route_content,
-        'Expected route_backend_chats.py to reuse the shared assistant table export intent predicate.',
+        'assistant_table_export_requested' not in read_text(APP_DIR / 'route_backend_chats.py'),
+        'Expected route_backend_chats.py to take a chat turn\'s files from its request-intent record.',
     )
     assert_true(
         'def maybe_create_generated_file_output(' in chat_route_content,
@@ -1159,7 +1161,7 @@ def test_chat_route_wires_assistant_table_artifacts():
         'Expected document-action assistant messages to include generated file artifacts.',
     )
     assert_true(
-        'generated_analysis_artifacts_list.append(generated_file_output)' in chat_route_content,
+        chat_route_content.count(' analysis_artifacts=generated_analysis_artifacts_list,') == 2,
         'Expected normal and streaming assistant messages to include generated file artifacts.',
     )
     assert_true(
@@ -1198,10 +1200,10 @@ def test_chat_route_wires_assistant_table_artifacts():
         'Expected workflow model and agent execution to apply the same file-output guidance.',
     )
     assert_true(
-        chat_route_content.count('function_results=agent_citations_list') == 2
-        and chat_route_content.count('function_results=[*agent_citations_list, *earlier_turn_results]') == 2,
+        chat_route_content.count('function_results=agent_citations_list') == 1
+        and chat_route_content.count('function_results=[*agent_citations_list, *earlier_turn_results]') == 1,
         'Expected normal Chat to pass current-turn action results, and streaming Chat those and the '
-        'earlier turns\' (1.0.319), to both the generated-file export and the assistant JSON/XML export.',
+        'earlier turns\' (1.0.319), to the owed-file step that runs both exports (1.0.332).',
     )
     assert_true(
         chat_route_content.count('function_results=execution_result.get(\'agent_citations\') or []') == 2,

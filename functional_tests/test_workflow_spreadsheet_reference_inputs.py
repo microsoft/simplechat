@@ -194,7 +194,8 @@ def test_seeds_without_spreadsheets_are_unchanged():
 SETTINGS = {"enable_workflow_completeness_check": False, "enable_chat_orchestration": True}
 
 
-def spreadsheet_run(monkeypatch, *, chat_execution=None, settings=SETTINGS, strategy="halt"):
+def spreadsheet_run(monkeypatch, *, chat_execution=None, settings=SETTINGS, strategy="halt", alert_rules=None,
+                    retained_records=None):
     """One WF-08-shaped task through the real task loop; only the chat runtime is doubled."""
     runner, workflow, _records, requests, _artifacts, _items = build_inventory_run(1)
     workflow["definition_version"] = 2
@@ -209,6 +210,8 @@ def spreadsheet_run(monkeypatch, *, chat_execution=None, settings=SETTINGS, stra
     }
     if chat_execution is not None:
         task["chat_execution"] = chat_execution
+    if alert_rules is not None:
+        workflow.update(alert_mode="rules", alert_rules=alert_rules)
     workflow["tasks"] = [task]
     runner["load_workflow_reference"] = lambda workflow, ref, **kwargs: load_workflow_reference(
         workflow, ref, resolve_document=document_context, load_chunks=document_chunks, **kwargs,
@@ -226,6 +229,7 @@ def spreadsheet_run(monkeypatch, *, chat_execution=None, settings=SETTINGS, stra
         return {
             "reply": "S1 83.33%, S2 40.00%, S3 missing approved occupancy, S4 71.43%.",
             "execution_status": "succeeded", "chat_execution_enabled": True,
+            **({} if retained_records is None else {"retained_records": retained_records}),
         }
 
     monkeypatch.setattr(functions_workflow_chat_execution, "execute_workflow_chat_task", child)
@@ -248,6 +252,25 @@ def test_spreadsheet_task_reads_every_row_through_chat_tabular_analysis(monkeypa
     assert "read every row with tabular analysis" in child["prompt"]
     assert result["task_results"][0]["status"] == "succeeded"
     assert "S4 71.43%" in result["reply"]
+
+
+def test_a_record_value_alert_names_its_field_to_the_calculation_and_gets_its_records(monkeypatch):
+    """The task request states the field the alert compares, and the alert gets the records' references."""
+    alert = {
+        "id": "over", "enabled": True, "scope": {"type": "task", "task_id": "calculate"},
+        "condition": {"type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90},
+    }
+    records = [{"step_id": "calculate", "reference": {"output_name": "records"}}]
+    result, children, _requests = spreadsheet_run(monkeypatch, alert_rules=[alert], retained_records=records)
+    assert '[Required record fields]' in children[0]["prompt"]
+    assert '- "occupancy_percentage" (number)' in children[0]["prompt"]
+    [output] = result["alert_task_outputs"]
+    assert (output["task_id"], output["record_sets"]) == ("calculate", records)
+
+    # A workflow without such a rule sends the request it always sent.
+    result, children, _requests = spreadsheet_run(monkeypatch)
+    assert '[Required record fields]' not in children[0]["prompt"]
+    assert result["alert_task_outputs"][0]["record_sets"] == []
 
 
 def test_a_task_that_turned_chat_execution_off_fails_with_a_typed_code(monkeypatch):

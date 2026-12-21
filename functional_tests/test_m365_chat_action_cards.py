@@ -1,7 +1,7 @@
 # test_m365_chat_action_cards.py
 """
 Functional integration tests for Microsoft 365 chat action-card transport.
-Version: 1.0.415
+Version: 1.0.336
 Implemented in: 0.261.038
 Date: 2026-09-19
 

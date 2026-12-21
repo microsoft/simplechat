@@ -2,7 +2,7 @@
 # test_agent_resume_turn_outputs.py
 """
 Functional test for a resumed agent turn that counts the files its own steps made.
-Version: 1.0.194
+Version: 1.0.332
 Implemented in: 1.0.194
 
 This test ensures that the reply written after the person answers an agent's question counts
@@ -31,6 +31,7 @@ from agent_interaction_contracts import (  # noqa: E402
     AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE, REPLY_NO_FILE_NOTE,
 )
 from functions_generated_file_exports import has_generated_file_output  # noqa: E402
+import functions_request_intent as request_intent  # noqa: E402
 
 REQUEST = "Put the three exceptions in a CSV."
 CONVERSATION_ID = "conversation-1"
@@ -65,7 +66,9 @@ def _finalizer(run_status):
         "action_withheld": lambda message, action, conversation_id=None: False,
         "has_generated_file_output": has_generated_file_output,
         "XsdGeneratedOutputValidationError": type("XsdGeneratedOutputValidationError", (ValueError,), {}),
-        "_resolve_generated_file_guidance_format": lambda message, conversation_id, user_id: "csv",
+        "restore_request_intent": request_intent.restore_request_intent,
+        "bind_request_intent": lambda record, conversation_id=None: record,
+        "owed_files": request_intent.owed_files,
         # An empty reply and citations without rows make no file of their own, as in run 23.
         "maybe_create_generated_file_output": lambda **kwargs: None,
         "maybe_create_assistant_file_generated_output": lambda **kwargs: None,
@@ -80,7 +83,7 @@ def _finalizer(run_status):
     tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
     names = {
         "finalize_resumed_agent_reply", "_current_turn_outputs", "_build_assistant_file_output_handoff",
-        "resolve_owed_file_outcome", "note_owed_file_not_made",
+        "resolve_owed_file_outcome", "note_owed_file_not_made", "publish_owed_files", "owed_files_not_made",
         "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
         "_build_active_tabular_background_handoff_content", "_build_tabular_background_handoff_content",
         "_is_active_tabular_background_handoff", "_tabular_background_handoff_has_preview",
@@ -99,6 +102,11 @@ def _finish(run_status, turn_outputs):
     finished = finalize(
         user_message=REQUEST, reply="", conversation_id=CONVERSATION_ID, user_id="owner",
         agent_citations=[{"function_name": "search"}] * 4, turn_outputs=turn_outputs,
+        # The turn's request-intent record as the question kept it (from 1.0.332).
+        request_intent={
+            "contract_version": request_intent.REQUEST_INTENT_CONTRACT_VERSION, "status": "answered",
+            "files": [{"format": "csv", "format_named": True}],
+        },
     )
     return finished, reads
 
@@ -120,7 +128,8 @@ def test_a_completed_export_is_the_file_the_reply_names():
     outcome = finished["metadata"]["agent_reply_outcome"]
     assert outcome == {
         "reply_written": False, "owed_file_format": "csv", "file_created": True, "file_pending": False,
-        "file_failure_reported": False, "file_export_withheld": False,
+        "file_failure_reported": False,
+        "files": [{"format": "csv", "file_created": True, "file_pending": False, "file_failure_reported": False}],
     }
     assert '"exceptions.csv"' in finished["content"]
     assert "no CSV file was made" not in finished["content"]

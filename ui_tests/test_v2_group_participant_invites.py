@@ -4,7 +4,7 @@ Browser regression for React v2 group participant invitations.
 Version: 0.261.213
 Implemented in: 0.261.106
 Related issue and backend fix: microsoft/simplechat#1472, #1473.
-Updated for the current message list: 1.0.415 (its empty "New messages below." live region
+Updated for the current message list: 1.0.336 (its empty "New messages below." live region
 is always present, so a failed invite asserts that no status announces anything).
 
 The real People panel, sharing resolver, chat/collaboration stores and message list

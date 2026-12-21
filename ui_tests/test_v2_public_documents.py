@@ -4,7 +4,7 @@ Production-SPA coverage for native V2 public workspace document browsing (M3A),
 management (M3B) and generated-artifact approval (M3C).
 Version: 0.261.347
 Implemented in: 0.261.132
-Updated for the current documents readiness gate: 1.0.415 (the bootstrap reports documents_available,
+Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
 without which the SPA offers no Upload, upload explanation or Documents composer control).
 A coded failure shows the server's sentence (apiClient), and an archive takes the server's
 name: 0.261.164

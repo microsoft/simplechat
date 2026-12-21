@@ -3,7 +3,7 @@
 UI test for the V2 orchestration Review controls: narrowing only, never client-side widening.
 Version: 0.261.139
 Implemented in: 0.261.085
-Updated for the current run view: 1.0.415 (steps now list planned preparation and checks in a
+Updated for the current run view: 1.0.336 (steps now list planned preparation and checks in a
 nested list, so the document-chip count excludes that list).
 
 A user may narrow a plan before it runs -- switch a step off, or drop a document from one -- but

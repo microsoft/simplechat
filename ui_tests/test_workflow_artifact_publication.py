@@ -3,7 +3,7 @@
 UI tests for explicit classic-workflow artifact publication.
 Version: 0.261.109
 Implemented in: 0.261.109
-Updated for the current classic workflows module: the two modules it now imports are served from the application: 1.0.415
+Updated for the current classic workflows module: the two modules it now imports are served from the application: 1.0.336
 
 Use the production shared controls and workflow JavaScript with closed local
 HTTP doubles. Validate opt-in, fixed destination persistence, and disabled model

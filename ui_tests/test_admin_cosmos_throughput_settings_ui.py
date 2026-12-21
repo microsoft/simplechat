@@ -23,7 +23,7 @@ Version 0.241.184 adds neutral informational copy for normal container-targeted 
 Version 0.241.199 adds SimpleChat's 10,000 RU/s scale support ceiling, monitor-only indicators, and container policy modal filtering coverage.
 Version 0.250.045 adds a stable left-nav anchor for the Cosmos metrics table.
 Version 0.250.054 adds regression coverage that Scale-only sections remain inside the Scale tab when DAI debug UI is disabled.
-Updated for the current Admin Settings layout: 1.0.415 (Scale split into Cosmos and Redis & Caching, Front Door under Network; DAI debug gate reads settings.enable_dai_debug).
+Updated for the current Admin Settings layout: 1.0.336 (Scale split into Cosmos and Redis & Caching, Front Door under Network; DAI debug gate reads settings.enable_dai_debug).
 """
 
 from html.parser import HTMLParser

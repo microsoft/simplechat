@@ -10,7 +10,7 @@ A locked overview entry is outlined, never faded, and its text stays readable: 0
 The overview describes what a public workspace offers, and its Manage group who manages it: 0.261.188
 A status that bars viewing keeps the owner's and admins' Manage sections, and a document manager's
 Statistics, in the rail: 0.261.448
-Updated for the current bootstrap focus refresh: 1.0.415 (a refocus re-reads the bootstrap only
+Updated for the current bootstrap focus refresh: 1.0.336 (a refocus re-reads the bootstrap only
 15 seconds after the last read began, so Settings activation advances the page clock first).
 
 These journeys are the public twin of test_v2_group_journeys.py. They ride one composite
