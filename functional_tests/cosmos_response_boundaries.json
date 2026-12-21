@@ -21810,10 +21810,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bc4805c06d7b18745672ebca99c14994ab55819859099dd0b481b992eedda774"
+        "module_sha256": "4e95d2ee1c0a1f979d1846e046b2824d4814a8d3a6f87ac5515d57d6b1713449"
       },
       "classification": "normalized-strict",
-      "contract": "The effect journal normalizes the SDK point mapping before deepcopy/canonical JSON. Conditional ETags and sticky unknown-effect outcomes are preserved; updated preparation prose is not delivery authority. Reviewed in 1.0.259: only which state a refused call is saved in changed; the Cosmos calls and their handling are unchanged. Reviewed in 1.0.270: a caller that only reads returns before the save, so nothing is written for it; the read, its normalization and ownership check, and every saved change are as before.",
+      "contract": "The effect journal normalizes the SDK point mapping before deepcopy/canonical JSON. Conditional ETags and sticky unknown-effect outcomes are preserved; updated preparation prose is not delivery authority. Reviewed in 1.0.259: only which state a refused call is saved in changed; the Cosmos calls and their handling are unchanged. Reviewed in 1.0.270: a caller that only reads returns before the save, so nothing is written for it; the read, its normalization and ownership check, and every saved change are as before. Reviewed in 1.0.316: a read its plugin typed as not found is saved in the refused state, as an HTTP 4xx error was; the Cosmos calls and their handling are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_orchestration_operation_runtime.py"
