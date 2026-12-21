@@ -26,7 +26,7 @@ from functions_content_safety import (
 )
 from functions_display_check import (
     DISPLAY_CHECK_REASONS, DISPLAY_CHECK_SCHEMA_VERSION, DISPLAY_CHECK_STATES, DISPLAY_TEXT_KINDS,
-    REMOVED_REPLY_MESSAGE, UNCHECKED_REPLY_MESSAGE, public_display_check,
+    REMOVED_REPLY_MESSAGE, UNCHECKED_REPLY_MESSAGE,
 )
 from functions_person_wait import carries_person_wait
 

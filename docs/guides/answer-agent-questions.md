@@ -69,7 +69,9 @@ notification that a question is waiting, and it goes away once you answer.
 
 An agent that works as one step of an orchestrated request can ask too. The request
 then waits for you: the question appears in the conversation, and
-the rest of the request continues after you answer (from 1.0.242).
+the rest of the request continues after you answer (from 1.0.242). Once the request is
+working on your answers again, the question's card leaves the conversation and the plan
+card shows the progress, with **Stop** (from 1.0.314).
 
 Sometimes an agent's reply is sent back to it to correct, for example after a call
 it made with a wrong argument. If the agent then ends without writing anything,

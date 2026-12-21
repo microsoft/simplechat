@@ -241,7 +241,7 @@ def _service_refused(value):
     """Whether a generic tool's result says nothing was done, so a retry may make the call again.
 
     The service refused the call (HTTP 4xx), or answered a read that what it asked for is not
-    there (from 1.0.XXX, typed by its plugin; before, that answer was an HTTP 404 error).
+    there (from 1.0.316, typed by its plugin; before, that answer was an HTTP 404 error).
     """
     from functions_call_outcomes import is_not_found_result
 

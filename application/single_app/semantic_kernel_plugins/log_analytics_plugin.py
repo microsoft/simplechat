@@ -509,7 +509,7 @@ class LogAnalyticsPlugin(BasePlugin):
                 })
             if not results:
                 # The query ran and matched nothing: the service's answer, not a failed call
-                # (typed so from 1.0.XXX).
+                # (typed so from 1.0.316).
                 return not_found_result("No rows found for the query and timeframe.")
             return results
         except Exception as e:

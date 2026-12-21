@@ -2,7 +2,7 @@
 # test_plugin_error_results_typed.py
 """
 Functional test for the types of the error results action plugins return.
-Version: 1.0.XXX
+Version: 1.0.410
 Implemented in: 1.0.249
 
 This test ensures that every error result an action plugin builds says what kind of error it is
@@ -11,7 +11,7 @@ as code: a new untyped error result in a covered module fails here. The modules 
 are named below with the reason. It also ensures that the OpenAPI plugin states an HTTP status
 and method as fields.
 
-From 1.0.XXX it also ensures that every error result a plugin builds is typed as a failed call
+From 1.0.410 it also ensures that every error result a plugin builds is typed as a failed call
 (``functions_call_outcomes.failed_result``), so every route reads the same outcome for it.
 """
 
@@ -120,7 +120,7 @@ def unstated_failed_results(source):
 
 
 def test_every_error_result_is_typed_as_a_failed_call():
-    """From 1.0.XXX: an error result a plugin returns unreported is a failed call in every route."""
+    """From 1.0.410: an error result a plugin returns unreported is a failed call in every route."""
     paths = sorted(PLUGINS.glob("*.py")) + [Path(APP_ROOT) / name for name in RESULT_MODULES]
     unstated = {}
     for path in paths:
@@ -189,7 +189,7 @@ def test_an_http_error_states_its_status_and_method_as_fields(openapi, monkeypat
 
 @pytest.mark.parametrize("status", [404, 410])
 def test_a_read_answered_not_found_is_a_typed_result_and_a_write_an_error(openapi, monkeypatch, status):
-    """From 1.0.XXX a read the service answers "not there" is no error; a write so answered is."""
+    """From 1.0.316 a read the service answers "not there" is no error; a write so answered is."""
     for method in ("get", "head"):
         result = call(openapi, monkeypatch, Reply(status, "anything the service says"), method)
         assert "error" not in result and "error_type" not in result

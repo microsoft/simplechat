@@ -798,7 +798,6 @@ class OpenApiPlugin(BasePlugin):
             KernelPlugin: A kernel plugin with all API operations as functions
         """
         from semantic_kernel.functions.kernel_plugin import KernelPlugin
-        import logging
         
         log_event("[OPEN_API_PLUGIN] Creating kernel plugin", extra={"plugin_name": plugin_name})
         logging.info(f"[OPEN_API_PLUGIN] Available methods on self: {[m for m in dir(self) if not m.startswith('_') and callable(getattr(self, m))]}")
@@ -1401,7 +1400,7 @@ class OpenApiPlugin(BasePlugin):
                 and method.lower() in READ_ONLY_HTTP_METHODS
             ):
                 # The service answered the read: what it asked for is not there. That is the
-                # call's result, not a failed call, in every route that reads it (from 1.0.XXX).
+                # call's result, not a failed call, in every route that reads it (from 1.0.316).
                 # Its reply is passed on as it came; nothing reads its words.
                 result = not_found_result(
                     f"The service answered HTTP {response.status_code}: what this call asked for "
@@ -1541,8 +1540,6 @@ class OpenApiPlugin(BasePlugin):
         Returns:
             Dict containing the operation result
         """
-        import logging
-        
         log_event("[OPEN_API_PLUGIN] call_operation called", extra={"operation_name": operation_id, "argument_count": len(kwargs)})
         
         found = self._find_operation(operation_id)

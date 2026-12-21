@@ -511,7 +511,7 @@ def get_m365_operation_source(operation_name: str, action_type: str = "msgraph")
 
 
 def m365_typed_result(result):
-    """A Microsoft 365 function's result, its error typed as a failed call (from 1.0.XXX).
+    """A Microsoft 365 function's result, its error typed as a failed call (from 1.0.410).
 
     Every ``error`` a Microsoft 365 function returns is one of its closed codes (or an object
     holding one), which its own functions read from the Graph reads they make. The result keeps

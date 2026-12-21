@@ -1,7 +1,7 @@
 # A Read Answered "Not Found" Is an Answer in Every Route
 
-Version: 1.0.XXX
-Fixed in: 1.0.XXX
+Version: 1.0.316
+Fixed in: 1.0.316
 
 ## Issue
 
@@ -127,6 +127,6 @@ The records on the code before match the two records saved in the run.
   what the service answered to which call, as it has since 1.0.249.
 - The wording of a final answer is not tested here. It is checked in the next run through the app.
 - An error result that a plugin returned without reporting the call as failed was still a
-  returned call in every route but the action step. From 1.0.XXX every plugin types its errors
+  returned call in every route but the action step. From 1.0.410 every plugin types its errors
   as failed calls (`PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`).
 - The tool-call list in chat shows a "not found" call as completed. It has no state of its own.

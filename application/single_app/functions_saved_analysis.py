@@ -3,7 +3,6 @@
 
 from collections.abc import Mapping
 from copy import deepcopy
-from decimal import Decimal
 import hashlib
 import json
 import re
@@ -28,6 +27,8 @@ from functions_workflow_results import (
     ANALYSIS_SOURCE_ACCESS_VERSION, authorize_workflow_task_result_read, build_chat_analysis_result,
     build_orchestration_analysis_result,
 )
+from functions_saved_report_checks import _report_json, _report_numbers_supported, _report_ref_key
+from functions_workflow_task_run_items import _workflow_task_run_item_id
 from functions_workflow_result_sections import (
     WorkflowResultNotReadyError, iter_result_records, persist_result_sections, public_analysis_validation,
     read_result_records, require_readable_analysis_result,
@@ -175,8 +176,6 @@ def _load_authorized_workflow(user_id, binding):
     from functions_group import assert_group_role
     from functions_group_workflows import get_group_workflow, get_group_workflow_run, get_group_workflow_run_item
     from functions_personal_workflows import get_personal_workflow, get_personal_workflow_run, get_personal_workflow_run_item
-    from functions_workflow_runner import _workflow_task_run_item_id
-
     group_id = binding.get("group_id")
     item_id = (
         _workflow_task_run_item_id(binding["run_id"], binding["task_id"], binding["execution_id"])
@@ -647,8 +646,6 @@ def _workflow_analysis_artifact_manifest(user_id, artifact, producer):
     # Task manifests are committed before the workflow's final assistant exists.
     from functions_group_workflows import get_group_workflow_run_item
     from functions_personal_workflows import get_personal_workflow_run_item
-    from functions_workflow_runner import _workflow_task_run_item_id
-
     item_id = (
         _workflow_task_run_item_id(producer["run_id"], producer["task_id"], producer["execution_id"])
         if producer.get("execution_id") else _workflow_task_run_item_id(producer["run_id"], producer["task_id"])
@@ -1087,40 +1084,6 @@ _SUPPORT_REPORT_POLICY = (
 )
 
 
-def _report_json(value):
-    text = str(value or "").strip()
-    if text.startswith("```") and text.endswith("```"):
-        text = re.sub(r"^```(?:json)?\s*", "", text)[:-3].strip()
-    try:
-        parsed = json.loads(text, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
-    except (TypeError, ValueError) as exc:
-        raise WorkflowResultNotReadyError("The selected model did not return a complete saved-result report. The saved data is unchanged.") from exc
-    if not isinstance(parsed, dict):
-        raise ValueError("The saved-result report must be an object.")
-    return parsed
-
-
-def _report_ref_key(reference):
-    if not isinstance(reference, Mapping) or set(reference) != {"result_sha256", "record_id"}:
-        raise ValueError("A report's supporting record reference is invalid.")
-    if not all(isinstance(value, str) and value for value in reference.values()):
-        raise ValueError("A report's supporting record reference is invalid.")
-    return reference["result_sha256"], reference["record_id"]
-
-
-def _report_numbers_supported(text, values):
-    pattern = r"(?<![\w.])[-+]?\d+(?:,\d{3})*(?:\.\d+)?(?!\w)"
-
-    def numbers(value):
-        if isinstance(value, Mapping):
-            return set().union(*(numbers(item) for item in value.values())) if value else set()
-        if isinstance(value, list):
-            return set().union(*(numbers(item) for item in value)) if value else set()
-        return {Decimal(item.replace(",", "")) for item in re.findall(pattern, str(value))}
-
-    return numbers(text).issubset(numbers(values))
-
-
 def saved_analysis_format_request(prompt):
     """Only explicit format-only requests bypass reporting; new analysis remains separate."""
     text = str(prompt or "").strip().lower()
@@ -1157,8 +1120,8 @@ def _bind_analysis_projection_contexts(artifact, contexts, producer):
 
 
 def format_saved_analysis(
-    inputs, output_format, *, conversation_id, producer, contexts=None,
-    upload_artifact=None, bind_contexts=None, cancel_requested=None,
+    inputs, output_format, *, conversation_id, producer, upload_artifact, delete_artifact,
+    contexts=None, bind_contexts=None, cancel_requested=None,
 ):
     """Format stored values without model or source-content calls."""
     inputs = list(inputs)
@@ -1232,10 +1195,6 @@ def format_saved_analysis(
         "coverage": deepcopy(inputs[0].manifest.get("coverage") or {}) if len(inputs) == 1 else {},
     }
     payload = build_saved_analysis_export(result, output_format)
-    if upload_artifact is None:
-        # Use the existing generated-chat-file uploader, never workspace document processing.
-        from functions_simplechat_operations import upload_generated_analysis_artifact_for_current_user
-        upload_artifact = upload_generated_analysis_artifact_for_current_user
     for reader in inputs:
         reader.recheck()
     uploaded = upload_artifact(
@@ -1259,8 +1218,7 @@ def format_saved_analysis(
             from functions_mixed_source_orchestration import MixedSourceCancellationError
             raise MixedSourceCancellationError("saved_analysis_format")
     except Exception:
-        from functions_simplechat_operations import delete_generated_chat_artifact_for_current_user
-        delete_generated_chat_artifact_for_current_user(conversation_id, artifact["artifact_message_id"])
+        delete_artifact(conversation_id, artifact["artifact_message_id"])
         raise
     partial = validation["status"] == "partial"
     reply = (

@@ -182,7 +182,8 @@ with offline_app_imports() as environment:
         ("_queue_document_upload_background_task", ("document", "owner", "not-created.xlsx", "data.xlsx"), {}),
         ("commit_generated_chat_artifact_publication_for_user",
          ("owner", "conversation", "artifact", "set", "member", 1), {}),
-        ("upload_chat_image_bytes_for_user", ("owner", "conversation", "message", "image.png", b"image"), {}),
+        ("functions_chat_image_uploads.upload_chat_image_bytes_for_user",
+         ("owner", "conversation", "message", "image.png", b"image"), {}),
     ]
     io_calls = []
     with patch.object(operations, "create_document", side_effect=lambda **kwargs: io_calls.append(kwargs)):
@@ -191,7 +192,9 @@ with offline_app_imports() as environment:
             check(not MANAGED_FILE_FUNCTIONS.intersection(offered), "Managed generation was offered as a bypass")
             for name, args, kwargs in calls:
                 try:
-                    getattr(operations, name)(*args, **kwargs)
+                    module, _, function = name.rpartition(".")
+                    target = importlib.import_module(module) if module else operations
+                    getattr(target, function)(*args, **kwargs)
                 except OrchestrationFilePolicyError:
                     continue
                 raise AssertionError("Managed operation escaped its policy: " + name)

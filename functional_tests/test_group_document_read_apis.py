@@ -1,7 +1,7 @@
 # test_group_document_read_apis.py
 """
 Functional tests for explicitly scoped group document browsing.
-Version: 1.0.304
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.128
 
@@ -334,7 +334,14 @@ def environment(monkeypatch):
                 }
 
             stubs = {
-                "content_screening.service": {"prepare_document_upload": Mock()},
+                # The screened upload gate and the upload workers moved above functions_documents
+                # (import layering part C); the workers keep the read-only refusal.
+                "content_screening.document_scans": {"prepare_document_upload": Mock()},
+                "functions_document_intake": {
+                    name: document_namespace[name] for name in (
+                        "process_document_upload_background", "process_document_reprocess_extraction_background",
+                    )
+                },
                 "agent_execution_context": {"execution_user_id": lambda: None},
                 "functions_artifact_publication": {"decide_artifact_publication": Mock()},
                 "functions_file_sync": {
@@ -362,6 +369,7 @@ def environment(monkeypatch):
             group_access = load_real_module(scoped, "functions_group_document_access")
             management = load_real_module(scoped, "functions_group_document_management")
             load_real_module(scoped, "functions_group_document_projection_fence")
+            group_publication_view = load_real_module(scoped, "functions_group_document_publication_view")
             collaboration = load_real_module(scoped, "functions_group_document_collaboration")
             group_publication = load_real_module(scoped, "functions_group_document_publication")
             helper = load_real_module(scoped, "functions_group_document_reads")
@@ -384,6 +392,7 @@ def environment(monkeypatch):
             env.management = management
             env.collaboration = collaboration
             env.group_publication = group_publication
+            env.group_publication_view = group_publication_view
             env.config = config
             env.scoped_monkeypatch = scoped
             env.access = access

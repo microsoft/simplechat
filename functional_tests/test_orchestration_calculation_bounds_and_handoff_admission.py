@@ -21,7 +21,6 @@ This test ensures that:
 * a ready hand-off's reply says what the run covers and delivers.
 """
 
-import copy
 import json
 import sys
 from pathlib import Path

@@ -657,7 +657,7 @@ class RocksDbPlugin(BasePlugin):
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        # An error this plugin returns is a failed call, in every route (from 1.0.XXX).
+        # An error this plugin returns is a failed call, in every route (from 1.0.410).
         return RocksDbResult(failed_result({
             "operation": operation, "error": sanitize_log_message(error), "error_type": "operation_failed",
             **(context or {}),

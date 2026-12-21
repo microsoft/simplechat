@@ -2,8 +2,8 @@
 # test_plugin_error_result_one_rule.py
 """
 Functional test for one rule for the error results plugins return.
-Version: 1.0.XXX
-Implemented in: 1.0.XXX
+Version: 1.0.410
+Implemented in: 1.0.410
 
 This test ensures that an error result a plugin returns without reporting the call as failed is a
 failed call in every route that reads plugin results: the invocation record a chat agent, a saved

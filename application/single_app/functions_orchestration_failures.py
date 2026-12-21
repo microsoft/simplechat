@@ -614,7 +614,7 @@ def request_names_observation(kind, not_found, available, *, document_id=None, d
 ACTION_CALL_OUTCOMES = 'action_call_outcomes'
 # CALL_RETURNED, CALL_NOT_FOUND and CALL_FAILED: the call came back with data; the thing it
 # asked for is not there, which is the service's answer to it; or the call itself failed. They
-# are defined in functions_call_outcomes, where plugins state them (from 1.0.XXX).
+# are defined in functions_call_outcomes, where plugins state them (from 1.0.316).
 # The error type of a write that was sent and whose answer was lost.
 CALL_OUTCOME_UNKNOWN = 'outcome_unknown'
 ACTION_CALLS_MAX = 10

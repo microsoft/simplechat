@@ -1,7 +1,7 @@
 # test_simplechat_agent_group_output.py
 """
 Functional test for the group summary and the conflict answer the SimpleChat agent tools give.
-Version: 1.0.XXX
+Version: 1.0.410
 Implemented in: 0.261.160
 
 The ``create_group``, ``add_user_to_group`` and ``make_group_inactive`` tools
@@ -251,7 +251,7 @@ def test_a_group_that_keeps_changing_is_a_conflict_the_model_can_relay(env, tool
         "error": env.group.GROUP_WRITE_CONFLICT_MESSAGE,
         "error_type": "conflict",
         "error_code": env.group.GROUP_WRITE_CONFLICT_CODE,
-        # Typed a failed call for every route (from 1.0.XXX).
+        # Typed a failed call for every route (from 1.0.410).
         "outcome": "failed",
     }
     assert (result["error"], result["error_code"]) == (

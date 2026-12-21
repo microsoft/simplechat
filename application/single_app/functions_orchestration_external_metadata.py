@@ -20,11 +20,8 @@ from functions_action_catalog import _action_ref, resolve_action_manifest
 from functions_action_manifest import get_action_origin, resolve_action_type
 from functions_agent_delegation import agent_reference, resolve_delegation_agent
 from functions_orchestration_external_configuration import (
-    EXTERNAL_ACQUISITION_VERSION,
     FOUNDRY_OBSERVED_RUN,
     MAX_CONFIGURATION_BYTES,
-    ExternalConfigurationCancelledError,
-    ExternalConfigurationServiceError,
     _endpoint,
     _http_failure,
     _pinned_tools,
@@ -32,6 +29,7 @@ from functions_orchestration_external_configuration import (
     _record_configuration,
     foundry_definition_snapshot,
 )
+from functions_orchestration_external_configuration_contracts import EXTERNAL_ACQUISITION_VERSION, ExternalConfigurationCancelledError, ExternalConfigurationServiceError
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, canonical_bytes, identifier,
 )

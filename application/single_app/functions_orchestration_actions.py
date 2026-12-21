@@ -92,12 +92,12 @@ _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
 FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 
 
-# A function's result as an object, when it is one or is the JSON text of one (shared from 1.0.XXX).
+# A function's result as an object, when it is one or is the JSON text of one (shared from 1.0.316).
 _result_object = result_object
 
 
 # REFUSED_REQUEST_HTTP_STATUSES and REFUSED_REQUEST_ERROR_TYPES, a call refused for what it
-# asked, are defined in functions_call_outcomes, which every route reads (from 1.0.XXX).
+# asked, are defined in functions_call_outcomes, which every route reads (from 1.0.410).
 
 
 def _call_only_reads(value, function_name=None, manifest=None, plugins=(), arguments=None):
@@ -129,13 +129,13 @@ def _call_only_reads(value, function_name=None, manifest=None, plugins=(), argum
 def _function_result_outcome(value, function_name=None, manifest=None, plugins=(), arguments=None):
     """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
-    The rule every route reads (``functions_call_outcomes.call_outcome``, from 1.0.XXX): the
+    The rule every route reads (``functions_call_outcomes.call_outcome``, from 1.0.410): the
     plugin states a failed call as ``outcome: failed`` and a read the service answered "not
     there" as ``outcome: not_found``. This step adds what it alone knows, from the action's
     definition: "not found" is a result only for a call known to have only read, because a write
     whose target is not there was not done. Microsoft 365 states "not found" by its closed
     ``error`` code, which its own functions read. Nothing is read from a message or a reply's
-    words, and a service's own data is never read for this (before 1.0.XXX a body that held an
+    words, and a service's own data is never read for this (before 1.0.410 a body that held an
     ``error`` key made a call that returned a failed one).
     """
     value = _result_object(value)

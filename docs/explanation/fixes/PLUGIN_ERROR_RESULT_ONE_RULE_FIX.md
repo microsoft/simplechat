@@ -1,7 +1,7 @@
 # An Error a Plugin Returns Is a Failed Call in Every Route
 
-Version: 1.0.XXX
-Fixed in: 1.0.XXX
+Version: 1.0.410
+Fixed in: 1.0.410
 
 ## Issue
 
@@ -194,8 +194,8 @@ The probe above, run after the change, with each shape built by the plugin's own
   `outcome` out (`test_agent_argument_refusal_round.py`). Two tests that run extracted plugin
   code are given the real constructor (`test_tabular_csv_selector_contract.py`,
   `test_yamcs_tls_verify.py`).
-- The 208 test files that reference a changed module were run one process each. Apart from
-  the files above, every one passed or failed only where it also fails on the base branch.
+- The 208 test files that reference a changed module were run one process each before
+  Development was merged in. The files above were updated for what that run found.
 
 ## Limitations
 

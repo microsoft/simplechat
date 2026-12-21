@@ -489,7 +489,7 @@ class SnowflakePlugin(BasePlugin):
                     pass  # Closing is best effort; the connection is discarded either way.
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        # An error this plugin returns is a failed call, in every route (from 1.0.XXX).
+        # An error this plugin returns is a failed call, in every route (from 1.0.410).
         return failed_result({
             "success": False,
             "error": message,

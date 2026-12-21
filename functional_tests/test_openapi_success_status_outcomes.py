@@ -2,7 +2,7 @@
 # test_openapi_success_status_outcomes.py
 """
 Functional test for HTTP success statuses and unknown write outcomes of HTTP actions.
-Version: 1.0.XXX
+Version: 1.0.316
 Implemented in: 1.0.240
 
 This test ensures that the OpenAPI action reports every 2xx answer as a success (200, 201,
@@ -145,7 +145,7 @@ def _client_error(logger):
             body = f"refused password={SECRET}".encode()
             result, invocation, citations = _call(plugin, logger, name, _response(status, body))
             if status == 404 and name == "listTickets":
-                # From 1.0.XXX a read answered "not found" is the service's answer, typed as a
+                # From 1.0.316 a read answered "not found" is the service's answer, typed as a
                 # result that is not an error (test_not_found_result_all_routes.py).
                 _check(invocation.success is True and invocation.error_message is None, "a read found nothing")
                 _check(result["outcome"] == "not_found" and "error" not in result, "a read found nothing")

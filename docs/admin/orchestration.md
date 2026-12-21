@@ -667,7 +667,7 @@ limits:
 
 A refused Microsoft 365 call stops the step instead of becoming findings that the model
 reports as data. Ordinary Microsoft Graph outcomes, such as nothing found or throttling,
-are still findings. Since **1.0.XXX**, a read that any action's service answers with "not
+are still findings. Since **1.0.316**, a read that any action's service answers with "not
 found" is reported to the answer as nothing found, never as a failed call, in action and
 agent steps, agent chats and saved workflows. That covers an HTTP 404 or 410 to a GET or HEAD
 in an OpenAPI action, a missing blob or container, a missing Bitbucket item, and a Log

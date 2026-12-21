@@ -1,9 +1,9 @@
 # functions_call_outcomes.py
-"""What one tool call came to, as its plugin states it (from 1.0.XXX).
+"""What one tool call came to, as its plugin states it (from 1.0.316).
 
 A service that answers a read with "the thing asked for is not there" has answered it: the
 search matched nothing, or the file or record does not exist. That is a result, not a failed
-call. Before 1.0.XXX every plugin returned it as an error (OpenAPI: ``HTTP 404``; Blob Storage,
+call. Before 1.0.316 every plugin returned it as an error (OpenAPI: ``HTTP 404``; Blob Storage,
 Bitbucket and Log Analytics: ``error_type: not_found``), and the OpenAPI plugin also reported
 the call as failed. Only the orchestration action step read those errors back as "not found"
 (from 1.0.249). An agent step, a chat agent and a saved workflow saw a failed call: in run 26
@@ -21,7 +21,7 @@ from the results of the Graph reads they make inside a write, so it cannot leave
 shape. Its calls are never reported as failed, and the action step reads that code as before.
 
 A plugin that returns an error states as well that the call failed, with ``failed_result``
-(from 1.0.XXX): its error result as it was, typed ``outcome: failed``. Before, only the OpenAPI
+(from 1.0.410): its error result as it was, typed ``outcome: failed``. Before, only the OpenAPI
 and MCP plugins reported a failed call to the invocation logger; every other plugin returned its
 error unreported. The orchestration action step read any error-shaped result as failed, and an
 agent step, a chat agent and a saved workflow read the logger's flag, so the same Blob Storage or
@@ -43,7 +43,7 @@ NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
 
 
 def not_found_result(message, **typed_parts):
-    """The result of a read the service answered "not there" (from 1.0.XXX).
+    """The result of a read the service answered "not there" (from 1.0.316).
 
     ``message`` is the plugin's own sentence for the model. ``typed_parts`` are what the plugin
     knows of the call, such as ``status_code``, ``method`` and ``operation_id``, and may carry
@@ -59,7 +59,7 @@ def not_found_result(message, **typed_parts):
 
 
 def failed_result(result):
-    """The error result of a call that failed, as the plugin that made it states it (from 1.0.XXX).
+    """The error result of a call that failed, as the plugin that made it states it (from 1.0.410).
 
     ``result`` is the plugin's error result in its own shape, kept as it is: its ``error``,
     ``error_type``, ``error_code``, ``success: false`` and any other part. It must say what went
@@ -149,7 +149,7 @@ def is_refused_result(value):
 
 
 def made_good(records, position):
-    """Whether a later call made good the failed call at ``position`` (from 1.0.XXX).
+    """Whether a later call made good the failed call at ``position`` (from 1.0.410).
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made

@@ -2,7 +2,7 @@
 # test_v2_control_center_action.py
 """
 Functional test for the Control Center action and "Chat with this dashboard".
-Version: 1.0.XXX
+Version: 1.0.410
 Implemented in: 0.261.301
 
 This test ensures that the read-only Control Center action answers only for Control Center
@@ -209,7 +209,7 @@ def test_every_function_refuses_callers_without_dashboard_access():
                 "success": False,
                 "error": plugin_module.CONTROL_CENTER_ACCESS_DENIED,
                 "error_type": "permission",
-                # Typed a failed call for every route (from 1.0.XXX).
+                # Typed a failed call for every route (from 1.0.410).
                 "outcome": "failed",
             }, name
         stores_factory.assert_not_called()

@@ -57,7 +57,6 @@ from functions_mixed_source_orchestration import (
 from functions_orchestration_adapters import (
     RESEARCH_SEARCH_FAILED,
     get_adapter as _default_get_adapter,
-    resolve_context_source_manifest,
 )
 from functions_orchestration_context import (
     ElicitationContextError,
@@ -66,6 +65,7 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
 from functions_orchestration_model_failures import ModelProviderUnavailableError
+from functions_orchestration_source_manifest import resolve_context_source_manifest
 from functions_orchestration_invocation_capture import OrchestrationInvocationServiceError
 from functions_provider_conditions import (
     TRANSIENT_RETRY_WAIT_SECONDS, ProviderWaitBudget, provider_run_condition_of,
@@ -145,8 +145,9 @@ from functions_orchestration_schema import (
     validate_plan,
 )
 from functions_orchestration_checkpoints import (
-    CheckpointError, restore_context, step_input_fingerprint,
+    restore_context, step_input_fingerprint,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_usage import (
     begin_step_observations, end_step_observations, step_context_fill,
 )
@@ -761,6 +762,9 @@ class RunContext:
         # What became of each workflow proposal, by its step id, once that step ended
         # (``workflow_proposal_outcome``). The answer that reports a proposal is given it.
         self.workflow_proposal_outcomes = {}
+        # What became of each workflow_run step, by its step id (``workflow_run_answer_fact``).
+        # Every answer step of the plan is given them (run 26).
+        self.workflow_run_outcomes = {}
         self.step_token_usage = {}
 
         # Documents any step produced evidence for, in first-seen order.
@@ -2052,6 +2056,7 @@ def _execute_dependency_plan(
     # Steps that ran an action whose functions only read, added by the action adapter.
     context.read_only_action_steps = set()
     context.workflow_proposal_outcomes = {}
+    context.workflow_run_outcomes = {}
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -2375,6 +2380,9 @@ def _execute_dependency_plan(
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
             observation = result.get('observation')
+            # A waited run that failed, was cancelled or was left running when the user stopped the
+            # plan was started: its step keeps saying so, for the answer's facts and the reply's note.
+            run_sidecar = result.get('workflow_run') if step['capability_id'] == CAPABILITY_WORKFLOW_RUN else None
             delivery = {
                 field: deepcopy(result[field]) for field in ('outputs', 'output_error')
                 if step['role'] == 'render' and field in result
@@ -2389,6 +2397,8 @@ def _execute_dependency_plan(
                 replan_hint=result.get('replan_hint'),
             )
             result.update(delivery)
+            if isinstance(run_sidecar, dict):
+                result['workflow_run'] = deepcopy(run_sidecar)
             if completeness:
                 result['task_completeness'] = completeness
             if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
@@ -2412,6 +2422,16 @@ def _execute_dependency_plan(
 
             context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
+        if step['capability_id'] == CAPABILITY_WORKFLOW_RUN:
+            # Run steps run before every answer step, so each answer is told what became of them. An
+            # answer that doesn't read a run the plan still waits for runs now, and is told as well.
+            from functions_orchestration_workflow_runs import workflow_run_answer_fact
+
+            fact = workflow_run_answer_fact(
+                step, status, result, getattr(context, 'workflow_planning', None),
+            )
+            if fact is not None:
+                context.workflow_run_outcomes[step_id] = fact
         result = _restore_workflow_results(step, context, status, result, user_id=user_id)
         result = _restore_workflow_handoff(step, context, status, result, settings=settings, user_id=user_id)
         context.step_budget_paused = None

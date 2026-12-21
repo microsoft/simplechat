@@ -66,14 +66,15 @@ from functions_orchestration_schema import (
     build_failure,
     build_step_result,
     failure_from_exception,
-    workflow_run_catalog_entry,
 )
+from functions_orchestration_workflow_run_catalog import workflow_run_catalog_entry
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     clean_catalog_text,
     refresh_workflow_planning_privacy,
     resolve_turn_time_zone,
 )
+from functions_orchestration_workflow_run_outcomes import WAIT_OUTCOME_CONSUMED, WAIT_OUTCOMES, workflow_run_wait_text
 from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_CONTEXT_UNAVAILABLE,
     WORKFLOW_REASON_ROLE_REQUIRED,
@@ -531,6 +532,8 @@ def _read_result(user_id, workflow_id, run_id, **options):
 def _authorize_result_context(user_id, context, **options):
     from functions_workflow_result_reader import authorize_workflow_result_context
 
+    # A plan reads a saved analysis as excerpts, so it authorizes the result the same way.
+    options.setdefault('analysis_as_excerpts', True)
     return authorize_workflow_result_context(user_id, context, **options)
 
 
@@ -788,7 +791,7 @@ def _reader_outcome(user_id, workflow_id, run, *, name, newer_in_progress):
     try:
         result = _read_result(
             user_id, workflow_id, run['id'], include_excerpts=True,
-            excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES,
+            excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES, analysis_as_excerpts=True,
         )
     except unavailable_type as exc:
         code = getattr(exc, 'code', None)
@@ -1017,9 +1020,6 @@ def _read_reader_value(reader):
 
 def _waited_run_read(wait):
     """Whether a waited run's result is read for compose, and the digest-bound context to read it by."""
-    # Imported here: the run step's module imports this one while it waits.
-    from functions_orchestration_workflow_runs import WAIT_OUTCOME_CONSUMED, WAIT_OUTCOMES
-
     if wait.get('outcome') not in WAIT_OUTCOMES:
         raise WorkflowResultsComposeError('workflow_result_changed')
     return wait.get('outcome') == WAIT_OUTCOME_CONSUMED, wait.get('result_pointer')
@@ -1027,8 +1027,6 @@ def _waited_run_read(wait):
 
 def _waited_run_fence(value, wait, *, nonce):
     """An application-owned note on a waited run whose result the plan didn't use, fenced like a result."""
-    from functions_orchestration_workflow_runs import workflow_run_wait_text
-
     lines = [_fence_start(nonce)]
     name = clean_catalog_text(value.get('name'), NAME_MAX_LENGTH) or _DEFAULT_WORKFLOW_NAME
     lines.append(f'Workflow: {_neutral(name)}')
@@ -1073,7 +1071,7 @@ def workflow_results_compose_inputs(readers, inputs, *, user_id, time_zone):
                 result = _read_result(
                     user_id, context['workflow_id'], context['run_id'],
                     expected_sha256=context['result_sha256'], include_excerpts=True,
-                    excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES,
+                    excerpt_budget_bytes=WORKFLOW_RESULTS_EXCERPT_BUDGET_BYTES, analysis_as_excerpts=True,
                 )
             except unavailable_type as exc:
                 code = getattr(exc, 'code', None)

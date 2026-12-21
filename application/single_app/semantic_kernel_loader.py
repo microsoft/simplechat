@@ -1999,19 +1999,16 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
                     
                     register_action_plugin(kernel, plugin, manifest)
                     
-                    print(f"[SK_LOADER] Successfully loaded agent plugin: {name} (type: {plugin_type})")
                     log_event("[SK_LOADER] Successfully loaded agent plugin",
                             {"mode": mode_label, "plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
                             
                 except (ActionCredentialsRequired, M365PolicyError):
                     raise
                 except Exception as e:
-                    print(f"[SK_LOADER] Failed to load agent plugin {name}: {e}")
                     log_event("[SK_LOADER] Failed to load agent plugin",
                             {"plugin_name": name, "plugin_type": plugin_type, "error": str(e)}, 
                             level=logging.ERROR, exceptionTraceback=True)
             else:
-                print(f"[SK_LOADER] No matching plugin class found for: {name} (type: {plugin_type})")
                 log_event("[SK_LOADER] No matching plugin class found for agent plugin",
                         {"plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
                         

@@ -323,6 +323,7 @@ def test_fitting_whole_input_uses_one_call_and_preserves_named_nonrecord_inputs(
         saved.format_saved_analysis(
             [fixture.reader()], "json", conversation_id="conversation", producer=None,
             upload_artifact=lambda **kwargs: pytest.fail("Generic records cannot become native Analyze exports."),
+            delete_artifact=lambda *args: pytest.fail("Generic records cannot become native Analyze exports."),
         )
 
 

@@ -290,7 +290,7 @@ class BlobStoragePlugin(BasePlugin):
         }
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        # An error this plugin returns is a failed call, in every route (from 1.0.XXX).
+        # An error this plugin returns is a failed call, in every route (from 1.0.410).
         return failed_result({
             "success": False,
             "error": message,
@@ -345,7 +345,7 @@ class BlobStoragePlugin(BasePlugin):
             return self._error_response(error.public_message, error_type=error.code)
         except ResourceNotFoundError:
             debug_print(f"[BLOB_STORAGE_PLUGIN] Blob container not found during list container={self.container_name}.")
-            # The service's answer to the read, not a failed call (from 1.0.XXX).
+            # The service's answer to the read, not a failed call (from 1.0.316).
             return not_found_result(
                 f"Blob container '{self.container_name}' was not found.",
                 container_name=self.container_name,
@@ -423,7 +423,7 @@ class BlobStoragePlugin(BasePlugin):
                 f"[BLOB_STORAGE_PLUGIN] Blob not found container={self.container_name} "
                 f"blob_name={effective_blob_name}"
             )
-            # The service's answer to the read, not a failed call (from 1.0.XXX).
+            # The service's answer to the read, not a failed call (from 1.0.316).
             return not_found_result(
                 f"Blob '{effective_blob_name}' was not found in container '{self.container_name}'.",
                 container_name=self.container_name, blob_name=effective_blob_name,

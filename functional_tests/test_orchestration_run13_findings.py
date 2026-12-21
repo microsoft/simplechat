@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.XXX
+Version: 1.0.410
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -248,13 +248,14 @@ def test_a_row_that_cannot_be_evaluated_says_its_rule(runtime):
 
 def test_a_query_that_names_no_column_has_its_own_code(runtime, monkeypatch):
     import functions_native_tabular_compute as compute
+    import functions_native_tabular_compute_callback as callback
 
     def unknown_name(*_args):
         raise NameError("name 'exception_flag' is not defined")
 
-    monkeypatch.setattr(compute, "_pin_native_source", unknown_name)
+    monkeypatch.setattr(callback, "_pin_native_source", unknown_name)
     with pytest.raises(compute.NativeTabularComputeError) as raised:
-        compute._prepare_native_source(None, {}, {}, "user")
+        callback._prepare_native_source(None, {}, {}, "user")
     assert raised.value.code == "native_compute_query_name_unknown"
     assert "exception_flag" not in str(raised.value)
     bridge = _read("application", "single_app", "functions_orchestration_native_results.py")
@@ -373,7 +374,7 @@ def test_an_action_call_is_recorded_and_never_changes_its_result(runtime, monkey
         )
 
     call({"success": True, "rows": []})
-    # Errors as a plugin returns them, typed as failed calls (from 1.0.XXX).
+    # Errors as a plugin returns them, typed as failed calls (from 1.0.410).
     call({"success": False, "error": "x", "error_type": "invalid_argument", "argument": "parameter",
           "code": "parameter_name_not_qualified", "outcome": "failed"})
     call({"success": False, "error": "x", "error_type": "Not A Token", "outcome": "failed"}, name="Some Model Text")
@@ -559,7 +560,7 @@ def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     def failed(value):
         return actions._function_result_outcome(value) == "failed"
 
-    # An error a plugin returns is typed a failed call (from 1.0.XXX); a result no plugin typed is
+    # An error a plugin returns is typed a failed call (from 1.0.410); a result no plugin typed is
     # the service's own data, whatever its keys.
     assert failed({"success": False, "error": "x", "outcome": "failed"}) and failed({"error": "blocked", "outcome": "failed"})
     assert failed('{"success": false, "error": "x", "outcome": "failed"}')

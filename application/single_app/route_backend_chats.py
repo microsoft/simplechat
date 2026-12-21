@@ -734,9 +734,9 @@ from functions_document_readiness import withhold_unavailable_document_request
 from functions_simplechat_operations import (
     delete_generated_chat_artifact_for_current_user,
     derive_conversation_title_from_message,
-    upload_chat_image_bytes_for_user,
     upload_generated_analysis_artifact_for_current_user,
 )
+from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 from functions_tabular_generated_exports import (
     build_background_tabular_generated_output_metadata,
     cancel_tabular_generated_output_run,
@@ -7522,6 +7522,8 @@ def register_route_backend_chats(bp):
                 result = format_saved_analysis(
                     [saved_input], output_format, conversation_id=conversation_id,
                     producer=descriptor['binding'], contexts=[context], cancel_requested=cancel_requested,
+                    upload_artifact=upload_generated_analysis_artifact_for_current_user,
+                    delete_artifact=delete_generated_chat_artifact_for_current_user,
                 )
                 result['model_deployment_name'] = data.get('model_deployment') or data.get('model_id')
             else:

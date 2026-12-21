@@ -219,7 +219,7 @@ def test_complete_csv_download_and_history_use_sdk_responses(storage_runtime):
     saved = harness.read()
     assert response.status_code == 200 and saved["status"] == "completed", events
     services = harness.services()
-    screening = importlib.import_module("content_screening.access")
+    importlib.import_module("content_screening.access")
     screening_history = importlib.import_module("content_screening.history")
     messages = harness.assistant_messages()
     with harness.publication_only(services):

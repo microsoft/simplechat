@@ -29,13 +29,13 @@ from functions_appinsights import log_event
 from functions_orchestration_checkpoints import (
     CHECKPOINT_VERSION,
     LIFECYCLE_ID,
-    CheckpointError,
     context_binding,
     context_state,
     fingerprint,
     restore_context,
     step_input_fingerprint,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
 from functions_orchestration_recovery import (
     HEARTBEAT_SECONDS,

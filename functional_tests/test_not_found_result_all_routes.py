@@ -2,8 +2,8 @@
 # test_not_found_result_all_routes.py
 """
 Functional test for a read the service answers "not there", in every route that reads a call.
-Version: 1.0.XXX
-Implemented in: 1.0.XXX
+Version: 1.0.410
+Implemented in: 1.0.316
 
 This test ensures that a plugin states at the source, as a typed result that is not an error,
 that a read was answered "the thing asked for is not there" (``functions_call_outcomes``), and
@@ -136,7 +136,7 @@ def _module(name, **values):
 
 # The citation serializer imports the whole application; what it does is not under test here.
 SERIALIZER = {"functions_message_artifacts": _module(
-    "functions_message_artifacts", make_json_serializable=lambda value: deepcopy(value),
+    "functions_message_artifacts", make_json_serializable=deepcopy,
     build_agent_citation_tool_label=lambda plugin, function, *args: f"{plugin}.{function}",
 )}
 
@@ -168,7 +168,7 @@ def test_the_typed_result_is_not_an_error_and_only_its_plugin_sets_its_kind(app)
     ('{"outcome": "not_found", "reads_only": true}', False, "not_found"),
     ({"results": []}, False, "returned"), ("text", False, "returned"), (None, False, "returned"),
     # A result no plugin typed keeps its result, whatever its keys; a plugin types its errors
-    # as failed calls (failed_result, from 1.0.XXX).
+    # as failed calls (failed_result, from 1.0.410).
     ({"error": "x", "error_type": "query_failed"}, False, "returned"),
     ({"error": "x", "error_type": "query_failed", "outcome": "failed"}, False, "failed"),
     # Not typed by a read: not a "not found".
@@ -331,7 +331,7 @@ def test_the_action_step_reads_the_same_typed_result(app):
     assert app.actions._function_result_outcome(found_nothing) == "not_found"
     # Microsoft 365 keeps its closed code, read for its own actions only.
     assert app.actions._function_result_outcome({"error": "not_found"}, "read_mail_message", {"type": "msgraph"}) == "not_found"
-    # Another plugin's untyped result is its data: nothing reads its shape (from 1.0.XXX).
+    # Another plugin's untyped result is its data: nothing reads its shape (from 1.0.410).
     assert app.actions._function_result_outcome({"error": "not_found"}, "read_mail_message") == "returned"
 
 

@@ -1,7 +1,7 @@
 # test_content_screening_settings_api.py
 """
 Functional tests for content screening settings and authenticated API contracts.
-Version: 1.0.233
+Version: 1.0.309
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 1.0.233: the copied settings functions reach their hooks through platform_hook.
@@ -13,6 +13,8 @@ No Azure configuration, credentials, model requests or storage accounts are used
 """
 
 from test_support.screening_gate import activate_screening_for_module
+# Loaded by name: this file's imports are recorded for its Cosmos doubles.
+_screening_bindings = __import__("test_support.screening_bindings", fromlist=["patch_bound"])
 
 # Content Screening is withheld from 1.0; these tests describe the capability with it on.
 setUpModule, tearDownModule = activate_screening_for_module()
@@ -43,6 +45,7 @@ sys.path.insert(0, str(APP_DIR))
 
 from platform_hooks import platform_hook
 from content_screening import access, service
+document_scans = importlib.import_module("content_screening.document_scans")
 from content_screening.contracts import (
     ContentUnit,
     InspectionResult,
@@ -438,6 +441,10 @@ class ScreeningApiTests(unittest.TestCase):
             "content_screening.jobs": self.jobs,
             "content_screening.engine": module("content_screening.engine", inspect_content=self.engine),
         }))
+        # Starting and acting on a scan job moved to the screening composer (import layering part C);
+        # the routes reach the same stand-ins through it.
+        for name in ("create_scan_job", "request_scan_job_action"):
+            self.stack.enter_context(patch.object(document_scans, name, getattr(self.jobs, name)))
         self.route = self.load("screening_backend_tests", "route_backend_content_screening.py")
         self.frontend = self.load("screening_frontend_tests", "route_frontend_content_screening.py")
         self.app = Flask(__name__)
@@ -625,7 +632,7 @@ class ScreeningApiTests(unittest.TestCase):
             "functions_approvals": module(
                 "functions_approvals", resolve_content_screening_approval=Mock(),
             ),
-        }), patch.object(service, "delete_screened_document", wraps=service.delete_screened_document) as delete:
+        }), patch.object(document_scans, "delete_screened_document", wraps=document_scans.delete_screened_document) as delete:
             self.login("admin", ["Admin"])
             self.assertEqual(self.client.get(path).status_code, 403)
             self.assertEqual(self.client.post(f"{path}/decision", json=body).status_code, 403)
@@ -674,7 +681,7 @@ class ScreeningApiTests(unittest.TestCase):
                     "functions_approvals": module(
                         "functions_approvals", resolve_content_screening_approval=Mock(),
                     ),
-                }), patch.object(service, "delete_screened_document", wraps=service.delete_screened_document) as delete:
+                }), patch.object(document_scans, "delete_screened_document", wraps=document_scans.delete_screened_document) as delete:
                     self.login("manager")
                     self.assertEqual(self.client.get(path).status_code, 200)
                     self.assertEqual(self.client.post(f"{path}/decision", json=body).status_code, 200)
@@ -705,9 +712,9 @@ class ScreeningApiTests(unittest.TestCase):
             "functions_approvals": module(
                 "functions_approvals", resolve_content_screening_approval=Mock(),
             ),
-        }), patch.object(service, "get_effective_policy", return_value=compose_policy(policy)), \
+        }), _screening_bindings.patch_bound_object(service, "get_effective_policy", return_value=compose_policy(policy)), \
                 patch.object(service, "validate_screening_configuration"), \
-                patch.object(service, "inspect_scan") as inspect:
+                patch.object(document_scans, "inspect_scan") as inspect:
             response = self.client.post("/api/content-screening/reviews/scan/remediate", json=body)
             self.assertEqual(response.status_code, 202)
             candidate = response.json

@@ -114,7 +114,7 @@ def report_plugin_invocation_failure(error_message: str) -> None:
 
     Only the current decorated invocation is affected. Direct helper callers without a
     logger scope retain their existing behavior. A plugin that returns an error result states
-    the same with ``functions_call_outcomes.failed_result``, which the logger reads (1.0.XXX).
+    the same with ``functions_call_outcomes.failed_result``, which the logger reads (1.0.410).
     """
     if not isinstance(error_message, str) or not error_message.strip():
         raise ValueError("A plugin failure requires an error message.")
@@ -994,7 +994,7 @@ def plugin_function_logger(plugin_name: str):
             refused = False
             if error_message is None and is_failed_result(result):
                 # The plugin returned an error typed as a failed call (functions_call_outcomes,
-                # from 1.0.XXX). Its record says so, as for one the plugin reported: every route
+                # from 1.0.410). Its record says so, as for one the plugin reported: every route
                 # reads this record. Before, only reported calls were failed here.
                 error_message = sanitize_plugin_invocation_value(_failed_result_text(result))
                 refused = is_refused_result(result)
