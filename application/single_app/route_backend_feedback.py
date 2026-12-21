@@ -71,7 +71,6 @@ __all__ = [
 ]
 
 
-ALLOWED_FEEDBACK_TYPES = {"Positive", "Negative", "Neutral"}
 ALLOWED_PAGE_SIZES = {10, 20, 50, 100}
 FEEDBACK_TYPE_NORMALIZATION = {
     "positive": "Positive",

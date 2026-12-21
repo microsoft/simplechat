@@ -1751,5 +1751,4 @@ __all__ = [
     'workflow_run_reason_text',
     'workflow_run_repair_text',
     'workflow_run_request_id',
-    'workflow_run_wait_text',
 ]

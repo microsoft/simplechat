@@ -27,7 +27,6 @@ from test_support.earlier_outputs import build_runs  # noqa: E402
 import functions_orchestration_context as context_module  # noqa: E402
 import functions_orchestration_schema as schema  # noqa: E402
 import functions_orchestration_services as services  # noqa: E402
-from functions_orchestration_schema import PlanValidationError  # noqa: E402
 from functions_orchestration_shown_outputs import result_alias  # noqa: E402
 
 with open(os.path.join(TESTS_DIR, "run24_usfs03_earlier_outputs.json"), encoding="utf-8") as handle:
@@ -76,7 +75,7 @@ def test_run24_saved_turn4_plan_is_refused():
     _earlier, references, _facts, producers, plan = _turn_four("run24")
     label = next(step for step in plan["steps"] if step["capability_id"] == "action_invoke")
     assert label["inputs"] == {}
-    with pytest.raises(PlanValidationError) as error:
+    with pytest.raises(schema.PlanValidationError) as error:
         schema.validate_earlier_output_bindings(plan, producers)
     labels = _label(references)
     feedback = error.value.feedback
@@ -102,6 +101,6 @@ def test_run23_saved_turn4_plan_is_refused_if_it_bound_turn2s_answer():
     # Turn 2's answer is neither the map nor anything the map was drawn from. The saved alias
     # cannot be read back to its producer, so both readings are stated.
     _earlier, _references, _facts, producers, plan = _turn_four("run23", "other")
-    with pytest.raises(PlanValidationError) as error:
+    with pytest.raises(schema.PlanValidationError) as error:
         schema.validate_earlier_output_bindings(plan, producers)
     assert error.value.rule == "earlier_output_not_bound"
