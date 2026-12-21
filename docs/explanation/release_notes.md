@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.312)**
+
+#### Bug Fixes
+
+*   **Error Messages No Longer Pass Internal Detail to the Browser**
+    *   Errors written for the person are now raised as public errors: shared conversations and their participants, group membership, the SimpleChat actions, generated file publishing, the Review center, chat uploads, feedback review and workflows. A route returns their message as before.
+    *   Any other error that reaches those routes, such as one from a library or a deeper module, now shows a fixed sentence for the action, and its detail goes to the application log.
+    *   The check before extracting a document again no longer shows the storage service's error text.
+    *   (Ref: `public_errors.py`, `route_backend_collaboration.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_workflows.py`, `route_backend_feedback.py`, `route_backend_groups.py`, `route_frontend_chats.py`, `functions_documents.py`, `test_stack_trace_public_errors.py`, `STACK_TRACE_EXPOSURE_PUBLIC_ERRORS_FIX.md`)
+
 ### **(v1.0.311)**
 
 #### Bug Fixes
