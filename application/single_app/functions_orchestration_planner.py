@@ -555,9 +555,26 @@ Starting a workflow is not a deliverable, so declare none for a workflow_run ste
 only starts workflows, declare no deliverables, plan only the workflow_run steps and set no
 final_response: the server writes the reply. Otherwise answer the rest of the request as usual and
 select that answer as final_response. The plan always waits for the user to approve it, and the
-server adds to the reply whether each workflow started. Never say that a workflow started, ran or
-finished, and never promise its results in this conversation: they appear on the workflow's run
-page, in its own conversation and in its alerts.
+server adds to the reply whether each workflow started. Every compose step is given
+started_workflows, what became of each workflow the plan started and where its result is, so
+never write in an instruction whether a workflow started, ran or finished, or what it found.
+
+A plan that starts a saved workflow never also does that workflow's own work: plan no other step
+that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see
+what it produces. The workflow's run does that work and its result reaches this chat. When a
+compose step may not read the run (its catalog entry is not "waitable"), the answer says the
+workflow started and where its result will appear.
+"""
+
+# Appended after the run instructions only when the catalog marks a workflow
+# "saved_in_this_conversation": a proposal in this conversation saved it (run 26). Without such an
+# entry the prompt is exactly what it was.
+WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS = """Workflows saved in this conversation. A catalog.workflows entry whose "saved_in_this_conversation" is
+true was saved from a proposal in this conversation. When the user asks to run or start "it", "the
+workflow" or "that workflow" now, and exactly one entry has "saved_in_this_conversation" true, that
+is the workflow named: plan a workflow_run step for it. What the user adds about this run (for
+example that an earlier period has no data yet) is said in the answer; it does not replace starting
+the saved workflow with steps of your own.
 """
 
 # Appended after the run instructions only when the planner's catalog marks a workflow "waitable":
@@ -575,6 +592,15 @@ answer says its result will be posted to this chat later. Never say that the wor
 never invent its results: the compose step receives them. When the user only asks to start a
 workflow, or its "waitable" is not true, follow the rule above and let no step read it.
 """
+
+def projection_saved_here(projection):
+    """Whether the planner's projection marks any workflow as saved from this conversation (run 26)."""
+    catalog = projection.get('catalog') if isinstance(projection, dict) else None
+    entries = catalog.get('workflows') if isinstance(catalog, dict) else None
+    return isinstance(entries, list) and any(
+        isinstance(entry, dict) and entry.get('saved_in_this_conversation') is True for entry in entries
+    )
+
 
 # Appended to the system prompt only when the request offers the workflow_results capability, so a
 # request that cannot read a stored workflow result sees exactly the prompt it always did.
@@ -1165,6 +1191,8 @@ def build_planner_messages(
             workflow_instructions += '\n\n' + WORKFLOW_RUN_INSTRUCTIONS
             if projection_offers_wait(payload['workflow_planning']):
                 workflow_instructions += '\n\n' + WORKFLOW_RUN_WAIT_INSTRUCTIONS
+            if projection_saved_here(payload['workflow_planning']):
+                workflow_instructions += '\n\n' + WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_RESULTS in offered:
             workflow_instructions += '\n\n' + WORKFLOW_RESULTS_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_HANDOFF in offered:

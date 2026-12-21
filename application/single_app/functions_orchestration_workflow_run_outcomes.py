@@ -51,3 +51,18 @@ def _wait_summary(wait):
 def workflow_run_wait_text(wait):
     """Application-owned text on how a waited run's wait ended, for the step and the steps that use it."""
     return _wait_summary(wait)
+
+
+# What an answer step is told about each saved workflow its plan started (run 26). The value of
+# ``result`` says where the run's result is, so the answer neither invents it nor says it is
+# missing. Application-owned codes only. ``in_this_answer`` holds only for a step that reads the
+# run; any other step is told ``not_given_to_this_step``.
+WORKFLOW_RUN_RESULT_IN_THIS_ANSWER = 'in_this_answer'
+WORKFLOW_RUN_RESULT_NOT_GIVEN = 'not_given_to_this_step'
+WORKFLOW_RUN_RESULT_POSTED = 'posted_to_this_chat'
+WORKFLOW_RUN_RESULT_POSTED_LATER = 'posted_to_this_chat_when_it_finishes'
+WORKFLOW_RUN_RESULT_RUN_PAGE = 'on_its_run_page_in_workflows'
+WORKFLOW_RUN_RESULT_RUN_FAILED = 'run_failed'
+WORKFLOW_RUN_RESULT_RUN_CANCELLED = 'run_cancelled'
+WORKFLOW_RUN_RESULT_UNKNOWN = 'unknown'
+WORKFLOW_RUN_RESULT_NONE = 'none'
