@@ -1,9 +1,10 @@
 # test_ai_connection_embedding_compatibility.py
 """
 Functional coverage for embedding vector-space activation and persistence guards.
-Version: 0.261.125
+Version: 1.0.337
 Implemented in: 0.261.106
 Idempotent admin schema observations and conditional revisions: 0.261.125
+Knowledge graph index inspected with the document indexes: 1.0.337
 
 Use isolated stores to prove that populated vectors, unavailable inspections, and
 stale work cannot silently cross embedding profiles or bypass a cleared default.
@@ -85,10 +86,10 @@ class EmbeddingCompatibilityTests(unittest.TestCase):
             self.inspect()
         self.assertEqual(raised.exception.code, "embedding_rebuild_required")
 
-    def test_all_three_scopes_are_inspected_before_activation(self):
+    def test_every_index_is_inspected_before_activation(self):
         self.inspect()
-        self.assertEqual(self.index_client.get_index.call_count, 3)
-        self.assertEqual(self.documents.get_document_count.call_count, 3)
+        self.assertEqual(self.index_client.get_index.call_count, 4)
+        self.assertEqual(self.documents.get_document_count.call_count, 4)
         self.facts.query_items.assert_called_once()
 
     def test_failed_service_inspection_is_not_treated_as_empty(self):

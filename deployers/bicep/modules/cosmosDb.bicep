@@ -379,6 +379,21 @@ var cosmosContainers = [
     defaultTtl: null
   }
   {
+    name: 'graph_extractions'
+    partitionKeyPath: '/source_id'
+    defaultTtl: null
+  }
+  {
+    name: 'graph_elements'
+    partitionKeyPath: '/graph_key'
+    defaultTtl: null
+  }
+  {
+    name: 'graph_versions'
+    partitionKeyPath: '/scope_key'
+    defaultTtl: null
+  }
+  {
     name: 'content_screening'
     partitionKeyPath: '/partition_key'
     defaultTtl: null

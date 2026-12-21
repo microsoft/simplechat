@@ -71,6 +71,7 @@ If you provide only external endpoint information without Azure resource metadat
 - [appRegistrationRoles.json](appRegistrationRoles.json) - App role definition source
 - [ai_search-index-group.json](ai_search-index-group.json) - Group search index definition
 - [ai_search-index-user.json](ai_search-index-user.json) - User search index definition
+- [ai_search-index-graph.json](ai_search-index-graph.json) - Knowledge graph entity index definition, needed only when the knowledge graph is used
 
 ## Prerequisites
 
