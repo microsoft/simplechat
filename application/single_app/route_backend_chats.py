@@ -21386,8 +21386,8 @@ def _earlier_turns_for_table_step(
         ))
     except Exception as exc:
         log_event(
-            f'[TABULAR] Earlier turns for the table step could not be read: {type(exc).__name__}',
-            extra={'conversation_id': conversation_id},
+            '[TABULAR] Earlier turns for the table step could not be read.',
+            extra={'conversation_id': conversation_id, 'error_type': type(exc).__name__},
             level=logging.WARNING,
         )
         return []
