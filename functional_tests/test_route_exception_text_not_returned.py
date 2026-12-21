@@ -60,7 +60,6 @@ WORKFLOWS = [
     'release-notes-check.yml',
     'python-syntax-check.yml',
     'enforce-branch-flow.yml',
-    'docker_image_publish.yml',
     'docker_image_publish_nadoyle.yml',
     'broken-access-control-full-scan.yml',
     'broken-access-control-check.yml',
