@@ -7,6 +7,7 @@ An unrecognized status is explained with the server's own sentence: 0.261.188
 The danger zone deletes the workspace natively instead of handing off to classic: 0.261.448
 An owner or admin keeps these sections in an inactive or unrecognized-status workspace, and a document
 manager keeps Statistics: 0.261.448
+The activity limit check waits for the read the new limit sends: 1.0.336
 
 Exercises the real Settings, Activity and Statistics sections -- the M10C sections of the public
 WorkspaceShell's Manage group, the shared M7C components driven by the public scope -- against closed
@@ -946,7 +947,12 @@ def test_the_activity_feed_names_members_readers_and_the_system(public_settings_
     expect(feed.get_by_text("System", exact=False).first).to_be_visible()
     by_testid(ui, "public-activity-limit-10").click()
     expect(by_testid(ui, "public-activity-limit-10")).to_have_attribute("aria-pressed", "true")
-    assert ui.insight_requests("activity")[-1].query["limit"] == ["10"]
+    # The button shows the new limit before the feed's read with that limit is sent.
+    waited = 0
+    while ui.insight_requests("activity")[-1].query.get("limit") != ["10"]:
+        assert waited < 5000, "The feed was never read again with the new limit."
+        ui.page.wait_for_timeout(50)
+        waited += 50
 
 
 def test_activity_empty_state(public_settings_ui):
