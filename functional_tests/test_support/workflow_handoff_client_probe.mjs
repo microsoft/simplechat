@@ -1,5 +1,5 @@
 // workflow_handoff_client_probe.mjs
-// Version: 1.0.210
+// Version: 1.0.421
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -1867,7 +1867,9 @@ test('a hand-off run paused over its document limit needs the user, and says how
         "return state == 'paused' and REASON_DEADLINE_EXCEEDED in (view['gate_reason_code'], view['phase'])",
     ));
     const statusAndPhase = serverFunction(STATUS_MODULE, '_status_and_phase');
-    // From 1.0.194 every waiting state, a failed task's recovery gate included, needs the person.
+    // A run that waits on its own work is running (from 1.0.421). From 1.0.194 every other waiting
+    // state, a failed task's recovery gate included, needs the person.
+    assert.ok(statusAndPhase.includes("if _waits_on_its_own_work(state, view):\n        return 'running', 'running'"));
     assert.ok(statusAndPhase.includes("if state in RUNTIME_WAITING_STATES:"));
     assert.ok(statusAndPhase.includes("return 'waiting', 'needs_you'"));
     assert.ok(serverFunction(STATUS_MODULE, '_waiting').includes(
@@ -1887,10 +1889,10 @@ test('the card labels every state a hand-off\'s run can be in as the live tracke
         assert.equal(workflowHandoffRunStatusLabel(state), table[state], state);
         assert.equal(workflowHandoffRunStatusLabel(state), workflowRunStatusLabel(rows[probeRunId(state)]), state);
     }
+    // From 1.0.421 a run that waits on its own work is running; every other waiting state needs the person.
+    const waitingLabels = { waiting_recovery: 'Needs your decision', waiting_output: 'Running' };
     for (const state of server('delivery', 'RUNTIME_WAITING_STATES')) {
-        assert.equal(
-            workflowHandoffRunStatusLabel(state), state === 'waiting_recovery' ? 'Needs your decision' : 'Needs you', state,
-        );
+        assert.equal(workflowHandoffRunStatusLabel(state), waitingLabels[state] ?? 'Needs you', state);
     }
     assert.deepEqual(
         members(server('delivery', 'RESULT_RUN_STATES')).map(workflowHandoffRunStatusLabel),
