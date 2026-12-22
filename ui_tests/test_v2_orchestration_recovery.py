@@ -14,6 +14,8 @@ Available-information completion and explicit output-only continuation covered i
 Qualified calculation output/action gap guards covered in: 0.261.446
 Updated for the current review drawer: 1.0.336 (the drawer can redraw its recovery notice after
 the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
+The fresh-step check waits for the page's own reconnect check before holding steps reads, and the
+interrupted-publication check waits for the ended run before checking its saved status: 1.0.336
 
 The production controller, SSE reader, stores, message list, and Run drawer execute
 in the existing local/Azure Playwright harness. Only API responses are deterministic.
@@ -26,7 +28,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 import test_v2_orchestration_plan_editor as editor_tests
 from test_v2_orchestration_plan_editor import (  # noqa: F401
@@ -358,19 +360,19 @@ def start_failure(page, api):
     expect(page.get_by_text(FAILURE, exact=True).first).to_be_visible()
     expect(page.get_by_role("button", name="Retry from failed step").first).to_be_enabled()
 
-def open_recovery_details(scope):
+def open_recovery_details(scope, click_timeout=None):
     """Advanced controls are explicit disclosures, never default diagnostic panels.
 
     An open disclosure has open="", which is falsy, so only a missing attribute means closed.
     """
     activity = scope.locator('[data-testid="quiet-activity"] > details')
     if activity.count() and activity.first.get_attribute("open") is None:
-        activity.first.locator("summary").first.click()
+        activity.first.locator("summary").first.click(timeout=click_timeout)
     details = scope.locator('section[aria-label="Orchestration recovery"] > details')
     for index in range(details.count()):
         item = details.nth(index)
         if item.get_attribute("open") is None:
-            item.locator("summary").first.click()
+            item.locator("summary").first.click(timeout=click_timeout)
 
 
 def open_recovery_details_until_visible(scope, target, attempts=5):
@@ -380,13 +382,23 @@ def open_recovery_details_until_visible(scope, target, attempts=5):
     close a disclosure opened a moment earlier, so opening is retried rather than done once.
     """
     for _ in range(attempts):
-        open_recovery_details(scope)
         try:
+            # A disclosure replaced while it is clicked is found again on the next attempt.
+            open_recovery_details(scope, click_timeout=2000)
             expect(target).to_be_visible(timeout=1000)
             return
-        except AssertionError:
+        except (AssertionError, PlaywrightTimeoutError):
             continue
     expect(target).to_be_visible()
+
+
+def wait_until(page, condition, message, timeout_ms=10000):
+    """Poll a condition on the test's API double while the page keeps running."""
+    for _ in range(timeout_ms // 50):
+        if condition():
+            return
+        page.wait_for_timeout(50)
+    assert condition(), message
 
 
 def advance_clock_until(page, check, step_ms=1000, steps=15):
@@ -594,6 +606,12 @@ def test_fresh_scoped_step_clears_disconnect_and_fences_delayed_running_poll(rec
     mount_recovery(page, api)
     page.get_by_role("button", name="Approve and run the plan").click()
     run_id = api.plan["run_id"]
+    # The dropped stream starts the page's own status check. It finishes before the steps read
+    # is held, so that read is the one the reconcile below starts, not the page's own: held, the
+    # page's would keep its check open and the reconcile below would join it without a read.
+    wait_until(page, lambda: api.calls("/steps"), "The dropped stream did not check the saved steps.")
+    page.wait_for_function("""(id) => window.OrchHarness.stores.orchestration.useOrchestrationStore
+        .getState().runRecovery[id]?.checking === false""", arg=run_id)
     held = []
 
     def delay_steps(route):
@@ -883,6 +901,9 @@ def test_expired_publication_reports_uncertainty_instead_of_an_unsaved_claim(rec
     api.begin_finalization(run_id, "failed")
     api.records[run_id]["finalization_status"] = "interrupted"
     api.records[run_id]["recovery"] = api.recovery(run_id)
+    # The page's five-second status poll finds the ended run and replaces the running activity
+    # with its outcome; Check saved status is offered there, so the check waits for that.
+    expect(page.get_by_test_id("quiet-activity")).to_have_count(0, timeout=15000)
     check_saved_status(page)
     expect(page.get_by_text("before a final conversation message could be confirmed", exact=False).first).to_be_visible()
     expect(page.get_by_text("message was not saved", exact=False)).to_have_count(0)

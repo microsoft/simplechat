@@ -49,7 +49,7 @@ The UI tests fell behind the application because nothing ran them. The failures 
 ### Application fixes found by the runs
 
 The first run on Linux failed three tests that were right, and the local runs that followed (one with
-the CPU slowed four times) and the next Linux run found four more. Each bug was reproduced locally, and each fix has a regression test that fails
+the CPU slowed four times) and the Linux runs after them found four more. Each bug was reproduced locally, and each fix has a regression test that fails
 without it.
 
 - **A new identity's form opens with a method it offers.** A new draft started with the API key
@@ -271,6 +271,21 @@ the page to show the change. The rest were looked for before the next push.
   - The Notifications page harness is shared with the Try again and row-focus files. Each test process
     now builds it under its own name, as the bell and run card harnesses do, so one file's teardown
     cannot delete the bundle another is serving.
+- `functional_tests/test_source_review_chromium_startup.py`: the stalled-driver test read the shared
+  Chromium probe without the lock its first caller holds while starting and storing it. When the
+  driver started before the probe was stored, the test found none, never waited for the driver to
+  finish, and the next call returned the timed-out answer. The app reads it only under that lock, so
+  this was the test's race; it now reads the probe under the lock and checks it found one.
+- Two orchestration recovery races CI found:
+  - `test_fresh_scoped_step_clears_disconnect_and_fences_delayed_running_poll` held the steps reads
+    before the page had finished its own check after the dropped stream. When the page's steps read
+    started in between, the hold kept that check open, and the test's reconcile joined it without a
+    read of its own. The test now waits for the page's check to finish first.
+  - `test_expired_publication_reports_uncertainty_instead_of_an_unsaved_claim` opened the running
+    activity just as the page's five-second status poll found the ended run and replaced that
+    activity with its outcome. Check saved status is only offered once the run has ended, so the test
+    now waits for that before checking. The recovery helper also clicks with short timeouts inside its
+    retry loop, so a disclosure replaced while being clicked is found again on the next attempt.
 - Only slower than its timeout under the throttle, so left unchanged: `test_model_endpoint_capacity_editor.py`
   (`test_explicit_model_routing_round_trip[admin]` and `test_custom_api_key_header_and_prefix_round_trip`)
   waits 5 seconds for the endpoint editor to finish opening again after a save. A profile shows
