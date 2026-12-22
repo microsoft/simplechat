@@ -10224,8 +10224,8 @@ def process_geojson(document_id, user_id, temp_file_path, original_filename, ena
                     update_callback(status="Final metadata extraction yielded no new info")
         except Exception as e:
             log_event(
-                f"[GEOJSON_INGESTION] Final metadata extraction failed: {e}",
-                extra={"document_id": document_id},
+                "[GEOJSON_INGESTION] Final metadata extraction failed.",
+                extra={"document_id": document_id, "error_type": type(e).__name__, "error": str(e)},
                 level=logging.WARNING,
             )
             update_callback(status="Processing complete (metadata extraction warning)")
