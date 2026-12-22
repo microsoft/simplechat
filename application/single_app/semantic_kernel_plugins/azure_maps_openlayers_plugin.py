@@ -1,8 +1,8 @@
 # azure_maps_openlayers_plugin.py
 """Semantic Kernel plugin for Azure Maps visualizations rendered with OpenLayers.
 
-One action type, two map sources. With ``azure_maps`` the action calls Azure Maps with its own key and
-draws one self-contained map per message (``create_map_visualization``). With ``shared_map_server`` it
+One action type, two map sources. With ``azure_maps`` the action calls Azure Maps with its own key, or
+SimpleChat's managed identity, and draws one self-contained map per message (``create_map_visualization``). With ``shared_map_server`` it
 keeps one persistent map per piece of work on SimpleChat's shared map server and exposes the shared map
 functions instead (functions_shared_map_action.py). With either source, an action can also turn on
 location lookups: places, addresses, nearby places, routes, reachable areas and time zones
@@ -31,6 +31,7 @@ from functions_azure_maps import (
     AZURE_MAPS_TILE_ATTRIBUTION,
     build_tile_proxy_url_template,
     create_tile_proxy_token,
+    get_azure_maps_sign_in,
     get_azure_maps_source,
 )
 from functions_azure_maps_lookup_action import AzureMapsLookupFunctions
@@ -487,9 +488,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         tileset_id: str = AZURE_MAPS_DEFAULT_TILESET_ID,
     ) -> dict:
         try:
-            azure_maps_key = str((self.manifest.get("auth") or {}).get("key") or "").strip()
-            if not azure_maps_key:
-                raise ValueError("This action is missing its Azure Maps subscription key.")
+            sign_in = get_azure_maps_sign_in(self.manifest)
 
             raw_locations = self._parse_json(locations_json, "locations_json", list, [])
             raw_areas = self._parse_json(areas_json, "areas_json", list, [])
@@ -506,7 +505,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             normalized_summary = str(summary or "").strip()
             normalized_tileset_id = self._normalize_tileset_id(tileset_id)
             view = self._normalize_view(raw_view, markers, areas, paths)
-            tile_proxy_token = create_tile_proxy_token(azure_maps_key)
+            tile_proxy_token = create_tile_proxy_token(sign_in)
 
             map_payload = {
                 "title": normalized_title,

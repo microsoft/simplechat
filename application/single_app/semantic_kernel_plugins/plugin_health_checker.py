@@ -30,6 +30,8 @@ from functions_azure_maps import (
     AZURE_MAPS_PLUGIN_TYPE,
     AZURE_MAPS_SOURCE_SHARED_SERVER,
     get_azure_maps_source,
+    is_azure_maps_endpoint,
+    normalize_azure_maps_client_id,
 )
 from functions_blob_storage_operations import (
     BLOB_STORAGE_PLUGIN_TYPE,
@@ -749,14 +751,28 @@ class PluginHealthChecker:
                     f"Azure Maps plugin requires an 'endpoint' field (use {AZURE_MAPS_DEFAULT_ENDPOINT})",
                     'endpoint',
                 ))
-            if auth.get('type') != 'key':
-                errors.append(SettingError("Azure Maps plugin requires auth.type='key'", 'auth.type'))
-            if not auth.get('key') and get_azure_maps_source(manifest) != AZURE_MAPS_SOURCE_SHARED_SERVER:
+            additional_fields = manifest.get('additionalFields')
+            if auth.get('type') not in ('key', 'identity'):
+                errors.append(SettingError("Azure Maps plugin requires auth.type='key' or 'identity'", 'auth.type'))
+            elif get_azure_maps_source(manifest) == AZURE_MAPS_SOURCE_SHARED_SERVER:
+                pass  # The shared map server has its own sign-in.
+            elif auth.get('type') == 'identity':
+                client_id = additional_fields.get('azure_maps_client_id') if isinstance(additional_fields, dict) else None
+                if not normalize_azure_maps_client_id(client_id):
+                    errors.append(SettingError(
+                        "Azure Maps with managed identity requires the Azure Maps account's client ID, a GUID",
+                        'additionalFields.azure_maps_client_id',
+                    ))
+                if endpoint and not is_azure_maps_endpoint(endpoint):
+                    errors.append(SettingError(
+                        "Azure Maps with managed identity works only with Azure Maps' own service addresses",
+                        'endpoint',
+                    ))
+            elif not auth.get('key'):
                 errors.append(SettingError(
                     "Azure Maps plugin requires auth.key with an Azure Maps subscription key",
                     'auth.key',
                 ))
-            additional_fields = manifest.get('additionalFields')
             lookup_groups = additional_fields.get('lookup_groups') if isinstance(additional_fields, dict) else None
             if lookup_groups is not None and not isinstance(lookup_groups, dict):
                 errors.append(SettingError(

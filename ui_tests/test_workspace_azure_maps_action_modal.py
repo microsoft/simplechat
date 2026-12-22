@@ -1,7 +1,7 @@
 # test_workspace_azure_maps_action_modal.py
 """
 UI test for the workspace Azure Maps action modal.
-Version: 1.0.346
+Version: 1.0.347
 Implemented in: 0.241.046
 
 This test ensures users can select the Azure Maps action type, provide only an
@@ -123,6 +123,11 @@ def test_workspace_azure_maps_action_modal(playwright):
         expect(page.locator("#azure-maps-lookups-card")).to_contain_text("bills each one")
         lookups["place_lookup"].check()
 
+        page.locator("#azure-maps-auth-type").select_option("identity")
+        expect(page.locator("#azure-maps-client-id")).to_be_visible()
+        expect(page.locator("#azure-maps-key")).to_be_hidden()
+        page.locator("#azure-maps-auth-type").select_option("key")
+        expect(page.locator("#azure-maps-client-id")).to_be_hidden()
         page.locator("#azure-maps-key").fill("maps-key-123")
         page.locator("#plugin-modal-skip").click()
 

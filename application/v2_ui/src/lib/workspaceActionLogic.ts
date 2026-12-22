@@ -604,6 +604,9 @@ export function validateActionDraft(
         }
         if (draft.type === 'tableau' && method === 'personal_access_token') requireField('/auth/identity', 'Personal access token name');
         if (draft.auth.type === 'identity' && !sql) requireField('/auth/identity', 'Managed identity');
+        if (draft.type === 'azure_maps_openlayers' && draft.auth.type === 'identity' && !usesSharedMapServer(draft)) {
+            requireField('/additionalFields/azure_maps_client_id', 'Azure Maps account client ID');
+        }
     }
     if (draft.type === 'tableau' && draft.identity_id && draft.additionalFields.auth_method === 'personal_access_token') {
         requireField('/additionalFields/pat_name', 'Personal access token name');
