@@ -112,6 +112,11 @@ for attachment processing and retry controls.
   the shapes. The file must be valid GeoJSON in WGS 84 longitude/latitude.
   See [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md).
 
+**Maps an agent made** (from version **@@V@@**, when your admins have set up shared maps): these aren't uploads.
+A map an agent makes in a chat appears in Documents by itself, with a map icon and the `map` tag. Open its details
+to **View** the live map, chat with it, share it or **Duplicate** it. People you share it with can view it but
+not change it. Deleting it stops the map; chats that used it keep showing it.
+
 **Office Documents**:
 - `.pdf` - PDF documents
 - `.docx` - Word documents

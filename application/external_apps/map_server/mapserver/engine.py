@@ -41,6 +41,7 @@ DEFAULT_LINE_WIDTH = 4
 TILE_ATTRIBUTION = "© Microsoft Corporation © OpenStreetMap contributors"
 BACKGROUND_COLOR = "#000000"
 PHASE_COLORS = ("#0d6efd", "#fd7e14", "#20c997", "#d63384", "#6f42c1", "#ffc107", "#198754", "#dc3545", "#0dcaf0", "#6610f2")
+STATUS_ARCHIVED = "archived"
 ZERO_COUNTS = {"active": 0, "retracted": 0, "point": 0, "path": 0, "area": 0}
 PHASE_OUTPUT_FIELDS = (
     "id", "order", "name", "description", "color", "status",
@@ -126,6 +127,15 @@ class MapEngine:
             raise forbidden("read_only", "This request can only read the map.")
         return loaded
 
+    @staticmethod
+    def _is_archived(map_doc: Dict[str, Any]) -> bool:
+        return map_doc.get("status") == STATUS_ARCHIVED
+
+    def _require_open(self, map_doc: Dict[str, Any]) -> None:
+        """An archived map stays exactly as it was: conversations that showed it keep that copy."""
+        if self._is_archived(map_doc):
+            raise conflict("map_archived", "This map was deleted and can't be changed.")
+
     async def _commit(
         self,
         map_id: str,
@@ -144,6 +154,8 @@ class MapEngine:
         """Apply one change as the next map version, retrying from a fresh read when another write lands first."""
         for attempt in range(MAX_WRITE_ATTEMPTS):
             map_doc, etag = await self._load(actor, map_id, write=True)
+            if action != "archive_map":
+                self._require_open(map_doc)
             version = int(map_doc.get("version") or 0) + 1
             now = self._clock()
             plan = await build(map_doc, version, now, etag)
@@ -216,6 +228,8 @@ class MapEngine:
             "phases": [self._public_phase(phase) for phase in map_doc.get("phases", [])],
             "counts": dict(ZERO_COUNTS, **map_doc.get("counts", {})),
             "links": self._linked_ids(map_doc),
+            "archived": self._is_archived(map_doc),
+            "archived_at": map_doc.get("archived_at"),
             "created_at": map_doc.get("created_at"),
             "created_by": map_doc.get("created_by"),
             "updated_at": map_doc.get("updated_at"),
@@ -232,6 +246,7 @@ class MapEngine:
             "counts": dict(ZERO_COUNTS, **map_doc.get("counts", {})),
             "current_phase": {"id": current.get("id"), "name": current.get("name"), "color": current.get("color")},
             "updated_at": map_doc.get("updated_at"),
+            "archived": self._is_archived(map_doc),
         }
 
     @staticmethod
@@ -364,9 +379,48 @@ class MapEngine:
                 continue
             if conversation_id and conversation_id not in self._linked_ids(loaded[0]):
                 continue
+            # A conversation keeps the maps it showed. A scope's own list holds only live ones.
+            if not conversation_id and self._is_archived(loaded[0]):
+                continue
             items.append(self._map_summary(loaded[0]))
         items.sort(key=lambda item: item.get("updated_at") or "", reverse=True)
         return {"items": items}
+
+    async def list_all_maps(self, actor: Actor, *, cursor: str = "", limit: int = 100) -> Dict[str, Any]:
+        """Maps of every scope, one page at a time. The actor's own scope isn't used."""
+        if actor.via != "system":
+            raise forbidden("system_only", "Only a background job can list every map.")
+        if cursor and not validation.MAP_ID_PATTERN.fullmatch(cursor):
+            raise invalid("cursor isn't valid.")
+        page_size = max(1, min(MAX_LISTED_MAPS, int(limit)))
+        docs = await self._guard(self._store.list_all_maps(cursor, page_size + 1))
+        page = docs[:page_size]
+        return {
+            "items": [
+                {
+                    **self._map_summary(doc),
+                    "owner_scope": doc["owner_scope"],
+                    "description": doc.get("description", ""),
+                    "links": self._linked_ids(doc),
+                    "created_by": doc.get("created_by"),
+                    "created_at": doc.get("created_at"),
+                }
+                for doc in page
+            ],
+            "next_cursor": page[-1]["map_id"] if len(docs) > page_size else None,
+        }
+
+    async def archive_map(self, actor: Actor, map_id: str) -> Dict[str, Any]:
+        """Stop a map for good. Reads, earlier versions and events keep working; every later write is refused."""
+
+        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
+            if self._is_archived(map_doc):
+                return WritePlan(no_op=True)
+            map_doc.update({"status": STATUS_ARCHIVED, "archived_at": now, "archived_by": actor.summary()})
+            return WritePlan()
+
+        await self._write(actor, map_id, "archive_map", build)
+        return await self.get_map(actor, map_id)
 
     async def get_map(self, actor: Actor, map_id: str) -> Dict[str, Any]:
         map_doc, etag = await self._load(actor, map_id)
@@ -402,6 +456,7 @@ class MapEngine:
             raise invalid("conversation_id is required.")
         for attempt in range(MAX_WRITE_ATTEMPTS):
             map_doc, etag = await self._load(actor, map_id, write=True)
+            self._require_open(map_doc)
             if conversation_id in self._linked_ids(map_doc):
                 return {"map_id": map_id, "conversation_id": conversation_id, "links": self._linked_ids(map_doc)}
             if len(map_doc.get("links", [])) >= MAX_LINKS:
@@ -425,6 +480,7 @@ class MapEngine:
             raise invalid("conversation_id is required.")
         for attempt in range(MAX_WRITE_ATTEMPTS):
             map_doc, etag = await self._load(actor, map_id, write=True)
+            self._require_open(map_doc)
             remaining = [link for link in map_doc.get("links", []) if link["conversation_id"] != conversation_id]
             if len(remaining) == len(map_doc.get("links", [])):
                 break
@@ -904,6 +960,7 @@ class MapEngine:
             "paths": shapes["paths"],
             "areas": shapes["areas"],
             "phases": public_phases,
+            "archived": self._is_archived(map_doc),
             "version": current_version,
             "as_of_version": target,
         }

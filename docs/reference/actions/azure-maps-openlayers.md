@@ -104,6 +104,10 @@ With the shared map server source, the agent has these functions instead of `cre
 A map belongs to the conversation's scope: the person's own, or the group's in a group conversation, where Owners,
 Admins and Document Managers can change it and other members can view it.
 
+From **@@V@@**, the map is also listed in that workspace's **Documents**, tagged `map`. Open its details to view it, chat
+with it, share it or duplicate it. In a conversation where someone selects a map they can only view, the agent can read it
+and show it but not change it. If the map was deleted, `open_map` starts a new one.
+
 Each change leaves a card under the reply with the map's title, the phase, what was added, updated or retracted, and the
 version. **Open map at this point** shows the map as it stood after that change, and **Open live map** follows it. In
 the new chat the map opens in a panel beside the conversation, or full screen, with each phase as a layer you can hide,

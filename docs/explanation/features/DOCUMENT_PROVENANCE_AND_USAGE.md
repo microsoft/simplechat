@@ -67,7 +67,7 @@ conversation, and the item id is the conversation id.
 | `collaboration_conversation_id` | The shared conversation, when this record is its source. |
 | `user_id`, `group_id` | The conversation's owner, and its group when it has one. |
 | `document_scope` | Workspace type and id of the document, when the citation carries them. |
-| `use_kinds` | One or more of `cited`, `selected` and `attached`. |
+| `use_kinds` | One or more of `cited`, `selected`, `attached`, `shown` and `edited`. |
 | `first_used_at`, `last_used_at` | Times in UTC. |
 | `last_message_id` | The latest message that used the document. |
 | `schema_version` | `1`. |
@@ -82,6 +82,16 @@ requested, so a renamed conversation shows its new name.
 | `cited` | An answer that cites the document is saved, in chat, Orchestrate, a workflow or a shared conversation. |
 | `selected` | A person sends a question with the document selected as a source. |
 | `attached` | A file is uploaded in the chat and saved to a workspace, or the chat picks up such a file for a question. |
+
+From **@@V@@**, a map in Documents has two more uses:
+
+| Use | Recorded when |
+| --- | --- |
+| `shown` | A person selects the map as a source, so the conversation shows it. |
+| `edited` | An agent creates or changes the map in the conversation. |
+
+A duplicated map also names the map it was copied from, under **Duplicated from**. See
+[Workspace artifacts](WORKSPACE_ARTIFACTS.md).
 
 - Documents that the server adds, such as an agent's assigned knowledge, are not recorded as
   selected. They are recorded as cited if the answer cites them.

@@ -241,6 +241,20 @@ def create_app(
     ):
         return await engine.list_maps(actor, conversation_id)
 
+    # Every map, for SimpleChat's background job that lists existing maps. Only a system actor may call it.
+    @app.get("/v1/maps:all")
+    async def list_all_maps(
+        cursor: str = Query(default="", max_length=64),
+        limit: int = Query(default=100, ge=1, le=200),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.list_all_maps(actor, cursor=cursor, limit=limit)
+
+    @app.post("/v1/maps/{map_id}:archive")
+    async def archive_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
+        return await engine.archive_map(actor, map_id)
+
     @app.get("/v1/maps/{map_id}")
     async def get_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
         return await engine.get_map(actor, map_id)

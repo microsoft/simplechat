@@ -70,6 +70,8 @@ const USE_KIND_LABELS: Record<DocumentUseKind, string> = {
     cited: 'Cited in an answer',
     selected: 'Selected as a source',
     attached: 'Attached',
+    shown: 'Shown',
+    edited: 'Edited',
 };
 const SAFE_CONVERSATION_HREF = /^\/chat\?conversationId=[^&#\s]+$/;
 

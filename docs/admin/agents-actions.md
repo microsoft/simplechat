@@ -354,8 +354,15 @@ the URL and token audience to enter here, and gives SimpleChat's managed
 identity the map server's `MapServer.ActOnBehalf` role. The map server reaches
 Azure Maps with its own identity, so actions that use it hold no Azure Maps key.
 
-SimpleChat checks that a person can open the conversation before every map
-call, and the browser only ever talks to SimpleChat, which proxies map reads,
+From **@@V@@**, each map also appears in **Documents**, where people can view,
+share and duplicate it. That needs map server version 0.3.0, so run the deploy
+script again before you upgrade SimpleChat. Maps made earlier are listed
+automatically, and each group's Owner and Admins get one notification about
+theirs. See
+[Workspace artifacts](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_ARTIFACTS.md).
+
+SimpleChat checks that a person can open the conversation or the document before
+every map call, and the browser only ever talks to SimpleChat, which proxies map reads,
 live updates and tiles. See
 [Shared map server design](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/SHARED_MAP_SERVER_DESIGN.md)
 for how it's built.

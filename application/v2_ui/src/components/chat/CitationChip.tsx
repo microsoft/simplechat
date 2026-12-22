@@ -18,6 +18,8 @@ import { EnhancedCitationViewer } from './EnhancedCitationViewer';
 import { M365CitationChips } from './M365CitationChip';
 import { MarkdownOverlay } from './MarkdownOverlay';
 import { useWebCitation, WebProviderBadge } from './WebCitationCards';
+import { isSharedMapId } from '../../lib/sharedMaps';
+import { MapViewDialog } from '../documents/MapViewDialog';
 import { safeWebSourceUrl } from '../../lib/webCitations';
 import { GlassPanel } from '../ui/primitives';
 import type { CitationGroup, ParsedCitation } from '../../lib/citations';
@@ -329,6 +331,7 @@ function CitationTarget({
         type: EnhancedCitationType;
         metadata: EnhancedCitationMetadata;
     } | null>(null);
+    const [citedMap, setCitedMap] = useState<{ mapId: string; title: string } | null>(null);
     const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
     useEffect(() => {
@@ -354,8 +357,15 @@ function CitationTarget({
                 return;
             }
 
-            // Only an explicit false is a refusal.
-            if (metadata?.enhanced_citations === false) {
+            // Only an explicit false is a refusal. A map has no file view to refuse.
+            if (metadata?.enhanced_citations === false && metadata.artifact_type !== 'map') {
+                setResolving(false);
+                return;
+            }
+
+            const mapId = metadata?.artifact_type === 'map' ? metadata.artifact_ref?.map_id : null;
+            if (isSharedMapId(mapId)) {
+                setCitedMap({ mapId, title: metadata?.file_name || group.fileName });
                 setResolving(false);
                 return;
             }
@@ -402,6 +412,13 @@ function CitationTarget({
                     <span className="text-sm text-text-3">Opening {group.fileName}…</span>
                 </GlassPanel>
             </div>
+        );
+    }
+
+    if (citedMap) {
+        return (
+            <MapViewDialog mapId={citedMap.mapId} access={{ documentId: citation.documentId }}
+                title={citedMap.title} onClose={onClose} />
         );
     }
 

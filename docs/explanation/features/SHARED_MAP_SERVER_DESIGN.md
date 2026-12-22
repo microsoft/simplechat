@@ -7,7 +7,8 @@ doesn't change the version. Each build phase records the version it ships in.
 
 Status: **Phase 1 (map server core) built in 0.261.254**, scoped as a proof
 of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.75**, which also moved the
-map server to `application/external_apps/map_server/` and gave it a deployer. No GitHub issue.
+map server to `application/external_apps/map_server/` and gave it a deployer. **Maps in Documents, sharing and archiving
+built in @@V@@** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). No GitHub issue for phases 1 to 3.
 
 Dependencies: the Azure Maps action (`semantic_kernel_plugins/azure_maps_openlayers_plugin.py`,
 `functions_azure_maps.py`), the Simple Chat action (`semantic_kernel_plugins/simplechat_plugin.py`,
@@ -50,9 +51,10 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
 6. **Only agents write.** Agents, including workflow runs, create maps, start phases, link conversations, and add,
    update or retract features. People view the map, and the panel has no editing.
-7. **No sharing.** A map stays in its owner's scope. It isn't shared across groups or with other users, and it links
-   only to conversations in its own scope.
-8. **No deletion rules yet.** Retention, archiving and deleting maps are out of scope for now.
+7. **Shared through its document.** Revised in @@V@@. A map stays in its owner's scope and links only to conversations
+   in that scope. Sharing its entry in Documents lets other people and groups view it, never change it.
+8. **Archived, not deleted.** Revised in @@V@@. Deleting a map's document archives the map: it takes no more writes and
+   can still be read, so conversations that used it keep showing it. Retention is still out of scope.
 9. **Black background without Azure Maps.** When map tiles aren't available, the map draws its features on a plain
    black background. No other basemaps are offered.
 10. **One Azure Maps action, two map sources.** Revised in 1.0.75: shared maps are not a separate action type. The
@@ -140,6 +142,10 @@ structured change card can't be returned reliably.
   group role to allow contributing, the same roles that can add content to the group workspace.
 - **Linked conversation.** Everyone who can open a linked conversation can view the map while the link exists. A
   personal map links only to its owner's conversations, and a group map only to that group's conversations.
+- **Through its document.** Whoever can read the map's entry in Documents can view the map. Its owner, or a group role
+  that can add content, can also change it through an agent. See [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
+- **`via`.** From map server `0.3.0` the actor says how the person reached the map: `conversation` (the default),
+  `document`, `share` or `system`. The server refuses every write from `share` and `system`.
 - **Scope follows the conversation.** A map opened for a group conversation is a group map, and one opened for a
   personal conversation is a personal map.
 - **Workflow runs.** A run acts as the workflow's Run-as user. A run that creates a group conversation opens the map for
@@ -248,6 +254,8 @@ These are checked on the server:
 | `GET /v1/maps?scope=` | List maps for a scope, read from `map_links`. |
 | `GET /v1/maps/{id}` | Map, phases, counts and current version. |
 | `PATCH /v1/maps/{id}` | Title, description or basemap, with `If-Match`. |
+| `POST /v1/maps/{id}:archive` | Stop the map. Later writes answer 409 `map_archived`; reads still work. Safe to repeat. |
+| `GET /v1/maps:all` | Every map's id, owner and version, for a `system` actor only. Paged. |
 | `POST /v1/maps/{id}/links`, `DELETE /v1/maps/{id}/links/{conversation_id}` | Link or unlink a conversation. |
 | `POST /v1/maps/{id}/phases` | Start a phase and make it current. |
 | `PATCH /v1/maps/{id}/phases/{phase_id}` | Rename a phase or change its description or color. A phase closes when the next one starts. |
@@ -310,7 +318,8 @@ access, and is added to the route policy tests.
 - `GET /api/shared-maps/<map_id>/events?conversation_id=` proxies the event stream and honours `Last-Event-ID`.
 - `GET /api/shared-maps/tiles/<tileset>/<z>/<x>/<y>` proxies tiles.
 
-Each map route works in the scope of the conversation named in the query, so a map ID alone opens nothing.
+Each map route works in the scope of the conversation named in the query, or of the document named by `document_id` and
+`workspace`, so a map ID alone opens nothing.
 
 The routes are read-only. Agents link maps to conversations through the action.
 
@@ -396,8 +405,7 @@ Out of scope for the proof of concept:
 
 - An MCP endpoint (Streamable HTTP at `/mcp`) for clients outside SimpleChat, with tools that mirror the REST API.
 - Editing the map from the panel.
-- Sharing maps across groups or with other users.
-- Retention, archiving and deletion.
+- Retention.
 - Rate limiting per caller and per person.
 - Other basemaps, including for clouds without Azure Maps.
 - GeoJSON and KML export, and a static map image for documents.

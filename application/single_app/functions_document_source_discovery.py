@@ -253,6 +253,7 @@ def discover_document_sources(user_id, settings, *, query="", workspace=None, wo
                     field: payload[field] for field in (
                         "id", "file_name", "title", "tags", "version", "content_screening",
                         "document_classification", "num_chunks", "status", "enhanced_citations",
+                        "document_kind", "artifact_type",
                     ) if field in payload
                 }})
         remaining_offset = 0

@@ -53,6 +53,7 @@ from test_file_sync_concurrent_write_safety import FakeContainer
 from test_support.agent_delegation import APP_ROOT
 from test_support.app_source import definitions as source_definitions, refusing_module_stub
 from test_support.versioning import assert_app_version_at_least
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 
 
 APP_DIR = Path(APP_ROOT)
@@ -251,6 +252,7 @@ def _build_env():
             return lambda function: function
 
     route_ns = {
+        **workspace_artifact_names(),
         "bp": _Blueprint(),
         "swagger_route": lambda **kwargs: (lambda function: function),
         "get_auth_security": lambda: [{"sessionAuth": []}],

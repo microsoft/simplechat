@@ -2,11 +2,12 @@
 """Read-only routes for shared maps: the maps linked to a conversation, a map's snapshot, its change
 events and its tiles.
 
-The browser only ever talks to SimpleChat. Each route checks that the signed-in person can open the
-conversation, works out the scope from it (functions_shared_maps.resolve_map_actor), and proxies the
-read to the map server with SimpleChat's identity. The map server then refuses a map outside that
-scope, so a map ID alone opens nothing. Agents write to maps through the Azure Maps action; nothing
-here writes.
+The browser only ever talks to SimpleChat. A map is opened through a conversation the signed-in person
+can open, or through the map's record in Documents. ``functions_map_artifacts.resolve_map_access``
+checks either one and works out the scope from what is stored, and the route proxies the read to the
+map server with SimpleChat's identity. The map server then refuses a map outside that scope, so a map
+ID alone opens nothing. Agents write to maps through the Azure Maps action; nothing here writes to a
+map. Duplicating one is in ``route_backend_map_artifacts``.
 """
 
 import logging
@@ -16,6 +17,12 @@ from flask import Response, jsonify, request, stream_with_context
 
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, login_required, user_required
+from functions_map_artifacts import (
+    MapAccess,
+    list_attached_maps,
+    note_map_shown,
+    resolve_map_access,
+)
 from functions_shared_maps import (
     MAP_ID_PATTERN,
     TILESET_PATTERN,
@@ -30,6 +37,8 @@ from swagger_wrapper import get_auth_security, swagger_route
 
 
 CONVERSATION_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:@-]{1,128}$")
+DOCUMENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+WORKSPACE_PATTERN = re.compile(r"^(personal|group:[A-Za-z0-9._-]{1,128})$")
 PHASES_PATTERN = re.compile(r"^(P\d{1,3})(,P\d{1,3}){0,49}$")
 MAX_TILE_ZOOM = 22
 MAX_CHANGES_PAGE = 500
@@ -59,6 +68,21 @@ def _viewer(conversation_id: str):
     return resolve_map_actor(get_current_user_id(), conversation_id)
 
 
+def _requested_access(map_id: str) -> MapAccess:
+    """How the signed-in person may open the map: through the document or the conversation in the query."""
+    _require_map_id(map_id)
+    document_id = str(request.args.get("document_id") or "").strip()
+    if document_id:
+        workspace = str(request.args.get("workspace") or "").strip()
+        if not DOCUMENT_ID_PATTERN.fullmatch(document_id) or (workspace and not WORKSPACE_PATTERN.fullmatch(workspace)):
+            raise SharedMapError(400, "invalid_request", "A valid document_id and workspace are required.")
+        return resolve_map_access(get_current_user_id(), map_id, document_id=document_id, workspace=workspace)
+    conversation_id = str(request.args.get("conversation_id") or "")
+    if not CONVERSATION_ID_PATTERN.fullmatch(conversation_id):
+        raise SharedMapError(400, "invalid_request", "A valid conversation_id or document_id is required.")
+    return resolve_map_access(get_current_user_id(), map_id, conversation_id=conversation_id)
+
+
 def _require_map_id(map_id: str) -> None:
     if not MAP_ID_PATTERN.fullmatch(map_id or ""):
         raise SharedMapError(404, "not_found", "Map not found.")
@@ -76,7 +100,10 @@ def register_route_backend_shared_maps(bp):
             return jsonify({"enabled": False, "items": []}), 200
         try:
             actor = _viewer(conversation_id)
-            items = (MapServerClient(config).list_maps(actor, conversation_id) or {}).get("items") or []
+            client = MapServerClient(config)
+            items = (client.list_maps(actor, conversation_id) or {}).get("items") or []
+            linked = {item.get("map_id") for item in items}
+            items.extend(item for item in list_attached_maps(client, actor) if item["map_id"] not in linked)
             return jsonify({"enabled": True, "can_write": actor.can_write, "items": items}), 200
         except SharedMapError as exc:
             return _error(exc)
@@ -88,14 +115,20 @@ def register_route_backend_shared_maps(bp):
     def shared_map_snapshot_api(map_id):
         try:
             config = require_shared_map_server_config()
-            _require_map_id(map_id)
-            actor = _viewer(str(request.args.get("conversation_id") or ""))
+            access = _requested_access(map_id)
             phases = str(request.args.get("phases") or "").strip()
             if phases and not PHASES_PATTERN.fullmatch(phases):
                 return _bad_request("phases must be phase IDs such as P1,P2.")
+            requested_version = _optional_int("as_of_version", 1, 10_000_000)
             snapshot = MapServerClient(config).snapshot(
-                actor, map_id, as_of_version=_optional_int("as_of_version", 1, 10_000_000), phases=phases,
+                access.actor, map_id, as_of_version=access.version_to_show(requested_version), phases=phases,
             )
+            if access.live:
+                note_map_shown(access, map_id, int(snapshot.get("version") or 1))
+            else:
+                # What happened after the last version shown here isn't this person's to see.
+                snapshot.update({"title": access.frozen_title, "version": access.pinned_version})
+            snapshot["access"] = access.public_view()
             return jsonify(snapshot), 200
         except SharedMapError as exc:
             return _error(exc)
@@ -107,11 +140,13 @@ def register_route_backend_shared_maps(bp):
     def shared_map_changes_api(map_id):
         try:
             config = require_shared_map_server_config()
-            _require_map_id(map_id)
-            actor = _viewer(str(request.args.get("conversation_id") or ""))
+            access = _requested_access(map_id)
             since_version = _optional_int("since_version", 0, 10_000_000) or 0
             limit = _optional_int("limit", 1, MAX_CHANGES_PAGE) or 100
-            changes = MapServerClient(config).list_changes(actor, map_id, since_version=since_version, limit=limit)
+            changes = MapServerClient(config).list_changes(access.actor, map_id, since_version=since_version, limit=limit)
+            if not access.live:
+                shown = [item for item in changes.get("items") or [] if item.get("version", 0) <= access.pinned_version]
+                changes = {**changes, "items": shown, "version": access.pinned_version}
             return jsonify(changes), 200
         except SharedMapError as exc:
             return _error(exc)
@@ -124,10 +159,12 @@ def register_route_backend_shared_maps(bp):
         """The map's change events, relayed as server-sent events. The browser reconnects by itself."""
         try:
             config = require_shared_map_server_config()
-            _require_map_id(map_id)
-            actor = _viewer(str(request.args.get("conversation_id") or ""))
+            access = _requested_access(map_id)
+            if not access.live:
+                # Nothing more will come, and 204 tells the browser not to reconnect.
+                return Response(status=204)
             upstream = MapServerClient(config).open_events(
-                actor,
+                access.actor,
                 map_id,
                 since_version=_optional_int("since_version", 0, 10_000_000),
                 last_event_id=str(request.headers.get("Last-Event-ID") or "").strip()[:16],

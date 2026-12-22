@@ -31,12 +31,14 @@ sys.path.insert(0, str(APP))
 
 from content_screening.contracts import ScreeningConflictError, subject_from_document  # noqa: E402
 from test_support.offline_bootstrap import OfflineContainer  # noqa: E402
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 
 
 def load_delete(container, calls):
     source = ast.parse((APP / "functions_documents.py").read_text(encoding="utf-8"))
     node = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == "delete_document")
     namespace = {
+        **workspace_artifact_names(),
         "delete_usage_for_document": lambda document_id: None,
         "os": os, "cosmos_user_documents_container": container,
         "cosmos_group_documents_container": container, "cosmos_public_documents_container": container,
