@@ -527,7 +527,7 @@ def test_the_documents_explorer_asks_after_validation_and_before_it_sends():
     _positions(upload, [
         "operationTargets('upload')",
         "Unsupported workspace file type",
-        "exceeds the ${maxSizeMb} MB limit",
+        "uploadSizeRefusal(file, bootstrap)",
         "if (!accepted.length) return;",
         "agreementGate.confirm(workspaceAgreementScope(captured.adapter.scope), accepted)",
         "|| !operationTargets('upload')) return;",

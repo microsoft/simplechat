@@ -32,6 +32,7 @@ from collaboration_models import is_shared_conversation_backing
 from functions_authentication import *
 from functions_content import *
 from functions_settings import *
+from functions_upload_limits import upload_size_refusal
 from functions_document_readiness import documents_available, documents_unavailable_message
 from functions_chat_model_catalog import (
     build_chat_model_catalog as _build_chat_model_catalog,
@@ -1118,9 +1119,9 @@ def register_route_frontend_chats(bp):
         
         file.seek(0, os.SEEK_END)
         file_length = file.tell()
-        max_file_size_bytes = settings.get('max_file_size_mb') * 1024 * 1024
-        if file_length > max_file_size_bytes:
-            return jsonify({'error': 'File size exceeds maximum allowed size'}), 400
+        size_refusal = upload_size_refusal(file.filename, file_length, settings)
+        if size_refusal:
+            return jsonify({'error': size_refusal}), 413
         file.seek(0)
 
         filename = secure_filename(file.filename)

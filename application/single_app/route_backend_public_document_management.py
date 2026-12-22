@@ -11,6 +11,7 @@ legacy public document routes.
 from functools import partial, wraps
 
 from flask import current_app, g, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from content_screening.access import (
     assert_current_request_sources_available,
@@ -47,6 +48,8 @@ def _public_document_management_boundary(function):
     def guarded(workspace_id, *args, **kwargs):
         try:
             return function(workspace_id, *args, **kwargs)
+        except RequestEntityTooLarge:
+            raise
         except Exception as error:
             payload, status = public_operation_error(
                 error, function.__name__, workspace_id=workspace_id, document_id=kwargs.get("document_id"),

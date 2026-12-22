@@ -192,11 +192,10 @@ Use **General > System Settings** for application-wide behavior that affects man
 
 | Setting | What it affects | Default |
 | :--- | :--- | :--- |
-| **Maximum File Size (MB)** | Upload validation for document and chat file workflows | 150 MB |
 | **Conversation History Limit** | Recent conversation turns sent into chat context | 10 |
 | **Default System Prompt** | Baseline instruction inserted when a conversation does not already have a general system prompt | Blank |
 
-Increasing file size or history limits can improve user flexibility, but it can also increase processing time, token use, and service cost. Change these deliberately and validate with a representative upload or chat workflow.
+Increasing the history limit can improve user flexibility, but it can also increase processing time, token use, and service cost. Change it deliberately and validate with a representative upload or chat workflow.
 
 ## Validation checklist
 

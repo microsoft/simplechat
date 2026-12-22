@@ -59,6 +59,8 @@ A file that fails these checks fails processing. The document status names the f
 for example `features[3].geometry.coordinates[0] is a polygon ring whose first and last positions differ`.
 That covers files in a projected coordinate system, which go past the longitude range.
 A chat attachment that fails is refused with the same detail.
+From version **1.0.343** a GeoJSON file over 100 MB is refused before it is sent. An admin can change
+that limit; see [Upload size limits](UPLOAD_SIZE_LIMITS.md#geojson-measurements).
 Validation is structural. It does not test rings for self-intersection or winding order.
 
 ### Indexed text

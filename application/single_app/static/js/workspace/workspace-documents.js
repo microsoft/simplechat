@@ -1472,13 +1472,10 @@ async function uploadWorkspaceFiles(files) {
    }
 
    // Client-side file size validation
-   const maxFileSizeMB = window.max_file_size_mb || 16; // Default to 16MB if not set
-   const maxFileSizeBytes = maxFileSizeMB * 1024 * 1024;
-   
    for (const file of files) {
-       if (file.size > maxFileSizeBytes) {
-           const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
-           showToast(`File "${file.name}" (${fileSizeMB} MB) exceeds the maximum allowed size of ${maxFileSizeMB} MB. Please select a smaller file.`, 'warning');
+       const refusal = window.uploadSizeRefusal(file);
+       if (refusal) {
+           showToast(refusal, 'warning');
            return;
        }
    }

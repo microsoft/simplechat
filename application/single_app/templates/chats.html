@@ -1575,6 +1575,7 @@
 <script src="{{ url_for('static', filename='js/chat/chat-m365-connect.js') }}"></script>
 <script src="{{ url_for('static', filename='js/chat/chat-action-credentials.js') }}"></script>
 <script src="{{ url_for('static', filename='js/m365-pending-actions.js') }}"></script>
+<script src="{{ url_for('static', filename='js/upload-size-limits.js') }}?v={{ config['VERSION'] }}"></script>
 <script>
     // Ensure global variables are still accessible if needed by older scripts
     window.enableUserFeedback = {{ enable_user_feedback|tojson }};
@@ -1600,6 +1601,8 @@
         id: {{ user_id|tojson }},
         display_name: {{ user_display_name|tojson }}
     };
+
+    window.uploadSizeLimits = {{ upload_size_limits | tojson }};
 
     // App settings for feature detection
     window.appSettings = {

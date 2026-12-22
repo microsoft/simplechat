@@ -74,6 +74,7 @@ from functions_artifact_publication_readiness import (
 from functions_group_document_projection_fence import (
     GroupDocumentProjectionConflict, hold_group_document_projection,
 )
+from test_support.upload_limits import load_upload_limits
 from test_content_screening_persistence import FakeBlob, FakeBlobContainer, FakeBlobService, FakeCosmos, FakeSdkError
 
 
@@ -326,6 +327,7 @@ def pipeline(monkeypatch):
         "prepare_embedding_search_documents": embedding_compatibility.prepare_embedding_search_documents,
         "cosmos_data_management_jobs_container": None,
         "begin_chunk_tracking": begin_chunk_tracking, "end_chunk_tracking": end_chunk_tracking,
+        "upload_size_refusal": load_upload_limits().upload_size_refusal,
         "record_chunk_uploads": record_chunk_uploads, "document_is_available": document_is_available,
         "_indexed_chunk_count_for_document": lambda document: sum(
             item["document_id"] == document["id"] and item["version"] == document["version"]

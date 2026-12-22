@@ -24,6 +24,7 @@ from flask import Blueprint, Flask, jsonify, request, session
 
 from functions_ui_mode import get_ui_policy
 from test_support.agent_delegation import APP_ROOT, execute_functions
+from test_support.upload_limits import load_upload_limits
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -70,6 +71,7 @@ def environment():
         "count_pending_safety_warnings": Mock(return_value=0),
         "documents_available": Mock(return_value=True),
         "ADMIN_NAV": [],
+        "build_upload_size_limits": load_upload_limits().build_upload_size_limits,
         # Bootstrap projects the administrator UI policy (7b4bad89f); with both settings
         # passed in, the real projection reads no storage.
         "get_ui_policy": get_ui_policy,
