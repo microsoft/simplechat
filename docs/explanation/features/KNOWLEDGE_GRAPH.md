@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.353 (settings, enablement and storage layer; no graph is built yet)
+Version: 1.0.355 (settings, enablement, storage layer, extraction and the measurement run; no graph is built yet)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -180,12 +180,23 @@ Nodes and edges whose `source_document_ids` are all unreadable by the caller are
 `functions_knowledge_graph_extraction.py` holds the model step as functions with no storage of their own:
 
 ```
-propose_ontology(sample_texts, *, model_selection)            -> ontology
-extract_from_text_units(text_units, ontology, *, model_selection)
+propose_ontology(sample_texts, *, model_selection, settings=None, identity_context=None)
+    -> {entity_types, relationship_types, origin: "proposed"} # the store assigns the revision
+extract_from_text_units(text_units, ontology, *, model_selection, unit_size=4,
+                        settings=None, identity_context=None)
     -> {entities, relationships, token_usage}                 # shapes as in graph_extractions
+load_document_text_units(document_id, *, scope_type, scope_id, user_id=None) -> [text_unit]
 ```
 
-A text unit is `{chunk_id, page_number, text}`.
+A text unit is `{chunk_id, page_number, text}`. `chunk_id` is the chunk's AI Search document key (`id`).
+
+- `model_selection` has the shape of `metadata_extraction_model_selection`. An incomplete one is refused; no other model is used in its place.
+- `identity_context` is `{"user_id": ...}`, the person the model call is made for.
+- `unit_size` is the number of consecutive text units one model call reads.
+- `local_id` is unique within one extraction. The same entity found by two calls appears twice, and the version build merges it.
+- `weight` is an integer from 1 to 10.
+- An extraction is all or nothing. A failure raises `KnowledgeGraphExtractionError`, whose `code` is `model_unavailable`, `structured_output_rejected`, `call_failed`, `truncated`, `invalid_output`, `invalid_ontology` or `no_text`.
+- `propose_ontology_detailed` and `extract_from_text_units_detailed` also return a record of each call. The extraction one keeps what succeeded when a call fails.
 
 ## Technical specifications
 
@@ -233,6 +244,55 @@ Running `publish_version` again after an interruption finishes the same publish.
 
 **AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. No deployer and no admin page creates or checks the index by itself, so an installation that does not use the feature has no fourth index. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
 
+### Extraction (`functions_knowledge_graph_extraction.py`)
+
+The model is resolved and called the way metadata extraction does it. Every reply is held to a strict JSON schema whose entity and relationship types are the ontology's names, and is checked against that schema. A model that does not accept structured output fails with `structured_output_rejected`; there is no fallback to free text.
+
+The prompt numbers the text units of a call, and the model cites those numbers. They become `source_refs`. An entity that cites no real unit, or a relationship to an entity the reply did not record, is left out and counted in the call's record.
+
+**Extraction unit.** One call reads a group of consecutive chunks: 4 by default, fewer when the next chunk would take the group past 24,000 characters.
+
+- The instructions and the ontology are paid for once per call, so single chunks cost more for the same text.
+- A relationship that crosses a chunk boundary is only visible when both chunks are in the call.
+- Very long input makes a model miss entities, so a whole document is not sent at once.
+
+The default is a starting point. The measurement compares 1, 4 and 8 and settles it.
+
+### Measurement run (`functions_knowledge_graph_measure.py`)
+
+An admin diagnostic that works with the knowledge graph off. All routes are under `/api/admin/knowledge-graph/measure`.
+
+| Route | Does |
+|---|---|
+| `GET /options` | Lists the available models, the defaults and the limits |
+| `POST /runs` | Starts a run in the background; returns its first report |
+| `GET /runs` | Lists runs, newest first |
+| `GET /runs/<run_id>` | Returns the report, which is also the progress. `?download=1` returns a file |
+| `GET /runs/<run_id>/extractions/<document_id>` | Returns one document's raw extraction. `?download=1` returns a file |
+| `POST /runs/<run_id>/cancel` | Stops the run after the model call it is making |
+| `DELETE /runs/<run_id>` | Deletes a finished run's files |
+
+Fields of `POST /runs`:
+
+| Field | Meaning |
+|---|---|
+| `scope_type`, `scope_id` | The workspace. Required |
+| `model_selection` | `{endpoint_id, model_id}` from `/options`. Required |
+| `document_limit` | 1 to 200, default 30. Documents are taken one file type at a time in turn, so the mix is kept |
+| `unit_size` | 1 to 32, default 4 |
+| `pricing` | `{input_per_million, output_per_million, currency}`. The app holds no price list; without this, costs are `null` |
+| `document_ids` | Measure exactly these documents |
+| `baseline_run_id` | Reuse that run's ontology and text documents, so two runs differ only in what you changed |
+
+- **Storage.** A run writes only to the private Blob container `knowledge-graph-measure` in the Enhanced Citations storage account. The container is created on the first run. The files stay until the run is deleted.
+- **Access.** A run holds workspace content, so an admin can only start or open runs over a workspace they can already read: their own personal workspace, a group they belong to, or a public workspace.
+- **Documents.** Only documents the workspace owns are measured, not documents shared into it.
+- **One at a time.** A second run is refused while one is in progress, because the two would share the model's rate limit and the process's memory.
+- **Restarts.** A run ends if the app restarts. It then shows as `stalled` after 30 minutes without progress.
+- **Averages** cover only documents whose every call succeeded. The totals include tokens spent on the others.
+- **Pages.** `page_count` is the document's page count. For formats without pages, such as text and Markdown, it is the number of chunks.
+- **Spreadsheets and CSV files** are loaded with the tabular tools' own loader. `dataframe_bytes` is the size of the loaded tables. `process_memory_growth_bytes` is how much the whole app process grew at its peak while loading, so run it at a quiet time. Tables the loader cannot open without a person's choice are listed in `skipped_tables`.
+
 ## Usage instructions
 
 The feature is off by default. The settings below can be saved now; no graph is built until the pieces that build one ship.
@@ -268,3 +328,91 @@ Storage:
 - `functional_tests/test_knowledge_graph_index_schema.py`: index fields, deployer copies, container declarations.
 
 These tests use in-memory containers and a stand-in for AI Search. The queries, batches and index have not been run against live Azure services.
+
+Extraction and measurement:
+
+- `functional_tests/test_knowledge_graph_extraction_shapes.py`: grouping, shapes, source references, token counts, the reply schema and the typed failures.
+- `functional_tests/test_knowledge_graph_measure_run.py`: the run report, costs, failures, cancelling, baselines, access, the tabular loader and the routes.
+
+Both stub the model. Quality and cost come only from the procedure below.
+
+### Measurement procedure (microsoft/simplechat#2239)
+
+**1. Prepare.** Deploy this version. Enhanced Citations storage must be configured, and with managed identity the app must be allowed to create a Blob container. Sign in as an admin.
+
+**2. Pick a workspace.** Use one real group workspace you belong to, with at least 30 processed documents:
+
+- PDF, Word and PowerPoint files, some long and some short;
+- at least one email, one text or Markdown file, and one audio or video transcript if you use them;
+- two or three large spreadsheets or CSV files, the largest you expect people to upload.
+
+**3. Run the baseline.** Use the strongest model you have, at the default unit size. There is no page for this, so run it from the browser's developer console on a page of the app:
+
+```js
+const root = '/api/admin/knowledge-graph/measure';
+const call = async (path, method = 'GET', body) => {
+    const response = await fetch(root + path, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    return response.json();
+};
+
+(await call('/options')).models;
+
+const baseline = await call('/runs', 'POST', {
+    scope_type: 'group',
+    scope_id: '<group id>',
+    model_selection: { endpoint_id: '<endpoint id>', model_id: '<model id>' },
+    document_limit: 30,
+    pricing: { input_per_million: 0, output_per_million: 0, currency: 'USD' },
+});
+
+await call(`/runs/${baseline.run_id}`);
+```
+
+Enter the model's real prices per million tokens. Repeat the last line until `status` is no longer `running`. Read the proposed `ontology` in the report: if its types do not suit the workspace, delete the run and start again, because every later run uses it.
+
+**4. Run the comparisons.** Pass `baseline_run_id: baseline.run_id` each time, with that model's prices:
+
+- once for every other available model, at unit size 4;
+- twice more with the baseline model, at unit sizes 1 and 8.
+
+**5. Review a sample by hand.** Choose 8 text documents that cover the file types. Before opening any extraction, read each document and list its key entities and relationships. Then open `/runs/<run_id>/extractions/<document_id>?download=1` for each model and count:
+
+| Measure | How to count it |
+|---|---|
+| Precision | Correct items ÷ items extracted |
+| Recall | Items on your list that were found ÷ items on your list |
+| F1 | 2 × precision × recall ÷ (precision + recall) |
+| Source accuracy | Items whose cited page supports them ÷ items extracted |
+
+Work out F1 once for entities and once for relationships. Count an entity found by several calls as one item. For a long extraction, check the first 30 entities and the first 30 relationships.
+
+**6. Score each model.** Take the mean of its entity F1 and relationship F1 over the 8 documents, and `failed_call_rate` from its run at unit size 4.
+
+| Score | Mean F1 | Failed calls |
+|---|---|---|
+| 5 | 0.80 or more | 2% or fewer |
+| 4 | 0.70 or more | 10% or fewer |
+| 3 | 0.60 or more | 10% or fewer |
+| 2 | 0.45 or more | 10% or fewer |
+| 1 | Below 0.45 | 10% or fewer |
+| 0 | Any | More than 10%, or structured output rejected |
+
+- Take one point off, down to 1, when source accuracy is below 90%: a graph that cites the wrong page cannot be checked.
+- If `failures_by_code` shows `call_failed`, look for rate limiting in the logs and run that model again before scoring it.
+- Cost does not change the score. Report `cost_per_1000_documents` next to it, so an admin can weigh the two.
+
+These thresholds are a starting point. If every model lands on the same score, move them before publishing the scores, and record what you used.
+
+**7. Write it up in microsoft/simplechat#2238.**
+
+- Score and cost per 1,000 documents for each model.
+- Entities, relationships and `extraction_bytes` per document, which estimate the size of `graph_extractions` in Cosmos.
+- The unit size to use: the largest whose F1 is within 0.03 of the best, since larger units cost less.
+- `dataframe_bytes` and `process_memory_growth_bytes` against `file_bytes` for the large tables.
+- Whether the worker app is needed from the start: compare `elapsed_ms_per_document` × the documents in your largest workspace, and the peak memory, with what the App Service plan has free.
+
+Delete the runs when the write-up is done.

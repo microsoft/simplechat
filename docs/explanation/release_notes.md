@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.355)**
+
+#### New Features
+
+*   **Measure What a Knowledge Graph Would Cost**
+    *   Administrators can run a measurement over one workspace they can read: a chosen model reads the text already indexed for its documents and records the entities and relationships it finds. No knowledge graph is built, and chat does not change.
+    *   The report gives tokens, time, counts and stored size for each document, and totals and averages for the run. Cost per document, per page and per 1,000 documents is included when you enter the model's prices.
+    *   Spreadsheets and CSV files are loaded, not sent to a model. The report records their rows, columns and memory use.
+    *   The raw extractions can be downloaded and checked by hand, and a later run can repeat the same documents with another model.
+    *   It is an admin API with no page of its own. Results are kept in a private container in the Enhanced Citations storage account until they are deleted.
+    *   (Ref: `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_measure.py`, `route_backend_knowledge_graph_measure.py`, `test_knowledge_graph_extraction_shapes.py`, `test_knowledge_graph_measure_run.py`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2239)
+
 ### **(v1.0.353)**
 
 #### New Features
