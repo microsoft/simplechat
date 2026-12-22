@@ -4,6 +4,7 @@
 Version: 1.0.336
 Implemented in: 0.261.491
 UI tests run one file per process, sharded, with their own known-failures list: 1.0.336
+``ui --trace-dir`` keeps a Playwright trace of each failed UI test, one folder per file: 1.0.336
 
 Usage (from the repository root, with the app and dev requirements installed):
 
@@ -85,8 +86,11 @@ def _warm_tokenizer_cache():
         print(f"Could not download tiktoken encodings ({last}); tests that count tokens may fail.")
 
 
-def _run_python_files(label, directory, files, extra, jobs, file_timeout):
-    """Run each test file in its own pytest process, several at a time; return the exit code."""
+def _run_python_files(label, directory, files, extra, jobs, file_timeout, file_args=None):
+    """Run each test file in its own pytest process, several at a time; return the exit code.
+
+    ``file_args``, when given, returns further pytest arguments for one file.
+    """
     excluded = _known_failing_files(directory)
     command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rfE", "--tb=short"]
     if _has_plugin("pytest_timeout"):
@@ -97,7 +101,8 @@ def _run_python_files(label, directory, files, extra, jobs, file_timeout):
     def run_file(path):
         try:
             result = subprocess.run(
-                [*command, str(path)], cwd=REPO_ROOT, capture_output=True, text=True,
+                [*command, *(file_args(path) if file_args else []), str(path)], cwd=REPO_ROOT,
+                capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=file_timeout,
             )
             return path, result.returncode, result.stdout + result.stderr
@@ -172,14 +177,27 @@ def prepare_ui_build():
     return True
 
 
-def run_ui(extra, shard=None, jobs=None, file_timeout=FILE_TIMEOUT_SECONDS, files_from=None, prepare=False):
+def _ui_trace_args(trace_dir):
+    """Keep a Playwright trace of each failed test, one folder per test file.
+
+    pytest-playwright empties its output folder when a session starts, so files running at
+    the same time each need their own.
+    """
+    if not trace_dir:
+        return None
+    root = Path(trace_dir).resolve()
+    return lambda path: ["--tracing=retain-on-failure", f"--output={root / path.stem}"]
+
+
+def run_ui(extra, shard=None, jobs=None, file_timeout=FILE_TIMEOUT_SECONDS, files_from=None, prepare=False,
+           trace_dir=None):
     if prepare and not prepare_ui_build():
         return 2
     files = _select(sorted(UI.glob("test_*.py")), shard, files_from)
     # Some UI tests run the real orchestration routes, which count tokens with tiktoken; without
     # a warm cache the network guard stops the download and their composing step fails.
     _warm_tokenizer_cache()
-    return _run_python_files("UI", UI, files, extra, jobs, file_timeout)
+    return _run_python_files("UI", UI, files, extra, jobs, file_timeout, _ui_trace_args(trace_dir))
 
 
 def run_js(extra):
@@ -268,6 +286,8 @@ def main(argv=None):
     parser.add_argument("--file-timeout", type=int, default=FILE_TIMEOUT_SECONDS,
                         help="seconds before a Python test file is stopped")
     parser.add_argument("--files-from", help="run only the Python test files named in this file")
+    parser.add_argument("--trace-dir",
+                        help="ui: keep a Playwright trace of each failed test under this folder")
     parser.add_argument("--prepare-ui-build", action="store_true",
                         help="ui: copy the V2 build to the ui_tests/artifacts folders first")
     parser.epilog = "Arguments after -- go to pytest (or node for js)."
@@ -288,7 +308,7 @@ def main(argv=None):
     if args.suite == "js":
         return run_js(extra)
     if args.suite == "ui":
-        return run_ui(extra, prepare=args.prepare_ui_build, **functional_options)
+        return run_ui(extra, prepare=args.prepare_ui_build, trace_dir=args.trace_dir, **functional_options)
     functional_code = run_functional(extra, **functional_options)
     js_code = run_js([])
     return functional_code or js_code
