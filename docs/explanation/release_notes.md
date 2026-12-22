@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.369)**
+
+#### New Features
+
+*   **Distances, Areas, Buffers and Overlaps Computed in Code**
+    *   A new action type, **Geospatial**, gives an agent five calculations: distance, area and length, buffer, how two shapes lie to each other, and coordinate conversion. Every number names its unit and how it was computed.
+    *   Distances and areas are geodesic on the WGS 84 ellipsoid. Buffers and overlaps use a projection centred on the shapes, and the result gives its largest scale error. Shapes across the 180th meridian or round a pole are handled.
+    *   A shape that is not valid is reported and not measured. It is repaired only when that is asked for, and the result says what changed.
+    *   It is on by default, needs no sign-in and sends nothing to another service. An admin can turn it off, or change the largest shape allowed, under Admin Settings, Actions, **Geospatial**.
+    *   New dependency: `shapely` 2.2.0.
+    *   (Ref: `functions_geospatial_operations.py`, `geospatial_settings.py`, `geospatial_plugin.py`, `route_backend_plugins.py`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_geospatial_operations.py`, `test_geospatial_plugin.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
 ### **(v1.0.366)**
 
 #### New Features

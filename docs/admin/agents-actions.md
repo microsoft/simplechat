@@ -340,6 +340,21 @@ than as separate settings.
 
 Values outside the range are clamped on save rather than rejected.
 
+### Geospatial {#geospatial-card}
+
+Since **1.0.369**, agents can compute distances, areas, buffers and overlaps, and
+convert coordinates between systems. The work is done inside SimpleChat and
+nothing is sent to another service. See the
+[action reference]({{ '/reference/actions/geospatial/' | relative_url }}) for what
+agents can do.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Geospatial Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created, and existing actions stay saved but don't run. | On | `enable_geospatial_action` |
+| Most vertices per geometry | The largest shape an agent can pass to one calculation. | 20,000 | `geospatial_max_vertices`; 100–100,000. |
+
 ### Planetary Computer {#planetary-computer-card}
 
 Since **1.0.364**, agents can search satellite imagery, elevation, land cover and

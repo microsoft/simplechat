@@ -115,6 +115,7 @@ ACTION_TYPE_ALIASES = {
     "document_search": "document_search",
     "search": "document_search",
     "planetary_computer": "planetary_computer",
+    "geospatial": "geospatial",
     CONTROL_CENTER_ACTION_TYPE: CONTROL_CENTER_ACTION_TYPE,
 }
 
@@ -139,6 +140,7 @@ ACTION_TYPE_LABELS = {
     "blob_storage": "Blob Storage",
     "document_search": "Document Search",
     "planetary_computer": "Planetary Computer",
+    "geospatial": "Geospatial",
     CONTROL_CENTER_ACTION_TYPE: "Control Center",
 }
 
