@@ -2,8 +2,8 @@
 # test_legal_workspace.py
 """
 Functional test for creating a legal workspace.
-Version: 1.0.358
-Implemented in: 1.0.358
+Version: 1.0.362
+Implemented in: 1.0.362
 
 This test ensures that a legal workspace is saved once, already legal and already on a hold in the
 shape legal hold itself writes; that nothing is created when the feature, legal hold, conversation
@@ -112,6 +112,8 @@ def test_the_hold_has_the_shape_legal_hold_writes_and_reads(env, monkeypatch):
         # Legal hold's own refusal to place a second hold sees this one.
         with pytest.raises(legal_hold.LegalHoldConflictError):
             legal_hold.place_legal_hold(stored["id"], user_id="u", user_email="e", user_name="n", reason="Again")
+        with pytest.raises(legal_hold.ItemHeldError):
+            legal_hold.assert_group_deletable(stored["id"])
         assert policy.LEGAL_WORKSPACE_NEEDS == (
             legal_hold.LEGAL_HOLD_ENABLED_SETTING, legal_hold.USAGE_INDEX_ENABLED_SETTING,
         )

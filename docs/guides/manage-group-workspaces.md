@@ -92,12 +92,13 @@ name, and your role or request. It never shows the owner's email.
 
 #### Create a legal workspace
 
-From version **1.0.358**, **Create group** also asks for a **Workspace type** when
+From version **1.0.362**, **Create group** also asks for a **Workspace type** when
 your organization uses legal workspaces and lets you create them. Choose
 **Legal** for an investigation or a case.
 
-- The workspace is on legal hold from the start. Conversations that use its
-  documents can't be deleted, by people or by retention.
+- The workspace is on legal hold from the start. The workspace, its documents
+  and prompts, and the conversations that use its documents can't be deleted, by
+  people or by retention.
 - The type can't be changed after the workspace is created.
 - Its page shows a **Legal workspace** badge and a notice to every member. The
   directory shows the badge only to members.

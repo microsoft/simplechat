@@ -4,7 +4,7 @@
 
 A legal workspace is a group workspace for an investigation or a case. It is on legal hold from the moment it is created. Every other group is a standard workspace and behaves as before.
 
-**Version implemented: 1.0.358**
+**Version implemented: 1.0.362**
 
 **Dependencies:** legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -26,7 +26,7 @@ All three are saved in the write that creates the group, so it never exists with
 
 ### What it changes
 
-- Conversations that used its documents can't be deleted, by the rules of legal hold.
+- The group, its documents, prompts and agent memory, and the conversations that used its documents can't be deleted, by the rules of legal hold.
 - Members see a badge and a notice on the workspace page, and a badge in the directory. The directory doesn't tell anyone else that a group is a legal workspace.
 
 It does not change who can read a conversation or list conversations. `test_legal_workspace.py` lists every module that reads the type, and fails when a new one is not recorded with what it does.
@@ -72,5 +72,5 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 ### Limitations
 
 - An existing group can't be turned into a legal workspace yet, and a legal one can't be turned back.
-- The hold has the limits of legal hold in this version: it keeps conversations, not yet the group's documents, prompts, agent memory or the group itself.
+- The hold has the limits of legal hold: editing a document's details or a prompt is not blocked, and a hold can't be released yet.
 - The server-rendered pages don't offer or name legal workspaces.

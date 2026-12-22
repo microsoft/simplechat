@@ -1,16 +1,16 @@
 // LegalWorkspace.tsx
 // How a legal workspace is named and explained to people. The words say only what is true of one
-// today: it is on legal hold, so conversations that use its documents are kept. They say who can
+// today: it is on legal hold, so it, its documents and the conversations that use them are kept. They say who can
 // read a conversation too, because people ask, and that has not changed.
 
 import { Scale } from 'lucide-react';
 import { Pill } from './primitives';
 
 export const LEGAL_WORKSPACE_CREATE_HINT = 'For an investigation or a case. It is on legal hold from the start: '
-    + 'conversations that use its documents can\u2019t be deleted. You can\u2019t change the type later.';
+    + 'the workspace, its documents and the conversations that use them can\u2019t be deleted. You can\u2019t change the type later.';
 
-export const LEGAL_WORKSPACE_NOTICE = 'This is a legal workspace, and it is on legal hold. Conversations that use its '
-    + 'documents can\u2019t be deleted by you or by an automatic cleanup. Who can read your conversations has not changed.';
+export const LEGAL_WORKSPACE_NOTICE = 'This is a legal workspace, and it is on legal hold. Its documents, and conversations '
+    + 'that use them, can\u2019t be deleted by you or by an automatic cleanup. Who can read your conversations has not changed.';
 
 export function LegalWorkspaceBadge() {
     return (
