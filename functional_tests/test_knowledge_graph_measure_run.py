@@ -235,7 +235,8 @@ def test_a_model_that_can_never_answer_ends_the_run():
         raise KnowledgeGraphExtractionError("model_unavailable")
 
     service, _ = _service(propose=refuse)
-    assert _run(service)["error_code"] == "model_unavailable"
+    report = _run(service)
+    assert report["error_code"] == "model_unavailable"
 
 
 def test_a_cancelled_run_stops_and_can_then_be_deleted():
@@ -417,9 +418,12 @@ def test_the_routes_start_show_and_download_a_run():
     assert download.headers["Content-Disposition"].startswith("attachment")
     assert download.headers["Cache-Control"] == "no-store"
     assert client.get(run_url, headers={"X-Test-User": "other"}).status_code == 404
-    assert client.post(f"{root}/runs", data="nope").status_code == 400
-    assert client.post(f"{run_url}/cancel").status_code == 409
-    assert client.delete(run_url).json == {"deleted": True}
+    malformed = client.post(f"{root}/runs", data="nope")
+    assert malformed.status_code == 400
+    cancelled = client.post(f"{run_url}/cancel")
+    assert cancelled.status_code == 409
+    deleted = client.delete(run_url)
+    assert deleted.json == {"deleted": True}
     assert client.get(f"{root}/runs").json == {"runs": []}
 
     refused, root = _load_routes(service, ["User"])
