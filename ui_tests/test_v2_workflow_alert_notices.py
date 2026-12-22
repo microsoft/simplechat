@@ -9,6 +9,7 @@ Hanging from the bell rather than My Workspace, whatever the chat rail's scroll,
 its own under the rail's header for an alert that needs acknowledgment: 0.261.236
 Open run in Open workflow's place for an alert that names its run: 0.261.251
 Updated for the current shell: on a phone the notice drops from the header bell, the glass colour is compared whatever syntax the browser serialises, and the Preferences tab's fact memory and Microsoft 365 reads are answered: 1.0.336
+An alert that arrives while another is acknowledged is read and shown, not left for the safety read: 1.0.336
 
 Exercises the real rail, bell, notice, card, live region, stores and both notification
 runtimes, bundled by fixtures/workflow_alerts. Only HTTP answers and the browser APIs a
@@ -1919,6 +1920,36 @@ def test_mark_all_read_skips_must_ack_entries(tab, server, alert):
     tab.wait_for(lambda: server.read_calls == ["ordinary"], f"Read calls: {server.read_calls}")
     expect(tab.card).to_contain_text("Needs owner")
     assert server.find("ack-stays")["is_read"] is False
+
+
+def test_an_alert_arriving_while_one_is_acknowledged_is_still_shown(tab, server, alert):
+    """Acknowledging also reads the alert, so the server's unread count falls by one. An alert
+    that arrives before the count is read again puts it back where it was: the count does not
+    rise, yet there is a new alert to show."""
+    tab.open()
+    server.add(must_ack_alert(alert, "first", title="First alert", size="medium"))
+    tab.poll()
+    expect(tab.card).to_contain_text("First alert")
+    # The acknowledgment's answer is held until the next alert is on the server.
+    tab.js("""() => {
+        const original = window.fetch;
+        window.fetch = function (input) {
+            const answer = original.apply(this, arguments);
+            if (!String(input && input.url || input).includes('/acknowledge')) { return answer; }
+            window.fetch = original;
+            return answer.then((response) => new Promise((resolve) => {
+                window.__releaseAcknowledgment = () => resolve(response);
+            }));
+        };
+    }""")
+    tab.card.locator("[data-workflow-alert-acknowledge]").click()
+    tab.wait_for(lambda: server.acknowledge_calls == ["first"], f"Ack calls: {server.acknowledge_calls}")
+    tab.wait_for(lambda: tab.js("() => typeof window.__releaseAcknowledgment === 'function'"), "The answer was not held.")
+    server.add(must_ack_alert(alert, "second", title="Second alert", size="medium"))
+    tab.js("() => window.__releaseAcknowledgment()")
+    tab.settle()
+    expect(tab.card).to_contain_text("Second alert")
+    expect(tab.card).not_to_contain_text("First alert")
 
 
 def test_medium_and_large_sizes_open_directly_and_large_minimizes(tab, server, alert):

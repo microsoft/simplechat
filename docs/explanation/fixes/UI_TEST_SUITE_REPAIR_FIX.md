@@ -49,7 +49,7 @@ The UI tests fell behind the application because nothing ran them. The failures 
 ### Application fixes found by the runs
 
 The first run on Linux failed three tests that were right, and the local runs that followed (one with
-the CPU slowed four times) found three more. Each bug was reproduced locally, and each fix has a regression test that fails
+the CPU slowed four times) and the next Linux run found four more. Each bug was reproduced locally, and each fix has a regression test that fails
 without it.
 
 - **A new identity's form opens with a method it offers.** A new draft started with the API key
@@ -109,6 +109,16 @@ without it.
   clicked suggestion. Test: `test_moving_on_right_after_choosing_a_reference_keeps_the_keyboard` in
   `ui_tests/test_v2_workspace_authoring.py` delays animation frames and moves to the brief right after
   Tab; it fails 3 of 3 without the fix.
+- **An alert that arrives while another is acknowledged is still shown.** Acknowledging an alert also
+  marks it read, so the server's unread count falls by one. When another alert arrived before the
+  count was read again, the count came back unchanged: `useWorkflowAlertRuntime.ts` only reads the
+  alerts when the count rises, so the new alert waited for the five-minute safety read. The same
+  happens after a read or dismissal made here. A count read that follows a change made in this tab now
+  reads the alerts whenever anything is unread. CI failed
+  `test_medium_and_large_sizes_open_directly_and_large_minimizes` this way. Test:
+  `test_an_alert_arriving_while_one_is_acknowledged_is_still_shown` in
+  `ui_tests/test_v2_workflow_alert_notices.py` holds the acknowledgment's answer until the next alert
+  is on the server; it fails 3 of 3 without the fix.
 
 ### Test repairs
 
@@ -273,7 +283,7 @@ the page to show the change. The rest were looked for before the next push.
 - Application: `v2_ui/src/lib/randomUuid.ts` (new), `lib/identityFields.ts`,
   `components/identities/IdentityWorkbenchSection.tsx`, `IdentityEditorDialog.tsx`,
   `pages/NotificationsPage.tsx`, `components/workflows/WorkflowAskAiTab.tsx`,
-  `components/workspaceAgents/AgentInstructionsFields.tsx`, `static/js/notifications.js`, `stores/chatStore.ts`, `lib/endpoints.ts`,
+  `components/workspaceAgents/AgentInstructionsFields.tsx`, `lib/useWorkflowAlertRuntime.ts`, `static/js/notifications.js`, `stores/chatStore.ts`, `lib/endpoints.ts`,
   `lib/chatRetryAttempts.ts`, `lib/actionRecovery.ts`, `components/chat/UserInputCards.tsx`;
   `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
   `agent_modal_stepper.js`, `workspace/group_agents.js`.
