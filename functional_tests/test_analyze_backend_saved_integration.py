@@ -588,6 +588,7 @@ def chat(saved_chat, monkeypatch):
         "_build_agent_selection_metadata": lambda *args: {},
         "merge_cited_documents_and_record_usage": lambda *args, **kwargs: None,
         "record_selected_sources": lambda *args, **kwargs: None,
+        "attach_selected_maps": lambda *args, **kwargs: None,
         # Chat text checks are off in this fixture; their real behavior has its own tests.
         "check_chat_content": lambda text, stage, **kwargs: SimpleNamespace(blocked=False),
         "attach_chat_check": lambda document, result: None,

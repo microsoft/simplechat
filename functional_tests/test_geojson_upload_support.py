@@ -2,13 +2,13 @@
 # test_geojson_upload_support.py
 """
 Functional test for GeoJSON upload support.
-Version: 1.0.338
+Version: 1.0.366
 Implemented in: 1.0.338
 
 This test ensures that .geojson files are accepted by the workspace and chat upload
 paths, are validated as RFC 7946 GeoJSON, are indexed as a file summary plus
 per-feature records with exact coordinates, keep the raw file when Enhanced
-Citations is on, and reach process_geojson from the shared upload dispatch. It also
+Citations is on, and reach process_geospatial from the shared upload dispatch. It also
 ensures that the document record gets the shared geospatial fields, and that every
 file-type list in the application either holds geojson or is excluded here with a reason.
 """
@@ -23,6 +23,7 @@ import tempfile
 import unittest
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 TEST_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = TEST_ROOT.parent
@@ -30,7 +31,8 @@ APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_ROOT))
 
 import functions_geojson as geojson  # noqa: E402
-from public_errors import public_error_message  # noqa: E402
+import functions_geospatial_convert as geospatial  # noqa: E402
+from public_errors import PublicValueError, public_error_message  # noqa: E402
 
 
 FLOOD_AREA = {
@@ -279,13 +281,58 @@ class GeoJsonListAgreementTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"'([a-z0-9]+)'", browser)), server)
 
 
+class MapFormatListAgreementTests(unittest.TestCase):
+    """Every list that takes geojson takes the other map formats too (#2272)."""
+
+    FORMATS = {"kml", "kmz", "gpx", "gpkg", "zip"}
+    # Read as text before processing. The other formats are screened from their index text.
+    NOT_TEXT = ("content_screening/document_scans.py", "condition")
+
+    def test_server_lists(self):
+        self.assertEqual(config_namespace()["GEOSPATIAL_EXTENSIONS"], self.FORMATS | {"geojson"})
+        self.assertEqual(set(geospatial.SOURCE_LABELS), self.FORMATS | {"geojson"})
+        for module, name, extensions in file_type_lists():
+            if "geojson" in extensions and (module, name) != self.NOT_TEXT:
+                with self.subTest(module=module, name=name):
+                    self.assertLessEqual(self.FORMATS, extensions)
+
+    def test_browser_lists(self):
+        v2_root = REPO_ROOT / "application" / "v2_ui" / "src"
+        icon = r"(?m)^\s+{}: 'bi-geo-alt'"
+        files = {
+            v2_root / "lib" / "chatUploads.ts": r"CHAT_UPLOAD_ACCEPT = \[[^\]]*'{}'",
+            v2_root / "components" / "documents" / "documentPresentation.tsx": r"(?m)^\s+{}: (?:MapPin|FileArchive)",
+            APP_ROOT / "templates" / "chats.html": r'id="file-input" accept="[^"]*\.{},',
+            APP_ROOT / "templates" / "group_workspaces.html": icon,
+            APP_ROOT / "static" / "js" / "workspace" / "workspace-documents.js": icon,
+            APP_ROOT / "static" / "js" / "public" / "public_workspace.js": icon,
+        }
+        for path, pattern in files.items():
+            text = path.read_text(encoding="utf-8")
+            for extension in sorted(self.FORMATS):
+                with self.subTest(file=path.name, extension=extension):
+                    self.assertRegex(text, re.compile(pattern.format(extension)))
+
+    def test_every_format_runs_through_the_shared_processor(self):
+        namespace = GeoJsonUploadPathTests()
+        with self.assertRaisesRegex(Exception, "flood.kml can't be used: The file is named .kml but holds something else"):
+            namespace.run_process_geojson("not xml", True, "flood.kml")
+        result, saved, blob_uploads, updates = namespace.run_process_geojson(
+            "<kml><Placemark><name>Gate</name><Point><coordinates>1,2</coordinates></Point></Placemark></kml>", True, "flood.kml")
+        self.assertEqual(result[0], 2)
+        self.assertIn("KML file: flood.kml", saved[0]["page_text_content"])
+        self.assertIn('properties: {"name":"Gate"}', saved[1]["page_text_content"])
+        self.assertEqual(blob_uploads[0]["blob_filename"], "flood.kml")
+        self.assertEqual(next(item for item in updates if "geo_layers" in item)["geo_layers"][0]["name"], "flood")
+
+
 class GeoJsonUploadPathTests(unittest.TestCase):
     def test_extension_is_allowed_and_listed_for_workspaces(self):
         namespace = config_namespace()
         for filename in ("area.geojson", "AREA.GEOJSON"):
             self.assertTrue(namespace["allowed_file"](filename))
         categories = namespace["get_allowed_extension_categories"]()
-        geo = next(category for category in categories if category["name"] == "Maps and geospatial data")
+        geo = next(category for category in categories if category["name"].startswith("Maps and geospatial data"))
         self.assertIn("geojson", geo["extensions"])
         config_text = (APP_ROOT / "config.py").read_text(encoding="utf-8")
         self.assertIn("mimetypes.add_type('application/geo+json', '.geojson')", config_text)
@@ -301,8 +348,10 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
         self.assertIn("geojson", namespace["CHAT_WORKSPACE_UPLOAD_EXTENSIONS"])
         route_text = path.read_text(encoding="utf-8")
-        branch = route_text[route_text.index("elif file_ext_nodot == 'geojson':"):route_text.index("elif file_ext_nodot == 'json':")]
-        self.assertIn("render_geojson_text(load_geojson_file(temp_file_path), filename)", branch)
+        branch = route_text[route_text.index("elif file_ext_nodot in GEOSPATIAL_EXTENSIONS:"):route_text.index("elif file_ext_nodot == 'json':")]
+        self.assertIn("convert_vector_file(", branch)
+        self.assertIn("effective_upload_limit(filename, settings).max_bytes", branch)
+        self.assertIn("render_geojson_text(", branch)
         self.assertIn("public_error_message(e,", branch)
         self.assertIn("400", branch)
         chats_template = (APP_ROOT / "templates" / "chats.html").read_text(encoding="utf-8")
@@ -318,30 +367,33 @@ class GeoJsonUploadPathTests(unittest.TestCase):
             geojson.load_geojson_text(json.dumps({"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1]]]}))
         self.assertIn("geometry.coordinates[0]", public_error_message(raised.exception, "fallback"))
 
-    def run_process_geojson(self, document, enhanced_citations):
+    def run_process_geojson(self, document, enhanced_citations, file_name="flood.geojson"):
         saved = []
         blob_uploads = []
         namespace = {
             "logging": logging,
-            "load_geojson_file": geojson.load_geojson_file,
+            "convert_vector_file": geospatial.convert_vector_file,
+            "conversion_document_metadata": geospatial.conversion_document_metadata,
+            "conversion_summary_lines": geospatial.conversion_summary_lines,
+            "effective_upload_limit": lambda name, settings: SimpleNamespace(max_bytes=100 * 1024 * 1024),
             "build_geojson_chunks": geojson.build_geojson_chunks,
             "summarize_geojson": geojson.summarize_geojson,
             "geojson_document_metadata": geojson.geojson_document_metadata,
-            "GeoJsonValidationError": geojson.GeoJsonValidationError,
+            "PublicValueError": PublicValueError,
             "get_settings": lambda: {"enable_extract_meta_data": False},
             "get_chunk_size_config": lambda settings: {"json": {"value": 4000, "unit": "characters"}},
             "upload_to_blob": lambda **kwargs: blob_uploads.append(kwargs),
             "save_chunks": lambda **kwargs: saved.append(kwargs) or {"total_tokens": 5, "model_deployment_name": "embed"},
             "log_event": lambda *args, **kwargs: None,
         }
-        load_functions(APP_ROOT / "functions_documents.py", ["process_geojson"], namespace)
+        load_functions(APP_ROOT / "functions_documents.py", ["process_geospatial"], namespace)
         updates = []
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "flood.geojson"
+            path = Path(directory) / file_name
             path.write_text(document if isinstance(document, str) else json.dumps(document), encoding="utf-8")
-            result = namespace["process_geojson"](
+            result = namespace["process_geospatial"](
                 document_id="document-1", user_id="user-1", temp_file_path=str(path),
-                original_filename="flood.geojson", enable_enhanced_citations=enhanced_citations,
+                original_filename=file_name, enable_enhanced_citations=enhanced_citations,
                 update_callback=lambda **kwargs: updates.append(kwargs), group_id="group-1",
             )
         return result, saved, blob_uploads, updates
@@ -356,7 +408,10 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         self.assertEqual(blob_uploads[0]["blob_filename"], "flood.geojson")
         self.assertEqual(blob_uploads[0]["group_id"], "group-1")
         self.assertIn({"number_of_pages": 2}, updates)
-        self.assertIn(geojson.geojson_document_metadata(geojson.summarize_geojson(FLOOD_AREA)), updates)
+        fields = next(update for update in updates if "geo_bbox" in update)
+        self.assertLessEqual(geojson.geojson_document_metadata(geojson.summarize_geojson(FLOOD_AREA)).items(), fields.items())
+        self.assertEqual(fields["geo_source_format"], "GeoJSON")
+        self.assertFalse(fields["geo_reprojected"])
 
     def test_process_geojson_without_enhanced_citations_skips_blob(self):
         _, saved, blob_uploads, _ = self.run_process_geojson(FLOOD_AREA, False)
@@ -371,8 +426,8 @@ class GeoJsonUploadPathTests(unittest.TestCase):
 
     def test_upload_dispatch_routes_geojson_to_its_processor(self):
         source_text = (APP_ROOT / "functions_documents.py").read_text(encoding="utf-8")
-        dispatch = source_text[source_text.index("elif file_ext == '.geojson':"):source_text.index("elif file_ext == '.json':")]
-        self.assertIn("process_geojson(", dispatch)
+        dispatch = source_text[source_text.index("elif file_ext.lstrip('.') in GEOSPATIAL_EXTENSIONS:"):source_text.index("elif file_ext == '.json':")]
+        self.assertIn("process_geospatial(", dispatch)
         self.assertIn("processor_args_without_auto_metadata", dispatch)
 
 

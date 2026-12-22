@@ -479,7 +479,7 @@ def test_warning_cleanup_is_conditional_and_cannot_erase_racing_ingestion(runtim
 @pytest.mark.parametrize("suffix", [".pdf", ".md", ".wav", ".mp4"])
 def test_upload_finalizer_persists_actual_not_processor_estimated_count(runtime, suffix, tmp_path, monkeypatch):
     namespace = runtime.namespace
-    for name in ("TABULAR", "IMAGE", "DOCUMENT", "VIDEO", "AUDIO", "VISIO", "EMAIL", "ONENOTE"):
+    for name in ("TABULAR", "IMAGE", "DOCUMENT", "VIDEO", "AUDIO", "VISIO", "EMAIL", "ONENOTE", "GEOSPATIAL"):
         namespace[f"{name}_EXTENSIONS"] = set()
     namespace["DOCUMENT_EXTENSIONS"] = {"pdf"}
     namespace["VIDEO_EXTENSIONS"] = {"mp4"}

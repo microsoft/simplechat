@@ -184,9 +184,11 @@ def test_group_delete_answers_the_refusal_of_a_map_that_could_not_be_archived(en
 
 
 def test_group_delete_removes_a_map_the_group_owns_and_no_other(env):
-    assert env.client.delete("/api/group_documents/map").status_code == 200
+    removed = env.client.delete("/api/group_documents/map")
+    assert removed.status_code == 200
     assert env.deletions == ["map"] and env.invalidated == [GROUP]
-    assert env.client.delete("/api/group_documents/elsewhere").status_code == 404
+    unknown = env.client.delete("/api/group_documents/elsewhere")
+    assert unknown.status_code == 404
     assert env.deletions == ["map"]
 
 

@@ -51,8 +51,11 @@ def test_a_file_row_is_unchanged(row):
 
 def test_a_hostile_title_stays_text(page, row):
     # xss-check: ignore - hostile title this test proves never becomes markup.
-    drawn = row({**MAP, "title": '"><img src=x onerror="window.__ran = true">'})
+    title = '"><img src=x onerror="window.__ran = true">'
+    drawn = row({**MAP, "id": title, "title": title})
     assert drawn.locator("img").count() == 0
+    assert drawn.get_by_role("link").get_attribute("aria-label") == f"View map: {title}"
+    assert drawn.get_by_role("link").get_attribute("href").startswith("/maps/map-0123456789abcdef0123?document_id=%22%3E")
     assert page.evaluate("window.__ran === undefined")
 
 

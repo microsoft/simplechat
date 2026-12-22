@@ -19,6 +19,10 @@ mimetypes.add_type('application/onenote', '.one')
 mimetypes.add_type('application/onenote', '.onepkg')
 mimetypes.add_type('application/xml', '.xsd')
 mimetypes.add_type('application/geo+json', '.geojson')
+mimetypes.add_type('application/vnd.google-earth.kml+xml', '.kml')
+mimetypes.add_type('application/vnd.google-earth.kmz', '.kmz')
+mimetypes.add_type('application/gpx+xml', '.gpx')
+mimetypes.add_type('application/geopackage+sqlite3', '.gpkg')
 import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
@@ -271,7 +275,7 @@ SCHEMA_EXTENSIONS = {'xsd'}
 VISIO_EXTENSIONS = {'vsdx'}
 EMAIL_EXTENSIONS = {'msg'}
 ONENOTE_EXTENSIONS = {'one', 'onepkg'}
-GEOSPATIAL_EXTENSIONS = {'geojson'}
+GEOSPATIAL_EXTENSIONS = {'geojson', 'kml', 'kmz', 'gpx', 'gpkg', 'zip'}
 
 # Updates to image, video, audio, or Visio extensions should also be made in static/js/chat/chat-enhanced-citations.js if the new file types can be natively rendered in the browser.
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'bmp', 'tiff', 'tif', 'heif', 'heic'}
@@ -343,7 +347,7 @@ def get_allowed_extension_categories(enable_video=False, enable_audio=False, ena
             'extensions': ONENOTE_EXTENSIONS,
         },
         {
-            'name': 'Maps and geospatial data',
+            'name': 'Maps and geospatial data (.zip for shapefiles)',
             'extensions': GEOSPATIAL_EXTENSIONS,
         },
     ]

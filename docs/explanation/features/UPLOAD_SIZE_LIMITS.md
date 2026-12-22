@@ -30,7 +30,7 @@ The limit for a file is the lower of the general limit and its type's ceiling.
 | Office files; PDF when Enhanced Citations is off | 500 MB | 500 MB | Document Intelligence S0, [500 MB per document](https://learn.microsoft.com/azure/ai-services/document-intelligence/service-limits). F0 accepts 4 MB | `upload_limit_extraction_mb` |
 | Pictures | 64 MB | 500 MB | `MAX_INPUT_IMAGE_BYTES`, the bound for previews and image analysis | `upload_limit_picture_mb` |
 | CSV and Excel | 250 MB | 5000 MB | Measured, [below](#spreadsheet-measurements) | `upload_limit_tabular_mb` |
-| GeoJSON | 100 MB | 5000 MB | Measured, [below](#geojson-measurements) | `upload_limit_geospatial_mb` |
+| Map files: GeoJSON, KML, KMZ, GPX, GeoPackage, shapefile `.zip` | 100 MB | 5000 MB | Measured, [below](#geojson-measurements) | `upload_limit_geospatial_mb` |
 | Audio | 300 MB | 500 MB | The limit the audio reader already had. [Fast transcription accepts under 500 MB](https://learn.microsoft.com/azure/ai-services/speech-service/speech-services-quotas-and-limits) | `upload_limit_audio_mb` |
 | Video | 2000 MB | 2000 MB | Video Indexer, [2 GB for a file uploaded from a device](https://learn.microsoft.com/azure/azure-video-indexer/avi-support-matrix). The application sends the file itself, not a URL | `upload_limit_video_mb` |
 | OneNote | 128 MB | Not adjustable | `ONENOTE_MAX_INPUT_BYTES` | none |
@@ -116,6 +116,10 @@ several seconds per megabyte, so a large workbook is slow well before it reaches
 default was set from the CSV results; no Excel file near that size was measured.
 
 ### GeoJSON measurements
+
+The other map formats are measured in
+[Geospatial vector formats](GEOSPATIAL_VECTOR_FORMATS.md#limits). For a `.kmz` or a shapefile `.zip` the limit also
+applies to the size once unzipped.
 
 Loading, validating and splitting a file into index chunks as an upload does, on the same workstation:
 

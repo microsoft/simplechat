@@ -16,6 +16,19 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This needs shared map server version 0.3.0. Deploy the map server again first, then upgrade SimpleChat. Maps made before this version are then listed automatically. Public workspaces have no maps, and retention policies skip them.
     *   (Ref: `functions_workspace_artifacts.py`, `functions_map_artifacts.py`, `functions_map_artifact_jobs.py`, `route_backend_map_artifacts.py`, `route_backend_shared_maps.py`, `mapserver/engine.py`, `MapViewDialog.tsx`, `SharedMapPanel.tsx`, `workspace-artifacts.js`, `test_map_artifacts.py`, `test_artifact_consumer_inventory.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
+### **(v1.0.366)**
+
+#### New Features
+
+*   **KML, GPX, GeoPackage and Shapefile Uploads, in Any Coordinate System**
+    *   Workspace and chat uploads now accept `.kml`, `.kmz`, `.gpx`, `.gpkg` and a shapefile in a `.zip`, beside `.geojson`. Every layer is indexed in one document, and each feature record names its layer.
+    *   Coordinates in another system are converted to WGS 84. The system comes from the file and is never guessed: a shapefile without its `.prj`, or a GeoPackage layer with no system, is refused with what to add. A GeoJSON file that names another system in `crs` is converted too; before, it was refused or read as WGS 84.
+    *   The V2 details pane shows the source format, coordinate system, conversion with its stated accuracy, and layers under **Map data**.
+    *   All map formats share one size limit. The admin field **GeoJSON Limit (MB)** is now **Map File Limit (MB)**, 100 MB by default, and also bounds what an archive holds once unzipped.
+    *   Every file picker, and File Sync, now accepts `.zip`. A `.zip` that is not a shapefile fails with a message that says so.
+    *   New dependencies: `pyproj` 3.8.0 and `pyshp` 3.1.9. PROJ is not allowed to use the network.
+    *   (Ref: `functions_geospatial_convert.py`, `functions_geojson.py`, `functions_documents.py`, `route_frontend_chats.py`, `config.py`, `functions_upload_limits.py`, `DocumentDetailsPane.tsx`, `GEOSPATIAL_VECTOR_FORMATS.md`, `test_geospatial_vector_formats.py`, `test_geospatial_reprojection.py`, `test_geospatial_hostile_input.py`)
+
 ### **(v1.0.364)**
 
 #### New Features

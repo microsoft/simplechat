@@ -91,7 +91,8 @@ def test_admin_fields_match_the_enforced_limits():
 @pytest.mark.parametrize("name,expected", [
     ("report.docx", 500), ("deck.PPTX", 500), ("scan.pdf", 500), ("photo.png", 64), ("map.tif", 64),
     ("rows.csv", 250), ("book.xlsx", 250), ("call.mp3", 300), ("clip.mp4", 2000), ("notes.one", 128),
-    ("places.geojson", 100), ("data.json", 5000), ("noextension", 5000),
+    ("places.geojson", 100), ("places.kml", 100), ("places.kmz", 100), ("places.gpx", 100),
+    ("places.gpkg", 100), ("places.zip", 100), ("data.json", 5000), ("noextension", 5000),
 ])
 def test_each_file_type_has_its_ceiling(name, expected):
     assert limit_mb(name, DEFAULTS) == expected

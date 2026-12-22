@@ -7,12 +7,6 @@
 (function workspaceArtifacts() {
     const MAP_ID_PATTERN = /^map-[0-9a-f]{20}$/;
 
-    function escapeAttribute(value) {
-        const holder = document.createElement("span");
-        holder.textContent = String(value ?? "");
-        return holder.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
-
     function isArtifact(doc) {
         return doc?.document_kind === "artifact";
     }
@@ -32,11 +26,16 @@
         if (!mapId(doc)) {
             return "";
         }
-        return `
-            <a class="btn btn-sm btn-primary me-1 action-btn-wide text-start" href="${escapeAttribute(viewUrl(doc, workspace))}"
-                aria-label="View map: ${escapeAttribute(doc.title || doc.file_name || "Untitled")}">
-                <i class="bi bi-map me-1" aria-hidden="true"></i>View
-            </a>`;
+        // Built as an element, so the browser does the escaping when the row takes its HTML.
+        const link = document.createElement("a");
+        link.className = "btn btn-sm btn-primary me-1 action-btn-wide text-start";
+        link.setAttribute("href", viewUrl(doc, workspace));
+        link.setAttribute("aria-label", `View map: ${doc.title || doc.file_name || "Untitled"}`);
+        const icon = document.createElement("i");
+        icon.className = "bi bi-map me-1";
+        icon.setAttribute("aria-hidden", "true");
+        link.append(icon, "View");
+        return link.outerHTML;
     }
 
     function iconHtml(doc) {

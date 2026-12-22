@@ -62,7 +62,9 @@ def snapshot(**overrides):
 class MapDocumentsFixture(ProvenanceDocumentsFixture):
     def __init__(self, page):
         super().__init__(page)
-        self.workspace_documents = {"map-doc": map_document(), "manual-upload": self.workspace_documents["manual-upload"]}
+        upload = self.workspace_documents["manual-upload"]
+        self.workspace_documents.clear()
+        self.workspace_documents.update({"map-doc": map_document(), "manual-upload": upload})
         self.snapshot = snapshot()
         self.snapshot_reads = []
         self.duplicates = []
