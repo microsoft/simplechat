@@ -324,6 +324,7 @@
     "functions_knowledge_graph_measure": "services",
     "functions_knowledge_graph_settings": "services",
     "functions_knowledge_graph_store": "services",
+    "functions_knowledge_graph_tabular": "base",
     "functions_landing_layout": "base",
     "functions_latest_features_nav": "base",
     "functions_legacy_action_management": "services",

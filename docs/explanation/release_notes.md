@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.358)**
+
+#### New Features
+
+*   **Knowledge Graph: Reading Spreadsheets for the Graph**
+    *   Groundwork for the workspace knowledge graph. The app can list the tables of a CSV or Excel file and profile every column: how full it is, how many different values it holds, what kind they are, and examples. Nothing uses this yet, so nothing changes for users.
+    *   A file is read row by row, so memory stays flat: a CSV with a million rows adds about 5 MB while it is read.
+    *   The design for spreadsheets in the graph, and its additions to the shared contract, are documented.
+    *   (Ref: `functions_knowledge_graph_tabular.py`, `test_knowledge_graph_tabular_profile.py`, `KNOWLEDGE_GRAPH_TABULAR.md`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2244)
+
 ### **(v1.0.357)**
 
 #### New Features

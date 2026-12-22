@@ -187,6 +187,96 @@ Details the user interface relies on:
 
 `knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. Model calls also log token usage.
 
+### Tabular sources (#2244)
+
+Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). The owner has accepted all twelve decisions of that design. The profile functions exist from 1.0.358 and nothing calls them yet; the rest is not built. It adds to the shapes above and changes none of them.
+
+A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included`. Text extraction skips tabular documents in both cases: their chunks are a schema summary or raw rows, not prose.
+
+Additions to existing shapes:
+
+- **`edge`** gains `attributes: {}`, as nodes have.
+- **`graph_extractions` entities** gain `aliases: []` and `attributes: {}`; **relationships** gain `attributes: {}`.
+- **`source_refs` items** may carry `locator`. For a tabular source, `chunk_id` is the file's schema-summary chunk and `page_number` is 1.
+- **No `sheet` node kind.** A table node carries its sheet. The file is its `document` node.
+
+Tabular locator:
+
+```
+locator: {kind: "tabular", document_id, file_name, table_node_id,
+          selector: {sheet, table_id | cell_range, header_row},
+          column, value, key_column, key_value, row_count}
+```
+
+- `selector` is in the form a `tabular_analyze` dataset takes. `table_id` is a named table's own name, not a workbook manifest id. It holds `table_id` or `cell_range`, never both, and is `{}` for CSV.
+- `value` is the cell text as written in that file.
+
+**Access.** A merged entity can come from documents that different people may open. Readers drop every locator, `source_refs` item and `joins_with` edge whose document the caller cannot read, even when the node itself stays visible.
+
+Reserved `attributes` keys:
+
+```
+table node:   sheet, table_name, cell_range, header_row, row_count, column_count,
+              row_represents, classified: bool, not_classified_reason, selector
+column node:  table_node_id, position, role, entity_type, identifies, describes,
+              value_delimiter, filled_count, distinct_count, distinct_count_estimated: bool,
+              values_enumerated: bool
+entity node:  tabular_locations: [locator], tabular_location_count,
+              possible_same_as: [node_id]
+entity edge:  row_count
+```
+
+`role` is `entity`, `identifier`, `alias`, `attribute`, `measure`, `time`, `text` or `none`.
+
+`weight` stays an integer from 1 to 10. An edge read from rows uses `min(10, number of digits in row_count)`.
+
+Reserved `relationship_type` values, written by the tabular path and not by the model. Relationship types between entities come from the ontology, as for documents.
+
+| Type | From, to | `attributes` |
+|---|---|---|
+| `has_table` | document, table | |
+| `has_column` | table, column | |
+| `has_value` | column, entity | `row_count` |
+| `relates_to` | column, column in one table | `relationship_type`, `pair_count`, `pairs_enumerated: bool` |
+| `joins_with` | column, column in different tables | `source_distinct`, `target_distinct`, `overlap_count`, `source_unique: bool`, `target_unique: bool` |
+
+`graph_extractions` items for a tabular source also carry `tables`, which the store splits across parts like `entities`:
+
+```
+tables: [{table_key, table_name, sheet, cell_range, header_row, row_count, row_represents, selector,
+          columns: [{name, role, entity_type, identifies, describes, value_delimiter,
+                     filled_count, distinct_count, distinct_count_estimated,
+                     values_enumerated, value_index_blob}],
+          relationships: [{source_column, target_column, relationship_type,
+                           pair_count, pairs_enumerated}],
+          classified, not_classified_reason}]
+```
+
+Settings, global, in `functions_settings.py` defaults:
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `knowledge_graph_tabular_max_values_per_column` | int | `2000` | Distinct values of one entity column that become nodes; over it, none do |
+| `knowledge_graph_tabular_max_entities_per_file` | int | `10000` | Entity nodes from one file |
+| `knowledge_graph_tabular_max_pairs_per_relationship` | int | `20000` | Value pairs of one declared relationship that become edges; over it, none do |
+| `knowledge_graph_tabular_max_tables_per_file` | int | `100` | Tables profiled and classified in one file |
+
+Interfaces:
+
+```
+functions_knowledge_graph_extraction.py
+    classify_table_columns(table_profiles, ontology, *, model_selection,
+                           settings=None, identity_context=None)
+        -> {tables: [{table_key, row_represents, columns, relationships}], token_usage}
+
+functions_knowledge_graph_tabular.py                 # no storage of its own
+    KnowledgeGraphTabularSource(document_id, file_name, path)   # context manager, local file
+    list_tabular_tables(source)
+    profile_tabular_table(source, table, *, limits=None, cancel_requested=None)
+    build_tabular_extraction(source, tables, classification, *, limits)
+        -> {entities, relationships, tables}          # shapes as in graph_extractions
+```
+
 ### Extraction interface
 
 `functions_knowledge_graph_extraction.py` holds the model step as functions with no storage of their own:
