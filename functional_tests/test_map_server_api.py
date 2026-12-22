@@ -2,7 +2,7 @@
 # test_map_server_api.py
 """
 Functional test for the shared map server API.
-Version: 1.0.367
+Version: 1.0.368
 Implemented in: 0.261.254
 
 This test ensures the map server only serves callers holding the map server role, keeps every map inside the

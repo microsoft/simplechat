@@ -2,7 +2,7 @@
 # test_shared_map_server_integration.py
 """
 Functional test for SimpleChat's shared map source on the Azure Maps action.
-Version: 1.0.367
+Version: 1.0.368
 Implemented in: 1.0.75
 
 This test ensures that the Azure Maps action's shared map source works end to end against the real

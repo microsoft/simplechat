@@ -54,7 +54,7 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
    only to conversations in its own scope.
 8. **No deletion rules yet.** Retention, archiving and deleting maps are out of scope for now.
 9. **Black background without Azure Maps.** When map tiles aren't available, the map draws its features on a plain
-   black background. Revised in 1.0.367: a map's basemap is one of a short list the deployment sets, road and imagery
+   black background. Revised in 1.0.368: a map's basemap is one of a short list the deployment sets, road and imagery
    by default, or none.
 10. **One Azure Maps action, two map sources.** Revised in 1.0.75: shared maps are not a separate action type. The
     Azure Maps action gets a **Map source** choice. **Azure Maps** keeps today's behaviour (`create_map_visualization`,
@@ -421,7 +421,7 @@ Azure Maps account they answer 404 `lookups_unavailable`. See
 
 ### Imagery layers
 
-Built in map server `0.4.0` (SimpleChat **1.0.367**). A map can hold imagery layers, each a versioned record beside its
+Built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its
 features. The map server never fetches the imagery. SimpleChat doesn't draw layers or offer them to agents yet. The
 contract, the rules and what's still to come are in [Map raster layers](MAP_RASTER_LAYERS.md).
 

@@ -2,8 +2,8 @@
 # test_map_server_layers.py
 """
 Functional test for imagery layers and basemaps on the shared map server.
-Version: 1.0.367
-Implemented in: 1.0.367
+Version: 1.0.368
+Implemented in: 1.0.368
 
 This test ensures that adding, updating and removing an imagery layer each make one new map version, that an earlier
 version shows the layers and basemap it had, that only the basemaps a server offers can be chosen or fetched, and that

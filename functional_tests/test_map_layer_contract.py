@@ -2,8 +2,8 @@
 # test_map_layer_contract.py
 """
 Functional test for the raster layer contract.
-Version: 1.0.367
-Implemented in: 1.0.367
+Version: 1.0.368
+Implemented in: 1.0.368
 
 This test ensures that SimpleChat and the map server hold the same layer contract, that it accepts and refuses the
 layers in the shared case file, and that no layer can carry an address.
