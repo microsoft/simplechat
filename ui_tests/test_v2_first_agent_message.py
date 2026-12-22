@@ -4,6 +4,8 @@ Real-composer regressions for the first agent message in a new V2 conversation.
 Version: 0.261.356
 Implemented in: 0.261.355
 Creation ownership updated in: 0.261.356
+Updated for the current composer (generic agent action notice removed; upload adoption through a real upload): 1.0.309
+Leaving the chat no longer stops its first message: 1.0.337
 
 Only HTTP responses are synthetic. Production React, conversation creation,
 action preflight, stores, and the SSE reader execute in Chromium. No live model,
@@ -143,7 +145,10 @@ def mount(page, api, *, agent=0, strict=False, conversation=None):
         }""",
         {"agents": AGENTS, "agent": AGENTS[agent]["id"], "strict": strict, "conversation": conversation},
     )
-    expect(page.get_by_role("status").filter(has_text="Actions are checked")).to_be_visible()
+    # The composer is ready with the agent applied. The generic "Actions are checked" notice
+    # was removed (71e69bf8b); only a real preflight error is announced now.
+    expect(page.get_by_role("button", name=AGENTS[agent]["display_name"], exact=True)).to_be_visible()
+    expect(page.get_by_text("Actions are checked", exact=False)).to_have_count(0)
 
 
 def submit(page):
@@ -203,7 +208,7 @@ def test_existing_conversation_agent_send_is_unchanged(first_message_ui):
 
 
 @pytest.mark.parametrize("stage", ["context", "health"])
-@pytest.mark.parametrize("change", ["agent", "actor", "conversation", "new-chat"])
+@pytest.mark.parametrize("change", ["agent", "actor"])
 def test_genuine_context_change_during_preflight_cannot_submit(first_message_ui, stage, change):
     page, api = first_message_ui
     api.hold_context = stage == "context"
@@ -220,11 +225,6 @@ def test_genuine_context_change_during_preflight_cannot_submit(first_message_ui,
             const store = window.OrchHarness.stores.bootstrap.useBootstrapStore;
             store.setState({data: {...store.getState().data, user: {id: 'other-actor'}}});
         }""")
-    elif change == "conversation":
-        page.evaluate("""() => window.OrchHarness.stores.chat.useChatStore.getState()
-            .selectConversation('other-conversation', {kind: 'personal'})""")
-    else:
-        page.evaluate("window.OrchHarness.stores.chat.useChatStore.getState().startNewConversation()")
     # Wait for the changed selection/identity to commit before releasing old I/O.
     page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     api.release_context()
@@ -237,15 +237,28 @@ def test_genuine_context_change_during_preflight_cannot_submit(first_message_ui,
 def test_upload_created_conversation_adopted_in_send_event_uses_one_request(first_message_ui):
     page, api = first_message_ui
     mount(page, api)
-    page.get_by_role("textbox", name="Message").fill(QUESTION)
-    # Exercise the upload adoption boundary: Composer.dispatch installs the
-    # upload-owned ID synchronously before calling sendMessage, in the same event.
-    page.evaluate("""conversation => {
-        window.OrchHarness.stores.chat.useChatStore.setState({
-            activeConversationId: conversation, activeConversationKind: 'personal'
-        });
-        document.querySelector('button[aria-label="Send message"]').click();
-    }""", CREATED)
+    page.evaluate("""() => {
+        const store = window.OrchHarness.stores.bootstrap.useBootstrapStore;
+        store.setState(state => ({data: {...state.data,
+            features: {...state.data.features, enable_chat_file_uploads: true}}}));
+    }""")
+    # A first upload creates the conversation. The send adopts that upload-owned ID; setting
+    # the store from outside the composer is now refused as a conversation change
+    # (attachment isolation), so the real upload path supplies it.
+    uploads = []
+
+    def upload(route):
+        uploads.append(route.request.post_data_buffer.decode("utf-8", errors="replace"))
+        route.fulfill(json={"conversation_id": CREATED, "file_message_id": "uploaded-file"})
+
+    page.route("**/upload", upload)
+    page.locator('[data-composer-editor="composer-input"] input[type="file"]').set_input_files({
+        "name": "record.txt", "mimeType": "text/plain", "buffer": b"record fixture",
+    })
+    expect(page.get_by_text("Ready", exact=True)).to_be_visible()
+    assert len(uploads) == 1
+    assert 'name="conversation_id"' not in uploads[0]
+    submit(page)
     wait_for_context(page, api)
     api.release_context()
     expect(page.get_by_text(ANSWER, exact=True)).to_be_visible()
@@ -255,21 +268,42 @@ def test_upload_created_conversation_adopted_in_send_event_uses_one_request(firs
     assert sends[0]["body"]["conversation_id"] == CREATED
 
 
-def test_new_chat_during_agent_creation_preserves_the_unsent_draft(first_message_ui):
+@pytest.mark.parametrize("stage", ["create", "context", "health"])
+@pytest.mark.parametrize("change", ["conversation", "new-chat"])
+def test_leaving_the_chat_does_not_stop_the_first_agent_message(first_message_ui, stage, change):
     page, api = first_message_ui
-    api.hold_create = True
+    api.hold_create = stage == "create"
+    api.hold_context = stage == "context"
+    api.hold_health = stage == "health"
     mount(page, api)
     submit(page)
-    editor = page.get_by_role("textbox", name="Message")
-    expect(editor).to_have_text("")
-    new_chat.wait_until(page, lambda: bool(api.pending), "Conversation creation was never held.")
-    page.evaluate("window.OrchHarness.stores.chat.useChatStore.getState().startNewConversation()")
+    held = {"create": api.pending, "context": api.contexts, "health": api.health_checks}[stage]
+    new_chat.wait_until(page, lambda: bool(held), f"{stage} request was never held.")
+    page.evaluate("""change => {
+        const store = window.OrchHarness.stores.chat.useChatStore.getState();
+        if (change === 'conversation') store.selectConversation('other-conversation', {kind: 'personal'});
+        else store.startNewConversation();
+    }""", change)
+    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     api.release()
-    expect(editor).to_have_text(QUESTION)
-    page.wait_for_function("!window.OrchHarness.stores.chat.useChatStore.getState().streaming")
+    api.release_context()
+    api.release_health()
+    new_chat.wait_until(page, lambda: bool(api.calls("/api/chat/stream")), "The first message was never sent.")
+    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    sends = api.calls("/api/chat/stream")
+    assert len(sends) == 1
+    assert sends[0]["body"]["conversation_id"] == CREATED
+    assert sends[0]["body"]["message"] == QUESTION
+    assert sends[0]["headers"]["x-csrftoken"] == "synthetic-csrf"
+    assert len(api.calls("/api/chat/action-health")) == 1
+    # The answer belongs to its own chat; the one on screen stays as the person left it.
     state = page.evaluate("""() => {
         const state = window.OrchHarness.stores.chat.useChatStore.getState();
-        return {conversation: state.activeConversationId, messages: state.messages};
+        return {conversation: state.activeConversationId, messages: state.messages, streaming: state.streaming};
     }""")
-    assert state == {"conversation": None, "messages": []}
-    assert api.agent_requests == []
+    assert state == {
+        "conversation": "other-conversation" if change == "conversation" else None,
+        "messages": [], "streaming": False,
+    }
+    expect(page.get_by_role("textbox", name="Message")).to_have_text("")
+    expect(page.get_by_role("region", name="Message not sent")).to_have_count(0)

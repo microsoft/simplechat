@@ -4,6 +4,8 @@ Production-SPA coverage for the native V2 group Members section.
 Version: 0.261.448
 Implemented in: 0.261.155
 An inactive or unknown group's owners and admins keep Members, with adding turned off and explained: 0.261.448
+Request-list checks wait for the read the member list starts, and a change made elsewhere
+after loading waits for the page to show what the test uses next: 1.0.336
 
 Exercises the real Members section -- a section of the group WorkspaceShell in its Manage group,
 built on the M7B native membership routes -- against closed synthetic HTTP. The fixture
@@ -203,6 +205,8 @@ def test_a_stray_segment_on_members_opens_the_section(group_members_ui):
 def test_the_owner_gets_every_control_the_hints_offer(group_members_ui):
     ui, page = group_members_ui, group_members_ui.page
     open_members(ui)
+    # The requests list is read once the member list has said the owner may review them.
+    wait_until(ui, lambda: calls(ui, "GET", MEMBERS_PATH) and calls(ui, "GET", REQUESTS_PATH))
     [listing] = calls(ui, "GET", MEMBERS_PATH)
     assert listing.query == {"page": ["1"], "page_size": ["20"]}
     assert calls(ui, "GET", REQUESTS_PATH), "The owner reviews requests, so the list is read."
@@ -278,6 +282,7 @@ def test_an_inactive_or_unknown_groups_managers_keep_members_with_adding_off(gro
     ui, page = group_members_ui, group_members_ui.page
     ui.set_viewer_role("group-a", role, status=status)
     open_members(ui)
+    wait_until(ui, lambda: calls(ui, "GET", MEMBERS_PATH) and calls(ui, "GET", REQUESTS_PATH))
     assert calls(ui, "GET", MEMBERS_PATH) and calls(ui, "GET", REQUESTS_PATH), (
         "A manager reads the list and the pending requests."
     )
@@ -391,6 +396,8 @@ def test_add_with_the_directory_unavailable_uses_the_submitted_details(group_mem
 def test_a_group_locked_after_loading_closes_the_add_dialog(group_members_ui):
     ui, page = group_members_ui, group_members_ui.page
     open_members(ui)
+    # Locked only once the page has loaded and offers Add member.
+    expect(page.get_by_role("button", name="Add member", exact=True)).to_be_visible()
     ui.set_status("group-a", "locked")
     add_person(ui, "Nora", "Nora Newcomer")
     expect(dialog(ui, "Add a member")).to_have_count(0)
@@ -622,8 +629,11 @@ def test_a_request_already_handled_is_not_a_failure(group_members_ui):
     """`no_pending_request` -- someone else decided it, or an earlier approve's answer was lost."""
     ui = group_members_ui
     open_members(ui)
+    approve = request_row(ui, "Priya Pending").get_by_role("button", name="Approve Priya Pending", exact=True)
+    # Someone else decides only after this page has listed the request.
+    expect(approve).to_be_visible()
     ui.approve_elsewhere("group-a", PRIYA["userId"])
-    request_row(ui, "Priya Pending").get_by_role("button", name="Approve Priya Pending", exact=True).click()
+    approve.click()
     expect(status_text(ui, "Priya Pending's request was already handled.")).to_be_visible()
     expect(ui.page.get_by_role("alert")).to_have_count(0)
     expect(request_row(ui, "Priya Pending")).to_have_count(0)
@@ -661,6 +671,10 @@ def test_losing_management_mid_session_refuses_and_refreshes_the_hints(group_mem
     ui, page = group_members_ui, group_members_ui.page
     ui.set_viewer_role("group-a", "Admin")
     open_members(ui)
+    # Demoted only once the page has listed the member it then removes and has finished re-checking
+    # access after loading, so the removal below is what finds the change.
+    expect(page.get_by_text("Refreshing workspace access...", exact=True)).to_have_count(0)
+    expect(row(ui, "Maya Member").get_by_role("button", name="Remove Maya Member", exact=True)).to_be_enabled()
     ui.set_member_role("group-a", OWNER_ID, "User")
     row(ui, "Maya Member").get_by_role("button", name="Remove Maya Member", exact=True).click()
     dialog(ui, "Remove Maya Member?").get_by_role("button", name="Remove member", exact=True).click()
@@ -674,6 +688,10 @@ def test_being_removed_mid_session_ends_the_workspace(group_members_ui):
     ui, page = group_members_ui, group_members_ui.page
     ui.set_viewer_role("group-a", "Admin")
     open_members(ui)
+    # Removed only once the page has loaded and finished re-checking access after loading, so the
+    # role change below is what finds the removal.
+    expect(page.get_by_text("Refreshing workspace access...", exact=True)).to_have_count(0)
+    expect(row(ui, "Lee Reader").get_by_label("Role for Lee Reader")).to_be_enabled()
     ui.remove_person("group-a", OWNER_ID)
     row(ui, "Lee Reader").get_by_label("Role for Lee Reader").select_option("Admin")
     expect(page.get_by_text("You no longer have permission to access that group.", exact=True)).to_be_visible()

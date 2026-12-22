@@ -379,6 +379,11 @@ var cosmosContainers = [
     defaultTtl: null
   }
   {
+    name: 'workspace_conversation_usage'
+    partitionKeyPath: '/scope_key'
+    defaultTtl: null
+  }
+  {
     name: 'content_screening'
     partitionKeyPath: '/partition_key'
     defaultTtl: null

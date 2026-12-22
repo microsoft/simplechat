@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.44.1.10279",
-      "templateHash": "3193259693754986232"
+      "templateHash": "11307713128019564402"
     }
   },
   "parameters": {
@@ -1767,7 +1767,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "16891544005047863069"
+              "templateHash": "15568903678470369062"
             }
           },
           "parameters": {
@@ -2166,6 +2166,11 @@
               },
               {
                 "name": "document_access_index",
+                "partitionKeyPath": "/scope_key",
+                "defaultTtl": null
+              },
+              {
+                "name": "workspace_conversation_usage",
                 "partitionKeyPath": "/scope_key",
                 "defaultTtl": null
               },
@@ -4333,7 +4338,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "3163968302730519337"
+              "templateHash": "12493283386796000684"
             }
           },
           "parameters": {
@@ -4902,7 +4907,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "12205947469937596070"
+              "templateHash": "8567234662855122749"
             }
           },
           "parameters": {
