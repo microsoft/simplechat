@@ -11,6 +11,9 @@ Conversation cache metrics updated in: 0.250.034
 Cosmos maintenance cleanup updated in: 0.250.038
 Cosmos index apply action updated in: 0.250.039
 Scale left navigation updated in: 0.250.045
+Updated for the current Admin Settings layout: 1.0.336 (Scale split into Redis & Caching
+and Cosmos tabs with Front Door under Network, sidebar rendered from admin_settings_nav,
+DAI debug gate reads settings.enable_dai_debug).
 
 This test ensures the Scale tab exposes the DAI operations dashboard,
 automatic maintenance status, production read metrics, default-hidden debug
@@ -19,9 +22,14 @@ conversation cache metrics.
 """
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
+from test_support.nav import iter_tabs  # noqa: E402  (Admin Settings navigation map)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -64,7 +72,7 @@ def _render_dai_debug_blocks(markup, enable_dai_debug):
         stripped = token.strip()
         if stripped.startswith("{% if "):
             condition = stripped[6:-2].strip()
-            is_dai_debug_condition = condition == "enable_dai_debug"
+            is_dai_debug_condition = condition in {"enable_dai_debug", "settings.enable_dai_debug"}
             if is_dai_debug_condition:
                 should_skip = not enable_dai_debug
                 stack.append((True, should_skip))
@@ -135,7 +143,7 @@ def test_admin_conversation_cache_dashboard_renders_safe_metrics():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_conversation_cache_markup(template)
 
     playwright_context = sync_playwright().start()
@@ -170,7 +178,7 @@ def test_admin_document_access_index_dashboard_renders_safe_controls():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_document_access_index_markup(template, enable_dai_debug=False)
 
     playwright_context = sync_playwright().start()
@@ -224,7 +232,7 @@ def test_admin_document_access_index_debug_mode_renders_hidden_controls():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_document_access_index_markup(template, enable_dai_debug=True)
 
     playwright_context = sync_playwright().start()
@@ -258,7 +266,7 @@ def test_admin_cosmos_maintenance_dashboard_renders_safe_controls():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     card_html = _render_cosmos_maintenance_markup(template)
 
     playwright_context = sync_playwright().start()
@@ -290,7 +298,7 @@ def test_admin_cosmos_maintenance_dashboard_renders_safe_controls():
 
 def test_admin_document_access_index_dashboard_wiring_contract():
     """Validate static ids, endpoint wiring, and Wave 5B field exposure."""
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     source = ADMIN_JS.read_text(encoding="utf-8")
 
     required_ids = [
@@ -434,36 +442,42 @@ def test_admin_document_access_index_dashboard_wiring_contract():
 
 
 def test_admin_scale_sidebar_metric_links_are_wired():
-    """Validate left-nav metric shortcuts for DAI, Cosmos, and Redis sections."""
+    """Validate left-nav metric shortcuts for DAI, Cosmos, and Redis sections.
+
+    The sidebar renders from the ``admin_settings_nav`` map: Scale is now the
+    Redis & Caching and Cosmos tabs, and Front Door moved to the Network tab.
+    Section ids without an alias resolve to the card with the same id.
+    """
     sidebar_template = SIDEBAR_TEMPLATE.read_text(encoding="utf-8")
     sidebar_source = ADMIN_SIDEBAR_JS.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
 
-    expected_links = [
-        ("Redis Cache", "redis-cache-section"),
-        ("Redis Metrics", "redis-monitoring-section"),
-        ("DAI Metrics", "document-access-index-section"),
-        ("Cosmos Maintenance", "cosmos-maintenance-section"),
-        ("Cosmos DB Throughput", "cosmos-throughput-section"),
-        ("Cosmos Metrics", "cosmos-throughput-metrics-table-section"),
-        ("Azure Front Door", "front-door-section"),
-    ]
-    for label, section_id in expected_links:
-        assert label in sidebar_template
-        assert f'data-section="{section_id}"' in sidebar_template
-        assert f"'{section_id}': '{section_id}'" in sidebar_source
+    assert 'data-tab="{{ admin_tab.id }}" data-section="{{ admin_section.id }}"' in sidebar_template
+    assert "sectionMap[sectionId] || sectionId" in sidebar_source
 
-    scale_submenu = sidebar_template[
-        sidebar_template.index('id="scale-submenu"'):
-        sidebar_template.index('</ul>', sidebar_template.index('id="scale-submenu"'))
-    ]
-    ordered_labels = [
-        "Redis Cache",
-        "Redis Metrics",
-        "DAI Metrics",
-        "Cosmos Maintenance",
-        "Cosmos DB Throughput",
-        "Cosmos Metrics",
-        "Azure Front Door",
-    ]
-    ordered_positions = [scale_submenu.index(label) for label in ordered_labels]
-    assert ordered_positions == sorted(ordered_positions)
+    nav_tabs = {tab["id"]: tab for _, tab in iter_tabs()}
+    expected_tab_links = {
+        "redis-caching": [
+            ("Redis Cache", "redis-cache-section"),
+            ("Redis Metrics", "redis-monitoring-section"),
+        ],
+        "cosmos": [
+            ("DAI Metrics", "document-access-index-section"),
+            ("Cosmos Maintenance", "cosmos-maintenance-section"),
+            ("Cosmos DB Throughput", "cosmos-throughput-section"),
+            ("Cosmos Metrics", "cosmos-throughput-metrics-table-section"),
+        ],
+        "network": [
+            ("Azure Front Door", "front-door-section"),
+        ],
+    }
+    for tab_id, expected_links in expected_tab_links.items():
+        sections = [
+            (section["label"], section["id"])
+            for section in nav_tabs[tab_id]["sections"]
+        ]
+        for link in expected_links:
+            assert link in sections
+            assert f'id="{link[1]}"' in template
+        ordered_positions = [sections.index(link) for link in expected_links]
+        assert ordered_positions == sorted(ordered_positions)

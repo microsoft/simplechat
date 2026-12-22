@@ -93,6 +93,8 @@ def test_only_the_reads_of_a_plugin_state_that_they_only_read():
         "bitbucket_plugin.py": {"_invoke"}, "log_analytics_plugin.py": {"run_query"},
         # The plugin's one HTTP call; it builds one only for a GET or HEAD.
         "openapi_plugin.py": {"_call_api_operation"},
+        # The plugin's one answer path; all four of its functions only read a catalog.
+        "planetary_computer_plugin.py": {"_answer"},
     }
 
 
