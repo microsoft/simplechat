@@ -5089,51 +5089,49 @@ function setupKnowledgeGraphSettings() {
 }
 
 /**
- * The knowledge graph's search index, checked when its part of the page is first seen.
+ * Say in the Knowledge Graph tab whether its search index is ready, and offer to index graphs.
  *
- * Checking and creating an index can write to the settings, which changes their revision.
- * `runIndexWork(work)` holds Save meanwhile, and `postIndexRequest(path, body)` sends this form's
- * revision and adopts the new one, so unsaved edits stay valid. It throws on an error answer,
- * with the answer in `error.data`.
+ * The index itself is checked, created and updated with the other search indexes, by the
+ * messages at the top of the page. This waits for those checks and reads their outcome.
  */
-function setupKnowledgeGraphIndex(runIndexWork, postIndexRequest) {
-    const block = document.getElementById('knowledge-graph-index');
+async function setupKnowledgeGraphIndexStatus(indexChecks) {
     const status = document.getElementById('knowledge-graph-index-status');
-    const fixButton = document.getElementById('knowledge-graph-index-fix-btn');
     const reindexButton = document.getElementById('knowledge-graph-index-reindex-btn');
-    const checkButton = document.getElementById('knowledge-graph-index-check-btn');
-    if (!block || !status || !fixButton || !reindexButton || !checkButton) {
+    const indexLink = document.getElementById('knowledge-graph-index-link');
+    const indexMessage = document.getElementById('index-warning-graph');
+    if (!status || !reindexButton || !indexLink || !indexMessage) {
         return;
     }
-    const buttons = [fixButton, reindexButton, checkButton];
     let indexAllGraphs = false;
 
-    function show(message, severity, action = null) {
+    function show(message, severity) {
         status.className = `alert alert-${severity} py-2 mb-2`;
         status.textContent = message;
-        fixButton.classList.toggle('d-none', !action);
-        fixButton.dataset.action = action || '';
-        fixButton.textContent = action === 'create' ? 'Create Index' : 'Add Missing Fields';
         reindexButton.classList.add('d-none');
     }
 
-    async function showGraphs() {
-        const response = await fetch('/api/admin/knowledge-graph/search-index', { credentials: 'same-origin' });
-        const progress = await response.json();
+    async function request(path, options = {}) {
+        const response = await fetch(path, { credentials: 'same-origin', ...options });
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-            throw new Error(progress.error || 'The knowledge graphs could not be read.');
+            throw new Error(data.error || 'The knowledge graphs could not be read.');
         }
+        return data;
+    }
+
+    async function showGraphs() {
+        const progress = await request('/api/admin/knowledge-graph/search-index');
         const count = number => `${number} published ${number === 1 ? 'graph' : 'graphs'}`;
         if (progress.jobs > 0) {
-            show(`The index is ready. Adding graphs to it: ${progress.jobs} left.`, 'info');
+            show(`The search index is ready. Adding graphs to it: ${progress.jobs} left.`, 'info');
             return;
         }
         if (progress.waiting > 0) {
-            show(`The index is ready, but ${count(progress.waiting)} cannot be searched yet.`, 'warning');
+            show(`The search index is ready, but ${count(progress.waiting)} cannot be searched yet.`, 'warning');
         } else if (progress.published > 0) {
-            show(`The index is ready. All ${count(progress.published)} can be searched.`, 'success');
+            show(`The search index is ready. All ${count(progress.published)} can be searched.`, 'success');
         } else {
-            show('The index is ready. New graphs are added to it when they are built.', 'success');
+            show('The search index is ready. New graphs are added to it when they are built.', 'success');
             return;
         }
         indexAllGraphs = progress.waiting === 0;
@@ -5141,68 +5139,37 @@ function setupKnowledgeGraphIndex(runIndexWork, postIndexRequest) {
         reindexButton.classList.remove('d-none');
     }
 
-    async function check() {
+    reindexButton.addEventListener('click', async () => {
+        reindexButton.disabled = true;
         try {
-            const data = await postIndexRequest('/api/admin/settings/check_index_fields', { indexType: 'graph', autoFix: false });
-            if (data.missingFields?.length) {
-                show(`The index lacks these fields: ${data.missingFields.join(', ')}.`, 'warning', 'fix');
-                return;
-            }
-            await showGraphs();
-        } catch (error) {
-            if (error.data?.needsCreation) {
-                show('The index is not created. Until it is, search finds nothing in any graph.', 'warning', 'create');
-            } else {
-                show(error.message, error.data?.needsConfiguration ? 'warning' : 'danger');
-            }
-        }
-    }
-
-    async function run(work) {
-        buttons.forEach(button => { button.disabled = true; });
-        try {
-            if (!await runIndexWork(work)) {
-                show('Settings changed since this page was loaded. Reload the page to review the latest settings.', 'danger');
-            }
-        } finally {
-            buttons.forEach(button => { button.disabled = false; });
-        }
-    }
-
-    checkButton.addEventListener('click', () => void run(check));
-    fixButton.addEventListener('click', () => {
-        const action = fixButton.dataset.action;
-        void run(async () => {
-            try {
-                await postIndexRequest(
-                    action === 'create' ? '/api/admin/settings/create_index' : '/api/admin/settings/fix_index_fields',
-                    { indexType: 'graph' },
-                );
-            } catch (error) {
-                show(error.message, 'danger', action);
-                return;
-            }
-            showToast(action === 'create' ? 'The search index was created.' : 'The missing fields were added.', 'success');
-            await check();
-        });
-    });
-    reindexButton.addEventListener('click', () => void run(async () => {
-        try {
-            await postIndexRequest('/api/admin/knowledge-graph/search-index/reindex', { all: indexAllGraphs });
+            await request('/api/admin/knowledge-graph/search-index/reindex', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ all: indexAllGraphs })
+            });
             await showGraphs();
         } catch (error) {
             show(error.message, 'danger');
-        }
-    }));
-
-    // Hidden with its tab, or while the feature is off, so neither costs a check.
-    const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
-            observer.disconnect();
-            void run(check);
+        } finally {
+            reindexButton.disabled = false;
         }
     });
-    observer.observe(block);
+
+    if (!await indexChecks) {
+        show('The search index was not checked, because settings changed since this page was loaded. Reload the page.', 'warning');
+        return;
+    }
+    // The message is hidden when the index is complete, and green when fields were just added.
+    if (!indexMessage.classList.contains('d-none') && !indexMessage.classList.contains('alert-success')) {
+        show('The search index is not ready, so search finds nothing in any graph.', 'warning');
+        indexLink.classList.remove('d-none');
+        return;
+    }
+    try {
+        await showGraphs();
+    } catch (error) {
+        show(error.message, 'danger');
+    }
 }
 
 function setKeyVaultReminderStatus(message, variant = 'info') {
@@ -10176,7 +10143,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 document.addEventListener('DOMContentLoaded', () => {
     const revisionInput = document.querySelector('input[name="admin_settings_etag"]');
-    const indexTypes = ['user', 'group', 'public'].filter(type =>
+    const indexTypes = ['user', 'group', 'public', 'graph'].filter(type =>
         document.getElementById(`index-warning-${type}`)
         && document.getElementById(`missing-fields-${type}`)
         && document.getElementById(`fix-${type}-index-btn`)
@@ -10295,51 +10262,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    /** Send an index request with this form's revision and adopt the revision it answers with. */
-    async function postIndexRequest(path, body) {
-        const startingRevision = revisionInput?.value;
-        const response = await fetch(path, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify(startingRevision ? { ...body, settings_etag: startingRevision } : body)
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            if (data.code === 'settings_conflict' || data.needsReload) {
-                indexSettingsConflict = true;
-            }
-            throw Object.assign(new Error(data.error || 'The request could not be completed.'), { data });
-        }
-        if (startingRevision && data.settings_etag) {
-            revisionInput.value = data.settings_etag;
-        }
-        return data;
-    }
-
-    /** Run index work after any before it, with Save held until it ends. */
-    function runIndexWork(work) {
-        indexChecksPending = true;
-        updateSaveButtonState();
-        const turn = checksFinished.then(async () => {
-            if (!indexSettingsConflict) {
-                await work();
-            }
-            return !indexSettingsConflict;
-        }).finally(() => {
-            // Later work may have been added meanwhile; the last one releases Save.
-            if (checksFinished === turn) {
-                indexChecksPending = false;
-            }
-            updateSaveButtonState();
-        });
-        checksFinished = turn;
-        return turn;
-    }
-
     indexChecksPending = true;
     updateSaveButtonState();
-    let checksFinished = (async () => {
+    const checksFinished = (async () => {
         for (const type of indexTypes) {
             await checkIndex(type);
             if (indexSettingsConflict) {
@@ -10347,14 +10272,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         return true;
-    })();
-    const pageChecks = checksFinished = checksFinished.finally(() => {
-        if (checksFinished === pageChecks) {
-            indexChecksPending = false;
-        }
+    })().finally(() => {
+        indexChecksPending = false;
         updateSaveButtonState();
     });
-    setupKnowledgeGraphIndex(runIndexWork, postIndexRequest);
+    setupKnowledgeGraphIndexStatus(checksFinished);
 
     let submissionQueued = false;
     adminForm?.addEventListener('submit', async event => {

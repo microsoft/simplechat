@@ -275,7 +275,7 @@ DNS overrides accept `monitor`, `monitorOms`, `monitorOds`, `monitorAgent`, `mon
 STEP 1) Configure Azure Search indexes:
 Deploy index as json files to Azure Search: ai_search-index-group.json, ai_search-index-user.json via the portal.
 
-The knowledge graph's index is separate and optional. Terraform does not create it. When you turn the knowledge graph on, create it from the app: "Admin" > "app settings" > Knowledge > Knowledge Graph > "Create Index". The definition is artifacts/ai_search-index-graph.json.
+The knowledge graph's index is separate and optional. Terraform does not create it. Once the knowledge graph is on, "Admin" > "app settings" offers "Create graph Index" at the top of the page, as for the other indexes. The definition is artifacts/ai_search-index-graph.json.
 
 STEP 2) Navigate to Web UI url in a browser.
 

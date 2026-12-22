@@ -1595,6 +1595,15 @@ ADMIN_SETTINGS_FIELDS = {
             },
             "depends_on": {"key": "enable_search_result_caching", "equals": True},
         },
+        {
+            "type": "component",
+            "component": "search-indexes",
+            "label": "Search indexes",
+            "help": (
+                "The indexes that hold searchable content. Missing fields are added when the "
+                "indexes are checked."
+            ),
+        },
     ],
     # ------------------------------------------------------------------
     # Knowledge / Web & Research
@@ -4096,7 +4105,10 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "component",
             "component": "knowledge-graph-index",
             "label": "Search index",
-            "help": "The search index that lets search and answers find what is in a graph.",
+            "help": (
+                "The search index that lets search and answers find what is in a graph. It is "
+                "created and updated with the other search indexes, under Azure AI Search."
+            ),
             "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
             "depends_on": {"key": "enable_knowledge_graph", "equals": True},
         },

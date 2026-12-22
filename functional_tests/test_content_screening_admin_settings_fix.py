@@ -80,6 +80,7 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         "get_secret_field_keys": set,
         "_seed_connections_on_first_enable": Mock(),
         "_log_governance_setting_changes": Mock(),
+        "describe_knowledge_graph_access_changes": Mock(return_value={}),
         "validate_content_screening_settings": validator,
         "update_settings": writes,
         "_refresh_branding_static_files": Mock(),

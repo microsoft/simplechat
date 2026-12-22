@@ -1,17 +1,18 @@
 # test_admin_knowledge_graph_classic.py
 """
 Browser coverage for the classic Knowledge Graph admin tab.
-Version: 1.0.369
-Implemented in: 1.0.369
+Version: 1.0.373
+Implemented in: 1.0.373
 
 Renders the real pane with the production admin script over a closed HTTP boundary. Covers the
-search index block (create, add fields, index graphs that were built without it), that it keeps
-the form's settings revision valid and holds Save while it works, and the list of users who may
-have a personal graph.
+graph index message beside those of the other search indexes (create, add fields), the status
+line in the tab and indexing graphs that were built without the index, and the list of users who
+may have a personal graph.
 """
 
 import copy
 import json
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -42,8 +43,6 @@ class ClassicKnowledgeGraphFixture(ClassicAdminDiagnosticsFixture):
         self.graph_check = None
         self.progress = {"published": 0, "waiting": 0, "jobs": 0}
         self.graph_requests = []
-        self.hold_writes = False
-        self.held_write = None
 
     def _markup(self):
         environment = Environment(loader=FileSystemLoader(str(TEMPLATES)), autoescape=select_autoescape(["html"]))
@@ -51,43 +50,33 @@ class ClassicKnowledgeGraphFixture(ClassicAdminDiagnosticsFixture):
         pane = environment.get_template("admin/_panes/knowledge-graph.html").render(
             settings=self.settings, admin_landing_tab="knowledge-graph",
         )
-        button = '<button id="floating-save-btn"'
+        source = (TEMPLATES / "admin_settings.html").read_text(encoding="utf-8")
+        message = re.search(
+            r'{% if settings.enable_knowledge_graph %}\s*<div id="index-warning-graph".*?{% endif %}', source, re.DOTALL,
+        )
+        warning = environment.from_string(message.group()).render(settings=self.settings)
+        button, form = '<button id="floating-save-btn"', '<form id="admin-settings-form"'
         markup = super()._markup()
-        assert markup.count(button) == 1
-        return markup.replace(button, pane + button)
-
-    def complete_write(self, route):
-        self.graph_check = None
-        self.revision += 1
-        self.progress = {**self.progress, "jobs": self.progress["published"]}
-        self.fulfill(route, {"success": True, "settings_etag": self.etag})
-
-    def release_write(self):
-        route, self.held_write, self.hold_writes = self.held_write, None, False
-        self.complete_write(route)
+        assert markup.count(button) == 1 and markup.count(form) == 1
+        return markup.replace(button, pane + button).replace(form, warning + form)
 
     def _route(self, route):
         if not route.request.url.startswith(ORIGIN + "/"):
             return super()._route(route)
         path = urlsplit(route.request.url).path
         body = route.request.post_data_json if route.request.method == "POST" and path.startswith("/api/") else None
-        if path == "/api/admin/settings/check_index_fields" and body["indexType"] == "graph":
-            assert body["autoFix"] is False, "Looking at the page must never change the index."
-            if self.graph_check:
-                status, payload = self.graph_check
-                self.fulfill(route, payload, status)
-            else:
-                self.complete_index(route)
+        if path == "/api/admin/settings/check_index_fields" and body["indexType"] == "graph" and self.graph_check:
+            self.index_requests.append(copy.deepcopy(body))
+            status, payload = self.graph_check
+            self.fulfill(route, payload, status)
         elif path in (
             "/api/admin/settings/create_index", "/api/admin/settings/fix_index_fields",
             "/api/admin/knowledge-graph/search-index/reindex",
         ):
             self.graph_requests.append((path.rsplit("/", 1)[-1], copy.deepcopy(body)))
-            assert body["settings_etag"] == self.etag
-            if self.hold_writes:
-                self.held_write = route
-            else:
-                self.complete_write(route)
+            self.graph_check = None
+            self.progress = {**self.progress, "jobs": self.progress["published"]}
+            self.fulfill(route, {"status": "success"})
         elif path == "/api/admin/knowledge-graph/search-index":
             self.fulfill(route, self.progress)
         elif path == "/api/admin/file-sync/users/search":
@@ -113,51 +102,62 @@ def admin(page):
     fixture.assert_clean()
 
 
-def test_create_index_holds_save_and_keeps_the_form_valid(admin):
+def test_the_graph_index_is_created_from_the_message_beside_the_others(admin):
     admin.graph_check = MISSING_INDEX
     admin.progress = {"published": 2, "waiting": 2, "jobs": 0}
     status = admin.open_index()
     page = admin.page
-    expect(status).to_have_text("The index is not created. Until it is, search finds nothing in any graph.")
+    expect(status).to_have_text("The search index is not ready, so search finds nothing in any graph.")
+    link = page.get_by_role("link", name="Go to the Knowledge Graph Index Message", exact=True)
+    expect(link).to_have_attribute("href", "#index-warning-graph")
+    assert [request["indexType"] for request in admin.index_requests] == ["user", "group", "public", "graph"]
+    message = page.locator("#index-warning-graph")
+    expect(message).to_contain_text("The search index was not found.")
     admin.capture("classic-index-missing")
-    page.locator("#knowledge_graph_retained_versions").fill("4")
-    save = page.locator("#floating-save-btn")
-    expect(save).to_be_enabled()
-
-    admin.hold_writes = True
-    page.get_by_role("button", name="Create Index", exact=True).click()
-    expect(save).to_be_disabled()
-    page.wait_for_timeout(200)
-    admin.release_write()
-    expect(status).to_have_text("The index is ready. Adding graphs to it: 2 left.")
-    expect(save).to_be_enabled()
-    assert [name for name, _body in admin.graph_requests] == ["create_index"]
-
-    save.click()
-    expect(page.get_by_text("Saved fixture settings.", exact=True)).to_be_visible()
-    assert admin.submissions[0]["admin_settings_etag"] == [admin.etag]
-    assert admin.submissions[0]["knowledge_graph_retained_versions"] == ["4"]
+    link.click()
+    expect(message).to_be_in_viewport()
+    # The page reloads after a change, as it does for the other indexes.
+    message.get_by_role("button", name="Create graph Index", exact=True).click()
+    expect(message).to_be_hidden()
+    expect(status).to_have_text("The search index is ready. Adding graphs to it: 2 left.")
+    assert admin.graph_requests == [("create_index", {"indexType": "graph"})]
 
 
-def test_missing_fields_are_named_and_added(admin):
+def test_missing_fields_that_could_not_be_added_can_be_added_by_hand(admin):
     admin.graph_check = (200, {"indexExists": True, "missingFields": ["scope_key", "aliases"]})
     status = admin.open_index()
-    expect(status).to_have_text("The index lacks these fields: scope_key, aliases.")
-    admin.page.get_by_role("button", name="Add Missing Fields", exact=True).click()
-    expect(status).to_have_text("The index is ready. New graphs are added to it when they are built.")
-    assert [name for name, _body in admin.graph_requests] == ["fix_index_fields"]
+    message = admin.page.locator("#index-warning-graph")
+    expect(message).to_contain_text("Missing fields: scope_key, aliases")
+    message.get_by_role("button", name="Fix graph Index", exact=True).click()
+    expect(status).to_have_text("The search index is ready. New graphs are added to it when they are built.")
+    assert admin.graph_requests == [("fix_index_fields", {"indexType": "graph"})]
+
+
+def test_fields_added_by_the_check_count_as_ready(admin):
+    admin.graph_check = (200, {"indexExists": True, "missingFields": [], "autoFixed": True, "fieldsAdded": ["aliases"]})
+    status = admin.open_index()
+    expect(admin.page.locator("#index-warning-graph")).to_contain_text("Automatically added fields: aliases")
+    expect(status).to_contain_text("The search index is ready.")
+
+
+def test_the_index_is_not_checked_while_the_feature_is_off(admin):
+    admin.settings["enable_knowledge_graph"] = False
+    admin.open()
+    expect(admin.page.locator("#index-warning-graph")).to_have_count(0)
+    admin.page.wait_for_load_state("networkidle")
+    assert [request["indexType"] for request in admin.index_requests] == ["user", "group", "public"]
 
 
 @pytest.mark.parametrize("waiting,text,button", [
-    (1, "The index is ready, but 1 published graph cannot be searched yet.", "Index Them Now"),
-    (0, "The index is ready. All 2 published graphs can be searched.", "Index All Graphs Again"),
+    (1, "The search index is ready, but 1 published graph cannot be searched yet.", "Index Them Now"),
+    (0, "The search index is ready. All 2 published graphs can be searched.", "Index All Graphs Again"),
 ])
 def test_graphs_can_be_indexed_again(admin, waiting, text, button):
     admin.progress = {"published": 2, "waiting": waiting, "jobs": 0}
     status = admin.open_index()
     expect(status).to_have_text(text)
     admin.page.get_by_role("button", name=button, exact=True).click()
-    expect(status).to_have_text("The index is ready. Adding graphs to it: 2 left.")
+    expect(status).to_have_text("The search index is ready. Adding graphs to it: 2 left.")
     assert admin.graph_requests[0][1]["all"] is (waiting == 0)
 
 
@@ -166,7 +166,7 @@ def test_a_settings_conflict_asks_for_a_reload(admin):
         "code": "settings_conflict", "needsReload": True, "error": "Settings changed since this page was loaded.",
     })
     status = admin.open_index()
-    expect(status).to_contain_text("Reload the page")
+    expect(status).to_contain_text("Reload the page.")
     expect(admin.page.locator("#floating-save-btn")).to_be_disabled()
 
 

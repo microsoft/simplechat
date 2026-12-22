@@ -2,8 +2,8 @@
 # test_knowledge_graph_entity_index.py
 """
 Functional test for putting published knowledge graphs in the search index.
-Version: 1.0.369
-Implemented in: 1.0.369
+Version: 1.0.373
+Implemented in: 1.0.373
 
 This test ensures that a graph published while the search index did not exist becomes searchable
 once an administrator creates it, without a new version and without paying for embeddings that are

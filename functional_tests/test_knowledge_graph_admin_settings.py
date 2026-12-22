@@ -123,13 +123,14 @@ def test_the_classic_script_uses_only_ids_the_pane_has():
     source = (APP_ROOT / "static" / "js" / "admin" / "admin_settings.js").read_text(encoding="utf-8")
     body = "".join(
         source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
-        for name in ("setupKnowledgeGraphSettings", "setupKnowledgeGraphIndex")
+        for name in ("setupKnowledgeGraphSettings", "setupKnowledgeGraphIndexStatus")
     )
     source = (APP_ROOT / "static" / "js" / "admin" / "admin_model_endpoints.js").read_text(encoding="utf-8")
     ids = set(re.findall(r"getElementById\('([^']+)'\)", body))
     ids |= {found for found in re.findall(r'getElementById\("([^"]+)"\)', source) if "knowledge" in found}
-    assert len(ids) == 34
-    markup = pane()
+    assert len(ids) == 33
+    # The index message stands with those of the other search indexes, at the top of the page.
+    markup = pane() + (APP_ROOT / "templates" / "admin_settings.html").read_text(encoding="utf-8")
     assert [identifier for identifier in sorted(ids) if f'id="{identifier}"' not in markup] == []
 
 

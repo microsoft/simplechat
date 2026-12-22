@@ -1,12 +1,13 @@
 # test_v2_admin_knowledge_graph.py
 """
 Browser coverage for the V2 knowledge graph admin controls and the user's opt-in.
-Version: 1.0.369
-Implemented in: 1.0.369
+Version: 1.0.373
+Implemented in: 1.0.373
 
 Loads the production SPA over a closed HTTP boundary, with the real admin field schema and the
-real settings normalizer. Covers the search index panel (create, add fields, index graphs that
-were built without it, errors), the list of users who may have a personal graph, and what a
+real settings normalizer. Covers the graph index beside the other search indexes (create, add
+fields, errors), its status line in the knowledge graph section, indexing graphs that were
+built without it, the list of users who may have a personal graph, and what a
 user sees in Preferences when their personal graph is allowed, not allowed, or no longer allowed.
 """
 
@@ -29,6 +30,7 @@ from ui_tests.fixtures.workspace_authoring import WorkspaceAuthoringFixture
 
 pytestmark = pytest.mark.ui
 ADA = {"id": "user-ada", "displayName": "Ada Example", "email": "ada@contoso.test"}
+READY = (200, {"indexExists": True, "missingFields": []})
 MISSING_INDEX = {
     "error": "The search index was not found.", "indexExists": False, "needsCreation": True,
 }
@@ -38,9 +40,12 @@ class KnowledgeGraphAdmin(AdminSettingsFixture):
     """The knowledge graph section with an in-memory search index and published graphs."""
 
     def __init__(self, page):
-        super().__init__(page, validate_updates=True, sections={"knowledge": ("knowledge-graph-section",)})
+        super().__init__(page, validate_updates=True, sections={
+            "knowledge": ("azure-ai-search-section", "knowledge-graph-section"),
+        })
         self.settings.update({"enable_knowledge_graph": True, "enable_knowledge_graph_personal": True})
-        self.check = (200, {"indexExists": True, "missingFields": []})
+        self.check = READY
+        self.checks = []
         self.progress = {"published": 0, "waiting": 0, "jobs": 0}
         self.writes = []
         self.write_error = None
@@ -60,16 +65,16 @@ class KnowledgeGraphAdmin(AdminSettingsFixture):
         route.fulfill(status=status, json=payload)
 
     def _check(self, route):
-        # Looking at the page must never change the index.
-        assert route.request.post_data_json == {"indexType": "graph", "autoFix": False}
-        self._fulfill(route, *self.check)
+        body = route.request.post_data_json
+        self.checks.append((body["indexType"], body["autoFix"]))
+        self._fulfill(route, *(self.check if body["indexType"] == "graph" else READY))
 
     def _write(self, route):
         self.writes.append((route.request.url.rsplit("/", 1)[-1], copy.deepcopy(route.request.post_data_json)))
         if self.write_error:
             self._fulfill(route, 500, {"error": self.write_error})
             return
-        self.check = (200, {"indexExists": True, "missingFields": []})
+        self.check = READY
         self.progress = {**self.progress, "jobs": self.progress["published"]}
         self._fulfill(route, 200, {"success": True})
 
@@ -87,6 +92,12 @@ class KnowledgeGraphAdmin(AdminSettingsFixture):
         return panel
 
 
+    def open_indexes(self, **options):
+        super().open(ready_region="Azure AI Search", **options)
+        panel = self.page.get_by_test_id("search-indexes-panel")
+        panel.scroll_into_view_if_needed()
+        return panel
+
     def open_group(self, name):
         self.page.get_by_role("button", name=re.compile(f"^{name}")).click()
 
@@ -98,36 +109,70 @@ def admin(page):
     fixture.assert_clean()
 
 
+def row(panel, name):
+    return panel.get_by_role("list", name="Search indexes", exact=True).get_by_role("listitem").filter(has_text=name)
+
+
 @pytest.mark.parametrize("theme,width", [("light", 1440), ("dark", 390)])
-def test_missing_index_is_created_and_the_graphs_go_into_it(admin, theme, width):
+def test_the_graph_index_is_created_beside_the_other_indexes(admin, theme, width):
     admin.check = (404, MISSING_INDEX)
     admin.progress = {"published": 3, "waiting": 3, "jobs": 0}
-    panel = admin.open(theme=theme, width=width)
-    expect(panel.get_by_text("Not created", exact=True)).to_be_visible()
-    expect(panel.get_by_text("search finds nothing in any graph")).to_be_visible()
-    expect(panel.get_by_role("button", name=re.compile("Index"))).to_have_count(0)
+    panel = admin.open_indexes(theme=theme, width=width)
+    graph = row(panel, "Knowledge graph")
+    expect(graph.get_by_text("Not created", exact=True)).to_be_visible()
+    for name in ("Personal workspaces", "Group workspaces", "Public workspaces"):
+        expect(row(panel, name).get_by_text("Ready", exact=True)).to_be_visible()
+        expect(row(panel, name).get_by_role("button")).to_have_count(0)
+    # Checked one after another, adding missing fields, as the classic page does.
+    assert [item for item in admin.checks if item[1]] == [(kind, True) for kind in ("user", "group", "public", "graph")]
     admin.capture(f"index-missing-{theme}-{width}", folder="knowledge-graph-admin")
 
-    panel.get_by_role("button", name="Create index", exact=True).click()
-    expect(panel.get_by_text("The search index was created.")).to_be_visible()
-    expect(panel.get_by_text("Ready", exact=True)).to_be_visible()
-    expect(panel.get_by_text("Adding graphs to the index: 3 left.")).to_be_visible()
+    graph.get_by_role("button", name="Create index: Knowledge graph", exact=True).click()
+    expect(panel.get_by_text("Knowledge graph: the index was created.")).to_be_visible()
+    expect(graph.get_by_text("Ready", exact=True)).to_be_visible()
     assert admin.writes == [("create_index", {"indexType": "graph"})]
 
-    # The panel follows the jobs until they are done.
+
+def test_the_graph_index_is_listed_only_while_the_feature_is_on(admin):
+    admin.settings["enable_knowledge_graph"] = False
+    panel = admin.open_indexes()
+    expect(row(panel, "Public workspaces").get_by_text("Ready", exact=True)).to_be_visible()
+    expect(row(panel, "Knowledge graph")).to_have_count(0)
+    assert "graph" not in {kind for kind, _fix in admin.checks}
+
+
+def test_missing_fields_that_could_not_be_added_can_be_added_by_hand(admin):
+    admin.check = (200, {"indexExists": True, "missingFields": ["scope_key", "aliases"], "autoFixFailed": True,
+                         "error": "Automatic repair failed."})
+    panel = admin.open_indexes()
+    graph = row(panel, "Knowledge graph")
+    expect(graph).to_contain_text("The index lacks these fields: scope_key, aliases. Automatic repair failed.")
+    graph.get_by_role("button", name="Add missing fields: Knowledge graph", exact=True).click()
+    expect(panel.get_by_text("Knowledge graph: the missing fields were added.")).to_be_visible()
+    assert admin.writes == [("fix_index_fields", {"indexType": "graph"})]
+
+
+def test_the_status_line_points_to_the_search_indexes(admin):
+    admin.check = (404, MISSING_INDEX)
+    panel = admin.open()
+    expect(panel.get_by_text("Not created", exact=True)).to_be_visible()
+    expect(panel.get_by_role("button", name="Create index")).to_have_count(0)
+    # Reading the status never changes the index.
+    assert ("graph", False) in admin.checks
+    panel.get_by_role("button", name="Open search indexes", exact=True).click()
+    indexes = admin.page.get_by_test_id("search-indexes-panel")
+    expect(indexes).to_be_in_viewport()
+    indexes.get_by_role("button", name="Create index: Knowledge graph", exact=True).click()
+    expect(panel.get_by_text("Ready", exact=True)).to_be_visible()
+
+
+def test_the_status_line_follows_the_graphs_being_indexed(admin):
+    admin.progress = {"published": 3, "waiting": 3, "jobs": 3}
+    panel = admin.open()
+    expect(panel.get_by_text("Adding graphs to the index: 3 left.")).to_be_visible()
     admin.progress = {"published": 3, "waiting": 0, "jobs": 0}
     expect(panel.get_by_text("All 3 published graphs can be searched.")).to_be_visible(timeout=10_000)
-    admin.capture(f"index-ready-{theme}-{width}", folder="knowledge-graph-admin")
-
-
-def test_missing_fields_are_named_and_added(admin):
-    admin.check = (200, {"indexExists": True, "missingFields": ["scope_key", "aliases"]})
-    panel = admin.open()
-    expect(panel.get_by_text("The index lacks these fields: scope_key, aliases.")).to_be_visible()
-    panel.get_by_role("button", name="Add missing fields", exact=True).click()
-    expect(panel.get_by_text("The missing fields were added.")).to_be_visible()
-    expect(panel.get_by_text("No graph is published yet.")).to_be_visible()
-    assert admin.writes == [("fix_index_fields", {"indexType": "graph"})]
+    admin.capture("status-ready", folder="knowledge-graph-admin")
 
 
 @pytest.mark.parametrize("waiting,text,button", [
@@ -151,19 +196,20 @@ def test_graphs_can_be_indexed_again(admin, waiting, text, button):
 ])
 def test_an_index_that_cannot_be_checked_says_why(admin, check, pill, text):
     admin.check = check
-    panel = admin.open()
-    expect(panel.get_by_text(pill, exact=True)).to_be_visible()
-    expect(panel.get_by_text(text)).to_be_visible()
-    expect(panel.get_by_role("button", name="Create index", exact=True)).to_have_count(0)
+    graph = row(admin.open_indexes(), "Knowledge graph")
+    expect(graph.get_by_text(pill, exact=True)).to_be_visible()
+    expect(graph.get_by_text(text)).to_be_visible()
+    expect(graph.get_by_role("button")).to_have_count(0)
 
 
 def test_a_failed_create_keeps_the_button(admin):
     admin.check = (404, MISSING_INDEX)
     admin.write_error = "The search service refused the request."
-    panel = admin.open()
-    panel.get_by_role("button", name="Create index", exact=True).click()
+    panel = admin.open_indexes()
+    create = panel.get_by_role("button", name="Create index: Knowledge graph", exact=True)
+    create.click()
     expect(panel.get_by_text("The search service refused the request.")).to_be_visible()
-    expect(panel.get_by_role("button", name="Create index", exact=True)).to_be_enabled()
+    expect(create).to_be_enabled()
 
 
 def test_a_user_is_searched_for_assigned_saved_and_removed(admin):

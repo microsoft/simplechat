@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.369 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API and the V2 interface)
+Version: 1.0.373 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API and the V2 interface)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -405,7 +405,7 @@ An entity is asked about once, at its first build. When the model cannot be aske
 
 **Publishing.** A build starts when its workspace has no document left to read. Readers keep the version before until the new one is complete. A failed document is left out, listed in `excluded_document_ids`, and shows `failed` with a reason. A build that stops halfway is deleted and tried again. The first version is not published when no document could be read.
 
-**Search index.** The app never creates `simplechat-graph-index` by itself, because its runtime identity may lack that right. Until an administrator creates it, versions are published with `entity_index_ready: false`. Creating the index, or adding fields to it, from the admin page queues one `index_version` job for each published version that is in use. The job reads the version's entities, embeds them, reusing stored vectors where the text is unchanged, writes them to the index, removes entries of entities that are gone, and marks the version ready. It never changes the graph, calls no chat model and leaves readers on the version they had. These jobs are claimed before others.
+**Search index.** `simplechat-graph-index` goes through the same check, create and add-fields process as the other search indexes, and like them is created on an administrator's request. Until an administrator creates it, versions are published with `entity_index_ready: false`. Creating the index, or adding fields to it, queues one `index_version` job for each published version that is in use. The job reads the version's entities, embeds them, reusing stored vectors where the text is unchanged, writes them to the index, removes entries of entities that are gone, and marks the version ready. It never changes the graph, calls no chat model and leaves readers on the version they had. These jobs are claimed before others.
 
 | Outcome | Meaning |
 |---|---|
@@ -439,7 +439,8 @@ An entity is asked about once, at its first build. When the model cannot be aske
 | V2 admin section `knowledge-graph-section` | `admin_settings_nav.py`, `admin_settings_fields.py`, `ModelPicker.tsx` |
 | Workspace toggle | `functions_group_settings.py`, `functions_public_settings.py` and their policy modules, `WorkspaceSettingsSection.tsx` |
 | Personal toggle | `route_backend_users.py`, `PreferencesTab.tsx` |
-| Search index block | `KnowledgeGraphIndexPanel.tsx`, `setupKnowledgeGraphIndex` in `admin_settings.js`, `route_backend_settings.py`, `route_backend_knowledge_graph_index.py` |
+| Search index controls, shared with the other indexes | `route_backend_settings.py`, the index messages in `admin_settings.html` and `admin_settings.js`, `SearchIndexesPanel.tsx` |
+| Search index status line and re-indexing | `KnowledgeGraphIndexPanel.tsx`, `setupKnowledgeGraphIndexStatus` in `admin_settings.js`, `route_backend_knowledge_graph_index.py` |
 | Activity | `log_knowledge_graph_settings_change` (owners) and `log_knowledge_graph_access_change` (administrators) in `functions_activity_logging.py` |
 
 - The owner's stored choice is kept while administrators disallow a workspace. It has no effect until they allow it again.
@@ -472,7 +473,7 @@ Running `publish_version` again after an interruption finishes the same publish.
 
 **Ontology.** `save_ontology` raises `revision` only when the types change, because extractions are cached against it.
 
-**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. The Bicep deployment creates the index with the others when it is missing. The Terraform and Azure CLI deployers create no index, so there it is created from the admin page. Opening the page checks this index only when its block is on screen, and never changes it. `create_index` and `fix_index_fields` accept an optional `settings_etag`, answer 409 with `needsReload` when it is out of date, and return the new one; for the graph index they also return `reindexQueued`, the number of graphs queued, or `null` when queueing failed. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
+**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. The Bicep deployment creates the index with the others when it is missing. The Terraform and Azure CLI deployers create no index, so there it is created from the admin page, like the others. The admin pages check it with the other indexes while the knowledge graph is on, and the check adds missing fields. When the index is created or gets fields, the answer carries `reindexQueued`: the number of graphs queued, or `null` when queueing failed. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
 
 ### Read API
 
@@ -609,7 +610,7 @@ The feature is off by default. Once it is on for a workspace, its graph is built
 
 ### Turn it on (administrators)
 
-Everything is on **Admin Settings** > **Knowledge** > **Knowledge Graph**, in both interfaces. The new interface keeps the lists under **Assigned workspaces** and **Assigned users**, and steps 4 and 6 under **Building the graph**; select a group to open it. Before you start, Azure AI Search must be connected and at least one chat model available.
+Everything is on **Admin Settings** > **Knowledge** > **Knowledge Graph**, in both interfaces. The new interface keeps the lists under **Assigned workspaces** and **Assigned users**, and step 4 under **Building the graph**; select a group to open it. Before you start, Azure AI Search must be connected and at least one chat model available.
 
 1. Turn on **Enable the knowledge graph**. The rest of the settings appear.
 2. Choose the kinds of workspace that may use it. Group and public workspaces are on; personal workspaces are off.
@@ -618,13 +619,17 @@ Everything is on **Admin Settings** > **Knowledge** > **Knowledge Graph**, in bo
     - **Personal workspaces:** once **Personal workspaces** is on, **Only assigned users** appears, on by default. Add the users to its list, or turn the switch off to allow everyone. With nobody on the list, no user can use it.
 4. Choose the **Extraction Model**. The list holds the chat models you have made available, each with its score from 0 to 5 or "not measured". The highest score is suggested.
 5. Save.
-6. Under **Search index**, select **Create index**. The state changes to **Ready**. If creation fails because the app's identity may not create indexes, create the index from `ai_search-index-graph.json` in the Azure portal instead, then select **Check again** and **Index them now**. The Bicep deployment creates the index for you.
+6. Create the search index where the other search indexes are created:
+    - **New interface:** open **Admin Settings** > **Knowledge** > **Search Index** > **Azure AI Search**. Under **Search indexes**, select **Create index** beside **Knowledge graph**.
+    - **Classic interface:** after the save in step 5, the message **Knowledge graph index** appears at the top of the page. Select **Create graph Index**.
+
+    The Bicep deployment creates the index for you. If creation fails because the app's identity may not create indexes, create it from `ai_search-index-graph.json` in the Azure portal, as for the other indexes. **Search index** in the Knowledge Graph settings says when it is ready.
 7. Tell the owners of those workspaces that they can turn it on. Nothing is built, and no tokens are used, until they do.
 
 Later:
 
-- **An update of the app needs new index fields.** The state is **Needs an update** and names the fields. Select **Add missing fields**.
-- **Graphs were built before the index existed.** The app adds them after it creates or updates the index. **Index them now** does it for an index created outside the app. **Index all graphs again** refills an index that lost entries.
+- **An update of the app needs new index fields.** They are added when the indexes are checked, as for the other indexes. If that fails, the same place names the missing fields and offers to add them.
+- **Graphs were built before the index existed.** The app adds them after it creates or updates the index. For an index created outside the app, select **Index them now** in the Knowledge Graph settings. **Index all graphs again** refills an index that lost entries.
 - **You remove a workspace or user from a list.** Its graph stops being used and updated at once. The stored graph and the owner's choice are kept, and both count again when you allow it again.
 
 ### Turn it on for a workspace (owners)
@@ -660,8 +665,8 @@ Settings and enablement:
 - `functional_tests/test_knowledge_graph_settings_apis.py`: the group and public settings section, and the personal setting.
 - `functional_tests/test_knowledge_graph_admin_settings.py`: defaults, classic and V2 parity, saving, the extraction score, sanitizing and the activity record.
 
-- `functional_tests/test_admin_settings_diagnostics_routes.py`: creating, checking and updating the graph index through the real admin routes, with revisions.
-- `ui_tests/test_v2_admin_knowledge_graph.py` and `ui_tests/test_admin_knowledge_graph_classic.py`: the search index block and the user list in both admin interfaces, and what Preferences shows.
+- `functional_tests/test_admin_settings_diagnostics_routes.py`: creating, checking and updating the graph index through the real admin routes.
+- `ui_tests/test_v2_admin_knowledge_graph.py` and `ui_tests/test_admin_knowledge_graph_classic.py`: the graph index beside the other indexes, its status line, and the user list in both admin interfaces, and what Preferences shows.
 
 Creating the index and re-indexing have not been run against a live search service.
 

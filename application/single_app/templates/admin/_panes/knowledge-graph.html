@@ -101,13 +101,10 @@
                         <h6>Building the graph</h6>
                         <div class="mb-3" id="knowledge-graph-index">
                             <div class="form-label">Search Index</div>
-                            <div class="alert alert-secondary py-2 mb-2" id="knowledge-graph-index-status" role="status">Checking the search index...</div>
-                            <div class="d-flex flex-wrap gap-2">
-                                <button type="button" class="btn btn-sm btn-primary d-none" id="knowledge-graph-index-fix-btn">Create Index</button>
-                                <button type="button" class="btn btn-sm btn-outline-primary d-none" id="knowledge-graph-index-reindex-btn">Index Them Now</button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" id="knowledge-graph-index-check-btn">Check Again</button>
-                            </div>
-                            <div class="form-text">The search index that lets search and answers find what is in a graph.</div>
+                            <div class="alert alert-secondary py-2 mb-2" id="knowledge-graph-index-status" role="status">{% if settings.enable_knowledge_graph %}Checking the search index...{% else %}Save with the knowledge graph turned on, and the search index is checked.{% endif %}</div>
+                            <a href="#index-warning-graph" class="btn btn-sm btn-outline-primary d-none" id="knowledge-graph-index-link">Go to the Knowledge Graph Index Message</a>
+                            <button type="button" class="btn btn-sm btn-outline-primary d-none" id="knowledge-graph-index-reindex-btn">Index Them Now</button>
+                            <div class="form-text">The search index that lets search and answers find what is in a graph. It is created and updated with the other search indexes, at the top of this page.</div>
                         </div>
                         <div class="mb-3">
                             <label for="knowledge_graph_extraction_model" class="form-label">Extraction Model</label>

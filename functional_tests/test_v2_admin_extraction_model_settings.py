@@ -206,6 +206,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "_seed_connections_on_first_enable": lambda *_args: None,
             "validate_content_screening_settings": lambda *_args: None,
             "_log_governance_setting_changes": lambda *_args: None,
+            "describe_knowledge_graph_access_changes": lambda *_args: {},
             "_refresh_branding_static_files": lambda: None,
             "ensure_m365_workflow_encryption_key": lambda _settings: {"status": "ready"},
             "supports_model_capability": connections.supports_model_capability,

@@ -544,6 +544,14 @@
     <button type="button" id="fix-public-index-btn" class="btn btn-sm btn-primary ms-2">Add missing public-fields</button>
 </div>
 
+{% if settings.enable_knowledge_graph %}
+<div id="index-warning-graph" class="alert alert-warning d-none" role="alert">
+    <strong>Knowledge graph index:</strong>
+    <span id="missing-fields-graph"></span>
+    <button type="button" id="fix-graph-index-btn" class="btn btn-sm btn-primary ms-2">Add missing graph-fields</button>
+</div>
+{% endif %}
+
 <!-- Flash messages display section -->
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}

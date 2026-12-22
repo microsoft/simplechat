@@ -193,7 +193,6 @@ with offline_app_imports(), ExitStack() as stack:
 
     phase("graph index creation and update")
     graph_index = indexes.pop("simplechat-graph-index")
-    revision = store.read(use_cosmos=True)["_etag"]
 
     def read_index(name):
         if name not in indexes:
@@ -211,30 +210,29 @@ with offline_app_imports(), ExitStack() as stack:
             response = client.post(f"/api/admin/settings/{action}", json={"indexType": "graph", **payload})
             return response.status_code, response.get_json()
 
-        for action in ("create_index", "fix_index_fields"):
-            check(post(action, settings_etag="")[0] == 400, "An invalid form revision was accepted")
-            status, body = post(action, settings_etag="stale")
-            check(status == 409 and body["needsReload"], str(body))
-        check(create.call_count == 0 and queue.call_count == 0, "A stale form changed the index")
-
-        status, body = post("create_index", settings_etag=revision)
+        status, body = post("check_index_fields")
+        check(status == 404 and body["needsCreation"], str(body))
+        check(create.call_count == 0 and queue.call_count == 0, "A check created the index")
+        status, body = post("create_index")
         check(status == 200 and body["reindexQueued"] == 3, str(body))
-        check(body["settings_etag"] == store.read(use_cosmos=True)["_etag"], "The new revision was not returned")
         check(queue.call_args.kwargs == {"requested_by": "offline-admin", "everything": True}, str(queue.call_args))
-        revision = body["settings_etag"]
         check(post("create_index")[0] == 409 and queue.call_count == 1, "An existing index was created again")
 
-        status, body = post("check_index_fields", autoFix=False, settings_etag=revision)
+        status, body = post("check_index_fields", autoFix=False)
         check(status == 200 and body["missingFields"] == [], str(body))
         created = indexes["simplechat-graph-index"]
         created.fields = [field for field in created.fields if field.name != "entity_type"]
-        status, body = post("check_index_fields", autoFix=False, settings_etag=revision)
+        status, body = post("check_index_fields", autoFix=False)
         check(status == 200 and body["missingFields"] == ["entity_type"], str(body))
         check(queue.call_count == 1, "A check changed the index")
-        status, body = post("fix_index_fields", settings_etag=revision)
+        status, body = post("fix_index_fields")
         check(status == 200 and body["added"] == ["entity_type"] and body["reindexQueued"] == 3, str(body))
         status, body = post("fix_index_fields")
         check(body["status"] == "nothingToAdd" and "reindexQueued" not in body and queue.call_count == 2, str(body))
+        repaired = indexes["simplechat-graph-index"]
+        repaired.fields = [field for field in repaired.fields if field.name != "entity_type"]
+        status, body = post("check_index_fields")
+        check(status == 200 and body["autoFixed"] and body["reindexQueued"] == 3, str(body))
 
         del indexes["simplechat-graph-index"]
         queue.side_effect = ServiceRequestError("private provider details")

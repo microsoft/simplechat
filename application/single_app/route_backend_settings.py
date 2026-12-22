@@ -383,7 +383,7 @@ def run_admin_settings_connection_test(payload):
         return jsonify({'error': str(exc)}), 500
 
 
-# The knowledge graph index is optional: only the Knowledge Graph settings check it, not every page load.
+# The admin pages check the graph index only while the knowledge graph is turned on.
 SEARCH_INDEX_TYPES = ('user', 'group', 'public', 'graph')
 INVALID_INDEX_TYPE_MESSAGE = 'Invalid indexType. Must be "user", "group", "public", or "graph"'
 
@@ -396,14 +396,6 @@ def _index_settings_for_revision(expected_etag=None):
             "settings_conflict",
         )
     return settings
-
-
-def _requested_settings_revision(data):
-    """The settings revision an index request was made from, or None when it names none."""
-    revision = data.get('settings_etag') if isinstance(data, dict) else None
-    if revision is not None and (not isinstance(revision, str) or not revision.strip()):
-        raise ValueError('The settings revision is invalid.')
-    return revision
 
 
 def _index_configuration_error_response(error):
@@ -867,10 +859,6 @@ def register_route_backend_settings(bp):
             idx_type = data.get('indexType')
             if idx_type not in SEARCH_INDEX_TYPES:
                 return jsonify({'error': INVALID_INDEX_TYPE_MESSAGE}), 400
-            try:
-                expected_etag = _requested_settings_revision(data)
-            except ValueError as error:
-                return jsonify({'error': str(error)}), 400
 
             # load your “golden” JSON schema
             json_name = secure_filename(f'ai_search-index-{idx_type}.json')
@@ -880,7 +868,7 @@ def register_route_backend_settings(bp):
                 raise Exception("Invalid file path")
             with open(json_path, 'r') as f:
                 full_def = json.load(f)
-            settings = _index_settings_for_revision(expected_etag)
+            settings = get_settings()
             full_def = build_embedding_index_schema(full_def, settings)
 
             client    = get_index_client()
@@ -892,8 +880,8 @@ def register_route_backend_settings(bp):
 
             if not missing_defs:
                 with embedding_index_maintenance(settings):
-                    revision = record_embedding_index_schema(index_obj, settings, expected_etag=expected_etag)
-                return jsonify({'status': 'nothingToAdd', 'settings_etag': revision}), 200
+                    record_embedding_index_schema(index_obj, settings)
+                return jsonify({'status': 'nothingToAdd'}), 200
 
             new_fields = []
             for fld in missing_defs:
@@ -942,16 +930,12 @@ def register_route_backend_settings(bp):
             index_obj.etag = "*"
             with embedding_index_maintenance(settings):
                 updated_index = client.create_or_update_index(index_obj)
-                revision = record_embedding_index_schema(updated_index, settings, expected_etag=expected_etag)
+                record_embedding_index_schema(updated_index, settings)
 
             added = [f.name for f in new_fields]
-            return jsonify({
-                'status': 'success', 'added': added, 'settings_etag': revision, **_queue_graph_reindex(idx_type),
-            }), 200
+            return jsonify({'status': 'success', 'added': added, **_queue_graph_reindex(idx_type)}), 200
 
         except AIConnectionError as exc:
-            if exc.code == 'settings_conflict':
-                return _index_configuration_error_response(exc)
             return jsonify({'error': exc.public_message, 'code': exc.code, 'needsRecreation': True}), 409
         except (AzureError, ValueError, OSError) as exc:
             log_event("[EMBEDDING] Index maintenance failed", extra={"error_type": type(exc).__name__})
@@ -969,10 +953,6 @@ def register_route_backend_settings(bp):
 
             if idx_type not in SEARCH_INDEX_TYPES:
                 return jsonify({'error': INVALID_INDEX_TYPE_MESSAGE}), 400
-            try:
-                expected_etag = _requested_settings_revision(data)
-            except ValueError as error:
-                return jsonify({'error': str(error)}), 400
 
             # Load the JSON schema
             json_name = secure_filename(f'ai_search-index-{idx_type}.json')
@@ -988,7 +968,7 @@ def register_route_backend_settings(bp):
                 index_definition = json.load(f)
 
             # Check if Azure AI Search is configured
-            settings = _index_settings_for_revision(expected_etag)
+            settings = get_settings()
             index_definition = build_embedding_index_schema(index_definition, settings)
             if not settings.get(
                 "azure_apim_ai_search_endpoint" if settings.get("enable_ai_search_apim")
@@ -1019,14 +999,13 @@ def register_route_backend_settings(bp):
             # Create the index
             with embedding_index_maintenance(settings):
                 result = client.create_index(index)
-                revision = record_embedding_index_schema(result, settings, expected_etag=expected_etag)
+                record_embedding_index_schema(result, settings)
             
             return jsonify({
                 'status': 'success',
                 'message': f'Successfully created index "{result.name}"',
                 'indexName': result.name,
                 'fieldsCount': len(result.fields),
-                'settings_etag': revision,
                 **_queue_graph_reindex(idx_type),
             }), 200
 
