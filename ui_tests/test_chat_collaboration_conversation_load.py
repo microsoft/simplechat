@@ -11,6 +11,8 @@ shared conversations, and that it still performs the search highlight, task
 document, and comparison chat upload side effects the personal loader provided.
 
 Regression coverage for issue #1281.
+Updated for the current collaboration loader: 1.0.336 (loadConversationMessages
+now returns { messages, eventCursor } so the event stream resumes after history).
 """
 
 from contextlib import contextmanager
@@ -30,6 +32,7 @@ COLLABORATION_JS = (
     REPO_ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-collaboration.js"
 )
 CONVERSATION_ID = "9f615422-f4d8-4352-ad09-016cb3d735c1"
+EVENT_CURSOR = 17
 
 COLLABORATION_MESSAGES = [
     {
@@ -92,12 +95,15 @@ def _extract_loader_source():
     collaboration_source = COLLABORATION_JS.read_text(encoding="utf-8")
 
     start_marker = "function reapplyPendingSearchHighlight() {"
-    end_marker = "    return messages;\n}"
+    loader_marker = "async function loadConversationMessages(conversationId) {"
+    end_marker = "\n}\n"
     start_index = collaboration_source.find(start_marker)
     assert start_index != -1, "Expected reapplyPendingSearchHighlight() in chat-collaboration.js."
 
-    end_index = collaboration_source.find(end_marker, start_index)
-    assert end_index != -1, "Expected loadConversationMessages() to end with 'return messages;'."
+    loader_index = collaboration_source.find(loader_marker, start_index)
+    assert loader_index != -1, "Expected loadConversationMessages() after reapplyPendingSearchHighlight()."
+    end_index = collaboration_source.find(end_marker, loader_index)
+    assert end_index != -1, "Expected the end of loadConversationMessages()."
 
     loader_source = collaboration_source[start_index:end_index + len(end_marker)]
     assert "async function loadConversationMessages(conversationId) {" in loader_source, (
@@ -226,7 +232,7 @@ def test_shared_conversation_loads_only_from_collaboration_endpoint(playwright):
         route.fulfill(
             status=200,
             content_type="application/json",
-            body=json.dumps({"messages": COLLABORATION_MESSAGES}),
+            body=json.dumps({"messages": COLLABORATION_MESSAGES, "event_cursor": EVENT_CURSOR}),
         )
 
     page.route("**/conversation/*/messages*", handle_personal_messages)
@@ -244,11 +250,14 @@ def test_shared_conversation_loads_only_from_collaboration_endpoint(playwright):
                 "() => { window.searchHighlight = { term: 'telemetry', timestamp: Date.now() }; }"
             )
 
-            loaded_message_ids = page.evaluate(
+            load_result = page.evaluate(
                 """
                 async (conversationId) => {
-                    const messages = await window.__loadConversationMessages(conversationId);
-                    return messages.map(message => message.id);
+                    const result = await window.__loadConversationMessages(conversationId);
+                    return {
+                        messageIds: result.messages.map(message => message.id),
+                        eventCursor: result.eventCursor,
+                    };
                 }
                 """,
                 CONVERSATION_ID,
@@ -278,7 +287,10 @@ def test_shared_conversation_loads_only_from_collaboration_endpoint(playwright):
     )
     assert CONVERSATION_ID in collaboration_endpoint_requests[0]
 
-    assert loaded_message_ids == [message["id"] for message in COLLABORATION_MESSAGES]
+    assert load_result["messageIds"] == [message["id"] for message in COLLABORATION_MESSAGES]
+    assert load_result["eventCursor"] == EVENT_CURSOR, (
+        "Expected the loader to hand back the event cursor so live events resume after history."
+    )
     assert rendered_message_ids == [message["id"] for message in COLLABORATION_MESSAGES]
 
     call_names = [call["name"] for call in spy_calls]

@@ -6,12 +6,19 @@ Implemented in: 0.250.195
 
 These tests ensure newly linked configuration cards are searchable and open
 the matching tab and section from the Admin Settings left sidebar.
+Updated for the current Admin Settings navigation: 1.0.336 (sidebar renders
+from admin_settings_nav, cards moved to the reworked tabs, two labels renamed).
 """
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
+from test_support.nav import iter_tabs  # noqa: E402  (Admin Settings navigation map)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -37,8 +44,8 @@ ADMIN_STORAGE_STATE = (
 )
 EXPECTED_DESTINATIONS = [
     (
-        "Document Action Capabilities",
-        "agents",
+        "Document Actions",
+        "actions",
         "document-action-capabilities-card",
     ),
     (
@@ -48,32 +55,32 @@ EXPECTED_DESTINATIONS = [
     ),
     (
         "Governance Feature Toggles",
-        "governance",
+        "feature-governance",
         "governance-feature-toggles-section",
     ),
     (
         "MCP Action Destination Governance",
-        "governance",
+        "mcp-governance",
         "governance-mcp-destination-section",
     ),
     (
         "Inbound MCP Source Governance",
-        "governance",
+        "mcp-governance",
         "governance-inbound-mcp-section",
     ),
     (
         "Feature Policies",
-        "governance",
+        "governance-policies",
         "governance-feature-policies-section",
     ),
     (
         "Delegated Item Policies",
-        "governance",
+        "governance-policies",
         "governance-item-policies-section",
     ),
-    ("Chat AI Notice", "general", "ai-notice-section"),
-    ("Terms of Use", "general", "terms-of-use-section"),
-    ("Model Endpoints", "ai-models", "multi-endpoint-configuration"),
+    ("Chat AI Notice", "notices", "ai-notice-section"),
+    ("Terms of Use", "notices", "terms-of-use-section"),
+    ("AI Connections", "model-endpoints", "multi-endpoint-configuration"),
     (
         "Automatic Data Refresh",
         "control-center-config",
@@ -84,31 +91,31 @@ EXPECTED_DESTINATIONS = [
         "control-center-config",
         "control-center-overview-section",
     ),
-    ("Conversation Cache", "scale", "conversation-cache-section"),
-    ("File Downloads", "workspaces", "file-download-settings-section"),
-    ("Chat File Uploads", "workspaces", "chat-file-uploads-section"),
+    ("Conversation Cache", "redis-caching", "conversation-cache-section"),
+    ("File Downloads", "files-sharing", "file-download-settings-section"),
+    ("Chat File Uploads", "chat-experience", "chat-file-uploads-section"),
     (
         "Multi-Modal Vision Analysis",
-        "workspaces",
+        "extraction",
         "multimodal-vision-section",
     ),
-    ("Workspace Scope Lock", "workspaces", "workspace-scope-lock-section"),
+    ("Workspace Scope Lock", "chat-experience", "workspace-scope-lock-section"),
     (
         "Desktop Conversation Notifications",
-        "safety",
+        "feedback-alerts",
         "desktop-notifications-section",
     ),
-    ("URL Access", "search-extract", "url-access-section"),
-    ("Deep Research", "search-extract", "source-review-section"),
-    ("Chunk Sizes", "search-extract", "chunk-size-section"),
+    ("URL Access", "web-research", "url-access-section"),
+    ("Deep Research", "web-research", "source-review-section"),
+    ("Chunk Sizes", "extraction", "chunk-size-section"),
     (
         "AI Video Intelligence",
-        "search-extract",
+        "audio-video",
         "video-intelligence-section",
     ),
     (
         "AI Voice Conversations",
-        "search-extract",
+        "audio-video",
         "ai-voice-chat-section",
     ),
 ]
@@ -127,21 +134,34 @@ def _require_ui_environment():
 
 @pytest.mark.ui
 def test_admin_sidebar_exposes_every_new_card_destination():
-    """Validate the versioned HTML and JavaScript navigation contract."""
-    admin_source = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    """Validate the navigation map, sidebar template and script contract.
+
+    The sidebar renders every tab and section from ``admin_settings_nav``, so
+    each destination is checked in the map, the sidebar must render the map's
+    tab and section ids, and the script must resolve unaliased section ids to
+    the card with the same id.
+    """
+    admin_source = read_composed_template(ADMIN_TEMPLATE)
     sidebar_source = SIDEBAR_TEMPLATE.read_text(encoding="utf-8")
     script_source = SIDEBAR_SCRIPT.read_text(encoding="utf-8")
+    nav_sections = {
+        section["id"]: (tab["id"], section["label"])
+        for _, tab in iter_tabs()
+        for section in tab["sections"]
+    }
+
+    assert (
+        'data-tab="{{ admin_tab.id }}" data-section="{{ admin_section.id }}"'
+        in sidebar_source
+    )
+    assert '<span class="nav-text">{{ admin_section.label }}</span>' in sidebar_source
+    assert "sectionMap[sectionId] || sectionId" in script_source
 
     for label, tab_id, section_id in EXPECTED_DESTINATIONS:
         assert f'id="{section_id}"' in admin_source
-        assert (
-            f'data-tab="{tab_id}" data-section="{section_id}"'
-            in sidebar_source
-        )
-        assert f'<span class="nav-text">{label}</span>' in sidebar_source
-        assert f"'{section_id}': '{section_id}'" in script_source
+        assert nav_sections.get(section_id) == (tab_id, label)
 
-    assert 'data-section="multimedia-support-section"' not in sidebar_source
+    assert "multimedia-support-section" not in nav_sections
     assert "noResultsDiv.innerHTML" not in script_source
     assert "message.textContent" in script_source
 

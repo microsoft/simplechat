@@ -7,6 +7,7 @@ Implemented in: 0.261.128
 Management baseline expanded in: 0.261.129
 Personal sharing baseline expanded in: 0.261.130
 Downloads keep their names whatever the personal routes send: 0.261.164
+Updated for the current workspace (Upload gated on documents_available): 1.0.336
 
 The real SPA runs against closed synthetic personal APIs. A saved active group
 must not retarget personal reads, filtering, selection, or metadata writes.
@@ -83,6 +84,8 @@ class PersonalDocumentFixture(WorkspaceAuthoringFixture):
         payload["scope"]["active_group_id"] = "unrelated-active-group"
         payload["scope"]["groups"] = [{"id": "unrelated-active-group", "name": "Unrelated group"}]
         payload["features"]["enable_file_sharing"] = True
+        # Upload is offered only when the deployment reports documents ready (1.0.53).
+        payload["features"]["documents_available"] = True
         return payload
 
     def _dispatch(self, route, entry):

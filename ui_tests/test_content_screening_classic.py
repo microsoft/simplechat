@@ -3,8 +3,13 @@
 Classic Content Screening policy, hold, review, and remediation workflows.
 Version: 0.261.230
 Implemented in: 0.261.106
+A modal opened and closed at once waits for Bootstrap to finish showing it, so the Close is not ignored: 1.0.336
 Empty-policy scan feedback implemented in: 0.261.114
 Approvals screening notice follows the screening setting from: 0.261.230
+Updated for the current classic UI: 1.0.336 (the workspace toolbar renders only while
+app_settings.enable_content_screening is on, the master switch stays editable without
+Enhanced Citations for chat-only checks, configuration writes carry the uploads
+checkpoint, and the Approvals page also reads support-data consent requests).
 
 Uses the existing local/Azure Playwright connection fixture and a closed,
 synthetic API boundary. No application accounts, real documents, secrets,
@@ -23,14 +28,46 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
 from content_screening_classic import ClassicScreeningFixture, USER_ID, content_unit
 from playwright_connection import connect_options  # noqa: F401
+from ui_tests.fixtures.bootstrap_modal import wait_for_modal_shown
 
 
 pytestmark = pytest.mark.ui
 
 
+class ToolbarScreeningFixture(ClassicScreeningFixture):
+    """Render pages with the capability flag the classic toolbar now reads.
+
+    The workspace toolbar renders only while ``app_settings.enable_content_screening``
+    is on, so the rendered app settings follow the fixture's configuration.
+    """
+
+    def _markup(self, template):
+        environment = self._environment()
+        environment.globals["url_for"] = lambda endpoint, **values: "/static/" + values.get("filename", "")
+        return environment.get_template(template).render(
+            app_settings={
+                "app_title": "Synthetic screening UI",
+                "enable_content_screening": self.config["enabled"],
+            },
+            settings={
+                "enable_content_screening": self.config["enabled"],
+                "enable_enhanced_citations": self.config["enhanced_citations_enabled"],
+            },
+            session={"user": {"oid": USER_ID, "roles": ["User", "Admin"]}},
+            config={"VERSION": "0.261.106"},
+            admin_landing_tab="content-screening",
+        )
+
+
 @pytest.fixture
 def classic_screening(page):
-    fixture = ClassicScreeningFixture(page)
+    fixture = ToolbarScreeningFixture(page)
+    # The Approvals page now also lists support-data consent requests. Answer
+    # that read with an empty page; routes added later take precedence.
+    page.route(
+        "**/api/support-export-consents*",
+        lambda route: route.fulfill(json={"items": [], "next": None}),
+    )
     yield fixture
     fixture.assert_clean()
 
@@ -63,7 +100,9 @@ def test_classic_policy_prerequisites_fail_closed(classic_screening):
     classic_screening.open_admin()
     page = classic_screening.page
     toggle = page.locator("#enable_content_screening")
-    expect(toggle).to_be_disabled()
+    # Chat-only checks do not need Enhanced Citations, so the master switch
+    # stays editable; workspace scans still fail closed on the prerequisite.
+    expect(toggle).to_be_enabled()
     expect(toggle).not_to_be_checked()
     expect(page.locator("#screening-admin-policy")).to_contain_text("private storage")
     expect(page.locator("#screening-scan-global")).to_be_disabled()
@@ -273,9 +312,14 @@ def test_classic_unicode_span_preview_rescan_and_explicit_clean_approval(classic
     assert classic_screening.decisions == []
     page.locator("#screening-submit-candidate").click()
     confirm_action(page)
+    # Loading the candidate re-renders the review and clears the reason, so
+    # wait for the scanned candidate before writing the decision reason.
+    expect(page.locator("#screening-unit-text")).not_to_contain_text("secret")
+    expect(page.locator("#screening-candidate-pending")).not_to_be_visible(timeout=10000)
+    expect(page.locator("#screening-review-coverage")).to_contain_text("coverage complete")
+    page.wait_for_load_state("networkidle")
     page.locator("#screening-decision-reason").fill("Reviewed the fully scanned clean candidate.")
     expect(page.locator("#screening-approve-clean")).to_be_enabled()
-    expect(page.locator("#screening-unit-text")).not_to_contain_text("secret")
     assert classic_screening.remediations[-1] == classic_screening.previews[-1]
     assert classic_screening.decisions == []
     page.locator("#screening-approve-clean").click()
@@ -418,6 +462,7 @@ def test_classic_delete_requires_confirmation_and_clears_evidence(classic_screen
     page = classic_screening.page
     page.locator("#screening-decision-reason").fill("Remove this synthetic test document.")
     page.locator("#screening-delete").click()
+    wait_for_modal_shown(page.locator("#screening-confirm-modal"))
     page.locator("#screening-confirm-modal").get_by_role("button", name="Cancel", exact=True).click()
     expect(page.locator("#screening-confirm-modal")).not_to_be_visible()
     assert classic_screening.decisions == []
@@ -518,7 +563,7 @@ def test_classic_disable_new_scans_preserves_review_holds(classic_screening, dir
     if dirty_policy:
         expect(page.get_by_label("Rule name", exact=True)).to_have_value("Keep my policy edits")
     assert not classic_screening.policy_writes
-    assert classic_screening.configuration_writes == [{"enabled": False}]
+    assert classic_screening.configuration_writes == [{"enabled": False, "workspace_uploads_enabled": True}]
     assert classic_screening.review["state"] == "pending_review"
     assert classic_screening.decisions == []
     classic_screening.open_workspace()
