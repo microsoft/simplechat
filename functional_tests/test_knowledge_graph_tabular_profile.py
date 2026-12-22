@@ -2,8 +2,8 @@
 # test_knowledge_graph_tabular_profile.py
 """
 Functional test for the knowledge graph's tabular profile pass.
-Version: 1.0.345
-Implemented in: 1.0.345
+Version: 1.0.358
+Implemented in: 1.0.358
 
 This test ensures that a tabular file's tables are listed and profiled as the graph's column
 classification needs them: every row is read, exact counts hold up to the value limit and are

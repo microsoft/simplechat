@@ -88,7 +88,8 @@ def environment(monkeypatch):
         "is_group_workspace_file_download_admin_enabled", "_get_workspace_policy_target_id",
         "normalize_file_download_allowed_group_ids",
         "is_public_workspace_file_download_admin_enabled", "normalize_file_download_allowed_public_workspace_ids",
-        "normalize_file_sync_allowed_public_workspace_ids",
+        "normalize_file_sync_allowed_public_workspace_ids", "normalize_knowledge_graph_allowed_group_ids",
+        "normalize_knowledge_graph_allowed_public_workspace_ids",
     }, settings_namespace)
     branding_namespace = {
         "DEFAULT_WORKSPACE_HERO_COLOR": "#0078d4",
@@ -126,6 +127,10 @@ def environment(monkeypatch):
         "functions_workspace_branding": module_stub("functions_workspace_branding", **branding_namespace),
         "functions_workspace_sections": module_stub(
             "functions_workspace_sections", WORKSPACE_SECTION_GROUPS=section_groups,
+            KNOWLEDGE_GRAPH_SECTION_ID="graph",
+            # The real resolver, which loads below with the policy modules.
+            knowledge_graph_section_reported=lambda *scope: importlib.import_module(
+                "functions_knowledge_graph_settings").is_knowledge_graph_allowed_for_scope(*scope),
         ),
         # Public workspaces are out of scope here, but the context module imports their
         # lookups at load time. These stand in for the Cosmos-backed functions only.
@@ -142,7 +147,7 @@ def environment(monkeypatch):
     # pass unnoticed.
     for name in ("functions_group_document_policy", "functions_group_prompt_policy",
                  "functions_public_document_policy", "functions_group_settings_policy",
-                 "functions_public_settings_policy"):
+                 "functions_public_settings_policy", "functions_knowledge_graph_settings"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.syspath_prepend(str(APP_ROOT))
     for name, module in modules.items():

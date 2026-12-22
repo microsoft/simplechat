@@ -16,6 +16,7 @@ import {
     KeyRound,
     Link2,
     MessageSquareQuote,
+    Network,
     Plug,
     Server,
     Sparkles,
@@ -33,6 +34,7 @@ import { DocumentsSection } from './DocumentsSection';
 import { EndpointsSection } from './EndpointsSection';
 import { FileSourcesSection } from './FileSourcesSection';
 import { IdentitiesSection } from './IdentitiesSection';
+import { KnowledgeGraphSection } from './KnowledgeGraphSection';
 import { LinksSection } from './LinksSection';
 import { PromptsSection } from './PromptsSection';
 import { TagsSection } from './TagsSection';
@@ -103,6 +105,18 @@ export const WORKSPACE_SECTIONS: WorkspaceSectionDefinition[] = [
         blurb: 'Wording you have refined once and want to reuse in chat.',
         layout: 'full',
         render: () => <PromptsSection />,
+    },
+    {
+        id: 'graph',
+        label: 'Knowledge graph',
+        group: 'knowledge',
+        icon: Network,
+        blurb: 'The people, organizations and things your files mention, and how they connect.',
+        layout: 'full',
+        // Reported by the server only once an administrator turns the feature on.
+        hideWhenUnreported: true,
+        render: (context) => context.ownerId
+            ? <KnowledgeGraphSection scopeType="personal" scopeId={context.ownerId} canSeeVersions /> : null,
     },
     {
         id: 'agents',

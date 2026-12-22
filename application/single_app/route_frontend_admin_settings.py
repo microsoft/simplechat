@@ -72,6 +72,7 @@ from functions_mcp_server_config import (
 )
 from functions_mcp_server_registry import get_inbound_mcp_tool_registry
 from functions_file_sync import FILE_SYNC_DEFAULTS, get_file_sync_config
+from functions_knowledge_graph_settings import build_graph_extraction_model_scores, parse_knowledge_graph_admin_form
 from functions_source_review import SOURCE_REVIEW_DEFAULTS, get_source_review_config, get_source_review_runtime_capabilities, normalize_source_review_js_rendering_enabled, parse_source_review_list, peek_source_review_runtime_capabilities
 from functions_control_center_schedule import (
     calculate_next_control_center_auto_refresh_run,
@@ -1176,6 +1177,7 @@ def register_route_frontend_admin_settings(bp):
                 app_settings=settings_for_template,
                 settings=settings_for_template,
                 custom_model_endpoint_api_types=get_model_endpoint_provider_ui_options(),
+                knowledge_graph_model_scores=build_graph_extraction_model_scores(settings),
                 azure_environment=AZURE_ENVIRONMENT,
                 content_understanding_supported=is_content_understanding_supported_environment(),
                 content_understanding_api_version_default=CONTENT_UNDERSTANDING_API_VERSION_DEFAULT,
@@ -2092,6 +2094,12 @@ def register_route_frontend_admin_settings(bp):
                     'model_id': '',
                     'provider': ''
                 }
+
+            knowledge_graph_settings, knowledge_graph_warnings = parse_knowledge_graph_admin_form(
+                form_data, settings, parsed_model_endpoints, enable_multi_model_endpoints, parse_admin_int,
+            )
+            for knowledge_graph_warning in knowledge_graph_warnings:
+                flash(knowledge_graph_warning, 'warning')
 
             # --- Extract banner fields from form_data ---
             classification_banner_enabled = form_data.get('classification_banner_enabled') == 'on'
@@ -3133,6 +3141,7 @@ def register_route_frontend_admin_settings(bp):
 
                 'metadata_extraction_model': metadata_extraction_model_deployment,
                 'metadata_extraction_model_selection': normalized_metadata_model_selection,
+                **knowledge_graph_settings,
 
                 # Multi-modal vision settings
                 'enable_multimodal_vision': form_data.get('enable_multimodal_vision') == 'on',

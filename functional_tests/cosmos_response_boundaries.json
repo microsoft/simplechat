@@ -3490,6 +3490,38 @@
         "functional_tests/test_keyvault_external_notification_telemetry.py"
       ]
     },
+    "functional_tests/test_knowledge_graph_admin_settings.py::test_a_failed_activity_write_does_not_fail_the_change::point-seam-1": {
+      "boundary": {
+        "sha256": "4f522964d8daa9376a06e4edc096d926d7b2d9858a5f8bee0e54f3945a26c7a8",
+        "methods": [
+          "create_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "7469260f6bbac39ad751952b71073ab65f14facf1d12ffaf0f02d806f147a165"
+      },
+      "classification": "fault-injection",
+      "contract": "create_item raises a storage error and returns no document. The real log_knowledge_graph_settings_change must swallow it and report only the error type, because the toggle is already saved.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_admin_settings.py::test_a_failed_activity_write_does_not_fail_the_change"
+        ]
+      },
+    "functional_tests/test_knowledge_graph_store.py::GraphContainer": {
+      "boundary": {
+        "sha256": "91934597daac99d9e0ab9bb076e6123642e6ab5a82763a1b48a02d33b398a3bc",
+        "methods": [],
+        "kind": "class",
+        "inherited_bases": [
+          "AtomicMemoryContainer"
+        ],
+        "imports_sha256": "cf621ae4dfaada4cab36cf2b8cf183cfaecddd669ce9668d7cba6d762abd5a34"
+      },
+      "classification": "sdk-default",
+      "contract": "Inherits point, conditional and batch behaviour from AtomicMemoryContainer, which returns the installed CosmosDict. It overrides only query_items, which returns plain rows, stays inside one partition and fails on a query or condition it does not know.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_node_and_edge_pages",
+        "functional_tests/test_knowledge_graph_store.py::test_neighborhood_depth_limit_and_partition"
+      ]
+    },
     "functional_tests/test_large_image_api.py::FakeMessageContainer": {
       "boundary": {
         "sha256": "d1094cc92298cad5298db3ce7b9a69e434cec50a0d3ed4be234a8abb12b22430",
@@ -9157,7 +9189,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "sdk-compatible",
       "contract": "_create_activity_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9179,7 +9211,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "_log_agent_template_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9203,7 +9235,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "sdk-compatible",
       "contract": "get_user_login_activity_summary: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9225,7 +9257,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "sdk-compatible",
       "contract": "has_user_accepted_agreement_today: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9247,7 +9279,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_action_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9266,7 +9298,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_action_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9285,7 +9317,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_action_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9304,7 +9336,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_admin_feedback_email_submission: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9323,7 +9355,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_admin_release_notifications_registration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9342,7 +9374,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_agent_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9361,7 +9393,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_agent_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9380,7 +9412,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_agent_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9399,7 +9431,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_chat_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9418,7 +9450,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_conversation_archival: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9437,7 +9469,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_conversation_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9456,7 +9488,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_conversation_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9475,7 +9507,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_document_deletion_transaction: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9494,7 +9526,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_document_metadata_update_transaction: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9513,7 +9545,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_file_sync_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9532,7 +9564,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_general_admin_action: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9551,7 +9583,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_governance_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9570,7 +9602,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_group_member_deleted: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9589,7 +9621,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_group_status_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9608,12 +9640,32 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_index_auto_fix: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
       "evidence_scope": "source-review",
       "tests": []
+    },
+    "application/single_app/functions_activity_logging.py::log_knowledge_graph_settings_change": {
+      "boundary": {
+        "sha256": "a80e684294ad913f81d9737d89a6ae2e621884f7e88d18db2f2dfc94931b88ab",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "cosmos_activity_logs_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
+      },
+      "classification": "response-unused",
+      "contract": "log_knowledge_graph_settings_change: the create_item response is discarded; the record is built locally and logged from the local copy.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_admin_settings.py::test_the_activity_record_names_the_workspace_and_the_change"
+      ]
     },
     "application/single_app/functions_activity_logging.py::log_public_workspace_status_change": {
       "boundary": {
@@ -9627,7 +9679,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_public_workspace_status_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9646,7 +9698,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_retention_policy_force_push: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9665,7 +9717,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "The terms-acceptance create response is intentionally unused; persistence failure remains inside the existing non-fatal audit log boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9685,7 +9737,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "The terms-decline create response is intentionally unused; persistence failure remains inside the existing non-fatal audit log boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9705,7 +9757,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_user_agreement_accepted: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9724,7 +9776,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_user_login: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9743,7 +9795,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_user_support_feedback_email_submission: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9762,7 +9814,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_web_search_consent_acceptance: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -9781,7 +9833,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_workflow_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9800,7 +9852,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_workflow_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -9819,7 +9871,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "c519c1045e1e37d05b13f1e527d7a327c04bfa73d277c4d83b38017b2ae199e2"
       },
       "classification": "response-unused",
       "contract": "log_workflow_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
@@ -12464,7 +12516,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "da382313ea8183ebc5ad2a9103b04db741a3a0b7b2c2672b6af2071d7680234a"
+        "module_sha256": "2c0df16593d3f694cff824a5e5c97e2d2ce82d1918bfb486b1a5941c000d2ac5"
       },
       "classification": "sdk-compatible",
       "contract": "_lookup: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage.",
@@ -12486,7 +12538,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "da382313ea8183ebc5ad2a9103b04db741a3a0b7b2c2672b6af2071d7680234a"
+        "module_sha256": "2c0df16593d3f694cff824a5e5c97e2d2ce82d1918bfb486b1a5941c000d2ac5"
       },
       "classification": "sdk-compatible",
       "contract": "search_activity_people: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage.",
@@ -12508,7 +12560,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "da382313ea8183ebc5ad2a9103b04db741a3a0b7b2c2672b6af2071d7680234a"
+        "module_sha256": "2c0df16593d3f694cff824a5e5c97e2d2ce82d1918bfb486b1a5941c000d2ac5"
       },
       "classification": "sdk-compatible",
       "contract": "search_activity_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage.",
@@ -18867,6 +18919,126 @@
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_query": {
+      "boundary": {
+        "sha256": "5a55fc9ebe25d761ae1c6478b40976ee9baabeeaaabf5ecf1cbf92535da5e968",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "returned"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Queries are parameterized and pinned to one partition key. Rows are plain dictionaries; every caller that returns an item passes it through _clean, which copies it and drops the Cosmos system fields, and scalar projections return ids or a count.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_neighborhood_depth_limit_and_partition",
+        "functional_tests/test_knowledge_graph_store.py::test_node_and_edge_pages"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_read_item": {
+      "boundary": {
+        "sha256": "4663aa26f1e8b9d536cf7830cbca947b2948d4aa83b0cf29e62e145a66523886",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "normalized-strict",
+      "contract": "The point response is normalized with normalize_cosmos_document and keeps _etag for the conditional write in _update_item. A missing item becomes None; every other SDK error propagates.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_publish_switches_supersedes_and_keeps_two_versions",
+        "functional_tests/test_knowledge_graph_store.py::test_unpublished_workspace_returns_nothing"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_run_batches": {
+      "boundary": {
+        "sha256": "d12c02db184789c53be131eef512e50d4ae43285eb22b4d0f20436f665c4d337",
+        "points": [],
+        "queries": [],
+        "batches": [
+          {
+            "method": "execute_item_batch",
+            "receiver": "container",
+            "response": "unused"
+          },
+          {
+            "method": "execute_item_batch",
+            "receiver": "container",
+            "response": "unused"
+          }
+        ],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "response-unused",
+      "contract": "Batches of at most 100 operations and the item byte limit in one partition. The SDK raises CosmosBatchOperationError when a batch is refused, so the returned operation list is not read.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_elements_are_checked_before_any_write",
+        "functional_tests/test_knowledge_graph_store.py::test_saving_again_replaces_and_an_unfinished_save_is_not_returned"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_update_item": {
+      "boundary": {
+        "sha256": "acddc4dc89e4e7253a89b3714941e1675f892704510492d3cbc1e48aa399aacc",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "container",
+            "response": "consumed"
+          },
+          {
+            "method": "replace_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "normalized-strict",
+      "contract": "The current item is read with its _etag and replaced only if unchanged; a missing item is created. A 409 or 412 rereads and applies the change again. The returned document is normalized by _clean before it leaves the module.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_state_update_applies_to_a_concurrent_writers_version",
+        "functional_tests/test_knowledge_graph_store.py::test_ontology_revision_goes_up_only_when_types_change"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::create_version": {
+      "boundary": {
+        "sha256": "fbaed7be3920733fd37e2d3f48103922cf8b0adaa0436ff7843c8d148eb88388",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "cosmos_graph_versions_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "normalized-strict",
+      "contract": "The create reserves the version number: a 409 moves on to the next number. The returned document is normalized by _clean, and the workspace state is written afterwards through _update_item.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_unpublished_workspace_returns_nothing",
+        "functional_tests/test_knowledge_graph_store.py::test_publish_order_and_abandoned_builds"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_legacy_document_upgrade.py::_legacy_documents": {
       "boundary": {
@@ -25453,7 +25625,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "SDK mapping reads and ETag-fenced replacement preserve unrelated settings; stale-group recovery tests execute the real owner. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25475,7 +25647,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "Bootstrap reads only mapping.get for Redis policy and passes the container into AppSettingsStore; interface and stale-group probes execute the real bootstrap. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25502,7 +25674,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping.get supplies a plain nested history list; deduplication and bounded history update the mapping before upsert, whose return is unused. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25529,7 +25701,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping is mutated and upserted; returned SDK write response is unused and the owner returns a boolean. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25551,7 +25723,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping.get returns the plain nested history list; the SDK top-level wrapper never enters a strict domain validator. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25583,7 +25755,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "Authorized SDK mapping is read/mutated through mapping operations and cloned by the existing cache boundary; interface persistence tests cover real reads and writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-reviewed 1.0.233: the profile-image and global-agent lookups are now platform hooks registered at startup instead of local imports; the same functions run, inside the same handlers, and the read, upserts and response use are unchanged. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25605,7 +25777,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "Authorized SDK point response is cloned by the existing settings boundary before nested defaults, without writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -25642,7 +25814,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b0fbdadfb432596bea2ba8c00533d7625b43538adbe3e6feb2d9cca2ed7462f1"
+        "module_sha256": "e15aad26e2d5718ccaf2c592f9a7ce844a03d93d6724e35ac6295183a1bfccc7"
       },
       "classification": "sdk-compatible",
       "contract": "The read response is used only as a Mapping, ETag and nested-dict owner; replace/create/upsert responses are unused. The owner remains compatible with CosmosDict while the returned public value is the boolean save result. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.91: the module change adds one default, enable_chat_orchestration_web_search_context, a second built-in web search notice text and resolve_web_search_user_notice_text, which reads a settings dictionary and makes no storage call. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-reviewed 1.0.233: its access check reads the signed-in user through the get_current_user_id platform hook registered at startup instead of a local import; the same function runs and the read, upsert and response use are unchanged. Re-review at 1.0.300: the boundary's own AST is unchanged; its module gained the speech model selection (Azure Speech connections, spoken replies and dictation transcription), which changed only the module fingerprint. Re-review at 1.0.332: the boundary's own AST is unchanged; its module retired the request_intent_check_mode setting (moved to the retired keys, no longer a default), which changed only the module fingerprint.",
@@ -34734,7 +34906,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "bddb4903794ffce9876308e7bb5506c6c27c8e3f3fe5e1cd5a88f3cfd70c7de9"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
@@ -34756,7 +34928,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "bddb4903794ffce9876308e7bb5506c6c27c8e3f3fe5e1cd5a88f3cfd70c7de9"
       },
       "classification": "sdk-compatible",
       "contract": "Query results are plain scalar document IDs, materialized only for an existence check. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
@@ -34778,7 +34950,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "bddb4903794ffce9876308e7bb5506c6c27c8e3f3fe5e1cd5a88f3cfd70c7de9"
       },
       "classification": "sdk-compatible",
       "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
@@ -34800,7 +34972,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "bddb4903794ffce9876308e7bb5506c6c27c8e3f3fe5e1cd5a88f3cfd70c7de9"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
@@ -34822,7 +34994,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "bddb4903794ffce9876308e7bb5506c6c27c8e3f3fe5e1cd5a88f3cfd70c7de9"
       },
       "classification": "sdk-compatible",
       "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",

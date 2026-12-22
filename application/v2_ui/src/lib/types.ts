@@ -235,6 +235,8 @@ export interface DocumentOriginSummary {
     run_started_at?: string;
 }
 
+export type DocumentGraphStatus = 'not_included' | 'queued' | 'extracting' | 'extracted' | 'in_graph' | 'failed';
+
 export interface WorkspaceDocument {
     /** Fresh operation policy, never inferred from personal ownership or chat eligibility. */
     document_actions?: string[];
@@ -253,6 +255,13 @@ export interface WorkspaceDocument {
     percentage_complete?: number;
     status?: string;
     metadata_extraction_status?: 'running' | 'succeeded' | 'disabled' | 'empty' | 'failed';
+    /** Where the file stands with the workspace's knowledge graph. Absent when it has none. */
+    graph_status?: DocumentGraphStatus | null;
+    /** The published graph version the file is in. */
+    graph_version?: number | null;
+    /** A short, safe message when graph_status is `failed`. */
+    graph_error?: string | null;
+    graph_updated_at?: string | null;
     document_classification?: string;
     tags?: string[] | string;
     version?: number;

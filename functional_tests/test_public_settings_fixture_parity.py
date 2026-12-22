@@ -277,6 +277,26 @@ def test_downloads_write_shape_parity(env):
         assert fixture_settings["downloads"][key] == real_settings["downloads"][key]
 
 
+def test_knowledge_graph_write_parity(env):
+    """The fixture serves and refuses the knowledge graph section exactly as the route does."""
+    fixture = new_fixture()
+    body = {"revision": "any", "enabled": True}
+    assert_error_parity("knowledge-graph-off", drive(fixture, "PATCH", fixture_path("knowledge-graph"), body=body),
+                        env.call("PATCH", real_path("knowledge-graph"), body), 403,
+                        "public_workspace_knowledge_graph_not_enabled")
+    env.settings.update({"enable_knowledge_graph": True, "knowledge_graph_require_workspace_assignment": False})
+    fixture.configure(FIXTURE_WS, role="Owner", status="active", knowledge_graph_allowed=True)
+    real = env.call("PATCH", real_path("knowledge-graph"),
+                    {"revision": env.revision("knowledge_graph", REAL_WS), "enabled": True})
+    answer = drive(fixture, "PATCH", fixture_path("knowledge-graph"),
+                   body={"revision": fixture._revision(FIXTURE_WS, "knowledge_graph"), "enabled": True})
+    fixture_settings, real_settings = assert_settings_parity("knowledge-graph", answer, real)
+    assert_section("knowledge-graph", fixture_settings, real_settings, "knowledge_graph",
+                   {"enabled", "include_conversations", "revision"})
+    for key in ("enabled", "include_conversations"):
+        assert fixture_settings["knowledge_graph"][key] == real_settings["knowledge_graph"][key]
+
+
 def test_retention_write_shape_parity(env):
     real = env.call("PATCH", real_path("retention"),
                     {"revision": env.revision("retention", REAL_WS), "conversation_retention_days": 30})

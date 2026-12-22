@@ -65,7 +65,7 @@ PUBLIC_MEMBER_ADD_STATUSES = ("active", "upload_disabled")
 # which the profile and logo can change (PUBLIC_SETTINGS_WRITABLE_STATUSES).
 PUBLIC_SETTINGS_OPERATIONS = (
     "edit_name", "edit_description", "edit_color", "edit_logo", "edit_downloads", "edit_retention",
-    "view_activity", "view_stats", "view_file_count",
+    "edit_knowledge_graph", "view_activity", "view_stats", "view_file_count",
 )
 PUBLIC_SETTINGS_WRITABLE_STATUSES = ("active", "upload_disabled")
 SECTION_GROUPS = {
@@ -187,9 +187,11 @@ def public_membership_management(role, status):
     }
 
 
-def public_settings_management(role, status, *, downloads_admin=True, retention_enabled=False):
+def public_settings_management(role, status, *, downloads_admin=True, retention_enabled=False,
+                               knowledge_graph_allowed=False):
     """`build_public_settings_management` for the modelled deployment, which allows the administrator's
-    public downloads and has public retention policies off; a settings variant passes the two switches.
+    public downloads and has public retention policies and the knowledge graph off; a settings variant
+    passes the switches. The owner also turns the knowledge graph on, when it is allowed.
     The owner edits the profile and logo in an active or upload-disabled workspace; the owner and admins
     edit downloads and retention when each switch is on, and read the activity; any stored role reads the
     statistics; and the owner reads the document count."""
@@ -210,6 +212,12 @@ def public_settings_management(role, status, *, downloads_admin=True, retention_
         decisions["edit_retention"] = "public_workspace_manager_required"
     else:
         decisions["edit_retention"] = None if retention_enabled else "public_workspace_retention_disabled"
+    if not owner:
+        decisions["edit_knowledge_graph"] = "public_workspace_owner_required"
+    else:
+        decisions["edit_knowledge_graph"] = (
+            None if knowledge_graph_allowed else "public_workspace_knowledge_graph_not_enabled"
+        )
     decisions["view_activity"] = None if manager else "public_workspace_manager_required"
     decisions["view_stats"] = None if role in PUBLIC_MANAGER_ROLES else "public_workspace_member_required"
     decisions["view_file_count"] = None if owner else "public_workspace_owner_required"
@@ -225,7 +233,7 @@ def public_settings_management(role, status, *, downloads_admin=True, retention_
 
 def public_context(identifier, name, *, status="active", role="User", viewer=OWNER_ID, file_sync=False,
                    allow_public_workspace_file_downloads=True, enable_retention_policy_public=False,
-                   disable_file_downloads=False):
+                   disable_file_downloads=False, enable_knowledge_graph=False):
     """`build_public_workspace_context` for the modelled deployment: public workspaces, metadata
     extraction and the administrator's public downloads on, and public retention off.
 
@@ -302,6 +310,11 @@ def public_context(identifier, name, *, status="active", role="User", viewer=OWN
         "can_manage": bool(links_open and status == "active"),
         "reason": None if links_open else status_reason or PUBLIC_CHAT_LINKS_MANAGER_REASON,
     }
+    # The knowledge graph section is left out, not closed, until administrators allow the workspace. It
+    # opens to every reader; can_manage is the owner's and admins', not a document manager's.
+    if enable_knowledge_graph:
+        sections["graph"] = {"group": "knowledge", **gate(True, None)}
+        sections["graph"]["can_manage"] = sections["graph"]["can_manage"] and settings_manager
     return {
         "schema_version": 1, "enabled": True, "viewer_id": viewer,
         "scope": {"kind": "public", "id": identifier},
@@ -334,7 +347,7 @@ def public_context(identifier, name, *, status="active", role="User", viewer=OWN
         "membership_management": public_membership_management(role, status),
         "settings_management": public_settings_management(
             role, status, downloads_admin=allow_public_workspace_file_downloads,
-            retention_enabled=enable_retention_policy_public,
+            retention_enabled=enable_retention_policy_public, knowledge_graph_allowed=enable_knowledge_graph,
         ),
     }
 

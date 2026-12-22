@@ -48,6 +48,8 @@ export interface UserSettings {
     tutorialVisibility?: Record<string, boolean>;
     desktopNotificationsEnabled?: boolean;
     conversationContentsDrawerEnabled?: boolean;
+    /** Whether the user's own workspace has a knowledge graph. Has no effect unless administrators allow it. */
+    knowledge_graph_enabled?: boolean;
     /**
      * Whether the conversation list labels group, public and shared conversations.
      *
@@ -233,6 +235,7 @@ export const WRITABLE_USER_SETTING_KEYS = [
     'latestFeaturesHiddenVersion',
     'desktopNotificationsEnabled',
     'conversationContentsDrawerEnabled',
+    'knowledge_graph_enabled',
     'showConversationWorkspaceTags',
     'v2RailCollapsed',
     'v2ChatWidth',

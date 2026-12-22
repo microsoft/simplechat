@@ -325,6 +325,7 @@ def _cache_reasons_by_function(file_name, callee):
         "replace_group_logo": {"None"},
         "remove_group_logo": {"None"},
         "update_group_retention": {"None"},
+        "update_group_knowledge_graph": {"None"},
     }),
     ("route_backend_groups.py", "update_group_document_with_etag_guard", {
         # The membership writers forward their reasons through this wrapper (pinned above).

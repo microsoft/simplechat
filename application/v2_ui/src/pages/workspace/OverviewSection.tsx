@@ -2,6 +2,7 @@
 // Personal counts stay here; the shared overview never fetches personal data.
 
 import { useEffect, useState } from 'react';
+import { useKnowledgeGraphBadge } from '../../components/knowledgeGraph/useKnowledgeGraphBadge';
 import { WorkspaceOverview } from '../../components/workspace/WorkspaceOverview';
 import { fetchPersonalDocumentFacets, fetchPersonalDocumentTags } from '../../lib/endpoints';
 import {
@@ -48,10 +49,13 @@ function useSectionCounts(sectionIds: string[]): CountMap {
     return counts;
 }
 
-export function OverviewSection({ resolved }: {
+export function OverviewSection({ resolved, ownerId }: {
     resolved: ResolvedWorkspaceSection<WorkspaceSectionDefinition>[];
+    ownerId?: string;
 }) {
     const counts = useSectionCounts(resolved.filter((entry) => entry.enabled).map((entry) => entry.section.id));
-    return <WorkspaceOverview resolved={resolved} counts={counts} basePath="/workspace"
+    const graphShown = Boolean(ownerId) && resolved.some((entry) => entry.section.id === 'graph' && entry.enabled);
+    const graphBadge = useKnowledgeGraphBadge(graphShown ? 'personal' : null, ownerId ?? '');
+    return <WorkspaceOverview resolved={resolved} counts={counts} badges={{ graph: graphBadge }} basePath="/workspace"
         description="Everything here is yours alone. The sections build on each other, so most people start with documents and add the rest only when they need them." />;
 }

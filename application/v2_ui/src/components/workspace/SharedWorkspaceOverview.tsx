@@ -8,6 +8,7 @@ import {
 } from '../../lib/sharedWorkspaceCounts';
 import type { ResolvedWorkspaceSection } from '../../lib/workspaceSections';
 import type { WorkspaceSectionGroup } from '../../lib/types';
+import { useKnowledgeGraphBadge } from '../knowledgeGraph/useKnowledgeGraphBadge';
 
 export function SharedWorkspaceOverview({
     context, resolved, basePath, description, groupBlurbs, suspended = false,
@@ -39,6 +40,8 @@ export function SharedWorkspaceOverview({
         }
         return () => controller.abort();
     }, [identity, loaders, sectionKey, suspended]);
+    const graphShown = !suspended && resolved.some((entry) => entry.section.id === 'graph' && entry.enabled);
+    const graphBadge = useKnowledgeGraphBadge(graphShown ? context.scope.kind : null, context.scope.id);
     const results = state.identity === identity ? state.results : {};
     const counts: Record<string, number> = {};
     const failedCounts = new Set<string>();
@@ -46,6 +49,6 @@ export function SharedWorkspaceOverview({
         if (result.failed) failedCounts.add(id);
         else counts[id] = result.count;
     });
-    return <WorkspaceOverview resolved={resolved} counts={counts} failedCounts={failedCounts}
+    return <WorkspaceOverview resolved={resolved} counts={counts} failedCounts={failedCounts} badges={{ graph: graphBadge }}
         basePath={basePath} description={description} groupBlurbs={groupBlurbs} showRelationships={false} />;
 }

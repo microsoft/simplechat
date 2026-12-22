@@ -1,6 +1,6 @@
 # Knowledge Graph: Tabular Files
 
-Version: 1.0.345 (design, and build step 1: the profile pass. Nothing calls it yet)
+Version: 1.0.358 (design, and build step 1: the profile pass. Nothing calls it yet)
 
 Tracking issue: microsoft/simplechat#2244, part of microsoft/simplechat#2238. Shared contract: [KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md).
 
@@ -291,7 +291,7 @@ The owner accepted the recommendations on decisions 1, 3, 4, 6 and 10 on 2026-12
 | 11 | Budget order when a file exceeds its entity limit | Ascending distinct count, so the most columns are covered |
 | 12 | Locators filtered against document access at read time, not only whole nodes | Yes. Without it a merged entity can show values from a file the reader cannot open |
 
-### Profile pass (built in 1.0.345)
+### Profile pass (built in 1.0.358)
 
 `functions_knowledge_graph_tabular.py` opens one file on local disk, which the caller has authorized and downloaded, lists its tables and profiles each one.
 
@@ -316,7 +316,7 @@ Two known costs: several tables on one sheet are read one after another, each fr
 
 Each step is one pull request against `feature/knowledge-graph`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
 
-1. **Profile pass (built in 1.0.345).** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
+1. **Profile pass (built in 1.0.358).** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
 2. **Column classification.** `classify_table_columns` with typed output, validation codes and one correction round; functional tests with a stubbed model for the validation paths.
 3. **Extraction.** Pass 2, structural nodes, entity values, relationships, locators and their selectors, value indexes, Excel comments; `extract_source` handling for tabular documents; the store fields; `graph_status` values; the four settings.
 4. **Version build.** Alias and identifier merging, ambiguity recording, `joins_with` edges.

@@ -32,6 +32,8 @@ const GROUP_SETTINGS_SCOPE: WorkspaceSettingsSectionScope = {
     logoReadOnlyHint: 'PNG or JPEG, set by a group manager.',
     downloadsToggleLabel: 'Turn off file downloads for this group',
     downloadsHint: 'Members can still read documents in chat; they cannot download the original files.',
+    knowledgeGraphToggleLabel: 'Build a knowledge graph for this group',
+    knowledgeGraphHint: 'A model reads the documents here and maps the people, organizations and topics they mention, and how they are connected. Building it uses tokens.',
     danger: {
         title: 'Delete this group',
         body: 'Deleting a group is permanent. It removes only the group and every member\u2019s access to it: its documents '

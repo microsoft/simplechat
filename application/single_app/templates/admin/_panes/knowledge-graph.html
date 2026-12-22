@@ -1,0 +1,198 @@
+            <div class="tab-pane fade{% if admin_landing_tab == 'knowledge-graph' %} show active{% endif %}" id="knowledge-graph" role="tabpanel" aria-labelledby="knowledge-graph-tab">
+                <div class="card mb-3 p-3" id="knowledge-graph-section">
+                    <h5>
+                        <i class="bi bi-diagram-3 me-2"></i>Knowledge Graph
+                    </h5>
+                    <p class="text-muted">
+                        Lets a workspace build a graph of the people, organizations, topics and other things its documents mention, and how they are connected. A model reads the workspace's content to build it, which uses tokens. Each workspace owner still chooses whether to turn it on.
+                    </p>
+                    <div class="form-group form-check form-switch mb-3">
+                        <input type="checkbox"
+                            class="form-check-input"
+                            id="enable_knowledge_graph"
+                            name="enable_knowledge_graph"
+                            {% if settings.enable_knowledge_graph %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_knowledge_graph">
+                            Enable Knowledge Graph
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="The master switch. While it is off, no workspace has a knowledge graph."></i>
+                    </div>
+
+                    <div id="knowledge_graph_settings"{% if not settings.enable_knowledge_graph %} class="d-none"{% endif %}>
+                        <hr>
+                        <h6>Workspaces that may use it</h6>
+                        <div class="form-group form-check form-switch mb-3">
+                            <input type="checkbox"
+                                class="form-check-input"
+                                id="enable_knowledge_graph_personal"
+                                name="enable_knowledge_graph_personal"
+                                {% if settings.enable_knowledge_graph_personal %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="enable_knowledge_graph_personal">
+                                Personal Workspaces
+                            </label>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Each user may turn on a knowledge graph for their own workspace."></i>
+                        </div>
+                        <div class="form-group form-check form-switch mb-3">
+                            <input type="checkbox"
+                                class="form-check-input"
+                                id="enable_knowledge_graph_group"
+                                name="enable_knowledge_graph_group"
+                                {% if settings.enable_knowledge_graph_group|default(true) %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="enable_knowledge_graph_group">
+                                Group Workspaces
+                            </label>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Group owners may turn on a knowledge graph for their group."></i>
+                        </div>
+                        <div class="form-group form-check form-switch mb-3">
+                            <input type="checkbox"
+                                class="form-check-input"
+                                id="enable_knowledge_graph_public"
+                                name="enable_knowledge_graph_public"
+                                {% if settings.enable_knowledge_graph_public|default(true) %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="enable_knowledge_graph_public">
+                                Public Workspaces
+                            </label>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Public workspace owners may turn on a knowledge graph for their workspace."></i>
+                        </div>
+                        <div class="form-group form-check form-switch mb-2">
+                            <input type="checkbox"
+                                class="form-check-input"
+                                id="knowledge_graph_require_workspace_assignment"
+                                name="knowledge_graph_require_workspace_assignment"
+                                {% if settings.knowledge_graph_require_workspace_assignment|default(true) %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="knowledge_graph_require_workspace_assignment">
+                                Only Assigned Group and Public Workspaces
+                            </label>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="When on, only the workspaces assigned below may use the knowledge graph. With nothing assigned, no group or public workspace can."></i>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="manage-knowledge-graph-group-btn" data-bs-toggle="modal" data-bs-target="#knowledgeGraphGroupAssignmentModal">
+                                <i class="bi bi-people me-1"></i>Manage Groups
+                            </button>
+                            <span class="text-muted small" id="knowledge-graph-group-assignment-summary">No groups assigned.</span>
+                        </div>
+                        <textarea class="d-none" id="knowledge_graph_allowed_group_ids" name="knowledge_graph_allowed_group_ids">{{ settings.knowledge_graph_allowed_group_ids|default([], true)|tojson }}</textarea>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="manage-knowledge-graph-public-workspace-btn" data-bs-toggle="modal" data-bs-target="#knowledgeGraphPublicWorkspaceAssignmentModal">
+                                <i class="bi bi-globe me-1"></i>Manage Public Workspaces
+                            </button>
+                            <span class="text-muted small" id="knowledge-graph-public-workspace-assignment-summary">No public workspaces assigned.</span>
+                        </div>
+                        <textarea class="d-none" id="knowledge_graph_allowed_public_workspace_ids" name="knowledge_graph_allowed_public_workspace_ids">{{ settings.knowledge_graph_allowed_public_workspace_ids|default([], true)|tojson }}</textarea>
+                        <hr>
+                        <h6>Building the graph</h6>
+                        <div class="mb-3">
+                            <label for="knowledge_graph_extraction_model" class="form-label">Extraction Model</label>
+                            <select class="form-select" id="knowledge_graph_extraction_model" name="knowledge_graph_extraction_model">
+                                <option value="">No extraction model selected</option>
+                            </select>
+                            <input type="hidden" name="knowledge_graph_extraction_model_selection_json" id="knowledge_graph_extraction_model_selection_json" />
+                            <div class="form-text">
+                                The model that reads documents to build the graph, from the models you have made available. The score is how well a model extracts a graph, from 0 to 5.
+                            </div>
+                            <div class="form-text" id="knowledge-graph-model-suggestion" aria-live="polite"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="knowledge_graph_retained_versions" class="form-label">Published Versions to Keep</label>
+                            <input type="number" class="form-control" id="knowledge_graph_retained_versions" name="knowledge_graph_retained_versions" min="1" max="10" step="1" value="{{ settings.knowledge_graph_retained_versions|default(2) }}">
+                            <div class="form-text">How many published versions of its graph each workspace keeps, including the current one.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="knowledgeGraphGroupAssignmentModal" tabindex="-1" aria-labelledby="knowledgeGraphGroupAssignmentModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <div>
+                                    <h5 class="modal-title mb-0" id="knowledgeGraphGroupAssignmentModalLabel">Knowledge Graph Group Assignments</h5>
+                                    <small class="text-muted">Choose which groups may use the knowledge graph.</small>
+                                </div>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-2 align-items-end mb-3">
+                                    <div class="col">
+                                        <label for="knowledge-graph-group-assignment-search" class="form-label">Search Groups</label>
+                                        <input type="search" class="form-control" id="knowledge-graph-group-assignment-search" placeholder="Search by name or description" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="button" class="btn btn-outline-primary" id="knowledge-graph-group-assignment-search-btn">
+                                            <i class="bi bi-search me-1"></i>Search
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="alert alert-danger d-none" id="knowledge-graph-group-assignment-error"></div>
+                                <div class="small text-muted mb-2" id="knowledge-graph-group-assignment-status">Enter at least 2 characters to search.</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Group</th>
+                                                <th scope="col">Description</th>
+                                                <th scope="col" class="text-end">Assignment</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="knowledge-graph-group-assignment-body">
+                                            <tr>
+                                                <td colspan="3" class="text-center text-muted py-3">Search for groups to assign.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="knowledgeGraphPublicWorkspaceAssignmentModal" tabindex="-1" aria-labelledby="knowledgeGraphPublicWorkspaceAssignmentModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <div>
+                                    <h5 class="modal-title mb-0" id="knowledgeGraphPublicWorkspaceAssignmentModalLabel">Knowledge Graph Public Workspace Assignments</h5>
+                                    <small class="text-muted">Choose which public workspaces may use the knowledge graph.</small>
+                                </div>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-2 align-items-end mb-3">
+                                    <div class="col">
+                                        <label for="knowledge-graph-public-workspace-assignment-search" class="form-label">Search Public Workspaces</label>
+                                        <input type="search" class="form-control" id="knowledge-graph-public-workspace-assignment-search" placeholder="Search by name or description" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="button" class="btn btn-outline-primary" id="knowledge-graph-public-workspace-assignment-search-btn">
+                                            <i class="bi bi-search me-1"></i>Search
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="alert alert-danger d-none" id="knowledge-graph-public-workspace-assignment-error"></div>
+                                <div class="small text-muted mb-2" id="knowledge-graph-public-workspace-assignment-status">Enter at least 2 characters to search.</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Public Workspace</th>
+                                                <th scope="col">Description</th>
+                                                <th scope="col" class="text-end">Assignment</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="knowledge-graph-public-workspace-assignment-body">
+                                            <tr>
+                                                <td colspan="3" class="text-center text-muted py-3">Search for public workspaces to assign.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
