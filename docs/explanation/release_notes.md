@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.340)**
+### **(v1.0.355)**
 
 #### New Features
 
@@ -13,6 +13,28 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The raw extractions can be downloaded and checked by hand, and a later run can repeat the same documents with another model.
     *   It is an admin API with no page of its own. Results are kept in a private container in the Enhanced Citations storage account until they are deleted.
     *   (Ref: `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_measure.py`, `route_backend_knowledge_graph_measure.py`, `test_knowledge_graph_extraction_shapes.py`, `test_knowledge_graph_measure_run.py`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2239)
+
+### **(v1.0.353)**
+
+#### New Features
+
+*   **Knowledge Graph Settings (Off by Default)**
+    *   Admins have a new **Knowledge Graph** tab under Knowledge, in both interfaces. It holds the switch for the feature, the kinds of workspace that may use it, the lists of groups and public workspaces allowed to, the extraction model and how many published versions to keep. The feature is off until an admin turns it on, and nothing changes for anyone while it is off.
+    *   This version saves the choices only. No graph is built yet.
+    *   Group and public workspaces must be assigned before they can use it, unless the admin turns that rule off. Personal workspaces are off until an admin allows them.
+    *   The extraction model list shows a score from 0 to 5 for how well each available model extracts a graph and suggests the highest. No model has been measured yet, so every model reads "not measured".
+    *   When an admin allows a workspace, its owner can turn the graph on in the workspace's **Settings**, and a user can turn it on for their own workspace under **Preferences**, both in the new interface. Each change is recorded in the Control Center activity log.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.350)**
+
+#### New Features
+
+*   **Knowledge Graph Storage (Not Yet in Use)**
+    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
+    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
+    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
+    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
 
 ### **(v1.0.337)**
 

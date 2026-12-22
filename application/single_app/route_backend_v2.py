@@ -91,6 +91,11 @@ from functions_conversation_contents import is_conversation_contents_drawer_enab
 from functions_custom_pages import get_custom_pages_nav
 from functions_governance import GOVERNANCE_AUDITED_SETTING_KEYS
 from functions_idle_timeout import build_idle_timeout_bootstrap
+from functions_knowledge_graph_settings import (
+    is_knowledge_graph_allowed_for_scope,
+    mark_suggested_graph_extraction_model,
+    resolve_knowledge_graph_extraction_model_selection,
+)
 from functions_landing_layout import LANDING_PAGE_ALIGNMENTS, normalize_landing_content_width
 from functions_ui_mode import get_ui_policy
 from document_source_selection import DocumentSourceSelectionError
@@ -238,7 +243,7 @@ from functions_agent_catalog import (
     build_accessible_agent_catalog,
 )
 from functions_ai_notice import get_ai_notice_config, is_ai_notice_dismissed
-from functions_model_capabilities import resolve_model_vision_support
+from functions_model_capabilities import resolve_model_graph_extraction_score, resolve_model_vision_support
 from functions_model_endpoint_providers import get_model_endpoint_provider_ui_options
 from functions_model_endpoint_validation import (
     ModelEndpointValidationError,
@@ -1201,6 +1206,14 @@ def register_route_backend_v2(bp):
                     public_settings,
                     user_settings_dict,
                 ),
+                # Whether this user may opt in, which also needs the master switch.
+                "enable_knowledge_graph_personal": measure(
+                    "knowledge_graph_personal",
+                    is_knowledge_graph_allowed_for_scope,
+                    "personal",
+                    user_id,
+                    settings,
+                ),
             }
 
             user_groups_raw = []
@@ -1770,6 +1783,19 @@ def _persist_global_model_endpoints(
     if resolved_metadata != settings.get("metadata_extraction_model_selection"):
         updates["metadata_extraction_model_selection"] = resolved_metadata
 
+    knowledge_graph_selection = settings.get("knowledge_graph_extraction_model_selection")
+    if knowledge_graph_selection is not None:
+        resolved_knowledge_graph, _ = resolve_knowledge_graph_extraction_model_selection(
+            knowledge_graph_selection,
+            saved_endpoints,
+            multi_endpoint_enabled=multi_endpoint_enabled,
+        )
+        if resolved_knowledge_graph != knowledge_graph_selection:
+            updates["knowledge_graph_extraction_model_selection"] = resolved_knowledge_graph
+            if not resolved_knowledge_graph["model_id"]:
+                # The name belongs to the model that is gone, so it is cleared with it.
+                updates["knowledge_graph_extraction_model"] = ""
+
     if "multimodal_vision_model_selection" in settings:
         resolved_vision, _ = resolve_metadata_extraction_model_selection(
             settings.get("multimodal_vision_model_selection"),
@@ -2130,6 +2156,7 @@ def register_route_backend_v2_admin(bp):
                             "model_name": model.get("modelName") or "",
                             "supports_vision": supports_vision,
                             "vision_source": vision_source,
+                            "graph_extraction_score": resolve_model_graph_extraction_score(model),
                         }
                     )
         elif settings.get("enable_gpt_apim", False):
@@ -2152,6 +2179,7 @@ def register_route_backend_v2_admin(bp):
                         "model_name": deployment,
                         "supports_vision": supports_vision,
                         "vision_source": vision_source,
+                        "graph_extraction_score": resolve_model_graph_extraction_score(deployment),
                     }
                 )
         else:
@@ -2181,6 +2209,7 @@ def register_route_backend_v2_admin(bp):
                         "model_name": model.get("modelName") or "",
                         "supports_vision": supports_vision,
                         "vision_source": vision_source,
+                        "graph_extraction_score": resolve_model_graph_extraction_score(model),
                     }
                 )
 
@@ -2191,7 +2220,7 @@ def register_route_backend_v2_admin(bp):
                 entry["deployment"].lower(),
             )
         )
-        return catalog
+        return mark_suggested_graph_extraction_model(catalog)
 
     def _build_status_readouts():
         """Return the server-computed readouts declared `status` fields render.

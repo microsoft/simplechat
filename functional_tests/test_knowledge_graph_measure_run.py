@@ -2,8 +2,8 @@
 # test_knowledge_graph_measure_run.py
 """
 Functional test for the knowledge graph measurement run.
-Version: 1.0.340
-Implemented in: 1.0.340
+Version: 1.0.355
+Implemented in: 1.0.355
 
 This test ensures that a measurement run records tokens, time, counts, size and cost per document
 and for the run, keeps going after a document fails, stops when it is cancelled or when the model

@@ -25,6 +25,8 @@ outcomes):
   ``enable_retention_policy_public`` on: the switch the classic manage page shows its
   retention section by. The classic route checks neither switch, so that part is
   native only too;
+- ``edit_knowledge_graph`` needs the owner, and the administrator's permission for the
+  workspace (``is_knowledge_graph_allowed_for_scope``). It has no classic writer;
 - ``view_activity`` needs the owner or an admin, and ``view_stats`` the owner, an
   admin or a document manager, as the classic ``/activity`` and ``/stats`` reads do,
   in every status;
@@ -40,6 +42,7 @@ workspace status, so nobody is told to wait for a status change that would not h
 The decision reads only the values it is given.
 """
 
+from functions_knowledge_graph_settings import KNOWLEDGE_GRAPH_SCOPE_PUBLIC, is_knowledge_graph_allowed_for_scope
 from functions_settings import is_public_workspace_file_download_admin_enabled
 
 
@@ -52,6 +55,7 @@ PUBLIC_SETTINGS_OPERATIONS = (
     "edit_logo",
     "edit_downloads",
     "edit_retention",
+    "edit_knowledge_graph",
     "view_activity",
     "view_stats",
     "view_file_count",
@@ -72,6 +76,7 @@ PUBLIC_MEMBER_REQUIRED = "public_workspace_member_required"
 PUBLIC_STATUS_UNAVAILABLE = "public_workspace_status_unavailable"
 PUBLIC_DOWNLOADS_NOT_ENABLED = "public_workspace_downloads_not_enabled"
 PUBLIC_RETENTION_DISABLED = "public_workspace_retention_disabled"
+PUBLIC_KNOWLEDGE_GRAPH_NOT_ENABLED = "public_workspace_knowledge_graph_not_enabled"
 
 # The reviewed text for each reason code. The routes refuse with it, and the public workspace
 # context gives it as the reason a Manage section is closed to the caller. It lives beside the
@@ -85,6 +90,7 @@ PUBLIC_SETTINGS_REFUSAL_MESSAGES = {
     ),
     PUBLIC_DOWNLOADS_NOT_ENABLED: "An administrator hasn't turned on file downloads for this workspace.",
     PUBLIC_RETENTION_DISABLED: "Retention policies aren't turned on for public workspaces.",
+    PUBLIC_KNOWLEDGE_GRAPH_NOT_ENABLED: "An administrator hasn't turned on the knowledge graph for this workspace.",
 }
 
 
@@ -92,6 +98,14 @@ def public_retention_enabled(settings):
     """Whether public retention policies are on: public workspaces and the public retention switch."""
     source = settings if isinstance(settings, dict) else {}
     return bool(source.get("enable_public_workspaces", False)) and bool(source.get("enable_retention_policy_public", False))
+
+
+def public_knowledge_graph_allowed(settings, workspace):
+    """Whether administrators let this workspace use the knowledge graph, whatever its owner chose."""
+    workspace_id = workspace.get("id") if isinstance(workspace, dict) else None
+    return is_knowledge_graph_allowed_for_scope(
+        KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, settings if isinstance(settings, dict) else {},
+    )
 
 
 def public_settings_read_only(workspace):
@@ -133,6 +147,12 @@ def public_settings_decisions(role, workspace, settings):
         decisions["edit_retention"] = PUBLIC_RETENTION_DISABLED
     else:
         decisions["edit_retention"] = None
+    if not owner:
+        decisions["edit_knowledge_graph"] = PUBLIC_OWNER_REQUIRED
+    elif not public_knowledge_graph_allowed(settings, workspace):
+        decisions["edit_knowledge_graph"] = PUBLIC_KNOWLEDGE_GRAPH_NOT_ENABLED
+    else:
+        decisions["edit_knowledge_graph"] = None
     decisions["view_activity"] = None if manager else PUBLIC_MANAGER_REQUIRED
     decisions["view_stats"] = None if member else PUBLIC_MEMBER_REQUIRED
     decisions["view_file_count"] = None if owner else PUBLIC_OWNER_REQUIRED
@@ -159,6 +179,7 @@ def build_public_settings_management(role, workspace, settings):
 
 __all__ = [
     "PUBLIC_DOWNLOADS_NOT_ENABLED",
+    "PUBLIC_KNOWLEDGE_GRAPH_NOT_ENABLED",
     "PUBLIC_MANAGER_REQUIRED",
     "PUBLIC_MEMBER_REQUIRED",
     "PUBLIC_OWNER_REQUIRED",
@@ -173,6 +194,7 @@ __all__ = [
     "PUBLIC_SETTINGS_WRITABLE_STATUSES",
     "PUBLIC_STATUS_UNAVAILABLE",
     "build_public_settings_management",
+    "public_knowledge_graph_allowed",
     "public_retention_enabled",
     "public_settings_decisions",
     "public_settings_operations",

@@ -37,6 +37,7 @@ and the public workspace context publish:
 | Edit the name, description, color and logo | the Owner | an `active` or `upload_disabled` workspace |
 | Edit file downloads | the Owner or an Admin | the administrator's download capability for the workspace |
 | Edit retention | the Owner or an Admin | public workspaces and `enable_retention_policy_public` on |
+| Edit the knowledge graph toggles | the Owner | an administrator allows the knowledge graph for the workspace |
 | Read the activity | the Owner or an Admin | |
 | Read the statistics | the Owner, an Admin or a DocumentManager | |
 | Read the document count | the Owner | |
@@ -50,7 +51,8 @@ and the public workspace context publish:
   `public_workspace_owner_required`, `public_workspace_manager_required`,
   `public_workspace_member_required`, `public_workspace_status_unavailable`,
   `public_workspace_downloads_not_enabled` or
-  `public_workspace_retention_disabled`, each with its reviewed sentence.
+  `public_workspace_retention_disabled` and `public_workspace_knowledge_graph_not_enabled`,
+  each with its reviewed sentence.
 
 ## Routes
 
@@ -63,6 +65,7 @@ and the public workspace context publish:
 | `PUT` and `DELETE /api/public-workspaces/W/settings/logo` | Upload or remove the logo |
 | `PATCH /api/public-workspaces/W/settings/downloads` | `disable_file_downloads`, a boolean |
 | `PATCH /api/public-workspaces/W/settings/retention` | The conversation and document retention days |
+| `PATCH /api/public-workspaces/W/settings/knowledge-graph` | `enabled` and `include_conversations` (from 1.0.353) |
 | `GET /api/public-workspaces/W/insights/activity` | The activity feed |
 | `GET /api/public-workspaces/W/insights/stats` | The statistics, for a window |
 | `GET /api/public-workspaces/W/insights/file-count` | The number of current documents |
@@ -79,6 +82,9 @@ details payload, so it carries no owner email and no member list:
 - `profile`: the name, description and hero color;
 - `logo`: whether one is stored, its version and its URL;
 - `downloads`: only when the administrator allows downloads for the workspace;
+- `knowledge_graph`: only when an administrator allows the knowledge graph for the
+  workspace, with the owner's `enabled` and `include_conversations`; a write that
+  changes one records `knowledge_graph_settings_change` (see `KNOWLEDGE_GRAPH.md`);
 - `retention`: only when public retention policies are on, with each value as
   the retention job resolves it (days, `"none"` or `"default"`), and the
   configured bounds.

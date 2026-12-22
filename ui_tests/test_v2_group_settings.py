@@ -518,6 +518,38 @@ def test_downloads_absent_when_capability_off(group_settings_ui):
     expect(by_testid(ui, "group-settings-downloads")).to_have_count(0)
 
 
+def test_the_owner_turns_the_knowledge_graph_on_and_off(group_settings_ui):
+    ui = group_settings_ui
+    ui.configure("group-a", role="Owner", status="active", knowledge_graph_allowed=True)
+    open_settings(ui)
+    toggle = by_testid(ui, "group-settings-knowledge-graph-toggle")
+    expect(toggle).not_to_be_checked()
+    toggle.click()
+    expect(ui.page.get_by_text("Knowledge graph turned on.", exact=True)).to_be_visible()
+    expect(toggle).to_be_checked()
+    toggle.click()
+    expect(ui.page.get_by_text("Knowledge graph turned off.", exact=True)).to_be_visible()
+    calls = settings_calls(ui, "PATCH", "knowledge-graph")
+    assert [call.body["enabled"] for call in calls] == [True, False]
+    assert all(set(call.body) == {"enabled", "revision"} for call in calls)
+
+
+def test_an_admin_sees_the_knowledge_graph_choice_and_why_it_is_locked(group_settings_ui):
+    ui = group_settings_ui
+    ui.configure("group-a", role="Admin", status="active", knowledge_graph_allowed=True)
+    open_settings(ui)
+    card = by_testid(ui, "group-settings-knowledge-graph")
+    expect(by_testid(ui, "group-settings-knowledge-graph-toggle")).to_be_disabled()
+    expect(card.get_by_text(GROUP_SETTINGS_REFUSAL_MESSAGES["group_owner_required"], exact=True)).to_be_visible()
+
+
+def test_the_knowledge_graph_is_absent_unless_an_administrator_allows_the_group(group_settings_ui):
+    ui = group_settings_ui
+    open_settings(ui)
+    expect(by_testid(ui, "group-settings-downloads")).to_be_visible()
+    expect(by_testid(ui, "group-settings-knowledge-graph")).to_have_count(0)
+
+
 def test_retention_edit_saves(group_settings_ui):
     ui = group_settings_ui
     open_settings(ui)

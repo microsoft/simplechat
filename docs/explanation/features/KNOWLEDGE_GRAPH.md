@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.340 (the measurement run; the graph itself is not built yet)
+Version: 1.0.355 (settings, enablement, storage layer, extraction and the measurement run; no graph is built yet)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -34,17 +34,23 @@ Global, in `functions_settings.py` defaults:
 | `knowledge_graph_require_workspace_assignment` | bool | `True` | Only allowlisted group and public workspaces may enable it |
 | `knowledge_graph_allowed_group_ids` | list of str | `[]` | Allowlist |
 | `knowledge_graph_allowed_public_workspace_ids` | list of str | `[]` | Allowlist |
+| `knowledge_graph_extraction_model` | str | `''` | Deployment name of the chosen model, stored with the selection. While AI Connections are off, the selection is empty and this alone names the model |
 | `knowledge_graph_extraction_model_selection` | object | `{'endpoint_id': '', 'model_id': '', 'provider': ''}` | Same shape and resolver as `metadata_extraction_model_selection` |
-| `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace |
+| `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace, 1 to 10 |
 
 Workspace level:
 
-- Group and public workspace records carry `knowledge_graph: {"enabled": bool, "include_conversations": bool}`, both `False` by default, edited through a `knowledge_graph` section of the workspace settings APIs.
-- User settings carry `knowledge_graph_enabled: bool` for the personal workspace.
+- Group and public workspace records carry `knowledge_graph: {"enabled": bool, "include_conversations": bool}`, both `False` by default, edited through a `knowledge_graph` section of the workspace settings APIs: `PATCH /api/groups/<id>/settings/knowledge-graph` and `PATCH /api/public-workspaces/<id>/settings/knowledge-graph`, body `{revision, enabled?, include_conversations?}`, for the owner only (operation `edit_knowledge_graph`).
+- User settings carry `knowledge_graph_enabled: bool` for the personal workspace, set through `/api/user/settings`.
 
-One resolver answers every "is it on" question: `is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None)` in `functions_knowledge_graph_settings.py`. No other module reads the keys above to decide enablement.
+One resolver answers every "is it on" question: `is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None)` in `functions_knowledge_graph_settings.py`. No other module reads the keys above to decide enablement. A failed read of the workspace record is raised, not returned as "off".
 
-Model catalog: each catalog model gains `graph_extraction_score`, an integer 0 to 5 or `None` when unmeasured.
+The same module also offers:
+
+- `is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None)`: the administrator's part alone, without the owner's toggle. It decides whether the toggle is offered.
+- `get_knowledge_graph_extraction_model_selection(settings=None)`: the `model_selection` to pass to the extraction functions. While AI Connections are off, `model_id` is the classic deployment name.
+
+Model catalog: each catalog model gains `graph_extraction_score`, an integer 0 to 5 or `None` when unmeasured. In a catalog record the key is `graphExtractionScore`, and `resolve_model_graph_extraction_score(model)` in `functions_model_capabilities.py` is the only reader. No record has one yet, so every model is unmeasured; adding values also needs the key in the catalog schema.
 
 ### Cosmos containers
 
@@ -57,6 +63,7 @@ id: "{source_id}:{source_revision}:{part}"
 source_type: "document" | "conversation"
 source_id, source_revision, scope_key
 part, part_count                      # a large source is stored as several items
+save_id                               # same on every part of one save; tells a finished save from a mixed one
 extraction_model, ontology_revision
 entities: [{local_id, name, type, description, source_refs: [{chunk_id, page_number}]}]
 relationships: [{source_local_id, target_local_id, type, description, weight, source_refs}]
@@ -104,7 +111,7 @@ ontology:        id = "{scope_key}:ontology", revision,
 
 ### Azure AI Search
 
-One index, `simplechat-graph-index`: `id`, `node_id`, `scope_key`, `graph_version`, `name`, `entity_type`, `description`, `embedding`. Queries always filter on `scope_key` and `graph_version`.
+One index, `simplechat-graph-index`: `id`, `node_id`, `scope_key`, `graph_version`, `name`, `entity_type`, `description`, `embedding`, `embedding_profile_id`. The last one records which embedding model made the vector, as in the document indexes. Queries always filter on `scope_key` and `graph_version`.
 
 ### Document record fields
 
@@ -131,10 +138,23 @@ get_node(graph_key, node_id)
 get_neighborhood(graph_key, node_id, *, depth=1, limit=200)
 query_edges(graph_key, *, relationship_type=None, page=1, page_size=50)
 get_ontology(scope_key) / save_ontology(scope_key, ontology)
-create_version(scope_key) / publish_version(scope_key, version) / delete_version(graph_key)
+create_version(scope_key) / delete_version(graph_key)
+publish_version(scope_key, version, *, excluded_document_ids=None)
 list_versions(scope_key)
-measure_graph_size_bytes(scope_key)
+measure_graph_size_bytes(scope_key)           # stored elements of the published version
+index_graph_entities(graph_key, documents)    # [{node_id, name, entity_type, description, embedding}]
+search_graph_entities(graph_key, *, search_text=None, vector=None, top=20)
+delete_graph_index_entries(graph_key)         # delete_version calls it
 ```
+
+Rules callers can rely on:
+
+- `query_nodes`, `query_edges`, `get_node`, `get_neighborhood` and `search_graph_entities` accept `None` as the graph key, which is what `get_published_graph_key` returns for an unpublished workspace, and then return nothing.
+- `query_nodes` and `query_edges` return `{items, page, page_size, total}`, as the read API does. Nodes come most connected first and edges heaviest first. `get_neighborhood` returns `{nodes, edges}`.
+- None of them filters on document access. The caller does, with `source_document_ids`.
+- `write_graph_elements` accepts a version that is `building` or `published`, and refuses a node or edge without a `source_document_ids` list. It fills in `graph_key`, `scope_key`, `version` and `name_normalized`.
+- One element must fit in a Cosmos item. `write_graph_elements` raises `KnowledgeGraphItemTooLargeError` over 1.8 MB, before it writes anything. The version build decides which `source_refs` to keep.
+- `source_revision` is stored as text. `get_extraction` returns the parts joined as one object, or `None` when nothing is stored or a save did not finish.
 
 ### Read API
 
@@ -179,6 +199,50 @@ A text unit is `{chunk_id, page_number, text}`. `chunk_id` is the chunk's AI Sea
 - `propose_ontology_detailed` and `extract_from_text_units_detailed` also return a record of each call. The extraction one keeps what succeeded when a call fails.
 
 ## Technical specifications
+
+Pieces not listed here are completed by the pull requests that build them.
+
+### Settings and enablement
+
+| Piece | Where |
+|---|---|
+| Defaults and allowlist normalizers | `functions_settings.py` |
+| Resolver, extraction model selection, classic form parsing | `functions_knowledge_graph_settings.py` |
+| Classic admin pane | `templates/admin/_panes/knowledge-graph.html`, `admin_settings.js`, `admin_model_endpoints.js`, `route_frontend_admin_settings.py` |
+| V2 admin section `knowledge-graph-section` | `admin_settings_nav.py`, `admin_settings_fields.py`, `ModelPicker.tsx` |
+| Workspace toggle | `functions_group_settings.py`, `functions_public_settings.py` and their policy modules, `WorkspaceSettingsSection.tsx` |
+| Personal toggle | `route_backend_users.py`, `PreferencesTab.tsx` |
+| Activity | `log_knowledge_graph_settings_change` in `functions_activity_logging.py` |
+
+- The owner's stored choice is kept while administrators disallow a workspace. It has no effect until they allow it again.
+- The V2 bootstrap sends `features.enable_knowledge_graph_personal` as true only when the master switch and the personal switch are both on.
+- The extraction score is left out of a model profile's revision, so a new measurement does not invalidate saved orchestration plans.
+- Removing or disabling the chosen model on a connection clears the choice, as it does for the metadata extraction model.
+
+### Storage
+
+`functions_knowledge_graph_store.py` holds all of it. Nothing calls it yet.
+
+**Containers.** `config.py` declares the three containers, and the Bicep, Terraform and Azure CLI deployers create them. An existing deployment gets them at the next start of the app: with a key through the data plane, and under managed identity through Azure Resource Manager (`functions_cosmos_container_provisioning.py`). They are created whether or not the feature is on, like every other container.
+
+**Extractions.** `save_extraction_parts` splits the entities and relationships so that each item stays under 1.8 MB, measured as the SDK sends it. The limit of Cosmos is 2 MB. A new save of the same source revision overwrites the old parts and deletes the ones left over. Tokens are kept on the first piece of a split part, so their sum stays correct.
+
+**Elements.** Writes go in transactional batches of at most 100 elements and 1.8 MB. Every read is a query or point read inside one `graph_key` partition. A neighborhood read runs one edge query and one node query per step and per 200 nodes, for at most 3 steps and 1,000 nodes, and follows the heaviest edges first.
+
+**Versions.**
+
+1. `create_version` takes the next number and records it as `building`. Two workers never get the same number.
+2. `publish_version` counts and measures the stored elements, then switches `workspace_state.published_version` in one conditional write. That write is the publish. It is refused when a newer version is already published.
+3. The version is then marked `published`, and earlier published ones `superseded`.
+4. Versions beyond `knowledge_graph_retained_versions` (2 when unset, never less than 1, the published one included) are deleted with their index entries. Builds older than the published version are deleted too, because they can no longer publish.
+
+Running `publish_version` again after an interruption finishes the same publish. A failed deletion is logged, does not fail the publish, and is tried again at the next one. `delete_version` on the published version unpublishes the workspace first.
+
+**Size.** `size_bytes` is the UTF-8 size of the stored elements of the published version, read back from Cosmos. It leaves out the retained previous version, the cached extractions, Cosmos's own index and the AI Search index.
+
+**Ontology.** `save_ontology` raises `revision` only when the types change, because extractions are cached against it.
+
+**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. No deployer and no admin page creates or checks the index by itself, so an installation that does not use the feature has no fourth index. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
 
 ### Extraction (`functions_knowledge_graph_extraction.py`)
 
@@ -231,11 +295,41 @@ Fields of `POST /runs`:
 
 ## Usage instructions
 
-To be completed when the feature can be enabled.
+The feature is off by default. The settings below can be saved now; no graph is built until the pieces that build one ship.
+
+### Turn it on (administrators)
+
+1. Open **Admin Settings** > **Knowledge** > **Knowledge Graph** and turn on **Enable the knowledge graph**.
+2. Choose the kinds of workspace that may use it. Group and public workspaces are on; personal workspaces are off.
+3. Assign the group and public workspaces that may use it. **Only assigned group and public workspaces** is on by default, so with nothing assigned no group or public workspace can turn it on. Turn that switch off to allow all of them.
+4. Choose the **Extraction Model**. The list holds the chat models you have made available, each with its score from 0 to 5 or "not measured". The highest score is suggested.
+5. Save.
+
+### Turn it on for a workspace (owners)
+
+- **Group or public workspace:** the owner opens the workspace's **Settings** in the new interface and turns on **Build a knowledge graph**. The card appears only when an administrator allows that workspace. Admins of the workspace can see the choice but not change it.
+- **Personal workspace:** open **Settings** > **Preferences** > **Memory and data** in the new interface and turn on **Build a knowledge graph for my workspace**. The control appears only when an administrator allows personal workspaces.
+
+Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
 
 ## Testing and validation
 
-### Functional tests
+Settings and enablement:
+
+- `functional_tests/test_knowledge_graph_settings_resolver.py`: every combination of switches, allowlist and owner toggle for the three scope types.
+- `functional_tests/test_knowledge_graph_settings_apis.py`: the group and public settings section, and the personal setting.
+- `functional_tests/test_knowledge_graph_admin_settings.py`: defaults, classic and V2 parity, saving, the extraction score, sanitizing and the activity record.
+
+Known limits: `include_conversations` is accepted and stored by the API but has no control yet, because conversations are not part of a graph until microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
+
+Storage:
+
+- `functional_tests/test_knowledge_graph_store.py`: scope keys, splitting, unfinished saves, create, publish, supersede, retention, interrupted publish, concurrent writers, neighborhood and page reads, unpublished workspaces.
+- `functional_tests/test_knowledge_graph_index_schema.py`: index fields, deployer copies, container declarations.
+
+These tests use in-memory containers and a stand-in for AI Search. The queries, batches and index have not been run against live Azure services.
+
+Extraction and measurement:
 
 - `functional_tests/test_knowledge_graph_extraction_shapes.py`: grouping, shapes, source references, token counts, the reply schema and the typed failures.
 - `functional_tests/test_knowledge_graph_measure_run.py`: the run report, costs, failures, cancelling, baselines, access, the tabular loader and the routes.

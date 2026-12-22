@@ -1069,6 +1069,8 @@
 
             {% include "admin/_panes/file-sync.html" %}
 
+            {% include "admin/_panes/knowledge-graph.html" %}
+
             {% include "admin/_panes/workspace-types.html" %}
             {% include "admin/_panes/files-sharing.html" %}
             {% include "admin/_panes/workflow.html" %}
@@ -2349,6 +2351,9 @@
     window.defaultModelSelection = {{ settings.default_model_selection|default({}, true)|tojson|safe }};
     window.metadataExtractionModelSelection = {{ settings.metadata_extraction_model_selection|default({}, true)|tojson }};
     window.legacyMetadataExtractionModel = {{ settings.metadata_extraction_model|default('', true)|tojson }};
+    window.knowledgeGraphExtractionModelSelection = {{ settings.knowledge_graph_extraction_model_selection|default({}, true)|tojson }};
+    window.legacyKnowledgeGraphExtractionModel = {{ settings.knowledge_graph_extraction_model|default('', true)|tojson }};
+    window.knowledgeGraphModelScores = {{ knowledge_graph_model_scores|default([], true)|tojson }};
 
     if (!Array.isArray(window.gptSelected)) {
         window.gptSelected = [];

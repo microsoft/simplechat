@@ -97,7 +97,7 @@ def test_the_browser_table_is_the_server_table():
         f"  only on the server:  {sorted(set(policy_table) - set(browser))}\n"
         f"  differing texts:     {sorted(k for k in set(browser) & set(policy_table) if browser[k] != policy_table[k])}"
     )
-    assert len(browser) == 6
+    assert len(browser) == 7
 
 
 def test_the_routes_refuse_with_the_same_table():
