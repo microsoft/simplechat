@@ -1408,6 +1408,16 @@ def normalize_file_download_allowed_public_workspace_ids(value):
     return normalize_file_sync_allowed_public_workspace_ids(value)
 
 
+def normalize_knowledge_graph_allowed_group_ids(value):
+    """Normalize the knowledge graph group allowlist into unique group ids."""
+    return normalize_group_workflow_allowed_group_ids(value)
+
+
+def normalize_knowledge_graph_allowed_public_workspace_ids(value):
+    """Normalize the knowledge graph public workspace allowlist into unique workspace ids."""
+    return normalize_file_sync_allowed_public_workspace_ids(value)
+
+
 def is_personal_workspace_file_download_enabled(settings):
     """Return True when admins allow personal workspace file downloads."""
     return bool((settings or {}).get('allow_personal_workspace_file_downloads', False))
@@ -2338,6 +2348,22 @@ def get_settings(use_cosmos=False, include_source=False):
         'file_sync_allow_recursive_sources': True,
         'file_sync_default_remote_delete_policy': 'ignore',
         'file_sync_debug_logging': True,
+
+        # Knowledge graph (functions_knowledge_graph_settings.py decides enablement)
+        'enable_knowledge_graph': False,
+        'enable_knowledge_graph_personal': False,
+        'enable_knowledge_graph_group': True,
+        'enable_knowledge_graph_public': True,
+        'knowledge_graph_require_workspace_assignment': True,
+        'knowledge_graph_allowed_group_ids': [],
+        'knowledge_graph_allowed_public_workspace_ids': [],
+        'knowledge_graph_extraction_model': '',
+        'knowledge_graph_extraction_model_selection': {
+            'endpoint_id': '',
+            'model_id': '',
+            'provider': ''
+        },
+        'knowledge_graph_retained_versions': 2,
 
         # Multimedia
         'enable_video_file_support': False,

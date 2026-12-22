@@ -35,6 +35,7 @@ EXPECTED_NEW_ROUTES = {
     ("DELETE", "/api/groups/<group_id>/settings/logo", "api_group_settings_logo_remove"),
     ("PATCH", "/api/groups/<group_id>/settings/downloads", "api_group_settings_downloads_update"),
     ("PATCH", "/api/groups/<group_id>/settings/retention", "api_group_settings_retention_update"),
+    ("PATCH", "/api/groups/<group_id>/settings/knowledge-graph", "api_group_settings_knowledge_graph_update"),
     ("GET", "/api/groups/<group_id>/insights/activity", "api_group_insights_activity"),
     ("GET", "/api/groups/<group_id>/insights/stats", "api_group_insights_stats"),
     ("GET", "/api/groups/<group_id>/insights/file-count", "api_group_insights_file_count"),

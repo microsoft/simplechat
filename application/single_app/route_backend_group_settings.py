@@ -10,6 +10,8 @@
 - ``PATCH /api/groups/<group_id>/settings/downloads`` sets the group's file download
   switch;
 - ``PATCH /api/groups/<group_id>/settings/retention`` changes its retention policy;
+- ``PATCH /api/groups/<group_id>/settings/knowledge-graph`` sets its knowledge graph
+  toggles;
 - ``GET /api/groups/<group_id>/insights/activity``, ``/insights/stats`` and
   ``/insights/file-count`` read the activity feed, the statistics and the count of
   the group's current documents.
@@ -32,6 +34,7 @@ from functions_group_settings import (
     remove_group_logo,
     replace_group_logo,
     update_group_downloads,
+    update_group_knowledge_graph,
     update_group_profile,
     update_group_retention,
 )
@@ -112,6 +115,16 @@ def register_route_backend_group_settings(bp):
     def api_group_settings_retention_update(group_id):
         """Merge ``{revision, conversation_retention_days?, document_retention_days?}``."""
         return no_store(*update_group_retention(get_current_user_id(), group_id))
+
+    @bp.route('/api/groups/<group_id>/settings/knowledge-graph', methods=['PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_settings_boundary
+    def api_group_settings_knowledge_graph_update(group_id):
+        """Set ``{revision, enabled?, include_conversations?}``."""
+        return no_store(*update_group_knowledge_graph(get_current_user_id(), group_id))
 
     @bp.route('/api/groups/<group_id>/insights/activity', methods=['GET'])
     @swagger_route(security=get_auth_security())

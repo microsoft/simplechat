@@ -38,7 +38,8 @@ for _path in (str(REPO_ROOT / "functional_tests"), str(APP_ROOT)):
         sys.path.insert(0, _path)
 
 import functions_ai_connections as connections  # noqa: E402
-from functions_model_capabilities import resolve_model_vision_support  # noqa: E402
+from functions_model_capabilities import resolve_model_graph_extraction_score, resolve_model_vision_support  # noqa: E402
+from test_support.app_stubs import import_app_module  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -65,6 +66,8 @@ def _load_model_catalog_builder():
     namespace = {
         "supports_model_capability": connections.supports_model_capability,
         "resolve_model_vision_support": resolve_model_vision_support,
+        "resolve_model_graph_extraction_score": resolve_model_graph_extraction_score,
+        "mark_suggested_graph_extraction_model": import_app_module("functions_knowledge_graph_settings").mark_suggested_graph_extraction_model,
     }
     exec(compile(ast.Module(body=[builder], type_ignores=[]), str(route_source), "exec"), namespace)
     return namespace["_build_model_catalog"]

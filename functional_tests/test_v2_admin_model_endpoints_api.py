@@ -421,6 +421,7 @@ def _load_persistence_helper():
         "resolve_metadata_extraction_model_selection": selection_helpers[
             "resolve_metadata_extraction_model_selection"
         ],
+        "resolve_knowledge_graph_extraction_model_selection": selection_helpers["resolve_model_selection"],
         "IMAGE_SELECTION_KEY": "image_generation_model_selection",
         "EMBEDDING_SELECTION_KEY": connections.EMBEDDING_SELECTION_KEY,
         "EMBEDDINGS_CAPABILITY": connections.EMBEDDINGS_CAPABILITY,
@@ -531,11 +532,20 @@ def test_an_unaffected_default_is_left_alone():
 
 
 def test_metadata_extraction_selection_is_revalidated():
-    """A dangling metadata or vision selection makes document ingestion raise, not fall back."""
+    """A dangling metadata or vision selection makes document ingestion raise, not fall back.
+
+    The knowledge graph extraction model is re-resolved with them, and its name is cleared too.
+    """
     print("Testing metadata extraction and vision selection re-resolution...")
 
     persist, calls = _load_persistence_helper()
     calls["settings"]["metadata_extraction_model_selection"] = {
+        "endpoint_id": "ep-gone",
+        "model_id": "gpt-4o",
+        "provider": "aoai",
+    }
+    calls["settings"]["knowledge_graph_extraction_model"] = "gpt-4o"
+    calls["settings"]["knowledge_graph_extraction_model_selection"] = {
         "endpoint_id": "ep-gone",
         "model_id": "gpt-4o",
         "provider": "aoai",
@@ -569,6 +579,13 @@ def test_metadata_extraction_selection_is_revalidated():
         "model_id": "",
         "provider": "",
     }, written
+
+    assert written["knowledge_graph_extraction_model_selection"] == {
+        "endpoint_id": "",
+        "model_id": "",
+        "provider": "",
+    }, written
+    assert written["knowledge_graph_extraction_model"] == "", written
 
     print("  Dangling metadata and vision selections are cleared alongside the default.")
     return True

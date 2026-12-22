@@ -157,6 +157,10 @@ export interface AdminModelCatalogEntry {
      * guessed from the model's name. The last is the one worth reviewing.
      */
     vision_source: 'declared' | 'catalog' | 'inferred';
+    /** How well the model extracts a knowledge graph, 0 to 5, or null when unmeasured. */
+    graph_extraction_score?: number | null;
+    /** The server marks one model, the highest measured score, as its suggestion. */
+    graph_extraction_suggested?: boolean;
 }
 
 /** Structured AI Connection reference stored alongside a `model-picker` field. */
@@ -298,6 +302,8 @@ export interface AdminField {
     >;
     /** `model-picker` components only: restrict the list to models that read images. */
     requires_vision?: boolean;
+    /** `model-picker` components only: show each model's knowledge graph extraction score. */
+    shows_graph_extraction_score?: boolean;
     /** `model-picker` components only: companion settings key storing `{endpoint_id, model_id, provider}`. */
     selection_key?: string;
     /**

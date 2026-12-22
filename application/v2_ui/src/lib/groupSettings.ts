@@ -53,6 +53,15 @@ export interface GroupDownloadsSettings {
     revision: string;
 }
 
+/** The owner's knowledge graph toggles, sent only when administrators allow the workspace to use it. */
+export interface WorkspaceKnowledgeGraphSettings {
+    enabled: boolean;
+    include_conversations: boolean;
+    revision: string;
+}
+
+export type WorkspaceKnowledgeGraphChanges = Partial<Omit<WorkspaceKnowledgeGraphSettings, 'revision'>>;
+
 export interface GroupRetentionBounds {
     min_days: number;
     max_days: number;
@@ -88,6 +97,7 @@ export interface WorkspaceSettings {
     settings_management: GroupSettingsManagement;
     downloads?: GroupDownloadsSettings;
     retention?: GroupRetentionSettings;
+    knowledge_graph?: WorkspaceKnowledgeGraphSettings;
 }
 
 export interface GroupSettings extends WorkspaceSettings {
@@ -194,6 +204,7 @@ const REFUSAL_TEXT: Record<string, string> = {
         "This group is locked or inactive, so its name, description, color and logo can't be changed.",
     group_downloads_not_enabled: "An administrator hasn't turned on file downloads for this group.",
     group_retention_disabled: "Retention policies aren't turned on for group workspaces.",
+    group_knowledge_graph_not_enabled: "An administrator hasn't turned on the knowledge graph for this group.",
 };
 
 /** The reviewed text for a withheld operation's reason code, or undefined when none is known. */
@@ -278,6 +289,7 @@ function normalizeSettings<TSettings extends WorkspaceSettings>(value: unknown, 
         || !isRecord(management.reasons)
         || (settings.downloads !== undefined && !validateRevisionObject(settings.downloads))
         || (settings.retention !== undefined && !validateRevisionObject(settings.retention))
+        || (settings.knowledge_graph !== undefined && !validateRevisionObject(settings.knowledge_graph))
     ) {
         throw new GroupSettingsResponseError(malformed);
     }
@@ -362,6 +374,7 @@ export interface WorkspaceSettingsAdapter<TSettings extends WorkspaceSettings = 
     removeLogo: (revision: string) => Promise<TSettings>;
     updateDownloads: (disableFileDownloads: boolean, revision: string) => Promise<TSettings>;
     updateRetention: (changes: GroupRetentionChanges, revision: string) => Promise<TSettings>;
+    updateKnowledgeGraph: (changes: WorkspaceKnowledgeGraphChanges, revision: string) => Promise<TSettings>;
     readActivity: (limit: number, signal?: AbortSignal) => Promise<GroupActivityFeed>;
     readStats: (query: string, signal?: AbortSignal) => Promise<GroupStatsPayload>;
     readFileCount: (signal?: AbortSignal) => Promise<number>;
@@ -439,6 +452,8 @@ export function createSettingsClient<TSettings extends WorkspaceSettings>(
             }),
         updateRetention: (changes, revision) =>
             conditionalWrite('PATCH', `${profile.settingsBase}/retention`, { ...changes, revision }),
+        updateKnowledgeGraph: (changes, revision) =>
+            conditionalWrite('PATCH', `${profile.settingsBase}/knowledge-graph`, { ...changes, revision }),
         readActivity: async (limit, signal) =>
             normalizeActivity(
                 await api.get<unknown>(insightsUrl(profile, 'activity', `limit=${limit}`), signal),

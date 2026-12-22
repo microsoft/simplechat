@@ -14,6 +14,7 @@ from functions_model_capabilities import (
     get_model_capability_catalog_records,
     get_model_capability_catalog_sources,
     project_model_budget_metadata,
+    read_graph_extraction_score,
 )
 
 
@@ -169,6 +170,9 @@ def built_in_profiles():
             ) if key in record},
         }
         profile["revision"] = _revision(profile)
+        # Outside the revision: a new measurement is advice for the admin picker and must not
+        # invalidate saved plans that are bound to this profile's revision.
+        profile["graph_extraction_score"] = read_graph_extraction_score(record)
         result.append(profile)
     return result
 
@@ -182,6 +186,7 @@ def get_effective_model_profiles(settings):
         profile = normalize_custom_profile({key: value for key, value in stored.items() if key in PROFILE_FIELDS})
         profile.update(id=validate_profile_link(stored["id"]), origin="custom", evidence="admin_declared")
         profile["revision"] = _revision(profile)
+        profile["graph_extraction_score"] = None
         profiles.append(profile)
     preferences = state.get("preferences") or {}
     for profile in profiles:

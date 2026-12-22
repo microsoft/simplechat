@@ -220,6 +220,8 @@ class CapabilityDefaultApiTests(unittest.TestCase):
         namespace = {
             "supports_model_capability": connections.supports_model_capability,
             "resolve_model_vision_support": lambda _model: (True, "catalog"),
+            "resolve_model_graph_extraction_score": lambda _model: None,
+            "mark_suggested_graph_extraction_model": lambda entries: entries,
         }
         exec(compile(ast.Module(body=[builder], type_ignores=[]), str(ROUTE_SOURCE), "exec"), namespace)
         catalog = namespace["_build_model_catalog"]({
