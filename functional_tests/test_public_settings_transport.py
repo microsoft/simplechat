@@ -36,6 +36,8 @@ EXPECTED_NEW_ROUTES = {
     ("DELETE", "/api/public-workspaces/<workspace_id>/settings/logo", "api_public_settings_logo_remove"),
     ("PATCH", "/api/public-workspaces/<workspace_id>/settings/downloads", "api_public_settings_downloads_update"),
     ("PATCH", "/api/public-workspaces/<workspace_id>/settings/retention", "api_public_settings_retention_update"),
+    ("PATCH", "/api/public-workspaces/<workspace_id>/settings/knowledge-graph",
+     "api_public_settings_knowledge_graph_update"),
     ("GET", "/api/public-workspaces/<workspace_id>/insights/activity", "api_public_insights_activity"),
     ("GET", "/api/public-workspaces/<workspace_id>/insights/stats", "api_public_insights_stats"),
     ("GET", "/api/public-workspaces/<workspace_id>/insights/file-count", "api_public_insights_file_count"),

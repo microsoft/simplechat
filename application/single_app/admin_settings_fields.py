@@ -3961,6 +3961,126 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_file_sync", "equals": True},
         },
     ],
+    # functions_knowledge_graph_settings.py decides whether a workspace has a graph from
+    # these switches, the allowlists and the owner's own toggle. The allowlists apply only
+    # while the assignment switch is on, which it is by default.
+    "knowledge-graph-section": [
+        {
+            "key": "enable_knowledge_graph",
+            "type": "switch",
+            "label": "Enable the knowledge graph",
+            "help": (
+                "Lets a workspace build a graph of the people, organizations, topics and "
+                "other things its documents mention, and how they are connected. A model "
+                "reads the workspace's content to build it, which uses tokens. Each "
+                "workspace owner still chooses whether to turn it on."
+            ),
+            "default": False,
+            "role": "capability",
+        },
+        {
+            "key": "enable_knowledge_graph_personal",
+            "type": "switch",
+            "label": "Personal workspaces",
+            "help": "Each user may turn on a knowledge graph for their own workspace.",
+            "default": False,
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "enable_knowledge_graph_group",
+            "type": "switch",
+            "label": "Group workspaces",
+            "help": "Group owners may turn on a knowledge graph for their group.",
+            "default": True,
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "enable_knowledge_graph_public",
+            "type": "switch",
+            "label": "Public workspaces",
+            "help": "Public workspace owners may turn on a knowledge graph for their workspace.",
+            "default": True,
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "knowledge_graph_require_workspace_assignment",
+            "type": "switch",
+            "label": "Only assigned group and public workspaces",
+            "help": (
+                "Only the workspaces listed below may use the knowledge graph. With nothing "
+                "listed, no group or public workspace can."
+            ),
+            "default": True,
+            "group": {"id": "assignment", "label": "Assigned workspaces", "variant": "access"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "knowledge_graph_allowed_group_ids",
+            "type": "id_list",
+            "label": "Assigned groups",
+            "help": "The groups whose owners may turn the knowledge graph on.",
+            "default": [],
+            "placeholder": "Search groups by name",
+            "search_endpoint": "/api/admin/file-sync/groups/search",
+            "search_param": "q",
+            "results_key": "groups",
+            "item_noun": "group",
+            "item_noun_plural": "groups",
+            "id_kind": "group",
+            "group": {"id": "assignment", "label": "Assigned workspaces", "variant": "access"},
+            "depends_on": [
+                {"key": "enable_knowledge_graph", "equals": True},
+                {"key": "enable_knowledge_graph_group", "equals": True},
+                {"key": "knowledge_graph_require_workspace_assignment", "equals": True},
+            ],
+        },
+        {
+            "key": "knowledge_graph_allowed_public_workspace_ids",
+            "type": "id_list",
+            "label": "Assigned public workspaces",
+            "help": "The public workspaces whose owners may turn the knowledge graph on.",
+            "default": [],
+            "placeholder": "Search public workspaces by name",
+            "search_endpoint": "/api/admin/file-sync/public-workspaces/search",
+            "search_param": "q",
+            "results_key": "workspaces",
+            "item_noun": "public workspace",
+            "item_noun_plural": "public workspaces",
+            "id_kind": "opaque",
+            "group": {"id": "assignment", "label": "Assigned workspaces", "variant": "access"},
+            "depends_on": [
+                {"key": "enable_knowledge_graph", "equals": True},
+                {"key": "enable_knowledge_graph_public", "equals": True},
+                {"key": "knowledge_graph_require_workspace_assignment", "equals": True},
+            ],
+        },
+        {
+            "key": "knowledge_graph_extraction_model",
+            "selection_key": "knowledge_graph_extraction_model_selection",
+            "type": "component",
+            "component": "model-picker",
+            "label": "Extraction Model",
+            "help": (
+                "The model that reads documents to build the graph, from the models you have "
+                "made available. The score is how well a model extracts a graph, from 0 to 5."
+            ),
+            "placeholder": "No extraction model selected",
+            "shows_graph_extraction_score": True,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "knowledge_graph_retained_versions",
+            "type": "number",
+            "label": "Published versions to keep",
+            "help": "How many published versions of its graph each workspace keeps, including the current one.",
+            "default": 2,
+            "min": 1,
+            "max": 10,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+    ],
     "permissions-section": [
         {
             "key": "require_member_of_safety_violation_admin",
@@ -9563,6 +9683,10 @@ LEGACY_FIELD_NAMES = {
         "metadata_extraction_model",
         "metadata_extraction_model_selection_json",
     ],
+    "knowledge_graph_extraction_model": [
+        "knowledge_graph_extraction_model",
+        "knowledge_graph_extraction_model_selection_json",
+    ],
     "image_gen_model": ["image_gen_model_json"],
     # V1 posts the images as part of the settings form; V2 uploads them
     # separately, so the stored keys are what the schema names.
@@ -10746,6 +10870,8 @@ _COMPONENT_VALUE_VALIDATORS = {
     "v2_color_scheme": _validate_color_scheme,
     "metadata_extraction_model": _validate_extraction_model_name,
     "metadata_extraction_model_selection": _validate_extraction_model_selection,
+    "knowledge_graph_extraction_model": _validate_extraction_model_name,
+    "knowledge_graph_extraction_model_selection": _validate_extraction_model_selection,
     "multimodal_vision_model": _validate_extraction_model_name,
     "multimodal_vision_model_selection": _validate_extraction_model_selection,
 }
@@ -11665,6 +11791,12 @@ EXTRACTION_MODEL_SELECTION_SPECS = (
         "metadata_extraction_model_selection",
         False,
         "Metadata extraction model",
+    ),
+    (
+        "knowledge_graph_extraction_model",
+        "knowledge_graph_extraction_model_selection",
+        False,
+        "Knowledge graph extraction model",
     ),
     (
         "multimodal_vision_model",

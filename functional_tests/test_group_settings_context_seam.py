@@ -43,8 +43,11 @@ SETTINGS = {
                             "require_group_assignment_for_file_downloads": True,
                             "file_download_allowed_group_ids": ["group-b"]},
     "retention": {"enable_retention_policy_group": True},
+    "knowledge_graph": {"enable_knowledge_graph": True, "knowledge_graph_require_workspace_assignment": False},
+    "knowledge_graph_elsewhere": {"enable_knowledge_graph": True,
+                                  "knowledge_graph_allowed_group_ids": ["group-b"]},
     "everything": {"require_member_of_create_group": True, "allow_group_workspace_file_downloads": True,
-                   "enable_retention_policy_group": True},
+                   "enable_retention_policy_group": True, "enable_knowledge_graph": True, "knowledge_graph_require_workspace_assignment": False},
 }
 
 
@@ -89,7 +92,7 @@ def test_the_owner_of_an_active_group_may_do_everything_the_settings_allow(envir
         "schema_version": 1,
         "operations": [
             "edit_name", "edit_description", "edit_color", "edit_logo", "edit_downloads", "edit_retention",
-            "view_activity", "view_stats", "view_file_count",
+            "edit_knowledge_graph", "view_activity", "view_stats", "view_file_count",
         ],
         "reasons": {},
     }
@@ -108,6 +111,7 @@ def test_a_member_is_told_why_for_every_operation(environment):
             "edit_logo": "group_owner_required",
             "edit_downloads": "group_manager_required",
             "edit_retention": "group_manager_required",
+            "edit_knowledge_graph": "group_owner_required",
             "view_activity": "group_manager_required",
             "view_stats": "group_manager_required",
             "view_file_count": "group_owner_required",

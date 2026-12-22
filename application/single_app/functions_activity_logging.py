@@ -2162,6 +2162,68 @@ def log_file_sync_activity(
         debug_print(f"Warning: Failed to log File Sync activity: {str(e)}")
 
 
+def log_knowledge_graph_settings_change(
+    user_id: str,
+    scope_type: str,
+    scope_id: str,
+    old_values: dict,
+    new_values: dict,
+    workspace_name: Optional[str] = None
+) -> None:
+    """Log a change to a workspace's or user's knowledge graph toggles.
+
+    ``old_values`` and ``new_values`` hold the toggles by name, for example
+    ``{"enabled": False, "include_conversations": False}``. The action names the change
+    readers look for first: whether the graph was turned on or off.
+    """
+    normalized_user_id = coerce_activity_log_user_id(user_id)
+    now = datetime.utcnow().isoformat()
+    if bool(old_values.get('enabled')) != bool(new_values.get('enabled')):
+        action = 'enabled' if new_values.get('enabled') else 'disabled'
+    else:
+        action = 'updated'
+    try:
+        activity_record = {
+            'id': str(uuid.uuid4()),
+            'user_id': normalized_user_id,
+            'activity_type': 'knowledge_graph_settings_change',
+            'timestamp': now,
+            'created_at': now,
+            'action': action,
+            'description': f"Knowledge graph {action}",
+            'workspace_type': scope_type,
+            'workspace_context': {
+                'scope_type': scope_type,
+                'group_id': scope_id if scope_type == 'group' else None,
+                'public_workspace_id': scope_id if scope_type == 'public' else None,
+                'workspace_name': workspace_name
+            },
+            'knowledge_graph': {
+                'old': dict(old_values),
+                'new': dict(new_values)
+            }
+        }
+
+        cosmos_activity_logs_container.create_item(body=activity_record)
+        log_event(
+            message=f"Knowledge graph settings change logged: {action}",
+            extra=activity_record,
+            level=logging.INFO
+        )
+    except Exception as e:
+        # The change is already saved, so a failed audit write is reported, not raised.
+        log_event(
+            message="Error logging knowledge graph settings change",
+            extra={
+                'user_id': normalized_user_id,
+                'action': action,
+                'scope_type': scope_type,
+                'error_type': type(e).__name__
+            },
+            level=logging.ERROR
+        )
+
+
 def log_governance_change(
     admin_user_id: str,
     admin_email: str,

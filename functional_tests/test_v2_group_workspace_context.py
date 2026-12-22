@@ -88,7 +88,8 @@ def environment(monkeypatch):
         "is_group_workspace_file_download_admin_enabled", "_get_workspace_policy_target_id",
         "normalize_file_download_allowed_group_ids",
         "is_public_workspace_file_download_admin_enabled", "normalize_file_download_allowed_public_workspace_ids",
-        "normalize_file_sync_allowed_public_workspace_ids",
+        "normalize_file_sync_allowed_public_workspace_ids", "normalize_knowledge_graph_allowed_group_ids",
+        "normalize_knowledge_graph_allowed_public_workspace_ids",
     }, settings_namespace)
     branding_namespace = {
         "DEFAULT_WORKSPACE_HERO_COLOR": "#0078d4",
@@ -142,7 +143,7 @@ def environment(monkeypatch):
     # pass unnoticed.
     for name in ("functions_group_document_policy", "functions_group_prompt_policy",
                  "functions_public_document_policy", "functions_group_settings_policy",
-                 "functions_public_settings_policy"):
+                 "functions_public_settings_policy", "functions_knowledge_graph_settings"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.syspath_prepend(str(APP_ROOT))
     for name, module in modules.items():

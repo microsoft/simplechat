@@ -495,6 +495,7 @@ def public_settings_environment():
             "is_public_workspace_file_download_enabled", "_get_workspace_policy_target_id",
             "normalize_file_download_allowed_public_workspace_ids",
             "normalize_file_sync_allowed_public_workspace_ids",
+            "normalize_knowledge_graph_allowed_public_workspace_ids",
         }, settings_namespace)
         settings_module = module_stub(
             "functions_settings",
@@ -506,6 +507,9 @@ def public_settings_environment():
                 "is_public_workspace_file_download_admin_enabled"
             ],
             is_public_workspace_file_download_enabled=settings_namespace["is_public_workspace_file_download_enabled"],
+            normalize_knowledge_graph_allowed_public_workspace_ids=settings_namespace[
+                "normalize_knowledge_graph_allowed_public_workspace_ids"
+            ],
             log_event=env.log_event,
             logging=logging,
         )
@@ -571,6 +575,7 @@ def public_settings_environment():
         group = _load(stack, "functions_group")
         public_workspaces = _load(stack, "functions_public_workspaces")
         directory = _load(stack, "functions_public_directory")
+        _load(stack, "functions_knowledge_graph_settings")
         policy = _load(stack, "functions_public_settings_policy")
         settings_functions = _load(stack, "functions_public_settings")
         insights = _load(stack, "functions_public_insights")

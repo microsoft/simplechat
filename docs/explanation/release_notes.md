@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.341)**
+
+#### New Features
+
+*   **Knowledge Graph Settings (Off by Default)**
+    *   Admins have a new **Knowledge Graph** tab under Knowledge, in both interfaces. It holds the switch for the feature, the kinds of workspace that may use it, the lists of groups and public workspaces allowed to, the extraction model and how many published versions to keep. The feature is off until an admin turns it on, and nothing changes for anyone while it is off.
+    *   This version saves the choices only. No graph is built yet.
+    *   Group and public workspaces must be assigned before they can use it, unless the admin turns that rule off. Personal workspaces are off until an admin allows them.
+    *   The extraction model list shows a score from 0 to 5 for how well each available model extracts a graph and suggests the highest. No model has been measured yet, so every model reads "not measured".
+    *   When an admin allows a workspace, its owner can turn the graph on in the workspace's **Settings**, and a user can turn it on for their own workspace under **Preferences**, both in the new interface. Each change is recorded in the Control Center activity log.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.335)**
 
 #### User Interface Enhancements

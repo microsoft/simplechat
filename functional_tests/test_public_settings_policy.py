@@ -358,6 +358,7 @@ def test_settings_that_are_not_a_dict_turn_off_every_gated_operation(env):
     assert decisions["edit_name"] is None
     assert decisions["edit_downloads"] == "public_workspace_downloads_not_enabled"
     assert decisions["edit_retention"] == "public_workspace_retention_disabled"
+    assert decisions["edit_knowledge_graph"] == "public_workspace_knowledge_graph_not_enabled"
 
 
 def test_a_workspace_that_is_not_a_dict_is_an_active_workspace_without_an_id(env):
@@ -423,7 +424,7 @@ def _called(function, name):
 
 def test_every_native_write_and_read_is_gated_by_the_one_decision():
     for name in ("update_public_profile", "replace_public_logo", "remove_public_logo",
-                 "update_public_downloads", "update_public_retention"):
+                 "update_public_downloads", "update_public_retention", "update_public_knowledge_graph"):
         assert _called(_function("functions_public_settings.py", name), "require_operation"), name
     for name in ("read_public_activity", "read_public_stats", "read_public_file_count"):
         assert _called(_function("functions_public_insights.py", name), "require_operation"), name

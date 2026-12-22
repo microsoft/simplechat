@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.334 (contract only; no behaviour shipped yet)
+Version: 1.0.341 (settings and enablement; no graph is built yet)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -34,17 +34,23 @@ Global, in `functions_settings.py` defaults:
 | `knowledge_graph_require_workspace_assignment` | bool | `True` | Only allowlisted group and public workspaces may enable it |
 | `knowledge_graph_allowed_group_ids` | list of str | `[]` | Allowlist |
 | `knowledge_graph_allowed_public_workspace_ids` | list of str | `[]` | Allowlist |
+| `knowledge_graph_extraction_model` | str | `''` | Deployment name of the chosen model, stored with the selection. While AI Connections are off, the selection is empty and this alone names the model |
 | `knowledge_graph_extraction_model_selection` | object | `{'endpoint_id': '', 'model_id': '', 'provider': ''}` | Same shape and resolver as `metadata_extraction_model_selection` |
-| `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace |
+| `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace, 1 to 10 |
 
 Workspace level:
 
-- Group and public workspace records carry `knowledge_graph: {"enabled": bool, "include_conversations": bool}`, both `False` by default, edited through a `knowledge_graph` section of the workspace settings APIs.
-- User settings carry `knowledge_graph_enabled: bool` for the personal workspace.
+- Group and public workspace records carry `knowledge_graph: {"enabled": bool, "include_conversations": bool}`, both `False` by default, edited through a `knowledge_graph` section of the workspace settings APIs: `PATCH /api/groups/<id>/settings/knowledge-graph` and `PATCH /api/public-workspaces/<id>/settings/knowledge-graph`, body `{revision, enabled?, include_conversations?}`, for the owner only (operation `edit_knowledge_graph`).
+- User settings carry `knowledge_graph_enabled: bool` for the personal workspace, set through `/api/user/settings`.
 
-One resolver answers every "is it on" question: `is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None)` in `functions_knowledge_graph_settings.py`. No other module reads the keys above to decide enablement.
+One resolver answers every "is it on" question: `is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None)` in `functions_knowledge_graph_settings.py`. No other module reads the keys above to decide enablement. A failed read of the workspace record is raised, not returned as "off".
 
-Model catalog: each catalog model gains `graph_extraction_score`, an integer 0 to 5 or `None` when unmeasured.
+The same module also offers:
+
+- `is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None)`: the administrator's part alone, without the owner's toggle. It decides whether the toggle is offered.
+- `get_knowledge_graph_extraction_model_selection(settings=None)`: the `model_selection` to pass to the extraction functions. While AI Connections are off, `model_id` is the classic deployment name.
+
+Model catalog: each catalog model gains `graph_extraction_score`, an integer 0 to 5 or `None` when unmeasured. In a catalog record the key is `graphExtractionScore`, and `resolve_model_graph_extraction_score(model)` in `functions_model_capabilities.py` is the only reader. No record has one yet, so every model is unmeasured; adding values also needs the key in the catalog schema.
 
 ### Cosmos containers
 
@@ -169,12 +175,52 @@ A text unit is `{chunk_id, page_number, text}`.
 
 ## Technical specifications
 
-To be completed by the pull requests that build each piece.
+### Settings and enablement
+
+| Piece | Where |
+|---|---|
+| Defaults and allowlist normalizers | `functions_settings.py` |
+| Resolver, extraction model selection, classic form parsing | `functions_knowledge_graph_settings.py` |
+| Classic admin pane | `templates/admin/_panes/knowledge-graph.html`, `admin_settings.js`, `admin_model_endpoints.js`, `route_frontend_admin_settings.py` |
+| V2 admin section `knowledge-graph-section` | `admin_settings_nav.py`, `admin_settings_fields.py`, `ModelPicker.tsx` |
+| Workspace toggle | `functions_group_settings.py`, `functions_public_settings.py` and their policy modules, `WorkspaceSettingsSection.tsx` |
+| Personal toggle | `route_backend_users.py`, `PreferencesTab.tsx` |
+| Activity | `log_knowledge_graph_settings_change` in `functions_activity_logging.py` |
+
+- The owner's stored choice is kept while administrators disallow a workspace. It has no effect until they allow it again.
+- The V2 bootstrap sends `features.enable_knowledge_graph_personal` as true only when the master switch and the personal switch are both on.
+- The extraction score is left out of a model profile's revision, so a new measurement does not invalidate saved orchestration plans.
+- Removing or disabling the chosen model on a connection clears the choice, as it does for the metadata extraction model.
+
+The other pieces are completed by the pull requests that build them.
 
 ## Usage instructions
 
-To be completed when the feature can be enabled.
+The feature is off by default. The settings below can be saved now; no graph is built until the pieces that build one ship.
+
+### Turn it on (administrators)
+
+1. Open **Admin Settings** > **Knowledge** > **Knowledge Graph** and turn on **Enable the knowledge graph**.
+2. Choose the kinds of workspace that may use it. Group and public workspaces are on; personal workspaces are off.
+3. Assign the group and public workspaces that may use it. **Only assigned group and public workspaces** is on by default, so with nothing assigned no group or public workspace can turn it on. Turn that switch off to allow all of them.
+4. Choose the **Extraction Model**. The list holds the chat models you have made available, each with its score from 0 to 5 or "not measured". The highest score is suggested.
+5. Save.
+
+### Turn it on for a workspace (owners)
+
+- **Group or public workspace:** the owner opens the workspace's **Settings** in the new interface and turns on **Build a knowledge graph**. The card appears only when an administrator allows that workspace. Admins of the workspace can see the choice but not change it.
+- **Personal workspace:** open **Settings** > **Preferences** > **Memory and data** in the new interface and turn on **Build a knowledge graph for my workspace**. The control appears only when an administrator allows personal workspaces.
+
+Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
 
 ## Testing and validation
 
-To be completed by the pull requests that build each piece.
+Settings and enablement:
+
+- `functional_tests/test_knowledge_graph_settings_resolver.py`: every combination of switches, allowlist and owner toggle for the three scope types.
+- `functional_tests/test_knowledge_graph_settings_apis.py`: the group and public settings section, and the personal setting.
+- `functional_tests/test_knowledge_graph_admin_settings.py`: defaults, classic and V2 parity, saving, the extraction score, sanitizing and the activity record.
+
+Known limits: `include_conversations` is accepted and stored by the API but has no control yet, because conversations are not part of a graph until microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
+
+The other pieces are completed by the pull requests that build them.

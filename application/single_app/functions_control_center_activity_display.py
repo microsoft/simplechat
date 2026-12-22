@@ -96,6 +96,7 @@ ACTIVITY_TYPES = {
     "workflow_deletion": ("Workflow deleted", "agents"),
     "workflow_run": ("Workflow run", "agents"),
     "file_sync": ("File sync", "data"),
+    "knowledge_graph_settings_change": ("Knowledge graph setting changed", "data"),
     "data_management": ("Data management", "data"),
     "index_auto_fix": ("Search index fields added", "data"),
 }

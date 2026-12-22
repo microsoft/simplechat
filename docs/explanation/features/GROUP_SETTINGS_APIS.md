@@ -65,6 +65,7 @@ real outcomes in every cell.
 | Logo (`edit_logo`) | yes | no | no |
 | Downloads (`edit_downloads`) | yes, when an administrator allows downloads for the group | the same | no |
 | Retention (`edit_retention`) | yes, when group retention policies are on | the same | no |
+| Knowledge graph (`edit_knowledge_graph`) | yes, when an administrator allows it for the group | no | no |
 | Activity and statistics (`view_activity`, `view_stats`) | yes | yes | no |
 | Document count (`view_file_count`) | yes | no | no |
 
@@ -84,7 +85,8 @@ real outcomes in every cell.
 - **Reasons.** A refused operation is 403 with its reason as the `error_code`:
   `group_owner_required`, `group_manager_required`,
   `create_groups_role_required`, `group_status_unavailable`,
-  `group_downloads_not_enabled` or `group_retention_disabled`. When several
+  `group_downloads_not_enabled`, `group_retention_disabled` or
+  `group_knowledge_graph_not_enabled`. When several
   apply, the group role is reported first, then the app role, then the status,
   so nobody is told to obtain a role that wouldn't help.
 - A write is refused before its body is read.
@@ -109,6 +111,7 @@ what `operations` lists.
 | `DELETE` | `/api/groups/<g>/settings/logo` | `{revision}` | 200 `{settings}` |
 | `PATCH` | `/api/groups/<g>/settings/downloads` | `{revision, disable_file_downloads}` | 200 `{settings}` |
 | `PATCH` | `/api/groups/<g>/settings/retention` | `{revision, conversation_retention_days?, document_retention_days?}` | 200 `{settings}` |
+| `PATCH` | `/api/groups/<g>/settings/knowledge-graph` | `{revision, enabled?, include_conversations?}` | 200 `{settings}` |
 | `GET` | `/api/groups/<g>/insights/activity?limit=` | none | 200 `{activity, limit}` |
 | `GET` | `/api/groups/<g>/insights/stats?days=` or `?start_date=&end_date=` | none | 200 `{stats}` |
 | `GET` | `/api/groups/<g>/insights/file-count` | none | 200 `{file_count}` |
@@ -152,6 +155,10 @@ transport tests pin that.
 - `downloads` is present only when an administrator allows downloads for the
   group. `file_downloads_enabled` says whether members can download now, given
   the administrator's switch and the group's own.
+- `knowledge_graph`, `{enabled, include_conversations, revision}`, is present
+  only when an administrator allows the knowledge graph for the group (from
+  1.0.341; see `KNOWLEDGE_GRAPH.md`). A write that changes a value records
+  `knowledge_graph_settings_change`.
 - `retention` is present only when group retention policies are on. Stored
   values are shown as the retention job resolves them: missing, empty or
   `"default"` is `"default"`, `"none"` is `"none"`, a number is whole days, and
@@ -163,7 +170,7 @@ transport tests pin that.
 
 Every write returns the settings read as they were committed.
 
-- **Revisions.** Each section (`profile`, `logo`, `downloads`, `retention`)
+- **Revisions.** Each section (`profile`, `logo`, `downloads`, `retention`, `knowledge_graph`)
   carries a `revision`, a digest of that section's stored fields only. A write
   names the revision it was opened at. If the section changed since, it is 409
   `group_settings_changed`, "These settings changed since you opened them.

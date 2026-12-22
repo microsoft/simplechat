@@ -94,7 +94,7 @@ VARIANTS = {
 }
 EXTRACTION_ON = VARIANTS["extraction-on"]
 
-# The four settings capability switches `settings_management` reads. Each entry is the `group_context`
+# The settings capability switches `settings_management` reads. Each entry is the `group_context`
 # switches, the real settings they stand for, and the session app roles the real read runs under --
 # `holds_create_groups_role` is a session role on the server, not a setting, so it configures the roles
 # rather than the settings dict. The switch test compares the WHOLE context under each switch (walking
@@ -111,6 +111,11 @@ SETTINGS_SWITCHES = {
     "retention-on": (
         {"enable_retention_policy_group": True},
         {"enable_retention_policy_group": True},
+        ("User",),
+    ),
+    "knowledge-graph-on": (
+        {"enable_knowledge_graph": True},
+        {"enable_knowledge_graph": True, "knowledge_graph_require_workspace_assignment": False},
         ("User",),
     ),
     "create-role-required-lacking": (
