@@ -2,7 +2,7 @@
 
 Version: 1.0.351 (graphs are built and published; nothing reads them yet)
 
-Earlier: 1.0.337 storage layer, 1.0.340 measurement run, 1.0.341 settings and enablement.
+Earlier: 1.0.340 measurement run, 1.0.341 settings and enablement, 1.0.350 storage layer.
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 

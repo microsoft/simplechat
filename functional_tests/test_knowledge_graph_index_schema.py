@@ -2,8 +2,8 @@
 # test_knowledge_graph_index_schema.py
 """
 Functional test for the knowledge graph AI Search index and container declarations.
-Version: 1.0.337
-Implemented in: 1.0.337
+Version: 1.0.350
+Implemented in: 1.0.350
 
 This test ensures that the graph index schema has the contract's fields, that its deployer
 copies are identical, that the index takes part in the embedding model checks, that no deployer
