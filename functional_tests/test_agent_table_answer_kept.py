@@ -2,8 +2,8 @@
 # test_agent_table_answer_kept.py
 """
 Functional test for agent mode keeping its answer when a request covers a whole table.
-Version: 1.0.422
-Implemented in: 1.0.422
+Version: 1.0.371
+Implemented in: 1.0.371
 
 This test ensures that an analysis of a table within the inline limits is answered in the turn
 and starts no background run, that the status of a run that does start follows the reply instead
@@ -381,7 +381,7 @@ def test_a_table_read_in_the_turn_is_still_completed():
 
 
 def test_version():
-    assert_app_version_at_least("1.0.422")
+    assert_app_version_at_least("1.0.371")
 
 
 if __name__ == "__main__":

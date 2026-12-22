@@ -146,7 +146,7 @@ def test_a_running_export_is_the_background_handoff():
     assert outcome["file_pending"] is True and outcome["file_created"] is False
     assert "background job" in finished["content"] and "3" in finished["content"]
     assert "no CSV file was made" not in finished["content"]
-    # A reply the agent wrote is kept, with the run's status after it (from 1.0.422).
+    # A reply the agent wrote is kept, with the run's status after it (from 1.0.371).
     finalize, _reads = _finalizer(running)
     answered = finalize(
         user_message=REQUEST, reply="Two of the readings are outside the limit.", conversation_id=CONVERSATION_ID,

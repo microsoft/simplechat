@@ -2,7 +2,7 @@
 
 Implemented in version: **0.241.046**
 
-Updated through version: **1.0.422**
+Updated through version: **1.0.371**
 
 ## Overview
 
@@ -24,7 +24,7 @@ The feature supports large spreadsheet-driven analysis, including workbooks that
 ### Architecture
 
 - Chat and workflow tabular generated-output requests continue to use the existing inline path for smaller exports.
-- From 1.0.422, a chat question that asks for an analysis and no file is answered in the reply up to the inline row and batch limits. Past them a run is queued, and its status follows the reply. See [Agent Table Answer Kept Fix](../fixes/AGENT_TABLE_ANSWER_KEPT_FIX.md).
+- From 1.0.371, a chat question that asks for an analysis and no file is answered in the reply up to the inline row and batch limits. Past them a run is queued, and its status follows the reply. See [Agent Table Answer Kept Fix](../fixes/AGENT_TABLE_ANSWER_KEPT_FIX.md).
 - Oversized structured exports are queued with `queue_tabular_generated_output_run(...)`.
 - Version-pinned CSV sources are replayed into bounded per-batch input checkpoints without model pagination.
 - Each completed model batch is checkpointed as an output blob.

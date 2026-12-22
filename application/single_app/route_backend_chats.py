@@ -4965,7 +4965,7 @@ def build_search_augmentation_system_prompt(retrieved_content):
 def _build_active_tabular_background_handoff_content(generated_tabular_outputs):
     """The server's status for every background run the turn started, one paragraph each.
 
-    With more than one run each paragraph names its table (before 1.0.422 only the first run was
+    With more than one run each paragraph names its table (before 1.0.371 only the first run was
     named).
     """
     active = [
@@ -4988,7 +4988,7 @@ def _build_active_tabular_background_handoff_content(generated_tabular_outputs):
 def note_tabular_background_work(content, generated_tabular_outputs, reply_file_formats=()):
     """``content`` with the status of the turn's background table runs after it.
 
-    The reply is kept (from 1.0.422): the status used to replace it, so an agent that had read
+    The reply is kept (from 1.0.371): the status used to replace it, so an agent that had read
     its sources and answered was saved as one line about a job. ``reply_file_formats`` are the
     files the reply was to be written as. A JSON or XML one that a run is making instead leaves
     the reply's text as unused file content, which was held back from the stream, so the status
@@ -13681,7 +13681,7 @@ def register_route_backend_chats(bp):
                 )
             if assistant_file_generated_output:
                 ai_message = _build_assistant_file_output_handoff(assistant_file_generated_output)
-            # The status of a background table run follows the reply (from 1.0.422).
+            # The status of a background table run follows the reply (from 1.0.371).
             ai_message = note_tabular_background_work(
                 ai_message, generated_tabular_outputs_list,
                 () if assistant_file_generated_output else turn_owed_files,
@@ -18511,7 +18511,7 @@ def register_route_backend_chats(bp):
                             },
                             level=logging.WARNING,
                         )
-                    # The status of a background table run follows the reply (from 1.0.422).
+                    # The status of a background table run follows the reply (from 1.0.371).
                     accumulated_content = note_tabular_background_work(
                         accumulated_content, generated_tabular_outputs_list,
                         () if assistant_file_generated_output else turn_owed_files,

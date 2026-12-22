@@ -1,6 +1,6 @@
 # Agent Table Answer Kept Fix
 
-Fixed/Implemented in version: **1.0.422**
+Fixed/Implemented in version: **1.0.371**
 
 The application version is recorded in `application/single_app/config.py`.
 

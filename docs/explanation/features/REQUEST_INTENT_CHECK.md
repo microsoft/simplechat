@@ -22,7 +22,7 @@ A chat turn can start work the user did not type a command for: one or more down
 | `file_request.files` | The files the user asks to receive with this reply, in the order asked: `{format, format_named}`. Formats: `csv`, `json`, `xml`, `md`, `docx`, `pdf`. `format_named` is false when the user asked for a file without naming a format; the read then picks the format that fits (CSV for rows of a table). |
 | `file_request.continues_previous_file_request` | The message answers the assistant's earlier question about a file that was owed and not made; that file is listed again. |
 | `file_request.forbids_files` | The user said not to make a file. |
-| `background_run.full_export`, `full_analysis`, `per_row_output` | The user wants the complete result over every row, which may continue after this reply. The read does not know the table's size: from 1.0.422, `full_analysis` with no file starts a run only past the inline row and batch limits. |
+| `background_run.full_export`, `full_analysis`, `per_row_output` | The user wants the complete result over every row, which may continue after this reply. The read does not know the table's size: from 1.0.371, `full_analysis` with no file starts a run only past the inline row and batch limits. |
 | `background_run.forbidden` | The user ruled out background or later processing. |
 
 The read starts on a worker thread as soon as the model client is ready and is collected the first time something needs it, so it runs alongside the turn's searches. It has a 12 second timeout and one repeat. A read that fails twice, or whose answer does not match the schema, leaves the record `unavailable`.
@@ -71,7 +71,7 @@ The workflow runner, document analysis and the document-action route have no cha
 
 - Every file the request asked for is made, or the saved reply says which one was not.
 - When the user ruled out files or background work, or turned them off for the turn, or the read was unavailable, the answering model receives a system message that no file or background work will happen this turn and that it should answer now.
-- The background handoff message is worded as application status and, from 1.0.422, follows the reply instead of replacing it. The background export card has an **Answer in chat instead** button, which cancels the run and resends the request with both actions withheld.
+- The background handoff message is worded as application status and, from 1.0.371, follows the reply instead of replacing it. The background export card has an **Answer in chat instead** button, which cancels the run and resends the request with both actions withheld.
 
 ### Configuration
 
