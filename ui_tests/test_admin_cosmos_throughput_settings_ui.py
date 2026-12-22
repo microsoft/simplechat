@@ -23,13 +23,18 @@ Version 0.241.184 adds neutral informational copy for normal container-targeted 
 Version 0.241.199 adds SimpleChat's 10,000 RU/s scale support ceiling, monitor-only indicators, and container policy modal filtering coverage.
 Version 0.250.045 adds a stable left-nav anchor for the Cosmos metrics table.
 Version 0.250.054 adds regression coverage that Scale-only sections remain inside the Scale tab when DAI debug UI is disabled.
+Updated for the current Admin Settings layout: 1.0.336 (Scale split into Cosmos and Redis & Caching, Front Door under Network; DAI debug gate reads settings.enable_dai_debug).
 """
 
 from html.parser import HTMLParser
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -100,7 +105,8 @@ class _TabPaneAncestorParser(HTMLParser):
 
 def _render_template_with_dai_debug_disabled(template):
     modal_start = template.index('<div class="modal fade" id="documentAccessIndexResetModal"')
-    if_start = template.rfind("{% if enable_dai_debug %}", 0, modal_start)
+    if_start = template.rfind("{% if settings.enable_dai_debug %}", 0, modal_start)
+    assert if_start != -1, "The reset modal should stay behind the DAI debug switch"
     endif = template.index("{% endif %}", modal_start)
     return template[:if_start] + template[endif + len("{% endif %}"):]
 
@@ -111,7 +117,7 @@ def test_admin_cosmos_throughput_controls_render_from_template():
     if sync_playwright is None or expect is None:
         pytest.skip("Install playwright to run this UI test.")
 
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
     required_ids = [
         "cosmos-throughput-section",
         "cosmos_throughput_autoscale_enabled",
@@ -256,20 +262,29 @@ def test_admin_cosmos_throughput_controls_render_from_template():
 
 
 def test_scale_only_sections_remain_inside_scale_tab_when_dai_debug_disabled():
-    """Scale-only sections should not bleed into other Admin Settings tabs."""
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    """Former Scale sections should not bleed into other Admin Settings tabs.
+
+    Scale was split into Redis & Caching and Cosmos, and Front Door moved to
+    the Security group's Network tab, so each section is checked against the
+    pane that owns it now.
+    """
+    template = read_composed_template(ADMIN_TEMPLATE)
     rendered_template = _render_template_with_dai_debug_disabled(template)
     parser = _TabPaneAncestorParser({
+        "cosmos",
         "cosmos-throughput-section",
+        "network",
         "front-door-section",
-        "scale",
+        "redis-caching",
         "workspace-identities",
     })
     parser.feed(rendered_template)
 
-    assert parser.pane_ancestors["scale"] == ["scale"]
-    assert parser.pane_ancestors["cosmos-throughput-section"] == ["scale"]
-    assert parser.pane_ancestors["front-door-section"] == ["scale"]
+    assert parser.pane_ancestors["cosmos"] == ["cosmos"]
+    assert parser.pane_ancestors["cosmos-throughput-section"] == ["cosmos"]
+    assert parser.pane_ancestors["network"] == ["network"]
+    assert parser.pane_ancestors["front-door-section"] == ["network"]
+    assert parser.pane_ancestors["redis-caching"] == ["redis-caching"]
     assert parser.pane_ancestors["workspace-identities"] == ["workspace-identities"]
 
 
@@ -308,7 +323,7 @@ def test_container_metrics_table_supports_sorting_and_filtering():
     assert "No container policies match the current filter." in source
     assert "cosmos-throughput-refresh-table-btn" in source
     assert "No containers match the current filter." in source
-    assert "data-sort-field" in ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    assert "data-sort-field" in read_composed_template(ADMIN_TEMPLATE)
 
 
 def test_cached_cosmos_status_renders_before_refresh():
@@ -355,7 +370,7 @@ def test_global_container_policy_enforcement_ui_logic():
 def test_cosmos_throughput_portal_managed_limit_ui_logic():
     """The frontend should mark high-throughput targets as monitor-only in SimpleChat."""
     source = ADMIN_JS.read_text(encoding="utf-8")
-    template = ADMIN_TEMPLATE.read_text(encoding="utf-8")
+    template = read_composed_template(ADMIN_TEMPLATE)
 
     assert "COSMOS_THROUGHPUT_SIMPLECHAT_MAX_RU = 10000" in source
     assert "Throughput above 10,000 RU/s is monitored only in SimpleChat" in source

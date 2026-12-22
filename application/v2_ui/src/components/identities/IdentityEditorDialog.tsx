@@ -21,6 +21,7 @@ import {
     authUsesSecret,
     authUsesUsername,
     secretFieldLabel,
+    withAllowedAuthType,
     type IdentityDraft,
 } from '../../lib/identityFields';
 
@@ -81,9 +82,10 @@ export function IdentityEditorDialog({
         nameRef.current?.focus();
     }, []);
 
-    // Keep the selected auth type valid for the current capabilities: a capability change can
-    // remove the method that was selected, exactly as the classic editor re-picks the first allowed
-    // type. Done as an effect so the write never carries a method the capabilities do not allow.
+    // The draft arrives with an allowed method (the editor that opens it applies
+    // withAllowedAuthType), and a capability change re-picks it in the same change. This effect is
+    // only the fallback for the offered methods themselves changing while the dialog is open, so a
+    // write never carries a method the editor does not offer.
     useEffect(() => {
         if (!authTypes.includes(draft.credentials.authType)) {
             onChange({ ...draft, credentials: { ...draft.credentials, authType: authTypes[0] } });
@@ -104,8 +106,12 @@ export function IdentityEditorDialog({
         const selected = draft.capabilities.includes(value)
             ? draft.capabilities.filter((capability) => capability !== value)
             : [...draft.capabilities, value];
-        // At least one capability stays selected, matching the classic editor's guard.
-        onChange({ ...draft, capabilities: selected.length ? selected : draft.capabilities });
+        // At least one capability stays selected, matching the classic editor's guard. A change that
+        // removes the selected method re-picks it in the same change.
+        onChange(withAllowedAuthType(
+            { ...draft, capabilities: selected.length ? selected : draft.capabilities },
+            authTypeOptions,
+        ));
     };
 
     const setCredential = (patch: Partial<IdentityDraft['credentials']>) =>
