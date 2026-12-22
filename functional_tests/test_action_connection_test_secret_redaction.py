@@ -64,7 +64,7 @@ def _install_test_stubs():
     def get_azure_maps_sign_in(manifest):
         key = (manifest.get("auth") or {}).get("key")
         if not key:
-            raise ValueError("This action is missing its Azure Maps subscription key.")
+            raise ValueError("An Azure Maps subscription key is required for this action.")
         return {"subscription_key": key, "endpoint": manifest["endpoint"].rstrip("/")}
 
     azure_maps_module.get_azure_maps_sign_in = get_azure_maps_sign_in

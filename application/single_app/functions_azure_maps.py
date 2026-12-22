@@ -117,7 +117,7 @@ def get_azure_maps_sign_in(manifest: Any) -> Dict[str, str]:
         return {"client_id": client_id, "endpoint": endpoint.lower()}
     key = str(auth.get("key") or "").strip()
     if not key:
-        raise ValueError("This action is missing its Azure Maps subscription key.")
+        raise ValueError("An Azure Maps subscription key is required for this action.")
     return {"subscription_key": key, "endpoint": endpoint}
 
 
