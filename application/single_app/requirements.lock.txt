@@ -171,7 +171,7 @@ pymysql==1.1.2
 pyodbc==5.3.0
 pyopenssl==26.4.0
 pyparsing==3.3.3
-pypdf==6.21.4
+pypdf==7.2.0
 pyspnego==0.12.4
 pytest==9.0.3
 pytest-base-url==2.1.0
