@@ -1,6 +1,6 @@
 # Knowledge Graph: Tabular Files
 
-Version: 1.0.334 (design only; no behaviour shipped)
+Version: 1.0.345 (design, and build step 1: the profile pass. Nothing calls it yet)
 
 Tracking issue: microsoft/simplechat#2244, part of microsoft/simplechat#2238. Shared contract: [KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md).
 
@@ -291,11 +291,32 @@ On 2026-12-21 the owner accepted the recommendations on decisions 1, 3, 4, 6 and
 | 11 | Budget order when a file exceeds its entity limit | Ascending distinct count, so the most columns are covered |
 | 12 | Locators filtered against document access at read time, not only whole nodes | Yes. Without it a merged entity can show values from a file the reader cannot open |
 
+### Profile pass (built in 1.0.345)
+
+`functions_knowledge_graph_tabular.py` opens one file on local disk, which the caller has authorized and downloaded, lists its tables and profiles each one.
+
+- `KnowledgeGraphTabularSource(document_id, file_name, path)` is a context manager for one file.
+- `list_tabular_tables(source)` returns a record per table: `table_key, table_name, origin, sheet, sheet_state, cell_range, header_row, header_status, row_count, columns`. A CSV is one table whose row count is unknown until it is profiled.
+- `profile_tabular_table(source, table, *, limits=None, cancel_requested=None)` returns `table_key, table_name, sheet, row_count, rows_with_extra_values` and, per column, `name, position, filled_count, distinct_count, distinct_count_estimated, value_kinds, mean_characters, error_count, unsaved_formula_count, top_values, samples`.
+
+How it behaves:
+
+- **Value kinds** come from `tabular_value_kind`, the reading every calculation applies, and replace the numeric share the probe used. A column also says how many cells hold dates.
+- **Distinct counts** are exact up to `max_values_per_column`. Above it nothing is enumerated, so the count is an estimate from a fixed 16 KB sketch (standard error about 0.8%) and `distinct_count_estimated` is true. An exact count would need memory that grows with the file.
+- **Top values** of such a column rank the values met first, up to the limit, each with its exact count over the whole table.
+- **CSV text** is decoded as the file is read, in the encoding and with the delimiter a calculation uses.
+- **Workbook errors and formulas without a saved value** are counted and never become values.
+- **Failures** raise `KnowledgeGraphTabularError` with a closed `code`: `unsupported_file_type`, `unreadable_csv`, `unreadable_workbook`, `empty_table`, `ambiguous_header`, `too_many_columns` (over 256), `unknown_table` or `cancelled`.
+
+Measured on the same machine and files as section 4, with a 74 MB baseline: 100,000 CSV rows in 3.7 seconds at 78 MB, and 1,000,000 rows in 31.5 seconds at 79 MB. The streamed prototype in section 4 needed 205 MB. The runs shared the machine with others, so the times are on the high side.
+
+Two known costs: several tables on one sheet are read one after another, each from the top of the sheet; and a workbook larger than `ExcelWorkbookReader` supports has no tables at all.
+
 ## Build plan
 
 Each step is one pull request against `Development`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
 
-1. **Profile pass.** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
+1. **Profile pass (built in 1.0.345).** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
 2. **Column classification.** `classify_table_columns` with typed output, validation codes and one correction round; functional tests with a stubbed model for the validation paths.
 3. **Extraction.** Pass 2, structural nodes, entity values, relationships, locators and their selectors, value indexes, Excel comments; `extract_source` handling for tabular documents; the store fields; `graph_status` values; the four settings.
 4. **Version build.** Alias and identifier merging, ambiguity recording, `joins_with` edges.
@@ -316,7 +337,9 @@ Each step is one pull request against `Development`. Steps 1 and 2 have no depen
 
 ## Testing and validation
 
-What was tested for this design:
+`functional_tests/test_knowledge_graph_tabular_profile.py` covers the profile pass: complete columns and counts, encodings and delimiters against what a calculation reads, uneven rows, the value limit and its estimate, several tables in one workbook, XLS, the error codes, and memory at two file sizes.
+
+What was tested for the design:
 
 - Loader and streamed-read memory and time on generated CSV and XLSX files of 10,000, 100,000 and 1,000,000 rows (section 4).
 - Distinct-value and pair counts on the same files (section 3).

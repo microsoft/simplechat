@@ -157,7 +157,7 @@ Nodes and edges whose `source_document_ids` are all unreadable by the caller are
 
 ### Tabular sources (#2244)
 
-Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). The owner accepted the main decisions of that design on 2026-12-21. Nothing in this subsection is built yet. It adds to the shapes above and changes none of them.
+Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). The owner accepted the main decisions of that design on 2026-12-21. The profile functions exist from 1.0.345 and nothing calls them yet; the rest is not built. It adds to the shapes above and changes none of them.
 
 A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included`. Text extraction skips tabular documents in both cases: their chunks are a schema summary or raw rows, not prose.
 
@@ -187,7 +187,8 @@ Reserved `attributes` keys:
 table node:   sheet, table_name, cell_range, header_row, row_count, column_count,
               row_represents, classified: bool, not_classified_reason, selector
 column node:  table_node_id, position, role, entity_type, identifies, describes,
-              value_delimiter, filled_count, distinct_count, values_enumerated: bool
+              value_delimiter, filled_count, distinct_count, distinct_count_estimated: bool,
+              values_enumerated: bool
 entity node:  tabular_locations: [locator], tabular_location_count,
               possible_same_as: [node_id]
 entity edge:  row_count
@@ -212,7 +213,8 @@ Reserved `relationship_type` values, written by the tabular path and not by the 
 ```
 tables: [{table_key, table_name, sheet, cell_range, header_row, row_count, row_represents, selector,
           columns: [{name, role, entity_type, identifies, describes, value_delimiter,
-                     filled_count, distinct_count, values_enumerated, value_index_blob}],
+                     filled_count, distinct_count, distinct_count_estimated,
+                     values_enumerated, value_index_blob}],
           relationships: [{source_column, target_column, relationship_type,
                            pair_count, pairs_enumerated}],
           classified, not_classified_reason}]
@@ -236,8 +238,9 @@ functions_knowledge_graph_extraction.py
         -> {tables: [{table_key, row_represents, columns, relationships}], token_usage}
 
 functions_knowledge_graph_tabular.py                 # no storage of its own
+    KnowledgeGraphTabularSource(document_id, file_name, path)   # context manager, local file
     list_tabular_tables(source)
-    profile_tabular_table(source, table, *, limits)
+    profile_tabular_table(source, table, *, limits=None, cancel_requested=None)
     build_tabular_extraction(source, tables, classification, *, limits)
         -> {entities, relationships, tables}          # shapes as in graph_extractions
 ```
