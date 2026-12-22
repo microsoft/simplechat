@@ -32,7 +32,7 @@ from collaboration_models import is_shared_conversation_backing
 from functions_authentication import *
 from functions_content import *
 from functions_settings import *
-from functions_upload_limits import upload_size_refusal
+from functions_upload_limits import effective_upload_limit, upload_size_refusal
 from functions_document_readiness import documents_available, documents_unavailable_message
 from functions_chat_model_catalog import (
     build_chat_model_catalog as _build_chat_model_catalog,
@@ -93,7 +93,8 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
 from functions_route_errors import log_route_exception
-from functions_geojson import GeoJsonValidationError, load_geojson_file, render_geojson_text
+from functions_geojson import render_geojson_text
+from functions_geospatial_convert import conversion_summary_lines, convert_vector_file
 from public_errors import PublicPermissionError, PublicValueError, public_error_message
 
 # Names other modules take from this one, through `from route_frontend_chats import *` or by name.
@@ -1597,13 +1598,20 @@ def register_route_frontend_chats(bp):
                 extracted_content  = extract_text_file(temp_file_path)
             elif file_ext_nodot == 'md':
                 extracted_content  = extract_markdown_file(temp_file_path)
-            elif file_ext_nodot == 'geojson':
+            elif file_ext_nodot in GEOSPATIAL_EXTENSIONS:
                 try:
-                    extracted_content = render_geojson_text(load_geojson_file(temp_file_path), filename)
-                except (GeoJsonValidationError, OSError, UnicodeDecodeError) as e:
+                    map_data, conversion = convert_vector_file(
+                        temp_file_path, filename,
+                        max_unpacked_bytes=effective_upload_limit(filename, settings).max_bytes,
+                    )
+                    extracted_content = render_geojson_text(
+                        map_data, filename, conversion['source_format'], conversion_summary_lines(conversion),
+                    )
+                except (PublicValueError, OSError, UnicodeDecodeError) as e:
                     log_route_exception('upload_file', e)
-                    reason = public_error_message(e, 'The file could not be read as UTF-8 text.', context='upload_file')
-                    return jsonify({'error': f'{filename} is not valid GeoJSON. {reason}'}), 400
+                    reason = public_error_message(e, 'The file could not be read.', context='upload_file')
+                    problem = 'is not valid GeoJSON' if file_ext_nodot == 'geojson' else "can't be used"
+                    return jsonify({'error': f'{filename} {problem}. {reason}'}), 400
             elif file_ext_nodot == 'json':
                 with open(temp_file_path, 'r', encoding='utf-8') as f:
                     parsed_json = json.load(f)

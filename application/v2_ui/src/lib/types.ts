@@ -306,6 +306,16 @@ export interface WorkspaceDocument {
     /** `read` is the standard extraction, `layout` the enhanced one. */
     document_intelligence_extraction_mode?: string;
     enhanced_citations?: boolean;
+    /** Map files only: where the indexed WGS 84 coordinates came from. */
+    geo_source_format?: string;
+    geo_source_crs?: string;
+    geo_reprojected?: boolean;
+    geo_transformation?: string | null;
+    geo_transformation_accuracy_m?: number | null;
+    geo_feature_count?: number;
+    geo_geometry_types?: string[];
+    geo_layers?: { name: string; feature_count: number; geometry_types: string[] }[];
+    geo_layer_count?: number;
     _ts?: number;
     [key: string]: unknown;
 }

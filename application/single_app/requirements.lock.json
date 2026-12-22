@@ -1,12 +1,12 @@
 {
-  "selected_at": "2026-12-07T12:40:54.079206+00:00",
+  "selected_at": "2026-12-22T18:07:52.549197+00:00",
   "minimum_age_days": 14,
   "inputs": {
-    "application/single_app/requirements.txt": "9bcf7d780a413ccab10e68f4c2a827b822dbe502ff11b30ea7e8af3e3b92cacb",
+    "application/single_app/requirements.txt": "7d178989a6ae690f7fff7f5a0f5817fe0ad97a20251c3a7bb4d323d0e6c0203c",
     "requirements-dev.txt": "0b55b28a0cf8e8ef7dbfa4d08cca4783c65f081b8ffeaf5188b7c586c893b3a7",
     "ui_tests/requirements.txt": "3e9c0c14d869101fd009a0aa02f5631ff52de3b2ce36d37853633db62e60197c"
   },
-  "lock_sha256": "0f5766499cfd80480f98a75a6e0134fd5fe40a9ed26220acb574daa3fa19fd9f",
+  "lock_sha256": "634713e9c745024e43f9c92d07f6716e30abe091c7e4fc76ab62875f71deda52",
   "packages": {
     "aiohappyeyeballs==2.7.1": {
       "released_at": "2026-07-01T17:11:54.055058Z",
@@ -862,6 +862,16 @@
       "released_at": "2026-10-28T17:00:53.146109Z",
       "source": "https://pypi.org/pypi/pypdf/6.21.4/json",
       "grandfathered_pin": true
+    },
+    "pyproj==3.8.0": {
+      "released_at": "2026-09-05T20:03:10.928904Z",
+      "source": "https://pypi.org/pypi/pyproj/3.8.0/json",
+      "grandfathered_pin": false
+    },
+    "pyshp==3.1.9": {
+      "released_at": "2026-11-16T19:53:34.993635Z",
+      "source": "https://pypi.org/pypi/pyshp/3.1.9/json",
+      "grandfathered_pin": false
     },
     "pyspnego==0.12.4": {
       "released_at": "2026-10-06T03:46:21.509977Z",

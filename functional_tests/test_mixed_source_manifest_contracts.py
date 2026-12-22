@@ -239,7 +239,7 @@ def build_authorized_resolver_fixture():
             "id": "personal-unsupported",
             "user_id": "user-1",
             "title": "Unsupported archive",
-            "file_name": "archive.zip",
+            "file_name": "archive.7z",
         },
     }
     group_documents = {

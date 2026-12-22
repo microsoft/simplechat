@@ -22,7 +22,7 @@ SELECTION_DEADLINE_SECONDS = 30
 REGEX_TIMEOUT_SECONDS = 0.02
 FILE_TYPES = (
     'pdf', 'csv', 'xlsx', 'xls', 'xlsm', 'docx', 'doc', 'pptx', 'ppt',
-    'txt', 'md', 'json', 'geojson', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
+    'txt', 'md', 'json', 'geojson', 'kml', 'kmz', 'gpx', 'gpkg', 'zip', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
 )
 TEXT_OPERATORS = ('equals', 'starts_with', 'contains', 'regex')
 FILTER_FIELDS = ('filename', 'tags', 'file_type', 'classification', 'author', 'keywords')
