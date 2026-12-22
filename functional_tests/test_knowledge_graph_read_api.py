@@ -275,7 +275,8 @@ def test_the_browser_tests_data_has_the_fields_of_the_real_responses(world):
         ("status", graph["status"], world.get("group/g-1/status")),
         ("schema", graph["schema"], world.get("group/g-1/schema")),
         ("node", graph["nodes"][0], detail["node"]),
-        ("edge", graph["edges"][0], world.get("group/g-1/edges")["items"][0]),
+        # The plain edge of a neighborhood; the browser tests' server adds the end names for /edges.
+        ("edge", graph["edges"][0], world.get("group/g-1/nodes/ada/neighborhood")["edges"][0]),
         ("version", graph["versions"][0], world.get("group/g-1/versions")["items"][0]),
         ("document", graph["documents"][0], detail["source_documents"][0]),
     ):
