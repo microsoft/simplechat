@@ -320,6 +320,7 @@
     "functions_keyvault_errors": "base",
     "functions_keyvault_reminders": "services",
     "functions_keyvault_test": "base",
+    "functions_knowledge_graph_settings": "services",
     "functions_knowledge_graph_store": "services",
     "functions_landing_layout": "base",
     "functions_latest_features_nav": "base",

@@ -629,6 +629,8 @@ def register_route_backend_users(bp):
                     'showTutorialButtons', 'tutorialVisibility',
                     # Desktop conversation notification settings
                     'desktopNotificationsEnabled',
+                    # Whether the user's own workspace has a knowledge graph
+                    'knowledge_graph_enabled',
                     'recentCollaborators',
                     # Personal workspace settings managed by other backend/frontend flows
                     'personal_model_endpoints', 'tag_definitions',
@@ -856,6 +858,27 @@ def register_route_backend_users(bp):
                     else:
                         settings_to_update.pop("plugins")
 
+                knowledge_graph_change = None
+                if "knowledge_graph_enabled" in settings_to_update:
+                    # Loaded at request time to keep the route's bootstrap dependencies unchanged.
+                    from functions_knowledge_graph_settings import is_knowledge_graph_allowed_for_scope
+
+                    requested_knowledge_graph = settings_to_update["knowledge_graph_enabled"]
+                    if not isinstance(requested_knowledge_graph, bool):
+                        return jsonify({"error": "Invalid knowledge graph preference"}), 400
+                    # Turning it off is always allowed, so a user is never stuck with it on.
+                    if requested_knowledge_graph and not is_knowledge_graph_allowed_for_scope("personal", user_id):
+                        return jsonify({
+                            "error": "An administrator hasn't turned on the knowledge graph for personal workspaces."
+                        }), 403
+                    stored_knowledge_graph = (
+                        get_user_settings(user_id).get("settings") or {}
+                    ).get("knowledge_graph_enabled") is True
+                    if stored_knowledge_graph != requested_knowledge_graph:
+                        knowledge_graph_change = (
+                            {"enabled": stored_knowledge_graph}, {"enabled": requested_knowledge_graph},
+                        )
+
                 active_group_updated = False
                 active_public_workspace_updated = False
 
@@ -896,6 +919,10 @@ def register_route_backend_users(bp):
                     success = True
 
                 if success:
+                    if knowledge_graph_change:
+                        from functions_activity_logging import log_knowledge_graph_settings_change
+
+                        log_knowledge_graph_settings_change(user_id, "personal", user_id, *knowledge_graph_change)
                     return jsonify({"message": "User settings updated successfully"}), 200
                 else:
                     # update_user_settings should ideally log the specific error

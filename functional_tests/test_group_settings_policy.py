@@ -338,6 +338,7 @@ def test_settings_that_are_not_a_dict_turn_off_every_gated_operation(env):
     assert decisions["edit_name"] is None
     assert decisions["edit_downloads"] == "group_downloads_not_enabled"
     assert decisions["edit_retention"] == "group_retention_disabled"
+    assert decisions["edit_knowledge_graph"] == "group_knowledge_graph_not_enabled"
 
 
 def test_retention_needs_group_workspaces_and_the_group_retention_switch(env):
@@ -392,7 +393,7 @@ def _called(function, name):
 
 def test_every_native_write_and_read_is_gated_by_the_one_decision():
     for name in ("update_group_profile", "replace_group_logo", "remove_group_logo",
-                 "update_group_downloads", "update_group_retention"):
+                 "update_group_downloads", "update_group_retention", "update_group_knowledge_graph"):
         assert _called(_function("functions_group_settings.py", name), "require_operation"), name
     for name in ("read_group_activity", "read_group_stats", "read_group_file_count"):
         assert _called(_function("functions_group_insights.py", name), "require_operation"), name

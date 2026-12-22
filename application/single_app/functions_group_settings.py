@@ -25,6 +25,8 @@ classic details payload, so it carries no owner email and no member lists:
 - ``logo``: whether one is stored, its version and its URL;
 - ``downloads``: present only when the administrator allows file downloads for the
   group, with the group's own switch;
+- ``knowledge_graph``: present only when administrators let the group use the knowledge
+  graph, with the owner's ``enabled`` and ``include_conversations`` toggles;
 - ``retention``: present only when group retention policies are on. Each value is
   what the retention job resolves it as: a number of days, ``"none"`` or
   ``"default"`` (the organization default, which a missing value also means). The
@@ -62,10 +64,14 @@ recreated; one that keeps changing is 409 ``group_write_conflict``.
 - The downloads write takes ``disable_file_downloads`` as a boolean only.
 - The retention write merges the values it is sent into the stored policy. Each is a
   whole number of days within the configured bounds, ``"none"`` or ``"default"``.
+- The knowledge graph write takes ``enabled`` and ``include_conversations``, either or
+  both, as booleans only. It has no classic writer.
 
 The cache and audit effects are the classic writers': the profile and downloads
 writes bump the chat bootstrap cache with ``group_updated``, the logo and retention
-writes bump nothing, and none of them records an activity event or a notification.
+writes bump nothing, and none of them records an activity event or a notification. The
+knowledge graph write bumps nothing and, when a toggle really changes, records
+``knowledge_graph_settings_change``.
 Every response is ``no-store``, and every failure is a stable, data-free message
 with an ``error_code``.
 """
@@ -79,6 +85,7 @@ from urllib.parse import quote
 from flask import jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from functions_activity_logging import log_knowledge_graph_settings_change
 from functions_appinsights import log_event
 from functions_group import (
     GROUP_WRITE_CONFLICT_CODE,
@@ -103,14 +110,21 @@ from functions_group_directory import (
 from functions_group_directory_policy import GROUP_CREATION_ROLE_REQUIRED
 from functions_group_settings_policy import (
     GROUP_DOWNLOADS_NOT_ENABLED,
+    GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED,
     GROUP_MANAGER_REQUIRED,
     GROUP_OWNER_REQUIRED,
     GROUP_RETENTION_DISABLED,
     GROUP_SETTINGS_MANAGER_ROLES,
     GROUP_STATUS_UNAVAILABLE,
     build_group_settings_management,
+    group_knowledge_graph_allowed,
     group_retention_enabled,
     group_settings_decisions,
+)
+from functions_knowledge_graph_settings import (
+    KNOWLEDGE_GRAPH_SCOPE_GROUP,
+    KNOWLEDGE_GRAPH_WORKSPACE_FIELDS,
+    get_workspace_knowledge_graph_settings,
 )
 from functions_settings import (
     get_settings,
@@ -127,7 +141,7 @@ from functions_workspace_branding import (
 
 
 GROUP_SETTINGS_SCHEMA_VERSION = 1
-GROUP_SETTINGS_SECTIONS = ("profile", "logo", "downloads", "retention")
+GROUP_SETTINGS_SECTIONS = ("profile", "logo", "downloads", "retention", "knowledge_graph")
 GROUP_PROFILE_FIELDS = ("name", "description", "hero_color")
 GROUP_RETENTION_FIELDS = ("conversation_retention_days", "document_retention_days")
 GROUP_KNOWN_STATUSES = ("active", "locked", "upload_disabled", "inactive")
@@ -152,6 +166,7 @@ REFUSAL_MESSAGES = {
     GROUP_STATUS_UNAVAILABLE: "This group is locked or inactive, so its name, description, color and logo can't be changed.",
     GROUP_DOWNLOADS_NOT_ENABLED: "An administrator hasn't turned on file downloads for this group.",
     GROUP_RETENTION_DISABLED: "Retention policies aren't turned on for group workspaces.",
+    GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED: "An administrator hasn't turned on the knowledge graph for this group.",
 }
 RETENTION_LABELS = {"conversation_retention_days": "Conversation", "document_retention_days": "Document"}
 
@@ -261,6 +276,8 @@ def _section_fields(group, section):
         return {"disable_file_downloads": group.get("disable_file_downloads")}
     if section == "retention":
         return {"retention_policy": group.get("retention_policy")}
+    if section == "knowledge_graph":
+        return {"knowledge_graph": group.get("knowledge_graph")}
     raise ValueError(f"Unknown group settings section: {section}")
 
 
@@ -378,6 +395,11 @@ def build_group_settings(group, role, settings, session_roles):
                 ),
             },
             "revision": section_revision(group, "retention"),
+        }
+    if group_knowledge_graph_allowed(settings, group):
+        payload["knowledge_graph"] = {
+            **get_workspace_knowledge_graph_settings(group),
+            "revision": section_revision(group, "knowledge_graph"),
         }
     return payload
 
@@ -610,3 +632,48 @@ def update_group_retention(user_id, group_id):
         return fresh
 
     return _written_settings(_write(group_id, apply, cache_reason=None), user_id, settings, roles)
+
+
+def _knowledge_graph_changes(body):
+    changes = {field: body[field] for field in KNOWLEDGE_GRAPH_WORKSPACE_FIELDS if field in body}
+    if not changes:
+        raise _invalid("Include enabled or include_conversations to change.")
+    for field, value in changes.items():
+        if not isinstance(value, bool):
+            raise _invalid(f"Set {field} to true or false.")
+    return changes
+
+
+def update_group_knowledge_graph(user_id, group_id):
+    """Set the group's knowledge graph toggles and return ``({"settings": ...}, 200)``."""
+    user_id = _require_user_id(user_id)
+    reject_query_parameters()
+    settings, roles = get_settings(), current_session_roles()
+    group, role = load_group_for_member(user_id, group_id)
+    require_operation(group, role, settings, roles, "edit_knowledge_graph")
+    body, revision = _read_body(
+        KNOWLEDGE_GRAPH_WORKSPACE_FIELDS, "Only enabled and include_conversations can be changed here.",
+    )
+    changes = _knowledge_graph_changes(body)
+    previous = {}
+
+    def apply(fresh):
+        require_operation(fresh, caller_role(fresh, user_id), settings, roles, "edit_knowledge_graph")
+        require_revision(fresh, "knowledge_graph", revision)
+        # Assigned on every attempt, so a retried write reports the values it replaced.
+        previous["values"] = get_workspace_knowledge_graph_settings(fresh)
+        stored = fresh.get("knowledge_graph")
+        fresh["knowledge_graph"] = {
+            **(stored if isinstance(stored, dict) else {}), **previous["values"], **changes,
+        }
+        fresh["modifiedDate"] = _stored_timestamp()
+        return fresh
+
+    committed = _write(group_id, apply, cache_reason=None)
+    current = get_workspace_knowledge_graph_settings(committed)
+    if current != previous["values"]:
+        log_knowledge_graph_settings_change(
+            user_id, KNOWLEDGE_GRAPH_SCOPE_GROUP, group_id, previous["values"], current,
+            workspace_name=_text(committed.get("name")),
+        )
+    return _written_settings(committed, user_id, settings, roles)

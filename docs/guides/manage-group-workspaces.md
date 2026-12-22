@@ -345,6 +345,8 @@ the reason shown.
   - owners and admins can turn off file downloads for the group, and set how
     long conversations and documents are kept, when an administrator has turned
     those options on;
+  - the owner can turn on a knowledge graph for the group, when an administrator
+    allows it for the group;
   - a control you can't change says why.
 
   Unsaved edits survive switching browser tabs, and leaving asks first.

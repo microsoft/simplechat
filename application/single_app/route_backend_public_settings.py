@@ -11,6 +11,8 @@
   file download switch;
 - ``PATCH /api/public-workspaces/<workspace_id>/settings/retention`` changes its retention
   policy;
+- ``PATCH /api/public-workspaces/<workspace_id>/settings/knowledge-graph`` sets its
+  knowledge graph toggles;
 - ``GET /api/public-workspaces/<workspace_id>/insights/activity``, ``/insights/stats`` and
   ``/insights/file-count`` read the activity feed, the statistics and the count of the
   workspace's current documents.
@@ -33,6 +35,7 @@ from functions_public_settings import (
     remove_public_logo,
     replace_public_logo,
     update_public_downloads,
+    update_public_knowledge_graph,
     update_public_profile,
     update_public_retention,
 )
@@ -113,6 +116,16 @@ def register_route_backend_public_settings(bp):
     def api_public_settings_retention_update(workspace_id):
         """Merge ``{revision, conversation_retention_days?, document_retention_days?}``."""
         return no_store(*update_public_retention(get_current_user_id(), workspace_id))
+
+    @bp.route('/api/public-workspaces/<workspace_id>/settings/knowledge-graph', methods=['PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_public_workspaces")
+    @_public_settings_boundary
+    def api_public_settings_knowledge_graph_update(workspace_id):
+        """Set ``{revision, enabled?, include_conversations?}``."""
+        return no_store(*update_public_knowledge_graph(get_current_user_id(), workspace_id))
 
     @bp.route('/api/public-workspaces/<workspace_id>/insights/activity', methods=['GET'])
     @swagger_route(security=get_auth_security())

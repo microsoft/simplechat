@@ -22,6 +22,11 @@ import {
 } from '../../lib/adminFields';
 import { FieldShell } from './fields';
 
+function graphExtractionScoreText(model: AdminModelCatalogEntry): string {
+    if (typeof model.graph_extraction_score !== 'number') return 'not measured';
+    return `score ${model.graph_extraction_score} of 5${model.graph_extraction_suggested ? ', suggested' : ''}`;
+}
+
 export function ModelPicker({
     field,
     value,
@@ -50,6 +55,10 @@ export function ModelPicker({
         model.capability_status?.chat?.available !== false &&
         (!field.requires_vision || model.supports_vision),
     );
+
+    const suggested = field.shows_graph_extraction_score
+        ? eligible.find((model) => model.graph_extraction_suggested)
+        : undefined;
 
     const deploymentCounts = new Map<string, number>();
     for (const model of eligible) {
@@ -134,6 +143,7 @@ export function ModelPicker({
                         >
                             {model.label}
                             {model.endpoint ? ` · ${model.endpoint}` : ''}
+                            {field.shows_graph_extraction_score ? ` · ${graphExtractionScoreText(model)}` : ''}
                         </option>
                     );
                 })}
@@ -144,6 +154,14 @@ export function ModelPicker({
                     {field.requires_vision
                         ? 'No available chat model reports image input support. Check AI Connections under AI Models.'
                         : 'No models are deployed yet. Add one under AI Models.'}
+                </p>
+            ) : null}
+
+            {field.shows_graph_extraction_score && eligible.length ? (
+                <p className="mt-1.5 text-xs text-text-3">
+                    {suggested
+                        ? `Suggested: ${suggested.label}${suggested.endpoint ? ` · ${suggested.endpoint}` : ''}, the highest score among your available models.`
+                        : 'None of your available models has been measured yet, so there is no suggestion.'}
                 </p>
             ) : null}
 
