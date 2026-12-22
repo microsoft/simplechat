@@ -105,7 +105,7 @@ def _typescript_refusal_texts():
         flags=re.S,
     ):
         entries[match.group("key")] = _decode_js_string(match.group("quote"), match.group("value"))
-    assert len(entries) == 6, f"Expected 6 refusal texts, found {len(entries)}: {sorted(entries)}"
+    assert len(entries) == 7, f"Expected 7 refusal texts, found {len(entries)}: {sorted(entries)}"
     return entries
 
 

@@ -332,6 +332,23 @@ def test_downloads_write_shape_parity(env):
     assert_settings_parity("downloads", payload, real.get_json())
 
 
+def test_knowledge_graph_write_shape_parity(env):
+    """A knowledge graph PATCH returns the settings envelope with the section."""
+    env.settings.update({"enable_knowledge_graph": True, "knowledge_graph_require_workspace_assignment": False})
+    real = env.call("PATCH", real_settings_path("knowledge-graph"),
+                    {"revision": real_revision(env, "knowledge_graph"), "enabled": True})
+    fixture = new_fixture()
+    fixture.group_settings_flags_by_id["group-a"]["knowledge_graph_allowed"] = True
+    status, payload = drive_fixture(fixture, "PATCH", fixture_settings_path("knowledge-graph"),
+                                    body={"revision": fixture_revision(fixture, "knowledge_graph"), "enabled": True})
+
+    assert (status, real.status_code) == (200, 200)
+    assert_settings_parity("knowledge-graph", payload, real.get_json())
+    assert_section_parity("knowledge-graph", payload["settings"], real.get_json()["settings"], "knowledge_graph",
+                          {"enabled", "include_conversations", "revision"})
+    assert payload["settings"]["knowledge_graph"]["enabled"] is real.get_json()["settings"]["knowledge_graph"]["enabled"]
+
+
 def test_retention_write_shape_parity(env):
     """A retention PATCH returns the settings envelope, including the bounds and defaults."""
     real = env.call("PATCH", real_settings_path("retention"),

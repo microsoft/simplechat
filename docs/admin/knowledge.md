@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Knowledge settings"
-description: "Knowledge controls web research, URL access, Azure AI Search, extraction, chunking, multimodal processing, audio/video processing, and file sync."
+description: "Knowledge controls web research, URL access, Azure AI Search, extraction, chunking, multimodal processing, audio/video processing, file sync, and the knowledge graph."
 section: "Administration"
 audience: admin
 admin_tab: knowledge
@@ -15,7 +15,7 @@ redirect_from:
 
 ## What this group controls
 
-Knowledge controls web research, URL access, Azure AI Search, extraction, chunking, multimodal processing, audio/video processing, and file sync.
+Knowledge controls web research, URL access, Azure AI Search, extraction, chunking, multimodal processing, audio/video processing, file sync, and the knowledge graph.
 
 ## Why it matters
 
@@ -573,6 +573,49 @@ are stored in Key Vault; otherwise they are stored with the source itself.
 | Max Concurrent Runs | How many sync runs may be queued or running at once across the whole deployment; no new run starts while the limit is reached. | 2 | `file_sync_max_concurrent_runs`; 1–25 |
 | Allow recursive sources | Lets a source include subfolders rather than only its top level. | On | `file_sync_allow_recursive_sources` |
 | Source types offered when adding a source | Which source types the Add Source workflow offers. | SMB Share, Azure Files | `file_sync_visible_source_types`; at least one while File Sync is on |
+
+## Knowledge Graph {#knowledge-graph}
+
+### Knowledge Graph {#knowledge-graph-section}
+
+A knowledge graph maps the people, organizations, topics and other things a workspace's
+documents mention, and how they are connected. A model reads the documents to build it,
+which uses tokens. It is off by default.
+
+These settings decide which workspaces may have one. This version saves the choices; no
+graph is built yet.
+
+Three choices have to agree before a workspace has a graph:
+
+1. **Enable the knowledge graph** is on.
+2. You allow the workspace. Its kind must be on: **Personal workspaces** (off by
+   default), **Group workspaces** or **Public workspaces** (both on). While **Only
+   assigned group and public workspaces** is on, which is the default, a group or public
+   workspace must also be on its list. With nothing on the lists, no group or public
+   workspace can use it.
+3. The owner turns it on: a group or public workspace owner in the workspace's
+   **Settings**, or a user for their own workspace under **Settings** > **Preferences**,
+   both in the new interface.
+
+If you stop allowing a workspace, its owner's choice is kept but has no effect until you
+allow it again.
+
+**Extraction Model** lists the chat models you have made available under
+[AI Models]({{ '/admin/ai-models/' | relative_url }}). Each shows how well it extracts a
+graph, from 0 to 5, or "not measured". The highest score is suggested. No model has been
+measured yet, so there is no suggestion in this version.
+
+| Setting | What it does | Default | Key |
+| --- | --- | --- | --- |
+| Enable the knowledge graph | Master switch. While it is off, no workspace has a graph. | Off | `enable_knowledge_graph` |
+| Personal workspaces | Lets each user turn it on for their own workspace. | Off | `enable_knowledge_graph_personal` |
+| Group workspaces | Lets group owners turn it on. | On | `enable_knowledge_graph_group` |
+| Public workspaces | Lets public workspace owners turn it on. | On | `enable_knowledge_graph_public` |
+| Only assigned group and public workspaces | Limits groups and public workspaces to the two lists below it. | On | `knowledge_graph_require_workspace_assignment` |
+| Assigned groups | The groups that may use it. | Empty | `knowledge_graph_allowed_group_ids` |
+| Assigned public workspaces | The public workspaces that may use it. | Empty | `knowledge_graph_allowed_public_workspace_ids` |
+| Extraction Model | The model that reads documents to build the graph. | Empty | `knowledge_graph_extraction_model`, `knowledge_graph_extraction_model_selection` |
+| Published versions to keep | How many published versions of its graph each workspace keeps, including the current one, from 1 to 10. | 2 | `knowledge_graph_retained_versions` |
 
 ## Common tasks
 

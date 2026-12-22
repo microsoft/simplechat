@@ -342,6 +342,14 @@ ADMIN_NAV = [
                     {"id": "file-sync-section", "label": "File Sync", "icon": "bi-arrow-repeat"},
                 ],
             },
+            {
+                "id": "knowledge-graph",
+                "label": "Knowledge Graph",
+                "icon": "bi-diagram-3",
+                "sections": [
+                    {"id": "knowledge-graph-section", "label": "Knowledge Graph", "icon": "bi-diagram-3"},
+                ],
+            },
         ],
     },
     {

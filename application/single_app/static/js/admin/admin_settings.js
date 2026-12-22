@@ -5004,6 +5004,53 @@ function setupFileDownloadAssignments() {
     }).setup();
 }
 
+function setupKnowledgeGraphSettings() {
+    const enableToggle = document.getElementById('enable_knowledge_graph');
+    const settingsWrapper = document.getElementById('knowledge_graph_settings');
+    enableToggle?.addEventListener('change', () => {
+        settingsWrapper?.classList.toggle('d-none', !enableToggle.checked);
+        markFormAsModified();
+    });
+
+    createFileDownloadAssignmentManager({
+        input: document.getElementById('knowledge_graph_allowed_group_ids'),
+        summary: document.getElementById('knowledge-graph-group-assignment-summary'),
+        modal: document.getElementById('knowledgeGraphGroupAssignmentModal'),
+        searchInput: document.getElementById('knowledge-graph-group-assignment-search'),
+        searchButton: document.getElementById('knowledge-graph-group-assignment-search-btn'),
+        status: document.getElementById('knowledge-graph-group-assignment-status'),
+        error: document.getElementById('knowledge-graph-group-assignment-error'),
+        body: document.getElementById('knowledge-graph-group-assignment-body'),
+        endpoint: '/api/admin/file-sync/groups/search',
+        resultsKey: 'groups',
+        titleField: 'name',
+        summarySingular: 'group',
+        summaryPlural: 'groups',
+        unnamedLabel: 'Unnamed group',
+        emptyMessage: 'No groups found.',
+        reviewMessage: 'Search for groups to review current assignments.',
+    }).setup();
+
+    createFileDownloadAssignmentManager({
+        input: document.getElementById('knowledge_graph_allowed_public_workspace_ids'),
+        summary: document.getElementById('knowledge-graph-public-workspace-assignment-summary'),
+        modal: document.getElementById('knowledgeGraphPublicWorkspaceAssignmentModal'),
+        searchInput: document.getElementById('knowledge-graph-public-workspace-assignment-search'),
+        searchButton: document.getElementById('knowledge-graph-public-workspace-assignment-search-btn'),
+        status: document.getElementById('knowledge-graph-public-workspace-assignment-status'),
+        error: document.getElementById('knowledge-graph-public-workspace-assignment-error'),
+        body: document.getElementById('knowledge-graph-public-workspace-assignment-body'),
+        endpoint: '/api/admin/file-sync/public-workspaces/search',
+        resultsKey: 'workspaces',
+        titleField: 'name',
+        summarySingular: 'public workspace',
+        summaryPlural: 'public workspaces',
+        unnamedLabel: 'Unnamed public workspace',
+        emptyMessage: 'No public workspaces found.',
+        reviewMessage: 'Search for public workspaces to review current assignments.',
+    }).setup();
+}
+
 function setKeyVaultReminderStatus(message, variant = 'info') {
     const statusElement = document.getElementById('key-vault-reminders-status-message');
     if (!statusElement) {
@@ -5158,6 +5205,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupToggles(); // This function will be extended below
     setupGroupWorkflowAssignments();
     setupFileDownloadAssignments();
+    setupKnowledgeGraphSettings();
     setupLandingPageLogoScaleControl();
     setupDocumentActionCapabilityControls();
     setupDeepResearchPolicyEditors();

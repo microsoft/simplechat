@@ -17,6 +17,7 @@ import {
     BarChart3,
     Bell,
     ListTree,
+    Share2,
     Siren,
     Sparkles,
     Tags,
@@ -490,6 +491,20 @@ export function PreferencesTab() {
             >
                 <FactMemoryBench />
                 {enabled('enable_retention_policy_personal') && <RetentionCard settings={settings} />}
+                {/* The bootstrap sends this flag on only when administrators let this user opt in. */}
+                {enabled('enable_knowledge_graph_personal') && (
+                    <SettingsCard
+                        title="Knowledge graph"
+                        Icon={Share2}
+                        description="A model reads the documents in your personal workspace and maps the people, organizations and topics they mention, and how they are connected. Building it uses tokens."
+                    >
+                        <Toggle
+                            checked={settings.knowledge_graph_enabled === true}
+                            onChange={(next) => update({ knowledge_graph_enabled: next })}
+                            label="Build a knowledge graph for my workspace"
+                        />
+                    </SettingsCard>
+                )}
             </SettingsGroup>
 
             <SettingsGroup

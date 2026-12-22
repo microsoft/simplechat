@@ -60,6 +60,8 @@ export function PublicSettingsSection({
         logoReadOnlyHint: 'PNG or JPEG, set by the workspace owner.',
         downloadsToggleLabel: `Turn off file downloads for this ${lowerSingular}`,
         downloadsHint: 'Its documents stay available in chat; nobody can download the original files.',
+        knowledgeGraphToggleLabel: `Build a knowledge graph for this ${lowerSingular}`,
+        knowledgeGraphHint: 'A model reads the documents here and maps the people, organizations and topics they mention, and how they are connected. Building it uses tokens.',
         danger: {
             title: `Delete this ${lowerSingular}`,
             body: `Deleting is permanent. It removes only the ${lowerSingular} record, so everyone loses access to it. `

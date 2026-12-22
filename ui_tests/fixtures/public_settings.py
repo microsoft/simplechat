@@ -193,10 +193,11 @@ def _invalid(message):
     _refuse(message, 400, "invalid_request")
 
 
-def settings_decisions(role, status, *, downloads_admin=True, retention_enabled=False):
+def settings_decisions(role, status, *, downloads_admin=True, retention_enabled=False, knowledge_graph_allowed=False):
     """``{operation: None or reason}``, from the same port the context's settings_management uses."""
     management = public_settings_management(
         role, status, downloads_admin=downloads_admin, retention_enabled=retention_enabled,
+        knowledge_graph_allowed=knowledge_graph_allowed,
     )
     return {operation: management["reasons"].get(operation) for operation in PUBLIC_SETTINGS_OPERATIONS}
 
@@ -391,8 +392,9 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             "logo_version": 1,
             "disable_file_downloads": False,
             "retention": {"conversation_retention_days": "default", "document_retention_days": "default"},
+            "knowledge_graph": {"enabled": False, "include_conversations": False},
         }
-        for section in ("profile", "logo", "downloads", "retention"):
+        for section in ("profile", "logo", "downloads", "retention", "knowledge_graph"):
             self.settings_revisions[(workspace_id, section)] = 0
         # A small, deterministic feed and figures so the views render real content without a live app.
         owner_name = f"{profile['name']} owner"
@@ -414,7 +416,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
         self.public_file_count[workspace_id] = 3
 
     def _flags(self, workspace_id):
-        flags = {"downloads_admin": True, "retention_enabled": False}
+        flags = {"downloads_admin": True, "retention_enabled": False, "knowledge_graph_allowed": False}
         flags.update(self.settings_flags_by_id.get(workspace_id, {}))
         return flags
 
@@ -433,6 +435,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             allow_public_workspace_file_downloads=flags["downloads_admin"],
             enable_retention_policy_public=flags["retention_enabled"],
             disable_file_downloads=store["disable_file_downloads"],
+            enable_knowledge_graph=flags["knowledge_graph_allowed"],
         )
         context["workspace"].update({
             "name": store["name"],
@@ -479,6 +482,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             },
             "settings_management": public_settings_management(
                 role, status, downloads_admin=flags["downloads_admin"], retention_enabled=flags["retention_enabled"],
+                knowledge_graph_allowed=flags["knowledge_graph_allowed"],
             ),
         }
         if flags["downloads_admin"]:
@@ -497,6 +501,10 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
                 },
                 "organization_defaults": dict(ORGANIZATION_DEFAULTS),
                 "revision": self._revision(workspace_id, "retention"),
+            }
+        if flags["knowledge_graph_allowed"]:
+            read["knowledge_graph"] = {
+                **store["knowledge_graph"], "revision": self._revision(workspace_id, "knowledge_graph"),
             }
         return read
 
@@ -601,6 +609,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
         reason = settings_decisions(
             context["role"], context["status"],
             downloads_admin=flags["downloads_admin"], retention_enabled=flags["retention_enabled"],
+            knowledge_graph_allowed=flags["knowledge_graph_allowed"],
         )[operation]
         if reason is None:
             return
@@ -655,6 +664,8 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             return self._write_downloads(workspace_id, entry)
         if method == "PATCH" and section == "retention":
             return self._write_retention(workspace_id, entry)
+        if method == "PATCH" and section == "knowledge-graph":
+            return self._write_knowledge_graph(workspace_id, entry)
         self.unexpected_requests.append(f"{method} {entry.path}")
         _refuse("Unexpected public settings request.", 500, "public_workspace_settings_unavailable")
         return None
@@ -795,6 +806,23 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
                 f"{RETENTION_BOUNDS['max_days']} days."
             )
         return value
+
+    def _write_knowledge_graph(self, workspace_id, entry):
+        self._require(workspace_id, "edit_knowledge_graph")
+        fields = ("enabled", "include_conversations")
+        body, revision = self._read_body(
+            entry, fields, "Only enabled and include_conversations can be changed here.",
+        )
+        changes = {field: body[field] for field in fields if field in body}
+        if not changes:
+            _invalid("Include enabled or include_conversations to change.")
+        for field, value in changes.items():
+            if not isinstance(value, bool):
+                _invalid(f"Set {field} to true or false.")
+        self._check_write(workspace_id, "knowledge_graph", revision)
+        self.native_settings[workspace_id]["knowledge_graph"].update(changes)
+        self._advance_revision(workspace_id, "knowledge_graph")
+        return {"settings": self._build_settings_read(workspace_id)}
 
     def _write_retention(self, workspace_id, entry):
         self._require(workspace_id, "edit_retention")

@@ -441,7 +441,7 @@ def group_settings_environment():
         execute_functions("functions_settings.py", {
             "enabled_required", "is_group_workspace_file_download_admin_enabled",
             "is_group_workspace_file_download_enabled", "_get_workspace_policy_target_id",
-            "normalize_file_download_allowed_group_ids",
+            "normalize_file_download_allowed_group_ids", "normalize_knowledge_graph_allowed_group_ids",
         }, settings_namespace)
         settings_module = module_stub(
             "functions_settings",
@@ -454,6 +454,9 @@ def group_settings_environment():
                 "is_group_workspace_file_download_admin_enabled"
             ],
             is_group_workspace_file_download_enabled=settings_namespace["is_group_workspace_file_download_enabled"],
+            normalize_knowledge_graph_allowed_group_ids=settings_namespace[
+                "normalize_knowledge_graph_allowed_group_ids"
+            ],
             log_event=env.log_event,
             logging=logging,
         )
@@ -522,6 +525,7 @@ def group_settings_environment():
         group = _load(stack, "functions_group")
         directory_policy = _load(stack, "functions_group_directory_policy")
         directory = _load(stack, "functions_group_directory")
+        _load(stack, "functions_knowledge_graph_settings")
         policy = _load(stack, "functions_group_settings_policy")
         settings_functions = _load(stack, "functions_group_settings")
         insights = _load(stack, "functions_group_insights")

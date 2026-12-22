@@ -11,7 +11,7 @@
 // wholesale, so a field, a revision and the offered controls always show what the server holds. A
 // stale section revision (the settings-changed 409) reloads that section and rebases the draft over
 // it; a write-guard exhaustion (the write-conflict 409) keeps the draft for a plain retry; a 400 shows
-// the server's verbatim message. The downloads and retention cards render only when the server
+// the server's verbatim message. The downloads, retention and knowledge graph cards render only when the server
 // includes their block, so an unavailable capability is absent rather than shown disabled.
 //
 // The danger zone deletes the workspace natively, as classic's manage page does: the document count is
@@ -78,6 +78,8 @@ export interface WorkspaceSettingsSectionScope {
     logoReadOnlyHint: string;
     downloadsToggleLabel: string;
     downloadsHint: string;
+    knowledgeGraphToggleLabel: string;
+    knowledgeGraphHint: string;
     /**
      * The owner-only danger zone: the native delete and the wording each scope owes the user. `count`
      * words the document count; a count above zero is also why the delete is held, so it names the
@@ -288,6 +290,9 @@ export function WorkspaceSettingsSection({
     const [retentionBusy, setRetentionBusy] = useState(false);
     const [retentionError, setRetentionError] = useState('');
 
+    const [knowledgeGraphBusy, setKnowledgeGraphBusy] = useState(false);
+    const [knowledgeGraphError, setKnowledgeGraphError] = useState('');
+
     const [fileCount, setFileCount] = useState<number | null>(null);
     const [fileCountError, setFileCountError] = useState('');
     // The delete flow: `checking` while the count is re-read before the confirmation, `deleteOpen` for
@@ -334,7 +339,7 @@ export function WorkspaceSettingsSection({
     const allows = useCallback((operation: string) => gateOperations.has(operation), [gateOperations]);
     const reason = useCallback((operation: string) => (gate?.reasons ?? {})[operation], [gate]);
 
-    const busy = profileBusy || logoBusy || downloadsBusy || retentionBusy || deleteBusy;
+    const busy = profileBusy || logoBusy || downloadsBusy || retentionBusy || knowledgeGraphBusy || deleteBusy;
     useEffect(() => { onBusyChangeRef.current(busy); }, [busy]);
     useEffect(() => () => { onBusyChangeRef.current(false); onDirtyChangeRef.current(false); }, []);
 
@@ -399,6 +404,7 @@ export function WorkspaceSettingsSection({
     const canEditProfile = canEditName || canEditDescription || canEditColor;
     const canEditDownloads = allows('edit_downloads');
     const canEditRetention = allows('edit_retention');
+    const canEditKnowledgeGraph = allows('edit_knowledge_graph');
 
     // Only a draft the viewer can still save counts toward the leave guard and the downloads freeze.
     // When a lock or a demotion withdraws an editor's operations its now read-only draft is dropped
@@ -418,6 +424,7 @@ export function WorkspaceSettingsSection({
     const logoReason = explain(reason('edit_logo'));
     const downloadsReason = explain(reason('edit_downloads'));
     const retentionReason = explain(reason('edit_retention'));
+    const knowledgeGraphReason = explain(reason('edit_knowledge_graph'));
 
     /**
      * Bring a refusal or conflict to the state the server holds, per the code it carries, and report
@@ -602,6 +609,25 @@ export function WorkspaceSettingsSection({
             refused = await settleWrite(cause, setDownloadsError, settings);
         } finally {
             setDownloadsBusy(false);
+        }
+        if (refused) reReadContext();
+    };
+
+    const saveKnowledgeGraph = async (enabled: boolean) => {
+        if (!settings?.knowledge_graph) return;
+        setKnowledgeGraphBusy(true);
+        setKnowledgeGraphError('');
+        setNotice(null);
+        let refused = false;
+        try {
+            const next = await adapter.updateKnowledgeGraph({ enabled }, settings.knowledge_graph.revision);
+            applySettings(next);
+            setNotice({ tone: 'status', text: enabled ? 'Knowledge graph turned on.' : 'Knowledge graph turned off.' });
+            onSavedRef.current();
+        } catch (cause) {
+            refused = await settleWrite(cause, setKnowledgeGraphError, settings);
+        } finally {
+            setKnowledgeGraphBusy(false);
         }
         if (refused) reReadContext();
     };
@@ -899,6 +925,27 @@ export function WorkspaceSettingsSection({
                     {!canEditDownloads && downloadsReason ? <p className="text-xs text-text-3">{downloadsReason}</p> : null}
                     {downloadsBusy ? <p role="status" className="text-xs text-text-3">Saving...</p> : null}
                     {downloadsError ? <p role="alert" className="text-xs text-danger">{downloadsError}</p> : null}
+                </GlassPanel>
+            ) : null}
+
+            {settings.knowledge_graph ? (
+                <GlassPanel className="space-y-3 p-4" data-testid={testId('knowledge-graph')}>
+                    <h3 className="text-sm font-semibold text-text-1">Knowledge graph</h3>
+                    <label className="flex items-start gap-2.5">
+                        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                            checked={settings.knowledge_graph.enabled}
+                            disabled={disabled || !canEditKnowledgeGraph || editorDirty}
+                            data-testid={testId('knowledge-graph-toggle')}
+                            onChange={(event) => void saveKnowledgeGraph(event.target.checked)} />
+                        <span className="min-w-0">
+                            <span className="block text-sm text-text-1">{scope.knowledgeGraphToggleLabel}</span>
+                            <span className="block text-xs text-text-3">{scope.knowledgeGraphHint}</span>
+                        </span>
+                    </label>
+                    {!canEditKnowledgeGraph && knowledgeGraphReason
+                        ? <p className="text-xs text-text-3">{knowledgeGraphReason}</p> : null}
+                    {knowledgeGraphBusy ? <p role="status" className="text-xs text-text-3">Saving...</p> : null}
+                    {knowledgeGraphError ? <p role="alert" className="text-xs text-danger">{knowledgeGraphError}</p> : null}
                 </GlassPanel>
             ) : null}
 

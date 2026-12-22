@@ -34,7 +34,7 @@ for _path in (str(TEST_ROOT), str(APP_ROOT)):
         sys.path.insert(0, _path)
 
 import functions_ai_connections as connections  # noqa: E402
-from functions_model_capabilities import resolve_model_vision_support  # noqa: E402
+from functions_model_capabilities import resolve_model_graph_extraction_score, resolve_model_vision_support  # noqa: E402
 from functions_model_endpoint_types import (  # noqa: E402
     find_enabled_model_endpoint_for_model_name,
     get_model_endpoint_api_type,
@@ -210,6 +210,8 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "ensure_m365_workflow_encryption_key": lambda _settings: {"status": "ready"},
             "supports_model_capability": connections.supports_model_capability,
             "resolve_model_vision_support": resolve_model_vision_support,
+            "resolve_model_graph_extraction_score": resolve_model_graph_extraction_score,
+            "mark_suggested_graph_extraction_model": import_app_module("functions_knowledge_graph_settings").mark_suggested_graph_extraction_model,
             "resolve_model_endpoint_request_model": resolve_model_endpoint_request_model,
             "find_enabled_model_endpoint_for_model_name": find_enabled_model_endpoint_for_model_name,
             "get_model_endpoint_api_type": get_model_endpoint_api_type,
