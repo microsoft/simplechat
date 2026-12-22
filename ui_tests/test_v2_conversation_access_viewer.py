@@ -108,6 +108,9 @@ class AccessFixture(UsageFixture):
         if not path.startswith(BASE):
             super()._route(route)
             return
+        if path == BASE:
+            route.fulfill(json={"options": {"days": [7, 30], "max_conversations": 200}, "requests": [], "grants": []})
+            return
         self.access_calls.append((route.request.method, path.removeprefix(BASE)))
         if path.endswith("/grants"):
             route.fulfill(json={"grants": self.grants})

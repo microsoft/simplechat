@@ -147,6 +147,7 @@ from route_backend_group_membership import register_route_backend_group_membersh
 from route_backend_group_settings import register_route_backend_group_settings
 from route_backend_legal_hold import register_route_backend_legal_hold
 from route_backend_conversation_access import register_route_backend_conversation_access
+from route_backend_conversation_access_requests import register_route_backend_conversation_access_requests
 from route_backend_workspace_conversation_usage import register_route_backend_workspace_conversation_usage
 from functions_workspace_conversation_usage import register_workspace_usage_recording
 from route_backend_control_center import *
@@ -1735,6 +1736,9 @@ register_route_blueprint(
 register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, user_required_blueprint)
 register_route_blueprint(
     'backend_conversation_access', register_route_backend_conversation_access, user_required_blueprint,
+)
+register_route_blueprint(
+    'backend_conversation_access_requests', register_route_backend_conversation_access_requests, user_required_blueprint,
 )
 
 # ------------------- API Control Center Routes ---------

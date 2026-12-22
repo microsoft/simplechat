@@ -2464,6 +2464,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workspace_conversation_access_requests': False,
         'conversation_access_max_days': 30,
         'conversation_access_content_scope': 'whole',
+        'conversation_access_second_approver': 'either',
+        'conversation_access_notify_owner': 'approver_decides',
 
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, Download, MessagesSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { fetchReaderGrants, listOffersReading, readableUntil, type ConversationAccessGrant } from '../../lib/conversationAccess';
+import { canAskToRead, fetchReaderGrants, listOffersReading, readableUntil, type ConversationAccessGrant } from '../../lib/conversationAccess';
 import { saveBlob } from '../../lib/endpoints';
 import {
     CONVERSATION_USAGE_STATE_LABELS, EMPTY_CONVERSATION_USAGE_FILTERS, conversationUsageDocumentOpens,
@@ -20,6 +20,7 @@ import { groupWorkspaceDocumentPath } from '../../lib/groupWorkspaceNavigation';
 import { publicWorkspaceDocumentPath } from '../../lib/publicWorkspaceNavigation';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { EmptyState, GlassButton, GlassPanel } from '../ui/primitives';
+import { ConversationAccessPanel } from './ConversationAccessPanel';
 import { GrantedConversationViewer } from './GrantedConversationViewer';
 import { Pill, SectionError, SectionSkeleton } from './primitives';
 
@@ -31,18 +32,25 @@ function when(value: string | null): string {
     return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Not recorded';
 }
 
-function UsageRow({ row, source, readUntil, onRead }: {
+function UsageRow({ row, source, readUntil, onRead, chosen, onChoose }: {
     row: ConversationUsageRow;
     source: ConversationUsageSource;
     /** When this person's approved access to it ends, or null when they have none. */
     readUntil: number | null;
     onRead: (row: ConversationUsageRow) => void;
+    /** Whether it is chosen for a request, or null where it can't be asked about. */
+    chosen: boolean | null;
+    onChoose: (row: ConversationUsageRow, chosen: boolean) => void;
 }) {
     const [expanded, setExpanded] = useState(false);
     const shown = expanded ? row.documents : row.documents.slice(0, DOCUMENTS_SHOWN);
     return (
         <GlassPanel elevation="flat" className="space-y-2 p-3">
             <div className="flex flex-wrap items-center gap-2">
+                {chosen === null ? null : (
+                    <input type="checkbox" checked={chosen} onChange={(event) => onChoose(row, event.target.checked)}
+                        aria-label={`Choose ${row.conversation_title || 'Untitled conversation'}`} />
+                )}
                 <h3 className="min-w-0 break-words text-sm font-medium text-text-1">
                     {row.conversation_title || 'Untitled conversation'}
                 </h3>
@@ -118,9 +126,17 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
     const [grants, setGrants] = useState<ConversationAccessGrant[]>([]);
     const [grantsError, setGrantsError] = useState('');
     const [grantsAttempt, setGrantsAttempt] = useState(0);
+    // Kept across pages and filters, so a request can be put together from several searches.
+    const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
     const [reading, setReading] = useState<ConversationUsageRow | null>(null);
     const offersReading = useBootstrapStore((state) => (
         listOffersReading(state.data?.features, { scopeType, scopeId, controlCenter })));
+    const choose = useCallback((row: ConversationUsageRow, add: boolean) => setChosen((current) => {
+        const next = new Map(current);
+        if (add) next.set(row.conversation_id, row.conversation_title || 'Untitled conversation');
+        else next.delete(row.conversation_id);
+        return next;
+    }), []);
     const refreshGrants = useCallback(() => setGrantsAttempt((current) => current + 1), []);
 
     useEffect(() => {
@@ -137,6 +153,8 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [scopeType, scopeId, controlCenter, query]);
+
+    useEffect(() => setChosen(new Map()), [scopeId, offersReading]);
 
     useEffect(() => {
         setGrantsError('');
@@ -215,6 +233,10 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                 Titles, people, dates and documents only, never what was said. Opening or exporting this list is recorded in the activity log.
                 {offersReading ? ' Reading a conversation needs approval from a different person.' : ''}
             </p>
+            {offersReading ? (
+                <ConversationAccessPanel key={scopeId} groupId={scopeId} onChanged={refreshGrants}
+                    chosen={[...chosen].map(([id, title]) => ({ id, title }))} onClearChosen={() => setChosen(new Map())} />
+            ) : null}
             {grantsError ? (
                 <SectionError message={grantsError} action={<GlassButton size="sm" onClick={refreshGrants}>Check again</GlassButton>} />
             ) : null}
@@ -235,7 +257,8 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                     <ul className="space-y-2">
                         {result.conversations.map((row) => (
                             <li key={row.conversation_id}>
-                                <UsageRow row={row} source={source} onRead={setReading} readUntil={readableUntil(grants, row)} />
+                                <UsageRow row={row} source={source} onRead={setReading} readUntil={readableUntil(grants, row)}
+                                    chosen={offersReading && canAskToRead(row) ? chosen.has(row.conversation_id) : null} onChoose={choose} />
                             </li>
                         ))}
                     </ul>

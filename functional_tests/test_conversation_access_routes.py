@@ -33,6 +33,7 @@ GRANTS_CONTAINER = "cosmos_conversation_access_grants_container"
 ALLOWED_IMPORTERS = {
     "functions_conversation_access": {
         "functions_conversation_access_view.py", "route_backend_conversation_access.py",
+        "functions_conversation_access_requests.py", "route_backend_conversation_access_requests.py",
     },
     "functions_conversation_access_view": {"route_backend_conversation_access.py"},
 }

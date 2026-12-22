@@ -7717,6 +7717,36 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
         },
         {
+            "key": "conversation_access_second_approver",
+            "type": "select",
+            "label": "Who can approve",
+            "help": (
+                "Always someone other than the person who asked, and never someone whose own "
+                "conversation is in the request. If nobody in the group can approve, a platform "
+                "administrator can."
+            ),
+            "default": "either",
+            "options": [
+                {"value": "either", "label": "Another group Owner or Admin, or a platform administrator"},
+                {"value": "group", "label": "Another group Owner or Admin"},
+                {"value": "platform", "label": "A platform administrator"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_notify_owner",
+            "type": "select",
+            "label": "Tell people their conversation can be read",
+            "help": "A notification to everyone in the conversation when access is approved. It does not name the reader.",
+            "default": "approver_decides",
+            "options": [
+                {"value": "approver_decides", "label": "The approver decides each time"},
+                {"value": "always", "label": "Always"},
+                {"value": "never", "label": "Never"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
             "key": "conversation_access_content_scope",
             "type": "select",
             "label": "What approved readers see",
@@ -9803,6 +9833,12 @@ V2_ONLY_FIELDS = {
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "conversation_access_content_scope": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_second_approver": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_notify_owner": (
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "enable_workspace_conversation_usage_index": (

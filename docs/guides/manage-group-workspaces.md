@@ -382,6 +382,29 @@ administrator has turned the list on. It's for the group's owner and admins.
 
 Everyone who opens the group sees a notice that its conversations can be listed.
 
+### Read a conversation with approval
+
+When an administrator has turned on approved access, an owner or admin can ask to
+read conversations in the list. A different person has to approve.
+
+1. In **Conversations**, select the checkbox on each conversation you need. The
+   selection stays while you search or change pages.
+2. Choose **Ask to read chosen**. **Ask to read all** asks for every conversation
+   that used the group's documents up to now.
+3. Enter a reason and, if you have one, a case number. Choose how long you need,
+   then choose **Send request**.
+4. Follow the request under **Waiting for approval**. It expires after three days
+   if nobody decides. To cancel it, choose **Open request** and deny it.
+5. Once it's approved, choose **Read** on a conversation.
+
+You can read the conversation, but not change, export or join it. Masked text stays
+masked, and attached files and images are shown by name only. Every conversation you
+open is recorded, and the people in it may be told that it can be read.
+
+**Who can read now** lists the access that has been given. Any owner or admin shown
+there can choose **End access**. If a request or access covers one of your own
+conversations, it isn't shown to you.
+
 ## Use the classic workspace
 
 1. Open **Profile** and choose **Groups** when you need to create or find a group.

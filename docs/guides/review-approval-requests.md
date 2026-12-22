@@ -57,7 +57,7 @@ From **0.261.287**, **Approval requests** in the V2 sidebar opens a full-page vi
 | --- | --- |
 | **Dashboard** | What is waiting on you, what you asked for, and what was decided recently. From **0.261.298**. |
 | **All requests** | Every approval request you can see. The page opens here. |
-| **Group requests** | Ownership changes, document and group deletion, and user document deletion. |
+| **Group requests** | Ownership changes, document and group deletion, user document deletion, and requests to read a group's conversations. |
 | **Microsoft 365** | Source-sharing, extended file analysis, and workflow Run as approvals. |
 | **Support data** | Administrator requests to release your whole personal-conversation snapshots. Only the actual owner can decide. From **0.261.428**. |
 | **Safety remediation** | Warn, suspend and block requests raised from safety violation reviews. Shown to the **Admin**, **ControlCenterAdmin** and **SafetyViolationAdmin** roles. From **0.261.298**. |
@@ -75,6 +75,20 @@ The **Dashboard** category counts the requests you can see, the same ones the li
 ### Safety remediation
 
 Safety reviewers can follow the suspensions and blocks they requested, and approvers can find the ones waiting for them, without searching every request. **Group requests** no longer lists these requests. Which requests you see, and whether you can approve them, is still decided by the server as for every other request.
+
+## Requests to read a group's conversations
+
+A **Read Group Conversations** request comes from an owner or admin of a group who needs to read
+conversations that used the group's documents. It shows the reason, the case number, the conversations
+and how long the access lasts.
+
+- Another owner or admin of the group, or a platform administrator, can approve it, as the
+  administrator has set. The person who asked can't.
+- If one of the conversations is yours, you don't see the request.
+- **Tell the people in these conversations** sends them a notification that doesn't name the reader.
+  An administrator can decide this for every request instead, and then there is no checkbox.
+- Approving gives read-only access that ends by itself. To end it sooner, open the request again and
+  choose **End access**.
 
 ## Support conversation data requests
 

@@ -4,13 +4,34 @@
 
 In a group workspace, an Owner or Admin can be given approved access to read a conversation that used the group's documents. Access needs two people: the one who reads, and a different one who approved. It is read-only, ends by itself, can be revoked, and every conversation opened is recorded.
 
-This version has the access record, the check, the read API and the screen that shows a conversation. Asking for access and approving it are not part of it yet, so nobody can be given access.
+An Owner or Admin asks in the group's **Conversations** list. The request is decided on the **Approvals** page.
 
 **Version implemented: 1.0.357**
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)) with the group conversation list turned on, Azure Cosmos DB.
 
 ## Technical specifications
+
+### The request
+
+A request is an approval of type `view_workspace_conversations`. It names what it covers, a reason, an optional case number and a number of days, up to **Longest access (days)**. It gives no access.
+
+| Rule | Detail |
+| --- | --- |
+| Who can ask | The group's Owner or an Admin |
+| What for | Up to 200 chosen conversations, or every conversation listed when the request is made. The server sets that time |
+| Who can approve | A different Owner or Admin of the group, or a platform administrator, by `conversation_access_second_approver`. With `group`, a platform administrator can approve when nobody in the group can |
+| Who never sees or decides it | A person whose own conversation it covers: the owner, anyone who asked in it and used the group's documents, and anyone taking part in a shared one. This holds whatever roles they have, and covers the request, its notification and the access it leads to |
+| How long it waits | Three days. It is kept as a record |
+| Repeats | The same person can't ask for the same conversations while a request waits |
+
+Who runs the group is read when someone looks or decides. Two people deciding at once can't both count.
+
+Approving creates one grant. Before that, the application checks again that the feature is on, the conversations still exist, the person who asked still runs the group, and the approver has not joined one of the conversations. If one of these fails, nothing is given, the request is marked failed and the approver sees why. If **Longest access (days)** was lowered since, the access is shortened to it.
+
+**Telling people.** `conversation_access_notify_owner` decides whether everyone in the conversations gets a notification that an Owner or Admin was approved to read, and until when. It doesn't name the reader. With `approver_decides`, the approver has a checkbox that starts selected. A request approved outside the new interface, which has no checkbox, tells people.
+
+**Ending access.** The reader, the approver, the group's Owner and Admins, and platform administrators can end it. It works while the feature is off.
 
 ### The check
 
@@ -73,8 +94,13 @@ While the setting is on, the notice on the group's page and in chat says that an
 | --- | --- |
 | `GET /api/workspaces/group/<group_id>/conversation-access/grants` | The caller's own grants in the group that still work |
 | `GET /api/workspaces/group/<group_id>/conversation-access/conversations/<conversation_id>` | One conversation |
+| `GET /api/workspaces/group/<group_id>/conversation-access` | What can be asked for, the requests that wait and the newest 100 grants, for the group's Owner and Admins |
+| `POST /api/workspaces/group/<group_id>/conversation-access/requests` | The new request. Body: `coverage`, `justification`, `case_number`, `days` |
+| `POST /api/workspaces/group/<group_id>/conversation-access/grants/<grant_id>/end` | The ended grant |
 
-There are no other methods. Responses are not cached.
+A request is decided with `POST /api/approvals/<id>/approve` or `/deny`. `approve` takes `notify_owner`. `GET /api/approvals/<id>` adds `conversation_access` with the notification rule and the grant.
+
+No route changes a conversation. Responses of the routes above are not cached.
 
 ### Records
 
@@ -94,6 +120,8 @@ They appear in Control Center's Activity Logs with the people, the conversation 
 | `enable_workspace_conversation_access_requests` | Off. Needs `enable_group_workspace_conversation_visibility` |
 | `conversation_access_max_days` | 30, from 1 to 365 |
 | `conversation_access_content_scope` | `whole`, or `workspace_turns` |
+| `conversation_access_second_approver` | `either`, `group` or `platform` |
+| `conversation_access_notify_owner` | `approver_decides`, `always` or `never` |
 
 Turning the first setting off stops all reading at once. Grants keep running and work again if it is turned back on before they end.
 
@@ -101,7 +129,10 @@ Turning the first setting off stops all reading at once. Grants keep running and
 
 - `functions_conversation_access.py`: the grant, its dates and the check
 - `functions_conversation_access_view.py`: what a reader sees
-- `route_backend_conversation_access.py`: the API
+- `route_backend_conversation_access.py`: the read API
+- `functions_conversation_access_review.py`: who may see and decide a request, including the rule that hides it from the person it is about
+- `functions_conversation_access_requests.py`, `route_backend_conversation_access_requests.py`: asking, carrying out an approval and ending access
+- `v2_ui/src/components/workspace/ConversationAccessPanel.tsx`, `v2_ui/src/components/approvals/ConversationAccessDetails.tsx`: the request and approval screens
 - `v2_ui/src/lib/conversationAccess.ts`, `v2_ui/src/components/workspace/GrantedConversationViewer.tsx`: the screen
 - `v2_ui/src/components/chat/readOnlyMessage.ts`: tells charts, diagrams and other message parts that they can only be read
 
@@ -110,8 +141,11 @@ Turning the first setting off stops all reading at once. Grants keep running and
 - `functional_tests/test_conversation_access_check.py`: each condition, ending, revoking and creating a grant
 - `functional_tests/test_conversation_access_view.py`: what is shown and what is not
 - `functional_tests/test_conversation_access_routes.py`: recording, refusals, and that nothing else uses a grant
+- `functional_tests/test_conversation_access_requests.py`: asking, who sees and decides a request, carrying it out, telling people and ending access
 - `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered and what the notices say
 - `ui_tests/test_v2_conversation_access_viewer.py`: the screen, including that it edits, downloads and loads nothing
+
+- `ui_tests/test_v2_conversation_access_requests.py`: choosing, asking, approving and ending in the new interface
 
 ### Limitations
 
@@ -120,3 +154,5 @@ Turning the first setting off stops all reading at once. Grants keep running and
 - A grant doesn't stop a conversation from being deleted. Place a [legal hold](LEGAL_HOLD.md) for that.
 - The archived copy of a deleted conversation can't be read through a grant.
 - A personal conversation that is shared later needs a new approval.
+- Someone who joins a shared conversation after the approval is not told, and is not kept from seeing the access.
+- Activity Logs in Control Center show the access to every Control Center administrator, including one whose conversation it covers.
