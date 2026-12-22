@@ -383,7 +383,6 @@ def generate_follow_through(
     started = time.monotonic()
     attempts = 0
     usage_total = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
-    follow_ups, changes, findings = [], [], []
     try:
         while True:
             attempts += 1

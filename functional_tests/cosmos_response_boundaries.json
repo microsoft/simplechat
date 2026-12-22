@@ -26754,7 +26754,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7b37c3015a135951631b9fd1393bc88f7df817d4512927014627fd7218070886"
+        "module_sha256": "74e8b385b36fa771acfc8238fd5e247834c9f3b58ed9ebeeb4df96f5ea5f8ff6"
       },
       "classification": "sdk-compatible",
       "contract": "Review 1.0.344 (new owner): point-reads the person's conversation and assistant message, field-reads both SDK mappings (user_id, chat type, role, conversation_id, metadata.follow_through), authorizes the entry's memory scope again with validate_memory_context, changes the one entry in place, and replaces the message with its original ETag under IfNotModified; the replace response is unused. A missing item maps to message_not_found and an ETag conflict to message_changed; no response is substituted with an empty fallback.",
