@@ -72,8 +72,9 @@ def test_ai_search_index_error_handling():
         
         # Check for improved error handling patterns
         required_patterns = [
-            # Public workspaces joined user/group; errors are logged with log_event.
-            "if not idx_type or idx_type not in ['user', 'group', 'public']:",
+            # The knowledge graph index joined user/group/public; errors are logged with log_event.
+            "SEARCH_INDEX_TYPES = ('user', 'group', 'public', 'graph')",
+            "if idx_type not in SEARCH_INDEX_TYPES:",
             "\"azure_apim_ai_search_endpoint\" if settings.get(\"enable_ai_search_apim\")",
             "needsConfiguration': True",
             "needsCreation': True",
