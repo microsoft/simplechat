@@ -117,13 +117,26 @@ def test_the_probe_and_the_run_filter_by_the_same_tags():
     accepted = {a.arg for a in search_fn.args.args} | {a.arg for a in search_fn.args.kwonlyargs}
     assert 'tags_filter' in accepted
 
+    # The adapters build the scope arguments of a search and of a graph question in one function.
+    shared = _function(_tree(ADAPTERS), '_search_arguments')
+    shared_arguments = {key.value for node in ast.walk(shared) if isinstance(node, ast.Return) for key in node.value.keys}
+    graph_step = _function(_tree(ADAPTERS), 'run_graph_query_step')
+    assert any(
+        isinstance(call, ast.Call) and getattr(call.func, 'id', None) == '_search_arguments' for call in ast.walk(graph_step)
+    ), 'A graph question must be limited by the same filters as the search.'
+
     for module, function_name in ((CONTEXT, 'resolve_candidate_documents'), (ADAPTERS, 'run_document_search')):
         node = _function(_tree(module), function_name)
         assert node is not None
         passed = set()
         for call in ast.walk(node):
             if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == 'hybrid_search':
-                passed = {kw.arg for kw in call.keywords}
+                passed = {kw.arg for kw in call.keywords if kw.arg}
+                if any(
+                    kw.arg is None and isinstance(kw.value, ast.Call) and getattr(kw.value.func, 'id', None) == '_search_arguments'
+                    for kw in call.keywords
+                ):
+                    passed |= shared_arguments
         assert passed, f'{function_name} does not call hybrid_search'
         assert not ({'tags_filter', 'document_filter_mode'} - passed)
         assert not (passed - accepted)

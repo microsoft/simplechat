@@ -155,6 +155,8 @@ class ChunkIndex:
             rows = [row for row in rows if row[name] in values.split(delimiter)]
         for value in re.findall(r"(?<!\w)document_id eq '([^']*)'", filter):
             rows = [row for row in rows if row['document_id'] == value]
+        for tag in re.findall(r"document_tags/any\(t: t eq '([^']*)'\)", filter):
+            rows = [row for row in rows if tag in row['document_tags']]
         if 'chunk_sequence le 1' in filter:
             rows = [row for row in rows if row['chunk_sequence'] <= 1]
         return rows[:top]
@@ -326,6 +328,16 @@ def test_unreadable_and_out_of_selection_chunks_are_never_added(graph_search):
     case = graph_search.install(acme_graph(), chunks=chunks)
     rows = case.search.hybrid_search('acme', 'reader', document_ids=['contract'], **GROUP)
     assert [row['id'] for row in rows] == ['contract_4'], 'A chosen document limits the graph as well.'
+
+
+def test_picked_tags_limit_graph_evidence_and_graph_questions(graph_search):
+    chunks = [{**chunk('contract', 4), 'document_tags': ['legal']}, {**chunk('memo', 2), 'document_tags': ['other']}]
+    case = graph_search.install(acme_graph(), chunks=chunks)
+    tagged = {**GROUP, 'tags_filter': ['legal'], 'document_filter_mode': 'intersection'}
+    assert [row['id'] for row in case.search.hybrid_search('acme', 'reader', **tagged)] == ['contract_4']
+    answer = ask(case, 'neighborhood', [tagged], entity='acme')
+    assert names(answer['entities']) == ['Acme'] and answer['relationships'] == []
+    assert 'memo' not in str(answer)
 
 
 def test_a_reused_chunk_id_of_another_document_is_not_the_cited_chunk(graph_search):

@@ -22,6 +22,13 @@ STATUS_CACHED = 'cached'
 STATUS_UNAVAILABLE = 'unavailable'
 STATUS_INDEX_MISSING = 'index_missing'
 
+SEARCHED_MESSAGE = '[KNOWLEDGE_GRAPH] Graph searched with AI Search.'
+# What the log says when the graph took no part in a search.
+MESSAGES = {
+    STATUS_UNAVAILABLE: '[KNOWLEDGE_GRAPH] The graph could not be searched; the search continued without it.',
+    STATUS_INDEX_MISSING: '[KNOWLEDGE_GRAPH] The entity index does not exist; the search continued without the graph.',
+}
+
 _REPORT = ContextVar('knowledge_graph_search_report', default=None)
 
 
@@ -54,11 +61,9 @@ def record_graph_search(scope_type, scope_id, graph_key, status, *, stage=None, 
     report = _REPORT.get()
     if report is not None:
         report.append(finding)
+    message = MESSAGES.get(status, SEARCHED_MESSAGE)
     log_event(
-        '[KNOWLEDGE_GRAPH] The graph could not be searched; the search continued without it.'
-        if status == STATUS_UNAVAILABLE else
-        '[KNOWLEDGE_GRAPH] The entity index does not exist; the search continued without the graph.'
-        if status == STATUS_INDEX_MISSING else '[KNOWLEDGE_GRAPH] Graph searched with AI Search.',
+        message,
         extra={
             **{key: value for key, value in finding.items() if key != 'type'},
             **({'duration_ms': round((time.monotonic() - started_at) * 1000)} if started_at else {}),

@@ -80,7 +80,9 @@ class KnowledgeGraphPlugin(BasePlugin):
     def _run(self, function_name, operation, doc_scope, **arguments):
         user_id = get_current_user_id()
         if not user_id:
-            return failed_result({'error': 'User context is unavailable for the knowledge graph.'})
+            return failed_result({
+                'error': 'User context is unavailable for the knowledge graph.', 'error_type': 'user_context_unavailable',
+            })
         try:
             # The resolver needs a query; only the workspaces it settles on are used.
             request = build_search_request(
@@ -95,10 +97,11 @@ class KnowledgeGraphPlugin(BasePlugin):
             )
         except ScreeningError as error:
             return failed_result({
-                'error': error.public_message, 'error_code': error.code, 'status_code': error.status_code,
+                'error': error.public_message, 'error_type': 'document_unavailable',
+                'error_code': error.code, 'status_code': error.status_code,
             })
         except GraphQueryArgumentError as error:
-            return failed_result({'error': str(error)})
+            return failed_result({'error': str(error), 'error_type': 'invalid_arguments'})
         except Exception as error:
             return failed_result({
                 'error': 'The knowledge graph could not be read.', 'error_type': type(error).__name__,

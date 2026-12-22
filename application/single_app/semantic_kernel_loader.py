@@ -1322,7 +1322,10 @@ def load_knowledge_graph_plugin(kernel: Kernel, settings):
         )
         log_event("[SK_LOADER] Loaded Knowledge Graph plugin.", level=logging.INFO)
     except Exception as e:
-        log_event(f"[SK_LOADER] Failed to load Knowledge Graph plugin: {e}", level=logging.WARNING)
+        log_event(
+            "[SK_LOADER] Failed to load Knowledge Graph plugin.",
+            extra={"error_type": type(e).__name__}, level=logging.WARNING, exceptionTraceback=True,
+        )
 
 def load_embedding_model_plugin(kernel: Kernel, settings):
     try:

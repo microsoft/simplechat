@@ -14,7 +14,7 @@ WORKFLOW_CAPABILITY_IDS = (
     "tabular_inspect", "tabular_merge", "document_merge", "document_inspect",
     "document_create_from_reference", "document_refresh", "web_search", "url_fetch",
     "deep_research", "agent_invoke", "action_invoke", "compose", "generate_image",
-    "render_file",
+    "render_file", "graph_query",
 )
 WORKFLOW_VISUAL_REQUIREMENTS = ("chart", "diagram", "image_proposal")
 WORKFLOW_RESULTS_DELIVERY_MODES = ("history", "conversation", "task")
