@@ -5,6 +5,10 @@ Version: 0.261.424
 Implemented in: 0.261.109
 Retained analyses on failed orchestration replies covered in: 0.261.398
 Answer-first presentation and on-demand Sources covered in: 0.261.424
+Updated for the current V2 composer: 1.0.336 (the Documents control needs the bootstrap's
+documents_available feature, so the V2 seed includes it).
+The navigation's state is read once the mounted shell has rendered: 1.0.336
+The API double answers the V2 Documents picker's source read: 1.0.336
 
 Runs the real classic message/stream modules and React MessageList/Composer/store.
 Record/evidence requests cross the production Flask reader and serialized result
@@ -246,6 +250,14 @@ class AnalysisApi:
         if path in ("/api/documents", "/api/group_documents", "/api/public_workspace_documents"):
             route.fulfill(json={"documents": [], "total_count": 0})
             return
+        if path == "/api/v2/document-sources" and request.method == "GET":
+            # The V2 Documents picker reads its sources when it opens; this conversation has none.
+            route.fulfill(json={
+                "workspaces": [], "eligible_workspace_count": 0, "matching_workspace_count": 0,
+                "workspace_next": None, "documents": [], "tags": [], "source_total": 0,
+                "source_next": None, "complete": True, "browsed_workspace": None,
+            })
+            return
         if path.endswith("/tags"):
             route.fulfill(json={"tags": []})
             return
@@ -289,7 +301,8 @@ def analysis_ui(request, page, analysis_client, analysis_assets, analysis_api_fa
                     const H = window.OrchHarness;
                     H.reset();
                     H.stores.bootstrap.useBootstrapStore.setState({data: {
-                        features: {enable_user_workspace: true, enable_chat_orchestration: orchestration},
+                        features: {enable_user_workspace: true, enable_chat_orchestration: orchestration,
+                            documents_available: true},
                         orchestration: {enabled: orchestration, show_manual_controls: true,
                             default_approval_mode: 'manual', allow_user_approval_override: false},
                         catalogs: {prompts: [], models: [], agents: []},
@@ -781,6 +794,9 @@ def test_analysis_with_expanded_navigation_has_only_local_table_scrolling(analys
         ui.page.get_by_role("button", name="Open navigation", exact=True).click()
     else:
         expand = ui.page.get_by_role("button", name="Expand navigation", exact=True)
+        collapse = ui.page.get_by_role("button", name="Collapse navigation", exact=True)
+        # One of the two is shown once the mounted shell renders; only then is the choice read.
+        expect(expand.or_(collapse).first).to_be_visible()
         if expand.is_visible():
             expand.click()
     navigation = ui.page.get_by_role("navigation", name="Primary")
