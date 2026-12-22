@@ -88,6 +88,12 @@ heavier than functional tests, so use fewer jobs than CPUs:
 python scripts/run_tests.py ui --prepare-ui-build --jobs 4
 ```
 
+`--trace-dir FOLDER` keeps a Playwright trace of each failed test, in one folder per test
+file, for tests that use pytest-playwright's `page` fixture. Open a trace with
+`python -m playwright show-trace FOLDER/<file>/<test>/trace.zip`. The UI Test Suite workflow
+passes `--trace-dir ui-test-traces` and, when a shard fails, uploads that folder as the
+`ui-test-traces-shard-K` artifact, kept for three days.
+
 ## Cosmos response contracts
 
 The Cosmos Response Contracts workflow (`cosmos-response-contract-check.yml`)

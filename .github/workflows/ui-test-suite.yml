@@ -138,6 +138,17 @@ jobs:
         run: >-
           python scripts/run_tests.py ui --prepare-ui-build
           --shard ${{ matrix.shard }}/${{ env.SHARD_COUNT }} --jobs 3
+          --trace-dir ui-test-traces
+      # A trace of each failed test, kept briefly to diagnose failures that do not repeat.
+      # The tests run against stubbed APIs and test doubles, with no secrets in this job.
+      - name: Upload traces of failed UI tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-traces-shard-${{ matrix.shard }}
+          path: ui-test-traces
+          retention-days: 3
+          if-no-files-found: ignore
 
   result:
     name: ui tests

@@ -189,6 +189,10 @@ Tests that were right and found an application bug were left failing and listed 
   tests' shared code changed), Staging and main, and reports one `ui tests` check.
 - For a failed file, `run_tests.py` prints each failing test's summary line before the end of its
   output, so a long failure message cannot hide which test failed.
+- `run_tests.py ui --trace-dir FOLDER` keeps a Playwright trace of each failed test, one folder per
+  test file. The workflow passes it and uploads the folder only when a shard fails, as
+  `ui-test-traces-shard-K`, kept for three days. The tests run against test doubles in a job with
+  no secrets.
 
 ### Running on Linux
 
@@ -291,12 +295,35 @@ the page to show the change. The rest were looked for before the next push.
   `force_refresh` over, so the check failed when the page was slow to apply the answer. The test now
   gives the group another member once the bulk action's own reload is answered, waits for the page
   to show that count (only the Refresh reload carries it), and checks the read the filter starts.
+- Classic modals closed straight after opening: a Bootstrap modal is visible as soon as its show
+  begins, but Bootstrap ignores `hide()` until the show's transition ends, so a Close clicked in that
+  window is dropped and the modal stays open (`modal fade show`, `aria-modal="true"`: the state a
+  failed CI run of `test_classic_safety_review_and_access_restricted.py` recorded, and the state a
+  Close clicked during the show leaves locally). `ui_tests/fixtures/bootstrap_modal.py` (new) waits
+  until Bootstrap has finished showing a modal. The safety review's `_open_review`,
+  `test_content_screening_classic.py` (Cancel on the delete confirmation) and
+  `test_workflow_alert_classic_acknowledgment.py` (Close after reopening from the banner) wait for it
+  before closing. Five more tests close a modal the same way but run only against a deployment
+  (`SIMPLECHAT_UI_BASE_URL`), so they are left unchanged.
+- `test_v2_document_provenance.py` (Open run to a workflow the list lacks): the list the tests open
+  held a running workflow, so the page polled the list every 2.5 seconds, and a poll landing while
+  Open run was followed was counted as one of its reads (1 run in 6 at four times slower). The lists
+  these tests open now hold no running workflow.
+- `ui_tests/fixtures/workflow_task_builder.py` (`drag_to`): the workflow canvas lays itself out
+  again once a drag starts, which moves the drop line by up to 270 pixels. The helper dropped where
+  the line had been before the drag and, when the shift was large, missed it, so the move was never
+  offered (`test_v2_workflow_loops.py`, 2 runs in 12 at four times slower). It now aims at the
+  line's current place until it stays put, then drops.
+- `test_v2_composer_picker_overlays.py`: `settle_panel` no longer has an empty `except`; a panel that
+  never settles is left to the box checks that follow, which name the edge it crosses.
 - Only slower than its timeout under the throttle, so left unchanged: `test_model_endpoint_capacity_editor.py`
   (`test_explicit_model_routing_round_trip[admin]` and `test_custom_api_key_header_and_prefix_round_trip`)
   waits 5 seconds for the endpoint editor to finish opening again after a save. A profile shows
   `renderIconPickerOptions` in `agents_common.js` building the full Bootstrap icon list for each
   model's icon editor on every open: 1.3 to 2.8 seconds of DOM work per open unthrottled, past 5
   seconds at four times slower, and long enough at that speed to block the next click for 30 seconds.
+  `test_admin_shared_ai_connections_classic.py` failed once the same way at four times slower (its
+  endpoint editor's Save button never stable) and passed when run again.
 
 ### Files modified
 
@@ -308,6 +335,7 @@ the page to show the change. The rest were looked for before the next push.
   `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
   `agent_modal_stepper.js`, `workspace/group_agents.js`.
 - Tests: `ui_tests/conftest.py`, `ui_tests/known_failures.txt` (new),
+  `ui_tests/fixtures/bootstrap_modal.py` (new),
   `ui_tests/test_v2_notifications_row_action_focus.py` (new),
   `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the two harness builders, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
   `functional_tests/test_m365_chat_action_cards.py`,

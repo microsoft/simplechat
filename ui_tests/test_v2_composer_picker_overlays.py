@@ -100,11 +100,16 @@ PANEL_SETTLED = """([width, height]) => {
 
 
 def settle_panel(page, width, height):
-    """Wait until the panel is gone or placed inside the viewport; the checks then report the box."""
+    """Wait until the panel is gone or placed inside the viewport; return whether it settled.
+
+    A panel that never settles is not reported here: the caller's checks then report its box.
+    """
     try:
         page.wait_for_function(PANEL_SETTLED, arg=[width, height], timeout=5000)
     except PlaywrightTimeoutError:
-        pass
+        # Left to the box checks that follow, which name the edge the panel crosses.
+        return False
+    return True
 
 
 def check_panel(page, width, height):
