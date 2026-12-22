@@ -657,12 +657,13 @@ def test_the_fixture_covers_the_cases_that_matter():
     golden = _load_golden()
     contexts = golden["contexts"]
     ready = contexts["ready"]["context"]
-    # The named workflow is the oldest, so the top 20 by update time leaves it out.
+    # The named workflow is the oldest. From 1.0.423 it comes first and every other is listed too.
     names = [entry["name"] for entry in ready["catalog"]["workflows"]]
-    assert len(names) == 20 and "Manual one" not in names
-    assert names[0] == "Contract watcher" and ready["catalog"]["workflows"][0]["durable"] is False
+    assert names[0] == "Manual one" and "Contract watcher" in names
+    assert ready["workflow_counts"] == {"listed": len(names), "total": len(names)} and len(names) == 21
     assert contexts["quota_reached"]["context"]["quota_reached"] is True
-    assert contexts["quota_reached"]["reads"] == ["quota_count"]
+    # From 1.0.423 a user at the limit gets the whole context, so the same reads are made.
+    assert contexts["quota_reached"]["reads"] == contexts["ready"]["reads"]
     assert contexts["quota_unreadable"]["context"]["context_unavailable"] is True
     assert contexts["catalog_unreadable"]["context"]["context_unavailable"] is True
     for case_name in ("shared_conversation", "role_missing", "propose_not_allowlisted", "proposals_off"):

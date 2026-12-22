@@ -123,7 +123,9 @@ flowchart TD
     A[V2 plan request with the browser time zone] --> B{Workflow proposals offered?}
     B -- no --> P[Plan exactly as before]
     B -- yes --> C[Workflow planning context: handles and limits, stored with the turn]
-    C --> Q{Schedule missing?}
+    C --> L0{Planner's reply is about a new workflow, and the limit is reached when counted again?}
+    L0 -- yes --> F0[The workflow deliverable is unavailable, with the count and the limit]
+    L0 -- no --> Q{Schedule missing?}
     Q -- yes --> S[Schedule question: fields written by the server from the trigger schema]
     S --> D
     Q -- no --> D[Planner: answer selected as final_response + workflow_propose step + workflow deliverable]

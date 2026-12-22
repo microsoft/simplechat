@@ -667,7 +667,7 @@ def test_every_name_gives_a_handle_that_starts_with_a_letter(wf, kind, prefix, n
         assert handle.startswith(f"{prefix}2024-report-")
 
 
-def test_the_catalog_drops_workflows_then_documents_then_sources_then_agents(wf):
+def test_the_catalog_drops_documents_then_sources_and_lists_every_workflow(wf):
     many_agents = [
         {"id": f"agent-{index:02d}", "user_id": OWNER, "name": f"agent_{index:02d}",
          "display_name": f"Agent {index:02d} " + "a" * 70, "description": "d" * 300}
@@ -705,8 +705,9 @@ def test_the_catalog_drops_workflows_then_documents_then_sources_then_agents(wf)
     assert size <= wf.CATALOG_WORKFLOWS_MAX_CHARACTERS
     assert context["workflow_counts"] == {"listed": 30, "total": 30}
     assert catalog["workflows"][0]["name"].startswith("Workflow 29 ")
-    assert catalog["documents"] == [] and catalog["sources"] == []
-    assert 0 < len(catalog["agents"]) < wf.CATALOG_MAX_AGENTS
+    # The workflows no longer take room from the rest: documents go first, then the last sources.
+    assert catalog["documents"] == [] and 0 < len(catalog["sources"]) < 30
+    assert len(catalog["agents"]) == wf.CATALOG_MAX_AGENTS
     for kind in ("agents", "documents", "sources", "workflows"):
         assert len(context["handles"][kind]) == len(catalog[kind])
 

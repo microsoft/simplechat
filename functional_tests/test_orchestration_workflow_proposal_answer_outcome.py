@@ -236,7 +236,10 @@ def test_the_outcome_is_what_the_card_shows_before_anyone_decides(ow, monkeypatc
         assert (state, reason) == ("pending", None)
     else:
         assert (state, reason) == ("unavailable", outcome["reason"])
-        assert ow.WORKFLOW_PROPOSAL_REASON_TEXT[reason] == outcome["reason_text"]
+        # The card shows the server's sentence for a limit finding, else its fixed text (from 1.0.423).
+        limit = ow.proposal_limit_finding(sidecar)
+        shown = ow.WORKFLOW_PROPOSAL_REASON_TEXT[reason] if limit is None else ow.workflow_finding_text(limit)
+        assert shown == outcome["reason_text"]
 
 
 def test_a_reason_outside_the_closed_list_is_given_the_general_reason(ow):

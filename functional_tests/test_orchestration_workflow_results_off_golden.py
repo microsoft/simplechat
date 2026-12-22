@@ -466,10 +466,12 @@ def test_the_fixture_covers_the_cases_that_matter():
     contexts = golden["contexts"]
     ready = contexts["ready"]["context"]
     assert ready["workflow_runs"] == {"ready": True}
-    # Ranking for runs puts the workflow the request names first.
+    # The workflow the request names comes first.
     assert ready["catalog"]["workflows"][0]["name"] == "Manual one"
     assert contexts["quota_reached"]["context"]["workflow_runs"] == {"ready": True}
-    assert "time_zone" not in contexts["quota_reached"]["context"]
+    # From 1.0.423 a user at the limit gets the whole context.
+    assert contexts["quota_reached"]["context"]["quota_reached"] is True
+    assert "time_zone" in contexts["quota_reached"]["context"]
     assert "time_zone" not in contexts["proposals_off"]["context"]
     for case_name in ("shared_conversation", "role_missing", "propose_not_allowlisted"):
         assert contexts[case_name]["reads"] == [], case_name
