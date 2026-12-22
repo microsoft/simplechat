@@ -46,6 +46,42 @@ The UI tests fell behind the application because nothing ran them. The failures 
   `workspace/group_agents.js`.
 - The ids keep the UUID format, so the server's submission id and nonce checks are unchanged.
 
+### Three application fixes from the first Linux run
+
+The first run on Linux failed three tests that were right. Each bug was reproduced locally, and each
+fix has a regression test that fails without it.
+
+- **A new identity's form opens with a method it offers.** A new draft started with the API key
+  method, and an effect in `IdentityEditorDialog.tsx` corrected it after the first render to a
+  method the workspace offers. A public workspace feeds only File Sync, so the correction always
+  ran, and a name typed before it committed was written from the earlier draft, putting API key
+  back. The method list then showed Username/password (its first option) while the form had no
+  username field. `withAllowedAuthType()` (new, `identityFields.ts`) picks a valid method, and
+  `IdentityWorkbenchSection.tsx` applies it when the editor opens and when a conflict refresh
+  rebases the draft. The dialog applies it in the same change when a capability is turned off.
+  A saved identity keeps its method whenever it is offered. The effect stays only as the fallback
+  for the offered methods changing while the dialog is open. Personal, group, public and global
+  identities all open this one editor. Test: `ui_tests/test_v2_identity_editor_auth_method.py`
+  types the name in the same task that renders the editor.
+- **An alert acknowledged elsewhere closes even while its window is opening.** Bootstrap ignores
+  `hide()` during a modal's show transition, so `retireWorkflowAlerts()` in `static/js/notifications.js`
+  lost the close when a poll or another tab acknowledged the alert in that window. The sound
+  stopped and the window stayed. The modal's own `show.bs.modal` and `shown.bs.modal` events now
+  track the transition. A close requested during it is held, and runs at `shown.bs.modal` only if
+  the window still shows that alert and the alert is not pending again. A held close is cleared once
+  used and when the window closes, so it never closes the next alert. Test:
+  `ui_tests/test_workflow_alert_classic_ack_during_show.py` slows the opening so the acknowledgment
+  lands inside it, by poll and by broadcast, and checks that a new alert shown next stays open.
+- **Try again returns the keyboard once the failed read has rendered.** `tryAgain` in
+  `NotificationsPage.tsx` waited one animation frame for the explanation and its **Try again** button
+  to come back. On a slow device React had not rendered them by then, so the keyboard stayed on the
+  list. The press now sets a flag, and an effect on the read's state returns focus once the failed
+  read has rendered. It does so only after **Try again**, and only while focus is still where the
+  press left it (the list, or the page when the browser dropped it). A successful read, a change of
+  view and leaving the page clear the flag. Test: `ui_tests/test_v2_notifications_try_again_focus.py`
+  runs it with the CPU slowed four times. A failed read that **Try again** did not start leaves
+  focus where it is, and so does focus moved elsewhere in the meantime.
+
 ### Test repairs
 
 - `ui_tests/fixtures/v2_pending_action_stubs.py`: `ADMIN_BACKGROUND_READ_PAYLOADS` lists the Admin
@@ -142,12 +178,25 @@ The workflow's first full run was also the suite's first on Linux. Fixes for wha
   first render, so `test_v2_agent_action_ask_ai.py` presses Back once the editor can be edited; and
   the notifications filter's read goes out after the summary clears, so
   `test_v2_notifications_page.py` releases it once it is held.
+- The second Linux run found three more of the same kind, each reproduced locally before the fix:
+  - The group page learns a Call agent draft is unsaved one render after the editor shows it, so
+    `test_v2_group_workspace_shell.py` presses Back once the page's unsaved-changes notice shows.
+    Delaying React's scheduled work reproduced it.
+  - The workflow diagram fits itself a frame or more after its nodes render, and that fit undid an
+    earlier keyboard zoom, so `test_v2_workflow_flow_inspection.py` presses the arrow key after the
+    first fit. A key press before the fit reproduced it.
+  - After a run, the chat reads the conversation's messages again. The closed API of
+    `test_v2_orchestration_plan_editor_backend.py` now answers that read from its backend's store,
+    for the open conversation only, and the test waits for it. Keeping the page open past the
+    assertions reproduced it.
 - The orchestration harness's credential-requirements readout wraps anywhere, as its repository
   readout does, so the 390 px overflow check measures the form with wider fonts.
 
 ### Files modified
 
-- Application: `v2_ui/src/lib/randomUuid.ts` (new), `stores/chatStore.ts`, `lib/endpoints.ts`,
+- Application: `v2_ui/src/lib/randomUuid.ts` (new), `lib/identityFields.ts`,
+  `components/identities/IdentityWorkbenchSection.tsx`, `IdentityEditorDialog.tsx`,
+  `pages/NotificationsPage.tsx`, `static/js/notifications.js`, `stores/chatStore.ts`, `lib/endpoints.ts`,
   `lib/chatRetryAttempts.ts`, `lib/actionRecovery.ts`, `components/chat/UserInputCards.tsx`;
   `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
   `agent_modal_stepper.js`, `workspace/group_agents.js`.
@@ -174,15 +223,6 @@ each fix removes its lines.
 | `test_v2_group_documents.py` | A legacy group document link into an existing conversation loses its document. |
 | `test_v2_workflow_run_wait.py` (2) | A plan waiting for a workflow says only "Waiting for results", not which workflow or for how long. |
 | `test_v2_workspace_authoring.py` (3) | Returning from **New action** to an unedited agent makes its next save conflict, and a failed **Process specification** shows no error. |
-
-The first Linux run found three more, each reproduced locally. They are not on the list, so the
-UI test check fails on them until each is fixed:
-
-| Test | What the application does |
-|---|---|
-| `test_v2_public_identities.py::test_reviewed_validation_message_renders_verbatim` | A new identity's form starts with an authentication method the workspace does not offer and corrects it in an effect. A name typed before that effect commits restores the old method, so the method list shows **Username/password** while the form shows no username field. |
-| `test_workflow_alert_classic_acknowledgment.py::test_acknowledged_elsewhere_by_poll_or_broadcast_retires_alert_and_sound` | An alert acknowledged elsewhere while its modal is still opening stays on screen: Bootstrap ignores `hide()` during the show transition, and the request is not repeated. |
-| `test_v2_notifications_page.py::test_try_again_keeps_the_keyboard_in_the_results_and_returns_to_the_button_if_the_read_fails_again` | On a slow device, **Try again** waits one animation frame for a failed read to show its button again; when the page has not rendered by then, the keyboard is left on the list instead of the button. |
 
 One more entry is not an application bug: `test_m365_pending_action_cards.py` runs the functional test
 `test_m365_chat_action_cards.py` for its transcript, and that test is itself a functional known failure.

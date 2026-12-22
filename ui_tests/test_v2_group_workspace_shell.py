@@ -12,6 +12,7 @@ A failed workflow read offers a retry and never the empty state: 0.261.188
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: a
 workflow's actions belong to its selected detail, the editor is a page that returns focus to the
 edited workflow's heading, and a legacy workflow target selects the workflow: 0.261.271
+Back navigation waits until the page reports the group draft before pressing Back: 1.0.336
 """
 
 import copy
@@ -439,6 +440,11 @@ def test_back_navigation_can_keep_or_discard_a_group_draft(group_ui):
     section(ui.page, "Actions")
     ui.page.get_by_role("button", name="New Call agent action", exact=True).click()
     ui.page.get_by_label("Action name", exact=True).fill("Back navigation draft")
+    # The editor shows before the page learns it is dirty: the Call agent editor reports its draft in
+    # an effect, and the page's leave guard reads that flag only after the page renders again. Back
+    # pressed in between leaves with no prompt. The page's own notice renders from the same flag in
+    # that render, so press Back once it shows.
+    expect(ui.page.get_by_text("Save or cancel your group changes before switching groups.", exact=True)).to_be_visible()
     ui.page.go_back()
     expect(ui.page.get_by_role("dialog", name="Discard unsaved changes?", exact=True)).to_be_visible()
     ui.page.get_by_role("button", name="Keep editing", exact=True).click()

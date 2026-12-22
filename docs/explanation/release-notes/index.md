@@ -654,6 +654,18 @@ This page includes the latest release notes inline. Older release sections are s
     *   The V2 UI and the classic chat each have one helper that falls back to the browser's secure random bytes and returns the same kind of id.
     *   (Ref: `v2_ui/src/lib/randomUuid.ts`, `static/js/chat/chat-utils.js`, `chatStore.ts`, `endpoints.ts`, `chat-streaming.js`, `test_random_uuid_plain_http_fallback.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
 
+*   **New Identities Keep Their Sign-In Fields**
+    *   In a public workspace, typing a new identity's name the moment its editor opened could leave the form with no username field while the method list read Username/password. The editor now opens with a method the workspace offers, and changing what an identity is used for picks a valid method in the same step.
+    *   (Ref: `IdentityWorkbenchSection.tsx`, `IdentityEditorDialog.tsx`, `identityFields.ts`, `test_v2_identity_editor_auth_method.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Alerts Acknowledged Elsewhere Close Even While Opening**
+    *   On the classic pages, a must-acknowledge workflow alert that was acknowledged in another tab or by someone else while its window was still opening stayed on screen. It now closes as soon as it has finished opening, and an alert that arrives meanwhile is left open.
+    *   (Ref: `static/js/notifications.js`, `test_workflow_alert_classic_ack_during_show.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Try Again Keeps the Keyboard on Slow Devices**
+    *   On the Notifications page, when a read failed again after **Try again**, a slow device could leave the keyboard on the list instead of returning it to the button. The button gets it back once it is shown again, unless the person has moved on.
+    *   (Ref: `NotificationsPage.tsx`, `test_v2_notifications_try_again_focus.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
 *   **Browser Tests Run on Every Pull Request**
     *   A new UI test suite workflow builds the V2 UI once and runs every `ui_tests` file in eight shards, one file per process, on pull requests into Development (when the application or the tests' shared code changes), Staging and main. Its `ui tests` check is the one to require.
     *   The UI test files that had fallen behind the application are repaired: 152 of 499 failed before. Shared causes are fixed once in the stubs and fixtures, and the rest follow the pages as they are now. The suite also runs on Linux runners, where esbuild is started as the native executable it is there.
