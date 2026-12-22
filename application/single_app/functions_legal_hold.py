@@ -16,6 +16,9 @@ Nothing here runs unless legal hold is turned on in Admin Settings, and neither 
 index can be turned off while a hold is active. When it is on and the check can't be completed, the
 delete is refused: a delete can be tried again, and destroyed evidence can't be brought back.
 
+One person can place a hold. Releasing one takes a request and a different person's approval
+(``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``.
+
 The application removing its own unfinished work, such as an answer that was canceled while it was
 being written, is not a deletion by a person or by retention and is not checked.
 
@@ -75,7 +78,7 @@ class LegalHoldUnavailableError(LegalHoldRefusal):
 
 
 class LegalHoldConflictError(PublicError):
-    """The group is already on hold."""
+    """The group's hold is not in the state the change needs."""
 
 
 def _text(value):
@@ -252,6 +255,59 @@ def place_legal_hold(group_id, *, user_id, user_email, user_name, reason, case_n
     if update_group_document_with_etag_guard(group_id, apply_changes, cache_reason=None) is None:
         raise PublicLookupError('Group not found.')
     return hold
+
+
+def validate_release_reason(reason):
+    """The reason someone gives for asking to release a hold."""
+    reason = _text(reason)
+    if not reason:
+        raise PublicValueError('Enter a reason for releasing the hold.')
+    if len(reason) > HOLD_REASON_MAX_LENGTH:
+        raise PublicValueError('The reason is too long.')
+    return reason
+
+
+def release_legal_hold(approval):
+    """Release the hold an approved request names, and return it as it is kept in ``hold_history``.
+
+    The request is for the hold that was active when it was made. If that hold was released and
+    another one placed since, nothing changes.
+    """
+    from functions_group import update_group_document_with_etag_guard
+    requester_id, approver_id = _text(approval.get('requester_id')), _text(approval.get('approved_by_id'))
+    if approval.get('status') != 'approved' or not approver_id or approver_id == requester_id:
+        raise PublicPermissionError('A second person has to approve releasing a hold.')
+    placed_at = _text((approval.get('metadata') or {}).get('hold_placed_at'))
+    released = {}
+
+    def apply_changes(group):
+        hold = active_hold(group)
+        if not hold or not placed_at or hold.get('placed_at') != placed_at:
+            raise LegalHoldConflictError('This hold was already released or replaced, so nothing was changed.')
+        released.clear()
+        released.update({
+            **hold, 'active': False,
+            'released_at': _text(approval.get('approved_at')),
+            'release_reason': _text(approval.get('reason')),
+            'release_request_id': _text(approval.get('id')),
+            'release_requested_by': {
+                'user_id': requester_id, 'email': _text(approval.get('requester_email')),
+                'display_name': _text(approval.get('requester_name')),
+            },
+            'release_approved_by': {
+                'user_id': approver_id, 'email': _text(approval.get('approved_by_email')),
+                'display_name': _text(approval.get('approved_by_name')),
+            },
+        })
+        lifecycle = {key: value for key, value in group['lifecycle'].items() if key != 'hold'}
+        history = lifecycle.get('hold_history')
+        lifecycle['hold_history'] = [*(history if isinstance(history, list) else []), dict(released)]
+        group['lifecycle'] = lifecycle
+        return group
+
+    if update_group_document_with_etag_guard(approval['group_id'], apply_changes, cache_reason=None) is None:
+        raise PublicLookupError('Group not found.')
+    return released
 
 
 def legal_hold_setting_errors(updates, current_settings):
