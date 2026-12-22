@@ -1,0 +1,871 @@
+# functions_knowledge_graph_jobs.py
+"""The knowledge graph worker: reads documents, builds versions and publishes them.
+
+``background_tasks.run_knowledge_graph_job_loop`` calls ``KnowledgeGraphWorker.tick`` over and
+over. Nothing is held only in memory, so any process of any instance can run any job, and the
+loop can move to a separate worker app as it is.
+
+- A ``backfill_scope`` job queues every document a workspace already has.
+- An ``extract_source`` job has the model read one document, unless this exact content was read before.
+- A ``build_version`` job merges what was read into a new version and publishes it. It waits
+  until the workspace has no other job left, so a version never misses a file that is still
+  being read. A file that failed is left out and named in the version.
+"""
+
+import hashlib
+import json
+import logging
+import threading
+import time
+from collections import Counter
+from contextlib import nullcontext
+
+import numpy
+from azure.core.exceptions import AzureError, ResourceNotFoundError
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+
+from config import (
+    cosmos_groups_container,
+    cosmos_public_workspaces_container,
+    cosmos_user_settings_container,
+)
+from functions_activity_logging import log_knowledge_graph_activity, log_token_usage
+from functions_appinsights import log_event
+from functions_content import generate_embeddings_batch
+from functions_document_revisions import select_current_documents
+from functions_document_status import is_document_processing_complete
+from functions_embedding_compatibility import active_embedding_profile, read_embedding_settings
+from functions_embeddings import EmbeddingVector
+from functions_group_document_policy import group_document_approval_pending
+from functions_knowledge_graph_build import GraphDraft
+from functions_knowledge_graph_extraction import (
+    CODE_CALL_FAILED,
+    CODE_NO_TEXT,
+    DEFAULT_UNIT_SIZE,
+    MODEL_WIDE_FAILURE_CODES,
+    KnowledgeGraphExtractionError,
+    decide_entity_merges,
+    empty_token_usage,
+    extract_from_text_units_detailed,
+    group_text_units,
+    load_document_text_units,
+    propose_ontology_detailed,
+)
+from functions_knowledge_graph_files import get_knowledge_graph_files
+from functions_knowledge_graph_measure import (
+    ONTOLOGY_SAMPLE_CHARS,
+    ONTOLOGY_SAMPLE_DOCUMENTS,
+    ONTOLOGY_SAMPLE_UNITS,
+)
+from functions_knowledge_graph_queue import (
+    GRAPH_STATUS_EXTRACTED,
+    GRAPH_STATUS_EXTRACTING,
+    GRAPH_STATUS_FAILED,
+    GRAPH_STATUS_IN_GRAPH,
+    GRAPH_STATUS_NOT_INCLUDED,
+    GRAPH_STATUS_QUEUED,
+    get_document_container,
+    get_document_scope,
+    is_graph_document_type,
+    queue_document_extraction,
+    queue_graph_build,
+    set_document_graph_status,
+)
+from functions_knowledge_graph_settings import (
+    get_knowledge_graph_extraction_model_selection,
+    is_knowledge_graph_allowed_for_scope,
+    is_knowledge_graph_enabled_for_scope,
+)
+from functions_knowledge_graph_store import (
+    JOB_BACKFILL_SCOPE,
+    JOB_BUILD_VERSION,
+    JOB_EXTRACT_SOURCE,
+    JOB_FAILED,
+    JOB_SUCCEEDED,
+    KnowledgeGraphJobLostError,
+    build_knowledge_graph_scope_key,
+    claim_graph_job,
+    create_proposed_ontology,
+    create_version,
+    delete_graph_job,
+    delete_source_extractions,
+    delete_version,
+    finish_graph_job,
+    get_extraction,
+    get_ontology,
+    get_published_graph_key,
+    get_reconciled_settings_fingerprint,
+    has_unfinished_source_jobs,
+    index_graph_entities,
+    list_due_graph_jobs,
+    list_entity_nodes,
+    list_source_jobs,
+    list_versions,
+    publish_version,
+    queue_graph_job,
+    record_version_details,
+    renew_graph_job,
+    save_extraction_parts,
+    save_reconciled_settings_fingerprint,
+    set_build_progress,
+    write_graph_elements,
+)
+from functions_settings import get_settings
+from model_catalog_runtime import catalog_scope
+
+
+CONCURRENT_JOBS = 3
+# A job whose process went down is taken over once this has passed.
+JOB_LEASE_SECONDS = 300
+LEASE_RENEW_SECONDS = 60
+MAX_ATTEMPTS = 3
+RETRY_DELAYS_SECONDS = (60, 600)
+# Failed groups of a document are read again before the document fails, so that one bad reply
+# does not cost reading the whole document again.
+GROUP_RETRIES = 2
+GROUP_RETRY_WAIT_SECONDS = 10
+
+EMBEDDING_BATCH = 64
+WRITE_BATCH = 500
+
+OUTCOME_EXTRACTED = "extracted"
+OUTCOME_NOT_INCLUDED = "not_included"
+
+FAILED_MESSAGE = "This file could not be read for the knowledge graph. It will be tried again when the file changes."
+INTERRUPTED_MESSAGE = "Reading this file for the knowledge graph was interrupted too many times."
+
+RECONCILED_SETTINGS = (
+    "enable_knowledge_graph", "enable_knowledge_graph_personal", "enable_knowledge_graph_group",
+    "enable_knowledge_graph_public", "knowledge_graph_require_workspace_assignment",
+    "knowledge_graph_allowed_group_ids", "knowledge_graph_allowed_public_workspace_ids",
+    "knowledge_graph_extraction_model", "knowledge_graph_extraction_model_selection",
+    "enable_multi_model_endpoints",
+)
+
+# Two documents of a new workspace must not both propose its types. The store settles it
+# between processes; this saves the second model call within one.
+_ontology_lock = threading.Lock()
+
+
+class _Lease:
+    """Keeps a running job, and stops the work when the job is no longer this worker's.
+
+    A thread renews it, because one model call can take longer than the lease.
+    """
+
+    def __init__(self, job):
+        self._job, self._lost, self._done = job, False, threading.Event()
+
+    def __enter__(self):
+        threading.Thread(target=self._renew, daemon=True, name="knowledge-graph-lease").start()
+        return self
+
+    def __exit__(self, *_exc):
+        self._done.set()
+
+    def _renew(self):
+        while not self._done.wait(LEASE_RENEW_SECONDS):
+            try:
+                renew_graph_job(self._job, JOB_LEASE_SECONDS)
+            except KnowledgeGraphJobLostError:
+                self._lost = True
+                return
+            except Exception as error:
+                # The lease outlasts several renewals, so the next one can still save it.
+                log_event(
+                    "[KNOWLEDGE_GRAPH] A job's lease could not be renewed.",
+                    extra={"job_type": self._job["job_type"], "error_type": type(error).__name__},
+                    level=logging.WARNING,
+                )
+
+    def keep(self, *_ignored):
+        """Call between steps; raises when the job was deleted or taken over."""
+        if self._lost:
+            raise KnowledgeGraphJobLostError("Another worker holds this job now.")
+
+
+class _Scope:
+    def __init__(self, scope_key, requested_by=None):
+        self.key = scope_key
+        self.type, _, self.id = scope_key.partition(":")
+        # Whose name the model calls and their tokens are recorded under.
+        self.user_id = self.id if self.type == "personal" else requested_by
+
+    @property
+    def workspace_arguments(self):
+        return {
+            "group_id": self.id if self.type == "group" else None,
+            "public_workspace_id": self.id if self.type == "public" else None,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Documents
+# ---------------------------------------------------------------------------
+
+def _read_document(scope, document_id):
+    try:
+        return get_document_container(scope.type).read_item(item=document_id, partition_key=document_id)
+    except CosmosResourceNotFoundError:
+        return None
+
+
+def _list_own_documents(scope):
+    """Every document record the workspace owns, old revisions included, shared ones not."""
+    owner_field = {"personal": "user_id", "group": "group_id", "public": "public_workspace_id"}[scope.type]
+    return [
+        document for document in get_document_container(scope.type).query_items(
+            query=f"SELECT * FROM c WHERE c.{owner_field} = @scope_id",
+            parameters=[{"name": "@scope_id", "value": scope.id}],
+            enable_cross_partition_query=True,
+        )
+        if get_document_scope(document) == (scope.type, scope.id)
+    ]
+
+
+def _belongs_in_graph(document):
+    """Whether a current document is of a kind, and in a state, that the graph holds."""
+    return is_graph_document_type(document.get("file_name")) and not group_document_approval_pending(document)
+
+
+# ---------------------------------------------------------------------------
+# Extraction
+# ---------------------------------------------------------------------------
+
+def _source_revision(text_units):
+    """Identifies what the model reads. A tag or title edit leaves it alone; a new revision and an
+    extraction again do not, although the latter keeps the document's id and version."""
+    digest = hashlib.sha256()
+    for unit in text_units:
+        digest.update(json.dumps([unit["chunk_id"], unit["text"]], ensure_ascii=False).encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _load_text_units(scope, document_id):
+    return load_document_text_units(document_id, scope_type=scope.type, scope_id=scope.id, user_id=scope.user_id)
+
+
+def _log_tokens(scope, step, usage, selection, **context):
+    if usage["prompt_tokens"] or usage["completion_tokens"]:
+        log_token_usage(
+            user_id=scope.user_id, token_type="chat", model=selection["model_id"],
+            total_tokens=usage["prompt_tokens"] + usage["completion_tokens"],
+            prompt_tokens=usage["prompt_tokens"], completion_tokens=usage["completion_tokens"],
+            workspace_type=scope.type, additional_context={"source": "knowledge_graph", "step": step, **context},
+            **scope.workspace_arguments,
+        )
+
+
+def _ontology_samples(scope, first_document_id, first_units, lease):
+    """Text from the start, middle and end of a dozen documents, the one at hand first."""
+    others = [
+        document["id"] for document in select_current_documents(_list_own_documents(scope))
+        if document["id"] != first_document_id and _belongs_in_graph(document)
+        and is_document_processing_complete(document.get("status"))
+    ][:ONTOLOGY_SAMPLE_DOCUMENTS - 1]
+    samples = []
+    for document_id in [first_document_id, *others]:
+        try:
+            units = first_units if document_id == first_document_id else _load_text_units(scope, document_id)
+        except Exception as error:
+            # The document's own job records why it cannot be read.
+            log_event(
+                "[KNOWLEDGE_GRAPH] A document could not be read for the ontology sample.",
+                extra={"error_type": type(error).__name__}, level=logging.WARNING,
+            )
+            continue
+        if units:
+            last = len(units) - 1
+            positions = sorted({
+                round(last * step / (ONTOLOGY_SAMPLE_UNITS - 1)) for step in range(ONTOLOGY_SAMPLE_UNITS)
+            })
+            samples.extend(units[position]["text"][:ONTOLOGY_SAMPLE_CHARS] for position in positions)
+        lease.keep()
+    return samples
+
+
+def _get_or_propose_ontology(scope, document_id, text_units, selection, settings, lease):
+    ontology = get_ontology(scope.key)
+    if ontology is not None:
+        return ontology
+    with _ontology_lock:
+        ontology = get_ontology(scope.key)
+        if ontology is not None:
+            return ontology
+        proposal = propose_ontology_detailed(
+            _ontology_samples(scope, document_id, text_units, lease),
+            model_selection=selection, settings=settings, identity_context={"user_id": scope.user_id},
+        )
+        _log_tokens(scope, "propose_ontology", proposal["call"]["token_usage"], selection)
+        return create_proposed_ontology(scope.key, proposal["ontology"])
+
+
+def _read_all_groups(text_units, ontology, lease, usage, **model_arguments):
+    """Read every group of text units, reading a failed one again before giving up."""
+    groups = group_text_units(text_units, DEFAULT_UNIT_SIZE)
+    result = extract_from_text_units_detailed(
+        text_units, ontology, unit_size=DEFAULT_UNIT_SIZE, on_call=lease.keep, **model_arguments,
+    )
+    entities, relationships = result["entities"], result["relationships"]
+    usage.update(result["token_usage"])
+    failed = {call["group"] - 1: call["code"] for call in result["calls"] if call["code"]}
+    for attempt in range(1, GROUP_RETRIES + 1):
+        if not failed or MODEL_WIDE_FAILURE_CODES.intersection(failed.values()):
+            break
+        time.sleep(GROUP_RETRY_WAIT_SECONDS * attempt)
+        for index in list(failed):
+            again = extract_from_text_units_detailed(
+                groups[index], ontology, unit_size=len(groups[index]), on_call=lease.keep, **model_arguments,
+            )
+            usage.update(again["token_usage"])
+            code = again["calls"][-1]["code"]
+            if code:
+                failed[index] = code
+                continue
+            del failed[index]
+            # Each call numbers its entities from the start, so keep them apart from the first pass.
+            prefix = f"r{index + 1}-"
+            entities.extend({**item, "local_id": prefix + item["local_id"]} for item in again["entities"])
+            relationships.extend({
+                **item, "source_local_id": prefix + item["source_local_id"],
+                "target_local_id": prefix + item["target_local_id"],
+            } for item in again["relationships"])
+    if failed:
+        raise KnowledgeGraphExtractionError(next(iter(failed.values())))
+    return entities, relationships
+
+
+def _run_extract_source(job, scope, settings, lease):
+    document_id = job["source_id"]
+    document = _read_document(scope, document_id)
+    if document is None:
+        delete_source_extractions(document_id)
+        delete_graph_job(scope.key, JOB_EXTRACT_SOURCE, document_id)
+        queue_graph_build(scope.key, job.get("requested_by"))
+        return None
+    scope.user_id = scope.user_id or document.get("user_id")
+
+    text_units = []
+    if (
+        get_document_scope(document) == (scope.type, scope.id)
+        and document.get("is_current_version") is not False and _belongs_in_graph(document)
+        and is_document_processing_complete(document.get("status"))
+    ):
+        set_document_graph_status(scope.type, document_id, GRAPH_STATUS_EXTRACTING)
+        text_units = _load_text_units(scope, document_id)
+        if not text_units and document.get("num_chunks"):
+            # AI Search has not shown the new chunks yet. Retried like any other failure.
+            raise KnowledgeGraphExtractionError(CODE_NO_TEXT)
+    if not text_units:
+        set_document_graph_status(scope.type, document_id, GRAPH_STATUS_NOT_INCLUDED, graph_version=None)
+        queue_graph_build(scope.key, job.get("requested_by"))
+        return {"outcome": OUTCOME_NOT_INCLUDED, "source_revision": None}
+
+    selection = get_knowledge_graph_extraction_model_selection(settings)
+    ontology = _get_or_propose_ontology(scope, document_id, text_units, selection, settings, lease)
+    revision = _source_revision(text_units)
+    cached = get_extraction(document_id, revision)
+    if cached is None or cached["ontology_revision"] != ontology["revision"]:
+        usage = Counter(empty_token_usage())
+        try:
+            entities, relationships = _read_all_groups(
+                text_units, ontology, lease, usage, model_selection=selection, settings=settings,
+                identity_context={"user_id": scope.user_id},
+            )
+        finally:
+            _log_tokens(scope, "extract", usage, selection, document_id=document_id)
+        renew_graph_job(job, JOB_LEASE_SECONDS)
+        save_extraction_parts("document", document_id, revision, scope.key, [{
+            "extraction_model": selection["model_id"], "ontology_revision": ontology["revision"],
+            "entities": entities, "relationships": relationships, "token_usage": dict(usage),
+        }])
+        delete_source_extractions(document_id, keep_revision=revision)
+        log_knowledge_graph_activity(
+            "knowledge_graph_extraction", scope.user_id, scope.type, scope.id, "succeeded", {
+                "document_id": document_id, "model": selection["model_id"], "entity_count": len(entities),
+                "relationship_count": len(relationships), "token_usage": dict(usage),
+            },
+        )
+    set_document_graph_status(scope.type, document_id, GRAPH_STATUS_EXTRACTED)
+    queue_graph_build(scope.key, job.get("requested_by"))
+    return {"outcome": OUTCOME_EXTRACTED, "source_revision": revision}
+
+
+# ---------------------------------------------------------------------------
+# Backfill
+# ---------------------------------------------------------------------------
+
+def _run_backfill_scope(job, scope, _settings, lease):
+    """Queue the workspace's documents. Those read before cost no model call."""
+    for document in select_current_documents(_list_own_documents(scope)):
+        if not is_graph_document_type(document.get("file_name")):
+            set_document_graph_status(scope.type, document["id"], GRAPH_STATUS_NOT_INCLUDED)
+        elif _belongs_in_graph(document) and is_document_processing_complete(document.get("status")):
+            queue_document_extraction(
+                scope.type, scope.id, document["id"], requested_by=job.get("requested_by") or document.get("user_id"),
+            )
+        lease.keep()
+    queue_graph_build(scope.key, job.get("requested_by"))
+    return {}
+
+
+# ---------------------------------------------------------------------------
+# Version build
+# ---------------------------------------------------------------------------
+
+class _MissingExtraction(Exception):
+    """A document that was read has no stored extraction; it is queued to be read again."""
+
+
+def _collect_sources(scope, job, documents, draft, lease):
+    """Add every document that was read to the draft. Returns ``{document_id: error}`` of the failed."""
+    failed, missing = {}, False
+    for source in list_source_jobs(scope.key):
+        document = documents.get(source["source_id"])
+        if document is None or not _belongs_in_graph(document):
+            continue
+        if source["status"] == JOB_FAILED:
+            failed[document["id"]] = source.get("error") or FAILED_MESSAGE
+        elif source.get("outcome") == OUTCOME_EXTRACTED:
+            extraction = get_extraction(document["id"], source["source_revision"])
+            if extraction is None:
+                queue_document_extraction(
+                    scope.type, scope.id, document["id"], requested_by=job.get("requested_by"),
+                )
+                missing = True
+                continue
+            draft.add_document(document, extraction)
+        lease.keep()
+    if missing:
+        raise _MissingExtraction()
+    return failed
+
+
+def _embed_entities(scope, draft, keys, files, lease):
+    """Return ``(profile, vectors)``, one row per key, embedding only text not seen at the last build."""
+    profile = active_embedding_profile(read_embedding_settings())
+    texts = [draft.embedding_text(key) for key in keys]
+    hashes = [hashlib.sha256(text.encode("utf-8")).hexdigest() for text in texts]
+    known = {}
+    if files is not None:
+        try:
+            known = files.load_embeddings(scope.key, profile.profile_id)
+        except (AzureError, OSError, ValueError, KeyError) as error:
+            log_event(
+                "[KNOWLEDGE_GRAPH] The stored entity embeddings could not be used; they are made again.",
+                extra={"error_type": type(error).__name__}, level=logging.WARNING,
+            )
+    # 32-bit rows: as Python lists the vectors of a large graph would take many times the memory.
+    vectors = numpy.empty((len(keys), profile.dimensions), dtype=numpy.float32)
+    new = []
+    for row, text_hash in enumerate(hashes):
+        if text_hash in known:
+            vectors[row] = known[text_hash]
+        else:
+            new.append(row)
+    tokens = 0
+    for start in range(0, len(new), EMBEDDING_BATCH):
+        rows = new[start:start + EMBEDDING_BATCH]
+        for row, (vector, usage) in zip(
+            rows, generate_embeddings_batch([texts[row] for row in rows], profile=profile), strict=True,
+        ):
+            vectors[row] = vector
+            tokens += (usage or {}).get("total_tokens", 0)
+        lease.keep()
+    if tokens:
+        log_token_usage(
+            user_id=scope.user_id, token_type="embedding", total_tokens=tokens, model=profile.deployment,
+            workspace_type=scope.type, additional_context={"source": "knowledge_graph", "step": "embed_entities"},
+            **scope.workspace_arguments,
+        )
+    if files is not None and new:
+        try:
+            files.save_embeddings(scope.key, profile.profile_id, hashes, vectors)
+        except (AzureError, OSError) as error:
+            log_event(
+                "[KNOWLEDGE_GRAPH] The entity embeddings could not be stored for the next build.",
+                extra={"error_type": type(error).__name__}, level=logging.WARNING,
+            )
+    return profile, vectors
+
+
+def _merge_entities(scope, draft, keys, vectors, settings, lease):
+    selection = get_knowledge_graph_extraction_model_selection(settings)
+    usage, model_failed = Counter(empty_token_usage()), False
+
+    def decide(questions):
+        nonlocal model_failed
+        lease.keep()
+        if model_failed:
+            return None
+        try:
+            result = decide_entity_merges(
+                questions, model_selection=selection, settings=settings,
+                identity_context={"user_id": scope.user_id},
+            )
+        except KnowledgeGraphExtractionError as error:
+            # The graph is right without these merges, only less joined up. The next build asks again.
+            usage.update(error.token_usage)
+            model_failed = error.code in MODEL_WIDE_FAILURE_CODES
+            return None
+        usage.update(result["token_usage"])
+        return result["answers"]
+
+    draft.merge_new_entities(keys, vectors, decide)
+    _log_tokens(scope, "merge_entities", usage, selection)
+    return dict(usage)
+
+
+def _index_entities(graph_key, nodes, entity_keys, rows, profile, vectors, lease):
+    """Fill the entity index. Returns False when an administrator has not created it."""
+    by_id = {node["id"]: node for node in nodes}
+    node_ids = list(entity_keys)
+    try:
+        for start in range(0, len(node_ids), WRITE_BATCH):
+            index_graph_entities(graph_key, [{
+                "node_id": node_id, "name": by_id[node_id]["name"], "entity_type": by_id[node_id]["entity_type"],
+                "description": by_id[node_id]["description"],
+                "embedding": EmbeddingVector(vectors[rows[entity_keys[node_id]]].tolist(), profile),
+            } for node_id in node_ids[start:start + WRITE_BATCH]])
+            lease.keep()
+    except ResourceNotFoundError:
+        log_event(
+            "[KNOWLEDGE_GRAPH] The graph search index does not exist. The version is published without it.",
+            level=logging.WARNING,
+        )
+        return False
+    return True
+
+
+def _save_snapshot(files, scope, version, content):
+    if files is None:
+        return None
+    try:
+        return files.save_snapshot(scope.key, version, content)
+    except (AzureError, OSError, RuntimeError) as error:
+        log_event(
+            "[KNOWLEDGE_GRAPH] The version's snapshot could not be stored. The version is published without it.",
+            extra={"version": version, "error_type": type(error).__name__}, level=logging.WARNING,
+        )
+        return None
+
+
+def _discard_version(graph_key):
+    try:
+        delete_version(graph_key)
+    except (AzureError, RuntimeError) as error:
+        # The next publish removes builds older than itself.
+        log_event(
+            "[KNOWLEDGE_GRAPH] An unfinished version could not be removed.",
+            extra={"error_type": type(error).__name__}, level=logging.WARNING,
+        )
+
+
+def _update_document_statuses(scope, all_documents, included, failed, version):
+    """Show on each document whether the published version holds it."""
+    for document in all_documents:
+        document_id = document["id"]
+        if document_id in included:
+            values = {"status": GRAPH_STATUS_IN_GRAPH, "graph_version": version}
+        elif document_id in failed:
+            values = {"status": GRAPH_STATUS_FAILED, "error": failed[document_id], "graph_version": None}
+        elif document.get("graph_version") is not None:
+            # An older revision, or a document that no longer belongs in the graph.
+            values = {"status": GRAPH_STATUS_NOT_INCLUDED, "graph_version": None}
+        else:
+            continue
+        try:
+            set_document_graph_status(scope.type, document_id, values.pop("status"), **values)
+        except AzureError as error:
+            log_event(
+                "[KNOWLEDGE_GRAPH] A document's graph status could not be updated.",
+                extra={"document_id": document_id, "error_type": type(error).__name__}, level=logging.WARNING,
+            )
+
+
+def _run_build_version(job, scope, settings, lease):
+    all_documents = _list_own_documents(scope)
+    draft = GraphDraft()
+    try:
+        failed = _collect_sources(
+            scope, job, {document["id"]: document for document in select_current_documents(all_documents)},
+            draft, lease,
+        )
+    except _MissingExtraction:
+        return {"outcome": "waiting"}  # Reading it again queues another build.
+    published_key = get_published_graph_key(scope.key)
+    included = {document["id"] for document in draft.documents}
+    if not included and published_key is None:
+        _update_document_statuses(scope, all_documents, included, failed, None)
+        return {"outcome": "nothing_to_build"}
+
+    record = create_version(scope.key)
+    graph_key, version = record["id"], record["version"]
+    try:
+        set_build_progress(scope.key, {
+            "total_documents": len(included) + len(failed), "completed_documents": len(included),
+            "failed_documents": len(failed),
+        })
+        files = get_knowledge_graph_files(settings)
+        draft.carry_forward(list_entity_nodes(published_key))
+        keys = draft.ordered_keys()
+        profile, vectors = _embed_entities(scope, draft, keys, files, lease) if keys else (None, None)
+        usage = _merge_entities(scope, draft, keys, vectors, settings, lease) if keys else empty_token_usage()
+
+        nodes, edges, entity_keys = draft.build()
+        elements = [*nodes, *edges]
+        for start in range(0, len(elements), WRITE_BATCH):
+            write_graph_elements(graph_key, elements[start:start + WRITE_BATCH])
+            lease.keep()
+        indexed = _index_entities(
+            graph_key, nodes, entity_keys, {key: row for row, key in enumerate(keys)}, profile, vectors, lease,
+        )
+        snapshot_path = _save_snapshot(files, scope, version, {
+            "scope_key": scope.key, "version": version, "ontology": get_ontology(scope.key),
+            "excluded_document_ids": list(failed), "nodes": nodes, "edges": edges,
+        })
+        details = {
+            "version": version, "document_count": len(included), "excluded_document_count": len(failed),
+            "node_count": len(nodes), "edge_count": len(edges), "entity_index_ready": indexed,
+            "merge_pending_count": len(draft.merge_pending),
+        }
+        record_version_details(
+            graph_key, snapshot_path=snapshot_path,
+            **{name: details[name] for name in ("document_count", "entity_index_ready", "merge_pending_count")},
+        )
+        log_knowledge_graph_activity(
+            "knowledge_graph_version_build", scope.user_id, scope.type, scope.id, "succeeded",
+            {**details, "token_usage": usage},
+        )
+        # The last moment to notice that another worker took over; after this readers switch.
+        renew_graph_job(job, JOB_LEASE_SECONDS)
+        published = publish_version(scope.key, version, excluded_document_ids=list(failed))
+    except BaseException:
+        if get_published_graph_key(scope.key) != graph_key:
+            _discard_version(graph_key)
+        raise
+    set_build_progress(scope.key, None)
+    log_knowledge_graph_activity(
+        "knowledge_graph_version_publish", scope.user_id, scope.type, scope.id, "succeeded",
+        {**details, "size_bytes": published["size_bytes"]},
+    )
+    _update_document_statuses(scope, all_documents, included, failed, version)
+    if files is not None:
+        try:
+            files.delete_other_snapshots(scope.key, {entry["version"] for entry in list_versions(scope.key)})
+        except AzureError as error:
+            log_event(
+                "[KNOWLEDGE_GRAPH] Snapshots of removed versions could not be deleted. The next publish tries again.",
+                extra={"error_type": type(error).__name__}, level=logging.WARNING,
+            )
+    return {"outcome": "published", "version": version}
+
+
+# ---------------------------------------------------------------------------
+# Running jobs
+# ---------------------------------------------------------------------------
+
+_RUNNERS = {
+    JOB_EXTRACT_SOURCE: _run_extract_source,
+    JOB_BACKFILL_SCOPE: _run_backfill_scope,
+    JOB_BUILD_VERSION: _run_build_version,
+}
+_ACTIVITY_TYPES = {
+    JOB_EXTRACT_SOURCE: "knowledge_graph_extraction", JOB_BUILD_VERSION: "knowledge_graph_version_build",
+}
+
+
+def _is_worth_retrying(error):
+    """A refused model, or a reply that stayed unusable after its own retries, will not get better
+    by waiting. Text that is not searchable yet, a failed call or a storage error may."""
+    return not isinstance(error, KnowledgeGraphExtractionError) or error.code in (CODE_CALL_FAILED, CODE_NO_TEXT)
+
+
+def _record_failure(job, scope, error):
+    message = str(error) if isinstance(error, KnowledgeGraphExtractionError) else FAILED_MESSAGE
+    if job["attempts"] > MAX_ATTEMPTS:
+        message = INTERRUPTED_MESSAGE
+    retry_in = None
+    if job["attempts"] < MAX_ATTEMPTS and _is_worth_retrying(error):
+        retry_in = RETRY_DELAYS_SECONDS[min(job["attempts"], len(RETRY_DELAYS_SECONDS)) - 1]
+    log_event(
+        "[KNOWLEDGE_GRAPH] A job failed.",
+        extra={
+            "job_type": job["job_type"], "scope_type": scope.type, "attempts": job["attempts"],
+            "will_retry": retry_in is not None, "error_type": type(error).__name__,
+            "code": getattr(error, "code", None),
+        },
+        level=logging.WARNING if retry_in is not None else logging.ERROR,
+        exceptionTraceback=not isinstance(error, KnowledgeGraphExtractionError),
+    )
+    saved = finish_graph_job(job, status=JOB_FAILED, error=message, retry_in_seconds=retry_in)
+    if job["job_type"] == JOB_BUILD_VERSION:
+        set_build_progress(scope.key, None)
+    if job["job_type"] == JOB_EXTRACT_SOURCE:
+        if saved["status"] == JOB_FAILED:
+            set_document_graph_status(
+                scope.type, job["source_id"], GRAPH_STATUS_FAILED, error=message, graph_version=None,
+            )
+            # The other documents are published without this one.
+            queue_graph_build(scope.key, job.get("requested_by"))
+        else:
+            set_document_graph_status(scope.type, job["source_id"], GRAPH_STATUS_QUEUED)
+    if saved["status"] == JOB_FAILED and job["job_type"] in _ACTIVITY_TYPES:
+        log_knowledge_graph_activity(
+            _ACTIVITY_TYPES[job["job_type"]], scope.user_id, scope.type, scope.id, "failed",
+            {"document_id": job.get("source_id"), "error": message, "attempts": job["attempts"]},
+        )
+
+
+def _drop_job(job, scope):
+    """The workspace's graph was turned off. Turning it on again queues everything anew."""
+    delete_graph_job(scope.key, job["job_type"], job.get("source_id"))
+    if job["job_type"] == JOB_EXTRACT_SOURCE:
+        set_document_graph_status(scope.type, job["source_id"], GRAPH_STATUS_NOT_INCLUDED)
+
+
+def run_graph_job(job):
+    """Run one claimed job and record how it ended. Never raises."""
+    scope = _Scope(job["scope_key"], job.get("requested_by"))
+    try:
+        settings = get_settings()
+        if not is_knowledge_graph_enabled_for_scope(scope.type, scope.id, settings):
+            _drop_job(job, scope)
+            return
+        if job["attempts"] > MAX_ATTEMPTS:
+            # Its lease ran out every time: the process went down with it, or it takes too long.
+            raise RuntimeError("The job did not finish within its attempts.")
+        with _Lease(job) as lease:
+            results = _RUNNERS[job["job_type"]](job, scope, settings, lease)
+        if results is not None:
+            finish_graph_job(job, status=JOB_SUCCEEDED, **results)
+    except KnowledgeGraphJobLostError:
+        _clean_up_after_lost_job(job, scope)
+    except Exception as error:
+        try:
+            _record_failure(job, scope, error)
+        except KnowledgeGraphJobLostError:
+            _clean_up_after_lost_job(job, scope)
+        except Exception as record_error:
+            # The lease runs out and another worker takes the job.
+            log_event(
+                "[KNOWLEDGE_GRAPH] A job's failure could not be recorded.",
+                extra={"job_type": job["job_type"], "error_type": type(record_error).__name__},
+                level=logging.ERROR,
+            )
+
+
+def _clean_up_after_lost_job(job, scope):
+    """A document deleted while it was being read must not leave its content behind."""
+    log_event(
+        "[KNOWLEDGE_GRAPH] A job was taken over or deleted while it ran.",
+        extra={"job_type": job["job_type"], "scope_type": scope.type}, level=logging.INFO,
+    )
+    if job["job_type"] == JOB_EXTRACT_SOURCE:
+        try:
+            if _read_document(scope, job["source_id"]) is None:
+                delete_source_extractions(job["source_id"])
+        except AzureError as error:
+            log_event(
+                "[KNOWLEDGE_GRAPH] The extraction of a deleted document could not be removed.",
+                extra={"document_id": job["source_id"], "error_type": type(error).__name__}, level=logging.ERROR,
+            )
+
+
+def claim_due_jobs(limit):
+    """Claim up to ``limit`` jobs: documents first, then builds that have nothing left to wait for."""
+    claimed = []
+    for job_type in (JOB_BACKFILL_SCOPE, JOB_EXTRACT_SOURCE):
+        if len(claimed) < limit:
+            for job in list_due_graph_jobs(job_type, limit - len(claimed)):
+                claimed.append(claim_graph_job(job, JOB_LEASE_SECONDS))
+            claimed = [job for job in claimed if job]
+    if len(claimed) < limit:
+        # A workspace has one build job, so this list is as long as there are workspaces with one due.
+        for job in list_due_graph_jobs(JOB_BUILD_VERSION, 1000):
+            if len(claimed) == limit:
+                break
+            if not has_unfinished_source_jobs(job["scope_key"]):
+                build = claim_graph_job(job, JOB_LEASE_SECONDS)
+                if build:
+                    claimed.append(build)
+    return claimed
+
+
+# ---------------------------------------------------------------------------
+# Changed admin settings
+# ---------------------------------------------------------------------------
+
+def _settings_fingerprint(settings):
+    values = {key: settings.get(key) for key in RECONCILED_SETTINGS}
+    return hashlib.sha256(json.dumps(values, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def _scopes_turned_on_by_owners():
+    for scope_type, container, field in (
+        ("group", cosmos_groups_container, "c.knowledge_graph.enabled"),
+        ("public", cosmos_public_workspaces_container, "c.knowledge_graph.enabled"),
+        ("personal", cosmos_user_settings_container, "c.settings.knowledge_graph_enabled"),
+    ):
+        for scope_id in container.query_items(
+            query=f"SELECT VALUE c.id FROM c WHERE {field} = true", enable_cross_partition_query=True,
+        ):
+            yield scope_type, scope_id
+
+
+def reconcile_changed_settings(settings):
+    """Queue a backfill for every workspace that an administrator's change may have let in.
+
+    An owner's choice is kept while administrators disallow it, so allowing workspaces again
+    turns their graphs back on without any request from the owner. Choosing another model also
+    comes through here, which gives documents that failed on the old one another try.
+    Returns the fingerprint of the settings handled.
+    """
+    fingerprint = _settings_fingerprint(settings)
+    if get_reconciled_settings_fingerprint() != fingerprint:
+        for scope_type, scope_id in _scopes_turned_on_by_owners():
+            if is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings):
+                queue_graph_job(build_knowledge_graph_scope_key(scope_type, scope_id), JOB_BACKFILL_SCOPE)
+        save_reconciled_settings_fingerprint(fingerprint)
+    return fingerprint
+
+
+# ---------------------------------------------------------------------------
+# The loop's side
+# ---------------------------------------------------------------------------
+
+class KnowledgeGraphWorker:
+    """Runs due jobs on a few threads of this process."""
+
+    def __init__(self, *, acquire_lock, release_lock, app=None):
+        self._acquire_lock, self._release_lock, self._app = acquire_lock, release_lock, app
+        self._threads, self._fingerprint = [], None
+
+    def tick(self):
+        """Start what is due and there is room for. Returns the number of jobs started."""
+        self._threads = [thread for thread in self._threads if thread.is_alive()]
+        free, settings = CONCURRENT_JOBS - len(self._threads), get_settings()
+        if not free or not settings.get("enable_knowledge_graph", False):
+            return 0
+        lock = self._acquire_lock("knowledge_graph_job_scan", lease_seconds=300)
+        if not lock:
+            return 0
+        try:
+            if self._fingerprint != _settings_fingerprint(settings):
+                self._fingerprint = reconcile_changed_settings(settings)
+            jobs = claim_due_jobs(free)
+        finally:
+            self._release_lock(lock)
+        for job in jobs:
+            # Daemon threads, so a job never holds up the process when it is told to stop.
+            thread = threading.Thread(target=self._run, args=(job,), daemon=True, name="knowledge-graph-job")
+            thread.start()
+            self._threads.append(thread)
+        return len(jobs)
+
+    def _run(self, job):
+        with catalog_scope(), self._app.app_context() if self._app is not None else nullcontext():
+            run_graph_job(job)
+
+
+__all__ = ["KnowledgeGraphWorker", "claim_due_jobs", "reconcile_changed_settings", "run_graph_job"]

@@ -92,6 +92,7 @@ def metadata_env(request):
         "json": json, "logging": logging, "re": re, "partial": partial,
         "get_settings": lambda: settings, "get_document_metadata": lambda *args, **kwargs: copy.deepcopy(document),
         "update_document": update_document, "hybrid_search": search,
+        "notify_document_metadata_changed": lambda *args, **kwargs: None,
         "detect_doc_type": lambda *args: ("personal", "owner"),
         "_resolve_metadata_extraction_client": lambda *args, **kwargs: (client, "configured-model"),
         "add_file_task_to_file_processing_log": lambda **kwargs: None,
@@ -249,6 +250,7 @@ def test_upload_dispatcher_preserves_ready_content_after_metadata_failure(
         "os": os, "allowed_file": lambda value: True, "current_extraction": lambda value: None,
         "PUBLICATION_BINDING": "generated_artifact_publication",
         "sync_chat_upload_workspace_attachment_status": lambda value: True,
+        "notify_document_ready": lambda *args, **kwargs: None,
     })
     processed = []
 

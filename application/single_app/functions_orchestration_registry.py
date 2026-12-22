@@ -856,8 +856,10 @@ CAPABILITY_REGISTRY = (
             'passages about a topic; use both when the answer needs both. Bind prepared to compose: '
             'its graph member holds entities, relationships, paths and typed findings, and its '
             'excerpts are the evidence to cite. A finding says what was not answered: an entity that '
-            'was not found, a similar entity used instead, no path within the searched steps, or a '
-            'workspace without a graph. has_more means page can be raised. The graph holds what was '
+            'was not found, a similar entity used instead, two entities connected only by a shared '
+            'document or tag, no path within the searched steps, or a '
+            'workspace without a graph. has_more means page can be raised, or limit for a '
+            'neighborhood. The graph holds what was '
             'extracted, so a missing relationship is not proof that none exists.'
         ),
         'settings_gates': ('enable_knowledge_graph',),

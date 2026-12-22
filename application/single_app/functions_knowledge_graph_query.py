@@ -6,7 +6,8 @@ The orchestration step ``graph_query`` and the agents' ``KnowledgeGraphPlugin`` 
 holds, what is related to one of them, how two of them are connected, and which
 relationships exist across a workspace.
 
-Every entity and relationship returned cites a chunk that was read for this caller through
+The store first leaves out what comes only from documents nobody in the workspace can read
+now, so pages and totals are right. Every entity and relationship returned then also cites a chunk that was read for this caller through
 the search layer's own filters (``functions_search.open_workspace_chunk_reader``). What
 could not be answered is a typed finding, not an error and not an empty list on its own.
 """
@@ -15,12 +16,16 @@ import logging
 import time
 from collections import deque
 
+from azure.core.exceptions import ResourceNotFoundError
+
 from functions_appinsights import log_event
 from functions_content import generate_embedding
 from functions_embedding_compatibility import active_embedding_profile, read_embedding_settings
 from functions_knowledge_graph_findings import graph_version
-from functions_knowledge_graph_retrieval import element_references, published_graph_key_for_scope
+from functions_knowledge_graph_reads import read_readable_graph_documents
+from functions_knowledge_graph_retrieval import element_references, links_entities, published_graph_key_for_scope
 from functions_knowledge_graph_store import (
+    get_denied_document_ids,
     get_neighborhood,
     get_node,
     query_edges,
@@ -47,7 +52,10 @@ REQUIRED_ARGUMENTS = {
 DEFAULT_LIMIT = 25
 MAX_LIMIT = 50
 MAX_DEPTH = 3
-PATH_SEARCH_NODES = 1000
+# Read around an entity before links to documents are left out.
+WALK_NODES = 1000
+RELATIONSHIP_PAGE_SIZE = 200
+RELATIONSHIP_PAGES = 10
 MAX_PATHS = 3
 # A path whose steps cannot be shown to the caller is looked for again without them.
 MAX_PATH_ATTEMPTS = 10
@@ -64,6 +72,8 @@ FINDING_ENTITY_NOT_FOUND = 'entity_not_found'
 FINDING_AMBIGUOUS_ENTITY = 'ambiguous_entity'
 FINDING_SIMILAR_ENTITY = 'similar_entity_used'
 FINDING_NO_PATH = 'no_path_found'
+FINDING_DOCUMENT_LINKS_ONLY = 'connected_only_through_documents'
+FINDING_INDEX_MISSING = 'similar_names_unavailable'
 FINDING_CHECK_INCOMPLETE = 'access_check_incomplete'
 FINDING_EVIDENCE_LIMITED = 'evidence_limited'
 
@@ -85,11 +95,12 @@ def _normalized(name):
 class _ScopeQuery:
     """One workspace's graph, read for one caller."""
 
-    def __init__(self, scope_type, scope_id, graph_key, read_chunks, findings):
+    def __init__(self, scope_type, scope_id, graph_key, read_chunks, findings, denied_document_ids):
         self.scope = {'scope_type': scope_type, 'scope_id': scope_id}
         self.graph_key = graph_key
         self.version = graph_version(graph_key)
         self.findings = findings
+        self.denied = denied_document_ids
         self._read_chunks = read_chunks
         self._rows = {}
         self._reported_incomplete = False
@@ -136,25 +147,35 @@ class _ScopeQuery:
     def candidates(self, text, limit):
         """Visible entities for a name or id, and how they were matched: exact or similar."""
         if not any(character in text for character in '/\\?#'):
-            node = get_node(self.graph_key, text)
+            node = get_node(self.graph_key, text, denied_document_ids=self.denied)
             if node is not None and self.visible([node]):
                 return [node], 'exact'
         name = _normalized(text)
         named = [
-            node for node in query_nodes(self.graph_key, query=text, page_size=NAME_MATCH_PAGE)['items']
+            node for node in query_nodes(
+                self.graph_key, query=text, sort='degree', page_size=NAME_MATCH_PAGE,
+                denied_document_ids=self.denied,
+            )['items']
             if name == _normalized(node.get('name')) or name in map(_normalized, node.get('aliases') or [])
         ]
         named = [node for node, _rows in self.visible(named)]
         if named:
-            return sorted(named, key=lambda node: node.get('degree') or 0, reverse=True)[:limit], 'exact'
+            # An entity before a document or tag of the same name, then the most connected.
+            named.sort(key=lambda node: (bool(node.get('entity_type')), node.get('degree') or 0), reverse=True)
+            return named[:limit], 'exact'
         return [node for node, _rows in self.visible(self._indexed(text, limit))], 'similar'
 
     def _indexed(self, text, limit):
         profile = active_embedding_profile(read_embedding_settings())
         embedded = generate_embedding(text, purpose='query', profile=profile)
         vector = embedded[0] if isinstance(embedded, tuple) else embedded
-        matches = search_graph_entities(self.graph_key, search_text=text, vector=vector, top=limit)
-        nodes = (get_node(self.graph_key, match['node_id']) for match in matches)
+        try:
+            matches = search_graph_entities(self.graph_key, search_text=text, vector=vector, top=limit)
+        except ResourceNotFoundError:
+            # The version was published before an administrator created the entity index.
+            self.finding(FINDING_INDEX_MISSING, value=text)
+            return []
+        nodes = (get_node(self.graph_key, match['node_id'], denied_document_ids=self.denied) for match in matches)
         return [node for node in nodes if node is not None]
 
     def resolve(self, text, argument):
@@ -183,21 +204,29 @@ class _ScopeQuery:
         if center is None:
             return [], [], [], False
         depth = _bounded(arguments.get('depth'), 1, MAX_DEPTH)
-        found = get_neighborhood(self.graph_key, center['id'], depth=depth, limit=limit + 1)
-        edges = found['edges']
-        if arguments.get('relationship_type'):
-            edges = [edge for edge in edges if edge.get('relationship_type') == arguments['relationship_type']]
-        edges = [edge for edge, _rows in self.visible(edges)]
+        found = self._around(center, depth)
+        relationship_type = arguments.get('relationship_type')
+        edges = [
+            edge for edge in found['edges']
+            if (edge.get('relationship_type') == relationship_type if relationship_type
+                else links_entities(edge) or not center.get('entity_type'))
+        ]
+        edges.sort(key=lambda edge: edge.get('weight') or 0, reverse=True)
+        reached = _reached(edges, center['id'], depth)
+        kept = set(reached[:limit + 1])
+        edges = [edge for edge, _rows in self.visible(
+            edge for edge in edges if edge['source_node_id'] in kept and edge['target_node_id'] in kept
+        )]
         # Walked again over the relationships that are left, so an entity whose own link is
-        # hidden or of another type is not listed through a longer way round.
-        linked = {center['id']}
-        for _step in range(depth):
-            linked |= {
-                end for edge in edges for end in (edge['source_node_id'], edge['target_node_id'])
-                if edge['source_node_id'] in linked or edge['target_node_id'] in linked
-            }
-        nodes = [node for node in found['nodes'] if node['id'] in linked]
-        return nodes, edges, [], len(found['nodes']) > limit
+        # hidden is not listed through a longer way round.
+        nodes = {node['id']: node for node in found['nodes']}
+        linked = [nodes[key] for key in _reached(edges, center['id'], depth)]
+        return linked, edges, [], len(reached) > limit + 1 or found['truncated']
+
+    def _around(self, node, depth):
+        return get_neighborhood(
+            self.graph_key, node['id'], depth=depth, limit=WALK_NODES, denied_document_ids=self.denied,
+        )
 
     def path(self, arguments, limit, page):
         start = self.resolve(arguments['from_entity'], 'from_entity')
@@ -206,15 +235,33 @@ class _ScopeQuery:
             return [], [], [], False
         if start['id'] == end['id']:
             return [start], [], [{'node_ids': [start['id']], 'edge_ids': []}], False
-        around = [
-            get_neighborhood(self.graph_key, node['id'], depth=MAX_DEPTH, limit=PATH_SEARCH_NODES)
-            for node in (start, end)
-        ]
+        around = [self._around(node, MAX_DEPTH) for node in (start, end)]
         nodes = {node['id']: node for found in around for node in found['nodes']}
         edges = {edge['id']: edge for found in around for edge in found['edges']}
-        paths, kept_nodes, kept_edges = [], {}, {}
+        # Two entities of one document are always two steps apart through it. That is an
+        # answer only when no relationship connects them.
+        related = {key: edge for key, edge in edges.items() if links_entities(edge)}
+        paths = self._paths(nodes, related, start['id'], end['id'])
+        if not paths:
+            paths = self._paths(nodes, edges, start['id'], end['id'])
+            if paths and start.get('entity_type') and end.get('entity_type'):
+                self.finding(FINDING_DOCUMENT_LINKS_ONLY, from_entity=start.get('name'), to_entity=end.get('name'))
+        if not paths:
+            self.finding(
+                FINDING_NO_PATH, from_entity=start.get('name'), to_entity=end.get('name'),
+                searched_steps=2 * MAX_DEPTH, search_complete=not any(found['truncated'] for found in around),
+            )
+            return [start, end], [], [], False
+        return (
+            [nodes[key] for key in dict.fromkeys(key for path in paths for key in path['node_ids'])],
+            [edges[key] for path in paths for key in path['edge_ids']], paths, False,
+        )
+
+    def _paths(self, nodes, edges, start, end):
+        """Up to ``MAX_PATHS`` shortest paths the caller may see, sharing no relationship."""
+        paths = []
         for _attempt in range(MAX_PATH_ATTEMPTS):
-            route = _shortest_path(edges.values(), start['id'], end['id'])
+            route = _shortest_path(edges.values(), start, end)
             if route is None or len(paths) == MAX_PATHS:
                 break
             node_ids, edge_ids = route
@@ -223,38 +270,66 @@ class _ScopeQuery:
             hidden = [element['id'] for element in steps if element['id'] not in seen]
             if not hidden:
                 paths.append({'node_ids': node_ids, 'edge_ids': edge_ids})
-                kept_nodes.update((key, nodes[key]) for key in node_ids)
-                kept_edges.update((key, edges[key]) for key in edge_ids)
                 # The next path must use other relationships, or it is the same connection.
                 hidden = edge_ids
             edges = {
                 key: edge for key, edge in edges.items()
                 if key not in hidden and edge['source_node_id'] not in hidden and edge['target_node_id'] not in hidden
             }
-        if not paths:
-            self.finding(
-                FINDING_NO_PATH, from_entity=start.get('name'), to_entity=end.get('name'),
-                searched_steps=2 * MAX_DEPTH,
-                search_complete=all(len(found['nodes']) < PATH_SEARCH_NODES for found in around),
-            )
-            return [start, end], [], [], False
-        return list(kept_nodes.values()), list(kept_edges.values()), paths, False
+        return paths
 
     def list_entities(self, arguments, limit, page):
         found = query_nodes(
             self.graph_key, query=arguments.get('query'), entity_type=arguments.get('entity_type'),
-            page=page, page_size=limit,
+            node_kind='entity', sort='degree', page=page, page_size=limit, denied_document_ids=self.denied,
         )
         return found['items'], [], [], page * limit < found['total']
 
     def list_relationships(self, arguments, limit, page):
-        found = query_edges(
-            self.graph_key, relationship_type=arguments.get('relationship_type'), page=page, page_size=limit,
-        )
-        edges = [edge for edge, _rows in self.visible(found['items'])]
+        found, has_more = self._relationship_page(arguments.get('relationship_type'), limit, page)
+        edges = [edge for edge, _rows in self.visible(found)]
         ends = dict.fromkeys(edge[end] for edge in edges for end in ('source_node_id', 'target_node_id'))
-        nodes = [node for node in (get_node(self.graph_key, key) for key in ends) if node is not None]
-        return nodes, edges, [], page * limit < found['total']
+        nodes = [
+            node for node in (get_node(self.graph_key, key, denied_document_ids=self.denied) for key in ends)
+            if node is not None
+        ]
+        return nodes, edges, [], has_more
+
+    def _relationship_page(self, relationship_type, limit, page):
+        """One page of relationships, heaviest first, and whether there may be more.
+
+        Without a type, links to documents and tags are left out. The store cannot do that in
+        its query, so they are dropped here; they have the lowest weight and come last.
+        """
+        def read(number, size):
+            return query_edges(
+                self.graph_key, relationship_type=relationship_type, page=number, page_size=size,
+                denied_document_ids=self.denied,
+            )
+
+        if relationship_type:
+            found = read(page, limit)
+            return found['items'], page * limit < found['total']
+        related, end, exhausted = [], page * limit, False
+        for number in range(1, RELATIONSHIP_PAGES + 1):
+            found = read(number, RELATIONSHIP_PAGE_SIZE)
+            related.extend(edge for edge in found['items'] if links_entities(edge))
+            exhausted = number * RELATIONSHIP_PAGE_SIZE >= found['total']
+            if exhausted or len(related) > end:
+                break
+        return related[end - limit:end], len(related) > end or not exhausted
+
+
+def _reached(edges, start, depth):
+    """The ids within ``depth`` steps of ``start``, nearest first, then in the order of ``edges``."""
+    reached = {start: None}
+    for _step in range(depth):
+        near = set(reached)
+        for edge in edges:
+            if edge['source_node_id'] in near or edge['target_node_id'] in near:
+                reached.setdefault(edge['source_node_id'])
+                reached.setdefault(edge['target_node_id'])
+    return list(reached)
 
 
 def _shortest_path(edges, start, end):
@@ -365,7 +440,11 @@ def run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row
             if graph_key is None:
                 findings.append({'type': FINDING_NO_GRAPH, **scope})
                 continue
-            query = _ScopeQuery(scope_type, scope_id, graph_key, _read_any(scope_readers, accepts_row), findings)
+            # The search scope has checked the caller's access to the workspace.
+            denied = get_denied_document_ids(graph_key, read_readable_graph_documents(scope_type, scope_id))
+            query = _ScopeQuery(
+                scope_type, scope_id, graph_key, _read_any(scope_readers, accepts_row), findings, denied,
+            )
             nodes, edges, routes, more = getattr(query, operation)(arguments, limit, page)
             nodes, edges = query.visible(nodes), query.visible(edges)
         except Exception as error:

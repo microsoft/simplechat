@@ -3,8 +3,8 @@
 """
 Functional test for the knowledge graph section of the group and public settings APIs, and
 the personal opt-in.
-Version: 1.0.341
-Implemented in: 1.0.341
+Version: 1.0.362
+Implemented in: 1.0.353
 
 This test ensures that the section is offered only when administrators allow the workspace,
 that only its owner can change it, that a stale revision is refused, that a write keeps every
@@ -86,6 +86,10 @@ def changes_logged(workspace):
     return [call for call in workspace.env.activity.calls if call[0] == "log_knowledge_graph_settings_change"]
 
 
+def backfills_queued(workspace):
+    return [args for name, args, _ in workspace.env.graph_queue.calls if name == "notify_scope_enabled"]
+
+
 def assert_refused(response, status, code, text=None):
     assert response.status_code == status, response.get_json()
     assert response.get_json()["error_code"] == code
@@ -144,6 +148,7 @@ def test_the_owner_turns_it_on_and_off(workspace):
     assert patch(workspace, {"enabled": False}).status_code == 200
     assert scope.stored(env)["knowledge_graph"]["enabled"] is False
     assert len(changes_logged(workspace)) == 2
+    assert backfills_queued(workspace) == [(workspace.name, scope.id, "owner-1")], "Only turning it on reads documents."
 
 
 def test_each_toggle_is_kept_when_the_other_changes(workspace):
@@ -203,18 +208,21 @@ def test_an_owner_choice_survives_administrators_turning_the_feature_off(workspa
 
 def personal_route(monkeypatch, *, allowed, stored):
     """The real ``/api/user/settings`` body, with its storage and the resolver's answer supplied."""
-    saved, logged = [], []
+    saved, logged, queued = [], [], []
     monkeypatch.setitem(sys.modules, "functions_knowledge_graph_settings", module_stub(
         "functions_knowledge_graph_settings", is_knowledge_graph_allowed_for_scope=lambda kind, user_id: allowed,
     ))
     monkeypatch.setitem(sys.modules, "functions_activity_logging", module_stub(
         "functions_activity_logging", log_knowledge_graph_settings_change=lambda *args: logged.append(args),
     ))
+    monkeypatch.setitem(sys.modules, "functions_knowledge_graph_queue", module_stub(
+        "functions_knowledge_graph_queue", notify_scope_enabled=lambda *args: queued.append(args),
+    ))
     tree = ast.parse((APP_ROOT / "route_backend_users.py").read_text(encoding="utf-8"))
     route = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "user_settings")
     route.decorator_list = []
     namespace = {
-        "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion", "VERSION": "1.0.341",
+        "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion", "VERSION": "1.0.353",
         "get_current_user_id": lambda: "user-1",
         "get_user_settings": lambda user_id: {"id": user_id, "settings": dict(stored)},
         "jsonify": jsonify, "request": request,
@@ -230,40 +238,44 @@ def personal_route(monkeypatch, *, allowed, stored):
         ):
             response, status = namespace["user_settings"]()
             return status, response.get_json()
-    return save, saved, logged
+    return save, saved, logged, queued
 
 
 def test_a_user_opts_in_when_administrators_allow_it(monkeypatch):
-    save, saved, logged = personal_route(monkeypatch, allowed=True, stored={})
+    save, saved, logged, queued = personal_route(monkeypatch, allowed=True, stored={})
     assert save(True)[0] == 200
     assert saved == [("user-1", {"knowledge_graph_enabled": True})]
     assert logged == [("user-1", "personal", "user-1", {"enabled": False}, {"enabled": True})]
+    assert queued == [("personal", "user-1", "user-1")]
 
 
 def test_a_user_cannot_opt_in_when_administrators_do_not_allow_it(monkeypatch):
-    save, saved, logged = personal_route(monkeypatch, allowed=False, stored={})
+    save, saved, logged, queued = personal_route(monkeypatch, allowed=False, stored={})
     status, body = save(True)
     assert status == 403
     assert body["error"] == "An administrator hasn't turned on the knowledge graph for personal workspaces."
     assert saved == [] and logged == []
+    assert queued == []
 
 
 def test_a_user_can_always_opt_out(monkeypatch):
-    save, saved, logged = personal_route(monkeypatch, allowed=False, stored={"knowledge_graph_enabled": True})
+    save, saved, logged, queued = personal_route(monkeypatch, allowed=False, stored={"knowledge_graph_enabled": True})
     assert save(False)[0] == 200
     assert saved == [("user-1", {"knowledge_graph_enabled": False})]
     assert logged == [("user-1", "personal", "user-1", {"enabled": True}, {"enabled": False})]
+    assert queued == []
 
 
 def test_saving_the_same_choice_logs_nothing(monkeypatch):
-    save, saved, logged = personal_route(monkeypatch, allowed=True, stored={"knowledge_graph_enabled": True})
+    save, saved, logged, queued = personal_route(monkeypatch, allowed=True, stored={"knowledge_graph_enabled": True})
     assert save(True)[0] == 200
     assert len(saved) == 1 and logged == []
+    assert queued == []
 
 
 @pytest.mark.parametrize("value", ["true", 1, None, {}])
 def test_the_personal_choice_is_a_boolean_only(monkeypatch, value):
-    save, saved, _logged = personal_route(monkeypatch, allowed=True, stored={})
+    save, saved, _logged, _queued = personal_route(monkeypatch, allowed=True, stored={})
     assert save(value) == (400, {"error": "Invalid knowledge graph preference"})
     assert saved == []
 

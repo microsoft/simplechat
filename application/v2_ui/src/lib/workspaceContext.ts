@@ -46,11 +46,18 @@ export const PUBLIC_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'st
  */
 export const WORKSPACE_SHARING_SECTION_IDS = ['links'] as const;
 
+/**
+ * Content sections a group or public workspace reports only while an administrator has the feature
+ * on. Kept apart from the lists above, whose sections every context must report.
+ */
+export const WORKSPACE_OPTIONAL_SECTION_IDS = ['graph'] as const;
+
 export type GroupWorkspaceSectionId = typeof GROUP_WORKSPACE_SECTION_IDS[number];
 export type GroupManageSectionId = typeof GROUP_MANAGE_SECTION_IDS[number];
 export type PublicWorkspaceSectionId = typeof PUBLIC_WORKSPACE_SECTION_IDS[number];
 export type PublicManageSectionId = typeof PUBLIC_MANAGE_SECTION_IDS[number];
 export type WorkspaceSharingSectionId = typeof WORKSPACE_SHARING_SECTION_IDS[number];
+export type WorkspaceOptionalSectionId = typeof WORKSPACE_OPTIONAL_SECTION_IDS[number];
 export type GroupWorkspaceRole = 'Owner' | 'Admin' | 'DocumentManager' | 'User';
 export type GroupWorkspaceStatus = 'active' | 'locked' | 'upload_disabled' | 'inactive' | 'unknown';
 
@@ -81,6 +88,7 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
      */
     sections: Record<GroupWorkspaceSectionId, WorkspaceSectionAccess>
         & Partial<Record<GroupManageSectionId, WorkspaceSectionAccess>>
+        & Partial<Record<WorkspaceOptionalSectionId, WorkspaceSectionAccess>>
         & Partial<Record<WorkspaceSharingSectionId, WorkspaceSectionAccess>>;
     /** The already-shipped Call agent surface has its own eligibility, independent of the personal kernel. */
     native_delegation?: WorkspaceSectionAccess;
@@ -227,6 +235,7 @@ export interface PublicWorkspaceContext extends WorkspaceAvailability {
      */
     sections: Record<PublicWorkspaceSectionId, WorkspaceSectionAccess>
         & Partial<Record<PublicManageSectionId, WorkspaceSectionAccess>>
+        & Partial<Record<WorkspaceOptionalSectionId, WorkspaceSectionAccess>>
         & Partial<Record<WorkspaceSharingSectionId, WorkspaceSectionAccess>>;
     document_permissions: {
         can_view: boolean;
@@ -404,6 +413,9 @@ function matchesWorkspaceContextShape(
         && ['active', 'locked', 'upload_disabled', 'inactive', 'unknown'].includes(value.status)
         && typeof value.can_manage_workspace === 'boolean'
         && sectionIds.every((sectionId) => isSectionAccess(sections[sectionId]))
+        && WORKSPACE_OPTIONAL_SECTION_IDS.every((sectionId) => (
+            sections[sectionId] === undefined || isSectionAccess(sections[sectionId], ['knowledge'])
+        ))
         && (value.native_delegation === undefined || isSectionAccess(value.native_delegation))
         && ['can_view', 'can_chat', 'can_upload', 'can_edit', 'can_delete', 'can_download']
             .every((key) => typeof permissions[key] === 'boolean')

@@ -20,6 +20,7 @@ STATUS_MERGED = 'merged'
 STATUS_NO_MATCH = 'no_match'
 STATUS_CACHED = 'cached'
 STATUS_UNAVAILABLE = 'unavailable'
+STATUS_INDEX_MISSING = 'index_missing'
 
 _REPORT = ContextVar('knowledge_graph_search_report', default=None)
 
@@ -55,7 +56,9 @@ def record_graph_search(scope_type, scope_id, graph_key, status, *, stage=None, 
         report.append(finding)
     log_event(
         '[KNOWLEDGE_GRAPH] The graph could not be searched; the search continued without it.'
-        if status == STATUS_UNAVAILABLE else '[KNOWLEDGE_GRAPH] Graph searched with AI Search.',
+        if status == STATUS_UNAVAILABLE else
+        '[KNOWLEDGE_GRAPH] The entity index does not exist; the search continued without the graph.'
+        if status == STATUS_INDEX_MISSING else '[KNOWLEDGE_GRAPH] Graph searched with AI Search.',
         extra={
             **{key: value for key, value in finding.items() if key != 'type'},
             **({'duration_ms': round((time.monotonic() - started_at) * 1000)} if started_at else {}),

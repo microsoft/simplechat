@@ -90,6 +90,7 @@ from flask import jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from functions_activity_logging import log_knowledge_graph_settings_change
+from functions_knowledge_graph_queue import notify_scope_enabled
 from functions_appinsights import log_event
 from functions_knowledge_graph_settings import (
     KNOWLEDGE_GRAPH_SCOPE_PUBLIC,
@@ -743,4 +744,6 @@ def update_public_knowledge_graph(user_id, workspace_id):
             user_id, KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, previous["values"], current,
             workspace_name=_text(committed.get("name")),
         )
+        if current["enabled"] and not previous["values"]["enabled"]:
+            notify_scope_enabled(KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, user_id)
     return _written_settings(committed, user_id, settings)

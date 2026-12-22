@@ -36,6 +36,7 @@ import {
     ClassificationBadge,
     DocumentIcon,
     DocumentStatusBadge,
+    GraphStatusBadge,
     TagChipList,
 } from './documentPresentation';
 
@@ -284,6 +285,7 @@ export function DocumentTable({
                                                         ) : null}
                                                         {mobile && <div className="mt-1 flex flex-wrap gap-1">
                                                             <DocumentStatusBadge document={document} />
+                                                            <GraphStatusBadge document={document} />
                                                             {classification && <ClassificationBadge classification={classification}
                                                                 color={classificationColors[classification]} />}
                                                             {blockedReason && <span className="text-xs text-text-3">{blockedReason}</span>}
@@ -317,7 +319,10 @@ export function DocumentTable({
                                     case 'status':
                                         return (
                                             <td key={column.id} className="px-2 py-1.5">
-                                                <DocumentStatusBadge document={document} />
+                                                <span className="flex flex-wrap items-center gap-1">
+                                                    <DocumentStatusBadge document={document} />
+                                                    <GraphStatusBadge document={document} />
+                                                </span>
                                             </td>
                                         );
                                     case 'modified':

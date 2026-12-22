@@ -157,7 +157,7 @@ transport tests pin that.
   the administrator's switch and the group's own.
 - `knowledge_graph`, `{enabled, include_conversations, revision}`, is present
   only when an administrator allows the knowledge graph for the group (from
-  1.0.341; see `KNOWLEDGE_GRAPH.md`). A write that changes a value records
+  1.0.353; see `KNOWLEDGE_GRAPH.md`). A write that changes a value records
   `knowledge_graph_settings_change`.
 - `retention` is present only when group retention policies are on. Stored
   values are shown as the retention job resolves them: missing, empty or

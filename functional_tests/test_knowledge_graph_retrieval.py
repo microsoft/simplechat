@@ -2,8 +2,8 @@
 # test_knowledge_graph_retrieval.py
 """
 Functional test for knowledge graph evidence in search and for graph queries.
-Version: 1.0.354
-Implemented in: 1.0.354
+Version: 1.0.363
+Implemented in: 1.0.363
 
 This test ensures that a search of a workspace with a published graph returns one merged set of
 chunk rows, that a workspace without one returns exactly what it did before, that a graph that
@@ -69,7 +69,12 @@ class FakeGraph:
     """The store's read functions over plain lists, for one graph key."""
 
     def __init__(self, nodes=(), edges=(), matches=(), key=GRAPH_KEY):
-        self.nodes, self.edges = {item['id']: item for item in nodes}, list(edges)
+        self.nodes = {item['id']: item for item in nodes}
+        # As the version build does, an edge carries the name and entity type of its ends.
+        self.edges = [{**item, **{
+            f'{end}_{name}': self.nodes[item[f'{end}_node_id']][field] or ''
+            for end in ('source', 'target') for name, field in (('node_name', 'name'), ('entity_type', 'entity_type'))
+        }} for item in edges]
         self.matches, self.key, self.keys_read = list(matches), key, []
 
     def _read(self, graph_key):
@@ -80,39 +85,55 @@ class FakeGraph:
         self._read(graph_key)
         return [{'node_id': item} for item in self.matches[:top]]
 
-    def get_node(self, graph_key, node_id):
+    def get_node(self, graph_key, node_id, *, denied_document_ids=()):
         self._read(graph_key)
-        return self.nodes.get(node_id)
+        return next(iter(self._readable([self.nodes[node_id]], denied_document_ids)), None) if node_id in self.nodes else None
 
-    def get_neighborhood(self, graph_key, node_id, *, depth=1, limit=200):
+    @staticmethod
+    def _readable(items, denied):
+        return [item for item in items if set(item['source_document_ids']).difference(denied)]
+
+    def get_neighborhood(self, graph_key, node_id, *, depth=1, limit=200, denied_document_ids=()):
         self._read(graph_key)
+        edges = self._readable(self.edges, denied_document_ids)
         reached = [node_id] if node_id in self.nodes else []
         for _step in range(depth):
             frontier = set(reached)
-            for item in self.edges:
+            for item in edges:
                 ends = [item['source_node_id'], item['target_node_id']]
                 if frontier.intersection(ends):
                     reached.extend(end for end in ends if end not in reached and len(reached) < limit)
         return {
             'nodes': [self.nodes[item] for item in reached],
-            'edges': [e for e in self.edges if e['source_node_id'] in reached and e['target_node_id'] in reached],
+            'edges': [e for e in edges if e['source_node_id'] in reached and e['target_node_id'] in reached],
+            'truncated': False,
         }
 
-    def query_nodes(self, graph_key, *, query=None, entity_type=None, node_kind=None, page=1, page_size=50):
+    def query_nodes(
+        self, graph_key, *, query=None, entity_type=None, node_kind=None, sort='name', page=1, page_size=50,
+        denied_document_ids=(),
+    ):
         self._read(graph_key)
         text = ' '.join((query or '').split()).lower()
         items = [
-            item for item in self.nodes.values()
+            item for item in self._readable(self.nodes.values(), denied_document_ids)
             if any(text in name.lower() for name in (item['name'], *item['aliases']))
-            and entity_type in (None, item['entity_type'])
+            and entity_type in (None, item['entity_type']) and node_kind in (None, item['node_kind'])
         ]
+        if sort == 'degree':
+            items.sort(key=lambda item: -item['degree'])
         return self._page(items, page, page_size)
 
-    def query_edges(self, graph_key, *, relationship_type=None, page=1, page_size=50):
+    def query_edges(
+        self, graph_key, *, relationship_type=None, node_id=None, page=1, page_size=50, denied_document_ids=(),
+    ):
         self._read(graph_key)
-        return self._page(
-            [item for item in self.edges if relationship_type in (None, item['relationship_type'])], page, page_size,
-        )
+        items = [
+            item for item in self._readable(self.edges, denied_document_ids)
+            if relationship_type in (None, item['relationship_type'])
+            and node_id in (None, item['source_node_id'], item['target_node_id'])
+        ]
+        return self._page(sorted(items, key=lambda item: -item['weight']), page, page_size)
 
     @staticmethod
     def _page(items, page, page_size):
@@ -153,6 +174,11 @@ def modules():
 
 @pytest.fixture
 def graph_search(modules, monkeypatch):
+    return offline_search(modules, monkeypatch)
+
+
+def offline_search(modules, monkeypatch):
+    """The real search and graph query over stand-ins; ``install`` puts a graph and chunks in."""
     search, retrieval = modules.functions_search, modules.functions_knowledge_graph_retrieval
     query, findings = modules.functions_knowledge_graph_query, modules.functions_knowledge_graph_findings
     runtime = SimpleNamespace(cached=Mock(return_value=None), queries=Mock(return_value=[]))
@@ -180,7 +206,7 @@ def graph_search(modules, monkeypatch):
     case = SimpleNamespace(search=search, retrieval=retrieval, query=query, findings=findings, runtime=runtime, logs=[])
     monkeypatch.setattr(findings, 'log_event', lambda message, **kwargs: case.logs.append((message, kwargs)))
 
-    def install(graph=None, *, chunks=(), hits=(), settings=SETTINGS, unreadable=(), graph_key=GRAPH_KEY):
+    def install(graph=None, *, chunks=(), hits=(), settings=SETTINGS, unreadable=(), denied=(), graph_key=GRAPH_KEY):
         case.graph = graph
         case.index = ChunkIndex(list(chunks))
         clients = {name: case.index for name in ('search_client_user', 'search_client_group', 'search_client_public')}
@@ -195,6 +221,8 @@ def graph_search(modules, monkeypatch):
             for name in ('search_graph_entities', 'get_neighborhood', 'get_node', 'query_nodes', 'query_edges'):
                 if hasattr(module, name) and graph is not None:
                     monkeypatch.setattr(module, name, getattr(graph, name))
+        monkeypatch.setattr(query, 'read_readable_graph_documents', lambda scope_type, scope_id: {})
+        monkeypatch.setattr(query, 'get_denied_document_ids', lambda key, documents: list(denied))
         lookup = lambda scope_type, scope_id, current: graph_key  # noqa: E731
         for module in (retrieval, query):
             monkeypatch.setattr(module, 'published_graph_key_for_scope', lookup)
@@ -421,9 +449,15 @@ def test_an_element_is_shown_when_only_a_later_reference_is_readable(graph_searc
 
 
 def test_an_element_built_from_a_document_cites_its_first_chunk(graph_search):
-    document_node = {**node('memo-node'), 'node_kind': 'document', 'source_document_ids': ['memo']}
+    document_node = {**node('memo-node'), 'node_kind': 'document', 'entity_type': None, 'source_document_ids': ['memo']}
     case = graph_search.install(FakeGraph(nodes=[document_node]), chunks=[chunk('memo', 2), chunk('memo', 1)])
-    assert [row['id'] for row in ask(case, 'list_entities')['evidence']] == ['memo_1']
+    assert [row['id'] for row in ask(case, 'find_entities', query='memo-node')['evidence']] == ['memo_1']
+
+
+def test_documents_nobody_can_read_leave_pages_and_totals(graph_search):
+    case = graph_search.install(supply_chain(), chunks=CHAIN_CHUNKS, denied={'memo', 'secret'})
+    listed = ask(case, 'list_entities', limit=1)
+    assert names(listed['entities']) == ['Acme'] and not listed['has_more']
 
 
 def test_two_searches_of_one_workspace_are_asked_once_with_both_restrictions(graph_search):

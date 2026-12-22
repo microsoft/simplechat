@@ -109,6 +109,11 @@ from functions_document_revisions import (
     set_document_chunk_visibility,
 )
 from functions_document_tag_filters import normalize_tag
+from functions_knowledge_graph_queue import (
+    notify_document_deleted,
+    notify_document_metadata_changed,
+    notify_document_ready,
+)
 from functions_document_origin import (
     ORIGIN_FIELD_NAMES,
     DocumentOriginError,
@@ -3786,6 +3791,8 @@ def update_document(**kwargs):
                 cosmos_container, existing_document, operation='document_updated',
                 strict=reconciles_metadata_warning,
             )
+        if update_occurred:
+            notify_document_metadata_changed(original_document, existing_document, user_id)
 
         if search_sync['status'] == DOCUMENT_SEARCH_SYNC_STATUS_PENDING:
             schedule_document_search_metadata_sync(
@@ -6170,6 +6177,7 @@ def delete_document(
                 item=document_id,
                 partition_key=document_id
             )
+        notify_document_deleted(document_item, user_id)
         projection = delete_document_access_index_for_document_fail_open(
             document_item,
             operation='document_deleted',
@@ -6321,6 +6329,10 @@ def delete_document_revision(
                     cosmos_container, promoted_document, operation='document_revision_promoted',
                 )
             promoted_document_id = promoted_document.get('id')
+            notify_document_ready(
+                promoted_document_id, user_id, file_name=promoted_document.get('file_name'),
+                group_id=group_id, public_workspace_id=public_workspace_id,
+            )
             if promoted_document.get("source_kind") == "xml_schema" and promotion_available:
                 try:
                     _refresh_xsd_document_schema_state(
@@ -11811,6 +11823,10 @@ def _process_document_reprocess_extraction_background_impl(
         if embedding_model_name:
             final_update_args["embedding_model_deployment_name"] = embedding_model_name
         update_doc_callback(**final_update_args)
+        notify_document_ready(
+            document_id, document_item.get("user_id") or user_id, file_name=original_filename,
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
 
         print(f"Document {document_id} extracted again successfully with {target_engine_label} {target_mode}.")
     except Exception as e:
@@ -13101,6 +13117,12 @@ def _process_document_upload_background_impl(
         except Exception as log_error:
             print(f"Error logging document creation transaction: {log_error}")
             # Don't fail the entire process if logging fails
+
+        # After the block above, which rewrites the whole record and could undo the graph status.
+        notify_document_ready(
+            document_id, user_id, file_name=original_filename,
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
 
         # Create notification for document processing completion
         try:

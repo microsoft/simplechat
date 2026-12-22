@@ -2,8 +2,8 @@
 # test_orchestration_graph_query.py
 """
 Functional test for the graph_query capability and the agents' knowledge graph functions.
-Version: 1.0.354
-Implemented in: 1.0.354
+Version: 1.0.363
+Implemented in: 1.0.363
 
 This test ensures that graph_query is offered only when a workspace of the caller has a published
 graph, that a plan's arguments are checked before it runs, that the step keeps the graph beside

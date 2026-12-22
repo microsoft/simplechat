@@ -16,7 +16,10 @@ Only the last published version is read. Shapes are the contract in
 
 import time
 
+from azure.core.exceptions import ResourceNotFoundError
+
 from functions_knowledge_graph_findings import (
+    STATUS_INDEX_MISSING,
     STATUS_MERGED,
     STATUS_NO_MATCH,
     STATUS_UNAVAILABLE,
@@ -29,8 +32,9 @@ from functions_knowledge_graph_settings import (
 )
 from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
-    get_neighborhood,
+    get_node,
     get_published_graph_key,
+    query_edges,
     search_graph_entities,
 )
 
@@ -38,7 +42,9 @@ from functions_knowledge_graph_store import (
 # How much of a search the graph may read and add. Set before any measurement; the
 # comparison with and without a graph is what should change them.
 SEARCH_MATCHED_ENTITIES = 5
-SEARCH_NEIGHBORS_PER_ENTITY = 20
+SEARCH_RELATIONSHIPS_PER_ENTITY = 20
+# An entity's links to its documents are read with its relationships and left out again.
+SEARCH_EDGES_READ = 50
 SEARCH_MAX_REFERENCES = 40
 SEARCH_REFERENCES_PER_ENTITY = 3
 SEARCH_REFERENCES_PER_RELATIONSHIP = 1
@@ -130,6 +136,16 @@ def element_references(element, limit=None):
     return ordered if limit is None else ordered[:limit]
 
 
+def links_entities(edge):
+    """Whether an edge relates two entities, not an entity or document to its document or tag.
+
+    The version build gives an edge the entity type of each end, empty where the end is a
+    document, tag or classification. Such a link says where an entity was read, which its
+    references already do.
+    """
+    return bool(edge.get('source_entity_type') and edge.get('target_entity_type'))
+
+
 def _describe(node):
     return {'id': node['id'], 'name': node.get('name'), 'type': node.get('entity_type') or node.get('node_kind')}
 
@@ -154,18 +170,18 @@ def collect_graph_references(query, query_vector, graph_key):
 
     entity_count = 0
     for match in matches:
-        found = get_neighborhood(graph_key, match['node_id'], depth=1, limit=SEARCH_NEIGHBORS_PER_ENTITY)
-        nodes = {node['id']: node for node in found['nodes']}
-        entity = nodes.get(match['node_id'])
+        entity = get_node(graph_key, match['node_id'])
         if entity is None:
             continue
         entity_count += 1
         cite(entity, SEARCH_REFERENCES_PER_ENTITY, 'entities', _describe(entity), references)
-        for edge in sorted(found['edges'], key=lambda item: item.get('weight') or 0, reverse=True):
+        # Heaviest first.
+        edges = query_edges(graph_key, node_id=entity['id'], page_size=SEARCH_EDGES_READ)['items']
+        for edge in list(filter(links_entities, edges))[:SEARCH_RELATIONSHIPS_PER_ENTITY]:
             cite(edge, SEARCH_REFERENCES_PER_RELATIONSHIP, 'relationships', {
-                'source': nodes[edge['source_node_id']].get('name'),
+                'source': edge['source_node_name'],
                 'type': edge.get('relationship_type'),
-                'target': nodes[edge['target_node_id']].get('name'),
+                'target': edge['target_node_name'],
             }, relationship_references)
     ordered = list({**references, **relationship_references})[:SEARCH_MAX_REFERENCES]
     return ordered, contexts, entity_count
@@ -204,6 +220,11 @@ def add_graph_evidence(search_rows, *, query, query_vector, graph_keys, read_chu
             references, contexts, entity_count = collect_graph_references(query, query_vector, graph_key)
             stage = 'evidence_read'
             readable = read_chunks(scope_type, scope_id, references) if references else {}
+        except ResourceNotFoundError:
+            # An administrator creates the entity index. Until then a version is published
+            # without it, which is a state of the installation and not a failure.
+            record_graph_search(scope_type, scope_id, graph_key, STATUS_INDEX_MISSING, started_at=started_at)
+            continue
         except Exception as error:
             complete = False
             record_graph_search(
