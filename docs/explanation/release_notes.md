@@ -14,6 +14,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When an admin allows a workspace, its owner can turn the graph on in the workspace's **Settings**, and a user can turn it on for their own workspace under **Preferences**, both in the new interface. Each change is recorded in the Control Center activity log.
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
 
+### **(v1.0.340)**
+
+#### New Features
+
+*   **Measure What a Knowledge Graph Would Cost**
+    *   Administrators can run a measurement over one workspace they can read: a chosen model reads the text already indexed for its documents and records the entities and relationships it finds. No knowledge graph is built, and chat does not change.
+    *   The report gives tokens, time, counts and stored size for each document, and totals and averages for the run. Cost per document, per page and per 1,000 documents is included when you enter the model's prices.
+    *   Spreadsheets and CSV files are loaded, not sent to a model. The report records their rows, columns and memory use.
+    *   The raw extractions can be downloaded and checked by hand, and a later run can repeat the same documents with another model.
+    *   It is an admin API with no page of its own. Results are kept in a private container in the Enhanced Citations storage account until they are deleted.
+    *   (Ref: `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_measure.py`, `route_backend_knowledge_graph_measure.py`, `test_knowledge_graph_extraction_shapes.py`, `test_knowledge_graph_measure_run.py`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2239)
+
 ### **(v1.0.337)**
 
 #### Bug Fixes
