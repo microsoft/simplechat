@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from functions_native_document_inspection import has_retained_native_source, inspect_native_document  # noqa: E402
 from functions_native_audit import build_native_audit  # noqa: E402
+from functions_workspace_conversation_usage import note_document_context_use  # noqa: E402
 from native_document_evidence import (  # noqa: E402
     NativeInspectionRequestError, validate_native_report_request,
 )
@@ -69,6 +70,7 @@ def _load_payload_namespace(document, scope="personal", chunks=None):
         "has_retained_native_source": has_retained_native_source,
         "inspect_native_document": inspect_native_document,
         "build_native_audit": build_native_audit,
+        "note_document_context_use": note_document_context_use,
         "validate_native_report_request": validate_native_report_request,
     }
     for node in tree.body:

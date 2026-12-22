@@ -7,7 +7,7 @@
 // group page resolves these with the rest of its sections, so a section the server does not
 // report stays out of the rail. M7C adds Settings, Activity and Statistics here.
 
-import { Activity, BarChart3, Settings, UserCog } from 'lucide-react';
+import { Activity, BarChart3, MessagesSquare, Settings, UserCog } from 'lucide-react';
 import type { WorkspaceOverviewSection } from '../../components/workspace/WorkspaceOverview';
 import type { GroupManageSectionId } from '../../lib/workspaceContext';
 
@@ -43,5 +43,12 @@ export const GROUP_MANAGE_SECTIONS: GroupManageSection[] = [
         group: 'manage',
         icon: BarChart3,
         blurb: "The group's documents, storage, tokens and members over time.",
+    },
+    {
+        id: 'conversations',
+        label: 'Conversations',
+        group: 'manage',
+        icon: MessagesSquare,
+        blurb: "Which conversations used this group's documents, and who had them.",
     },
 ];

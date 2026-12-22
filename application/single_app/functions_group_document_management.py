@@ -53,6 +53,7 @@ from functions_group_document_access import (
     read_group_download_metadata,
     require_group_document_management_context,
 )
+from functions_legal_hold import LegalHoldRefusal
 from functions_settings import get_settings, is_enhanced_extraction_enabled
 from utils_cache import invalidate_group_search_cache
 
@@ -150,6 +151,8 @@ def group_operation_error(error, operation, *, document_id=None, group_id=None):
         payload, status = {"error": error.description}, error.code
     elif isinstance(error, ScreeningError):
         payload, status = {"error": error.code, "message": error.public_message}, error.status_code
+    elif isinstance(error, LegalHoldRefusal):
+        payload, status = {"error": error.code, "message": str(error)}, error.status_code
     elif isinstance(error, PermissionError):
         payload, status = {"error": "Document not found or access denied."}, 403
     elif getattr(error, "status_code", None) in {409, 412}:

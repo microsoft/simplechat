@@ -178,6 +178,9 @@ def test_schema_does_not_invent_data_lifecycle_fields():
 
     invented = []
     for key in declared_fields():
+        # A field the classic page deliberately lacks is recorded with its reason (from 1.0.339).
+        if key in fields_module.V2_ONLY_FIELDS:
+            continue
         legacy = fields_module.LEGACY_FIELD_NAMES.get(key, [key])
         if not any(name in v1_names for name in legacy):
             invented.append(key)

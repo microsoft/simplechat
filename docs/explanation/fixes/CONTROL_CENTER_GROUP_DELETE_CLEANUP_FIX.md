@@ -1,6 +1,6 @@
 # Control Center Group Delete Cleanup Fix
 
-Fixed/Implemented in version: **1.0.365**
+Fixed/Implemented in version: **1.0.368**
 
 The application version is recorded in `application/single_app/config.py`.
 
@@ -32,7 +32,7 @@ Two approved Control Center actions left a group's data behind and reported the 
 | `functional_tests/test_m365_conversation_lifecycle.py` | The `delete_document` mock returns nothing, as the real function does, and a failed document cleanup must be reported. |
 
 A conversation is kept when one of its messages could not be deleted. Messages that carry the group's id
-but whose conversation no longer exists are deleted as well.
+but whose conversation no longer exists are deleted as well, unless a legal hold covers them.
 
 ### What is reported
 
@@ -44,6 +44,17 @@ but whose conversation no longer exists are deleted as well.
 - Each failure is logged to Application Insights with its document, conversation or message id.
 
 As before, the group itself is deleted even when some of its data could not be. The result now says so.
+
+### Legal hold
+
+- The group is checked before anything changes, and again after its documents are deleted. The group record
+  is deleted only if it has not changed since that second check.
+- A document or conversation that a hold covers is kept whole: a document keeps its search entries, and a
+  conversation keeps its messages. The result says `Kept by your organization`, and the activity record
+  counts it in `documents_kept`, `conversations_kept` or `messages_kept`, apart from the failures.
+- Messages whose conversation no longer exists are checked under that conversation's id and under the
+  shared conversation it became.
+- When a hold can't be checked, the item is kept and counted as a failure.
 
 ## Data left by earlier versions
 
@@ -63,5 +74,6 @@ There is no cleanup for either in this version.
 `functional_tests/test_control_center_group_delete_cleanup.py` runs the real functions against containers
 that enforce the partition keys declared in `config.py`, and a `delete_document` that returns nothing. It
 covers complete deletion, a document that cannot be deleted, search entries that cannot be removed, a
-message that cannot be deleted, and the activity record for each. Six of its seven tests fail on version
-1.0.337. The seventh checks that the real `delete_document` still returns nothing.
+message that cannot be deleted, legal holds on documents, conversations and messages, and the activity
+record for each. Before the fix, six of the first seven tests failed on version 1.0.337; the other checks
+that the real `delete_document` still returns nothing.

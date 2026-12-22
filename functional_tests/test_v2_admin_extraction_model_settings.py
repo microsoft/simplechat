@@ -182,6 +182,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "_ai_connection_error_response": lambda exc: (jsonify({"error": str(exc)}), 400),
             "get_settings": lambda **_kwargs: copy.deepcopy(self.settings),
             "update_settings": update_settings,
+            "legal_hold_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": self.fields_module.normalize_admin_settings_updates,
             "get_admin_settings_fields": self.fields_module.get_admin_settings_fields,
             "get_admin_section_status": self.fields_module.get_admin_section_status,

@@ -15,6 +15,7 @@ import {
     FolderSync,
     KeyRound,
     Link2,
+    MessagesSquare,
     MessageSquareQuote,
     Plug,
     Server,
@@ -29,6 +30,7 @@ import { ActionsSection } from './ActionsSection';
 import { AgentsSection } from './AgentsSection';
 import { ActionEditorPage } from './ActionEditorPage';
 import { AgentEditorPage } from './AgentEditorPage';
+import { ConversationsSection } from './ConversationsSection';
 import { DocumentsSection } from './DocumentsSection';
 import { EndpointsSection } from './EndpointsSection';
 import { FileSourcesSection } from './FileSourcesSection';
@@ -168,6 +170,15 @@ export const WORKSPACE_SECTIONS: WorkspaceSectionDefinition[] = [
         icon: Link2,
         blurb: 'Links that open a chat with an agent or model, and your documents, already chosen.',
         render: () => <LinksSection owner={{ kind: 'personal' }} />,
+    },
+    {
+        id: 'conversations',
+        label: 'Conversations',
+        group: 'manage',
+        icon: MessagesSquare,
+        blurb: 'Which conversations used your documents, including ones you shared.',
+        render: (context) => context.ownerId
+            ? <ConversationsSection scopeType="personal" scopeId={context.ownerId} /> : null,
     },
 ];
 

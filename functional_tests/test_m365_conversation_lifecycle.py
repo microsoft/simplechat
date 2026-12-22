@@ -1,10 +1,10 @@
 # test_m365_conversation_lifecycle.py
 """
 Functional regressions for Microsoft 365 conversation deletion and copying.
-Version: 1.0.365
+Version: 1.0.368
 Implemented in: 0.261.038
 Updated in: 0.261.039 (approved group document cleanup regression)
-Updated in: 1.0.365 (delete_document returns nothing; partial cleanup is reported)
+Updated in: 1.0.368 (delete_document returns nothing; partial cleanup is reported)
 Date: 2026-09-20
 
 Real cancellation, fork/copy, Flask deletion, and retention code run against
@@ -447,7 +447,7 @@ def run_lifecycle_scenarios(runtime):
             call.delete_document(user_id=None, document_id="admin-group-document", group_id="admin-group"),
             call.delete_document_chunks(document_id="admin-group-document", group_id="admin-group"),
             call.invalidate_group_search_cache("admin-group"),
-            call.delete_group("admin-group"),
+            call.delete_group("admin-group", expected_etag=None),
         ], "Approved group deletion skipped or reordered document cleanup side effects.")
         require(state(admin_intent) == "cancelled", "Approved group cleanup left its pending intent active.")
         require("admin-group-conversation" not in config.cosmos_group_conversations_container.items, "Approved group cleanup retained its conversation.")
@@ -471,7 +471,7 @@ def run_lifecycle_scenarios(runtime):
         document_query.assert_called_once()
         require(
             result["success"] is False and "some of its data remains" in result["message"]
-            and cleanup.mock_calls == [call.delete_group("admin-group")],
+            and cleanup.mock_calls == [call.delete_group("admin-group", expected_etag=None)],
             "Approved group deletion did not report a failed document cleanup.",
         )
     require(len(runtime.graph_calls) == calls_before_cleanup, "Copying, cancellation, archival, or retention called Graph.")

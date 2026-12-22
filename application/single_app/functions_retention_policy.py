@@ -26,10 +26,18 @@ from functions_chat_message_blob_files import delete_blob_backed_chat_message_fi
 from functions_activity_logging import log_conversation_deletion, log_conversation_archival
 from functions_collaboration import delete_collaboration_conversation_for_retention
 from functions_orchestration_backing_deletion import delete_orchestration_backing
+from functions_legal_hold import (
+    ConversationHeldError,
+    LegalHoldRefusal,
+    assert_conversation_deletable,
+    assert_document_deletable,
+    assert_group_data_deletable,
+)
 from functions_m365_pending_delivery import cancel_m365_conversation_deliveries
 from functions_conversation_cache import invalidate_conversation_cache_for_item
 from functions_notifications import create_notification, create_group_notification, create_public_workspace_notification
 from functions_thoughts import archive_thoughts_for_conversation, delete_thoughts_for_conversation
+from functions_workspace_conversation_usage import deleted_conversation_state, mark_conversation_usage_state
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from datetime import datetime, timezone, timedelta
@@ -473,6 +481,7 @@ def _delete_standard_conversation_for_retention(
         return None
 
     conversation_item = live_conversation_item
+    assert_conversation_deletable(conversation_item)
     cancel_m365_conversation_deliveries(conversation_id)
     # A grounded chat names its workspace in its primary context, not at the top level.
     grounded_public_workspace_id = (
@@ -567,6 +576,9 @@ def _delete_standard_conversation_for_retention(
         debug_print(
             f"[RETENTION_POLICY] Conversation {conversation_id} was already deleted"
         )
+    mark_conversation_usage_state(
+        conversation_id, deleted_conversation_state(archiving_enabled, by_retention=True),
+    )
 
     invalidate_conversation_cache_for_item(
         conversation_item,
@@ -1092,6 +1104,9 @@ def delete_aged_conversations(
                     source['timestamp_field']: conversation_item.get(source['timestamp_field']),
                     'already_deleted': True,
                 })
+            except ConversationHeldError:
+                # Kept on purpose, so it is not a failure. A later run checks it again.
+                debug_print(f"[RETENTION_POLICY] Kept {conversation_id}: it is on legal hold")
             except Exception as deletion_error:
                 log_event(
                     "[RETENTION_POLICY] Conversation deletion failed",
@@ -1153,7 +1168,8 @@ def delete_aged_documents(retention_days, workspace_type='personal', user_id=Non
     # Documents use 'last_updated' field (not 'last_activity_at' like conversations)
     # Use simple date comparison - documents always have last_updated field
     query = f"""
-        SELECT c.id, c.file_name, c.title, c.last_updated, c.user_id
+        SELECT c.id, c.file_name, c.title, c.last_updated, c.user_id,
+               c.group_id, c.shared_group_ids, c.created_from_chat_upload, c.conversation_id
         FROM c
         WHERE c.{partition_field} = @partition_value
         AND c.last_updated < @cutoff_date
@@ -1166,6 +1182,13 @@ def delete_aged_documents(retention_days, workspace_type='personal', user_id=Non
     
     debug_print(f"Querying aged documents: workspace_type={workspace_type}, partition_field={partition_field}, partition_value={partition_value}, cutoff_date={cutoff_iso}, retention_days={retention_days}")
     
+    if workspace_type == 'group':
+        try:
+            assert_group_data_deletable(group_id)
+        except LegalHoldRefusal:
+            debug_print(f"Kept the aged documents of group {group_id}: they can't be deleted now")
+            return {'count': 0, 'details': []}
+
     try:
         aged_documents = list(container.query_items(
             query=query,
@@ -1187,6 +1210,8 @@ def delete_aged_documents(retention_days, workspace_type='personal', user_id=Non
             title = doc.get('title', file_name)
             doc_user_id = doc.get('user_id') or deletion_user_id
             
+            assert_document_deletable(doc)
+
             # Delete document chunks from search index
             try:
                 delete_document_chunks(document_id, group_id, public_workspace_id)
@@ -1213,6 +1238,8 @@ def delete_aged_documents(retention_days, workspace_type='personal', user_id=Non
             
             debug_print(f"Deleted document {document_id} ({file_name}) due to retention policy")
             
+        except LegalHoldRefusal:
+            debug_print(f"Kept document {doc.get('id')}: it can't be deleted now")
         except CosmosResourceNotFoundError:
             # Document was already deleted - count as success
             doc_id = doc.get('id', 'unknown') if doc else 'unknown'

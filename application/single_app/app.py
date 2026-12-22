@@ -145,6 +145,9 @@ from route_backend_group_file_sources_scoped import *
 from route_backend_group_directory import register_route_backend_group_directory
 from route_backend_group_membership import register_route_backend_group_membership
 from route_backend_group_settings import register_route_backend_group_settings
+from route_backend_legal_hold import register_route_backend_legal_hold
+from route_backend_workspace_conversation_usage import register_route_backend_workspace_conversation_usage
+from functions_workspace_conversation_usage import register_workspace_usage_recording
 from route_backend_control_center import *
 from route_backend_notifications import *
 from route_backend_retention_policy import *
@@ -249,6 +252,9 @@ if SESSION_TYPE == 'filesystem':
 
 Session(app)
 install_merging_session_interface(app)
+
+
+register_workspace_usage_recording(app)
 
 
 def register_route_blueprint(name, registrar, auth_guard=None):
@@ -1722,6 +1728,10 @@ register_route_blueprint('backend_group_membership', register_route_backend_grou
 
 # ------------------- API Group Settings Routes ---------
 register_route_blueprint('backend_group_settings', register_route_backend_group_settings, user_required_blueprint)
+register_route_blueprint(
+    'backend_workspace_conversation_usage', register_route_backend_workspace_conversation_usage, user_required_blueprint,
+)
+register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, user_required_blueprint)
 
 # ------------------- API Control Center Routes ---------
 register_route_blueprint('backend_control_center', register_route_backend_control_center, login_required_blueprint)

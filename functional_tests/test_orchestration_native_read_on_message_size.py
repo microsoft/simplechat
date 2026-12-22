@@ -135,6 +135,8 @@ def payload_reader(monkeypatch):
         "has_retained_native_source": inspection.has_retained_native_source,
         "inspect_native_document": inspection.inspect_native_document,
         "build_native_audit": build_native_audit,
+        "note_document_context_use": importlib.import_module(
+            "functions_workspace_conversation_usage").note_document_context_use,
         "validate_native_report_request": evidence.validate_native_report_request,
     }
     tree = ast.parse((APP_ROOT / "functions_search_service.py").read_text(encoding="utf-8"))

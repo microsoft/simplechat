@@ -15,7 +15,7 @@ import { useTourLauncher } from '../../components/tour/TourLauncher';
 import { EmptyState } from '../../components/ui/primitives';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { WorkspaceShell } from '../../components/workspace/WorkspaceShell';
-import { resolveWorkspaceSections } from '../../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedConversations } from '../../lib/workspaceSections';
 import { OverviewSection } from './OverviewSection';
 import { WORKSPACE_SECTIONS, WORKSPACE_SECTIONS_BY_ID } from './sections';
 import type { WorkspaceSectionContext } from './sections';
@@ -27,7 +27,7 @@ export function WorkspacePage() {
     const { section: requestedSection, resourceId } = useParams<{ section?: string; resourceId?: string }>();
 
     const resolved = useMemo(
-        () => resolveWorkspaceSections(WORKSPACE_SECTIONS, workspace),
+        () => resolveWorkspaceSections(withoutUnreportedConversations(WORKSPACE_SECTIONS, workspace), workspace),
         [workspace],
     );
 

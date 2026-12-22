@@ -2,16 +2,75 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.365)**
+### **(v1.0.368)**
 
 #### Bug Fixes
 
 *   **Approved Group Deletions Remove Everything They Report**
     *   An approved **Delete all documents** for a group left the documents' search index entries behind and reported 0 documents deleted. The entries are now removed and the count is right.
     *   An approved **Delete group** left the group's legacy conversations and messages behind while reporting the group as completely deleted. They are now deleted.
-    *   When something cannot be deleted, the approval is marked failed, and its result and the activity record say how much remains.
+    *   When something cannot be deleted, the approval is marked failed, and its result and the activity record say how much remains. Items under a legal hold are kept, and counted separately.
     *   Data left behind by earlier versions is not cleaned up by this update.
     *   (Ref: `route_backend_control_center.py`, `_execute_delete_documents`, `_execute_delete_group`, `test_control_center_group_delete_cleanup.py`, `CONTROL_CENTER_GROUP_DELETE_CLEANUP_FIX.md`)
+
+### **(v1.0.366)**
+
+#### New Features
+
+*   **Release a Legal Hold With Two People**
+    *   A group's Owner or Admin, or a Control Center administrator, can ask to release a legal hold. A different Owner or Admin of the group, or a platform admin, approves it. The person who asked can never approve.
+    *   A request releases only the hold it was made for, expires after three days and stays on record.
+    *   The group keeps each released hold with the reason and both people.
+    *   Asking is through the API in this version, and requests are decided on the Approvals page.
+    *   (Ref: `functions_approvals.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `LEGAL_HOLD.md`)
+
+### **(v1.0.361)**
+
+#### New Features
+
+*   **Legal Hold Keeps a Group's Documents, Prompts and Memory**
+    *   While a group is on legal hold, its documents and all their versions, its prompts, its agent memory and the group itself can't be deleted. This covers people, retention, file sync and deletions that were approved before the hold was placed.
+    *   Documents another group shares with the held group are kept too, and so are files uploaded in a held conversation.
+    *   A generated file waiting for approval can't be rejected or canceled during a hold, because that would delete it. It can still be approved.
+    *   When a file is gone from its sync source, the document is kept and the sync run carries on.
+    *   A hold still can't be released in this version. Everything is off by default.
+    *   (Ref: `functions_legal_hold.py`, `functions_documents.py`, `functions_file_sync.py`, `functions_retention_policy.py`, `route_backend_control_center.py`, `LEGAL_HOLD.md`)
+
+### **(v1.0.357)**
+
+#### New Features
+
+*   **Legal Hold Keeps a Group's Conversations**
+    *   A group's Owner or Admin, or a Control Center administrator, can put a group on legal hold with a reason and a case number. Conversations that used the group's documents, and the messages in them, then can't be deleted by people or by retention.
+    *   The person is told their organization is keeping the conversation. The message names no group, hold or case.
+    *   If the hold can't be checked, the delete is refused and can be tried again.
+    *   Legal hold needs conversation recording. Neither can be turned off while a group is on hold.
+    *   In this version a hold is placed through the API, covers conversations only, and can't be released yet. Everything is off by default.
+    *   (Ref: `functions_legal_hold.py`, `route_backend_legal_hold.py`, `functions_retention_policy.py`, `functions_collaboration.py`, `route_backend_conversations.py`, `LEGAL_HOLD.md`)
+
+### **(v1.0.356)**
+
+#### New Features
+
+*   **See Which Conversations Used a Workspace's Documents**
+    *   A **Conversations** section lists the conversations that used a workspace's documents: title, person, dates, turns and documents. It never shows what was said. It is in personal, group and public workspaces, and in the group and public workspace details in Control Center.
+    *   Filter by title, state and dates, and export the list as CSV. An export that is not complete says so in its last row.
+    *   Every view and export is written to the activity log first. If that record can't be saved, the list is not shown.
+    *   While a list is on, a notice on the shared workspace's page and in chat says who can see it.
+    *   Admin Settings shows the progress of adding past conversations and can ask for all history to be read again.
+    *   Everything is off by default. The section is not mentioned until an administrator turns a list on.
+    *   (Ref: `ConversationUsageList.tsx`, `ConversationUsageNotice.tsx`, `ConversationUsageBackfillPanel.tsx`, `conversationUsage.ts`, `route_backend_workspace_conversation_usage.py`, `functions_activity_logging.py`, `WORKSPACE_CONVERSATION_USAGE_INDEX.md`)
+
+### **(v1.0.354)**
+
+#### New Features
+
+*   **Past Conversations in the Workspace Conversation List**
+    *   When the workspace conversation index is turned on, a background task adds conversations from before that, including archived and deleted ones.
+    *   Only conversations that saved which documents they used are added. Their dates are approximate and are marked as added from history.
+    *   A daily pass adds use that was not recorded, updates renamed titles and marks deletions made while the index was off.
+    *   Admins can see progress and ask for all history to be read again through the API.
+    *   (Ref: `functions_workspace_conversation_usage_backfill.py`, `background_tasks.py`, `route_backend_workspace_conversation_usage.py`)
 
 ### **(v1.0.344)**
 
@@ -24,6 +83,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Admins control both features under Chat Experience (`enable_suggested_follow_ups`, `enable_memory_suggestions`), and users can turn either off for themselves, in their preferences or straight from the chat with **Turn off suggestions** and **Don't suggest memories**. Turning one off also hides suggestions left under earlier answers. The step adds one model call per answered turn, counted in the turn's token usage.
     *   The fixed phrase list that triggered memory saves and the classic follow-up text parsing with its countdown are removed.
     *   (Ref: `functions_turn_follow_through.py`, `route_backend_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `chat-messages.js`, `test_turn_follow_through.py`, `SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md`)
+### **(v1.0.339)**
+
+#### New Features
+
+*   **Record Which Conversations Use a Workspace's Documents**
+    *   Admins can turn on an index that lists, for each workspace, the conversations that used its documents: who, when, the conversation title and which documents. It never holds what was said.
+    *   It covers chat, document actions, agents, orchestrated runs and workflow runs. A document shared between workspaces is listed for the workspace that owns it and the one it was reached through.
+    *   An entry stays after its conversation is deleted, archived or removed by retention, and shows which of those happened.
+    *   Separate settings let people list conversations for their personal workspace, and let Owners and Admins list them for group and public workspaces. Everything is off by default. This version provides the settings and APIs; the page that shows the list follows.
+    *   Recording starts when the index is turned on.
+    *   (Ref: `functions_workspace_conversation_usage.py`, `route_backend_workspace_conversation_usage.py`, `functions_search.py`, `functions_search_service.py`, `functions_orchestration_executor.py`, `functions_workflow_runner.py`, `admin_settings_fields.py`, `WORKSPACE_CONVERSATION_USAGE_INDEX.md`)
 
 ### **(v1.0.337)**
 

@@ -143,6 +143,7 @@ from content_screening.service import (
     get_effective_policy,
     prepare_document_deletion,
 )
+from functions_legal_hold import assert_document_deletable
 
 
 def prepare_document_upload(document_id, user_id, temp_file_path, original_filename, group_id=None, public_workspace_id=None,
@@ -687,6 +688,7 @@ def delete_screened_document(scan_id, actor_id, *, repository=None, storage=None
     marker = document.get(SCREENING_FIELD) or {}
     if marker.get("scan_id") != scan_id:
         raise ScreeningConflictError()
+    assert_document_deletable(document)
     prepare_document_deletion(document, actor_id, repository=repository, storage=storage)
     from functions_documents import delete_document, delete_document_chunks
 
@@ -1425,6 +1427,8 @@ def decide_review(scan_id, actor_id, etag, action, reason, *, acknowledge_flags=
         resolve_content_screening_approval(result, actor_id, "delete")
         return review_summary(result)
     _require_current(scan, document, etag)
+    if action == "delete":
+        assert_document_deletable(document)
     retry = action == "retry_publication"
     if retry:
         if not _retryable_publication(scan) or (scan.get("review_decision") or {}).get("actor_id") != actor_id:

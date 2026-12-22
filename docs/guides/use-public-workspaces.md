@@ -188,6 +188,15 @@ conditionally. If someone else changes the same workspace at that moment, a
 save that can't be applied answers "The public workspace changed while your
 request was being saved. Try again." Nothing else is lost, so try again.
 
+### See which conversations used the workspace's documents
+
+From version **1.0.356**, the owner and admins find **Conversations** under
+**Manage** when an administrator has turned the list on. It shows who used the
+workspace's documents, when, in which conversation and which documents, never
+what was said. Filter it, or choose **Export CSV**. Viewing and exporting are
+recorded in the activity log, and everyone who opens the workspace sees a notice
+that its conversations can be listed.
+
 ## Use the classic workspace
 
 1. Open **Public Workspaces**.

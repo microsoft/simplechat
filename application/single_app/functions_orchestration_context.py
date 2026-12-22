@@ -1532,22 +1532,25 @@ def resolve_candidate_documents(
 
     try:
         from functions_search import hybrid_search
+        from functions_workspace_conversation_usage import without_workspace_usage
 
-        results = hybrid_search(
-            query,
-            user_id,
-            document_source_selection=seeds.get('document_source_selection'),
-            document_source_conversation_id=conversation_id,
-            top_n=CANDIDATE_PROBE_TOP_N,
-            doc_scope=seeds.get('doc_scope') or 'all',
-            active_group_ids=seeds.get('active_group_ids') or None,
-            active_public_workspace_id=seeds.get('active_public_workspace_ids') or None,
-            # A picked tag is part of the question. Probing without it would offer the
-            # planner documents the user has already excluded, and the plan would then be
-            # built around a candidate they did not want considered.
-            tags_filter=seeds.get('tags') or None,
-            document_filter_mode=seeds.get('document_filter_mode') or 'intersection',
-        )
+        # The planner is offered candidates here. A step that reads one records its use.
+        with without_workspace_usage():
+            results = hybrid_search(
+                query,
+                user_id,
+                document_source_selection=seeds.get('document_source_selection'),
+                document_source_conversation_id=conversation_id,
+                top_n=CANDIDATE_PROBE_TOP_N,
+                doc_scope=seeds.get('doc_scope') or 'all',
+                active_group_ids=seeds.get('active_group_ids') or None,
+                active_public_workspace_id=seeds.get('active_public_workspace_ids') or None,
+                # A picked tag is part of the question. Probing without it would offer the
+                # planner documents the user has already excluded, and the plan would then be
+                # built around a candidate they did not want considered.
+                tags_filter=seeds.get('tags') or None,
+                document_filter_mode=seeds.get('document_filter_mode') or 'intersection',
+            )
     except PublicChatScopeError:
         raise
     except Exception as exc:

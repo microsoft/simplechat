@@ -63,6 +63,7 @@ from functions_search import (
 )
 from functions_settings import get_settings, get_user_settings
 from functions_workflow_document_selection import selected_document_context_validator, selected_source_matches
+from functions_workspace_conversation_usage import note_document_context_use
 from public_chat_scope_state import aggregate_public_workspace_ids, current_public_chat_scope
 
 
@@ -1055,6 +1056,7 @@ def get_document_chunks_payload(
 
     if not chunks:
         raise LookupError("Document content is not available for review")
+    note_document_context_use(document_context, user_id)
 
     windows = build_document_chunk_windows(
         chunks,
@@ -1361,6 +1363,7 @@ def get_document_accessibility_payload(
     # used to return the whole report again with every page: run 18, NASA-16 read 119 records
     # in 13 pages and carried the accessibility metadata, audit and styles 13 times.
     continuation = bool(native_cursor) and (native_inspection is not None or excel_inspection is not None)
+    note_document_context_use(document_context, user_id)
     report = {}
     if word_inspection is not None:
         report["word_inspection"] = word_inspection

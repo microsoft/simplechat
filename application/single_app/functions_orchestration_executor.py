@@ -112,6 +112,7 @@ from functions_orchestration_result_runtime import (
 from functions_orchestration_results import ResultUnavailableError
 from functions_workflow_collections import CollectionSizeError
 from functions_workflow_result_store import WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError
+from functions_workspace_conversation_usage import workspace_usage_scope
 from functions_task_completeness import context_only_review_step_ids
 from functions_orchestration_failures import (
     ACTION_CALL_OUTCOMES, ANSWER_PREPARATION_REFUSED, AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, RECORDS_COLUMNS_NOT_FILLED,
@@ -1220,12 +1221,20 @@ def execute_plan(
     version = plan_contract_version(plan)
     if version != getattr(context, 'plan_contract_version', None):
         raise ResultContractError('result_version_unsupported')
-    with public_chat_execution_scope(context, user_id, settings):
+    with public_chat_execution_scope(context, user_id, settings), _document_usage_scope(context, user_id):
         return _execute_dependency_plan(
             plan, context, settings=settings, user_id=user_id, emit=emit,
             cancel_requested=cancel_requested, persist=persist, get_adapter=get_adapter,
             checkpoints=checkpoints,
         )
+
+
+def _document_usage_scope(context, user_id):
+    """Record the run's document use once. A step resumed outside a run records its own."""
+    return workspace_usage_scope(
+        user_id, getattr(context, 'conversation_id', None),
+        source='orchestration', run_id=getattr(context, 'run_id', None),
+    )
 
 
 def _dependency_request_context(context):
@@ -1396,7 +1405,10 @@ def _run_dependency_step(
         # to create. Every other Gather or Reason step stays unable to publish anything.
         capability = get_capability(step['capability_id'], contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
         publishes = step['role'] == 'render' or (capability or {}).get('publishes_generated_images') is True
-        with public_chat_execution_scope(scoped, user_id, settings), orchestration_file_policy(allow_generated_files=publishes), model_scope:
+        with (
+            public_chat_execution_scope(scoped, user_id, settings), _document_usage_scope(context, user_id),
+            orchestration_file_policy(allow_generated_files=publishes), model_scope,
+        ):
             if step['capability_id'] == 'render_file':
                 result = _render_dependency_step(
                     runtime_step, scoped, settings=settings, user_id=user_id, cancel_requested=cancel_probe,

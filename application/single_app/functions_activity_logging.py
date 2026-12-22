@@ -2105,6 +2105,150 @@ def log_general_admin_action(
         return False
 
 
+def log_legal_hold_placed(
+    group_id: str,
+    user_id: str,
+    user_email: str,
+    reason: str,
+    case_number: str = '',
+    from_control_center: bool = False
+) -> None:
+    """
+    Record that a group was put on legal hold. The hold itself also names who placed it and why.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the person who placed the hold
+        user_email (str): Email of the person who placed the hold
+        reason (str): Why the hold was placed
+        case_number (str): The matter it belongs to, if one was given
+        from_control_center (bool): True when an administrator placed it in Control Center
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'legal_hold_placed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'legal_hold': {
+                'source': 'control_center' if from_control_center else 'workspace',
+                'reason': reason,
+                'case_number': case_number,
+            },
+            'description': 'Placed a legal hold on the group',
+        })
+    except Exception as error:
+        log_event(
+            message='A legal hold was placed but its activity record could not be saved.',
+            extra={'group_id': group_id, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
+def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
+    """
+    Record that a group's legal hold was released. The group keeps the released hold too.
+
+    Args:
+        group_id (str): ID of the group
+        hold (Dict[str, Any]): The released hold, as functions_legal_hold.release_legal_hold returns it
+    """
+    try:
+        approver = hold['release_approved_by']
+        actor_id = coerce_activity_log_user_id(approver['user_id'])
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'legal_hold_released',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': approver['email']},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'legal_hold': {
+                'reason': hold['release_reason'],
+                'case_number': hold.get('case_number', ''),
+                'requested_by': hold['release_requested_by']['email'],
+                'approval_id': hold['release_request_id'],
+            },
+            'description': 'Released the legal hold on the group',
+        })
+    except Exception as error:
+        log_event(
+            message='A legal hold was released but its activity record could not be saved.',
+            extra={'group_id': group_id, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
+def log_conversation_list_access(
+    user_id: str,
+    user_email: str,
+    scope_type: str,
+    scope_id: str,
+    exported: bool = False,
+    from_control_center: bool = False,
+    filters: Optional[dict] = None
+) -> bool:
+    """
+    Record that someone viewed or exported the conversations that used a workspace.
+
+    Who talked about a workspace's documents is itself sensitive, so the caller refuses the
+    request when this returns False.
+
+    Args:
+        user_id (str): User ID of the person reading the list
+        user_email (str): Email of the person reading the list
+        scope_type (str): personal, group or public
+        scope_id (str): ID of the workspace
+        exported (bool): True for a CSV export, False for a view
+        from_control_center (bool): True when an administrator read it in Control Center
+        filters (dict, optional): The filters that were applied
+    """
+    activity_type = 'conversation_list_exported' if exported else 'conversation_list_viewed'
+    try:
+        reader_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        context = {'scope_type': scope_type}
+        if scope_type == 'group':
+            context['group_id'] = scope_id
+        elif scope_type == 'public':
+            context['public_workspace_id'] = scope_id
+        else:
+            context['personal_workspace_id'] = scope_id
+        verb = 'Exported' if exported else 'Viewed'
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': reader_id,
+            'activity_type': activity_type,
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': reader_id, 'email': user_email},
+            'workspace_type': scope_type,
+            'workspace_context': context,
+            'conversation_list': {
+                'source': 'control_center' if from_control_center else 'workspace',
+                'filters': {key: value for key, value in (filters or {}).items() if value},
+            },
+            'description': f'{verb} the list of conversations that used this workspace',
+        })
+        return True
+    except Exception as error:
+        log_event(
+            message='Conversation list access could not be recorded.',
+            extra={'scope_type': scope_type, 'activity_type': activity_type, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+        return False
+
+
 def log_file_sync_activity(
     user_id: str,
     action: str,

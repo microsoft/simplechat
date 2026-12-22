@@ -162,6 +162,7 @@ import { useDictation } from '../../lib/useDictation';
 import { VoiceInput, type RecordingState } from './VoiceInput';
 import { VoiceReplyControl } from './VoiceReplyControl';
 import { WebSearchNotice } from './WebSearchNotice';
+import { ChatConversationNotice } from '../workspace/ConversationUsageNotice';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { useImageEditCapability } from '../../lib/imageRevisions';
 import {
@@ -2185,6 +2186,12 @@ export function Composer({
                 {/* Above the input, matching the classic interface: the warning belongs
                     next to the message it is about, not below the send button. */}
                 <WebSearchNotice active={options.webSearch} />
+                <ChatConversationNotice
+                    documents={Boolean(options.documentSearch || publicWorkspaceSelection || contextItems.length)}
+                    group={Boolean(bootstrap?.scope?.active_group_id) || contextItems.some((item) => item.scope.kind === 'group')}
+                    publicWorkspace={Boolean(publicWorkspaceSelection || bootstrap?.scope?.active_public_workspace_id)
+                        || contextItems.some((item) => item.scope.kind === 'public')}
+                />
                 {!agentActive && !(orchestrating && autoModelRouting) && reasoningNotice?.key === reasoningKey &&
                     reasoningNotice.effectiveEffort === derivedReasoning && (
                     <p role="status" className="mb-2 rounded-xl bg-warn-soft px-3 py-2 text-xs text-warn">

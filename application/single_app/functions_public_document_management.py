@@ -49,6 +49,7 @@ from functions_file_sync import (
     apply_synced_document_delete_action,
     build_synced_document_delete_guard,
 )
+from functions_legal_hold import LegalHoldRefusal
 from functions_public_document_access import (
     PublicDocumentReadError,
     _validate_public_read_id,
@@ -156,6 +157,8 @@ def public_operation_error(error, operation, *, document_id=None, workspace_id=N
         payload, status = {"error": error.description}, error.code
     elif isinstance(error, ScreeningError):
         payload, status = {"error": error.code, "message": error.public_message}, error.status_code
+    elif isinstance(error, LegalHoldRefusal):
+        payload, status = {"error": error.code, "message": str(error)}, error.status_code
     elif isinstance(error, PermissionError):
         payload, status = {"error": "Document not found or access denied."}, 403
     elif getattr(error, "status_code", None) in {409, 412}:

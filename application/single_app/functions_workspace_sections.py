@@ -31,6 +31,7 @@ from functions_governance import (
     is_governance_access_allowed,
 )
 from functions_settings import is_user_workflows_enabled_for_user
+from functions_workspace_conversation_usage import workspace_conversation_list_enabled
 
 # Order matters: it is the order the sections are presented in, within their groups.
 WORKSPACE_SECTION_IDS = (
@@ -44,6 +45,7 @@ WORKSPACE_SECTION_IDS = (
     "identities",
     "endpoints",
     "links",
+    "conversations",
 )
 
 # Grouping is reported with the availability so the two interfaces agree on where a
@@ -61,6 +63,8 @@ WORKSPACE_SECTION_GROUPS = {
     "endpoints": "connections",
     # "sharing" is what you hand to other people: the chat links a workspace owns.
     "links": "sharing",
+    # Reported only while an administrator has turned the conversation list on.
+    "conversations": "manage",
 }
 
 _DENIED_BY_GOVERNANCE = "Your administrator has restricted your access to this capability."
@@ -213,6 +217,8 @@ def build_workspace_section_availability(
         ),
         "links": _section(chat_links_enabled(source_settings), CHAT_LINKS_DISABLED_REASON),
     }
+    if workspace_conversation_list_enabled(source_settings, "personal"):
+        sections["conversations"] = _section(True)
 
     for section_id, section in sections.items():
         section["group"] = WORKSPACE_SECTION_GROUPS[section_id]

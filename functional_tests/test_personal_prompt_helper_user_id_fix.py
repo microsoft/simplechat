@@ -103,7 +103,14 @@ def load_functions_prompts_module():
         lambda user_id, reason=None: fake_bootstrap_cache.bumps.append(("user", user_id, reason))
     )
 
-    replacements = {"config": fake_config, "functions_chat_bootstrap_cache": fake_bootstrap_cache}
+    # Only a group's prompts can be on legal hold. test_legal_hold_group_data.py covers that.
+    fake_legal_hold = types.ModuleType("functions_legal_hold")
+    fake_legal_hold.assert_group_data_deletable = lambda _group_id: None
+
+    replacements = {
+        "config": fake_config, "functions_chat_bootstrap_cache": fake_bootstrap_cache,
+        "functions_legal_hold": fake_legal_hold,
+    }
     previous = {name: sys.modules.get(name) for name in replacements}
     sys.modules.update(replacements)
 

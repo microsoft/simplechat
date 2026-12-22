@@ -68,6 +68,7 @@ from functions_keyvault import (
     ui_trigger_word,
 )
 from functions_public_workspaces import find_public_workspace_by_id, get_user_role_in_public_workspace
+from functions_legal_hold import ItemHeldError, assert_document_deletable
 from functions_settings import (
     get_settings,
     normalize_file_sync_allowed_group_ids,
@@ -4273,6 +4274,9 @@ def _handle_remote_deletes(source: Dict[str, Any], existing_items: Dict[str, Dic
                 _delete_synced_document(source, item["document_id"])
                 status = "remote_deleted"
                 counts["deleted"] = counts.get("deleted", 0) + 1
+            except ItemHeldError:
+                # Kept, not failed. A later run deletes it if the hold has ended.
+                status = "remote_missing"
             except Exception as delete_error:
                 status = "delete_failed"
                 run_fields["error_message"] = FILE_SYNC_PUBLIC_ITEM_ERROR_MESSAGE
@@ -4506,6 +4510,8 @@ def apply_synced_document_delete_action(
         group_id=group_id,
         public_workspace_id=public_workspace_id,
     )
+    # A refused delete must not stop the file from syncing.
+    assert_document_deletable(document_metadata)
     file_sync_metadata = (document_metadata or {}).get("file_sync") or {}
     source_id = file_sync_metadata.get("source_id")
     remote_path = file_sync_metadata.get("remote_path")

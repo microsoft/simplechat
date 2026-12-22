@@ -32,6 +32,7 @@ from agent_execution_context import AgentExecutionCancelled, capture_execution_i
 from dataclasses import replace
 from functions_workflow_execution import current_workflow_execution
 from public_source_policy import current_public_source_policy, public_source_policy_context
+from functions_workspace_conversation_usage import set_workspace_usage_conversation, workspace_usage_scope
 
 # The identity and scopes run_personal_workflow opens before it starts the run.
 RUN_SCOPE = {
@@ -41,6 +42,8 @@ RUN_SCOPE = {
     "current_public_source_policy": current_public_source_policy,
     "public_source_policy_context": public_source_policy_context,
     "action_usage_identity": action_usage_identity,
+    "set_workspace_usage_conversation": set_workspace_usage_conversation,
+    "workspace_usage_scope": workspace_usage_scope,
     "_workflow_delegation_scope": lambda identity=None: nullcontext(),
     "AgentExecutionCancelled": AgentExecutionCancelled,
 }

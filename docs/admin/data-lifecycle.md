@@ -187,6 +187,46 @@ are removed. Documents are always deleted permanently, whether archiving is on o
 | --- | --- | --- | --- |
 | Archive deleted conversations | Copies deleted conversations and messages to the archive instead of deleting them outright. | Off | `enable_conversation_archiving`; "Enable Conversation Archiving" on the classic page; capability toggle |
 
+#### Workspace conversations
+
+The same section can also record which conversations used each workspace's documents: who, when, the conversation title
+and which documents. It never records what was said. An entry stays after its conversation is
+deleted, and shows whether the conversation was archived, deleted or removed by retention.
+
+Titles are generated from the conversation, so they can hint at its content. Tell people before
+you turn a list on.
+
+Recording starts when the index is turned on. A background task then adds earlier conversations
+that saved which documents they used, with approximate dates, and checks for changes once a day.
+Entries are not a copy of the conversation: this is not legal hold.
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Record which conversations use workspace documents | Keeps the list for every workspace. Control Center administrators can read it. | Off | `enable_workspace_conversation_usage_index`; capability toggle |
+| Personal workspaces can list their conversations | People see conversations that used documents in their personal workspace, including other people's conversations that used a document they shared. | Off | `enable_personal_workspace_conversation_visibility`; needs the index |
+| Group owners and admins can list conversations | Owners and Admins see who used the group's documents, when, and the conversation title. | Off | `enable_group_workspace_conversation_visibility`; needs the index |
+| Public workspace owners and admins can list conversations | Owners and Admins see who used the workspace's documents, when, and the conversation title. | Off | `enable_public_workspace_conversation_visibility`; needs the index |
+
+**Past conversations**, below the switch, shows how far adding earlier conversations has got, and
+can ask for all history to be read again.
+
+The lists are in the new interface: **Conversations** under **Manage** in a workspace, and the
+**Conversations** tab of a group or public workspace in Control Center. Every view and export is
+recorded in the activity log. While a list is on, people see a notice on the workspace's page and
+in chat that says who can list their conversations.
+
+**Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
+administrator, put a group on hold. The group, its documents, prompts and agent memory, and the
+conversations that used its documents then can't be deleted by people, by retention or by file
+sync, whatever the retention periods say. It needs conversation
+recording, and neither can be turned off while a group is on hold. Let **Past conversations**
+finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
+and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
+Placing a hold and asking to end it are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+
+For how the list is kept, see
+[Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
+
 ## Common tasks
 
 1. **Keep group records for a year.** Switch **Group workspaces** on, set both group defaults

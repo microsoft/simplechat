@@ -136,6 +136,17 @@ from datetime import datetime, timedelta, timezone
 from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_legal_hold import (
+    LegalHoldRefusal,
+    LegalHoldUnavailableError,
+    assert_conversation_deletable,
+    assert_document_deletable,
+    assert_group_data_deletable,
+    assert_group_deletable,
+    release_legal_hold,
+)
+from functions_activity_logging import log_legal_hold_released
+from public_errors import PublicError
 from functions_route_errors import log_route_exception
 
 
@@ -3919,6 +3930,11 @@ def register_route_backend_control_center(bp):
             except Exception as ex:
                 return jsonify({'error': 'Group not found'}), 404
             
+            try:
+                assert_group_deletable(group_id)
+            except LegalHoldRefusal as error:
+                return jsonify({'error': str(error), 'code': error.code}), error.status_code
+
             # Create approval request
             approval = create_approval_request(
                 request_type=TYPE_DELETE_GROUP,
@@ -3984,6 +4000,11 @@ def register_route_backend_control_center(bp):
             except Exception as ex:
                 return jsonify({'error': 'Group not found'}), 404
             
+            try:
+                assert_group_data_deletable(group_id)
+            except LegalHoldRefusal as error:
+                return jsonify({'error': str(error), 'code': error.code}), error.status_code
+
             # Create approval request
             approval = create_approval_request(
                 request_type=TYPE_DELETE_DOCUMENTS,
@@ -4963,7 +4984,7 @@ def register_route_backend_control_center(bp):
                     if action == 'delete_documents':
                         # Delete all documents for this workspace
                         # Query all documents
-                        doc_query = "SELECT c.id FROM c WHERE c.public_workspace_id = @workspace_id"
+                        doc_query = "SELECT c.id, c.created_from_chat_upload, c.conversation_id FROM c WHERE c.public_workspace_id = @workspace_id"
                         doc_params = [{"name": "@workspace_id", "value": workspace_id}]
                         
                         docs_to_delete = list(cosmos_public_documents_container.query_items(
@@ -4975,6 +4996,7 @@ def register_route_backend_control_center(bp):
                         deleted_count = 0
                         for doc in docs_to_delete:
                             try:
+                                assert_document_deletable(doc)
                                 delete_document_chunks(
                                     document_id=doc['id'],
                                     public_workspace_id=workspace_id,
@@ -7026,12 +7048,9 @@ def register_route_backend_control_center(bp):
             # Execute the approved action
             execution_result = _execute_approved_action(approval, user_id, user_email, user_name)
             
-            return jsonify({
-                'success': True,
-                'message': 'Request approved and executed',
-                'approval': approval,
-                'execution_result': execution_result
-            }), 200
+            return _approval_outcome_response(approval, execution_result)
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7088,6 +7107,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Request denied',
                 'approval': approval
             }), 200
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7282,12 +7303,9 @@ def register_route_backend_control_center(bp):
             # Execute the approved action
             execution_result = _execute_approved_action(approval, user_id, user_email, user_name)
             
-            return jsonify({
-                'success': True,
-                'message': 'Request approved and executed',
-                'approval': approval,
-                'execution_result': execution_result
-            }), 200
+            return _approval_outcome_response(approval, execution_result)
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7343,6 +7361,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Request denied',
                 'approval': approval
             }), 200
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7405,6 +7425,9 @@ def register_route_backend_control_center(bp):
                 # Execute delete user documents
                 result = _execute_delete_user_documents(approval, executor_id, executor_email, executor_name)
 
+            elif request_type == TYPE_RELEASE_LEGAL_HOLD:
+                result = _execute_release_legal_hold(approval)
+
             elif request_type in {TYPE_WARN_USER, TYPE_SUSPEND_USER, TYPE_BLOCK_USER}:
                 result = _execute_safety_violation_request(approval, executor_id, executor_email, executor_name)
             
@@ -7444,6 +7467,26 @@ def register_route_backend_control_center(bp):
                 result_message=f"Execution error: {str(e)}"
             )
             raise
+
+    def _execute_release_legal_hold(approval):
+        """Release the hold an approved request names. A hold placed since is left alone."""
+        try:
+            hold = release_legal_hold(approval)
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+        log_legal_hold_released(approval['group_id'], hold)
+        return {'success': True, 'message': 'The legal hold was released.'}
+
+    def _approval_outcome_response(approval, execution_result):
+        """Answer an approval. A release that changed nothing is reported as a failure."""
+        if approval.get('request_type') == TYPE_RELEASE_LEGAL_HOLD and not execution_result['success']:
+            return jsonify({'error': execution_result['message'], 'execution_result': execution_result}), 409
+        return jsonify({
+            'success': True,
+            'message': 'Request approved and executed',
+            'approval': approval,
+            'execution_result': execution_result
+        }), 200
 
     def _execute_safety_violation_request(approval, executor_id, executor_email, executor_name):
         """Execute an approved safety violation warning or user access restriction."""
@@ -8055,6 +8098,8 @@ def register_route_backend_control_center(bp):
         """Execute delete all documents action."""
         try:
             group_id = approval['group_id']
+            # The hold may have been placed after the request was approved.
+            assert_group_data_deletable(group_id)
             
             debug_print(f"🔍 [DELETE_GROUP_DOCS] Starting deletion for group_id: {group_id}")
             
@@ -8092,6 +8137,7 @@ def register_route_backend_control_center(bp):
             
             deleted_count = 0
             failed_document_ids = []
+            kept_document_ids = []
             search_cleanup_failed_document_ids = []
             
             # Use proper deletion APIs for each document
@@ -8108,6 +8154,11 @@ def register_route_backend_control_center(bp):
                         document_id=doc_id,
                         group_id=group_id
                     )
+                except LegalHoldRefusal as refusal:
+                    # Refused before anything changed, so its search entries stay too.
+                    unchecked = isinstance(refusal, LegalHoldUnavailableError)
+                    (failed_document_ids if unchecked else kept_document_ids).append(doc_id)
+                    continue
                 except Exception as doc_error:
                     failed_document_ids.append(doc.get('id'))
                     log_route_exception('Failed to delete a group document', doc_error, {
@@ -8138,12 +8189,15 @@ def register_route_backend_control_center(bp):
             
             failed_count = len(failed_document_ids)
             search_failed_count = len(search_cleanup_failed_document_ids)
-            complete = not failed_count and not search_failed_count
+            kept_count = len(kept_document_ids)
+            complete = not failed_count and not search_failed_count and not kept_count
             if complete:
                 message = f'Deleted {deleted_count} documents'
                 description = f"All documents deleted from group (approved by {executor_email})"
             else:
                 message = f'Deleted {deleted_count} of {len(documents)} documents.'
+                if kept_count:
+                    message += f' Kept by your organization: {kept_count}.'
                 if failed_count:
                     message += f' Could not be deleted: {failed_count}.'
                 if search_failed_count:
@@ -8163,9 +8217,11 @@ def register_route_backend_control_center(bp):
                 'group_id': group_id,
                 'group_name': approval['group_name'],
                 'documents_deleted': deleted_count,
+                'documents_kept': kept_count,
                 'documents_failed': failed_count,
                 'documents_search_cleanup_failed': search_failed_count,
-                # Capped so the record stays small. Every failure is in the application log.
+                # Capped so the record stays small.
+                'kept_document_ids': kept_document_ids[:100],
                 'failed_document_ids': failed_document_ids[:100],
                 'search_cleanup_failed_document_ids': search_cleanup_failed_document_ids[:100],
                 'approval_id': approval['id'],
@@ -8180,6 +8236,8 @@ def register_route_backend_control_center(bp):
                 'message': message
             }
             
+        except LegalHoldRefusal as error:
+            return {'success': False, 'message': str(error)}
         except Exception as e:
             debug_print(f"[DELETE_GROUP_DOCS] Fatal error: {e}")
             log_route_exception('Failed to delete documents', e)
@@ -8193,7 +8251,7 @@ def register_route_backend_control_center(bp):
             debug_print(f"🔍 [DELETE_WORKSPACE_DOCS] Starting deletion for workspace_id: {workspace_id}")
             
             # Query all documents for this workspace
-            query = "SELECT c.id FROM c WHERE c.public_workspace_id = @workspace_id"
+            query = "SELECT c.id, c.created_from_chat_upload, c.conversation_id FROM c WHERE c.public_workspace_id = @workspace_id"
             parameters = [{"name": "@workspace_id", "value": workspace_id}]
             
             debug_print(f"🔍 [DELETE_WORKSPACE_DOCS] Query: {query}")
@@ -8213,6 +8271,7 @@ def register_route_backend_control_center(bp):
                     doc_id = doc['id']
                     debug_print(f"🗑️ [DELETE_WORKSPACE_DOCS] Deleting document {doc_id}")
                     
+                    assert_document_deletable(doc)
                     # Delete document chunks and metadata using proper APIs
                     delete_document_chunks(
                         document_id=doc_id,
@@ -8321,16 +8380,31 @@ def register_route_backend_control_center(bp):
             log_route_exception('Failed to delete workspace', e)
             return {'success': False, 'message': 'Failed to delete workspace. See the application log for details.'}
 
+    def _assert_message_conversation_deletable(group_id, conversation_id):
+        """Refuse to delete messages whose conversation record is gone but is still held.
+
+        A held conversation can be listed under the shared conversation it became, so that one
+        is checked as well.
+        """
+        assert_conversation_deletable({'id': conversation_id, 'group_id': group_id})
+        for conversation in cosmos_collaboration_conversations_container.query_items(
+            query="SELECT * FROM c WHERE c.legacy_source_conversation_id = @conversation_id",
+            parameters=[{"name": "@conversation_id", "value": conversation_id}],
+            enable_cross_partition_query=True,
+        ):
+            assert_conversation_deletable(conversation)
+
     def _delete_legacy_group_conversations(group_id, conversations):
         """Delete a group's legacy conversations and messages, and count what was left.
 
         Conversations are partitioned by id and messages by conversation_id. Messages are
         found through their conversation, because group_id is not a field every message
-        record carries. A conversation whose messages remain is kept.
+        record carries. A conversation whose messages remain is kept. A held conversation is
+        kept with its messages, and counted apart from the failures.
         """
         counts = {
-            'conversations_deleted': 0, 'conversations_failed': 0,
-            'messages_deleted': 0, 'messages_failed': 0,
+            'conversations_deleted': 0, 'conversations_kept': 0, 'conversations_failed': 0,
+            'messages_deleted': 0, 'messages_kept': 0, 'messages_failed': 0,
         }
 
         def delete_messages(messages):
@@ -8355,6 +8429,8 @@ def register_route_backend_control_center(bp):
         for conversation in conversations:
             conversation_id = conversation['id']
             try:
+                # A hold may have been placed while the documents were being deleted.
+                assert_conversation_deletable(conversation)
                 messages = list(cosmos_group_messages_container.query_items(
                     query="SELECT c.id, c.conversation_id FROM c WHERE c.conversation_id = @conversation_id",
                     parameters=[{"name": "@conversation_id", "value": conversation_id}],
@@ -8370,6 +8446,9 @@ def register_route_backend_control_center(bp):
                 counts['conversations_deleted'] += 1
             except CosmosResourceNotFoundError:
                 pass  # Already gone.
+            except LegalHoldRefusal as refusal:
+                unchecked = isinstance(refusal, LegalHoldUnavailableError)
+                counts['conversations_failed' if unchecked else 'conversations_kept'] += 1
             except Exception as conversation_error:
                 counts['conversations_failed'] += 1
                 log_route_exception('Failed to delete a legacy group conversation', conversation_error, {
@@ -8377,25 +8456,48 @@ def register_route_backend_control_center(bp):
                 })
 
         # Messages that name the group but whose conversation no longer exists.
+        strays = {}
         try:
-            kept = {conversation['id'] for conversation in conversations}
-            delete_messages([
-                message for message in cosmos_group_messages_container.query_items(
-                    query="SELECT c.id, c.conversation_id FROM c WHERE c.group_id = @group_id",
-                    parameters=[{"name": "@group_id", "value": group_id}],
-                    enable_cross_partition_query=True,
-                )
-                if message.get('conversation_id') not in kept
-            ])
+            handled = {conversation['id'] for conversation in conversations}
+            for message in cosmos_group_messages_container.query_items(
+                query="SELECT c.id, c.conversation_id FROM c WHERE c.group_id = @group_id",
+                parameters=[{"name": "@group_id", "value": group_id}],
+                enable_cross_partition_query=True,
+            ):
+                if message.get('conversation_id') not in handled:
+                    strays.setdefault(message.get('conversation_id'), []).append(message)
         except Exception as message_error:
             counts['messages_failed'] += 1
             log_route_exception('Failed to look up legacy group messages', message_error, {'group_id': group_id})
+        for conversation_id, messages in strays.items():
+            try:
+                try:
+                    cosmos_group_conversations_container.read_item(
+                        item=conversation_id, partition_key=conversation_id,
+                    )
+                    # The conversation exists and is not one of this group's, so it keeps them.
+                    counts['messages_kept'] += len(messages)
+                    continue
+                except CosmosResourceNotFoundError:
+                    pass
+                _assert_message_conversation_deletable(group_id, conversation_id)
+                delete_messages(messages)
+            except LegalHoldRefusal as refusal:
+                unchecked = isinstance(refusal, LegalHoldUnavailableError)
+                counts['messages_failed' if unchecked else 'messages_kept'] += len(messages)
+            except Exception as message_error:
+                counts['messages_failed'] += len(messages)
+                log_route_exception('Failed to check the conversation of legacy group messages', message_error, {
+                    'group_id': group_id, 'conversation_id': conversation_id,
+                })
         return counts
 
     def _execute_delete_group(approval, executor_id, executor_email, executor_name):
         """Execute delete entire group action."""
         try:
             group_id = approval['group_id']
+            # The hold may have been placed after the request was approved.
+            assert_group_deletable(group_id)
 
             try:
                 query = "SELECT * FROM c WHERE c.group_id = @group_id"
@@ -8408,7 +8510,12 @@ def register_route_backend_control_center(bp):
                 for conversation in conversations:
                     if conversation.get('group_id') != group_id:
                         raise PermissionError('Conversation is outside the approved group.')
+                    # Another group's hold can cover it.
+                    assert_conversation_deletable(conversation)
+                for conversation in conversations:
                     cancel_m365_conversation_deliveries(conversation['id'])
+            except LegalHoldRefusal:
+                raise
             except Exception as error:
                 log_event(
                     "[CONTROL_CENTER] Unable to stop outgoing Microsoft 365 actions before group deletion.",
@@ -8423,12 +8530,15 @@ def register_route_backend_control_center(bp):
             # First delete all documents
             document_result = _execute_delete_documents(approval, executor_id, executor_email, executor_name)
 
+            # Deleting the documents can take a while. Check again before the rest.
+            group_etag = assert_group_deletable(group_id)
+
             # Delete the legacy group conversations and their messages
             conversation_counts = _delete_legacy_group_conversations(group_id, conversations)
             
             # Finally, delete the group itself using proper API
             debug_print(f"🗑️ [DELETE GROUP] Deleting group document using delete_group() API")
-            delete_group(group_id)
+            delete_group(group_id, expected_etag=group_etag)
             debug_print(f"✅ [DELETE GROUP] Group {group_id} successfully deleted")
             
             problems = []
@@ -8438,6 +8548,11 @@ def register_route_backend_control_center(bp):
                 problems.append(
                     f"Conversations not deleted: {conversation_counts['conversations_failed']}. "
                     f"Messages not deleted: {conversation_counts['messages_failed']}."
+                )
+            if conversation_counts['conversations_kept'] or conversation_counts['messages_kept']:
+                problems.append(
+                    f"Conversations kept by your organization: {conversation_counts['conversations_kept']}. "
+                    f"Other messages kept: {conversation_counts['messages_kept']}."
                 )
             if problems:
                 message = f"The group was deleted, but some of its data remains. {' '.join(problems)}"
@@ -8469,6 +8584,8 @@ def register_route_backend_control_center(bp):
                 'message': message
             }
             
+        except LegalHoldRefusal as error:
+            return {'success': False, 'message': str(error)}
         except Exception as e:
             log_route_exception('Failed to delete group', e)
             return {'success': False, 'message': 'Failed to delete group. See the application log for details.'}

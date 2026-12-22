@@ -47,6 +47,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 import functions_m365_citations as citations  # noqa: E402
 import functions_workflow_schedules as schedules  # noqa: E402
+from functions_workspace_conversation_usage import set_workspace_usage_conversation  # noqa: E402
 from semantic_kernel import Kernel  # noqa: E402
 from semantic_kernel.connectors.ai.chat_completion_client_base import ChatCompletionClientBase  # noqa: E402
 from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior  # noqa: E402
@@ -164,6 +165,7 @@ class RunHarness:
             "workflow_run_time_context": schedules.workflow_run_time_context,
             "WORKFLOW_SCHEDULED_TRIGGER_TYPES": schedules.WORKFLOW_SCHEDULED_TRIGGER_TYPES,
             "RESULTS_RECEIPT_KEY": "results_receipt",
+            "set_workspace_usage_conversation": set_workspace_usage_conversation,
             "AgentExecutionCancelled": exception("AgentExecutionCancelled"),
             "M365ApprovalRequired": exception("M365ApprovalRequired"),
             "M365SignInRequired": exception("M365SignInRequired"),

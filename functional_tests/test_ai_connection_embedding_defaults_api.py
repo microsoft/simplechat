@@ -266,6 +266,7 @@ class AdminApiHarness:
             "keyvault_model_endpoint_save_helper": stage_secret,
             "keyvault_model_endpoint_cleanup_helper": self.capture_credential_cleanup,
             "keyvault_model_endpoint_delete_helper": lambda *_args, **_kwargs: self.events.append("delete"),
+            "legal_hold_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": lambda updates, _current: (copy.deepcopy(updates), {}, []),
             "get_admin_settings_api_secret_fields": lambda: [],
             "get_secret_field_keys": set,

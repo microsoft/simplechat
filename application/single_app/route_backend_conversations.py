@@ -96,6 +96,7 @@ from functions_group import get_user_groups
 from functions_public_workspaces import get_public_source_workspace_ids, resolve_public_chat_workspace_ids
 from public_chat_scope_state import PublicChatScopeError
 from functions_azure_maps import refresh_azure_maps_message_citations
+from functions_legal_hold import ConversationHeldError, LegalHoldUnavailableError, assert_conversation_deletable
 from functions_message_artifacts import (
     build_message_artifact_payload_map,
     filter_assistant_artifact_items,
@@ -119,6 +120,7 @@ from functions_simplechat_operations import (
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_activity_logging import log_conversation_creation, log_conversation_deletion, log_conversation_archival
 from functions_thoughts import archive_thoughts_for_conversation, delete_thoughts_for_conversation
+from functions_workspace_conversation_usage import deleted_conversation_state, mark_conversation_usage_state
 from functions_orchestration_recovery import (
     cleanup_conversation_checkpoints,
     conversation_cleanup_failure_context,
@@ -166,6 +168,15 @@ def _enroll_retained_orchestration_outputs(user_id, conversation_id, run_id):
     from functions_orchestration_bootstrap import build_orchestration_cleanup_service
 
     return build_orchestration_cleanup_service(user_id, conversation_id).enroll_run_cleanup(run_id)
+
+
+def _conversation_for_hold_check(conversation_id):
+    """The conversation a message belongs to. One without a record is still checked by its id."""
+    try:
+        # bac-check: ignore reviewed: read only after the route has checked who may delete the message, used only to refuse the delete, and never returned.
+        return cosmos_conversations_container.read_item(item=conversation_id, partition_key=conversation_id)
+    except CosmosResourceNotFoundError:
+        return {'id': conversation_id}
 
 
 def _conversation_delete_failure(error, conversation_id, *, stage, is_bulk=False):
@@ -2150,6 +2161,12 @@ def register_route_backend_conversations(bp):
             return jsonify(payload), status_code
 
         try:
+            # Before anything is canceled, archived or removed.
+            assert_conversation_deletable(conversation_item)
+        except (ConversationHeldError, LegalHoldUnavailableError) as held:
+            return jsonify({'error': held.public_message, 'code': held.code}), held.status_code
+
+        try:
             cancel_m365_conversation_deliveries(conversation_id)
         except Exception as error:
             payload, status_code = _conversation_delete_failure(
@@ -2268,6 +2285,7 @@ def register_route_backend_conversations(bp):
                 partition_key=conversation_id
             )
             bump_conversation_cache_version(user_id, reason="conversation_deleted")
+            mark_conversation_usage_state(conversation_id, deleted_conversation_state(archiving_enabled))
             # TODO: Delete any facts that were stored with this conversation.
         except Exception as error:
             payload, status_code = _conversation_delete_failure(
@@ -2317,6 +2335,18 @@ def register_route_backend_conversations(bp):
                         'error': 'Conversation not found or access denied.',
                         'code': 'conversation_unavailable',
                         'status_code': 404,
+                    })
+                    continue
+
+                try:
+                    assert_conversation_deletable(conversation_item)
+                except (ConversationHeldError, LegalHoldUnavailableError) as held:
+                    failed_ids.append(conversation_id)
+                    failures.append({
+                        'conversation_id': conversation_id,
+                        'error': held.public_message,
+                        'code': held.code,
+                        'status_code': held.status_code,
                     })
                     continue
 
@@ -2404,6 +2434,7 @@ def register_route_backend_conversations(bp):
                     partition_key=conversation_id
                 )
                 
+                mark_conversation_usage_state(conversation_id, deleted_conversation_state(archiving_enabled))
                 success_count += 1
                 
             except Exception as error:
@@ -3569,6 +3600,11 @@ def register_route_backend_conversations(bp):
                     return jsonify({'error': 'Conversation not found'}), 404
             elif message_user_id != user_id:
                 return jsonify({'error': 'You can only delete your own messages'}), 403
+
+            try:
+                assert_conversation_deletable(_conversation_for_hold_check(conversation_id))
+            except (ConversationHeldError, LegalHoldUnavailableError) as held:
+                return jsonify({'error': held.public_message, 'code': held.code}), held.status_code
             
             # Collect messages to delete
             messages_to_delete = []

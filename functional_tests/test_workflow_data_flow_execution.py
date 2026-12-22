@@ -18,6 +18,7 @@ from cosmos_document_utils import normalize_cosmos_document  # noqa: E402
 from test_workflow_task_result_handoff import build_inventory_run
 from functions_workflow_bindings import WorkflowInputError, load_workflow_reference
 from functions_workflow_results import authorize_workflow_task_result_read, load_workflow_task_input
+from functions_workspace_conversation_usage import set_workspace_usage_conversation
 
 
 def run(runner, workflow):
@@ -203,6 +204,7 @@ def test_real_run_entrypoint_persists_the_deliverable_outcome(expected_count, al
         "publish_workflow_results": lambda *args, **kwargs: None,
         "_create_workflow_priority_alert": lambda *args, **kwargs: None,
         "log_workflow_run": lambda **kwargs: None,
+        "set_workspace_usage_conversation": set_workspace_usage_conversation,
     })
     result = runner["_run_personal_workflow_impl"](
         workflow, run_id="run-inventory", actor_user_id="owner",

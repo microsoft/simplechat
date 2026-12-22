@@ -379,6 +379,7 @@ from functions_source_review import (
     validate_url_access_request,
 )
 from functions_thoughts import ThoughtTracker
+from functions_workspace_conversation_usage import set_workspace_usage_conversation, workspace_usage_scope
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
     get_max_auto_invoke_attempts,
@@ -13900,6 +13901,10 @@ def run_personal_workflow(workflow, trigger_source='manual', user_roles=None, ac
             run_id=resolved_run_id,
             trigger_type=trigger_source,
         ),
+        workspace_usage_scope(
+            execution_actor_id, workflow.get('conversation_id'), source='workflow',
+            run_id=resolved_run_id, workflow_id=workflow.get('id'),
+        ),
     ):
         try:
             return _run_personal_workflow_impl(
@@ -14242,6 +14247,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 ),
             )
             conversation_id = str(conversation.get('id') or '')
+            set_workspace_usage_conversation(conversation_id)
             if execution_workflow.get('tasks'):
                 execution_result = _execute_workflow_task_sequence(
                     execution_workflow,

@@ -2,12 +2,13 @@
 # test_control_center_group_delete_cleanup.py
 """
 Functional test for approved group deletion cleanup.
-Version: 1.0.365
-Implemented in: 1.0.365
+Version: 1.0.368
+Implemented in: 1.0.368
 
 This test ensures that the approved "delete all documents" and "delete group" actions
 remove a group's search entries, legacy conversations and legacy messages, and that
-what could not be removed is reported in the result and the activity record.
+what could not be removed is reported in the result and the activity record. What a legal
+hold covers is kept, and reported as kept rather than as a failure.
 
 The real route functions run against containers that enforce partition keys the way
 Cosmos DB does, and against a delete_document that returns None as the real one does.
@@ -82,6 +83,11 @@ class PartitionedContainer:
             rows = [row for row in rows if row.get(field) == value]
         return iter(copy.deepcopy(rows))
 
+    def read_item(self, item, partition_key):
+        if (partition_key, item) not in self.items:
+            raise CosmosResourceNotFoundError(status_code=404)
+        return CosmosDict(copy.deepcopy(self.items[(partition_key, item)]), response_headers={})
+
     def delete_item(self, item, partition_key):
         if item in self.fail_deletes:
             raise RuntimeError("storage unavailable")
@@ -99,6 +105,10 @@ class World:
         self.search_entries = {}
         self.fail_documents = set()
         self.fail_search = set()
+        self.shared = PartitionedContainer("cosmos_collaboration_conversations_container")
+        self.held_documents, self.held_conversations, self.unchecked = set(), set(), set()
+        self.group_held = False
+        self.after_documents = lambda: None
         self.deleted_groups = []
         self.logged = []
 
@@ -110,18 +120,26 @@ class World:
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
             "delete_document": self.delete_document,
             "delete_document_chunks": self.delete_document_chunks,
-            "delete_group": self.deleted_groups.append,
-            "invalidate_group_search_cache": lambda group_id: None,
+            "delete_group": lambda group_id, expected_etag=None: self.deleted_groups.append((group_id, expected_etag)),
+            "invalidate_group_search_cache": lambda group_id: self.after_documents(),
+            "cosmos_collaboration_conversations_container": self.shared,
+            "assert_group_data_deletable": self.assert_group,
+            "assert_group_deletable": self.assert_group,
+            "assert_conversation_deletable": self.assert_conversation,
             "cancel_m365_conversation_deliveries": lambda conversation_id: None,
             "debug_print": lambda *args, **kwargs: None,
             "log_event": lambda *args, **kwargs: None,
             "log_route_exception": lambda context, exc, extra=None: self.logged.append((context, extra)),
             "uuid": uuid, "datetime": datetime,
         }
-        nested = {"_execute_delete_documents", "_execute_delete_group"}
-        source = (APP / "route_backend_control_center.py").read_text(encoding="utf-8")
-        if "def _delete_legacy_group_conversations(" in source:
-            nested.add("_delete_legacy_group_conversations")
+        run_definitions("functions_legal_hold.py", {
+            "LegalHoldRefusal", "ConversationHeldError", "ItemHeldError", "LegalHoldUnavailableError",
+        }, namespace)
+        self.names = namespace
+        nested = {
+            "_execute_delete_documents", "_execute_delete_group",
+            "_delete_legacy_group_conversations", "_assert_message_conversation_deletable",
+        }
         run_definitions(
             "route_backend_control_center.py", set(), namespace,
             register="register_route_backend_control_center", nested=nested,
@@ -133,7 +151,22 @@ class World:
         self.documents.add(id=identifier, group_id=GROUP, type="document_metadata")
         self.search_entries[identifier] = 2
 
+    def assert_group(self, group_id):
+        if self.group_held:
+            raise self.names["ItemHeldError"]()
+        return "group-etag"
+
+    def assert_conversation(self, conversation):
+        if conversation["id"] in self.unchecked:
+            raise self.names["LegalHoldUnavailableError"]()
+        if conversation["id"] in self.held_conversations:
+            raise self.names["ConversationHeldError"]()
+
     def delete_document(self, user_id, document_id, group_id=None):
+        if document_id in self.unchecked:
+            raise self.names["LegalHoldUnavailableError"]()
+        if document_id in self.held_documents:
+            raise self.names["ItemHeldError"]()
         if document_id in self.fail_documents:
             raise RuntimeError("document is busy")
         self.documents.delete_item(document_id, document_id)
@@ -216,7 +249,7 @@ def test_deleting_a_group_removes_its_conversations_and_messages(world):
     assert world.conversations.ids() == {"conv-other"}
     assert world.messages.ids() == {"m-other"}
     assert result == {"success": True, "message": "Group completely deleted"}
-    assert world.deleted_groups == [GROUP]
+    assert world.deleted_groups == [(GROUP, "group-etag")]
     record = world.record("group_deletion")
     assert (record["conversations_deleted"], record["messages_deleted"]) == (2, 4)
     assert (record["conversations_failed"], record["messages_failed"]) == (0, 0)
@@ -239,10 +272,71 @@ def test_a_group_deletion_reports_documents_that_remain(world):
     world.add_document("doc-1")
     world.fail_documents.add("doc-1")
     result = world.run_group()
-    assert world.deleted_groups == [GROUP]
+    assert world.deleted_groups == [(GROUP, "group-etag")]
     assert result["success"] is False
     assert "Could not be deleted: 1." in result["message"]
     assert "completely deleted" not in world.record("group_deletion")["description"]
+
+
+def test_a_held_document_is_kept_and_not_counted_as_a_failure(world):
+    for identifier in ("doc-1", "doc-2", "doc-3"):
+        world.add_document(identifier)
+    world.held_documents.add("doc-1")
+    world.unchecked.add("doc-2")
+    result = world.run_documents()
+    assert world.documents.ids() == {"doc-1", "doc-2"} and set(world.search_entries) == {"doc-1", "doc-2"}
+    assert result == {
+        "success": False,
+        "message": "Deleted 1 of 3 documents. Kept by your organization: 1. Could not be deleted: 1.",
+    }
+    record = world.record("group_documents_deletion")
+    assert (record["documents_deleted"], record["documents_kept"], record["documents_failed"]) == (1, 1, 1)
+    assert record["kept_document_ids"] == ["doc-1"] and record["failed_document_ids"] == ["doc-2"]
+
+
+def test_a_hold_placed_while_the_documents_are_deleted_stops_the_rest(world):
+    seed_conversations(world)
+    world.after_documents = lambda: setattr(world, "group_held", True)
+    conversations, messages = world.conversations.ids(), world.messages.ids()
+    result = world.run_group()
+    assert result == {"success": False, "message": str(world.names["ItemHeldError"]())}
+    assert (world.conversations.ids(), world.messages.ids()) == (conversations, messages)
+    assert world.deleted_groups == []
+
+
+def test_a_conversation_held_meanwhile_is_kept_with_its_messages(world):
+    seed_conversations(world)
+    world.after_documents = lambda: world.held_conversations.add("conv-1")
+    result = world.run_group()
+    assert world.conversations.ids() == {"conv-1", "conv-other"}
+    assert world.messages.ids() == {"m-1", "m-2", "m-other"}
+    assert result["success"] is False
+    assert "Conversations kept by your organization: 1." in result["message"]
+    assert "not deleted" not in result["message"]
+    record = world.record("group_deletion")
+    assert (record["conversations_kept"], record["conversations_failed"], record["messages_failed"]) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("held_id", ["conv-gone", "shared-1"])
+def test_messages_of_a_held_conversation_without_a_record_are_kept(world, held_id):
+    seed_conversations(world)
+    world.shared.add(id="shared-1", legacy_source_conversation_id="conv-gone")
+    world.held_conversations.add(held_id)
+    result = world.run_group()
+    assert world.messages.ids() == {"m-stray", "m-other"}
+    assert "Other messages kept: 1." in result["message"]
+    record = world.record("group_deletion")
+    assert (record["messages_kept"], record["messages_failed"]) == (1, 0)
+
+
+def test_messages_are_kept_when_their_hold_cannot_be_checked_or_their_conversation_is_elsewhere(world):
+    seed_conversations(world)
+    world.messages.add(id="m-elsewhere", conversation_id="conv-other", group_id=GROUP)
+    world.unchecked.add("conv-gone")
+    world.run_group()
+    assert world.messages.ids() == {"m-stray", "m-elsewhere", "m-other"}
+    record = world.record("group_deletion")
+    assert (record["messages_kept"], record["messages_failed"]) == (1, 1)
 
 
 if __name__ == "__main__":
