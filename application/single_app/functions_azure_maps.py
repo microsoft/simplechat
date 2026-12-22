@@ -7,7 +7,7 @@ import json
 import logging
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, quote_plus, urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -21,6 +21,12 @@ AZURE_MAPS_PLUGIN_DISPLAY_NAME = "Azure Maps (OpenLayers)"
 AZURE_MAPS_RENDER_TYPE = "azure_maps_openlayers"
 AZURE_MAPS_DEFAULT_ENDPOINT = "https://atlas.microsoft.com"
 AZURE_MAPS_TILE_API_VERSION = "2024-04-01"
+# The lookup services' versions (functions_azure_maps_services.py). The map server pins the same ones.
+AZURE_MAPS_GEOCODE_API_VERSION = "2025-01-01"
+# The later Search versions have no points of interest, so nearby search stays on 1.0.
+AZURE_MAPS_SEARCH_API_VERSION = "1.0"
+AZURE_MAPS_ROUTE_API_VERSION = "2025-01-01"
+AZURE_MAPS_TIMEZONE_API_VERSION = "1.0"
 AZURE_MAPS_DEFAULT_TILESET_ID = "microsoft.base.road"
 AZURE_MAPS_DEFAULT_LANGUAGE = "en-US"
 AZURE_MAPS_DEFAULT_VIEW = "Auto"
@@ -33,14 +39,45 @@ AZURE_MAPS_INLINE_BLOCK_PREFIX = "{{map:"
 AZURE_MAPS_SOURCE_DIRECT = "azure_maps"
 AZURE_MAPS_SOURCE_SHARED_SERVER = "shared_map_server"
 AZURE_MAPS_SOURCES = (AZURE_MAPS_SOURCE_DIRECT, AZURE_MAPS_SOURCE_SHARED_SERVER)
+# The groups of lookup functions an action can turn on, and what each one adds. Every lookup is billed.
+AZURE_MAPS_LOOKUP_GROUPS = {
+    "place_lookup": ("find_place", "describe_location", "get_timezone"),
+    "routing": ("get_route", "get_reachable_area"),
+    "nearby_search": ("search_nearby",),
+}
+
+
+def _additional_fields(manifest: Any) -> Dict[str, Any]:
+    manifest = manifest if isinstance(manifest, dict) else {}
+    fields = manifest.get("additionalFields") or manifest.get("additional_fields") or {}
+    return fields if isinstance(fields, dict) else {}
 
 
 def get_azure_maps_source(manifest: Any) -> str:
     """The map source an Azure Maps action uses. Actions saved before the choice existed call Azure Maps."""
-    manifest = manifest if isinstance(manifest, dict) else {}
-    fields = manifest.get("additionalFields") or manifest.get("additional_fields") or {}
-    source = str(fields.get("map_source") or "").strip().lower() if isinstance(fields, dict) else ""
+    source = str(_additional_fields(manifest).get("map_source") or "").strip().lower()
     return source if source in AZURE_MAPS_SOURCES else AZURE_MAPS_SOURCE_DIRECT
+
+
+def normalize_lookup_groups(raw_groups: Any) -> Dict[str, bool]:
+    """Each lookup group and whether it is on. Only a true value turns one on."""
+    raw_groups = raw_groups if isinstance(raw_groups, dict) else {}
+    return {group: raw_groups.get(group) is True for group in AZURE_MAPS_LOOKUP_GROUPS}
+
+
+def get_lookup_function_names(manifest: Any) -> Tuple[str, ...]:
+    """The lookup functions an action turned on. Actions saved before the switches existed have none."""
+    groups = normalize_lookup_groups(_additional_fields(manifest).get("lookup_groups"))
+    return tuple(name for group, names in AZURE_MAPS_LOOKUP_GROUPS.items() if groups[group] for name in names)
+
+
+def build_azure_maps_auth_headers(manifest: Any) -> Dict[str, str]:
+    """The sign-in headers for an Azure Maps action's own calls. The key never goes in a URL."""
+    auth = manifest.get("auth") if isinstance(manifest, dict) else None
+    key = str((auth if isinstance(auth, dict) else {}).get("key") or "").strip()
+    if not key:
+        raise ValueError("This action is missing its Azure Maps subscription key.")
+    return {"subscription-key": key}
 
 
 def _build_fernet_cipher() -> Fernet:

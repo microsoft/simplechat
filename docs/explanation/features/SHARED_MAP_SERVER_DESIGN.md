@@ -400,8 +400,17 @@ Out of scope for the proof of concept:
 - Retention, archiving and deletion.
 - Rate limiting per caller and per person.
 - Other basemaps, including for clouds without Azure Maps.
-- GeoJSON and KML export, a static map image for documents, geocoding and routing.
+- GeoJSON and KML export, and a static map image for documents.
 - Deployer modules and private networking.
+
+### Location lookups
+
+Built in map server `0.2.0` (SimpleChat **1.0.346**). The map server answers six lookups with its own Azure Maps
+identity, so an action that uses the shared map still needs no key: `POST /v1/geocode`, `/v1/reverse-geocode`,
+`/v1/search`, `/v1/route`, `/v1/reachable-area` and `/v1/timezone`. They need the caller's app role and no actor,
+because they store nothing. Each takes a typed request with its own limits and returns Azure Maps' JSON. Without an
+Azure Maps account they answer 404 `lookups_unavailable`. See
+[Azure Maps location services](AZURE_MAPS_LOCATION_SERVICES.md).
 
 ## Phase 1 as built
 

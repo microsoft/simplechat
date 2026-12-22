@@ -58,6 +58,7 @@ DECLARED_PANES = {
         "core-plugin-toggles",
         "actions-config",
         "shared-map-server-card",
+        "azure-maps-lookups-card",
     ),
     "enterprise-connections": ("m365-enterprise-connection", "m365-retrieval-configuration"),
     "inbound-mcp": ("inbound-mcp-configuration",),

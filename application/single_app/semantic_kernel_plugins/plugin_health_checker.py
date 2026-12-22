@@ -756,6 +756,13 @@ class PluginHealthChecker:
                     "Azure Maps plugin requires auth.key with an Azure Maps subscription key",
                     'auth.key',
                 ))
+            additional_fields = manifest.get('additionalFields')
+            lookup_groups = additional_fields.get('lookup_groups') if isinstance(additional_fields, dict) else None
+            if lookup_groups is not None and not isinstance(lookup_groups, dict):
+                errors.append(SettingError(
+                    "Azure Maps location lookups must be an object of on or off switches",
+                    'additionalFields.lookup_groups',
+                ))
         
         return len(errors) == 0, errors
 

@@ -87,6 +87,11 @@ def _load_plugin():
             SHARED_MAP_FUNCTION_NAMES=(),
             SharedMapActionFunctions=type("SharedMapActionFunctions", (), {}),
         ),
+        # This action turned no location lookups on (test_azure_maps_location_services.py covers those).
+        "functions_azure_maps_lookup_action": _module(
+            "functions_azure_maps_lookup_action",
+            AzureMapsLookupFunctions=type("AzureMapsLookupFunctions", (), {"enabled_lookup_functions": lambda self: ()}),
+        ),
         "semantic_kernel_plugins": package,
         "semantic_kernel_plugins.base_plugin": _module("semantic_kernel_plugins.base_plugin", BasePlugin=BasePlugin),
         "semantic_kernel_plugins.plugin_invocation_logger": _module(

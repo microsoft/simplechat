@@ -22,7 +22,7 @@ Draws maps in chat from places, routes and areas an agent knows about. The actio
 
 ## Why and when to use it
 
-Use it when an agent needs to turn known locations, areas, or paths into a map inside chat. Do not use it for general GIS editing or broad geocoding.
+Use it when an agent needs to turn locations, areas, or paths into a map inside chat, or to look up a place, a route or the area within reach of a point. Do not use it for general GIS editing or for geocoding whole files.
 
 ## Before you start
 
@@ -93,6 +93,58 @@ version. **Open map at this point** shows the map as it stood after that change,
 the new chat the map opens in a panel beside the conversation, or full screen, with each phase as a layer you can hide,
 a legend by category, a timeline to replay earlier versions, and changes outlined as they arrive. The map button in the
 conversation header opens it too. The classic chat opens the map on a page of its own.
+
+## Location lookups
+
+From version **1.0.346**, an action can look places up in Azure Maps, with either map source. Without lookups, an agent
+only has the coordinates in the conversation, a document or its own memory. With them, it asks Azure Maps and maps the
+answer.
+
+### Turn them on
+
+Lookups are off until both of these are done, because Azure Maps bills each one:
+
+1. An admin turns on **Allow Location Lookups** under Admin Settings, Actions, **Azure Maps Location Lookups**, and sets
+   how many lookups a person and a conversation can make.
+2. The action's Configuration turns on the lookups it should offer.
+
+| Switch on the action | Functions it adds |
+|---|---|
+| **Look up places, addresses and time zones** | `find_place`, `describe_location`, `get_timezone` |
+| **Get routes and reachable areas** | `get_route`, `get_reachable_area` |
+| **Find places nearby** | `search_nearby` |
+
+With the Azure Maps source, lookups use the action's own subscription key. With the shared map server source, they go
+through the map server, which needs version **0.2.0** or later and an Azure Maps account.
+
+### What each one does
+
+| Function | What it returns | Limits |
+|---|---|---|
+| `find_place` | Places that match a name or address, with coordinates, address and confidence. | Up to 10 matches |
+| `describe_location` | The nearest address or area to a point. | |
+| `search_nearby` | Places of a kind near a point, nearest first. | Up to 25 places within 50 km |
+| `get_route` | Distance, duration, each leg and the route's line. Driving, truck or walking. | 2 to 25 stops, up to 2,000 points |
+| `get_reachable_area` | The area within a travel time or distance. Driving or truck. | Up to 120 minutes or 200 km |
+| `get_timezone` | The time zone, UTC offset and local time at a point. | |
+
+When a name could mean more than one place, the agent gets every match and is told to show them and ask, not to choose.
+A route with more points than it returns is simplified, and the result says from how many points to how many.
+
+### Privacy and cost
+
+What a person looks up is sent to Azure Maps. SimpleChat's logs record which lookup ran, how long it took and how many
+results it had, and never the address, place or coordinates. The lookup and its result stay in the conversation, like
+any other tool call. Each lookup is one billed Azure Maps transaction.
+
+### When a lookup doesn't work
+
+| Message | What to do |
+|---|---|
+| Location lookup isn't configured | The shared map server runs without an Azure Maps account. Deploy it again with `-AzureMapsMode existing` or `new`. |
+| The shared map server is an earlier version | Deploy the map server again to update it. |
+| Azure Maps refused this action's sign-in | Check the subscription key with Test connection. |
+| Has used its location lookups for now | Wait for the time shown, or have an admin raise the limit. |
 
 ## Photos and facts on a point
 

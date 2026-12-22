@@ -1,5 +1,8 @@
 # tiles.py
-"""Azure Maps raster tiles for the map viewer, fetched with the server's own credentials and cached in memory."""
+"""Azure Maps raster tiles for the map viewer, fetched with the server's own credentials and cached in memory.
+
+The sign-in here (``auth_headers``) also serves the lookups (``lookups.py``).
+"""
 
 import collections
 import logging
@@ -67,7 +70,7 @@ class TileService:
             "language": TILE_LANGUAGE,
             "view": TILE_VIEW,
         }
-        headers = await self._auth_headers()
+        headers = await self.auth_headers()
         try:
             response = await self._client().get(
                 f"{self._settings.azure_maps_endpoint}/map/tile", params=params, headers=headers, timeout=TILE_TIMEOUT_SECONDS,
@@ -94,7 +97,7 @@ class TileService:
             self._http = httpx.AsyncClient()
         return self._http
 
-    async def _auth_headers(self) -> Dict[str, str]:
+    async def auth_headers(self) -> Dict[str, str]:
         if self._settings.azure_maps_key:
             return {"subscription-key": self._settings.azure_maps_key}
         if time.time() > self._token_expires_on - TOKEN_REFRESH_MARGIN_SECONDS:
