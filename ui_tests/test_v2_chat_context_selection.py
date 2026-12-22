@@ -330,6 +330,11 @@ class ContextApi:
                 )
                 return
 
+            usage = re.fullmatch(r"/api/documents/([^/]+)/usage", path)
+            if usage and usage[1] in {document["id"] for document in DOCUMENTS["personal"]}:
+                route.fulfill(json={"document_id": usage[1], "usage": []})
+                return
+
             for collection, scope in COLLECTIONS.items():
                 if path == f"{collection}/tags":
                     route.fulfill(json={"tags": [{"name": TAGS[scope]}]})
