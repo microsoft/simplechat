@@ -8,10 +8,22 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Uploads up to 5 GB by Default, with a Limit for Each File Type**
     *   A new deployment accepts files up to 5000 MB; the default was 150 MB. **An existing deployment keeps the limit it has saved** until an admin changes it. Before you raise it, read the sizing guidance under **Knowledge > Document Extraction > Maximum File Size**.
-    *   Office files, pictures, spreadsheets, audio and video have limits of their own, set beside the general one, because the service that reads them has a lower limit. **These also apply to existing deployments.** If yours allows more than 64 MB, note that pictures now stop at 64 MB unless you raise that limit.
+    *   Office files, pictures, spreadsheets, GeoJSON, audio and video have limits of their own, set beside the general one, because the service that reads them has a lower limit. **These also apply to existing deployments.** If yours allows more than 64 MB, note that pictures now stop at 64 MB unless you raise that limit.
     *   A file over its limit is refused before it is sent, in both interfaces and now also in the classic chat, with a message that gives the limit and the reason. The server applies the same limits while the file arrives, instead of after it has been received in full.
     *   The application now refuses any request over 5 GB. An oversized upload is answered with HTTP 413 and JSON; a chat upload over the limit was answered with 400 before. When one file of a multi-file request is over its limit, the whole request is refused.
     *   (Ref: `functions_upload_limits.py`, `functions_settings.py`, `app.py`, `config.py`, `admin_settings_fields.py`, `upload-size-limits.js`, `uploadSizeLimits.ts`, `test_upload_size_limits.py`, `UPLOAD_SIZE_LIMITS.md`)
+
+### **(v1.0.338)**
+
+#### New Features
+
+*   **GeoJSON Files Can Be Uploaded And Mapped**
+    *   Workspace uploads (personal, group and public) and chat uploads now accept `.geojson` (`application/geo+json`). Until now these files were rejected at upload. Upload dialogs list them under "Maps and geospatial data", and a workflow can select documents by this file type.
+    *   Each file is validated as RFC 7946 GeoJSON: a FeatureCollection, a Feature or a geometry, in WGS 84 longitude/latitude, with closed polygon rings. A file that fails is rejected with an error that names the failing member.
+    *   The index holds a file summary (geometry types, feature count, bounding box, collection members) and one record per feature with its id, properties, bounding box and exact `[longitude, latitude]` coordinates. Those are the arrays the Azure Maps action and the shared map server take, so chat and orchestration can draw an uploaded file's shapes on a map. With Enhanced Citations, the original file is stored unchanged.
+    *   Records use the JSON chunk size. A feature too large for one chunk is indexed with its bounding box and vertex count, without its coordinates.
+    *   The document record holds the file's bounding box, feature count, geometry types and coordinate reference system (`geo_bbox`, `geo_feature_count`, `geo_geometry_types`, `geo_crs`).
+    *   (Ref: `functions_geojson.py`, `functions_documents.py`, `config.py`, `route_frontend_chats.py`, `functions_mixed_source_orchestration.py`, `functions_workflow_document_selection.py`, `document_scans.py`, `chatUploads.ts`, `GEOJSON_UPLOAD_SUPPORT.md`, `test_geojson_upload_support.py`)
 
 ### **(v1.0.337)**
 

@@ -18,6 +18,7 @@ mimetypes.add_type('application/vnd.ms-outlook', '.msg')
 mimetypes.add_type('application/onenote', '.one')
 mimetypes.add_type('application/onenote', '.onepkg')
 mimetypes.add_type('application/xml', '.xsd')
+mimetypes.add_type('application/geo+json', '.geojson')
 import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
@@ -72,6 +73,7 @@ __all__ = [
     "BASE_ALLOWED_EXTENSIONS",
     "DOCUMENT_EXTENSIONS",
     "EMAIL_EXTENSIONS",
+    "GEOSPATIAL_EXTENSIONS",
     "IMAGE_EXTENSIONS",
     "MAX_CONTENT_LENGTH",
     "ONENOTE_EXTENSIONS",
@@ -269,6 +271,7 @@ SCHEMA_EXTENSIONS = {'xsd'}
 VISIO_EXTENSIONS = {'vsdx'}
 EMAIL_EXTENSIONS = {'msg'}
 ONENOTE_EXTENSIONS = {'one', 'onepkg'}
+GEOSPATIAL_EXTENSIONS = {'geojson'}
 
 # Updates to image, video, audio, or Visio extensions should also be made in static/js/chat/chat-enhanced-citations.js if the new file types can be natively rendered in the browser.
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'bmp', 'tiff', 'tif', 'heif', 'heic'}
@@ -304,6 +307,7 @@ def get_allowed_extensions(enable_video=False, enable_audio=False):
     extensions.update(VISIO_EXTENSIONS)
     extensions.update(EMAIL_EXTENSIONS)
     extensions.update(ONENOTE_EXTENSIONS)
+    extensions.update(GEOSPATIAL_EXTENSIONS)
 
     if enable_video:
         extensions.update(VIDEO_EXTENSIONS)
@@ -337,6 +341,10 @@ def get_allowed_extension_categories(enable_video=False, enable_audio=False, ena
         {
             'name': 'OneNote (typed text and tables)',
             'extensions': ONENOTE_EXTENSIONS,
+        },
+        {
+            'name': 'Maps and geospatial data',
+            'extensions': GEOSPATIAL_EXTENSIONS,
         },
     ]
 

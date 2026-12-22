@@ -30,6 +30,7 @@ The limit for a file is the lower of the general limit and its type's ceiling.
 | Office files; PDF when Enhanced Citations is off | 500 MB | 500 MB | Document Intelligence S0, [500 MB per document](https://learn.microsoft.com/azure/ai-services/document-intelligence/service-limits). F0 accepts 4 MB | `upload_limit_extraction_mb` |
 | Pictures | 64 MB | 500 MB | `MAX_INPUT_IMAGE_BYTES`, the bound for previews and image analysis | `upload_limit_picture_mb` |
 | CSV and Excel | 250 MB | 5000 MB | Measured, [below](#spreadsheet-measurements) | `upload_limit_tabular_mb` |
+| GeoJSON | 100 MB | 5000 MB | Measured, [below](#geojson-measurements) | `upload_limit_geospatial_mb` |
 | Audio | 300 MB | 500 MB | The limit the audio reader already had. [Fast transcription accepts under 500 MB](https://learn.microsoft.com/azure/ai-services/speech-service/speech-services-quotas-and-limits) | `upload_limit_audio_mb` |
 | Video | 2000 MB | 2000 MB | Video Indexer, [2 GB for a file uploaded from a device](https://learn.microsoft.com/azure/azure-video-indexer/avi-support-matrix). The application sends the file itself, not a URL | `upload_limit_video_mb` |
 | OneNote | 128 MB | Not adjustable | `ONENOTE_MAX_INPUT_BYTES` | none |
@@ -37,7 +38,7 @@ The limit for a file is the lower of the general limit and its type's ceiling.
 - With Enhanced Citations on, a PDF over 500 MB is split into parts that fit, so only the general limit
   applies to it.
 - A TIFF is a picture. A GeoTIFF cannot be told from it by name, so it has the picture limit too.
-- Any type not in the table, GeoJSON included, has the general limit.
+- Any type not in the table has the general limit.
 
 MB is 1024 x 1024 bytes throughout. The request ceiling (`MAX_CONTENT_LENGTH` in `config.py`) is 5 GiB
 plus 16 MiB for the multipart framing around the file.
@@ -113,6 +114,21 @@ Loading a file as the tabular pipeline does, with every cell as text, on a devel
 A CSV needs about three times its size in memory. An Excel file needs about 16 to 18 times its size, and
 several seconds per megabyte, so a large workbook is slow well before it reaches the limit. The 250 MB
 default was set from the CSV results; no Excel file near that size was measured.
+
+### GeoJSON measurements
+
+Loading, validating and splitting a file into index chunks as an upload does, on the same workstation:
+
+| File | Contents | Time | Peak memory | Index chunks |
+|---|---|---|---|---|
+| 25 MB | Polygons of 201 positions | 7 s | 195 MB | 465 |
+| 25 MB | Points | 4 s | 235 MB | 9,571 |
+| 100 MB | Polygons of 201 positions | 25 s | 777 MB | 1,842 |
+| 100 MB | Points | 18 s | 942 MB | 38,139 |
+
+A GeoJSON file needs about eight to ten times its size in memory. The 100 MB default keeps the peak near
+that of a 250 MB CSV. A file of many small features also makes many chunks, each of which is embedded, so
+it takes much longer to index than these times show.
 
 ## Deployed upload test
 

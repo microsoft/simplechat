@@ -4504,6 +4504,20 @@ ADMIN_SETTINGS_FIELDS = {
             "suffix": " MB",
         },
         {
+            "key": "upload_limit_geospatial_mb",
+            "type": "number",
+            "label": "GeoJSON Limit (MB)",
+            "help": (
+                "Refuses GeoJSON files too large to load for indexing. Loading one takes about "
+                "eight to ten times its size in memory. Raise it only on a host with memory to "
+                "spare."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+        },
+        {
             "key": "upload_limit_audio_mb",
             "type": "number",
             "label": "Audio Limit (MB)",

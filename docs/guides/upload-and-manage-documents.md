@@ -106,6 +106,12 @@ for attachment processing and retry controls.
 - `.html` - Web pages
 - `.json` - Structured data files
 
+**Maps and geospatial data** (from version **1.0.338**, workspace and chat uploads):
+- `.geojson` - GeoJSON (RFC 7946) points, lines and polygons. Each feature is indexed with its id,
+  properties, geometry type, bounding box and coordinates, so chat and the Azure Maps action can use
+  the shapes. The file must be valid GeoJSON in WGS 84 longitude/latitude.
+  See [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md).
+
 **Office Documents**:
 - `.pdf` - PDF documents
 - `.docx` - Word documents
@@ -409,7 +415,7 @@ upload, to avoid duplicates. See
 for the attachment and retry workflow.
 
 **Large file size**:
-- The message names the limit and the reason. Pictures, spreadsheets, Office files, audio and video each
+- The message names the limit and the reason. Pictures, spreadsheets, GeoJSON, Office files, audio and video each
   have their own, usually lower than the general limit
 - Compress the file or split it into smaller pieces
 - Ask an admin to raise the limit, set under [Maximum File Size]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }})

@@ -362,6 +362,7 @@ function getDocumentCardIcon(fileName = "") {
         md: 'bi-file-earmark-richtext',
         html: 'bi-filetype-html',
         json: 'bi-filetype-json',
+        geojson: 'bi-geo-alt',
         xml: 'bi-filetype-xml'
     };
 

@@ -1871,6 +1871,7 @@ UPLOAD_CATEGORY_LIMIT_DEFAULTS = {
     'upload_limit_extraction_mb': 500,
     'upload_limit_picture_mb': 64,
     'upload_limit_tabular_mb': 250,
+    'upload_limit_geospatial_mb': 100,
     'upload_limit_audio_mb': 300,
     'upload_limit_video_mb': 2000,
 }

@@ -25,6 +25,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from config import (
     AUDIO_EXTENSIONS,
     DOCUMENT_EXTENSIONS,
+    GEOSPATIAL_EXTENSIONS,
     IMAGE_EXTENSIONS,
     ONENOTE_EXTENSIONS,
     TABULAR_EXTENSIONS,
@@ -69,6 +70,11 @@ UPLOAD_SIZE_CATEGORIES = (
         "tabular", "Spreadsheets and CSV files", frozenset(TABULAR_EXTENSIONS),
         "upload_limit_tabular_mb", UPLOAD_CATEGORY_LIMIT_DEFAULTS["upload_limit_tabular_mb"],
         MAX_FILE_SIZE_MB_CEILING, "are too large to load for analysis",
+    ),
+    UploadSizeCategory(
+        "geospatial", "GeoJSON files", frozenset(GEOSPATIAL_EXTENSIONS),
+        "upload_limit_geospatial_mb", UPLOAD_CATEGORY_LIMIT_DEFAULTS["upload_limit_geospatial_mb"],
+        MAX_FILE_SIZE_MB_CEILING, "are too large to load for indexing",
     ),
     UploadSizeCategory(
         "audio", "Audio files", frozenset(AUDIO_EXTENSIONS),

@@ -92,6 +92,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
 from functions_route_errors import log_route_exception
+from functions_geojson import GeoJsonValidationError, load_geojson_file, render_geojson_text
 from public_errors import PublicPermissionError, PublicValueError, public_error_message
 
 # Names other modules take from this one, through `from route_frontend_chats import *` or by name.
@@ -112,6 +113,7 @@ CHAT_WORKSPACE_UPLOAD_EXTENSIONS = (
     | TABULAR_EXTENSIONS
     | SCHEMA_EXTENSIONS
     | EMAIL_EXTENSIONS
+    | GEOSPATIAL_EXTENSIONS
     | {'doc', 'docm', 'html', 'txt', 'md', 'json', 'xml', 'yaml', 'yml', 'log'}
 )
 
@@ -1590,6 +1592,13 @@ def register_route_frontend_chats(bp):
                 extracted_content  = extract_text_file(temp_file_path)
             elif file_ext_nodot == 'md':
                 extracted_content  = extract_markdown_file(temp_file_path)
+            elif file_ext_nodot == 'geojson':
+                try:
+                    extracted_content = render_geojson_text(load_geojson_file(temp_file_path), filename)
+                except (GeoJsonValidationError, OSError, UnicodeDecodeError) as e:
+                    log_route_exception('upload_file', e)
+                    reason = public_error_message(e, 'The file could not be read as UTF-8 text.', context='upload_file')
+                    return jsonify({'error': f'{filename} is not valid GeoJSON. {reason}'}), 400
             elif file_ext_nodot == 'json':
                 with open(temp_file_path, 'r', encoding='utf-8') as f:
                     parsed_json = json.load(f)
