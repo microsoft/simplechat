@@ -187,9 +187,10 @@ def script_page_fixtures(namespace, *, required=False, fail_on_page_errors=False
     page, sets the module's ``_PAGE`` to it, resets the harness, and calls each test in
     ``PAGE_TESTS``. Under pytest nothing set ``_PAGE``, so every page check failed on ``None``.
     These fixtures do what the runner does: one harness page for the module, the harness reset
-    before each page check, and ``_PAGE`` set for its duration. A file binds them at module level::
+    before each page check, and ``_PAGE`` set for its duration. A file installs them in its own
+    namespace at module level, where pytest finds them by name::
 
-        _orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals())
+        hb.script_page_fixtures(globals())
 
     Without the v2_ui toolchain the page checks are skipped, as the runner skips them, unless
     ``required`` is set. ``fail_on_page_errors`` fails a page check that raised an uncaught page
@@ -227,4 +228,7 @@ def script_page_fixtures(namespace, *, required=False, fail_on_page_errors=False
         if fail_on_page_errors and len(errors) > seen:
             pytest.fail(f"Uncaught page errors: {errors[seen:]}")
 
-    return _orchestration_script_page, _orchestration_page_check
+    # Installed here rather than assigned by each file, so the module holds no names that only
+    # pytest's discovery reads.
+    namespace["_orchestration_script_page"] = _orchestration_script_page
+    namespace["_orchestration_page_check"] = _orchestration_page_check

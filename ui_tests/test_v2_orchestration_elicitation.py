@@ -453,7 +453,7 @@ PAGE_TESTS = [
 
 # Under pytest these fixtures do what main() does: one harness page, reset before each page
 # check, set as _PAGE for its duration.
-_orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals(), required=True, fail_on_page_errors=True)
+hb.script_page_fixtures(globals(), required=True, fail_on_page_errors=True)
 
 
 def main():
