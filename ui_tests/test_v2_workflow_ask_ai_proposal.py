@@ -6,6 +6,7 @@ The Workflows workbench and the routed editor page replace the list rows and the
 Implemented in: 0.261.213
 Shared schedule policy and save-error coverage implemented in: 0.261.317
 Refs: microsoft/simplechat#1548
+Updated for the current Ask AI threads, keyed by scope (workflow:personal:...): 1.0.336
 
 Phase 4's proposal card opens the workflow editor on the proposal's draft through Edit. Ask AI
 works there too: the draft has no saved workflow behind it, so a turn sends `base: null` and a
@@ -317,7 +318,8 @@ def test_the_editor_leaves_the_chats_idle_assist_threads_alone(ask_card_ui):
 
     # The editor's thread is in its own conversation, and recording the turn swept nothing.
     keys = thread_keys(page)
-    workflow_keys = [key for key in keys if key.startswith("workflow:new:")]
+    # A new personal draft's thread is keyed by its scope, then the draft's own key.
+    workflow_keys = [key for key in keys if key.startswith("workflow:personal:workflow:new:")]
     assert len(workflow_keys) == 1 and IMAGE_THREAD in keys, keys
 
     dialog.get_by_role("button", name="Cancel", exact=True).click()

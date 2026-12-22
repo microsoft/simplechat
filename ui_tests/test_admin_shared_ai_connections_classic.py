@@ -3,6 +3,9 @@
 Classic shared connection manager, independent defaults, recovery and operation tests.
 Version: 0.261.436
 Implemented in: 0.261.105; embeddings added in 0.261.106
+Updated for the current AI Connections editor: 1.0.336 (saving the editor writes the
+connection through the API and toasts "Connection saved."; model rows use
+data-request-model-for).
 """
 
 import copy
@@ -19,6 +22,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 from ai_connections_admin import connection, embedding_import_error_notice, embedding_model, image_import_error_notice, reference
 from classic_ai_connections_admin import ClassicAIConnectionsFixture
 from playwright_connection import connect_options  # noqa: F401
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
+
+from functions_model_endpoint_urls import resolve_model_endpoint_route, routing_schema_version  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -68,7 +75,7 @@ def test_classic_failed_default_save_rolls_back_and_image_test_uses_saved_refere
     expect(page.get_by_role("button", name="Test image generation", exact=True)).to_be_disabled()
 
 
-def test_classic_model_policy_remains_a_form_draft_and_unsaved_images_cannot_test(classic_ui):
+def test_classic_model_policy_saves_the_connection_and_unsaved_images_cannot_test(classic_ui):
     classic_ui.open()
     page = classic_ui.page
     expect(page.locator("#default-model-selection option")).to_have_count(2)
@@ -81,15 +88,19 @@ def test_classic_model_policy_remains_a_form_draft_and_unsaved_images_cannot_tes
     dialog.get_by_role("button", name="Test image generation", exact=True).click()
     expect(page.locator("#fixture-toasts")).to_contain_text("Save the connection first.")
     assert classic_ui.image_tests == []
+    operation_settings = copy.deepcopy(classic_ui.endpoints[1]["connection"]["operation_settings"])
     page.locator("#model-endpoint-save-btn").click()
     expect(dialog).not_to_be_visible()
+    # Saving the editor now writes the connection straight away.
+    expect(page.locator("#fixture-toasts")).to_contain_text("Connection saved.")
     stored = json.loads(page.locator("#model_endpoints_json").input_value())
     imported = next(item for item in stored if item["id"] == "studio")
     assert set(imported["models"][0]["enabled_capabilities"]) == {"chat", "image_generation"}
-    assert imported["connection"]["operation_settings"] == classic_ui.endpoints[1]["connection"]["operation_settings"]
+    assert imported["connection"]["operation_settings"] == operation_settings
     expect(page.locator("#default-model-selection option")).to_have_count(3)
-    expect(page.locator("#image-generation-model-notice")).to_contain_text("Save the connection first")
-    assert classic_ui.connection_writes == []
+    assert len(classic_ui.connection_writes) == 1
+    assert set(classic_ui.connection_writes[0]["models"][0]["enabled_capabilities"]) == {"chat", "image_generation"}
+    assert classic_ui.image_tests == []
 
 
 def test_classic_failed_import_shows_recovery_without_executing_notice_markup(classic_ui):
@@ -164,7 +175,32 @@ def test_classic_recovery_accepts_the_legacy_failed_status(classic_ui):
     expect(classic_ui.page.locator("#legacy-image-settings")).to_have_js_property("disabled", False)
 
 
+def _resolve_explicit_routes_like_the_server(fixture):
+    """New connections save with explicit (schema 2) routing.
+
+    The server resolves each model's route before it lists capability choices;
+    the shared fixture's capability listing does not, so resolve it here for
+    connections that carry no resolved route yet.
+    """
+    list_choices = fixture.capability_response
+
+    def capability_response(capability):
+        resolved = []
+        for endpoint in fixture.endpoints:
+            if routing_schema_version(endpoint) == 2 and "_resolved_route" not in endpoint and endpoint.get("models"):
+                endpoint["_resolved_route"] = resolve_model_endpoint_route(endpoint, endpoint["models"][0])
+                resolved.append(endpoint)
+        try:
+            return list_choices(capability)
+        finally:
+            for endpoint in resolved:
+                endpoint.pop("_resolved_route", None)
+
+    fixture.capability_response = capability_response
+
+
 def test_classic_manual_alias_keeps_the_underlying_model_without_an_api_override(classic_ui):
+    _resolve_explicit_routes_like_the_server(classic_ui)
     classic_ui.open()
     page = classic_ui.page
     page.get_by_role("button", name="Add Connection", exact=True).click()
@@ -174,7 +210,7 @@ def test_classic_manual_alias_keeps_the_underlying_model_without_an_api_override
     page.locator("#model-endpoint-auth-type").select_option("api_key")
     page.locator("#model-endpoint-api-key").fill("fixture-only-not-a-service-key")
     page.locator("#model-endpoint-add-model-btn").click()
-    dialog.locator("input[data-deployment-name-for]").fill("opaque-image-alias")
+    dialog.locator("input[data-request-model-for]").fill("opaque-image-alias")
     dialog.get_by_label("Underlying Model Name (optional)", exact=True).fill("gpt-image-1")
     page.locator("#model-endpoint-save-btn").click()
     expect(dialog).not_to_be_visible()
@@ -218,7 +254,7 @@ def test_classic_edit_preserves_an_omitted_raw_gateway_key_prefix(classic_ui):
     page.locator("#model-endpoints-tbody tr").filter(has_text="Imported Studio").get_by_role("button", name="Edit", exact=True).click()
     expect(page.locator("#model-endpoint-api-key-prefix")).to_have_value("")
     page.locator("#model-endpoint-save-btn").click()
-    expect(page.locator("#fixture-toasts")).to_contain_text("Please save your settings to persist changes.")
+    expect(page.locator("#fixture-toasts")).to_contain_text("Connection saved.")
     expect(page.locator("#modelEndpointModal")).not_to_be_visible()
     stored = json.loads(page.locator("#model_endpoints_json").input_value())
     auth = next(item for item in stored if item["id"] == "studio")["auth"]
@@ -236,12 +272,12 @@ def test_classic_saving_during_the_open_transition_still_closes_the_editor(class
         button.click();
         document.getElementById('model-endpoint-save-btn').click();
     }""")
-    expect(page.locator("#fixture-toasts")).to_contain_text("Please save your settings to persist changes.")
+    expect(page.locator("#fixture-toasts")).to_contain_text("Connection saved.")
     expect(page.locator("#modelEndpointModal")).to_have_attribute("data-fixture-opened", "true")
     expect(page.locator("#modelEndpointModal")).not_to_be_visible()
     stored = json.loads(page.locator("#model_endpoints_json").input_value())
     assert next(item for item in stored if item["id"] == "studio")["models"][0]["id"] == "same:model"
-    assert classic_ui.connection_writes == []
+    assert len(classic_ui.connection_writes) == 1
 
 
 @pytest.mark.parametrize("auth_type", ["api_key", "service_principal"])
@@ -301,9 +337,12 @@ def test_classic_duplicate_editor_preserves_image_profiles_and_secret_copy_polic
     assert duplicate["connection"].get("operation_settings") == original["connection"]["operation_settings"]
     assert duplicate["connection"]["endpoint"] == original["connection"]["endpoint"]
     assert duplicate["connection"]["openai_api_version"] == "2024-10-01-preview"
-    assert duplicate["auth"]["api_key" if auth_type == "api_key" else "client_secret"] == "replacement-fixture-credential"
+    # The copy is written once; the server keeps the secret and returns only its marker.
+    secret_field = "api_key" if auth_type == "api_key" else "client_secret"
+    assert len(classic_ui.connection_writes) == 1 and classic_ui.image_tests == []
+    assert classic_ui.connection_writes[0]["auth"][secret_field] == "replacement-fixture-credential"
+    assert duplicate[f"has_{secret_field}"] is True and secret_field not in duplicate["auth"]
     assert next(item for item in stored if item["id"] == original["id"]) == original
-    assert classic_ui.connection_writes == [] and classic_ui.image_tests == []
 
 
 @pytest.mark.parametrize("width", [1440, 390])
@@ -565,7 +604,8 @@ def test_classic_foundry_cohere_gateway_declaration_needs_no_picker_policy_on_mo
     model = json.loads(page.locator("#model_endpoints_json").input_value())[-1]["models"][0]
     assert model["embedding_config"] == {"openai_compatible": True}
     assert "embedding_policy" not in model
-    assert classic_ui.connection_writes == [] and classic_ui.selection_writes == []
+    assert len(classic_ui.connection_writes) == 1 and classic_ui.selection_writes == []
+    assert classic_ui.connection_writes[0]["models"][0]["embedding_config"] == {"openai_compatible": True}
 
 
 @pytest.mark.parametrize("api_type", ["openai", "azure_openai"])

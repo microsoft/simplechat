@@ -3,6 +3,8 @@
 
 Version: 0.261.185
 Implemented in: 0.261.185
+Updated for the current public overview: 1.0.336 (the overview reads its Prompts and Members
+counts as one-row pages, which the public handler now answers for a readable workspace).
 
 The M11 cross-scope journeys prove that a person moving between My Workspace, a group workspace and a
 public workspace in one session reads only the scope they are on: a personal read never carries a
@@ -216,6 +218,20 @@ class CrossScopeJourneyFixture(GroupWorkspaceFixture):
         prefix = "/api/public-workspaces/"
         if path.startswith(prefix) and "/documents" in path:
             self._public_documents(route, entry)
+            return
+        resource = path[len(prefix):].split("/", 1) if path.startswith(prefix) else []
+        if (method == "GET" and len(resource) == 2 and resource[1] in ("prompts", "membership/members")
+                and resource[0] in self.public_workspaces and resource[0] not in self.denied_public
+                and entry.query.get("page_size") == ["1"]):
+            # The public overview's section counts: one-row pages whose total is all it reads.
+            payload = {"page": 1, "page_size": 1, "total_count": 0}
+            if resource[1] == "prompts":
+                payload["prompts"] = []
+            else:
+                payload.update({
+                    "members": [], "membership_management": {"schema_version": 1, "operations": []},
+                })
+            self._json(route, payload)
             return
         self.unexpected_requests.append(f"{method} {path} (unhandled public read)")
         self._json(route, {"error": "Unhandled public read."}, 500)

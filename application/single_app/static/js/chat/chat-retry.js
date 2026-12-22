@@ -5,6 +5,7 @@ import { showToast } from './chat-toast.js';
 import { showLoadingIndicatorInChatbox, hideLoadingIndicatorInChatbox } from './chat-loading-indicator.js';
 import { getEffectiveScopes, isScopeLocked } from './chat-documents.js';
 import { sendMessageWithStreaming } from './chat-streaming.js';
+import { randomUuid } from './chat-utils.js';
 
 function getKnownGroupName(groupId) {
     return (window.userGroups || []).find(group => String(group?.id || '') === String(groupId || ''))?.name || null;
@@ -94,7 +95,7 @@ export async function handleRetryButtonClick(messageDiv, messageId, messageType)
         messageDiv,
         messageId,
         messageType,
-        submissionId: crypto.randomUUID()
+        submissionId: randomUuid()
     };
     
     // Populate retry modal with current model options
