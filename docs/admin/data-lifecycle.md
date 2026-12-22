@@ -222,6 +222,17 @@ recording, and neither can be turned off while a group is on hold. Let **Past co
 finish before relying on a hold for older conversations. Placing a hold is through the API in this
 version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
+**Archive packages of group workspaces** (`enable_workspace_archive`, off by default) lets a
+Control Center administrator copy a group's documents with every version, its prompts, its agent
+memory and the conversations that used its documents into one package, with a hash of every file.
+Before you turn it on:
+
+- Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.
+- Turn on conversation recording and let **Past conversations** finish. An archive can't start before that.
+
+Starting a package is through the API in this version; see
+[Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).
+
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 

@@ -1,0 +1,755 @@
+# functions_workspace_archive.py
+"""Copy everything a group workspace holds into one archive package.
+
+The package holds the group's documents with every version, its prompts, its agent memory, and
+every conversation that used its documents. ``functions_workspace_archive_package`` defines the
+format. ``functions_data_management`` runs the work as a durable job and calls
+``run_workspace_archive`` with the destination and a checkpoint; this module never imports it.
+
+The work is one saved item per document version and per conversation, so a restart carries on
+from the last finished item. Each item ends as written, absent, a gap, or failed:
+
+- absent: the source says there is nothing to copy, such as a file that was not kept at upload.
+- gap: the source says there is something to copy, and it is missing or belongs to something else.
+- failed: an error that a retry may fix.
+
+A package with a failed item is never sealed, so it never looks finished. Records are read directly
+from their containers: the functions that serve a page drop deleted messages, stop at a page limit,
+or answer an error with an empty list, and a record must not lose anything that way.
+
+``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``.
+"""
+
+import hashlib
+import logging
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from itertools import chain
+
+from azure.core.exceptions import ResourceNotFoundError
+from azure.cosmos.exceptions import CosmosResourceExistsError, CosmosResourceNotFoundError
+from azure.storage.blob import ContentSettings
+
+from cosmos_document_utils import normalize_cosmos_document
+from functions_activity_logging import log_workspace_archive_event
+from functions_appinsights import log_event
+from functions_group import find_group_by_id
+from functions_m365_data_lifecycle import strip_m365_runtime_references
+from functions_settings import get_settings
+from functions_workspace_archive_package import (
+    MANIFEST_PATH, MAX_REPORTED_PROBLEMS, OUTCOME_ABSENT, OUTCOME_FAILED, OUTCOME_GAP, OUTCOME_WRITTEN,
+    SEALABLE_OUTCOMES, SEAL_PATH, WORKSPACE_ARCHIVE_OPERATION, build_manifest, count_outcomes, file_entry, hash_chunks,
+    json_bytes, json_line, safe_segment, seal_line, stored_file_name, verify_package,
+)
+from functions_workspace_conversation_usage import (
+    USAGE_INDEX_ENABLED_SETTING, USAGE_KIND_WORKFLOW_RUN, USAGE_STATE_ACTIVE, USAGE_STATE_DELETED,
+    USAGE_STATE_RETENTION_DELETED, usage_item_id, usage_scope_key,
+)
+from functions_workspace_conversation_usage_backfill import get_usage_backfill_status
+from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
+
+
+WORKSPACE_ARCHIVE_ENABLED_SETTING = 'enable_workspace_archive'
+WORKSPACE_ARCHIVE_CONTAINER_NAME = 'simplechat-workspace-archives'
+ARCHIVE_ITEM_TYPE = 'workspace_archive_item'
+ARCHIVE_REASON_MAX_LENGTH = 1000
+ARCHIVE_CASE_NUMBER_MAX_LENGTH = 100
+ARCHIVE_LIST_LIMIT = 100
+
+KIND_WORKSPACE = 'workspace'
+KIND_PROMPTS = 'prompts'
+KIND_AGENT_MEMORY = 'agent_memory'
+KIND_DOCUMENT = 'documents'
+KIND_CONVERSATION = 'conversations'
+ITEM_KINDS = (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY, KIND_DOCUMENT, KIND_CONVERSATION)
+
+# Named in every manifest, so a reader is never left to guess what the package leaves out.
+NOT_INCLUDED = (
+    'activity_log', 'agent_and_action_configuration', 'approvals', 'chat_attachment_files',
+    'extracted_text', 'membership_history', 'readable_transcripts', 'workflow_definitions',
+    'workflow_run_steps',
+)
+NOTE_GROUP_WAS_WRITABLE = 'group_was_writable_while_building'
+NOTE_PAST_CONVERSATIONS_FAILED = 'some_past_conversations_could_not_be_read'
+
+PHASE_PLAN = 'plan'
+PHASE_ITEMS = 'items'
+PHASE_MANIFEST = 'manifest'
+PHASE_VERIFY = 'verify'
+PHASE_DONE = 'done'
+
+HEARTBEAT_SECONDS = 15
+# The source or the destination is down. Going on would only mark every other item as failed.
+MAX_FAILURES_IN_A_ROW = 10
+
+# An allow-list. A group also holds model endpoints, whose settings can include credentials.
+GROUP_FIELDS = (
+    'id', 'name', 'description', 'status', 'statusHistory', 'lifecycle', 'retention_policy',
+    'disable_file_downloads', 'createdDate', 'modifiedDate', 'workspace_type',
+)
+MEMBER_FIELDS = ('owner', 'admins', 'documentManagers', 'users', 'pendingUsers')
+# Derived from the fact's text, and large.
+FACT_FIELDS_LEFT_OUT = ('value_embedding',)
+
+# Every place a conversation can be, as (folder, conversation container, message container). One
+# conversation can be in several: a deleted message is copied to the archive while its
+# conversation goes on, and Orchestrate keeps a record under its shared conversation's id.
+CONVERSATION_STORES = (
+    ('conversations', 'cosmos_conversations_container', 'cosmos_messages_container'),
+    ('collaboration', 'cosmos_collaboration_conversations_container', 'cosmos_collaboration_messages_container'),
+    ('group', 'cosmos_group_conversations_container', 'cosmos_group_messages_container'),
+    ('archived', 'cosmos_archived_conversations_container', 'cosmos_archived_messages_container'),
+)
+# (file name, container attribute, fields left out), read by conversation id across partitions.
+CONVERSATION_RECORDS = (
+    ('thoughts.jsonl', 'cosmos_thoughts_container', ()),
+    ('archived_thoughts.jsonl', 'cosmos_archived_thoughts_container', ()),
+    ('agent_facts.jsonl', 'cosmos_agent_facts_container', FACT_FIELDS_LEFT_OUT),
+)
+SOURCE_CONVERSATION_FIELDS = ('source_conversation_id', 'legacy_source_conversation_id')
+WORKFLOW_RUN_CONTAINERS = ('cosmos_personal_workflow_runs_container', 'cosmos_group_workflow_runs_container')
+# Hashes recorded before the archive, compared with the bytes that are there now.
+RECORDED_HASH_FIELDS = ('xsd_sha256',)
+
+
+class WorkspaceArchiveConflictError(PublicError):
+    """The group already has a package being built."""
+
+
+class WorkspaceArchiveIncompleteError(Exception):
+    """The package could not be finished. It is not sealed, and a retry carries on from here."""
+
+
+def _text(value):
+    return str(value or '').strip()
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _container(name):
+    import config
+    return getattr(config, name)
+
+
+def workspace_archive_enabled(settings):
+    settings = settings or {}
+    return (
+        settings.get(WORKSPACE_ARCHIVE_ENABLED_SETTING) is True
+        and settings.get(USAGE_INDEX_ENABLED_SETTING) is True
+    )
+
+
+# ---------------------------------------------------------------------------
+# Starting and reading a package
+# ---------------------------------------------------------------------------
+
+def _archive_jobs(where, parameters, limit):
+    return list(_container('cosmos_data_management_jobs_container').query_items(
+        query=f'SELECT * FROM c WHERE c.operation = @operation AND {where} ORDER BY c.created_at DESC OFFSET 0 LIMIT @limit',
+        parameters=[
+            {'name': '@operation', 'value': WORKSPACE_ARCHIVE_OPERATION}, *parameters,
+            {'name': '@limit', 'value': limit},
+        ],
+        enable_cross_partition_query=True,
+    ))
+
+
+def plan_workspace_archive(group_id, *, user_id, user_email, user_name, reason, case_number=''):
+    """Return the plan of a new package, or refuse when one can't be built for this group."""
+    if not workspace_archive_enabled(get_settings()):
+        raise PublicPermissionError('Workspace archive is not turned on.')
+    reason, case_number = _text(reason), _text(case_number)
+    if not reason:
+        raise PublicValueError('Enter a reason for the archive.')
+    if len(reason) > ARCHIVE_REASON_MAX_LENGTH or len(case_number) > ARCHIVE_CASE_NUMBER_MAX_LENGTH:
+        raise PublicValueError('The reason or case number is too long.')
+    group = find_group_by_id(group_id)
+    if not group:
+        raise PublicLookupError('Group not found.')
+    # Until past conversations have been read once, the list of conversations is known to be short.
+    past = get_usage_backfill_status()
+    if not past.get('full_completed_at'):
+        raise WorkspaceArchiveConflictError(
+            'Past conversations are still being read. Start the archive when that has finished.'
+        )
+    if _archive_jobs(
+        'c.archive_plan.group_id = @group_id AND ARRAY_CONTAINS(@unfinished, c.status)',
+        [{'name': '@group_id', 'value': group_id}, {'name': '@unfinished', 'value': ['queued', 'running']}], 1,
+    ):
+        raise WorkspaceArchiveConflictError('An archive of this group is already being built.')
+    return {
+        'group_id': group_id, 'group_name': _text(group.get('name')),
+        'reason': reason, 'case_number': case_number, 'requested_at': _now(),
+        'requested_by': {'user_id': user_id, 'email': _text(user_email), 'display_name': _text(user_name)},
+        'past_conversations': {
+            'read_at': past['full_completed_at'],
+            'failed': sum(int(counts.get('failed') or 0) for counts in (past.get('counts') or {}).values()),
+        },
+    }
+
+
+def public_workspace_archive(job):
+    """What an administrator sees of one package, field by field."""
+    plan, state = job.get('archive_plan') or {}, job.get('archive_state') or {}
+    verification = state.get('verification') or {}
+    return {
+        'id': job.get('id'), 'group_id': plan.get('group_id'), 'group_name': plan.get('group_name'),
+        'reason': plan.get('reason'), 'case_number': plan.get('case_number'),
+        'requested_by': plan.get('requested_by'), 'requested_at': plan.get('requested_at'),
+        'status': job.get('status'), 'message': job.get('last_message'),
+        'progress': job.get('progress') or {}, 'phase': state.get('phase'),
+        'cancel_requested': bool(job.get('cancel_requested_at')),
+        'item_counts': state.get('item_counts') or {},
+        # Only a package that was read back and matched is one a person can rely on.
+        'ready': state.get('phase') == PHASE_DONE and verification.get('verified') is True,
+        'completeness': state.get('completeness'), 'gaps': state.get('gaps') or [],
+        'gap_count': state.get('gap_count') or 0,
+        'sealed_at': state.get('sealed_at'), 'manifest_sha256': state.get('manifest_sha256'),
+        'file_count': state.get('file_count'), 'total_bytes': state.get('total_bytes'),
+        'verification': verification,
+        'location': {'container': WORKSPACE_ARCHIVE_CONTAINER_NAME, 'folder': archive_prefix(plan.get('group_id'), job.get('id'))},
+    }
+
+
+def list_workspace_archives(group_id):
+    return [
+        public_workspace_archive(job) for job in _archive_jobs(
+            'c.archive_plan.group_id = @group_id', [{'name': '@group_id', 'value': group_id}], ARCHIVE_LIST_LIMIT,
+        )
+    ]
+
+
+# ---------------------------------------------------------------------------
+# The destination
+# ---------------------------------------------------------------------------
+
+def archive_prefix(group_id, archive_id):
+    return f'{safe_segment(group_id)}/{safe_segment(archive_id)}/'
+
+
+class ArchiveDestination:
+    """One package's folder in a Blob Storage container. Hashes are taken from the bytes sent."""
+
+    def __init__(self, container_client, group_id, archive_id):
+        self._container = container_client
+        self._prefix = archive_prefix(group_id, archive_id)
+
+    def prepare(self):
+        if not self._container.exists():
+            self._container.create_container()
+        if self._container.get_container_properties().public_access:
+            raise RuntimeError('The archive container allows public access.')
+
+    def write(self, path, chunks, beat):
+        """Stream one file and return its manifest entry."""
+        sent = []
+
+        def counted():
+            for chunk in chunks:
+                beat()
+                sent.append(len(chunk))
+                digest.update(chunk)
+                yield chunk
+
+        digest = hashlib.sha256()
+        self._upload(path, counted())
+        return file_entry(path, digest.hexdigest(), sum(sent))
+
+    def write_bytes(self, path, data):
+        self._upload(path, data)
+        return file_entry(path, *hash_chunks([data]))
+
+    def _upload(self, path, data):
+        kind = {'json': 'application/json', 'jsonl': 'application/x-ndjson', 'sha256': 'text/plain'}
+        self._container.upload_blob(
+            name=self._prefix + path, data=data, overwrite=True,
+            content_settings=ContentSettings(
+                content_type=kind.get(path.rsplit('.', 1)[-1], 'application/octet-stream'),
+            ),
+        )
+
+    def read_chunks(self, path):
+        try:
+            yield from self._container.get_blob_client(self._prefix + path).download_blob().chunks()
+        except ResourceNotFoundError as error:
+            raise FileNotFoundError(path) from error
+
+    def list_paths(self):
+        for blob in self._container.list_blobs(name_starts_with=self._prefix, include=['metadata']):
+            # An account with a hierarchical namespace lists its folders too.
+            if (blob.metadata or {}).get('hdi_isfolder') != 'true':
+                yield blob.name[len(self._prefix):]
+
+    def delete(self, path):
+        try:
+            self._container.delete_blob(self._prefix + path)
+        except ResourceNotFoundError:
+            log_event('[WORKSPACE_ARCHIVE] A file to remove was already gone.', extra={'path': path}, debug_only=True)
+
+
+# ---------------------------------------------------------------------------
+# Items: what is saved about each part of the package
+# ---------------------------------------------------------------------------
+
+def _item(archive_id, kind, source_id, **details):
+    return {
+        'id': f'archive.{kind}.{safe_segment(source_id)}', 'job_id': archive_id, 'type': ARCHIVE_ITEM_TYPE,
+        'kind': kind, 'source_id': source_id, 'outcome': '', 'reason': '', 'files': [], 'index': {},
+        'attempts': 0, **details,
+    }
+
+
+def _document_location(document):
+    """The saved place of a version's file, or ``None``.
+
+    Never the place computed from the file name: every version of a file shares that one, so it
+    can hold another version's bytes.
+    """
+    path = _text(document.get('blob_path'))
+    if not path and document.get('blob_path_mode') == 'archived_revision':
+        path = _text(document.get('archived_blob_path'))
+    if not path:
+        return None
+    return _text(document.get('blob_container')) or _container('storage_account_group_documents_container_name'), path
+
+
+def _planned_items(plan, archive_id):
+    group_id = plan['group_id']
+    for kind in (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY):
+        yield _item(archive_id, kind, group_id)
+    documents = list(_container('cosmos_group_documents_container').query_items(
+        query=(
+            'SELECT c.id, c.blob_container, c.blob_path, c.blob_path_mode, c.archived_blob_path '
+            'FROM c WHERE c.group_id = @group_id'
+        ),
+        parameters=[{'name': '@group_id', 'value': group_id}], enable_cross_partition_query=True,
+    ))
+    locations = Counter(_document_location(document) for document in documents)
+    for document in documents:
+        location = _document_location(document)
+        yield _item(
+            archive_id, KIND_DOCUMENT, document['id'],
+            shared_location=location is not None and locations[location] > 1,
+        )
+    for conversation_id in _container('cosmos_workspace_conversation_usage_container').query_items(
+        query='SELECT VALUE c.conversation_id FROM c WHERE c.scope_key = @scope_key',
+        parameters=[{'name': '@scope_key', 'value': usage_scope_key('group', group_id)}],
+        partition_key=usage_scope_key('group', group_id),
+    ):
+        yield _item(archive_id, KIND_CONVERSATION, conversation_id)
+
+
+def _read_items(archive_id):
+    items = list(_container('cosmos_data_management_job_items_container').query_items(
+        query='SELECT * FROM c WHERE c.job_id = @job_id AND c.type = @type',
+        parameters=[{'name': '@job_id', 'value': archive_id}, {'name': '@type', 'value': ARCHIVE_ITEM_TYPE}],
+        partition_key=archive_id,
+    ))
+    return sorted(items, key=lambda item: (ITEM_KINDS.index(item['kind']), item['source_id']))
+
+
+def _save_item(item):
+    _container('cosmos_data_management_job_items_container').upsert_item(body=item)
+
+
+# ---------------------------------------------------------------------------
+# Section writers. Each fills the item and returns (outcome, reason).
+# ---------------------------------------------------------------------------
+
+def _stored_record(record, leave_out=()):
+    """A stored record as it is, without system fields and live action authorizations."""
+    record = strip_m365_runtime_references(normalize_cosmos_document(record), log_event=log_event)
+    return {key: value for key, value in record.items() if not key.startswith('_') and key not in leave_out}
+
+
+def _read_record(container_name, record_id, partition_key):
+    try:
+        return normalize_cosmos_document(
+            _container(container_name).read_item(item=record_id, partition_key=partition_key)
+        )
+    except CosmosResourceNotFoundError:
+        return None
+
+
+class _ItemFiles:
+    """Writes one item's files and keeps their manifest entries on the item."""
+
+    def __init__(self, item, destination, beat):
+        self._item, self._destination, self._beat = item, destination, beat
+        item['files'] = []
+
+    def json(self, path, value):
+        return self._keep(self._destination.write_bytes(path, json_bytes(value)))
+
+    def stream(self, path, chunks):
+        return self._keep(self._destination.write(path, chunks, self._beat))
+
+    def lines(self, path, records, leave_out=()):
+        """Write one JSON line per record, or no file when there are none. Returns whether it did."""
+        records = iter(records)
+        first = next(records, None)
+        if first is None:
+            return False
+        self.stream(path, (json_line(_stored_record(record, leave_out)) for record in chain([first], records)))
+        return True
+
+    def _keep(self, entry):
+        self._item['files'].append(entry)
+        return entry
+
+
+def _write_workspace(item, plan, files, _source_blobs):
+    group = find_group_by_id(plan['group_id'])
+    if not group:
+        return OUTCOME_GAP, 'group_missing'
+    files.json('workspace/group.json', {name: group[name] for name in GROUP_FIELDS if name in group})
+    files.json('workspace/members.json', {name: group[name] for name in MEMBER_FIELDS if name in group})
+    # Names only: the group record also holds connections with credentials.
+    files.json('workspace/fields_not_copied.json', sorted(
+        name for name in group if name not in GROUP_FIELDS + MEMBER_FIELDS and not name.startswith('_')
+    ))
+    return OUTCOME_WRITTEN, ''
+
+
+def _write_prompts(item, plan, files, _source_blobs):
+    prompts = _container('cosmos_group_prompts_container').query_items(
+        query="SELECT * FROM c WHERE c.group_id = @group_id AND c.type = 'group_prompt'",
+        parameters=[{'name': '@group_id', 'value': plan['group_id']}], enable_cross_partition_query=True,
+    )
+    prompts = sorted((_stored_record(prompt) for prompt in prompts), key=lambda prompt: prompt['id'])
+    item['index'] = {'count': len(prompts)}
+    files.json('prompts/prompts.json', prompts)
+    return OUTCOME_WRITTEN, ''
+
+
+def _write_agent_memory(item, plan, files, _source_blobs):
+    facts = _container('cosmos_agent_facts_container').query_items(
+        query="SELECT * FROM c WHERE c.scope_id = @group_id AND c.scope_type = 'group'",
+        parameters=[{'name': '@group_id', 'value': plan['group_id']}], partition_key=plan['group_id'],
+    )
+    facts = sorted((_stored_record(fact, FACT_FIELDS_LEFT_OUT) for fact in facts), key=lambda fact: fact['id'])
+    item['index'] = {'count': len(facts)}
+    files.json('agent_memory/facts.json', facts)
+    return OUTCOME_WRITTEN, ''
+
+
+def _write_document(item, plan, files, source_blobs):
+    document_id = item['source_id']
+    item['index'] = {'document_id': document_id}
+    document = _read_record('cosmos_group_documents_container', document_id, document_id)
+    if document is None or document.get('group_id') != plan['group_id']:
+        return OUTCOME_GAP, 'record_missing'
+    family_id = _text(document.get('revision_family_id')) or document_id
+    folder = f'documents/{safe_segment(family_id)}/{safe_segment(document_id)}'
+    item['index'].update({
+        'family_id': family_id, 'folder': folder, 'file_name': document.get('file_name'),
+        'title': document.get('title'), 'version': document.get('version'),
+        'is_current_version': document.get('is_current_version'), 'upload_date': document.get('upload_date'),
+    })
+    files.json(f'{folder}/record.json', _stored_record(document))
+
+    location = _document_location(document)
+    if location is None:
+        if document.get('source_file_available') is True:
+            return OUTCOME_GAP, 'original_location_missing'
+        return OUTCOME_ABSENT, 'original_not_kept_at_upload'
+    client = source_blobs()
+    if client is None:
+        raise RuntimeError('Document storage is not configured.')
+    blob = client.get_blob_client(container=location[0], blob=location[1])
+    try:
+        properties = blob.get_blob_properties()
+    except ResourceNotFoundError:
+        return OUTCOME_GAP, 'original_missing'
+    # An upload stamps the file with its version's id. A later version can have replaced it here.
+    stamped_id = _text((properties.metadata or {}).get('document_id'))
+    if stamped_id and stamped_id != document_id:
+        return OUTCOME_GAP, 'original_replaced_by_another_version'
+    if not stamped_id and item.get('shared_location'):
+        return OUTCOME_GAP, 'original_shared_with_another_version'
+    original = files.stream(
+        f"{folder}/{stored_file_name(document.get('file_name'))}", blob.download_blob().chunks(),
+    )
+    if original['bytes'] != properties.size:
+        raise RuntimeError('The file changed while it was being copied.')
+    item['index']['original'] = original
+    if any(_text(document.get(name)).lower() not in ('', original['sha256']) for name in RECORDED_HASH_FIELDS):
+        return OUTCOME_GAP, 'original_differs_from_recorded_hash'
+    return OUTCOME_WRITTEN, ''
+
+
+def _write_conversation_stores(folder, conversation_id, files):
+    """Write every stored copy of one conversation. Returns its records."""
+    records = []
+    for store, conversations, messages in CONVERSATION_STORES:
+        record = _read_record(conversations, conversation_id, conversation_id)
+        if record is not None:
+            records.append(record)
+            files.json(f'{folder}/{store}/conversation.json', _stored_record(record))
+        files.lines(f'{folder}/{store}/messages.jsonl', _container(messages).query_items(
+            query='SELECT * FROM c WHERE c.conversation_id = @conversation_id',
+            parameters=[{'name': '@conversation_id', 'value': conversation_id}], partition_key=conversation_id,
+        ))
+    for name, container, leave_out in CONVERSATION_RECORDS:
+        files.lines(f'{folder}/{name}', _container(container).query_items(
+            query='SELECT * FROM c WHERE c.conversation_id = @conversation_id',
+            parameters=[{'name': '@conversation_id', 'value': conversation_id}], enable_cross_partition_query=True,
+        ), leave_out)
+    return records
+
+
+def _write_workflow_run(folder, run_id, files):
+    for container in WORKFLOW_RUN_CONTAINERS:
+        for run in _container(container).query_items(
+            query='SELECT * FROM c WHERE c.id = @run_id',
+            parameters=[{'name': '@run_id', 'value': run_id}], enable_cross_partition_query=True,
+        ):
+            files.json(f'{folder}/workflow_run.json', _stored_record(run))
+            return True
+    return False
+
+
+def _write_conversation(item, plan, files, _source_blobs):
+    conversation_id = item['source_id']
+    item['index'] = {'conversation_id': conversation_id}
+    usage = _read_record(
+        'cosmos_workspace_conversation_usage_container',
+        usage_item_id('group', plan['group_id'], conversation_id), usage_scope_key('group', plan['group_id']),
+    )
+    if usage is None:
+        return OUTCOME_GAP, 'usage_record_missing'
+    folder = f'conversations/{safe_segment(conversation_id)}'
+    state = usage.get('conversation_state') or USAGE_STATE_ACTIVE
+    item['index'].update({
+        'folder': folder, 'kind': usage.get('conversation_kind'), 'state': state,
+        'title': usage.get('conversation_title') or '',
+        'user': {
+            'user_id': usage.get('user_id'), 'display_name': usage.get('user_display_name') or '',
+            'email': usage.get('user_email') or '',
+        },
+        'first_used_at': usage.get('first_used_at'), 'last_used_at': usage.get('last_used_at'),
+        'turn_count': usage.get('turn_count') or 0, 'document_count': usage.get('document_count') or 0,
+        # The whole conversation is here. The documents of these other workspaces are not.
+        'other_workspaces': usage.get('other_workspaces') or [],
+    })
+    # Which of the group's documents it used. Kept even when the conversation itself is gone.
+    files.json(f'{folder}/usage.json', _stored_record(usage))
+    if usage.get('conversation_kind') == USAGE_KIND_WORKFLOW_RUN:
+        return (OUTCOME_WRITTEN, '') if _write_workflow_run(folder, conversation_id, files) else (OUTCOME_GAP, 'workflow_run_missing')
+
+    records = _write_conversation_stores(folder, conversation_id, files)
+    # A shared conversation runs its AI turns in a hidden conversation of its own.
+    sources = {_text(record.get(name)) for record in records for name in SOURCE_CONVERSATION_FIELDS}
+    missing_source = False
+    for source_id in sorted(sources - {'', conversation_id}):
+        found = _write_conversation_stores(f'{folder}/source/{safe_segment(source_id)}', source_id, files)
+        missing_source = missing_source or not found
+    if records:
+        return (OUTCOME_GAP, 'source_conversation_missing') if missing_source else (OUTCOME_WRITTEN, '')
+    if state in (USAGE_STATE_DELETED, USAGE_STATE_RETENTION_DELETED):
+        return OUTCOME_ABSENT, 'deleted_before_the_archive'
+    return OUTCOME_GAP, 'conversation_missing'
+
+
+ITEM_WRITERS = {
+    KIND_WORKSPACE: _write_workspace, KIND_PROMPTS: _write_prompts, KIND_AGENT_MEMORY: _write_agent_memory,
+    KIND_DOCUMENT: _write_document, KIND_CONVERSATION: _write_conversation,
+}
+
+
+# ---------------------------------------------------------------------------
+# The run
+# ---------------------------------------------------------------------------
+
+class _Progress:
+    """Saves the job's state, at each phase and at most every few seconds in between.
+
+    The checkpoint raises when the job was canceled or another worker took it over. The error is
+    kept, so an item that was being written when it came does not end as a failed item.
+    """
+
+    def __init__(self, state, checkpoint):
+        self.state, self.message, self.completed, self.total = state, '', 0, 1
+        self.interrupted = None
+        self._checkpoint, self._saved_at = checkpoint, 0.0
+
+    def save(self, message, event=''):
+        self.message = message
+        try:
+            self._checkpoint(self.state, message, self.completed, self.total, event)
+        except Exception as error:
+            self.interrupted = error
+            raise
+        self._saved_at = time.monotonic()
+
+    def beat(self):
+        if time.monotonic() - self._saved_at >= HEARTBEAT_SECONDS:
+            self.save(self.message)
+
+
+def _run_items(archive_id, plan, destination, source_blobs, progress):
+    items = _read_items(archive_id)
+    progress.total = len(items) + 1
+    progress.completed = sum(item['outcome'] in SEALABLE_OUTCOMES for item in items)
+    progress.save(f'Archiving {len(items)} items')
+    failures = 0
+    for item in items:
+        if item['outcome'] in SEALABLE_OUTCOMES:
+            continue
+        progress.beat()
+        item['attempts'] += 1
+        try:
+            item['outcome'], item['reason'] = ITEM_WRITERS[item['kind']](
+                item, plan, _ItemFiles(item, destination, progress.beat), source_blobs,
+            )
+            failures = 0
+            progress.completed += 1
+        except Exception as error:
+            if progress.interrupted is not None:
+                raise progress.interrupted
+            failures += 1
+            item['outcome'], item['reason'], item['files'] = OUTCOME_FAILED, type(error).__name__, []
+            log_event(
+                '[WORKSPACE_ARCHIVE] An item could not be archived.',
+                extra={'archive_id': archive_id, 'kind': item['kind'], 'source_id': item['source_id'],
+                       'error_type': type(error).__name__},
+                level=logging.ERROR, exceptionTraceback=True,
+            )
+        _save_item(item)
+        if failures >= MAX_FAILURES_IN_A_ROW:
+            break
+    return items
+
+
+def _write_manifest(archive_id, plan, items, destination, progress):
+    """Write the indexes and the manifest. The package has no seal yet."""
+    from config import VERSION
+    files = [entry for item in items for entry in item['files']]
+    for kind in (KIND_DOCUMENT, KIND_CONVERSATION):
+        files.append(destination.write_bytes(f'{kind}/index.json', json_bytes([
+            {**item['index'], 'outcome': item['outcome'], 'reason': item['reason']}
+            for item in items if item['kind'] == kind
+        ])))
+    manifest = build_manifest(
+        archive={
+            'id': archive_id, 'manifest_written_at': _now(), 'planned_at': progress.state['planned_at'],
+            **{name: plan[name] for name in ('reason', 'case_number', 'requested_by', 'requested_at', 'past_conversations')},
+        },
+        group={'id': plan['group_id'], 'name': plan['group_name']},
+        sections=ITEM_KINDS, items=items, files=files,
+        built_with={'application': 'SimpleChat', 'version': VERSION},
+        notes=[NOTE_GROUP_WAS_WRITABLE, *([NOTE_PAST_CONVERSATIONS_FAILED] if plan['past_conversations']['failed'] else [])],
+    )
+    manifest['not_included'] = list(NOT_INCLUDED)
+    # An attempt that failed can have left files that the finished item did not write again.
+    for path in set(destination.list_paths()) - {entry['path'] for entry in files} - {MANIFEST_PATH}:
+        destination.delete(path)
+        progress.beat()
+    manifest_entry = destination.write_bytes(MANIFEST_PATH, json_bytes(manifest))
+    progress.state.update({
+        'phase': PHASE_VERIFY, 'manifest_sha256': manifest_entry['sha256'],
+        'completeness': manifest['completeness'], 'gap_count': len(manifest['gaps']),
+        'gaps': manifest['gaps'][:ARCHIVE_LIST_LIMIT],
+        'file_count': manifest['file_count'], 'total_bytes': manifest['total_bytes'],
+    })
+
+
+def _verify_and_seal(items, destination, progress):
+    """Read every file back, and write the seal only when all of them match the manifest.
+
+    A stop at any point before that leaves a package without a seal, never one that looks checked.
+    """
+    progress.save('Checking every file in the package', event='verifying')
+
+    def read_chunks(path):
+        # Per chunk, not per file: one large file can take longer to read than the job's lease.
+        for chunk in destination.read_chunks(path):
+            progress.beat()
+            yield chunk
+
+    result = verify_package(
+        read_chunks, destination.list_paths,
+        expected_manifest_sha256=progress.state['manifest_sha256'], sealed=False,
+    )
+    progress.state['verification'] = {
+        **result, 'problems': result['problems'][:MAX_REPORTED_PROBLEMS],
+        'problem_count': len(result['problems']), 'verified_at': _now(),
+    }
+    if result['verified']:
+        # Checks that this worker still holds the job, right before the package becomes one.
+        progress.save('Sealing the package')
+        destination.write_bytes(SEAL_PATH, seal_line(progress.state['manifest_sha256']))
+        progress.state.update({'phase': PHASE_DONE, 'sealed_at': _now()})
+        progress.completed = progress.total
+        progress.save('The package was sealed and checked', event='sealed')
+        return
+    # There is one only when an earlier attempt stopped right after sealing.
+    destination.delete(SEAL_PATH)
+    problem_paths = {problem['path'] for problem in result['problems']}
+    for item in items:
+        if any(entry['path'] in problem_paths for entry in item['files']):
+            item.update({'outcome': OUTCOME_FAILED, 'reason': 'verification_failed', 'files': []})
+            _save_item(item)
+    progress.state.update({'phase': PHASE_ITEMS, 'manifest_sha256': None, 'item_counts': count_outcomes(items)})
+    progress.save('The package did not match its manifest and was not sealed')
+    raise WorkspaceArchiveIncompleteError('The package did not match its manifest and was not sealed.')
+
+
+def _log_archive(event, archive_id, plan, state):
+    log_workspace_archive_event(
+        event, group_id=plan['group_id'], archive_id=archive_id, user_id=plan['requested_by']['user_id'],
+        user_email=plan['requested_by']['email'], reason=plan['reason'], case_number=plan['case_number'],
+        details={name: state.get(name) for name in ('completeness', 'gap_count', 'manifest_sha256', 'item_counts')},
+    )
+
+
+def run_workspace_archive(archive_id, plan, state, *, destination, source_blobs, checkpoint):
+    """Build, seal and check one package. Safe to call again after a stop or a failure.
+
+    ``checkpoint(state, message, completed, total, event)`` saves the job. ``source_blobs()``
+    returns the storage client that holds the documents. Returns the warnings of a sealed package,
+    and raises ``WorkspaceArchiveIncompleteError`` when it could not be sealed.
+    """
+    state.setdefault('phase', PHASE_PLAN)
+    progress = _Progress(state, checkpoint)
+    try:
+        destination.prepare()
+        if state['phase'] == PHASE_PLAN:
+            progress.save('Listing what the group holds', event='planning')
+            state.setdefault('planned_at', _now())
+            for item in _planned_items(plan, archive_id):
+                try:
+                    _container('cosmos_data_management_job_items_container').create_item(body=item)
+                except CosmosResourceExistsError:
+                    # Listed by an earlier attempt that stopped before it finished listing.
+                    log_event('[WORKSPACE_ARCHIVE] An item was already listed.', extra={'item_id': item['id']}, debug_only=True)
+                progress.beat()
+            state['phase'] = PHASE_ITEMS
+        if state['phase'] == PHASE_ITEMS:
+            items = _run_items(archive_id, plan, destination, source_blobs, progress)
+            state['item_counts'] = count_outcomes(items)
+            unfinished = sum(item['outcome'] not in SEALABLE_OUTCOMES for item in items)
+            if unfinished:
+                message = f'{unfinished} of {len(items)} items could not be archived. The package was not sealed.'
+                progress.save(message)
+                raise WorkspaceArchiveIncompleteError(message)
+            state['phase'] = PHASE_MANIFEST
+        items = _read_items(archive_id)
+        if state['phase'] == PHASE_MANIFEST:
+            _write_manifest(archive_id, plan, items, destination, progress)
+        if state['phase'] == PHASE_VERIFY:
+            _verify_and_seal(items, destination, progress)
+    except Exception as error:
+        if progress.interrupted is None:
+            _log_archive('failed', archive_id, plan, state)
+        raise progress.interrupted or error
+    _log_archive('sealed', archive_id, plan, state)
+    warnings = []
+    if state['gap_count']:
+        warnings.append(f"The package has {state['gap_count']} gap(s): items that should exist and could not be found.")
+    if plan['past_conversations']['failed']:
+        warnings.append('Some past conversations could not be read, so the list of conversations may be short.')
+    return warnings

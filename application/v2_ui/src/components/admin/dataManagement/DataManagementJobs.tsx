@@ -47,6 +47,7 @@ const OPERATION_OPTIONS: ReadonlyArray<readonly [string, string]> = [
     ['backup', 'Backup'],
     ['migration', 'Migration'],
     ['restore', 'Restore'],
+    ['workspace_archive', 'Workspace archive'],
     ['dry_run', 'Dry run'],
 ];
 
