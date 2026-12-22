@@ -6,8 +6,6 @@
 // because each route checks a different permission.
 
 import { api, ApiError, apiUrl, CREDENTIALS_MODE } from './apiClient';
-import { groupWorkspaceDocumentPath } from './groupWorkspaceNavigation';
-import { publicWorkspaceDocumentPath } from './publicWorkspaceNavigation';
 import { v2ApiFetch } from './v2SourcePolicy';
 
 export type ConversationUsageScope = 'personal' | 'group' | 'public';
@@ -106,15 +104,13 @@ export async function fetchConversationUsageExport(
     return response.blob();
 }
 
-/** Where a document in the list opens, or null when this reader has no page for it. */
-export function conversationUsageDocumentPath(
+/** Whether this reader has a page in this workspace that opens the document. */
+export function conversationUsageDocumentOpens(
     source: ConversationUsageSource, document: ConversationUsageDocument,
-): string | null {
+): boolean {
     // An administrator may not belong to the workspace, and a shared document lives in another one.
-    if (source.controlCenter || document.relation !== 'owner' || !document.document_id) return null;
-    if (source.scopeType === 'group') return groupWorkspaceDocumentPath(source.scopeId, document.document_id);
-    if (source.scopeType === 'public') return publicWorkspaceDocumentPath(source.scopeId, document.document_id);
-    return null;
+    return !source.controlCenter && source.scopeType !== 'personal'
+        && document.relation === 'owner' && Boolean(document.document_id);
 }
 
 export function describeConversationTurns(row: ConversationUsageRow): string {

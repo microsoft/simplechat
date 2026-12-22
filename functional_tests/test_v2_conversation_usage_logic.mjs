@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
 
 const {
-    EMPTY_CONVERSATION_USAGE_FILTERS, chatConversationNotice, conversationUsageDocumentPath, conversationUsagePath,
+    EMPTY_CONVERSATION_USAGE_FILTERS, chatConversationNotice, conversationUsageDocumentOpens, conversationUsagePath,
     describeConversationTurns, workspaceConversationNotice,
 } = await import('../application/v2_ui/src/lib/conversationUsage.ts');
 const { withoutUnreportedConversations } = await import('../application/v2_ui/src/lib/workspaceSections.ts');
@@ -33,11 +33,11 @@ assert.equal(describeConversationTurns({ backfilled: false, turn_count: 3 }), '3
 
 // Only the workspace's own documents open, and only for someone who works in it.
 const owned = { document_id: 'd1', title: '', file_name: '', relation: 'owner' };
-assert.equal(conversationUsageDocumentPath({ ...group, scopeId: 'g1' }, owned), '/groups/g1/documents?document_id=d1');
-assert.equal(conversationUsageDocumentPath({ scopeType: 'public', scopeId: 'p1' }, owned), '/public/p1/documents?document_id=d1');
-assert.equal(conversationUsageDocumentPath({ ...group, scopeId: 'g1' }, { ...owned, relation: 'shared' }), null);
-assert.equal(conversationUsageDocumentPath(admin, owned), null);
-assert.equal(conversationUsageDocumentPath({ scopeType: 'personal', scopeId: 'u1' }, owned), null);
+assert.equal(conversationUsageDocumentOpens({ ...group, scopeId: 'g1' }, owned), true);
+assert.equal(conversationUsageDocumentOpens({ scopeType: 'public', scopeId: 'p1' }, owned), true);
+assert.equal(conversationUsageDocumentOpens({ ...group, scopeId: 'g1' }, { ...owned, relation: 'shared' }), false);
+assert.equal(conversationUsageDocumentOpens(admin, owned), false);
+assert.equal(conversationUsageDocumentOpens({ scopeType: 'personal', scopeId: 'u1' }, owned), false);
 
 // Notices name only the people who can list what is in scope.
 const index = { enable_workspace_conversation_usage_index: true };

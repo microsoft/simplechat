@@ -10,11 +10,13 @@ import { Download, MessagesSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { saveBlob } from '../../lib/endpoints';
 import {
-    CONVERSATION_USAGE_STATE_LABELS, EMPTY_CONVERSATION_USAGE_FILTERS, conversationUsageDocumentPath,
+    CONVERSATION_USAGE_STATE_LABELS, EMPTY_CONVERSATION_USAGE_FILTERS, conversationUsageDocumentOpens,
     describeConversationTurns, fetchConversationUsage, fetchConversationUsageExport,
     type ConversationUsageFilters, type ConversationUsagePage, type ConversationUsageRow,
     type ConversationUsageScope, type ConversationUsageSource,
 } from '../../lib/conversationUsage';
+import { groupWorkspaceDocumentPath } from '../../lib/groupWorkspaceNavigation';
+import { publicWorkspaceDocumentPath } from '../../lib/publicWorkspaceNavigation';
 import { EmptyState, GlassButton, GlassPanel } from '../ui/primitives';
 import { Pill, SectionError, SectionSkeleton } from './primitives';
 
@@ -53,10 +55,19 @@ function UsageRow({ row, source }: { row: ConversationUsageRow; source: Conversa
             {shown.length ? (
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Documents used">
                     {shown.map((document, index) => {
-                        const path = conversationUsageDocumentPath(source, document);
+                        const id = document.document_id ?? '';
                         const name = document.title || document.file_name || document.document_id || 'Unnamed document';
                         return <li key={document.document_id ?? index} className="min-w-0 break-words text-text-2">
-                            {path ? <Link to={path} className="text-accent underline">{name}</Link> : name}
+                            {conversationUsageDocumentOpens(source, document) ? (
+                                <Link
+                                    to={source.scopeType === 'public'
+                                        ? publicWorkspaceDocumentPath(source.scopeId, id)
+                                        : groupWorkspaceDocumentPath(source.scopeId, id)}
+                                    className="text-accent underline"
+                                >
+                                    {name}
+                                </Link>
+                            ) : name}
                         </li>;
                     })}
                 </ul>
