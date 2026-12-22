@@ -516,6 +516,7 @@ See `docs/explanation/features/V2_INTERFACE_SELECTION_PREREQUISITES.md`.
 - `[INFO]`
 - `[KEY_VAULT]`
 - `[KEY_VAULT_REMINDERS]`
+- `[KNOWLEDGE_GRAPH]`
 - `[LA]`
 - `[LOG]`
 - `[LOGGED_PLUGIN_LOADER]`

@@ -2,29 +2,62 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.351)**
+### **(v1.0.362)**
 
 #### New Features
 
 *   **Knowledge Graphs Are Built in the Background (Off by Default)**
-    *   When an admin allows a workspace and its owner turns the graph on, the documents it already holds are read by the chosen model and merged into a graph, which is then published as a version. New, changed and deleted documents, and changed tags and metadata, lead to a new version. Nothing shows or uses the graph yet.
+    *   When an admin allows a workspace and its owner turns the graph on, the documents it already holds are read by the chosen model and merged into a graph, which is then published as a version. New, changed and deleted documents, and changed tags and metadata, lead to a new version. The Knowledge graph section of the V2 interface shows it; chat does not use it yet.
     *   Only new or changed text is sent to the model. Entities with different names are merged only when the model says they are the same thing.
     *   A document that cannot be read is left out of the version and marked with the reason. The work survives a restart of the app.
     *   Spreadsheets, CSV files, images, audio, video and XSD files are not included yet.
     *   An admin must create the `simplechat-graph-index` search index once; see the feature page. Until then, versions are published without it.
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_queue.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_files.py`, `functions_knowledge_graph_store.py`, `background_tasks.py`, `functions_documents.py`, `test_knowledge_graph_job_queue.py`, `test_knowledge_graph_worker.py`, `KNOWLEDGE_GRAPH.md`)
 
-### **(v1.0.350)**
+### **(v1.0.360)**
 
 #### New Features
 
-*   **Knowledge Graph Storage (Not Yet in Use)**
-    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
-    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
-    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
-    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
+*   **Knowledge Graph Read API (No Graph Is Built Yet)**
+    *   Seven read routes under `/api/knowledge-graph/<scope_type>/<scope_id>` return the status, types, nodes, edges, connections around a node, and versions of a workspace's published knowledge graph. They supply the V2 interface's Knowledge graph section.
+    *   A personal graph is read only by its user, a group's by its members, and a public workspace's by any signed-in user. The version list is for the owner and admins.
+    *   Nodes and edges that come only from documents the reader can't open are left out, from the totals too. That covers documents that were deleted, are held for approval or screening, or are no longer shared.
+    *   (Ref: microsoft/simplechat#2240, microsoft/simplechat#2242, `route_backend_knowledge_graph.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_store.py`, `test_knowledge_graph_read_api.py`, `KNOWLEDGE_GRAPH.md`)
 
-### **(v1.0.341)**
+### **(v1.0.358)**
+
+#### New Features
+
+*   **Knowledge Graph: Reading Spreadsheets for the Graph**
+    *   Groundwork for the workspace knowledge graph. The app can list the tables of a CSV or Excel file and profile every column: how full it is, how many different values it holds, what kind they are, and examples. Nothing uses this yet, so nothing changes for users.
+    *   A file is read row by row, so memory stays flat: a CSV with a million rows adds about 5 MB while it is read.
+    *   The design for spreadsheets in the graph, and its additions to the shared contract, are documented.
+    *   (Ref: `functions_knowledge_graph_tabular.py`, `test_knowledge_graph_tabular_profile.py`, `KNOWLEDGE_GRAPH_TABULAR.md`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2244)
+
+### **(v1.0.357)**
+
+#### New Features
+
+*   **Knowledge Graph Section in the V2 Interface (Hidden Until Enabled)**
+    *   Groundwork for the optional workspace knowledge graph. Personal, group and public workspaces gain a Knowledge graph section with a visual graph, the schema, entities, relationships, and versions with build progress. Nothing changes for anyone yet: the section appears only where an administrator allows the knowledge graph, and the services that build a graph are still to come.
+    *   The graph view loads one neighborhood at a time. Search for an entity, click a node to see its description, type, source files and connections, and show or hide types. Everything the drawing does is also available from the keyboard.
+    *   The workspace overview says whether the graph is on, and documents show their graph status in the table, the tiles and the details pane once they have one.
+    *   Adds Cytoscape.js 3.35.1 (MIT), which loads only when the graph view opens.
+    *   (Ref: `KnowledgeGraphSection.tsx`, `GraphCanvas.tsx`, `knowledgeGraph.ts`, `functions_workspace_sections.py`, `functions_workspace_context.py`, `documentPresentation.tsx`, `test_v2_knowledge_graph_section.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.355)**
+
+#### New Features
+
+*   **Measure What a Knowledge Graph Would Cost**
+    *   Administrators can run a measurement over one workspace they can read: a chosen model reads the text already indexed for its documents and records the entities and relationships it finds. No knowledge graph is built, and chat does not change.
+    *   The report gives tokens, time, counts and stored size for each document, and totals and averages for the run. Cost per document, per page and per 1,000 documents is included when you enter the model's prices.
+    *   Spreadsheets and CSV files are loaded, not sent to a model. The report records their rows, columns and memory use.
+    *   The raw extractions can be downloaded and checked by hand, and a later run can repeat the same documents with another model.
+    *   It is an admin API with no page of its own. Results are kept in a private container in the Enhanced Citations storage account until they are deleted.
+    *   (Ref: `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_measure.py`, `route_backend_knowledge_graph_measure.py`, `test_knowledge_graph_extraction_shapes.py`, `test_knowledge_graph_measure_run.py`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2239)
+
+### **(v1.0.353)**
 
 #### New Features
 
@@ -36,17 +69,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When an admin allows a workspace, its owner can turn the graph on in the workspace's **Settings**, and a user can turn it on for their own workspace under **Preferences**, both in the new interface. Each change is recorded in the Control Center activity log.
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
 
-### **(v1.0.340)**
+### **(v1.0.350)**
 
 #### New Features
 
-*   **Measure What a Knowledge Graph Would Cost**
-    *   Administrators can run a measurement over one workspace they can read: a chosen model reads the text already indexed for its documents and records the entities and relationships it finds. No knowledge graph is built, and chat does not change.
-    *   The report gives tokens, time, counts and stored size for each document, and totals and averages for the run. Cost per document, per page and per 1,000 documents is included when you enter the model's prices.
-    *   Spreadsheets and CSV files are loaded, not sent to a model. The report records their rows, columns and memory use.
-    *   The raw extractions can be downloaded and checked by hand, and a later run can repeat the same documents with another model.
-    *   It is an admin API with no page of its own. Results are kept in a private container in the Enhanced Citations storage account until they are deleted.
-    *   (Ref: `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_measure.py`, `route_backend_knowledge_graph_measure.py`, `test_knowledge_graph_extraction_shapes.py`, `test_knowledge_graph_measure_run.py`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2239)
+*   **Knowledge Graph Storage (Not Yet in Use)**
+    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
+    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
+    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
+    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
 
 ### **(v1.0.337)**
 

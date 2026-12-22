@@ -294,16 +294,16 @@ class GraphDraft:
         document_id = document["id"]
         node_id = _element_id("document", document_id)
         nodes[node_id] = _node(
-            node_id, "document", document.get("title") or document.get("file_name") or document_id,
+            node_id, "document", _text(document.get("title")) or _text(document.get("file_name")) or document_id,
             description=str(document.get("abstract") or "")[:MAX_DESCRIPTION_CHARS], document_ids=[document_id],
             attributes={
                 field: document[field] for field in GRAPH_METADATA_FIELDS
                 if field not in ("abstract", "tags", "document_classification") and document.get(field)
             },
         )
-        labels = [("tag", RELATIONSHIP_TAGGED, tag) for tag in document.get("tags") or []]
+        labels = [("tag", RELATIONSHIP_TAGGED, tag) for tag in document.get("tags") or [] if _text(tag)]
         classification = document.get("document_classification")
-        if classification and _normalize_name(classification) != NO_CLASSIFICATION:
+        if _text(classification) and _normalize_name(classification) != NO_CLASSIFICATION:
             labels.append(("classification", RELATIONSHIP_CLASSIFIED_AS, classification))
         for kind, relationship_type, name in labels:
             label_id = _element_id(kind, _normalize_name(name))
@@ -322,6 +322,11 @@ class GraphDraft:
             "relationship_type": relationship_type, "description": description, "weight": weight,
             "source_document_ids": document_ids, "source_refs": refs,
         }
+
+
+def _text(value):
+    """Trimmed text. A node without a name is refused, so a blank one must not become a node."""
+    return str(value or "").strip()
 
 
 def _node(node_id, kind, name, *, entity_type=None, description="", aliases=(), document_ids, refs=(), attributes=None):

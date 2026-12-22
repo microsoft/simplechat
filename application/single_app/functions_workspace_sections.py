@@ -30,6 +30,7 @@ from functions_governance import (
     is_action_scope_access_allowed,
     is_governance_access_allowed,
 )
+from functions_knowledge_graph_settings import is_knowledge_graph_allowed_for_scope
 from functions_settings import is_user_workflows_enabled_for_user
 
 # Order matters: it is the order the sections are presented in, within their groups.
@@ -46,6 +47,12 @@ WORKSPACE_SECTION_IDS = (
     "links",
 )
 
+# The knowledge graph section, kept out of WORKSPACE_SECTION_IDS because it is reported only while
+# administrators let the workspace use it. Every other section is always reported, with the reason it
+# is closed; this one is left out altogether until then, and the V2 interface shows nothing for a
+# section it was not told about.
+KNOWLEDGE_GRAPH_SECTION_ID = "graph"
+
 # Grouping is reported with the availability so the two interfaces agree on where a
 # section belongs. "knowledge" is what the assistant can draw on, "automation" is what it
 # can do, and "connections" is the shared plumbing the other two reuse.
@@ -61,6 +68,7 @@ WORKSPACE_SECTION_GROUPS = {
     "endpoints": "connections",
     # "sharing" is what you hand to other people: the chat links a workspace owns.
     "links": "sharing",
+    "graph": "knowledge",
 }
 
 _DENIED_BY_GOVERNANCE = "Your administrator has restricted your access to this capability."
@@ -87,6 +95,16 @@ def _governance_allows(feature_key, user_id, *, scope=None):
             exceptionTraceback=True,
         )
         return True
+
+
+def knowledge_graph_section_reported(scope_type, scope_id, settings):
+    """Whether this workspace shows a Knowledge graph section.
+
+    The administrators' part alone, which is also what offers the owner the toggle. Whether the owner
+    has turned the graph on is its status to answer (``GET /api/knowledge-graph/.../status``), so the
+    section can open and say so.
+    """
+    return is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings or {})
 
 
 def _section(enabled, reason=None):
@@ -214,6 +232,9 @@ def build_workspace_section_availability(
         "links": _section(chat_links_enabled(source_settings), CHAT_LINKS_DISABLED_REASON),
     }
 
+    if knowledge_graph_section_reported("personal", resolved_user_id, source_settings):
+        sections[KNOWLEDGE_GRAPH_SECTION_ID] = _section(True)
+
     for section_id, section in sections.items():
         section["group"] = WORKSPACE_SECTION_GROUPS[section_id]
 
@@ -237,8 +258,10 @@ def build_workspace_governance(settings, user_id, *, user_info=None, user_roles=
 
 
 __all__ = [
+    "KNOWLEDGE_GRAPH_SECTION_ID",
     "WORKSPACE_SECTION_GROUPS",
     "WORKSPACE_SECTION_IDS",
     "build_workspace_governance",
     "build_workspace_section_availability",
+    "knowledge_graph_section_reported",
 ]

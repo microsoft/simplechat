@@ -2,8 +2,8 @@
 # test_knowledge_graph_worker.py
 """
 Functional test for building and publishing a knowledge graph.
-Version: 1.0.351
-Implemented in: 1.0.351
+Version: 1.0.362
+Implemented in: 1.0.362
 
 This test ensures that documents become a published version with merged entities, that only changed
 documents are paid for again, that a failed document is left out and flagged, that a build that

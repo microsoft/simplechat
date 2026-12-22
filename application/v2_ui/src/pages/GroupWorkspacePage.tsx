@@ -13,8 +13,10 @@ import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
     GROUP_SECTION_BLURBS, GROUP_STATUS_LABELS, groupRoleLabel, groupWorkspaceNavigationAvailability,
-    groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
+    groupWorkspaceDocumentPath, groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceOptionalSection,
+    isWorkspaceSharingSection, readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
+import { withDevKnowledgeGraphSection } from '../lib/knowledgeGraphSource';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { resolveWorkspaceSections } from '../lib/workspaceSections';
 import { useBootstrapStore } from '../stores/bootstrapStore';
@@ -34,6 +36,8 @@ import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
 import { GROUP_MANAGE_SECTIONS } from './workspace/groupManageSections';
 import { GROUP_SHARING_SECTIONS } from './workspace/sharingSections';
+import { GROUP_KNOWLEDGE_GRAPH_SECTION } from './workspace/knowledgeGraphSections';
+import { KnowledgeGraphSection } from './workspace/KnowledgeGraphSection';
 import { LinksSection } from './workspace/LinksSection';
 import { ActionsSection } from './workspace/ActionsSection';
 import { ActionEditorPage } from './workspace/ActionEditorPage';
@@ -182,7 +186,8 @@ export function GroupWorkspacePage() {
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
     const resolved = useMemo(() => resolveWorkspaceSections(
-        [...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context ? groupWorkspaceNavigationAvailability(context) : null,
+        [...sections, GROUP_KNOWLEDGE_GRAPH_SECTION, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS],
+        withDevKnowledgeGraphSection(context ? groupWorkspaceNavigationAvailability(context) : null),
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
@@ -215,6 +220,7 @@ export function GroupWorkspacePage() {
     // Workflows lays out its own workbench and its editor page, and manages their scrolling, so it
     // is full-bleed whenever the section is available, as the agent and action editors are.
     const nativeWorkflows = Boolean(ready && section === 'workflows' && selected?.enabled);
+    const nativeGraph = Boolean(ready && section === 'graph' && !resourceId && selected?.enabled);
     const groupAgentAdapter = useMemo(
         () => context?.sections.agents.enabled
             ? createGroupAgentWorkbench({ kind: 'group', id: context.scope.id, name: context.workspace.name }, context.agent_management, groupActionAdapter)
@@ -292,7 +298,8 @@ export function GroupWorkspacePage() {
     // section (or its lock) shows instead.
     useEffect(() => {
         if (!context || !groupId || !section || !resourceId
-            || !(isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section))) return;
+            || !(isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section)
+                || isWorkspaceOptionalSection(section))) return;
         if (section === 'actions' && context.sections.actions.enabled) return;
         if (section === 'agents' && context.sections.agents.enabled) return;
         if (section === 'workflows' && context.sections.workflows.enabled) return;
@@ -406,7 +413,7 @@ export function GroupWorkspacePage() {
 
     const error = notice || state.error;
     return (
-        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows}>
+        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || nativeGraph}>
             {error ? <div role="alert" className="mb-4 space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
                 <p>{error}</p>
                 {state.needsReconciliation ? <GlassButton size="sm" disabled={state.loading || state.activating} onClick={() => void recover()}>Refresh workspace selection</GlassButton>
@@ -436,7 +443,7 @@ export function GroupWorkspacePage() {
                         <Compass size={14} />Browse the group directory</GlassButton>} />
             ) : ready ? (
                 <div key={`${context.scope.id}:${section ?? 'overview'}`}
-                    className={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
+                    className={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || nativeGraph ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
                     {!section ? (
                         <>
                             <dl className="space-y-2 text-sm text-text-2">
@@ -536,6 +543,10 @@ export function GroupWorkspacePage() {
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
                                 ) : section === 'links' && !resourceId ? (
                                     <LinksSection owner={{ kind: 'group', id: context.scope.id }} />
+                                ) : nativeGraph ? (
+                                    <KnowledgeGraphSection scopeType="group" scopeId={context.scope.id}
+                                        canSeeVersions={context.can_manage_workspace}
+                                        documentHref={(id) => groupWorkspaceDocumentPath(context.scope.id, id)} />
                                 ) : (
                                     <div className="flex items-center justify-center gap-2 py-12 text-sm text-text-3" role="status" aria-live="polite">
                                         <Loader2 size={16} className="animate-spin" aria-hidden="true" />

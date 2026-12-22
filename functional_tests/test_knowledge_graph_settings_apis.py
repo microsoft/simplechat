@@ -3,8 +3,8 @@
 """
 Functional test for the knowledge graph section of the group and public settings APIs, and
 the personal opt-in.
-Version: 1.0.351
-Implemented in: 1.0.341
+Version: 1.0.362
+Implemented in: 1.0.353
 
 This test ensures that the section is offered only when administrators allow the workspace,
 that only its owner can change it, that a stale revision is refused, that a write keeps every
@@ -222,7 +222,7 @@ def personal_route(monkeypatch, *, allowed, stored):
     route = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "user_settings")
     route.decorator_list = []
     namespace = {
-        "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion", "VERSION": "1.0.341",
+        "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion", "VERSION": "1.0.353",
         "get_current_user_id": lambda: "user-1",
         "get_user_settings": lambda user_id: {"id": user_id, "settings": dict(stored)},
         "jsonify": jsonify, "request": request,

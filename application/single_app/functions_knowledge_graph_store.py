@@ -7,7 +7,9 @@ The shapes and names are the shared contract in
 ``docs/explanation/features/KNOWLEDGE_GRAPH.md``.
 
 It stores and reads; it does not decide whether the feature is enabled or whether a caller
-may read a workspace. Readers filter nodes and edges on ``source_document_ids`` themselves.
+may read a workspace. A reader says which documents its caller may read
+(``get_denied_document_ids``) and passes the result to every element read, which then leaves
+out the nodes and edges that come only from other documents.
 """
 
 import hashlib
@@ -44,6 +46,11 @@ from functions_settings import get_settings
 SCOPE_TYPES = frozenset({'personal', 'group', 'public'})
 SOURCE_TYPES = frozenset({'document', 'conversation'})
 ELEMENT_TYPES = frozenset({'node', 'edge', 'cluster'})
+INVALID_ID_CHARACTERS = frozenset('/\\?#')
+NODE_KINDS = frozenset({'entity', 'document', 'tag', 'classification', 'table', 'column', 'conversation'})
+# The property that types an element, and the order of each node sort.
+ELEMENT_TYPE_FIELDS = {'node': 'entity_type', 'edge': 'relationship_type'}
+NODE_SORTS = {'name': 'name_normalized ASC', 'degree': 'degree DESC'}
 
 VERSION_BUILDING = 'building'
 VERSION_PUBLISHED = 'published'
@@ -204,6 +211,7 @@ def _empty_workspace_state(scope_key):
         'item_type': 'workspace_state',
         'published_version': None,
         'building_version': None,
+        'build': None,
         'ontology_revision': None,
         'node_count': 0,
         'edge_count': 0,
@@ -352,22 +360,41 @@ def _normalize_name(value):
     return ' '.join(str(value or '').split()).casefold()
 
 
+def _require_text(item, fields):
+    for field in fields:
+        if not isinstance(item.get(field), str) or not item[field].strip():
+            raise ValueError(f"A graph {item['item_type']} needs {field}.")
+
+
 def _prepare_element(graph_key, scope_key, version, source):
     item = {key: value for key, value in source.items() if not key.startswith('_')}
     item_type, item_id = item.get('item_type'), item.get('id')
     if item_type not in ELEMENT_TYPES:
         raise ValueError('A graph element must be a node, an edge or a cluster.')
-    if not isinstance(item_id, str) or not item_id or any(character in item_id for character in '/\\?#'):
+    if not isinstance(item_id, str) or not item_id or INVALID_ID_CHARACTERS.intersection(item_id):
         raise ValueError('A graph element needs an id without "/", "\\", "?" or "#".')
-    if item_type in ('node', 'edge') and not isinstance(item.get('source_document_ids'), list):
-        # Readers decide access from this list, so an element without it must not be stored.
-        raise ValueError('Every node and edge needs source_document_ids.')
+    if item_type in ('node', 'edge'):
+        # Readers decide access from this list, so an element without a source is not stored.
+        sources = item.get('source_document_ids')
+        if not isinstance(sources, list) or not sources or not all(isinstance(s, str) and s for s in sources):
+            raise ValueError('Every node and edge needs source_document_ids.')
     item.update({'graph_key': graph_key, 'scope_key': scope_key, 'version': version})
     if item_type == 'node':
-        item['name_normalized'] = _normalize_name(item.get('name'))
+        _require_text(item, ('name',))
+        if item.get('node_kind') not in NODE_KINDS:
+            raise ValueError('A graph node needs a known node_kind.')
+        item['name_normalized'] = _normalize_name(item['name'])
         item.setdefault('degree', 0)
         item.setdefault('aliases', [])
     elif item_type == 'edge':
+        # The end names are stored with the edge so that edges are listed and searched in one
+        # query. A version is never rebuilt in place, so they cannot fall behind the nodes.
+        _require_text(item, (
+            'source_node_id', 'target_node_id', 'relationship_type', 'source_node_name', 'target_node_name',
+        ))
+        for end in ('source', 'target'):
+            item[f'{end}_node_name_normalized'] = _normalize_name(item[f'{end}_node_name'])
+            item[f'{end}_entity_type'] = item.get(f'{end}_entity_type') or ''
         item.setdefault('weight', 0)
     size = _wire_bytes(item)
     if size > MAX_ITEM_BYTES:
@@ -386,9 +413,57 @@ def write_graph_elements(graph_key, items):
     record = _read_item(cosmos_graph_versions_container, graph_key, scope_key)
     if record is None or record.get('status') not in (VERSION_BUILDING, VERSION_PUBLISHED):
         raise KnowledgeGraphVersionError('This graph version does not accept writes.')
+    items = list(items)
     operations = [_prepare_element(graph_key, scope_key, version, item) for item in items]
+    if record['status'] == VERSION_PUBLISHED:
+        # A reader is denied only documents the version lists, so a new one is listed first.
+        _record_version_documents(graph_key, scope_key, {
+            document_id for item in items for document_id in item.get('source_document_ids') or []
+        })
     _run_batches(cosmos_graph_elements_container, graph_key, operations)
     return len(operations)
+
+
+def _record_version_documents(graph_key, scope_key, document_ids):
+    """Add documents to the list of those a version's elements come from."""
+    def add(item):
+        item['document_ids'] = sorted(document_ids.union(item.get('document_ids') or []))
+
+    if _update_item(cosmos_graph_versions_container, graph_key, scope_key, add) is None:
+        raise KnowledgeGraphVersionError('The graph version was deleted while it was being written.')
+
+
+# --- Access to elements -----------------------------------------------------------------
+
+# True for an element with at least one source document that is not denied.
+READABLE_ELEMENT = 'EXISTS(SELECT VALUE d FROM d IN c.source_document_ids WHERE NOT ARRAY_CONTAINS(@denied, d))'
+
+
+def get_denied_document_ids(graph_key, readable_document_ids):
+    """Return the version's documents that a caller who can read only the given ones may not see.
+
+    The element reads take the result as ``denied_document_ids``. It is normally short or
+    empty, where the list of readable documents grows with the workspace. A document deleted
+    since the build is denied, because nobody can read it any more, and so is one that was
+    excluded from the build.
+    """
+    if not graph_key:
+        return []
+    scope_key, _ = _parse_graph_key(graph_key)
+    record = _read_item(cosmos_graph_versions_container, graph_key, scope_key)
+    if record is None or not isinstance(record.get('document_ids'), list):
+        # Without the list nothing can be denied, so the read stops instead.
+        raise KnowledgeGraphVersionError('The graph version does not list its documents.')
+    return sorted(
+        set(record['document_ids']).difference(readable_document_ids).union(record.get('excluded_document_ids') or [])
+    )
+
+
+def _readable_conditions(denied_document_ids):
+    """Return the condition and parameters that apply a denied list; None applies no filter."""
+    if denied_document_ids is None:
+        return [], []
+    return [READABLE_ELEMENT], [('@denied', list(denied_document_ids))]
 
 
 def _page_bounds(page, page_size):
@@ -396,7 +471,7 @@ def _page_bounds(page, page_size):
     return page, page_size
 
 
-def _query_page(graph_key, conditions, parameters, order_field, page, page_size):
+def _query_page(graph_key, conditions, parameters, order, page, page_size):
     page, page_size = _page_bounds(page, page_size)
     if not graph_key:
         return {'items': [], 'page': page, 'page_size': page_size, 'total': 0}
@@ -406,15 +481,24 @@ def _query_page(graph_key, conditions, parameters, order_field, page, page_size)
     )), 0)
     items = _query(
         cosmos_graph_elements_container, graph_key,
-        f'SELECT * FROM c WHERE {where} ORDER BY c.{order_field} DESC OFFSET @offset LIMIT @limit',
+        f'SELECT * FROM c WHERE {where} ORDER BY c.{order} OFFSET @offset LIMIT @limit',
         (*parameters, ('@offset', (page - 1) * page_size), ('@limit', page_size)),
     ) if total else ()
     return {'items': [_clean(item) for item in items], 'page': page, 'page_size': page_size, 'total': total}
 
 
-def query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, page=1, page_size=50):
-    """Return a page of nodes, most connected first. ``query`` matches names and aliases."""
-    conditions, parameters = ["c.item_type = 'node'"], []
+def query_nodes(
+    graph_key, *, query=None, entity_type=None, node_kind=None, sort='name', page=1, page_size=50,
+    denied_document_ids=None,
+):
+    """Return a page of nodes. ``query`` matches names and aliases.
+
+    ``sort`` is ``name``, or ``degree`` for the most connected first.
+    """
+    if sort not in NODE_SORTS:
+        raise ValueError('The sort must be "name" or "degree".')
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    conditions.insert(0, "c.item_type = 'node'")
     normalized_query = _normalize_name(query)
     if normalized_query:
         conditions.append(
@@ -428,24 +512,60 @@ def query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, page
     if node_kind:
         conditions.append('c.node_kind = @node_kind')
         parameters.append(('@node_kind', node_kind))
-    return _query_page(graph_key, conditions, parameters, 'degree', page, page_size)
+    return _query_page(graph_key, conditions, parameters, NODE_SORTS[sort], page, page_size)
 
 
-def query_edges(graph_key, *, relationship_type=None, page=1, page_size=50):
-    """Return a page of edges, heaviest first."""
-    conditions, parameters = ["c.item_type = 'edge'"], []
+def query_edges(
+    graph_key, *, query=None, relationship_type=None, node_id=None, page=1, page_size=50,
+    denied_document_ids=None,
+):
+    """Return a page of edges, heaviest first.
+
+    ``query`` matches the name of either end; ``node_id`` keeps the edges that touch that node.
+    """
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    conditions.insert(0, "c.item_type = 'edge'")
+    normalized_query = _normalize_name(query)
+    if normalized_query:
+        conditions.append(
+            '(CONTAINS(c.source_node_name_normalized, @query) OR CONTAINS(c.target_node_name_normalized, @query))'
+        )
+        parameters.append(('@query', normalized_query))
     if relationship_type:
         conditions.append('c.relationship_type = @relationship_type')
         parameters.append(('@relationship_type', relationship_type))
-    return _query_page(graph_key, conditions, parameters, 'weight', page, page_size)
+    if node_id:
+        conditions.append('(c.source_node_id = @node_id OR c.target_node_id = @node_id)')
+        parameters.append(('@node_id', node_id))
+    return _query_page(graph_key, conditions, parameters, 'weight DESC', page, page_size)
 
 
-def get_node(graph_key, node_id):
+def count_elements(graph_key, item_type, *, type_name=None, denied_document_ids=None):
+    """Count a version's nodes or edges, of one entity or relationship type when given."""
+    type_field = ELEMENT_TYPE_FIELDS[item_type]
+    if not graph_key:
+        return 0
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    conditions.insert(0, f"c.item_type = '{item_type}'")
+    if type_name is not None:
+        conditions.append(f'c.{type_field} = @type_name')
+        parameters.append(('@type_name', type_name))
+    return next(iter(_query(
+        cosmos_graph_elements_container, graph_key,
+        f"SELECT VALUE COUNT(1) FROM c WHERE {' AND '.join(conditions)}", parameters,
+    )), 0)
+
+
+def get_node(graph_key, node_id, *, denied_document_ids=None):
     """Return one node, or None."""
-    if not graph_key or not node_id:
+    if not graph_key or not node_id or INVALID_ID_CHARACTERS.intersection(node_id):
         return None
     item = _read_item(cosmos_graph_elements_container, node_id, graph_key)
-    return _clean(item) if item is not None and item.get('item_type') == 'node' else None
+    if item is None or item.get('item_type') != 'node':
+        return None
+    if denied_document_ids is not None and not set(item['source_document_ids']).difference(denied_document_ids):
+        return None
+    return _clean(item)
 
 
 def _batches(values, size):
@@ -453,63 +573,83 @@ def _batches(values, size):
     return (values[start:start + size] for start in range(0, len(values), size))
 
 
-def _edges_touching(graph_key, node_ids, limit):
-    """Return the heaviest edges with an end in ``node_ids``."""
+def _edges_touching(graph_key, node_ids, limit, denied_document_ids):
+    """Return the heaviest edges with an end in ``node_ids``, and whether any were left out."""
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    where = ' AND '.join([
+        "c.item_type = 'edge'",
+        '(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id))',
+        *conditions,
+    ])
     edges = {}
     for ids in _batches(node_ids, QUERY_ID_BATCH):
         for edge in _query(
             cosmos_graph_elements_container, graph_key,
-            "SELECT * FROM c WHERE c.item_type = 'edge' AND "
-            '(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id)) '
-            'ORDER BY c.weight DESC OFFSET 0 LIMIT @limit',
-            (('@ids', ids), ('@limit', limit)),
+            f'SELECT * FROM c WHERE {where} ORDER BY c.weight DESC OFFSET 0 LIMIT @limit',
+            (('@ids', ids), ('@limit', limit + 1), *parameters),
         ):
             edges[edge['id']] = _clean(edge)
-    return sorted(edges.values(), key=lambda edge: edge['weight'], reverse=True)[:limit]
+    heaviest = sorted(edges.values(), key=lambda edge: edge['weight'], reverse=True)
+    return heaviest[:limit], len(heaviest) > limit
 
 
-def _nodes_by_id(graph_key, node_ids):
+def _nodes_by_id(graph_key, node_ids, denied_document_ids, select='*'):
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    where = ' AND '.join(["c.item_type = 'node'", 'ARRAY_CONTAINS(@ids, c.id)', *conditions])
     nodes = {}
     for ids in _batches(node_ids, QUERY_ID_BATCH):
         for node in _query(
             cosmos_graph_elements_container, graph_key,
-            "SELECT * FROM c WHERE c.item_type = 'node' AND ARRAY_CONTAINS(@ids, c.id)", (('@ids', ids),),
+            f'SELECT {select} FROM c WHERE {where}', (('@ids', ids), *parameters),
         ):
             nodes[node['id']] = _clean(node)
     return nodes
 
 
-def get_neighborhood(graph_key, node_id, *, depth=1, limit=200):
-    """Return ``{nodes, edges}`` around one node, the node itself first.
+def get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None):
+    """Return ``{center_node_id, nodes, edges, truncated}`` around one node, the node itself first.
 
-    ``limit`` caps the nodes, heaviest edges first; ``depth`` is at most 3. Every returned
-    edge has both of its ends in ``nodes``.
+    ``limit`` caps the nodes and keeps the most connected ones; ``depth`` is at most 3. Every
+    returned edge has both of its ends in ``nodes``. ``truncated`` says that connected nodes
+    may have been left out. An unknown node has a ``center_node_id`` of None.
     """
-    center = get_node(graph_key, node_id)
+    center = get_node(graph_key, node_id, denied_document_ids=denied_document_ids)
     if center is None:
-        return {'nodes': [], 'edges': []}
+        return {'center_node_id': None, 'nodes': [], 'edges': [], 'truncated': False}
     depth = min(MAX_NEIGHBORHOOD_DEPTH, max(1, int(depth)))
     limit = min(MAX_NEIGHBORHOOD_NODES, max(1, int(limit)))
 
-    nodes, edges, frontier = {center['id']: center}, {}, [center['id']]
+    nodes, edges, frontier, truncated = {center['id']: center}, {}, [center['id']], False
     for _ in range(depth):
-        found = _edges_touching(graph_key, frontier, limit * NEIGHBORHOOD_EDGES_PER_NODE)
-        ends = dict.fromkeys(
+        found, more_edges = _edges_touching(
+            graph_key, frontier, limit * NEIGHBORHOOD_EDGES_PER_NODE, denied_document_ids,
+        )
+        truncated = truncated or more_edges
+        ends = list(dict.fromkeys(
             end for edge in found for end in (edge['source_node_id'], edge['target_node_id'])
             if end not in nodes
-        )
-        added = _nodes_by_id(graph_key, list(ends)[:limit - len(nodes)])
+        ))
+        room = limit - len(nodes)
+        if len(ends) > room:
+            degrees = _nodes_by_id(graph_key, ends, denied_document_ids, select='c.id, c.degree')
+            truncated = truncated or len(degrees) > room
+            ends = sorted(
+                (end for end in ends if end in degrees), key=lambda end: degrees[end]['degree'], reverse=True,
+            )[:room]
+        added = _nodes_by_id(graph_key, ends, denied_document_ids)
         frontier = [end for end in ends if end in added]
         nodes.update((end, added[end]) for end in frontier)
         edges.update((edge['id'], edge) for edge in found)
         if not frontier:
             break
     return {
+        'center_node_id': center['id'],
         'nodes': list(nodes.values()),
         'edges': [
             edge for edge in edges.values()
             if edge['source_node_id'] in nodes and edge['target_node_id'] in nodes
         ],
+        'truncated': truncated,
     }
 
 
@@ -597,6 +737,7 @@ def create_version(scope_key):
                 'node_count': 0,
                 'edge_count': 0,
                 'size_bytes': 0,
+                'document_ids': [],
                 'excluded_document_ids': [],
                 'started_at': _now_iso(),
                 'published_at': None,
@@ -613,19 +754,20 @@ def create_version(scope_key):
 
 
 def _measure_graph(graph_key):
-    """Count and measure the stored elements of one version."""
-    measured = {'node_count': 0, 'edge_count': 0, 'size_bytes': 0}
+    """Count and measure the stored elements of one version; also return their documents."""
+    measured, document_ids = {'node_count': 0, 'edge_count': 0, 'size_bytes': 0}, set()
     for item in _query(cosmos_graph_elements_container, graph_key, 'SELECT * FROM c'):
         measured['size_bytes'] += _stored_bytes(item)
         if item['item_type'] in ('node', 'edge'):
             measured[f"{item['item_type']}_count"] += 1
-    return measured
+            document_ids.update(item['source_document_ids'])
+    return measured, document_ids
 
 
 def measure_graph_size_bytes(scope_key):
     """Measure the stored elements of the workspace's published version, in bytes."""
     graph_key = get_published_graph_key(scope_key)
-    return _measure_graph(graph_key)['size_bytes'] if graph_key else 0
+    return _measure_graph(graph_key)[0]['size_bytes'] if graph_key else 0
 
 
 def _retained_versions():
@@ -665,14 +807,16 @@ def publish_version(scope_key, version, *, excluded_document_ids=None):
     record = _read_item(cosmos_graph_versions_container, graph_key, scope_key)
     if record is None or record.get('status') not in (VERSION_BUILDING, VERSION_PUBLISHED):
         raise KnowledgeGraphVersionError('Only a version that is being built can be published.')
-    measured = _measure_graph(graph_key)
+    measured, document_ids = _measure_graph(graph_key)
+    # Readers need the list as soon as the version is published.
+    _record_version_documents(graph_key, scope_key, document_ids)
 
     def switch(state):
         if (state.get('published_version') or 0) > version:
             raise KnowledgeGraphVersionError('A newer graph version is already published.')
         state.update(measured, published_version=version)
         if (state.get('building_version') or 0) <= version:
-            state['building_version'] = None
+            state.update(building_version=None, build=None)
 
     # Readers follow the workspace state, so this single write is the publish.
     _update_workspace_state(scope_key, switch)
@@ -708,7 +852,7 @@ def delete_version(graph_key):
             if current.get('published_version') == version:
                 current.update(published_version=None, node_count=0, edge_count=0, size_bytes=0)
             if current.get('building_version') == version:
-                current['building_version'] = None
+                current.update(building_version=None, build=None)
 
         _update_workspace_state(scope_key, release)
 

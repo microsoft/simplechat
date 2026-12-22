@@ -457,9 +457,11 @@ def test_no_third_party_browser_assets_were_added():
     )
     dependencies = set(package_json.get("dependencies", {}))
     expected = {
-        # Added by other features: workflow Flow inspection and V2 Theme Cards.
+        # Added by other features: workflow Flow inspection, V2 Theme Cards, and the
+        # knowledge graph view (cytoscape, bundled and loaded only with that view).
         "@xyflow/react",
         "clsx",
+        "cytoscape",
         "hast-util-to-text",
         "highlight.js",
         "jsqr",

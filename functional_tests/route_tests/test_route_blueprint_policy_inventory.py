@@ -91,6 +91,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_group_membership": ("login_required", "user_required"),
     "backend_group_settings": ("login_required", "user_required"),
     "backend_groups": ("login_required", "user_required"),
+    "backend_knowledge_graph": ("login_required", "user_required"),
     "backend_models": ("login_required", "user_required"),
     "backend_model_ca_bundles": ("login_required", "user_required"),
     "backend_msgraph_pending_actions": ("login_required", "user_required"),

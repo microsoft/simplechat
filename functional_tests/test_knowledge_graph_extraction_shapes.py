@@ -2,8 +2,8 @@
 # test_knowledge_graph_extraction_shapes.py
 """
 Functional test for the knowledge graph model extraction step.
-Version: 1.0.340
-Implemented in: 1.0.340
+Version: 1.0.355
+Implemented in: 1.0.355
 
 This test ensures that text units are grouped in order, that a model reply becomes entities and
 relationships in the shared contract's shapes with source references to the chunks they came from,
@@ -20,8 +20,10 @@ from unittest.mock import patch
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
+sys.path.append(str(Path(__file__).resolve().parent))
 
 import functions_knowledge_graph_extraction as extraction  # noqa: E402
+from test_support.agent_delegation import APP_ROOT, execute_functions  # noqa: E402
 
 
 SELECTION = {"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "aoai"}
@@ -197,6 +199,32 @@ def test_a_model_nobody_chose_is_never_used():
         selection={"model_id": "legacy-deployment"}, settings={"enable_multi_model_endpoints": False},
     )
     assert seen[0][0]["metadata_extraction_model"] == "legacy-deployment"
+
+
+@pytest.mark.parametrize("settings, endpoint_id, model_id", [
+    ({"enable_multi_model_endpoints": True, "knowledge_graph_extraction_model_selection": SELECTION},
+     "endpoint-1", "model-1"),
+    ({"enable_multi_model_endpoints": False, "knowledge_graph_extraction_model": "gpt-classic"}, "", "gpt-classic"),
+    ({"enable_multi_model_endpoints": True, "knowledge_graph_extraction_model": "gpt-classic"}, None, None),
+    ({"enable_multi_model_endpoints": False}, None, None),
+])
+def test_the_admins_saved_choice_is_accepted_as_the_settings_helper_returns_it(settings, endpoint_id, model_id):
+    helper = "get_knowledge_graph_extraction_model_selection"
+    namespace = {}
+    execute_functions(APP_ROOT / "functions_knowledge_graph_settings.py", {helper}, namespace)
+    selection = namespace[helper](settings)
+    client = StubClient([_reply()])
+    if model_id is None:
+        with pytest.raises(extraction.KnowledgeGraphExtractionError) as caught:
+            _with_model(client, extraction.extract_from_text_units, _units(1), ONTOLOGY,
+                        selection=selection, settings=settings)
+        assert caught.value.code == extraction.CODE_MODEL_UNAVAILABLE
+        assert client.calls == []
+        return
+    _, seen = _with_model(client, extraction.extract_from_text_units, _units(1), ONTOLOGY,
+                          selection=selection, settings=settings)
+    assert seen[0][0]["metadata_extraction_model"] == model_id
+    assert seen[0][0]["metadata_extraction_model_selection"]["endpoint_id"] == endpoint_id
 
 
 def test_the_ontology_proposal_has_the_contract_shape():

@@ -1,8 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.351 (graphs are built and published; nothing reads them yet)
-
-Earlier: 1.0.340 measurement run, 1.0.341 settings and enablement, 1.0.350 storage layer.
+Version: 1.0.362 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API and the V2 interface)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -84,14 +82,19 @@ node:    id, graph_key, scope_key, version, item_type,
          attributes: {}
 edge:    id, graph_key, scope_key, version, item_type,
          source_node_id, target_node_id, relationship_type, description, weight,
-         source_node_name, source_entity_type, target_node_name, target_entity_type,
+         source_node_name, source_entity_type,         # the two ends as their nodes store them,
+         target_node_name, target_entity_type,         # "" for the type of an end that has none
+         source_node_name_normalized, target_node_name_normalized,
          source_document_ids: [], source_refs: []
 cluster: id, graph_key, scope_key, version, item_type,
          level, parent_cluster_id, node_count, title,
          summary, summary_generated_at          # null until a theme summary is built
 ```
 
-Every node and edge carries `source_document_ids`. Readers filter on it against current document access.
+Every node and edge carries `source_document_ids`, with at least one document. Readers filter on it against current document access. The version build must:
+
+- write the end names and types on every edge, from the nodes it writes;
+- give an edge only source documents that both of its ends also list. An edge is shown to everyone who can read one of its documents, and it carries the names of its ends.
 
 - **Node ids** are `<node_kind>-<hash>` and stay the same from version to version while the thing they stand for does. An entity's comes from its type and normalized name, a document's from the document id, a tag's or classification's from its normalized name.
 - **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1.
@@ -103,11 +106,12 @@ Every node and edge carries `source_document_ids`. Readers filter on it against 
 
 ```
 workspace_state: id = scope_key, published_version, building_version, ontology_revision,
-                 node_count, edge_count, size_bytes, updated_at,
-                 build: {total_documents, completed_documents, failed_documents} | null   # while a version is built
+                 build: {total_documents, completed_documents, failed_documents} | null,
+                 node_count, edge_count, size_bytes, updated_at
 version:         id = graph_key, version,
                  status: "building" | "published" | "superseded" | "failed",
                  node_count, edge_count, size_bytes, excluded_document_ids: [],
+                 document_ids: [],             # every document its nodes and edges come from
                  started_at, published_at,
                  document_count, entity_index_ready, merge_pending_count, snapshot_path
 job:             id, job_type: "extract_source" | "build_version" | "backfill_scope",
@@ -121,6 +125,8 @@ ontology:        id = "{scope_key}:ontology", revision,
                  relationship_types: [{name, description}],
                  origin: "proposed" | "edited"
 ```
+
+`build` is the progress of `building_version`. The job system writes it; publishing or deleting that version clears it.
 
 ### Azure AI Search
 
@@ -146,10 +152,14 @@ get_published_graph_key(scope_key)            # None when nothing is published
 save_extraction_parts(source_type, source_id, source_revision, scope_key, parts)
 get_extraction(source_id, source_revision)
 write_graph_elements(graph_key, items)
-query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, page=1, page_size=50)
-get_node(graph_key, node_id)
-get_neighborhood(graph_key, node_id, *, depth=1, limit=200)
-query_edges(graph_key, *, relationship_type=None, page=1, page_size=50)
+get_denied_document_ids(graph_key, readable_document_ids)     # what the reads below take
+query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, sort="name", page=1, page_size=50,
+            denied_document_ids=None)
+get_node(graph_key, node_id, *, denied_document_ids=None)
+get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None)
+query_edges(graph_key, *, query=None, relationship_type=None, node_id=None, page=1, page_size=50,
+            denied_document_ids=None)
+count_elements(graph_key, item_type, *, type_name=None, denied_document_ids=None)
 get_ontology(scope_key) / save_ontology(scope_key, ontology)
 create_version(scope_key) / delete_version(graph_key)
 publish_version(scope_key, version, *, excluded_document_ids=None)
@@ -176,9 +186,11 @@ notify_scope_enabled(scope_type, scope_id, user_id=None)     # also after the on
 Rules callers can rely on:
 
 - `query_nodes`, `query_edges`, `get_node`, `get_neighborhood` and `search_graph_entities` accept `None` as the graph key, which is what `get_published_graph_key` returns for an unpublished workspace, and then return nothing.
-- `query_nodes` and `query_edges` return `{items, page, page_size, total}`, as the read API does. Nodes come most connected first and edges heaviest first. `get_neighborhood` returns `{nodes, edges}`.
-- None of them filters on document access. The caller does, with `source_document_ids`.
-- `write_graph_elements` accepts a version that is `building` or `published`, and refuses a node or edge without a `source_document_ids` list. It fills in `graph_key`, `scope_key`, `version` and `name_normalized`.
+- `query_nodes` and `query_edges` return `{items, page, page_size, total}`, as the read API does. Nodes come by name, or most connected first with `sort="degree"`. Edges come heaviest first.
+- `get_neighborhood` returns `{center_node_id, nodes, edges, truncated}`, the center first. `center_node_id` is `None` when the node is not found. Its `depth` is at most 3 and its `limit` at most 1,000; the read API allows less.
+- With `denied_document_ids`, a read leaves out the nodes and edges that come only from those documents, and `total` counts what is left. Without it nothing is filtered. `search_graph_entities` never filters: check its results with `get_node`.
+- `get_denied_document_ids` takes the documents the caller can read and returns the version's other documents. It raises when the version does not list its documents, so a missing list never opens anything.
+- `write_graph_elements` accepts a version that is `building` or `published`. It fills in `graph_key`, `scope_key`, `version` and the normalized names. It refuses a node or edge without source documents, a node without a name or a known `node_kind`, and an edge without its type, its ends and their names.
 - One element must fit in a Cosmos item. `write_graph_elements` raises `KnowledgeGraphItemTooLargeError` over 1.8 MB, before it writes anything. The version build decides which `source_refs` to keep.
 - `source_revision` is stored as text. `get_extraction` returns the parts joined as one object, or `None` when nothing is stored or a save did not finish.
 
@@ -188,20 +200,128 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 
 | Route | Returns |
 |---|---|
-| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at}` |
+| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build}` |
 | `GET /schema` | `{revision, entity_types, relationship_types, origin}` |
-| `GET /nodes?query=&entity_type=&node_kind=&page=&page_size=` | `{items: [node], page, page_size, total}` |
-| `GET /nodes/<node_id>/neighborhood?depth=&limit=` | `{nodes: [node], edges: [edge]}` |
-| `GET /edges?relationship_type=&page=&page_size=` | `{items: [edge], page, page_size, total}` |
-| `GET /versions` | `{items: [version]}` (managers only) |
+| `GET /nodes?query=&entity_type=&node_kind=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
+| `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}]}` |
+| `GET /nodes/<node_id>/neighborhood?depth=&limit=` | `{center_node_id, nodes: [node], edges: [edge], truncated}` |
+| `GET /edges?query=&relationship_type=&node_id=&page=&page_size=` | `{items: [edge with end labels], page, page_size, total}` |
+| `GET /versions` | `{items: [version]}` (the workspace's owner and admins only) |
 
-Nodes and edges whose `source_document_ids` are all unreadable by the caller are left out.
+Rules for every route:
+
+- **Access.** A personal workspace is its user's alone, a group needs membership, and a public workspace is open to every signed-in user. Otherwise the answer is 401, 403 or 404, as for that workspace's documents.
+- **Turned off.** Every route except `/status` answers 403 when the graph is not on for the workspace.
+- **Nothing published.** Lists are empty and a node is a 404.
+- **Documents.** Nodes and edges whose `source_document_ids` are all unreadable by the caller are left out, from totals and counts too. `source_document_ids` and `source_refs` name only readable documents.
+- **Arguments.** A malformed argument is a 400. A number over its maximum is cut back to it.
+
+Details the user interface relies on:
+
+- **`/status` always answers a caller who may read the workspace.** When the graph is not turned on for the workspace it returns 200 with `enabled: false`, zero counts and `null` for the versions, `updated_at` and `build`. It is not a 403 or a 404.
+- **`build`** is `null` when nothing is building. Otherwise it is `{total_documents, completed_documents, failed_documents}` for `building_version`, so every member can see progress, not only managers.
+- **`sort`** on `/nodes` is `name` (default) or `degree` (highest first). The graph view opens on the most connected node.
+- **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
+- **`/neighborhood`** includes the center node in `nodes`, and every edge's two ends are in `nodes`. `truncated` is true when `limit` left connected nodes out; the most connected nodes are kept.
+- **Edges in `/edges`** carry four more fields than a stored edge: `source_node_name`, `source_entity_type`, `target_node_name` and `target_entity_type`. `query` matches either end's name; `node_id` keeps the edges that touch that node.
+- **Types in `/schema`** carry an optional `count`: the nodes of that entity type, or the edges of that relationship type, in the published version.
+- **`page_size`** is at most 200 and `limit` at most 500. `depth` is 1 or 2.
 
 ### Activity types
 
 `knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. The first three carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
 
 Token usage is also recorded as `token_usage` activity with `additional_context.source` set to `knowledge_graph` and `step` to `propose_ontology`, `extract`, `merge_entities` or `embed_entities`, for the person whose change queued the work.
+
+### Tabular sources (#2244)
+
+Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). The owner has accepted all twelve decisions of that design. The profile functions exist from 1.0.358 and nothing calls them yet; the rest is not built. It adds to the shapes above and changes none of them.
+
+A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included`. Text extraction skips tabular documents in both cases: their chunks are a schema summary or raw rows, not prose.
+
+Additions to existing shapes:
+
+- **`edge`** gains `attributes: {}`, as nodes have.
+- **`graph_extractions` entities** gain `aliases: []` and `attributes: {}`; **relationships** gain `attributes: {}`.
+- **`source_refs` items** may carry `locator`. For a tabular source, `chunk_id` is the file's schema-summary chunk and `page_number` is 1.
+- **No `sheet` node kind.** A table node carries its sheet. The file is its `document` node.
+
+Tabular locator:
+
+```
+locator: {kind: "tabular", document_id, file_name, table_node_id,
+          selector: {sheet, table_id | cell_range, header_row},
+          column, value, key_column, key_value, row_count}
+```
+
+- `selector` is in the form a `tabular_analyze` dataset takes. `table_id` is a named table's own name, not a workbook manifest id. It holds `table_id` or `cell_range`, never both, and is `{}` for CSV.
+- `value` is the cell text as written in that file.
+
+**Access.** A merged entity can come from documents that different people may open. Readers drop every locator, `source_refs` item and `joins_with` edge whose document the caller cannot read, even when the node itself stays visible.
+
+Reserved `attributes` keys:
+
+```
+table node:   sheet, table_name, cell_range, header_row, row_count, column_count,
+              row_represents, classified: bool, not_classified_reason, selector
+column node:  table_node_id, position, role, entity_type, identifies, describes,
+              value_delimiter, filled_count, distinct_count, distinct_count_estimated: bool,
+              values_enumerated: bool
+entity node:  tabular_locations: [locator], tabular_location_count,
+              possible_same_as: [node_id]
+entity edge:  row_count
+```
+
+`role` is `entity`, `identifier`, `alias`, `attribute`, `measure`, `time`, `text` or `none`.
+
+`weight` stays an integer from 1 to 10. An edge read from rows uses `min(10, number of digits in row_count)`.
+
+Reserved `relationship_type` values, written by the tabular path and not by the model. Relationship types between entities come from the ontology, as for documents.
+
+| Type | From, to | `attributes` |
+|---|---|---|
+| `has_table` | document, table | |
+| `has_column` | table, column | |
+| `has_value` | column, entity | `row_count` |
+| `relates_to` | column, column in one table | `relationship_type`, `pair_count`, `pairs_enumerated: bool` |
+| `joins_with` | column, column in different tables | `source_distinct`, `target_distinct`, `overlap_count`, `source_unique: bool`, `target_unique: bool` |
+
+`graph_extractions` items for a tabular source also carry `tables`, which the store splits across parts like `entities`:
+
+```
+tables: [{table_key, table_name, sheet, cell_range, header_row, row_count, row_represents, selector,
+          columns: [{name, role, entity_type, identifies, describes, value_delimiter,
+                     filled_count, distinct_count, distinct_count_estimated,
+                     values_enumerated, value_index_blob}],
+          relationships: [{source_column, target_column, relationship_type,
+                           pair_count, pairs_enumerated}],
+          classified, not_classified_reason}]
+```
+
+Settings, global, in `functions_settings.py` defaults:
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `knowledge_graph_tabular_max_values_per_column` | int | `2000` | Distinct values of one entity column that become nodes; over it, none do |
+| `knowledge_graph_tabular_max_entities_per_file` | int | `10000` | Entity nodes from one file |
+| `knowledge_graph_tabular_max_pairs_per_relationship` | int | `20000` | Value pairs of one declared relationship that become edges; over it, none do |
+| `knowledge_graph_tabular_max_tables_per_file` | int | `100` | Tables profiled and classified in one file |
+
+Interfaces:
+
+```
+functions_knowledge_graph_extraction.py
+    classify_table_columns(table_profiles, ontology, *, model_selection,
+                           settings=None, identity_context=None)
+        -> {tables: [{table_key, row_represents, columns, relationships}], token_usage}
+
+functions_knowledge_graph_tabular.py                 # no storage of its own
+    KnowledgeGraphTabularSource(document_id, file_name, path)   # context manager, local file
+    list_tabular_tables(source)
+    profile_tabular_table(source, table, *, limits=None, cancel_requested=None)
+    build_tabular_extraction(source, tables, classification, *, limits)
+        -> {entities, relationships, tables}          # shapes as in graph_extractions
+```
 
 ### Extraction interface
 
@@ -230,31 +350,6 @@ A text unit is `{chunk_id, page_number, text}`. `chunk_id` is the chunk's AI Sea
 ## Technical specifications
 
 Pieces not listed here are completed by the pull requests that build them.
-
-### Storage
-
-`functions_knowledge_graph_store.py` holds all of it.
-
-**Containers.** `config.py` declares the three containers, and the Bicep, Terraform and Azure CLI deployers create them. An existing deployment gets them at the next start of the app: with a key through the data plane, and under managed identity through Azure Resource Manager (`functions_cosmos_container_provisioning.py`). They are created whether or not the feature is on, like every other container.
-
-**Extractions.** `save_extraction_parts` splits the entities and relationships so that each item stays under 1.8 MB, measured as the SDK sends it. The limit of Cosmos is 2 MB. A new save of the same source revision overwrites the old parts and deletes the ones left over. Tokens are kept on the first piece of a split part, so their sum stays correct.
-
-**Elements.** Writes go in transactional batches of at most 100 elements and 1.8 MB. Every read is a query or point read inside one `graph_key` partition. A neighborhood read runs one edge query and one node query per step and per 200 nodes, for at most 3 steps and 1,000 nodes, and follows the heaviest edges first.
-
-**Versions.**
-
-1. `create_version` takes the next number and records it as `building`. Two workers never get the same number.
-2. `publish_version` counts and measures the stored elements, then switches `workspace_state.published_version` in one conditional write. That write is the publish. It is refused when a newer version is already published.
-3. The version is then marked `published`, and earlier published ones `superseded`.
-4. Versions beyond `knowledge_graph_retained_versions` (2 when unset, never less than 1, the published one included) are deleted with their index entries. Builds older than the published version are deleted too, because they can no longer publish.
-
-Running `publish_version` again after an interruption finishes the same publish. A failed deletion is logged, does not fail the publish, and is tried again at the next one. `delete_version` on the published version unpublishes the workspace first.
-
-**Size.** `size_bytes` is the UTF-8 size of the stored elements of the published version, read back from Cosmos. It leaves out the retained previous version, the cached extractions, Cosmos's own index and the AI Search index.
-
-**Ontology.** `save_ontology` raises `revision` only when the types change, because extractions are cached against it.
-
-**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. No deployer and no admin page creates or checks the index by itself, so an installation that does not use the feature has no fourth index. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
 
 ### Jobs, build and publish
 
@@ -334,7 +429,50 @@ An entity is asked about once, at its first build. When the model cannot be aske
 - The extraction score is left out of a model profile's revision, so a new measurement does not invalidate saved orchestration plans.
 - Removing or disabling the chosen model on a connection clears the choice, as it does for the metadata extraction model.
 
-The other pieces are completed by the pull requests that build them.
+### Storage
+
+`functions_knowledge_graph_store.py` holds all of it. The read API calls it.
+
+**Containers.** `config.py` declares the three containers, and the Bicep, Terraform and Azure CLI deployers create them. An existing deployment gets them at the next start of the app: with a key through the data plane, and under managed identity through Azure Resource Manager (`functions_cosmos_container_provisioning.py`). They are created whether or not the feature is on, like every other container.
+
+**Extractions.** `save_extraction_parts` splits the entities and relationships so that each item stays under 1.8 MB, measured as the SDK sends it. The limit of Cosmos is 2 MB. A new save of the same source revision overwrites the old parts and deletes the ones left over. Tokens are kept on the first piece of a split part, so their sum stays correct.
+
+**Elements.** Writes go in transactional batches of at most 100 elements and 1.8 MB. Every read is a query or point read inside one `graph_key` partition. A neighborhood read runs one edge query and one node query per step and per 200 nodes, for at most 3 steps and 1,000 nodes. It looks at the heaviest edges first, up to 5 for each node of the limit, and when they lead to more nodes than fit it keeps the most connected ones.
+
+**Versions.**
+
+1. `create_version` takes the next number and records it as `building`. Two workers never get the same number.
+2. `publish_version` counts and measures the stored elements and lists their documents on the version, then switches `workspace_state.published_version` in one conditional write. That write is the publish. It is refused when a newer version is already published.
+3. The version is then marked `published`, and earlier published ones `superseded`.
+4. Versions beyond `knowledge_graph_retained_versions` (2 when unset, never less than 1, the published one included) are deleted with their index entries. Builds older than the published version are deleted too, because they can no longer publish.
+
+Running `publish_version` again after an interruption finishes the same publish. A failed deletion is logged, does not fail the publish, and is tried again at the next one. `delete_version` on the published version unpublishes the workspace first.
+
+**Size.** `size_bytes` is the UTF-8 size of the stored elements of the published version, read back from Cosmos. It leaves out the retained previous version, the cached extractions, Cosmos's own index and the AI Search index.
+
+**Ontology.** `save_ontology` raises `revision` only when the types change, because extractions are cached against it.
+
+**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. No deployer and no admin page creates or checks the index by itself, so an installation that does not use the feature has no fourth index. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
+
+### Read API
+
+| Piece | Where |
+|---|---|
+| Routes, arguments and error answers | `route_backend_knowledge_graph.py` |
+| Workspace access, readable documents, payloads | `functions_knowledge_graph_reads.py` |
+| Filtered reads | `functions_knowledge_graph_store.py` |
+
+`open_published_graph(user_id, scope_type, scope_id)` in the read module checks access and enablement and returns the published graph key with the caller's readable and denied documents. Any other feature that reads a graph for a user can call it.
+
+**Readable documents.** A document is readable when it belongs to the workspace, or was shared with it and accepted, and is not held for approval or content screening. An older revision stays readable, so a graph keeps its content between an upload of a new revision and the next published version. A deleted document is readable by nobody, so what came only from it disappears at once.
+
+**Cost of a request.** Each one reads the access fields of the workspace's documents in one query, then compares them with the version's list. Only the documents the caller cannot read are sent with the graph queries, which is normally none.
+
+**Known limits.**
+
+- A node's description, other names and connection count were merged from all of its documents when the version was built. A caller who can read only some of them sees the merged text and the full count.
+- A version's document list is one Cosmos item, which holds about 45,000 documents.
+- One graph query takes at most about 12,000 unreadable documents. Past that it fails; publishing a new version shortens the list.
 
 ### Extraction (`functions_knowledge_graph_extraction.py`)
 
@@ -385,6 +523,66 @@ Fields of `POST /runs`:
 - **Pages.** `page_count` is the document's page count. For formats without pages, such as text and Markdown, it is the number of chunks.
 - **Spreadsheets and CSV files** are loaded with the tabular tools' own loader. `dataframe_bytes` is the size of the loaded tables. `process_memory_growth_bytes` is how much the whole app process grew at its peak while loading, so run it at a quiet time. Tables the loader cannot open without a person's choice are listed in `skipped_tables`.
 
+### V2 user interface
+
+The first slice of #2242. It is built against the read API above and shows nothing until an administrator allows the workspace to use the feature.
+
+**Where the section comes from.** The server reports a `graph` section, in the `knowledge` group, for personal (`functions_workspace_sections.py`), group and public (`functions_workspace_context.py`) workspaces only where `is_knowledge_graph_allowed_for_scope` says administrators allow it: the same answer that offers the owner the toggle. Until the owner turns it on, the section says so and names where the toggle is. When the section isn't reported, the interface shows no trace of it: no navigation entry, no locked card on the overview. This is the one section handled that way (`hideWhenUnreported`), because every other section is always reported with a reason. In a group or public workspace the section opens to everyone who can view the workspace, including a signed-in reader of a public workspace who is not a member.
+
+**What it shows.**
+
+| Tab | Content |
+|---|---|
+| Graph | One neighborhood at a time, opening on the most connected node. Click a node to select it and load its connections. Search, a type filter for the search, and a toggle for each type shown. |
+| Schema | Entity types and relationship types with their descriptions and counts. Read-only for now. |
+| Entities | Every entity, with search, a type filter, paging and **Show in graph**. |
+| Relationships | Every relationship as a sentence, with search, a type filter and paging. |
+| Versions | The version in use, build progress, and for the owner and admins the version history. |
+
+The details panel gives the selected node's description, type, other names, source files and connections. Source files link to the document in group and public workspaces; a personal document has no address of its own, so it is named without a link.
+
+**How much is loaded.** Opening a node asks for 60 neighbors, most connected first, and **Show more connections** asks for up to 500. The view holds at most 3,000 nodes and says when it is full. Nodes already drawn never move when others arrive; **Rearrange** lays the whole view out again.
+
+**Ask about this.** `NodeDetailsPanel` takes an optional `onAskAboutNode`. Nothing passes it yet, so no button is shown. The retrieval work (#2241) passes a handler that opens a chat about the node.
+
+**Files.**
+
+| File (under `application/v2_ui/src/`) | Purpose |
+|---|---|
+| `lib/knowledgeGraph.ts` | Typed client and validators for every read route, and the document status wording |
+| `lib/knowledgeGraphView.ts` | Merging neighborhoods, type filter, colors and node placement, with no React |
+| `lib/knowledgeGraphSource.ts` | Chooses the read API or, in development only, made-up data |
+| `lib/knowledgeGraphFixtures.ts` | Seeded graph generator and in-memory client |
+| `components/knowledgeGraph/` | Tabs, details panel, drawing and hooks |
+| `pages/workspace/KnowledgeGraphSection.tsx` | The section |
+
+**Overview and documents.** The Knowledge graph card on a workspace overview says **On**, **On, updating**, **On, building**, **Not turned on** or **Status unavailable**, from `/status`. A document that carries `graph_status` shows a badge beside its processing status in the table, the tiles and the details pane. A document without one shows nothing.
+
+### Graph library: Cytoscape.js
+
+Measured on 2026-12-21 in headless Chromium at 1200 x 800, over random labelled graphs, on one Windows machine. Pan times are the average gap between frames.
+
+| | Cytoscape.js 3.35.1 | Sigma.js 4.1.1 with graphology |
+|---|---|---|
+| License | MIT | MIT |
+| Bundle, minified / gzip | 453 KB / 146 KB | 474 KB / 122 KB |
+| Packages added | 1 | 3 direct, 2 indirect |
+| Renderer | Canvas, optional WebGL | WebGL2 only |
+| Pan, 6,000 nodes, no GPU | 22 ms | 319 ms |
+| Pan, 6,000 nodes, GPU | 23 ms | 17 ms |
+| First draw, 6,000 nodes, no GPU | 3.8 s | 1.3 s |
+| First draw, 6,000 nodes, GPU | 3.8 s | 0.4 s |
+| Add 200 nodes to 6,000, no GPU | 0.5 s | 0.9 s |
+| Add 200 nodes to 6,000, GPU | 0.6 s | 0.2 s |
+
+- **Why Cytoscape.js.** It needs no WebGL, which virtual desktops and locked-down browsers often lack or emulate slowly. Its weak point, the first draw of thousands of nodes at once, is one this view avoids by loading a neighborhood at a time.
+- **When to reconsider.** If the whole graph ever has to be drawn at once, Sigma.js is much faster on a machine with a GPU.
+- **How to read the pan times.** Cytoscape.js moves a cached picture while panning, so its figure shows the page stays responsive rather than how fast it redraws.
+- **Others.** force-graph (235 KB, 15 indirect packages) and vis-network (665 KB) were sized but not timed. `@xyflow/react`, already used for workflows, draws every node as page elements and does not suit graphs of this size.
+- **Accessibility.** None of these exposes its nodes to a screen reader or the keyboard. Every action in the drawing is therefore also an ordinary control: search, the details panel's connections, and the Entities and Relationships tabs.
+
+The library is pinned exactly, loads only when the Graph tab opens (its own 457 KB file, outside the main bundle), and has its notice in `public/licenses/knowledge-graph-notices.txt`.
+
 ## Usage instructions
 
 The feature is off by default. Once it is on for a workspace, its graph is built in the background. Nothing shows or uses a graph until the read API, the graph view and retrieval ship.
@@ -413,12 +611,17 @@ The feature is off by default. Once it is on for a workspace, its graph is built
 
 Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
 
+### Working on the interface without a graph
+
+Run the V2 dev server (`npm run dev` in `application/v2_ui`) and set this in the browser console, then reload:
+
+```
+localStorage.setItem('simplechat-dev-knowledge-graph', '320')
+```
+
+Every workspace then shows the section over that many made-up nodes. Use a larger number, such as `5000`, to try a large graph, and remove the item to go back to the read API. A production build contains neither the switch nor the data.
+
 ## Testing and validation
-
-- `functional_tests/test_knowledge_graph_store.py`: scope keys, splitting, unfinished saves, create, publish, supersede, retention, interrupted publish, concurrent writers, neighborhood and page reads, unpublished workspaces.
-- `functional_tests/test_knowledge_graph_index_schema.py`: index fields, deployer copies, container declarations.
-
-These tests use in-memory containers and a stand-in for AI Search. The queries, batches and index have not been run against live Azure services.
 
 Jobs, build and publish:
 
@@ -435,14 +638,31 @@ Settings and enablement:
 
 Known limits: `include_conversations` is accepted and stored by the API but has no control yet, because conversations are not part of a graph until microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
 
-The other pieces are completed by the pull requests that build them.
+Storage:
 
-### Functional tests
+- `functional_tests/test_knowledge_graph_store.py`: scope keys, splitting, unfinished saves, create, publish, supersede, retention, interrupted publish, concurrent writers, neighborhood and page reads, unpublished workspaces.
+- `functional_tests/test_knowledge_graph_index_schema.py`: index fields, deployer copies, container declarations.
+
+These tests use in-memory containers and a stand-in for AI Search. The queries, batches and index have not been run against live Azure services.
+
+Read API:
+
+- `functional_tests/test_knowledge_graph_read_api.py`: every route's response shape, access for the three kinds of workspace, a graph that is turned off, documents that are deleted, held or no longer shared, a build in progress, arguments and failures. It also passes the real responses through the V2 client.
+
+Extraction and measurement:
 
 - `functional_tests/test_knowledge_graph_extraction_shapes.py`: grouping, shapes, source references, token counts, the reply schema and the typed failures.
 - `functional_tests/test_knowledge_graph_measure_run.py`: the run report, costs, failures, cancelling, baselines, access, the tabular loader and the routes.
 
 Both stub the model. Quality and cost come only from the procedure below.
+
+V2 user interface:
+
+- `functional_tests/test_v2_knowledge_graph_section.py` runs the TypeScript checks in `test_v2_knowledge_graph_logic.ts` (route addresses, validators, view model, generator, badge wording), then the real server builders with the switch off and on, the library pin and notice, and that made-up data stays out of a production build.
+- `ui_tests/test_v2_knowledge_graph_section.py` drives the production build for personal, group and public workspaces: opening, expanding by keyboard and by clicking the drawing, search, filters, every tab, failures with a retry, the overview, and a 5,000-node graph. It checks that the drawing has painted something, not only that nodes were counted.
+- `ui_tests/test_v2_document_graph_badge.py` checks each `graph_status` in the table, the tiles and the details pane.
+
+The browser tests run on generated data. `test_knowledge_graph_read_api.py` checks that this data has the fields of the read API's real responses, and that the interface's typed client accepts those responses. The pages have not been opened on a real graph, because nothing builds one yet.
 
 ### Measurement procedure (microsoft/simplechat#2239)
 

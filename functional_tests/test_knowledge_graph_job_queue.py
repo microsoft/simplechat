@@ -2,8 +2,8 @@
 # test_knowledge_graph_job_queue.py
 """
 Functional test for the knowledge graph job records and what queues them.
-Version: 1.0.351
-Implemented in: 1.0.351
+Version: 1.0.362
+Implemented in: 1.0.362
 
 This test ensures that a change to a document or a workspace becomes one durable job, that a job
 has one worker at a time and outlives it, and that a graph problem never fails a document operation.

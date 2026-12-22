@@ -310,6 +310,11 @@ def public_context(identifier, name, *, status="active", role="User", viewer=OWN
         "can_manage": bool(links_open and status == "active"),
         "reason": None if links_open else status_reason or PUBLIC_CHAT_LINKS_MANAGER_REASON,
     }
+    # The knowledge graph section is left out, not closed, until administrators allow the workspace. It
+    # opens to every reader; can_manage is the owner's and admins', not a document manager's.
+    if enable_knowledge_graph:
+        sections["graph"] = {"group": "knowledge", **gate(True, None)}
+        sections["graph"]["can_manage"] = sections["graph"]["can_manage"] and settings_manager
     return {
         "schema_version": 1, "enabled": True, "viewer_id": viewer,
         "scope": {"kind": "public", "id": identifier},

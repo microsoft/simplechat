@@ -3507,7 +3507,7 @@
     },
     "functional_tests/test_knowledge_graph_store.py::GraphContainer": {
       "boundary": {
-        "sha256": "91934597daac99d9e0ab9bb076e6123642e6ab5a82763a1b48a02d33b398a3bc",
+        "sha256": "05b2f44bf8c3a76dd131e83dea78a82d1182fc159f015f996ffeb349a7c96cf7",
         "methods": [],
         "kind": "class",
         "inherited_bases": [
@@ -3516,7 +3516,7 @@
         "imports_sha256": "cf621ae4dfaada4cab36cf2b8cf183cfaecddd669ce9668d7cba6d762abd5a34"
       },
       "classification": "sdk-default",
-      "contract": "Inherits point, conditional and batch behaviour from AtomicMemoryContainer, which returns the installed CosmosDict. It overrides only query_items, which returns plain rows, stays inside one partition and fails on a query or condition it does not know.",
+      "contract": "Inherits point, conditional and batch behaviour from AtomicMemoryContainer, which returns the installed CosmosDict. It overrides only query_items, which returns plain rows, stays inside one partition and fails on a query or condition it does not know. Reviewed at 1.0.352: its evaluator also knows the conditions for denied documents, edge end names and edges of one node, and the id and degree projection. It still returns plain rows.",
       "tests": [
         "functional_tests/test_knowledge_graph_store.py::test_node_and_edge_pages",
         "functional_tests/test_knowledge_graph_store.py::test_neighborhood_depth_limit_and_partition"
@@ -19038,6 +19038,28 @@
       "contract": "The patch sets only graph_* fields and its response is ignored. A missing document returns False; every other SDK error propagates.",
       "tests": []
     },
+    "application/single_app/functions_knowledge_graph_reads.py::_query_scope_documents": {
+      "boundary": {
+        "sha256": "8bbe17ca6ef7269cc5cedcb81bb515c87a95d4c1fc268fb03cc937cdb1ce3f5d",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "returned"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "93e0d3a2a665d692a3291d8789d4586d0f7c847985d095c252a3064fa376f0b7"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One parameterized query over a workspace's document records that selects only the fields deciding access, plus the file name and title. The rows are plain dictionaries that are read with .get, never changed or written back; only the id, file name and title are copied out. Any SDK error propagates, so a failed read is never an empty list of readable documents.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_read_api.py::test_an_unreadable_document_is_left_out_everywhere",
+        "functional_tests/test_knowledge_graph_read_api.py::test_accepted_shares_and_older_revisions_stay_readable"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
     "application/single_app/functions_knowledge_graph_store.py::_query": {
       "boundary": {
         "sha256": "5a55fc9ebe25d761ae1c6478b40976ee9baabeeaaabf5ecf1cbf92535da5e968",
@@ -19050,7 +19072,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "sdk-compatible",
       "contract": "Queries are parameterized and pinned to one partition key. Rows are plain dictionaries; every caller that returns an item passes it through _clean, which copies it and drops the Cosmos system fields, and scalar projections return ids or a count.",
@@ -19072,7 +19094,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "normalized-strict",
       "contract": "The point response is normalized with normalize_cosmos_document and keeps _etag for the conditional write in _update_item. A missing item becomes None; every other SDK error propagates.",
@@ -19099,7 +19121,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "response-unused",
       "contract": "Batches of at most 100 operations and the item byte limit in one partition. The SDK raises CosmosBatchOperationError when a batch is refused, so the returned operation list is not read.",
@@ -19126,7 +19148,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "normalized-strict",
       "contract": "The current item is read with its _etag and replaced only if unchanged; a missing item is created. A 409 or 412 rereads and applies the change again. The returned document is normalized by _clean before it leaves the module.",
@@ -19148,7 +19170,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "sdk-compatible",
       "contract": "The created item passes through _clean, which copies it and drops the Cosmos system fields. When the id exists, the stored ontology is read and returned.",
@@ -19159,7 +19181,7 @@
     },
     "application/single_app/functions_knowledge_graph_store.py::create_version": {
       "boundary": {
-        "sha256": "fbaed7be3920733fd37e2d3f48103922cf8b0adaa0436ff7843c8d148eb88388",
+        "sha256": "fbfb7f41da9dd44c93f37022b8dac1f31d76e87701bb8d6f4678a6493c5bad06",
         "points": [
           {
             "method": "create_item",
@@ -19169,10 +19191,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "normalized-strict",
-      "contract": "The create reserves the version number: a 409 moves on to the next number. The returned document is normalized by _clean, and the workspace state is written afterwards through _update_item.",
+      "contract": "The create reserves the version number: a 409 moves on to the next number. The returned document is normalized by _clean, and the workspace state is written afterwards through _update_item. Reviewed at 1.0.352: the new record also starts with an empty document_ids list; nothing else about the write changed.",
       "tests": [
         "functional_tests/test_knowledge_graph_store.py::test_unpublished_workspace_returns_nothing",
         "functional_tests/test_knowledge_graph_store.py::test_publish_order_and_abandoned_builds"
@@ -19191,7 +19213,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "53bcf8fdb178d470c3f1d80007334d0f88df178093911aec413c671f44f9028e"
+        "module_sha256": "29f4c3c617de8ce85661f9cd864df00ffa4faf9c926d684c22f17f797481b2a0"
       },
       "classification": "sdk-compatible",
       "contract": "The one query across workspaces. It is parameterized and limited; each row passes through _clean and is only a hint, because claim_graph_job reads and conditionally writes the job again.",

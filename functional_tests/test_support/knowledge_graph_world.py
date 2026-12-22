@@ -2,8 +2,8 @@
 """
 In-memory installation for the knowledge graph job tests.
 
-Version: 1.0.351
-Implemented in: 1.0.351
+Version: 1.0.362
+Implemented in: 1.0.362
 
 Cosmos, AI Search and Blob are in memory and the model is scripted; the store, queue, extraction,
 build and worker modules run for real. A document's text is a list of chunks. In a chunk each line

@@ -6,6 +6,7 @@ Implemented in: 0.261.155
 An inactive or unknown group's owners and admins keep Members, with adding turned off and explained: 0.261.448
 Request-list checks wait for the read the member list starts, and a change made elsewhere
 after loading waits for the page to show what the test uses next: 1.0.336
+The deleted-group check waits for the requests to be listed before the group goes: 1.0.362
 
 Exercises the real Members section -- a section of the group WorkspaceShell in its Manage group,
 built on the M7B native membership routes -- against closed synthetic HTTP. The fixture
@@ -719,6 +720,8 @@ def test_a_write_conflict_keeps_the_state_for_a_plain_retry(group_members_ui):
 def test_a_deleted_group_is_gone(group_members_ui):
     ui, page = group_members_ui, group_members_ui.page
     open_members(ui)
+    # The requests are read after the members; deleting before that read would replace the page.
+    expect(request_row(ui, "Priya Pending")).to_be_visible()
     ui.delete_group("group-a")
     row(ui, "Maya Member").get_by_label("Role for Maya Member").select_option("Admin")
     expect(page.get_by_text("That group no longer exists.", exact=True)).to_be_visible()
