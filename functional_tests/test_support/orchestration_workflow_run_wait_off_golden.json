@@ -171,6 +171,7 @@
        {
         "handle": "workflow-filler-workflow-05-8a0a27",
         "name": "Filler workflow 05",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -178,6 +179,7 @@
        {
         "handle": "workflow-filler-workflow-04-490320",
         "name": "Filler workflow 04",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -185,6 +187,7 @@
        {
         "handle": "workflow-filler-workflow-03-375e76",
         "name": "Filler workflow 03",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": true
@@ -192,6 +195,7 @@
        {
         "handle": "workflow-filler-workflow-02-056f42",
         "name": "Filler workflow 02",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -199,6 +203,7 @@
        {
         "handle": "workflow-filler-workflow-01-4cfc0d",
         "name": "Filler workflow 01",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -206,6 +211,7 @@
        {
         "handle": "workflow-contract-watcher-77e7a2",
         "name": "Contract watcher",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -831,9 +837,8 @@
      "",
      "",
      "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
-     "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
-     "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
-     "catalog, say that not every saved workflow could be checked, never that it does not exist.",
+     "lists, of how many there are, and has a \"message\" when some are not listed. An entry without a",
+     "\"description\" is listed in short form.",
      "",
      "",
      "Plan limits. One chat plan must fit all of these.",
@@ -5688,6 +5693,7 @@
         {
          "handle": "workflow-filler-workflow-05-8a0a27",
          "name": "Filler workflow 05",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -5695,6 +5701,7 @@
         {
          "handle": "workflow-filler-workflow-04-490320",
          "name": "Filler workflow 04",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -5702,6 +5709,7 @@
         {
          "handle": "workflow-filler-workflow-03-375e76",
          "name": "Filler workflow 03",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": true
@@ -5709,6 +5717,7 @@
         {
          "handle": "workflow-filler-workflow-02-056f42",
          "name": "Filler workflow 02",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -5716,6 +5725,7 @@
         {
          "handle": "workflow-filler-workflow-01-4cfc0d",
          "name": "Filler workflow 01",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -5723,6 +5733,7 @@
         {
          "handle": "workflow-contract-watcher-77e7a2",
          "name": "Contract watcher",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -6495,6 +6506,7 @@
        {
         "handle": "workflow-filler-workflow-05-8a0a27",
         "name": "Filler workflow 05",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -6502,6 +6514,7 @@
        {
         "handle": "workflow-filler-workflow-04-490320",
         "name": "Filler workflow 04",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -6509,6 +6522,7 @@
        {
         "handle": "workflow-filler-workflow-03-375e76",
         "name": "Filler workflow 03",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": true
@@ -6516,6 +6530,7 @@
        {
         "handle": "workflow-filler-workflow-02-056f42",
         "name": "Filler workflow 02",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -6523,6 +6538,7 @@
        {
         "handle": "workflow-filler-workflow-01-4cfc0d",
         "name": "Filler workflow 01",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -6530,6 +6546,7 @@
        {
         "handle": "workflow-contract-watcher-77e7a2",
         "name": "Contract watcher",
+        "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
@@ -7179,9 +7196,8 @@
      "",
      "",
      "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
-     "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
-     "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
-     "catalog, say that not every saved workflow could be checked, never that it does not exist.",
+     "lists, of how many there are, and has a \"message\" when some are not listed. An entry without a",
+     "\"description\" is listed in short form.",
      "",
      "",
      "Plan limits. One chat plan must fit all of these.",
@@ -12100,6 +12116,7 @@
         {
          "handle": "workflow-filler-workflow-05-8a0a27",
          "name": "Filler workflow 05",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -12107,6 +12124,7 @@
         {
          "handle": "workflow-filler-workflow-04-490320",
          "name": "Filler workflow 04",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -12114,6 +12132,7 @@
         {
          "handle": "workflow-filler-workflow-03-375e76",
          "name": "Filler workflow 03",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": true
@@ -12121,6 +12140,7 @@
         {
          "handle": "workflow-filler-workflow-02-056f42",
          "name": "Filler workflow 02",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -12128,6 +12148,7 @@
         {
          "handle": "workflow-filler-workflow-01-4cfc0d",
          "name": "Filler workflow 01",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
@@ -12135,6 +12156,7 @@
         {
          "handle": "workflow-contract-watcher-77e7a2",
          "name": "Contract watcher",
+         "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false

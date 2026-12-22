@@ -85,6 +85,7 @@ from functions_orchestration_workflow_availability import (
     stored_workflow_finding,
     workflow_create_finding,
     workflow_create_refusal,
+    workflow_revision_open,
     workflow_finding_text,
     workflow_planning_ready,
 )
@@ -592,13 +593,19 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     candidate = deepcopy(blueprint)
     _fill_time_zone(candidate, workflow_planning.get('time_zone') or WORKFLOW_DEFAULT_TIME_ZONE)
     finding = workflow_create_finding(workflow_planning)
-    if finding is not None and revised_proposal_record(arguments.get('relation'), workflow_planning) is None:
-        # Everything but a change to a saved workflow would create one (from 1.0.423).
+    # Everything but a change to a saved workflow would create one (from 1.0.423). Where there is one
+    # to change, the step says first which of the two it is, before it is told of the limit. One
+    # that said "new" stays new: a change is applied over the saved workflow it names.
+    if finding is None or workflow_revision_open(workflow_planning):
+        _check_relation(arguments, workflow_planning)
+    if finding is not None and (
+        workflow_planning.get('new_workflow_refused') is True
+        or revised_proposal_record(arguments.get('relation'), workflow_planning) is None
+    ):
         raise PlanValidationError(
             workflow_create_refusal(finding), code=WORKFLOW_BLUEPRINT_INVALID_CODE,
             rule=WORKFLOW_REASON_QUOTA_REACHED,
         )
-    _check_relation(arguments, workflow_planning)
     if isinstance(candidate, dict):
         _check_schedule_answer(candidate, workflow_planning)
     # The server derives each model task's Microsoft 365 sources and web kinds from task_actions below.

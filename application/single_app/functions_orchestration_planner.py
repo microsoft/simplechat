@@ -556,22 +556,18 @@ of the current period, gathered and answered with the usual steps as above.
 """
 
 # Appended after the proposal instructions only at the per-user limit on workflows created from chat
-# (workflow_planning.operations), where a proposal may only change a saved workflow (from 1.0.423).
-WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS = """The workflow limit is reached. workflow_planning.operations.create is not available: its finding and
-message give the numbers. No plan can propose a new workflow for this user now, so do not plan one,
-do not ask about its schedule or about using a saved workflow instead, and mark an explicit workflow
-deliverable that needs a new workflow unavailable with unavailable_reason "workflow_quota_reached".
-workflow_planning.operations.revise is available: a change the user asks for to the workflow of an
-entry whose "revisable" is true is planned as usual with "relation": {"kind":"revises","proposal":
-"<handle>"}. When its schedule must be asked, put the same "relation" in the clarification_context of
-the workflow_schedule question. The limit does not apply to starting or reading saved workflows.
+# (from 1.0.423). It names the fields; the plan and question checks hold a reply to the limit.
+WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS = """workflow_planning.operations says which workflow operations are available to this request. "create" is
+a new workflow; its "finding" and "message" give the limit and the numbers that refuse it. "revise"
+is a "relation" of kind "revises", available when an entry of conversation_proposals is "revisable".
+The clarification_context of a workflow_schedule question may carry the same "relation" as the
+workflow_propose step it is asked for.
 """
 
 # Appended after the workflow instructions whenever the workflows catalog is shown (from 1.0.423).
 WORKFLOW_COUNTS_INSTRUCTIONS = """workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows
-lists, of how many there are. An entry without a "description" is listed in short form and is used
-like any other. When "listed" is less than "total" and the workflow the user means is not in the
-catalog, say that not every saved workflow could be checked, never that it does not exist.
+lists, of how many there are, and has a "message" when some are not listed. An entry without a
+"description" is listed in short form.
 """
 
 # Appended to the system prompt only when the request offers the workflow_run capability, so a
@@ -2154,6 +2150,17 @@ def _reply_needs_workflow_limit(parsed, kind):
     )
 
 
+def _states_new_workflow(plan):
+    """Whether a planner's plan says in its own ``relation`` that its workflow is a separate, new one."""
+    for step in (plan.get('steps') if isinstance(plan.get('steps'), list) else ()):
+        if isinstance(step, dict) and step.get('capability_id') == CAPABILITY_WORKFLOW_PROPOSE:
+            arguments = step.get('arguments')
+            relation = arguments.get('relation') if isinstance(arguments, dict) else None
+            if isinstance(relation, dict) and relation.get('kind') == 'new':
+                return True
+    return False
+
+
 def _workflow_planning_for(request_context, available_ids=()):
     """The turn's workflow planning context and what the planner may see of it.
 
@@ -2328,6 +2335,7 @@ def plan_request(
     successor=None,
     provider_wait_notice=None,
     provider_wait_cancelled=None,
+    on_workflow_limit=None,
 ):
     """Produce a validated plan, or a question set, for one request.
 
@@ -2359,6 +2367,9 @@ def plan_request(
     attempt. The planner is given how that attempt ended, the server's part of the reply is
     put in before the plan is checked, and a plan that may not follow the attempt is
     returned to the planner like any other refused plan.
+
+    ``on_workflow_limit(counted)`` is given the per-user workflow limit when it is counted again
+    while planning (from 1.0.423), so the caller keeps it in the context it stores with the plan.
     """
     settings = settings if isinstance(settings, dict) else {}
     plan_contract_version({'planner_contract_version': contract_version})
@@ -3103,7 +3114,9 @@ def plan_request(
             # turn was planned with: its proposal step may already have run.
             from functions_orchestration_workflow_context import recount_workflow_limit
 
-            workflow_planning = recount_workflow_limit(workflow_planning, settings=settings, user_id=user_id)
+            workflow_planning = recount_workflow_limit(
+                workflow_planning, settings=settings, user_id=user_id, on_counted=on_workflow_limit,
+            )
             if workflow_create_finding(workflow_planning) is not None:
                 deliverable_truth = _deliverable_truth(workflow_planning)
 
@@ -3398,6 +3411,10 @@ def plan_request(
                 # admission reads for every later plan of the turn (from 1.0.208).
                 workflow_planning['workflow_handoff']['plan_limit_reached'] = 'plan_step_budget'
             workflow_error = workflow_planning is not None and exc.code in WORKFLOW_REPAIR_CODES
+            if workflow_error and exc.rule == WORKFLOW_REASON_QUOTA_REACHED and _states_new_workflow(pristine):
+                # The planner said this is a separate workflow. A later reply may not call the same
+                # one a change to a saved workflow, which applying it would overwrite.
+                workflow_planning = {**workflow_planning, 'new_workflow_refused': True}
             run_error = workflow_planning is not None and exc.code in WORKFLOW_RUN_REPAIR_CODES
             results_error = workflow_planning is not None and exc.code in WORKFLOW_RESULTS_REPAIR_CODES
             handoff_error = (

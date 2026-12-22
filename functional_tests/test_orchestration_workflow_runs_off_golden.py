@@ -22,9 +22,9 @@ The request names an old workflow and the newest workflow is not durable, so ran
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
 Recaptured in 1.0.423 (the workflow limit per operation, and every saved workflow listed, run 27).
-Every difference is one of these: every saved workflow is listed, newest created first, the first
-ones with a description, with workflow_counts and its instructions; a user at the limit gets the
-whole planning context and the typed limit finding with its numbers; and the limit's sentence.
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
 
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
@@ -526,33 +526,19 @@ def _proposal_reasons(payload):
     return (availability["unavailable"].get("workflow_propose"), availability["deliverables"]["workflow"]["reason"])
 
 
-def _with_proposal_reason(payload, reason):
-    payload = deepcopy(payload)
-    availability = payload["capability_availability"]
-    availability["unavailable"]["workflow_propose"] = reason
-    workflow = availability["deliverables"]["workflow"]
-    workflow["reason"] = reason
-    # The limit also states its typed finding and sentence (from 1.0.423); no other reason does.
-    workflow.pop("finding", None)
-    workflow.pop("message", None)
-    return payload
-
-
 def _golden_from(captured):
     """The committed fixture shape: readable, diffable, and exact once re-serialized.
 
-    The shared-conversation payload is stored as the at-the-cap payload plus its own reason,
-    because those two reasons are the only difference between them.
+    From 1.0.423 proposals stay available at the cap, so that request has the ready one's prompt
+    and what the limit refuses.
     """
     ready = captured["planner"]["ready"]
     quota = captured["planner"]["quota_reached"]
     shared = captured["planner"]["shared_conversation"]
-    assert shared["system_prompt"] == quota["system_prompt"]
     quota_payload = json.loads(quota["planner_payload"])
     shared_payload = json.loads(shared["planner_payload"])
     shared_reason = _proposal_reasons(shared_payload)[0]
     assert _proposal_reasons(shared_payload) == (shared_reason, shared_reason)
-    assert _with_proposal_reason(quota_payload, shared_reason) == shared_payload
     degrade_calls = captured["degrade"]["calls"]
     assert degrade_calls[0] == [
         {"role": "system", "content": ready["system_prompt"]}, {"role": "user", "content": ready["planner_payload"]},
@@ -562,7 +548,8 @@ def _golden_from(captured):
         "contexts": captured["contexts"],
         "system_prompts": {
             "workflow_planning": _lines(ready["system_prompt"]),
-            "without_workflow_planning": _lines(quota["system_prompt"]),
+            "workflow_planning_at_the_limit": _lines(quota["system_prompt"]),
+            "without_workflow_planning": _lines(shared["system_prompt"]),
         },
         "planner": {
             "ready": {
@@ -571,13 +558,13 @@ def _golden_from(captured):
                 "result": ready["result"],
             },
             "quota_reached": {
-                "system_prompt": "without_workflow_planning",
+                "system_prompt": "workflow_planning_at_the_limit",
                 "planner_payload": quota_payload,
                 "result": quota["result"],
             },
             "shared_conversation": {
                 "system_prompt": "without_workflow_planning",
-                "planner_payload_as": "quota_reached",
+                "planner_payload": shared_payload,
                 "proposal_reason": shared_reason,
                 "result": shared["result"],
             },
@@ -623,18 +610,10 @@ def _assert_matches_golden(golden, captured):
         actual = captured["planner"][case_name]
         prompt = "\n".join(golden["system_prompts"][expected["system_prompt"]])
         assert actual["system_prompt"] == prompt, _diff(prompt, actual["system_prompt"], f"{case_name} system prompt")
-        if "planner_payload_as" in expected:
-            base = golden["planner"][expected["planner_payload_as"]]["planner_payload"]
-            payload = json.loads(actual["planner_payload"])
-            reasons = _proposal_reasons(payload)
+        if "proposal_reason" in expected:
+            reasons = _proposal_reasons(json.loads(actual["planner_payload"]))
             assert reasons == (expected["proposal_reason"], expected["proposal_reason"]), reasons
-            limit_reason = _proposal_reasons(base)[0]
-            actual_content = json.dumps(_with_proposal_reason(payload, limit_reason), **PLANNER_JSON)
-            _assert_payload(
-                _with_proposal_reason(base, limit_reason), actual_content, f"{case_name} planner payload",
-            )
-        else:
-            _assert_payload(expected["planner_payload"], actual["planner_payload"], f"{case_name} planner payload")
+        _assert_payload(expected["planner_payload"], actual["planner_payload"], f"{case_name} planner payload")
         _assert_same(expected["result"], actual["result"], f"{case_name} plan")
     calls = captured["degrade"]["calls"]
     first = captured["planner"][golden["degrade"]["first_call_as"]]
@@ -671,7 +650,7 @@ def test_the_fixture_covers_the_cases_that_matter():
     assert "workflow_planning" in golden["planner"]["ready"]["planner_payload"]
     assert golden["planner"]["shared_conversation"]["proposal_reason"] == "workflow_shared_conversation"
     assert golden["degrade"]["result"]["steps"] == ["compose"]
-    assert golden["resolution"]["quota_reached"]["unavailable"]["workflow_propose"] == "workflow_quota_reached"
+    assert "workflow_propose" in golden["resolution"]["quota_reached"]["capability_ids"]
 
 
 @pytest.mark.parametrize("runs_case", sorted(RUNS_OFF))

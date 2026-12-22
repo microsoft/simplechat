@@ -321,6 +321,15 @@ def test_the_route_saves_the_planners_plan_for_a_gap_with_the_round_it_begins(mo
         route, monkeypatch, {"kind": "plan", "document": NEW_QUERY}, facts={"anchors": covered},
     )
     assert saved[0]["plan_revision"]["gap"]["anchors"] == covered
+
+    # A workflow limit counted again while planning is saved with the plan (from 1.0.423): the
+    # next attempt is checked against it. A turn without a workflow context saves none.
+    counted = {"limits": {"quota_used": 20, "quota_limit": 20}, "quota_reached": True}
+    assert "workflow_planning" not in saved[0]
+    _decision, saved, _entries, _extra, _built = _decide(route, monkeypatch, {
+        "kind": "plan", "document": NEW_QUERY, "turn_context": {"workflow_planning": counted},
+    })
+    assert saved[0]["workflow_planning"] == counted
     print("Test passed!")
 
 

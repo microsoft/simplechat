@@ -13,8 +13,9 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   (Ref: `functions_orchestration_workflow_availability.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflows.py`, `WorkflowProposalCard.tsx`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
 
 *   **Chat Sees Every Saved Workflow**
-    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, the first 20 in detail, and is told how many are listed of the total.
+    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
     *   Running one workflow no longer pushes another out of the list.
+    *   Chat can wait for the result of any quick workflow it lists.
     *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
 
 ### **(v1.0.344)**

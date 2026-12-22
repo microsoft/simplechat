@@ -62,11 +62,11 @@ from functions_orchestration_workflow_availability import (
     workflow_handoff_ready,
     workflow_planning_gate,
     workflow_planning_ready,
-    workflow_proposal_open,
     workflow_proposals_configured,
     workflow_results_configured,
     workflow_results_gate,
     workflow_results_ready,
+    workflow_revision_open,
     workflow_run_gate,
     workflow_run_ready,
     workflow_runs_configured,
@@ -89,12 +89,9 @@ WORKFLOW_DEFAULT_TIME_ZONE = 'UTC'
 CATALOG_MAX_AGENTS = 25
 CATALOG_MAX_SOURCES = 25
 CATALOG_MAX_DOCUMENTS = 25
-# How many saved workflows the catalog describes in full. Every other one is listed too, in a short
-# form: a handle, the name, the trigger and its flags (from 1.0.423; run 27, TRIB-10, whose workflow
-# was the 27th newest of 29 and was never listed).
-CATALOG_DETAILED_WORKFLOWS = 20
-# The saved workflows have a character budget of their own. Over it, descriptions go first, and then
-# the last entries; ``workflow_counts`` tells the planner how many of the total are listed.
+# Every saved workflow is listed (from 1.0.423; run 27, TRIB-10, whose workflow was the 27th newest of
+# 29 and was never listed), with a character budget of their own. Over it, descriptions go first,
+# from the last entry up, and then the last entries; ``workflow_counts`` says how many are listed.
 CATALOG_WORKFLOWS_MAX_CHARACTERS = 24000
 CATALOG_MAX_AGENT_ACTIONS = 8
 CATALOG_MAX_CHARACTERS = 12000
@@ -925,8 +922,8 @@ def _workflow_entries(user_id, readers, taken, *, request_text=None, conversatio
 
     One the request names comes first, then one saved from this conversation (run 26), then the
     rest, each group newest created first. Creation time never changes, so a run of a workflow does
-    not move the others; ``updated_at`` is written by every run. The first
-    ``CATALOG_DETAILED_WORKFLOWS`` carry a description.
+    not move the others; ``updated_at`` is written by every run. ``_bound_workflows`` decides which
+    keep their description.
     """
     workflows = [
         _workflow_catalog_row(workflow) for workflow in readers['workflows'](user_id) or ()
@@ -939,7 +936,7 @@ def _workflow_entries(user_id, readers, taken, *, request_text=None, conversatio
     workflows.sort(key=lambda workflow: (not named(workflow), not _saved_here(workflow, conversation_id)))
     entries = []
     documents_left = WORKFLOW_RECORDS_MAX_DOCUMENTS
-    for position, workflow in enumerate(workflows):
+    for workflow in workflows:
         workflow_id = _record_id(workflow.get('id'))
         name = clean_catalog_text(workflow.get('name'), NAME_MAX_LENGTH) or 'Workflow'
         trigger_type = str(workflow.get('trigger_type') or 'manual').strip().lower()
@@ -962,7 +959,7 @@ def _workflow_entries(user_id, readers, taken, *, request_text=None, conversatio
         document_ids = _workflow_document_ids(workflow)[:documents_left]
         documents_left -= len(document_ids)
         entries.append({
-            'entry': entry if position < CATALOG_DETAILED_WORKFLOWS else _short_entry(entry),
+            'entry': entry,
             'record': {'id': workflow_id, 'document_ids': document_ids},
             'snapshot': {
                 'name': name,
@@ -1056,8 +1053,8 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     ``handles.workflows``. A user without proposals still gets the workflows. A failed workflows
     read leaves the marker off, so starting a workflow fails closed.
 
-    The workflows catalog lists every saved workflow, the first ``CATALOG_DETAILED_WORKFLOWS`` with a
-    description, and ``workflow_counts`` says how many of the total are listed (from 1.0.423). A
+    The workflows catalog lists every saved workflow that fits its character budget, and
+    ``workflow_counts`` says how many of the total are listed (from 1.0.423). A
     workflow whose whole name appears in ``request_text`` comes first.
 
     Reading the results of the user's finished workflow runs works the same way with its own
@@ -1166,10 +1163,13 @@ def _with_run_wait(context, *, settings, user_id, readers):
     handles = context['handles']['workflows']
     entries = context['catalog']['workflows']
     ids = {}
-    # The whole definition of each one is read, so only the first ones are looked at, as before the
-    # catalog listed every workflow. One the request names is among them.
-    for entry in entries[:CATALOG_DETAILED_WORKFLOWS]:
-        handle = entry.get('handle') if isinstance(entry, dict) else None
+    # Every listed workflow is looked at, wherever it stands in the list (from 1.0.423). The whole
+    # definition is read, so one the catalog already shows is not quick is left out: it has no
+    # durable execution, or it is a hand-off's one-time workflow.
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get('durable') is not True or entry.get('one_time') is True:
+            continue
+        handle = entry.get('handle')
         record = handles.get(handle) if isinstance(handle, str) else None
         if isinstance(record, dict) and _record_id(record.get('id')):
             ids[handle] = record['id']
@@ -1325,13 +1325,17 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
     return context
 
 
-def recount_workflow_limit(context, *, settings, user_id, readers=None):
+def recount_workflow_limit(context, *, settings, user_id, readers=None, on_counted=None):
     """The planning context with the per-user limit counted again now (from 1.0.423). Never raises.
 
     The planner's own call can take a minute, and the person can create a workflow from another
     conversation meanwhile (run 27, WF-05: the proposal was refused only when its step ran, after
     two questions). The planner calls this once it knows a reply asks about, or plans, a workflow.
     A count that cannot be read changes nothing: the create counts again and fails closed.
+
+    ``on_counted`` is given the new ``limits`` and ``quota_reached``, so the caller can keep them in
+    the context it stores with the turn: a later edit or recovery of the plan is checked against
+    that one.
     """
     if not workflow_planning_ready(context):
         return context
@@ -1353,7 +1357,10 @@ def recount_workflow_limit(context, *, settings, user_id, readers=None):
             'The workflow limit changed while planning.', logging.INFO,
             quota_used=limits['quota_used'], quota_limit=limits['quota_limit'], quota_reached=reached,
         )
-    return {**context, 'limits': limits, 'quota_reached': reached}
+    counted = {'limits': limits, 'quota_reached': reached}
+    if on_counted is not None:
+        on_counted(deepcopy(counted))
+    return {**context, **counted}
 
 
 # ---------------------------------------------------------------------------
@@ -1536,9 +1543,24 @@ def _with_handoff_marker(context, *, settings, user_id, readers, documents, scop
     return {**context, 'workflow_handoff': marker}
 
 
+def workflow_list_line(context):
+    """The server's own line for a catalog that lists only some saved workflows, else '' (from 1.0.423)."""
+    counts = context.get('workflow_counts') if isinstance(context, dict) else None
+    if not isinstance(counts, dict) or counts['listed'] >= counts['total']:
+        return ''
+    minimum = 'at least ' if counts.get('total_is_a_minimum') else ''
+    return (
+        f"{counts['listed']} of {minimum}{counts['total']} saved workflows are listed for this request. "
+        'The others were not checked.'
+    )
+
+
 def _projected_counts(context):
     counts = context.get('workflow_counts')
-    return {'workflow_counts': counts} if isinstance(counts, dict) else {}
+    if not isinstance(counts, dict):
+        return {}
+    line = workflow_list_line(context)
+    return {'workflow_counts': {**counts, **({'message': line} if line else {})}}
 
 
 def workflow_planner_projection(context):
@@ -1554,10 +1576,9 @@ def workflow_planner_projection(context):
     }
     finding = workflow_create_finding(context)
     if finding is not None:
-        # Offered at the limit only while a proposal may change a workflow of this conversation.
         projection['operations'] = {
             'create': {'available': False, 'finding': finding, 'message': workflow_finding_text(finding)},
-            'revise': {'available': True},
+            'revise': {'available': workflow_revision_open(context)},
         }
     model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
     if model_kinds:
@@ -1618,12 +1639,11 @@ def workflow_answer_time_line(workflow_planning, time_zone, now=None):
 
     The wording is the line a calendar workflow's run gives each task, so an answer that previews
     a proposed workflow now resolves words such as "this week" the way the workflow's runs will.
-    A turn without a ready planning context, or at the per-user limit with no workflow a proposal
-    may change, gets '', so its answers are written exactly as before.
+    A turn without a ready planning context gets '', so its answers are written exactly as before.
     ``time_zone`` is the turn's validated browser zone; the planning context's zone stands in for
     it. Never raises.
     """
-    if not workflow_proposal_open(workflow_planning):
+    if not workflow_planning_ready(workflow_planning):
         return ''
     return request_local_time_line(resolve_turn_time_zone(time_zone, workflow_planning.get('time_zone')), now)
 

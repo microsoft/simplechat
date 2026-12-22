@@ -160,9 +160,6 @@ A request can propose a workflow only when all of these hold:
 - The conversation is private to the requester. A shared, collaborative or
   multi-user conversation, or one converted to a collaboration, would put the
   requester's workflows in front of other people.
-- The requester is below the per-user cap on workflows created from chat, or
-  this conversation has a workflow a proposal may change (from 1.0.423, see
-  [Limits](#limits)).
 - The planning context could be read.
 
 Otherwise the capability is unavailable for that request, with one closed
@@ -173,8 +170,11 @@ reason, and the plan goes ahead without it:
 | `workflow_proposals_disabled` | The setting, personal workflows or the capability allowlist is off. |
 | `workflow_role_required` | The requester lacks the `WorkflowUser` role that personal workflows require. |
 | `workflow_shared_conversation` | The conversation isn't private to the requester. |
-| `workflow_quota_reached` | The requester has as many workflows created from chat as the cap allows, and this conversation has none a proposal may change. |
 | `workflow_context_unavailable` | The planning context couldn't be built, for example because a catalog or quota read failed. It fails closed. |
+
+The per-user cap isn't one of these reasons from 1.0.423: it refuses creating a workflow,
+which the plan check decides for the step a plan has (see [Limits](#limits)). A
+request to change a workflow is answered the same way at the cap as below it.
 
 With the setting off, nothing is read and every context builder is called with
 exactly the arguments it had before. A golden test captured on the unmodified

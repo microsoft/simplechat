@@ -116,14 +116,13 @@ def workflow_create_finding(context):
 
 
 def workflow_create_refusal(finding):
-    """What a planner is told when it plans, or asks about, a new workflow the limit refuses."""
+    """What a planner is told when it plans, or asks about, a new workflow the limit refuses.
+
+    The finding, by its numbers, and the reason a deliverable that needs a new workflow carries.
+    """
     return (
-        f"[{finding['code']}] {workflow_finding_text(finding)} Propose no new workflow and ask nothing about "
-        'one: mark its workflow deliverable unavailable with unavailable_reason '
-        f"\"{finding['code']}\", and answer the rest of the request. A change to a workflow whose "
-        'workflow_planning.conversation_proposals entry has "revisable" true is not limited: state it as '
-        '"relation": {"kind":"revises","proposal":"<handle>"} in the workflow_propose step, or in the '
-        'clarification_context of its schedule question.'
+        f"[{finding['code']}] {workflow_finding_text(finding)} This is for a new workflow, so it cannot be used. "
+        f"The unavailable_reason of a deliverable that needs a new workflow is \"{finding['code']}\"."
     )
 
 
@@ -317,17 +316,6 @@ def workflow_planning_ready(context):
     )
 
 
-def workflow_proposal_open(context):
-    """Whether a ready planning context leaves a proposal anything to do (from 1.0.423).
-
-    Below the per-user limit it may create a workflow; at the limit it may only change one of this
-    conversation, so there must be one.
-    """
-    return workflow_planning_ready(context) and (
-        workflow_create_finding(context) is None or workflow_revision_open(context)
-    )
-
-
 def workflow_planning_unavailable_reason(settings, request_context):
     """Return None when this request may propose a workflow, else a closed reason. Never raises.
 
@@ -335,9 +323,9 @@ def workflow_planning_unavailable_reason(settings, request_context):
     workflows, and its ``workflow_planning`` is the context stored with the turn. A context that
     is missing or could not be built fails closed, so a proposal is never offered on a guess.
 
-    At the per-user limit a proposal stays available while it may change a workflow of this
-    conversation (from 1.0.423). With none to change, a proposal could only create one, so the
-    limit is the reason.
+    The per-user limit is not a reason (from 1.0.423). It refuses creating a workflow, which the
+    plan check decides for the step a plan has, so a request to change a workflow is planned and
+    answered the same way at the limit as below it.
     """
     try:
         request_context = request_context if isinstance(request_context, dict) else {}
@@ -351,8 +339,6 @@ def workflow_planning_unavailable_reason(settings, request_context):
             return WORKFLOW_REASON_SHARED_CONVERSATION
         if not workflow_planning_ready(planning):
             return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
-        if not workflow_proposal_open(planning):
-            return WORKFLOW_REASON_QUOTA_REACHED
         return None
     except Exception as exc:
         log_event(

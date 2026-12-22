@@ -163,7 +163,7 @@ and proposals off.
 stored with the turn. Reading results uses the catalog that starting a workflow
 already uses: each workflow's handle, name, description, trigger summary,
 `enabled` and `durable`, without workflows being deleted. From 1.0.423 every
-saved workflow is listed, the first 20 with a description, workflows the request
+saved workflow is listed within a character budget, workflows the request
 names first and then the newest created, with `workflow_counts` for how many are
 listed of the total. See
 [Starting a saved workflow](CHAT_ORCHESTRATION_WORKFLOW_RUNS.md#workflow-planning-context).

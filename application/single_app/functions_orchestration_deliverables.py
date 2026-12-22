@@ -302,19 +302,17 @@ def workflow_limit_entry(finding):
 def _workflow_availability(available, unavailable, create_finding=None):
     """Whether this caller's plan can propose a workflow, or the closed reason it cannot.
 
-    ``create_finding`` is the finding that refuses a new workflow. While a proposal is still
-    available, it may then only change a workflow of this conversation: ``operations`` says so.
+    ``create_finding`` is the finding that refuses a new workflow. A proposal stays available, for a
+    change to a workflow of this conversation; ``operations.create`` says a new one is not.
     """
     if CAPABILITY_WORKFLOW_PROPOSE in available:
         entry = _available(produced_by=[CAPABILITY_WORKFLOW_PROPOSE], max_per_plan=MAX_WORKFLOWS_PER_PLAN)
         if create_finding is not None:
-            entry['operations'] = {'create': workflow_limit_entry(create_finding), 'revise': _available()}
+            entry['operations'] = {'create': workflow_limit_entry(create_finding)}
         return entry
     reason = unavailable.get(CAPABILITY_WORKFLOW_PROPOSE)
     if reason == 'not_enabled_for_orchestration':
         return _unavailable('capability_not_enabled_for_orchestration')
-    if create_finding is not None and reason == create_finding['code']:
-        return workflow_limit_entry(create_finding)
     if isinstance(reason, str) and reason in WORKFLOW_UNAVAILABLE_REASONS:
         return _unavailable(reason)
     # A settings gate, or a condition this module has no text for, reads as turned off.

@@ -329,9 +329,6 @@ def _unavailable_case(wf, case):
     settings, roles, planning = deepcopy(AGENT_SETTINGS), ["User"], _build(wf, [])
     if case == "shared":
         planning = _build(wf, [], conversation={**PRIVATE, "chat_type": "personal_multi_user"})
-    elif case == "quota":
-        settings["chat_orchestration_max_workflows_per_user"] = 2
-        planning = _build(wf, [], settings, quota_count=lambda user_id: 2)
     elif case == "no_context":
         planning = None
     elif case == "failed_read":
@@ -350,7 +347,6 @@ def _unavailable_case(wf, case):
 
 @pytest.mark.parametrize(("case", "reason"), [
     ("shared", "workflow_shared_conversation"),
-    ("quota", "workflow_quota_reached"),
     ("no_context", "workflow_context_unavailable"),
     ("failed_read", "workflow_context_unavailable"),
     ("role", "workflow_role_required"),

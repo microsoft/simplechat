@@ -335,9 +335,9 @@ def test_runs_only_reads_just_the_workflows(wf):
     assert context["quota_reached"] is None and context["workflow_runs"] == {"ready": True}
     assert set(context["catalog"]) == {"workflows"} and set(context["handles"]) == {"workflows"}
     workflows = context["catalog"]["workflows"]
-    # From 1.0.423 every saved workflow is listed, the first ones with a description.
+    # From 1.0.423 every saved workflow is listed with its description.
     live = [workflow for workflow in _workflows() if not workflow.get("deleting")]
-    assert len(workflows) == len(live) > wf.CATALOG_DETAILED_WORKFLOWS
+    assert len(workflows) == len(live) > 20
     assert context["workflow_counts"] == {"listed": len(live), "total": len(live)}
     assert "Being deleted" not in _names(context)
     assert list(context["handles"]["workflows"]) == [entry["handle"] for entry in workflows]
@@ -369,7 +369,8 @@ def test_the_proposal_cap_does_not_block_starting_a_workflow(wf):
     assert (context["limits"]["quota_used"], context["limits"]["quota_limit"]) == (3, 3)
     assert context["workflow_runs"] == {"ready": True} and run_ready is True
     assert _names(context)[0] == "Weekly digest"
-    assert proposal_reason == "workflow_quota_reached"
+    # From 1.0.423 the cap refuses a new workflow in the plan check, not the capability.
+    assert proposal_reason is None
     assert run_reason is None
 
 

@@ -22,9 +22,9 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
 Recaptured in 1.0.423 (the workflow limit per operation, and every saved workflow listed, run 27).
-Every difference is one of these: every saved workflow is listed, newest created first, the first
-ones with a description, with workflow_counts and its instructions; a user at the limit gets the
-whole planning context and the typed limit finding with its numbers; and the limit's sentence.
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
 
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner

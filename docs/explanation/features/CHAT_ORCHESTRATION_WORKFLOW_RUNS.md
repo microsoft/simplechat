@@ -164,13 +164,14 @@ allowlist without `workflow_propose` and proposals off.
 for proposals, and it's stored with the turn. Phase 4 already lists each
 workflow with its handle, name, description, trigger summary, `enabled` and
 `durable`, and leaves out workflows being deleted. From 1.0.423 it lists every
-saved workflow from a scan of at most 500: the first 20 in full, and the rest in
-a short form without the description. A short entry has a handle like any other,
-so it can be started. `workflow_counts` says how many are listed of the total,
-for example `{"listed": 29, "total": 29}`. The list has a budget of its own,
-24,000 characters. Over it, descriptions are dropped first, from the end, and
-then the last entries; when fewer are listed than there are, the planner is told
-to say that not every workflow could be checked, never that one doesn't exist.
+saved workflow from a scan of at most 500. The list has a budget of its own,
+24,000 characters, and that alone decides what is left out: descriptions first,
+from the end, and then the last entries. An entry without its description has a
+handle like any other, so it can be started. `workflow_counts` says how many are
+listed of the total, for example `{"listed": 29, "total": 29}`. When some aren't
+listed, the server states it, to the planner in `workflow_counts.message` and to
+the step that writes the answer: "110 of 400 saved workflows are listed for this
+request. The others were not checked."
 
 - **With proposals on and ready**, the same context gains a
   `workflow_runs: {ready: true}` marker.
@@ -192,9 +193,10 @@ workflow capability is on:
    the most recently updated first, with durable ones ahead when runs were on, so
    a run of one workflow could push another out of the list.
 
-Quick workflows that chat can wait for are still looked up among the first 20
-entries only, because each one's whole definition is read. A workflow the request
-names is always among them.
+Every listed workflow is checked for whether chat can wait for it, wherever it
+stands in the list. That takes one read of whole definitions, which leaves out
+workflows without durable execution and one-time hand-off workflows, because
+those can never be waited for.
 
 From 1.0.313 a catalog entry also has `"saved_in_this_conversation": true`
 when a proposal in this conversation saved the workflow. The catalog query

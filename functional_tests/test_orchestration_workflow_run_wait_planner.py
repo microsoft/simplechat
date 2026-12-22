@@ -151,10 +151,10 @@ def test_only_quick_catalog_workflows_are_marked_waitable(wf):
     _require(waitable == ["Weekly digest"], f"Only the quick workflow should be waitable, got {waitable!r}.")
     _require(all("waitable" not in entry for entry in entries if entry["name"] != "Weekly digest"),
              "A workflow that is not quick must carry no waitable flag at all.")
-    # From 1.0.423 every workflow is listed; whole definitions are read for the first ones only.
-    first = entries[:wf.CATALOG_DETAILED_WORKFLOWS]
+    # From 1.0.423 every listed workflow is looked at, but one shown as not durable or one-time.
+    first = [entry for entry in entries if entry["durable"] and not entry.get("one_time")]
     ids = sorted({context["handles"]["workflows"][entry["handle"]]["id"] for entry in first})
-    _require(seen == [(OWNER, ids)], f"Expected one read of the first workflows, got {seen!r}.")
+    _require(seen == [(OWNER, ids)], f"Expected one read of the durable workflows, got {seen!r}.")
     _require(calls.count("wait_workflows") == 1, "The definitions should be read once.")
 
 

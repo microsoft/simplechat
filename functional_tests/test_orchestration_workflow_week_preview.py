@@ -88,14 +88,14 @@ def test_only_a_turn_that_may_propose_a_workflow_gets_the_line(wf, planning):
         "setting off": _build(wf, [], {**AGENT_SETTINGS, SETTING: False}),
         "shared": _build(wf, [], conversation={**PRIVATE, "chat_type": "personal_multi_user"}),
         "collaboration": _build(wf, [], conversation={**PRIVATE, "collaboration_conversation_id": "collaboration-1"}),
-        "quota reached": {
-            **deepcopy(planning), "quota_reached": True, "limits": {"quota_used": 20, "quota_limit": 20},
-        },
         "context unavailable": {**deepcopy(planning), "context_unavailable": True},
         "no catalog": {**deepcopy(planning), "catalog": None},
     }
     lines = {name: wf.workflow_answer_time_line(context, ZONE, NOW) for name, context in contexts.items()}
     assert lines == {name: "" for name in contexts}
+    # From 1.0.423 the per-user limit refuses only a new workflow, so a change may still be proposed.
+    at_the_limit = {**deepcopy(planning), "quota_reached": True, "limits": {"quota_used": 20, "quota_limit": 20}}
+    assert wf.workflow_answer_time_line(at_the_limit, ZONE, NOW) == NEW_YORK_LINE
 
 
 def test_the_turns_zone_names_the_time_and_the_planning_zone_stands_in(wf, planning):
