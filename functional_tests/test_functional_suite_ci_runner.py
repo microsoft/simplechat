@@ -2,13 +2,14 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 1.0.234
+Version: 1.0.336
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 Selection through helper code, module objects and same-module uses added in: 0.261.530
 Changed decorators seen as a change to the definition in: 0.261.531
 Non-Python probes in test_support read as the text of the tests that run them in: 1.0.184
 Tests that list a folder selected for every change in: 1.0.234
+The shrink guard passes the change that creates a list in: 1.0.336
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
@@ -64,6 +65,13 @@ def test_guard_passes_against_the_checked_in_list():
     assert guard.new_entries(text, text) == []
 
 
+def test_guard_passes_the_change_that_creates_a_list():
+    """A list that does not exist at the base revision is being created, so nothing is new."""
+    guard = _load("check_known_failures_shrink")
+    assert guard.text_at("HEAD", "ui_tests/no_such_known_failures.txt") is None
+    assert guard.main(["--base", "HEAD", "--list", "ui_tests/no_such_known_failures.txt"]) == 0
+
+
 def test_list_readers_work_without_pytest():
     """The guard and the JavaScript runner run in CI jobs that do not install pytest."""
     print("Testing that the list readers do not need pytest...")
@@ -100,7 +108,7 @@ def test_workflow_runs_selected_tests_into_development_and_all_into_staging():
     """Development PRs run the selected Python files; Staging and main PRs run them all."""
     print("Testing the functional test suite workflow...")
     text = WORKFLOW.read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert "pull_request:\n    branches: [Development, Staging, main]" in text
+    assert "pull_request:\n    branches: [Development, Staging, main, feature/knowledge-graph]" in text
     assert "push:" not in text  # the full suite runs before merging into Staging, not on every merge
     assert "github.base_ref == 'Development'" in text and "'--all'" in text
     assert "select_tests.py $SELECT_ARGS --output selected.txt --github-output" in text

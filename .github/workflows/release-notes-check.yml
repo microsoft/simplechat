@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - Development
+      - feature/knowledge-graph  # Temporary: remove when feature/knowledge-graph merges into Development (#2238)
     types:
       - opened
       - reopened
