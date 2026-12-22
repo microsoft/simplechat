@@ -16,6 +16,7 @@ Native evidence output constants seeded in: 1.0.180
 Failure vocabulary module seeded for the schema in: 1.0.181
 Earlier-output notes seeded for the planner in: 1.0.262
 Planner base error seeded from the planner client module in: 1.0.307
+Workflow limit finding seeded for the planner in: 1.0.423
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -73,7 +74,9 @@ class _OfflineDraftValidator:
         return self._validator.iter_errors(value)
 
 
-def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None, actions=None):
+def _deliverable_availability(
+    settings, *, capabilities, unavailable=None, export_catalog=None, actions=None, workflow_create_finding=None,
+):
     available = {capability["id"] for capability in capabilities or ()}
     return {
         "answer": {"status": "available"} if "compose" in available else {
@@ -276,6 +279,11 @@ def _definitions(filename, seed=None, names=None):
             # The planner's base error moved below the planner and its model resolver (from 1.0.307).
             **_definitions("functions_orchestration_planner_client.py", names={"PlannerError"}),
             "build_deliverable_availability": _deliverable_availability,
+            # The per-user workflow limit the planner states to its reply's checks (from 1.0.423).
+            **{
+                name: _workflow_availability_definitions()[name]
+                for name in ("WORKFLOW_REASON_QUOTA_REACHED", "workflow_create_finding")
+            },
             "TASKS": {},
             "ROUTING_INSTRUCTIONS": "",
             "assign_step_models": lambda *_args, **_kwargs: None,

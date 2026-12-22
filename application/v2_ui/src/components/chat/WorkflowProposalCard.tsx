@@ -65,10 +65,11 @@ const STATE_LABELS: Record<WorkflowProposalState, string> = {
     applying: 'Applying',
 };
 
-// Why a proposal cannot be used. Fixed text: the server sends only the closed reason.
+// Why a proposal cannot be used, by the server's closed reason. A limit comes with the server's own
+// sentence and its numbers (reason_text, from 1.0.423), which is shown instead.
 const REASON_TEXT: Record<string, string> = {
     workflows_unavailable: 'Personal workflows are not available to you right now.',
-    quota_reached: 'You have reached the limit on workflows created from chat. Delete one in Workflows to make room.',
+    quota_reached: 'The limit on workflows created from chat is reached. Delete one in Workflows to make room.',
     model_unavailable: 'The default model is not available for workflows, so this proposal cannot be created.',
     no_suitable_agent: 'None of your agents can do everything this workflow needs.',
     web_access_unavailable: 'Web search or reading linked pages is not available to workflows here, so this proposal cannot be created.',
@@ -85,6 +86,10 @@ const REASON_TEXT: Record<string, string> = {
     workflow_gone: 'The workflow these changes are for no longer exists.',
 };
 const REASON_FALLBACK = 'This proposal is not available.';
+
+function reasonNote(proposal: WorkflowProposal): string {
+    return proposal.reason_text || (proposal.reason && REASON_TEXT[proposal.reason]) || REASON_FALLBACK;
+}
 
 const ACTION_LABELS: Record<string, string> = {
     email: 'Email',
@@ -172,7 +177,7 @@ function revisionNote(proposal: WorkflowProposal): string {
         case 'replaced':
             return 'Newer changes in this conversation replaced these. Nothing was changed from them.';
         default:
-            return (proposal.reason && REASON_TEXT[proposal.reason]) || REASON_FALLBACK;
+            return reasonNote(proposal);
     }
 }
 
@@ -212,7 +217,7 @@ function stateNote(proposal: WorkflowProposal): string {
         case 'replaced':
             return 'A newer proposal in this conversation replaced this one. Nothing was created from it.';
         default:
-            return (proposal.reason && REASON_TEXT[proposal.reason]) || REASON_FALLBACK;
+            return reasonNote(proposal);
     }
 }
 
@@ -227,6 +232,7 @@ function afterAccept(proposal: WorkflowProposal, response: WorkflowProposalAccep
         ...proposal,
         state: response.state,
         reason: null,
+        reason_text: null,
         workflow: response.workflow,
         actions: { accept: false, edit: false, deny: false, create_again: false, open_workflow: true },
     };
@@ -237,6 +243,7 @@ function afterApply(proposal: WorkflowProposal, response: WorkflowRevisionApplyR
         ...proposal,
         state: 'applied',
         reason: null,
+        reason_text: null,
         workflow: response.workflow ?? proposal.workflow,
         actions: { accept: false, edit: false, deny: false, create_again: false, open_workflow: Boolean(response.workflow ?? proposal.workflow) },
     };

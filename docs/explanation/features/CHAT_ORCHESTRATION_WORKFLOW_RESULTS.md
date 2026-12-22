@@ -162,15 +162,16 @@ and proposals off.
 `build_workflow_planning_context` builds the context once per turn, and it's
 stored with the turn. Reading results uses the catalog that starting a workflow
 already uses: each workflow's handle, name, description, trigger summary,
-`enabled` and `durable`, without workflows being deleted, at most 20 from a scan
-of at most 500, ranked with workflows the request names first, then durable
-ones, then the newest, within a 12,000-character budget that keeps at least 5.
+`enabled` and `durable`, without workflows being deleted. From 1.0.423 every
+saved workflow is listed, the first 20 with a description, workflows the request
+names first and then the newest created, with `workflow_counts` for how many are
+listed of the total. See
+[Starting a saved workflow](CHAT_ORCHESTRATION_WORKFLOW_RUNS.md#workflow-planning-context).
 
 - **With proposals on and ready**, the same context gains a
   `workflow_results: {ready: true}` marker and, if it has none yet, the
   request's `time_zone` and `request_local_time`.
-- **Otherwise**, including when proposals are off, at the per-user cap or
-  unreadable, and when **Run Workflows From Chat** is off, the turn gets a
+- **Otherwise**, including when proposals are off or unreadable, and when **Run Workflows From Chat** is off, the turn gets a
   catalog of workflows only, with their handles, the marker, `time_zone` and
   `request_local_time`. If the workflows couldn't be read, there's no marker,
   and the log says "The workflows could not be read; starting a workflow is

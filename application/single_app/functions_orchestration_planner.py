@@ -133,6 +133,7 @@ from functions_orchestration_visuals import (
     image_requested_by_user,
     planner_visual_outputs,
 )
+from functions_orchestration_workflow_availability import WORKFLOW_REASON_QUOTA_REACHED, workflow_create_finding
 from functions_orchestration_workflow_run_wait import (
     projection_offers_wait,
     waitable_projection,
@@ -552,6 +553,25 @@ intent.delivery to "now", and name its handle in "workflows" of the compose step
 is given that workflow's name, schedule and tasks; say in the answer that it already does this. When
 the user wants another, propose it as usual. Either way, a recurring request still gets its preview
 of the current period, gathered and answered with the usual steps as above.
+"""
+
+# Appended after the proposal instructions only at the per-user limit on workflows created from chat
+# (workflow_planning.operations), where a proposal may only change a saved workflow (from 1.0.423).
+WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS = """The workflow limit is reached. workflow_planning.operations.create is not available: its finding and
+message give the numbers. No plan can propose a new workflow for this user now, so do not plan one,
+do not ask about its schedule or about using a saved workflow instead, and mark an explicit workflow
+deliverable that needs a new workflow unavailable with unavailable_reason "workflow_quota_reached".
+workflow_planning.operations.revise is available: a change the user asks for to the workflow of an
+entry whose "revisable" is true is planned as usual with "relation": {"kind":"revises","proposal":
+"<handle>"}. When its schedule must be asked, put the same "relation" in the clarification_context of
+the workflow_schedule question. The limit does not apply to starting or reading saved workflows.
+"""
+
+# Appended after the workflow instructions whenever the workflows catalog is shown (from 1.0.423).
+WORKFLOW_COUNTS_INSTRUCTIONS = """workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows
+lists, of how many there are. An entry without a "description" is listed in short form and is used
+like any other. When "listed" is less than "total" and the workflow the user means is not in the
+catalog, say that not every saved workflow could be checked, never that it does not exist.
 """
 
 # Appended to the system prompt only when the request offers the workflow_run capability, so a
@@ -1211,6 +1231,8 @@ def build_planner_messages(
             CAPABILITY_WORKFLOW_RUN, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_HANDOFF,
         }:
             workflow_instructions += '\n\n' + WORKFLOW_PROPOSAL_INSTRUCTIONS
+            if isinstance(payload['workflow_planning'].get('operations'), dict):
+                workflow_instructions += '\n\n' + WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_RUN in offered:
             workflow_instructions += '\n\n' + WORKFLOW_RUN_INSTRUCTIONS
             if projection_offers_wait(payload['workflow_planning']):
@@ -1219,6 +1241,8 @@ def build_planner_messages(
                 workflow_instructions += '\n\n' + WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_RESULTS in offered:
             workflow_instructions += '\n\n' + WORKFLOW_RESULTS_INSTRUCTIONS
+        if isinstance(payload['workflow_planning'].get('workflow_counts'), dict):
+            workflow_instructions += '\n\n' + WORKFLOW_COUNTS_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_HANDOFF in offered:
             workflow_instructions += '\n\n' + WORKFLOW_HANDOFF_INSTRUCTIONS
     if plan_limits:
@@ -2119,6 +2143,17 @@ def _plan_limits_section(settings, capabilities, handoff):
     return '\n'.join(lines)
 
 
+def _reply_needs_workflow_limit(parsed, kind):
+    """Whether a planner's reply asks about a workflow or plans one, so the limit is counted again."""
+    if kind == 'elicitation':
+        asked = parsed.get('clarification_context')
+        return isinstance(asked, dict) and asked.get('reason') in ('workflow_schedule', REASON_WORKFLOW_CHOICE)
+    return any(
+        isinstance(step, dict) and step.get('capability_id') == CAPABILITY_WORKFLOW_PROPOSE
+        for step in (parsed.get('steps') if isinstance(parsed.get('steps'), list) else ())
+    )
+
+
 def _workflow_planning_for(request_context, available_ids=()):
     """The turn's workflow planning context and what the planner may see of it.
 
@@ -2408,10 +2443,13 @@ def plan_request(
     people_told = list(written.get('left_out') or ())
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
-    deliverable_truth = build_deliverable_availability(
-        settings, capabilities=capabilities, unavailable=unavailable, export_catalog=export_catalog,
-        actions=context.get('actions') or [],
-    )
+    def _deliverable_truth(planning):
+        return build_deliverable_availability(
+            settings, capabilities=capabilities, unavailable=unavailable, export_catalog=export_catalog,
+            actions=context.get('actions') or [], workflow_create_finding=workflow_create_finding(planning),
+        )
+
+    deliverable_truth = _deliverable_truth((request_context or {}).get('workflow_planning'))
     context['capability_availability'] = {
         'available': available_ids,
         'unavailable': unavailable,
@@ -3056,6 +3094,19 @@ def plan_request(
                 ):
                     return _failure('invalid_revised_request')
 
+        if (
+            successor is None and CAPABILITY_WORKFLOW_PROPOSE in available_ids
+            and workflow_create_finding(workflow_planning) is None and _reply_needs_workflow_limit(parsed, kind)
+        ):
+            # Counted again before a question about a workflow is shown, or a plan with one is
+            # accepted (from 1.0.423). A plan that continues a failed attempt keeps the count its
+            # turn was planned with: its proposal step may already have run.
+            from functions_orchestration_workflow_context import recount_workflow_limit
+
+            workflow_planning = recount_workflow_limit(workflow_planning, settings=settings, user_id=user_id)
+            if workflow_create_finding(workflow_planning) is not None:
+                deliverable_truth = _deliverable_truth(workflow_planning)
+
         if kind == 'elicitation' and allow_elicitation:
             selection_reference = None
             if is_selection_question(parsed.get('clarification_context'), context.get('selected_sources')):
@@ -3406,9 +3457,15 @@ def plan_request(
                     from functions_orchestration_workflows import drop_workflow_proposals
 
                     proposal_error = error
-                    unavailable_reason = 'workflow_context_unavailable' if context_unavailable else 'workflow_draft_invalid'
+                    limit_finding = (
+                        workflow_create_finding(workflow_planning) if error.rule == WORKFLOW_REASON_QUOTA_REACHED else None
+                    )
+                    unavailable_reason = (
+                        'workflow_context_unavailable' if context_unavailable
+                        else limit_finding['code'] if limit_finding is not None else 'workflow_draft_invalid'
+                    )
                     degraded, degraded_truth = drop_workflow_proposals(
-                        degraded, degraded_truth, reason=unavailable_reason,
+                        degraded, degraded_truth, reason=unavailable_reason, finding=limit_finding,
                     )
                     degraded_ids = [value for value in degraded_ids if value != CAPABILITY_WORKFLOW_PROPOSE]
                 elif error.code in WORKFLOW_RUN_REPAIR_CODES and run_drop is None:

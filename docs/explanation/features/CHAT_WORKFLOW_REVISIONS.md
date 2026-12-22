@@ -99,7 +99,9 @@ one may keep that one's links the same way.
 When the relation is `revises`, `build_workflow_proposal`:
 
 - skips the per-user cap on workflows created from chat (nothing new is created)
-  and lists no similar workflows;
+  and lists no similar workflows. From 1.0.423 a user at the cap is offered the
+  change in the first place; before, the capability was unavailable at the cap,
+  so a change was never planned;
 - marks each task `changed` against the saved tasks' keys (title, instructions,
   runner, merge, input documents, and the web and Microsoft 365 sources it
   reads), and adds `summary.revision: {trigger_changed, removed_tasks}`;

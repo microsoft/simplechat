@@ -114,7 +114,7 @@ application `settings` explicitly and needs no request context.
 | `create_personal_workflow_from_blueprint(user_id, blueprint, handles, *, origin, settings, user_info=None, enabled=False, ...)` | The same checks, then creates the workflow at most once per proposal |
 | `create_personal_workflow_from_payload(user_id, workflow_data, *, origin, settings, user_info=None, ...)` | Creates an accepted proposal the user edited in the workflow editor, under the same id and origin |
 | `dry_run_personal_workflow(...)`, `dry_run_group_workflow(...)` | Build an editor payload exactly as a save would, for an assistant previewing a change |
-| `check_orchestration_workflow_quota(user_id, settings)` | `quota_exceeded`, or `None` under the cap |
+| `check_orchestration_workflow_quota(user_id, settings)` | `quota_exceeded` with its typed `finding` and both numbers (from 1.0.423), or `None` under the cap |
 | `orchestration_workflow_id(user_id, proposal_id)` | The workflow id a proposal maps to |
 | `read_only_document_resolver(...)` | The write-free document resolver, for callers that build their own drafts |
 
@@ -283,7 +283,7 @@ blueprint. At most 10 errors are returned, sorted by path.
 | `too_many_tasks` | More than 5 tasks, or more than **Workflow Task Limit** | `/tasks` |
 | `trigger_invalid` | A trigger or schedule field is wrong; an unknown time zone points at `timezone` | The trigger field |
 | `cadence_below_minimum` | A blueprint interval shorter than the shared administrator minimum; the message names the minimum. Edited payload saves use `invalid_workflow_settings` for the same refusal. | `/trigger` or `/trigger/schedule` |
-| `quota_exceeded` | The user already has the most workflows created from chat allowed | `''` |
+| `quota_exceeded` | The user already has the most workflows created from chat allowed; the message gives the count and the limit | `''` |
 | `agent_unavailable` | `agent_ref` names an agent the user can't use | Each use |
 | `reference_unknown` | A handle the request didn't map, or text that isn't a handle | Each use |
 | `reference_unauthorized` | A document the user can't read, including one held for content review | Each use |

@@ -88,7 +88,9 @@ def test_only_a_turn_that_may_propose_a_workflow_gets_the_line(wf, planning):
         "setting off": _build(wf, [], {**AGENT_SETTINGS, SETTING: False}),
         "shared": _build(wf, [], conversation={**PRIVATE, "chat_type": "personal_multi_user"}),
         "collaboration": _build(wf, [], conversation={**PRIVATE, "collaboration_conversation_id": "collaboration-1"}),
-        "quota reached": {**deepcopy(planning), "quota_reached": True},
+        "quota reached": {
+            **deepcopy(planning), "quota_reached": True, "limits": {"quota_used": 20, "quota_limit": 20},
+        },
         "context unavailable": {**deepcopy(planning), "context_unavailable": True},
         "no catalog": {**deepcopy(planning), "catalog": None},
     }

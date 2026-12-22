@@ -72,11 +72,13 @@ from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_DISABLED,
     WORKFLOW_REASON_ROLE_REQUIRED,
     WORKFLOW_REASON_SHARED_CONVERSATION,
+    workflow_finding_text,
     workflow_planning_gate,
 )
 from functions_orchestration_workflows import (
     WORKFLOW_PROPOSAL_STATUS_READY,
     WORKFLOW_PROPOSAL_VERSION,
+    proposal_limit_finding,
     proposal_linked_urls,
     revision_task_key,
     workflow_proposal_id,
@@ -664,6 +666,7 @@ def _describe(proposal, assessment, identity):
         revision and assessment.workflow is not None and not assessment.blocked
     )
     similar = proposal.sidecar.get('similar_workflows')
+    finding = proposal_limit_finding(proposal.sidecar) if assessment.reason == 'quota_reached' else None
     return {
         'proposal_id': proposal.proposal_id,
         'step_id': proposal.step_id,
@@ -671,6 +674,8 @@ def _describe(proposal, assessment, identity):
         'kind': 'revision' if revision else 'create',
         'state': assessment.state,
         'reason': assessment.reason,
+        # The limit with its numbers, when it refused this proposal (from 1.0.423).
+        **({'reason_text': workflow_finding_text(finding), 'finding': finding} if finding is not None else {}),
         'created_at': proposal.sidecar.get('created_at'),
         'expires_at': proposal.sidecar.get('expires_at'),
         'actions': _actions(assessment, proposal),

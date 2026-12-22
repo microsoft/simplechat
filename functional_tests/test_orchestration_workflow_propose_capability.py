@@ -532,7 +532,9 @@ def test_a_proposal_that_cannot_be_checked_gets_the_context_rule(schema, wf, ow,
     settings = {**AGENT_SETTINGS, "chat_orchestration_max_workflows_per_user": 2}
     at_cap = _build(wf, [], settings, quota_count=lambda user_id: 2)
     error = _rejection(schema, at_cap, [ANSWER, _propose(_blueprint(planning))])
-    assert (error.code, error.rule) == ("workflow_blueprint_invalid", "workflow_context_unavailable")
+    # From 1.0.423 the cap is its own typed reason: only a change to a saved workflow gets past it.
+    assert (error.code, error.rule) == ("workflow_blueprint_invalid", "workflow_quota_reached")
+    assert "2 of 2 used" in str(error)
 
     logged = []
     monkeypatch.setattr(ow, "log_event", lambda message, **kwargs: logged.append((message, kwargs)))
@@ -735,7 +737,7 @@ def test_a_proposal_check_that_cannot_run_plans_the_rest_without_it(modules, mon
 
 def test_a_proposal_step_the_drop_left_behind_is_still_refused(monkeypatch, planner, ow, planning):
     # The degraded plan is checked without workflow_propose, so a drop that missed the step cannot run it.
-    monkeypatch.setattr(ow, "drop_workflow_proposals", lambda plan, truth, *, reason: (deepcopy(plan), deepcopy(truth)))
+    monkeypatch.setattr(ow, "drop_workflow_proposals", lambda plan, truth, *, reason, finding=None: (deepcopy(plan), deepcopy(truth)))
     reply = _raw_plan([ANSWER, _propose(_blueprint(planning, tasks=[_task(UNKNOWN_AGENT)]))])
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:

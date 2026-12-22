@@ -21,6 +21,11 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
+Recaptured in 1.0.423 (the workflow limit per operation, and every saved workflow listed, run 27).
+Every difference is one of these: every saved workflow is listed, newest created first, the first
+ones with a description, with workflow_counts and its instructions; a user at the limit gets the
+whole planning context and the typed limit finding with its numbers; and the limit's sentence.
+
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
 prompt tells an agent step that may send to state person_fields, and the person-field instructions
@@ -525,7 +530,11 @@ def _with_proposal_reason(payload, reason):
     payload = deepcopy(payload)
     availability = payload["capability_availability"]
     availability["unavailable"]["workflow_propose"] = reason
-    availability["deliverables"]["workflow"]["reason"] = reason
+    workflow = availability["deliverables"]["workflow"]
+    workflow["reason"] = reason
+    # The limit also states its typed finding and sentence (from 1.0.423); no other reason does.
+    workflow.pop("finding", None)
+    workflow.pop("message", None)
     return payload
 
 
@@ -543,7 +552,7 @@ def _golden_from(captured):
     shared_payload = json.loads(shared["planner_payload"])
     shared_reason = _proposal_reasons(shared_payload)[0]
     assert _proposal_reasons(shared_payload) == (shared_reason, shared_reason)
-    assert _with_proposal_reason(shared_payload, _proposal_reasons(quota_payload)[0]) == quota_payload
+    assert _with_proposal_reason(quota_payload, shared_reason) == shared_payload
     degrade_calls = captured["degrade"]["calls"]
     assert degrade_calls[0] == [
         {"role": "system", "content": ready["system_prompt"]}, {"role": "user", "content": ready["planner_payload"]},
@@ -619,10 +628,11 @@ def _assert_matches_golden(golden, captured):
             payload = json.loads(actual["planner_payload"])
             reasons = _proposal_reasons(payload)
             assert reasons == (expected["proposal_reason"], expected["proposal_reason"]), reasons
-            actual_content = json.dumps(
-                _with_proposal_reason(payload, _proposal_reasons(base)[0]), **PLANNER_JSON,
+            limit_reason = _proposal_reasons(base)[0]
+            actual_content = json.dumps(_with_proposal_reason(payload, limit_reason), **PLANNER_JSON)
+            _assert_payload(
+                _with_proposal_reason(base, limit_reason), actual_content, f"{case_name} planner payload",
             )
-            _assert_payload(base, actual_content, f"{case_name} planner payload")
         else:
             _assert_payload(expected["planner_payload"], actual["planner_payload"], f"{case_name} planner payload")
         _assert_same(expected["result"], actual["result"], f"{case_name} plan")

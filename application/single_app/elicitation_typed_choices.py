@@ -34,6 +34,7 @@ from functions_orchestration_registry import (
     CAPABILITY_TABULAR_MERGE,
 )
 from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_PROPOSE
+from functions_orchestration_workflow_availability import workflow_create_finding, workflow_create_refusal
 
 TYPED_CHOICE_SPEC_VERSION = 1
 
@@ -137,10 +138,10 @@ QUESTION_CORRECTIONS = {
 class TypedChoiceQuestionError(ValueError):
     """A typed question the planner can correct. ``reason`` is a key of QUESTION_CORRECTIONS."""
 
-    def __init__(self, reason):
+    def __init__(self, reason, guidance=None):
         super().__init__(reason)
         self.reason = reason
-        self.guidance = QUESTION_CORRECTIONS[reason]
+        self.guidance = guidance or QUESTION_CORRECTIONS[reason]
 
 
 class TypedChoiceAnswerError(ValueError):
@@ -212,6 +213,10 @@ def workflow_choice_question(elicitation, *, workflow_planning, propose_availabl
     """
     if not propose_available or not isinstance(workflow_planning, dict):
         raise TypedChoiceQuestionError('workflow_choice_unavailable')
+    finding = workflow_create_finding(workflow_planning)
+    if finding is not None:
+        # "Create a new workflow" could not be kept, so there is no choice to offer (from 1.0.423).
+        raise TypedChoiceQuestionError(finding['code'], workflow_create_refusal(finding))
     handles = (elicitation.get('clarification_context') or {}).get('workflows')
     if (
         not isinstance(handles, list) or not handles or len(handles) > MAX_CHOICES - 1
@@ -374,7 +379,10 @@ def _check_saved_workflow(value, facts, workflow_planning):
     return problems
 
 
-def _check_create_workflow(_value, facts, _workflow_planning):
+def _check_create_workflow(_value, facts, workflow_planning):
+    # The person chose a new workflow, and the limit was reached since: no plan can propose one.
+    if workflow_create_finding(workflow_planning) is not None:
+        return []
     if any(step.get('capability_id') == CAPABILITY_WORKFLOW_PROPOSE for step in facts['steps']):
         return []
     return [(CONDITION_NEW_WORKFLOW_NOT_PROPOSED, [])]

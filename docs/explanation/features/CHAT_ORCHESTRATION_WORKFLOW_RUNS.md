@@ -163,8 +163,14 @@ allowlist without `workflow_propose` and proposals off.
 `build_workflow_planning_context` builds the context once per turn, as it does
 for proposals, and it's stored with the turn. Phase 4 already lists each
 workflow with its handle, name, description, trigger summary, `enabled` and
-`durable`, leaves out workflows being deleted, and keeps the 20 most recently
-changed from a scan of at most 500.
+`durable`, and leaves out workflows being deleted. From 1.0.423 it lists every
+saved workflow from a scan of at most 500: the first 20 in full, and the rest in
+a short form without the description. A short entry has a handle like any other,
+so it can be started. `workflow_counts` says how many are listed of the total,
+for example `{"listed": 29, "total": 29}`. The list has a budget of its own,
+24,000 characters. Over it, descriptions are dropped first, from the end, and
+then the last entries; when fewer are listed than there are, the planner is told
+to say that not every workflow could be checked, never that one doesn't exist.
 
 - **With proposals on and ready**, the same context gains a
   `workflow_runs: {ready: true}` marker.
@@ -173,8 +179,8 @@ changed from a scan of at most 500.
   says "The workflows could not be read; starting a workflow is unavailable for
   this turn."
 
-Only the listed workflows can be started, so with runs on the list is ranked
-for runs first:
+Only the listed workflows can be started. The list has one order, whichever
+workflow capability is on:
 
 1. Workflows the request names come first. A workflow counts as named when its
    whole name appears in the user's message or effective request, on word
@@ -182,8 +188,13 @@ for runs first:
    Names shorter than three characters never match, so "Go" doesn't match every
    "go".
 2. Then workflows a proposal in this conversation saved (from 1.0.313).
-3. Then workflows with durable execution on.
-4. Within each group, the newest first.
+3. Within each group, the newest created first (from 1.0.423). Before, it was
+   the most recently updated first, with durable ones ahead when runs were on, so
+   a run of one workflow could push another out of the list.
+
+Quick workflows that chat can wait for are still looked up among the first 20
+entries only, because each one's whole definition is read. A workflow the request
+names is always among them.
 
 From 1.0.313 a catalog entry also has `"saved_in_this_conversation": true`
 when a proposal in this conversation saved the workflow. The catalog query
@@ -569,8 +580,8 @@ either setting is off. See
 ### Limits
 
 - At most three run steps per plan, each starting a different workflow.
-- Only the 20 workflows in the planning context can be started from one
-  request, ranked as described above.
+- Only the workflows listed in the planning context can be started from one
+  request. That is every saved workflow unless the list is over its budget.
 
 ### Microsoft 365
 

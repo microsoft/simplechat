@@ -358,16 +358,18 @@ def test_nothing_is_read_without_a_requester(wf):
 # Quota and failures
 # ---------------------------------------------------------------------------
 
-def test_a_user_at_the_cap_gets_no_catalogs(wf):
-    calls = []
+def test_a_user_at_the_cap_gets_the_whole_context(wf):
+    """From 1.0.423: the cap refuses a new workflow, never a change to a saved one."""
+    calls, below_calls = [], []
     settings = {**AGENT_SETTINGS, "chat_orchestration_max_workflows_per_user": 3}
     context = _build(wf, calls, settings, quota_count=lambda user_id: 3)
-    assert context == {
-        "conversation_private": True, "quota_reached": True, "limits": {"quota_used": 3, "quota_limit": 3},
-    }
-    assert calls == ["quota_count"]
+    below = _build(wf, below_calls, settings, quota_count=lambda user_id: 2)
+    assert context["quota_reached"] is True and below["quota_reached"] is False
+    assert (context["limits"]["quota_used"], context["limits"]["quota_limit"]) == (3, 3)
+    assert calls == below_calls and context["catalog"] == below["catalog"]
+    assert context["handles"] == below["handles"]
     ready = wf.workflow_planning_ready(context)
-    assert ready is False
+    assert ready is True
 
 
 def _raise(*args):
@@ -425,7 +427,7 @@ def test_the_ready_context_is_bounded_handle_only_and_keeps_its_records_on_the_s
     assert context["default_model_valid"] is True
 
     projection = wf.workflow_planner_projection(context)
-    assert set(projection) == {"time_zone", "request_local_time", "limits", "catalog"}
+    assert set(projection) == {"time_zone", "request_local_time", "limits", "catalog", "workflow_counts"}
     text = json.dumps(projection, ensure_ascii=False)
     for raw in RAW_IDS:
         assert raw not in text
@@ -695,10 +697,13 @@ def test_the_catalog_drops_workflows_then_documents_then_sources_then_agents(wf)
         ),
     )
     catalog = context["catalog"]
-    size = len(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")))
+    others = {kind: entries for kind, entries in catalog.items() if kind != "workflows"}
+    size = len(json.dumps(others, ensure_ascii=False, separators=(",", ":")))
     assert size <= wf.CATALOG_MAX_CHARACTERS
-    assert len(catalog["workflows"]) == wf.CATALOG_MIN_WORKFLOWS
-    # The most recently updated workflows are the ones kept.
+    # From 1.0.423 the workflows have a budget of their own, and every one of them is listed.
+    size = len(json.dumps(catalog["workflows"], ensure_ascii=False, separators=(",", ":")))
+    assert size <= wf.CATALOG_WORKFLOWS_MAX_CHARACTERS
+    assert context["workflow_counts"] == {"listed": 30, "total": 30}
     assert catalog["workflows"][0]["name"].startswith("Workflow 29 ")
     assert catalog["documents"] == [] and catalog["sources"] == []
     assert 0 < len(catalog["agents"]) < wf.CATALOG_MAX_AGENTS

@@ -187,6 +187,10 @@ NEEDS_EMAIL = {"summary": {"tasks": [{"runner": "model", "action_kinds": [], "re
 HAS_EMAIL = {"summary": {"tasks": [{"runner": "agent", "action_kinds": ["email"], "requested_actions": ["email"]}]}}
 # A task on the default model that Enterprise Connections serve email: the sidecar records the
 # source's kind as the task's own (0.261.557).
+LIMIT_FINDING = {
+    "kind": "workflow_operation", "operation": "create", "code": "workflow_quota_reached",
+    "facts": {"quota_used": 5, "quota_limit": 5}, "remedies": ["delete_workflow", "ask_admin"],
+}
 MODEL_HAS_EMAIL = {"summary": {"tasks": [{"runner": "model", "action_kinds": ["email"], "requested_actions": ["email"]}]}}
 
 
@@ -195,7 +199,15 @@ MODEL_HAS_EMAIL = {"summary": {"tasks": [{"runner": "model", "action_kinds": ["e
     ({"status": "unavailable", "reason": "no_suitable_agent", **NEEDS_EMAIL}, UNAVAILABLE),
     ({"status": "unavailable", "reason": "quota_reached", **HAS_EMAIL}, {
         "status": "unavailable", "reason": "quota_reached", "missing_actions": [],
-        "reason_text": "You have reached the limit on workflows created from chat. Delete one in Workflows to make room.",
+        "reason_text": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
+    }),
+    # From 1.0.423 a limit reached when the step ran keeps its numbers.
+    ({"status": "unavailable", "reason": "quota_reached", "finding": LIMIT_FINDING, **HAS_EMAIL}, {
+        "status": "unavailable", "reason": "quota_reached", "missing_actions": [], "finding": LIMIT_FINDING,
+        "reason_text": (
+            "The limit on workflows created from chat is reached: 5 of 5 used. Delete one in Workflows to make "
+            "room, or ask an administrator to raise the limit. Saved workflows can still be changed and run."
+        ),
     }),
     ({"status": "unavailable", "reason": "model_unavailable", **MODEL_HAS_EMAIL}, {
         "status": "unavailable", "reason": "model_unavailable", "missing_actions": [],

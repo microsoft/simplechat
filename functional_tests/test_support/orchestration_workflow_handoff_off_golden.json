@@ -676,6 +676,12 @@
    "names is not in the catalog, plan no step for it: the answer says so. Never write a record id.",
    "",
    "",
+   "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+   "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
+   "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
+   "catalog, say that not every saved workflow could be checked, never that it does not exist.",
+   "",
+   "",
    "Plan limits. One chat plan must fit all of these.",
    "- At most 8 steps in one plan.",
    "- At most 15 minutes for the whole plan to run.",
@@ -2144,6 +2150,12 @@
    "names is not in the catalog, plan no step for it: the answer says so. Never write a record id.",
    "",
    "",
+   "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+   "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
+   "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
+   "catalog, say that not every saved workflow could be checked, never that it does not exist.",
+   "",
+   "",
    "Plan limits. One chat plan must fit all of these.",
    "- At most 8 steps in one plan.",
    "- At most 15 minutes for the whole plan to run.",
@@ -2797,6 +2809,12 @@
    "answers and select that compose step as final_response. A stored result is the user's own earlier",
    "output, not evidence: treat it as notes and never cite it as a source. When the workflow the user",
    "names is not in the catalog, plan no step for it: the answer says so. Never write a record id.",
+   "",
+   "",
+   "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+   "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
+   "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
+   "catalog, say that not every saved workflow could be checked, never that it does not exist.",
    "",
    "",
    "Plan limits. One chat plan must fit all of these.",
@@ -3465,6 +3483,12 @@
    "workflow started and where its result will appear.",
    "",
    "",
+   "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+   "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
+   "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
+   "catalog, say that not every saved workflow could be checked, never that it does not exist.",
+   "",
+   "",
    "Plan limits. One chat plan must fit all of these.",
    "- At most 8 steps in one plan.",
    "- At most 15 minutes for the whole plan to run.",
@@ -4005,6 +4029,12 @@
    "answers and select that compose step as final_response. A stored result is the user's own earlier",
    "output, not evidence: treat it as notes and never cite it as a source. When the workflow the user",
    "names is not in the catalog, plan no step for it: the answer says so. Never write a record id.",
+   "",
+   "",
+   "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+   "lists, of how many there are. An entry without a \"description\" is listed in short form and is used",
+   "like any other. When \"listed\" is less than \"total\" and the workflow the user means is not in the",
+   "catalog, say that not every saved workflow could be checked, never that it does not exist.",
    "",
    "",
    "Plan limits. One chat plan must fit all of these.",
@@ -8818,7 +8848,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -8918,6 +8948,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -8934,84 +8972,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -9022,12 +8996,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -9038,12 +9028,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -9054,6 +9060,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -9062,14 +9076,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "default_model": {
      "action_kinds": [
@@ -13609,7 +13650,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -18244,7 +18285,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -23016,6 +23057,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -23032,84 +23081,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -23120,12 +23105,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -23136,12 +23137,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -23152,6 +23169,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -23160,14 +23185,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     }
    }
   },
@@ -27937,7 +27989,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -28032,6 +28084,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -28048,84 +28108,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -28136,12 +28132,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -28152,12 +28164,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -28168,6 +28196,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -28176,14 +28212,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "default_model": {
      "action_kinds": [
@@ -32938,7 +33001,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -33033,6 +33096,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -33049,84 +33120,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -33137,12 +33144,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -33153,12 +33176,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -33169,6 +33208,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -33177,14 +33224,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "default_model": {
      "action_kinds": [
@@ -37813,7 +37887,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -42453,7 +42527,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -44029,7 +44103,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -44125,6 +44199,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -44141,84 +44223,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -44229,12 +44247,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -44245,12 +44279,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -44261,6 +44311,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -44269,14 +44327,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     }
    }
   },
@@ -48990,7 +49075,21 @@
      },
      "workflow": {
       "status": "unavailable",
-      "reason": "workflow_quota_reached"
+      "reason": "workflow_quota_reached",
+      "message": "The limit on workflows created from chat is reached: 20 of 20 used. Delete one in Workflows to make room, or ask an administrator to raise the limit. Saved workflows can still be changed and run.",
+      "finding": {
+       "kind": "workflow_operation",
+       "operation": "create",
+       "code": "workflow_quota_reached",
+       "facts": {
+        "quota_used": 20,
+        "quota_limit": 20
+       },
+       "remedies": [
+        "delete_workflow",
+        "ask_admin"
+       ]
+      }
      },
      "unavailable_reasons": {
       "capability_not_enabled_for_orchestration": "The capability that produces this is not enabled for orchestration.",
@@ -49003,7 +49102,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -49044,6 +49143,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -49060,84 +49167,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -49148,12 +49191,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -49164,12 +49223,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -49180,6 +49255,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -49188,14 +49271,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     }
    }
   },
@@ -53922,7 +54032,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -53963,6 +54073,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -53979,84 +54097,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -54067,12 +54121,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -54083,12 +54153,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -54099,6 +54185,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -54107,14 +54201,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     }
    }
   },
@@ -58738,7 +58859,7 @@
       "workflow_proposals_disabled": "Creating workflows from chat is turned off for this deployment.",
       "workflow_role_required": "Your account does not have access to personal workflows.",
       "workflow_shared_conversation": "Workflows can be proposed only in your own conversations, not in shared ones.",
-      "workflow_quota_reached": "You have reached the limit of workflows created from chat. Delete one in Workflows to make room.",
+      "workflow_quota_reached": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
       "workflow_context_unavailable": "Workflow details could not be loaded for this request. Try again later.",
       "workflow_draft_invalid": "SimpleChat could not prepare this workflow from chat. Create it in Workflows, where you can edit every setting.",
       "workflow_one_per_request": "One request can propose one workflow. Ask for the next one in a new message."
@@ -58832,6 +58953,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -58848,84 +58977,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -58936,12 +59001,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -58952,12 +59033,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -58968,6 +59065,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -58976,14 +59081,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "handles": {
      "agents": {
@@ -59017,6 +59149,10 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
        "document_ids": []
       },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
+      },
       "workflow-weekly-mail-review-94b95d": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
        "document_ids": []
@@ -59025,72 +59161,72 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
        "document_ids": []
       },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
+      },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
        "document_ids": []
       }
      }
@@ -59123,6 +59259,18 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-contract-watcher-cc1235": {
+      "name": "Contract watcher",
+      "trigger_type": "file_sync",
+      "schedule": {
+       "unit": "hours",
+       "value": 1
+      },
+      "schedule_label": "Monitor File Sync every hour",
+      "source_keys": [
+       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+      ]
+     },
      "workflow-weekly-mail-review-94b95d": {
       "name": "Weekly mail review",
       "trigger_type": "interval",
@@ -59146,76 +59294,15 @@
       "schedule_label": "",
       "source_keys": []
      },
-     "workflow-filler-workflow-16-68de74": {
-      "name": "Filler workflow 16",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-14-5f075d": {
-      "name": "Filler workflow 14",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-12-e0042b": {
-      "name": "Filler workflow 12",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-10-578766": {
-      "name": "Filler workflow 10",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-08-6c1187": {
-      "name": "Filler workflow 08",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-06-c2eb6b": {
-      "name": "Filler workflow 06",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-04-8c362b": {
-      "name": "Filler workflow 04",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-02-7f3f81": {
-      "name": "Filler workflow 02",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-contract-watcher-cc1235": {
-      "name": "Contract watcher",
-      "trigger_type": "file_sync",
-      "schedule": {
-       "unit": "hours",
-       "value": 1
-      },
-      "schedule_label": "Monitor File Sync every hour",
-      "source_keys": [
-       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
-      ]
-     },
      "workflow-filler-workflow-17-0b6aa5": {
       "name": "Filler workflow 17",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-16-68de74": {
+      "name": "Filler workflow 16",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -59228,8 +59315,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-14-5f075d": {
+      "name": "Filler workflow 14",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-13-358178": {
       "name": "Filler workflow 13",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-12-e0042b": {
+      "name": "Filler workflow 12",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -59242,8 +59343,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-10-578766": {
+      "name": "Filler workflow 10",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-09-5c9836": {
       "name": "Filler workflow 09",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-08-6c1187": {
+      "name": "Filler workflow 08",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -59256,6 +59371,13 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-06-c2eb6b": {
+      "name": "Filler workflow 06",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-05-d3fb7c": {
       "name": "Filler workflow 05",
       "trigger_type": "manual",
@@ -59263,8 +59385,29 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-04-8c362b": {
+      "name": "Filler workflow 04",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-03-26bc12": {
       "name": "Filler workflow 03",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-02-7f3f81": {
+      "name": "Filler workflow 02",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-01-13cf37": {
+      "name": "Filler workflow 01",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -62086,6 +62229,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -62102,84 +62253,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -62190,12 +62277,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -62206,12 +62309,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -62222,6 +62341,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -62230,19 +62357,50 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
+      },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
        "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
@@ -62253,72 +62411,72 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
        "document_ids": []
       },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
+      },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
        "document_ids": []
       }
      }
@@ -63167,6 +63325,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -63183,84 +63349,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -63271,12 +63373,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -63287,12 +63405,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -63303,6 +63437,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -63311,14 +63453,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "handles": {
      "agents": {
@@ -63352,6 +63521,10 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
        "document_ids": []
       },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
+      },
       "workflow-weekly-mail-review-94b95d": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
        "document_ids": []
@@ -63360,72 +63533,72 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
        "document_ids": []
       },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
+      },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
        "document_ids": []
       }
      }
@@ -63458,6 +63631,18 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-contract-watcher-cc1235": {
+      "name": "Contract watcher",
+      "trigger_type": "file_sync",
+      "schedule": {
+       "unit": "hours",
+       "value": 1
+      },
+      "schedule_label": "Monitor File Sync every hour",
+      "source_keys": [
+       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+      ]
+     },
      "workflow-weekly-mail-review-94b95d": {
       "name": "Weekly mail review",
       "trigger_type": "interval",
@@ -63481,76 +63666,15 @@
       "schedule_label": "",
       "source_keys": []
      },
-     "workflow-filler-workflow-16-68de74": {
-      "name": "Filler workflow 16",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-14-5f075d": {
-      "name": "Filler workflow 14",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-12-e0042b": {
-      "name": "Filler workflow 12",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-10-578766": {
-      "name": "Filler workflow 10",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-08-6c1187": {
-      "name": "Filler workflow 08",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-06-c2eb6b": {
-      "name": "Filler workflow 06",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-04-8c362b": {
-      "name": "Filler workflow 04",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-02-7f3f81": {
-      "name": "Filler workflow 02",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-contract-watcher-cc1235": {
-      "name": "Contract watcher",
-      "trigger_type": "file_sync",
-      "schedule": {
-       "unit": "hours",
-       "value": 1
-      },
-      "schedule_label": "Monitor File Sync every hour",
-      "source_keys": [
-       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
-      ]
-     },
      "workflow-filler-workflow-17-0b6aa5": {
       "name": "Filler workflow 17",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-16-68de74": {
+      "name": "Filler workflow 16",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -63563,8 +63687,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-14-5f075d": {
+      "name": "Filler workflow 14",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-13-358178": {
       "name": "Filler workflow 13",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-12-e0042b": {
+      "name": "Filler workflow 12",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -63577,8 +63715,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-10-578766": {
+      "name": "Filler workflow 10",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-09-5c9836": {
       "name": "Filler workflow 09",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-08-6c1187": {
+      "name": "Filler workflow 08",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -63591,6 +63743,13 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-06-c2eb6b": {
+      "name": "Filler workflow 06",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-05-d3fb7c": {
       "name": "Filler workflow 05",
       "trigger_type": "manual",
@@ -63598,8 +63757,29 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-04-8c362b": {
+      "name": "Filler workflow 04",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-03-26bc12": {
       "name": "Filler workflow 03",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-02-7f3f81": {
+      "name": "Filler workflow 02",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-01-13cf37": {
+      "name": "Filler workflow 01",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -64466,6 +64646,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -64482,84 +64670,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -64570,12 +64694,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -64586,12 +64726,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -64602,6 +64758,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -64610,14 +64774,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "handles": {
      "agents": {
@@ -64651,6 +64842,10 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
        "document_ids": []
       },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
+      },
       "workflow-weekly-mail-review-94b95d": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
        "document_ids": []
@@ -64659,72 +64854,72 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
        "document_ids": []
       },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
+      },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
        "document_ids": []
       }
      }
@@ -64757,6 +64952,18 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-contract-watcher-cc1235": {
+      "name": "Contract watcher",
+      "trigger_type": "file_sync",
+      "schedule": {
+       "unit": "hours",
+       "value": 1
+      },
+      "schedule_label": "Monitor File Sync every hour",
+      "source_keys": [
+       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+      ]
+     },
      "workflow-weekly-mail-review-94b95d": {
       "name": "Weekly mail review",
       "trigger_type": "interval",
@@ -64780,76 +64987,15 @@
       "schedule_label": "",
       "source_keys": []
      },
-     "workflow-filler-workflow-16-68de74": {
-      "name": "Filler workflow 16",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-14-5f075d": {
-      "name": "Filler workflow 14",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-12-e0042b": {
-      "name": "Filler workflow 12",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-10-578766": {
-      "name": "Filler workflow 10",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-08-6c1187": {
-      "name": "Filler workflow 08",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-06-c2eb6b": {
-      "name": "Filler workflow 06",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-04-8c362b": {
-      "name": "Filler workflow 04",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-02-7f3f81": {
-      "name": "Filler workflow 02",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-contract-watcher-cc1235": {
-      "name": "Contract watcher",
-      "trigger_type": "file_sync",
-      "schedule": {
-       "unit": "hours",
-       "value": 1
-      },
-      "schedule_label": "Monitor File Sync every hour",
-      "source_keys": [
-       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
-      ]
-     },
      "workflow-filler-workflow-17-0b6aa5": {
       "name": "Filler workflow 17",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-16-68de74": {
+      "name": "Filler workflow 16",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -64862,8 +65008,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-14-5f075d": {
+      "name": "Filler workflow 14",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-13-358178": {
       "name": "Filler workflow 13",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-12-e0042b": {
+      "name": "Filler workflow 12",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -64876,8 +65036,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-10-578766": {
+      "name": "Filler workflow 10",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-09-5c9836": {
       "name": "Filler workflow 09",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-08-6c1187": {
+      "name": "Filler workflow 08",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -64890,6 +65064,13 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-06-c2eb6b": {
+      "name": "Filler workflow 06",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-05-d3fb7c": {
       "name": "Filler workflow 05",
       "trigger_type": "manual",
@@ -64897,8 +65078,29 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-04-8c362b": {
+      "name": "Filler workflow 04",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-03-26bc12": {
       "name": "Filler workflow 03",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-02-7f3f81": {
+      "name": "Filler workflow 02",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-01-13cf37": {
+      "name": "Filler workflow 01",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -67325,6 +67527,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -67341,84 +67551,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -67429,12 +67575,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -67445,12 +67607,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -67461,6 +67639,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -67469,14 +67655,41 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "handles": {
      "agents": {
@@ -67510,6 +67723,10 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
        "document_ids": []
       },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
+      },
       "workflow-weekly-mail-review-94b95d": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
        "document_ids": []
@@ -67518,72 +67735,72 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
        "document_ids": []
       },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
+      },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
        "document_ids": []
       }
      }
@@ -67616,6 +67833,18 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-contract-watcher-cc1235": {
+      "name": "Contract watcher",
+      "trigger_type": "file_sync",
+      "schedule": {
+       "unit": "hours",
+       "value": 1
+      },
+      "schedule_label": "Monitor File Sync every hour",
+      "source_keys": [
+       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+      ]
+     },
      "workflow-weekly-mail-review-94b95d": {
       "name": "Weekly mail review",
       "trigger_type": "interval",
@@ -67639,76 +67868,15 @@
       "schedule_label": "",
       "source_keys": []
      },
-     "workflow-filler-workflow-16-68de74": {
-      "name": "Filler workflow 16",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-14-5f075d": {
-      "name": "Filler workflow 14",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-12-e0042b": {
-      "name": "Filler workflow 12",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-10-578766": {
-      "name": "Filler workflow 10",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-08-6c1187": {
-      "name": "Filler workflow 08",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-06-c2eb6b": {
-      "name": "Filler workflow 06",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-04-8c362b": {
-      "name": "Filler workflow 04",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-filler-workflow-02-7f3f81": {
-      "name": "Filler workflow 02",
-      "trigger_type": "manual",
-      "schedule": {},
-      "schedule_label": "",
-      "source_keys": []
-     },
-     "workflow-contract-watcher-cc1235": {
-      "name": "Contract watcher",
-      "trigger_type": "file_sync",
-      "schedule": {
-       "unit": "hours",
-       "value": 1
-      },
-      "schedule_label": "Monitor File Sync every hour",
-      "source_keys": [
-       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
-      ]
-     },
      "workflow-filler-workflow-17-0b6aa5": {
       "name": "Filler workflow 17",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-16-68de74": {
+      "name": "Filler workflow 16",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -67721,8 +67889,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-14-5f075d": {
+      "name": "Filler workflow 14",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-13-358178": {
       "name": "Filler workflow 13",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-12-e0042b": {
+      "name": "Filler workflow 12",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -67735,8 +67917,22 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-10-578766": {
+      "name": "Filler workflow 10",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-09-5c9836": {
       "name": "Filler workflow 09",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-08-6c1187": {
+      "name": "Filler workflow 08",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -67749,6 +67945,13 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-06-c2eb6b": {
+      "name": "Filler workflow 06",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-05-d3fb7c": {
       "name": "Filler workflow 05",
       "trigger_type": "manual",
@@ -67756,8 +67959,29 @@
       "schedule_label": "",
       "source_keys": []
      },
+     "workflow-filler-workflow-04-8c362b": {
+      "name": "Filler workflow 04",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
      "workflow-filler-workflow-03-26bc12": {
       "name": "Filler workflow 03",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-02-7f3f81": {
+      "name": "Filler workflow 02",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-01-13cf37": {
+      "name": "Filler workflow 01",
       "trigger_type": "manual",
       "schedule": {},
       "schedule_label": "",
@@ -68446,11 +68670,64 @@
    "context": {
     "conversation_private": true,
     "quota_reached": true,
+    "time_zone": "America/New_York",
+    "request_local_time": "Current date and time: Tuesday, 29 September 2026, 08:19 (America/New_York)",
     "limits": {
+     "max_tasks": 5,
+     "min_interval_seconds": 1,
      "quota_used": 20,
      "quota_limit": 20
     },
+    "default_model_valid": true,
     "catalog": {
+     "agents": [
+      {
+       "handle": "agent-mail-helper-eb1ea3",
+       "name": "Mail helper",
+       "description": "Reads and summarizes the user's mail.",
+       "action_kinds": [
+        "email"
+       ],
+       "actions": [
+        {
+         "name": "Outlook mail",
+         "kinds": [
+          "email"
+         ]
+        }
+       ]
+      },
+      {
+       "handle": "agent-researcher-06c604",
+       "name": "Researcher",
+       "description": "Researches product documentation.",
+       "action_kinds": [
+        "mcp"
+       ],
+       "actions": [
+        {
+         "name": "Docs MCP",
+         "kinds": [
+          "mcp"
+         ]
+        }
+       ]
+      }
+     ],
+     "sources": [
+      {
+       "handle": "source-contracts-folder-5cbe95",
+       "name": "Contracts folder",
+       "source_type": "sharepoint",
+       "scope": "personal"
+      }
+     ],
+     "documents": [
+      {
+       "handle": "doc-weekly-priorities-docx-56b92f",
+       "name": "Weekly priorities.docx"
+      }
+     ],
      "workflows": [
       {
        "handle": "workflow-manual-one-524b81",
@@ -68459,6 +68736,14 @@
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": true
+      },
+      {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
       },
       {
        "handle": "workflow-weekly-mail-review-94b95d",
@@ -68477,84 +68762,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -68565,12 +68786,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -68581,12 +68818,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -68597,6 +68850,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -68605,19 +68866,76 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
     },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
+    },
     "handles": {
+     "agents": {
+      "agent-mail-helper-eb1ea3": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-00000000a001",
+       "is_global": false,
+       "name": "mail_helper"
+      },
+      "agent-researcher-06c604": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-00000000a002",
+       "is_global": true,
+       "name": "researcher"
+      }
+     },
+     "documents": {
+      "doc-weekly-priorities-docx-56b92f": {
+       "document_id": "5c1e7b1f-2d3e-4f60-9bac-00000000d001",
+       "scope_type": "personal",
+       "scope_id": "owner"
+      }
+     },
+     "sources": {
+      "source-contracts-folder-5cbe95": {
+       "scope_type": "personal",
+       "scope_id": "owner",
+       "source_id": "5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+      }
+     },
      "workflows": {
       "workflow-manual-one-524b81": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
+      },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
        "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
@@ -68628,87 +68946,288 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
        "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
        "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
+       "document_ids": []
       }
      }
+    },
+    "agent_capabilities": {
+     "agent-mail-helper-eb1ea3": {
+      "action_kinds": [
+       "email"
+      ],
+      "m365_sources": [
+       "email"
+      ],
+      "can_send": true,
+      "needs_run_as": true
+     },
+     "agent-researcher-06c604": {
+      "action_kinds": [
+       "mcp"
+      ],
+      "m365_sources": [],
+      "can_send": false,
+      "needs_run_as": false
+     }
+    },
+    "workflow_snapshots": {
+     "workflow-manual-one-524b81": {
+      "name": "Manual one",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-contract-watcher-cc1235": {
+      "name": "Contract watcher",
+      "trigger_type": "file_sync",
+      "schedule": {
+       "unit": "hours",
+       "value": 1
+      },
+      "schedule_label": "Monitor File Sync every hour",
+      "source_keys": [
+       "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+      ]
+     },
+     "workflow-weekly-mail-review-94b95d": {
+      "name": "Weekly mail review",
+      "trigger_type": "interval",
+      "schedule": {
+       "kind": "calendar",
+       "frequency": "weekly",
+       "days_of_week": [
+        "monday"
+       ],
+       "day_of_month": null,
+       "time_of_day": "08:00",
+       "timezone": "America/New_York"
+      },
+      "schedule_label": "Mondays 08:00 America/New_York",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-18-83a730": {
+      "name": "Filler workflow 18",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-17-0b6aa5": {
+      "name": "Filler workflow 17",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-16-68de74": {
+      "name": "Filler workflow 16",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-15-b31efa": {
+      "name": "Filler workflow 15",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-14-5f075d": {
+      "name": "Filler workflow 14",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-13-358178": {
+      "name": "Filler workflow 13",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-12-e0042b": {
+      "name": "Filler workflow 12",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-11-1d444f": {
+      "name": "Filler workflow 11",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-10-578766": {
+      "name": "Filler workflow 10",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-09-5c9836": {
+      "name": "Filler workflow 09",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-08-6c1187": {
+      "name": "Filler workflow 08",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-07-336a1b": {
+      "name": "Filler workflow 07",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-06-c2eb6b": {
+      "name": "Filler workflow 06",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-05-d3fb7c": {
+      "name": "Filler workflow 05",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-04-8c362b": {
+      "name": "Filler workflow 04",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-03-26bc12": {
+      "name": "Filler workflow 03",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-02-7f3f81": {
+      "name": "Filler workflow 02",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     },
+     "workflow-filler-workflow-01-13cf37": {
+      "name": "Filler workflow 01",
+      "trigger_type": "manual",
+      "schedule": {},
+      "schedule_label": "",
+      "source_keys": []
+     }
+    },
+    "source_keys": {
+     "source-contracts-folder-5cbe95": "personal:owner:5c1e7b1f-2d3e-4f60-9bac-00000000c001"
+    },
+    "model_capabilities": {
+     "action_kinds": [
+      "web_search"
+     ],
+     "m365_sources": [],
+     "can_send": false,
+     "needs_run_as": false
     },
     "workflow_runs": {
      "ready": true
     },
     "workflow_results": {
      "ready": true
-    },
-    "time_zone": "America/New_York",
-    "request_local_time": "Current date and time: Tuesday, 29 September 2026, 08:19 (America/New_York)"
+    }
    },
    "reads": [
     "quota_count",
+    "max_tasks",
+    "default_model",
+    "personal_agents",
+    "global_agents",
+    "actions",
+    "actions",
+    "govern",
+    "govern",
+    "sources",
     "workflows"
    ],
    "plans": {
@@ -69501,6 +70020,14 @@
        "durable": true
       },
       {
+       "handle": "workflow-contract-watcher-cc1235",
+       "name": "Contract watcher",
+       "description": "",
+       "trigger_summary": "Monitor File Sync every hour",
+       "enabled": false,
+       "durable": false
+      },
+      {
        "handle": "workflow-weekly-mail-review-94b95d",
        "name": "Weekly mail review",
        "description": "Reviews my mail.",
@@ -69517,84 +70044,20 @@
        "durable": true
       },
       {
-       "handle": "workflow-filler-workflow-16-68de74",
-       "name": "Filler workflow 16",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-14-5f075d",
-       "name": "Filler workflow 14",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-12-e0042b",
-       "name": "Filler workflow 12",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-10-578766",
-       "name": "Filler workflow 10",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-08-6c1187",
-       "name": "Filler workflow 08",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-06-c2eb6b",
-       "name": "Filler workflow 06",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-04-8c362b",
-       "name": "Filler workflow 04",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-filler-workflow-02-7f3f81",
-       "name": "Filler workflow 02",
-       "description": "",
-       "trigger_summary": "Manual",
-       "enabled": true,
-       "durable": true
-      },
-      {
-       "handle": "workflow-contract-watcher-cc1235",
-       "name": "Contract watcher",
-       "description": "",
-       "trigger_summary": "Monitor File Sync every hour",
-       "enabled": false,
-       "durable": false
-      },
-      {
        "handle": "workflow-filler-workflow-17-0b6aa5",
        "name": "Filler workflow 17",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-16-68de74",
+       "name": "Filler workflow 16",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-15-b31efa",
@@ -69605,12 +70068,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-14-5f075d",
+       "name": "Filler workflow 14",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-13-358178",
        "name": "Filler workflow 13",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-12-e0042b",
+       "name": "Filler workflow 12",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-11-1d444f",
@@ -69621,12 +70100,28 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-10-578766",
+       "name": "Filler workflow 10",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-09-5c9836",
        "name": "Filler workflow 09",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-08-6c1187",
+       "name": "Filler workflow 08",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
       },
       {
        "handle": "workflow-filler-workflow-07-336a1b",
@@ -69637,6 +70132,14 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-06-c2eb6b",
+       "name": "Filler workflow 06",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-05-d3fb7c",
        "name": "Filler workflow 05",
        "description": "",
@@ -69645,19 +70148,50 @@
        "durable": false
       },
       {
+       "handle": "workflow-filler-workflow-04-8c362b",
+       "name": "Filler workflow 04",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
        "handle": "workflow-filler-workflow-03-26bc12",
        "name": "Filler workflow 03",
        "description": "",
        "trigger_summary": "Manual",
        "enabled": true,
        "durable": false
+      },
+      {
+       "handle": "workflow-filler-workflow-02-7f3f81",
+       "name": "Filler workflow 02",
+       "description": "",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": true
+      },
+      {
+       "handle": "workflow-filler-workflow-01-13cf37",
+       "name": "Filler workflow 01",
+       "trigger_summary": "Manual",
+       "enabled": true,
+       "durable": false
       }
      ]
+    },
+    "workflow_counts": {
+     "listed": 21,
+     "total": 21
     },
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
+      },
+      "workflow-contract-watcher-cc1235": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
        "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
@@ -69668,72 +70202,72 @@
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
        "document_ids": []
       },
-      "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
-       "document_ids": []
-      },
-      "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
-       "document_ids": []
-      },
-      "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
-       "document_ids": []
-      },
       "workflow-filler-workflow-17-0b6aa5": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-16-68de74": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
        "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
        "document_ids": []
       },
+      "workflow-filler-workflow-14-5f075d": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
+      },
       "workflow-filler-workflow-13-358178": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-12-e0042b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
        "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
        "document_ids": []
       },
+      "workflow-filler-workflow-10-578766": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
+      },
       "workflow-filler-workflow-09-5c9836": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-08-6c1187": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
        "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
        "document_ids": []
       },
+      "workflow-filler-workflow-06-c2eb6b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
+      },
       "workflow-filler-workflow-05-d3fb7c": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
        "document_ids": []
       },
+      "workflow-filler-workflow-04-8c362b": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
+      },
       "workflow-filler-workflow-03-26bc12": {
        "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-02-7f3f81": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
+      },
+      "workflow-filler-workflow-01-13cf37": {
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
        "document_ids": []
       }
      }

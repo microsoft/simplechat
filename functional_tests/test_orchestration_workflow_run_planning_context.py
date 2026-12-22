@@ -329,11 +329,16 @@ def test_runs_only_reads_just_the_workflows(wf):
     projection = wf.workflow_run_projection(context)
     proposal_projection = wf.workflow_planner_projection(context)
     assert calls == ["workflows"]
-    assert set(context) == {"conversation_private", "quota_reached", "catalog", "handles", "workflow_runs"}
+    assert set(context) == {
+        "conversation_private", "quota_reached", "catalog", "workflow_counts", "handles", "workflow_runs",
+    }
     assert context["quota_reached"] is None and context["workflow_runs"] == {"ready": True}
     assert set(context["catalog"]) == {"workflows"} and set(context["handles"]) == {"workflows"}
     workflows = context["catalog"]["workflows"]
-    assert len(workflows) == wf.CATALOG_MAX_WORKFLOWS
+    # From 1.0.423 every saved workflow is listed, the first ones with a description.
+    live = [workflow for workflow in _workflows() if not workflow.get("deleting")]
+    assert len(workflows) == len(live) > wf.CATALOG_DETAILED_WORKFLOWS
+    assert context["workflow_counts"] == {"listed": len(live), "total": len(live)}
     assert "Being deleted" not in _names(context)
     assert list(context["handles"]["workflows"]) == [entry["handle"] for entry in workflows]
     digest = workflows[0]
@@ -347,7 +352,7 @@ def test_runs_only_reads_just_the_workflows(wf):
     assert proposal_reason == "workflow_proposals_disabled"
     assert run_ready is True and run_reason is None
     # The planner sees handles and names only, and a copy.
-    assert projection == {"catalog": {"workflows": workflows}}
+    assert projection == {"catalog": {"workflows": workflows}, "workflow_counts": context["workflow_counts"]}
     assert not UUID_PATTERN.search(json.dumps(projection))
     projection["catalog"]["workflows"].clear()
     assert context["catalog"]["workflows"] == workflows and workflows
@@ -359,11 +364,10 @@ def test_the_proposal_cap_does_not_block_starting_a_workflow(wf):
     context = _build(wf, calls, settings, quota_count=lambda user_id: 3)
     proposal_reason, run_reason = _reasons(wf, settings, context)
     run_ready = wf.workflow_run_ready(context)
-    assert calls == ["quota_count", "workflows"]
+    assert calls.count("workflows") == 1
     assert context["quota_reached"] is True
-    assert context["limits"] == {"quota_used": 3, "quota_limit": 3}
+    assert (context["limits"]["quota_used"], context["limits"]["quota_limit"]) == (3, 3)
     assert context["workflow_runs"] == {"ready": True} and run_ready is True
-    assert set(context["catalog"]) == {"workflows"}
     assert _names(context)[0] == "Weekly digest"
     assert proposal_reason == "workflow_quota_reached"
     assert run_reason is None
@@ -399,7 +403,7 @@ def test_a_failed_workflows_read_leaves_starting_a_workflow_unavailable(wf, sett
     assert run_reason == "workflow_context_unavailable"
 
 
-def test_both_on_is_the_proposal_context_ranked_for_runs_plus_the_marker(wf):
+def test_both_on_is_the_proposal_context_plus_the_marker(wf):
     base_calls, both_calls = [], []
     base = _build(wf, base_calls, PROPOSALS_ONLY)
     both = _build(wf, both_calls, BOTH_SETTINGS)
@@ -409,38 +413,28 @@ def test_both_on_is_the_proposal_context_ranked_for_runs_plus_the_marker(wf):
     assert proposal_reason is None and run_reason is None
     marker = both.pop("workflow_runs")
     assert marker == {"ready": True}
-    # Only the workflows differ: ranked for starting one, so the named workflow is offered.
-    assert _names(both)[0] == "Weekly digest" and "Weekly digest" not in _names(base)
-    for context in (base, both):
-        context["catalog"].pop("workflows")
-        context["handles"].pop("workflows")
-        context.pop("workflow_snapshots")
+    # From 1.0.423 one order serves both: the named workflow first.
+    assert _names(both)[0] == _names(base)[0] == "Weekly digest"
     assert both == base
 
 
-def test_the_named_workflow_comes_first_then_durable_ones_each_newest_first(wf):
+def test_the_named_workflow_comes_first_then_the_newest(wf):
     calls = []
     context = _build(wf, calls, RUN_SETTINGS)
-    fillers = sorted(
-        (workflow for workflow in _workflows() if workflow["name"].startswith("Filler")),
-        key=lambda workflow: workflow["updated_at"], reverse=True,
+    others = sorted(
+        (workflow for workflow in _workflows()
+         if workflow["name"] != "Weekly digest" and not workflow.get("deleting")),
+        key=lambda workflow: workflow.get("created_at") or workflow["updated_at"], reverse=True,
     )
-    expected = [
-        "Weekly digest",
-        *(workflow["name"] for workflow in fillers if workflow["durable_execution"]),
-        *(workflow["name"] for workflow in fillers if not workflow["durable_execution"]),
-    ]
-    assert _names(context) == expected[:wf.CATALOG_MAX_WORKFLOWS]
+    assert _names(context) == ["Weekly digest", *(workflow["name"] for workflow in others)]
 
 
-def test_without_a_name_durable_workflows_are_offered_before_newer_non_durable_ones(wf):
+def test_without_a_name_every_workflow_is_offered(wf):
     calls = []
     context = _build(wf, calls, RUN_SETTINGS, request_text="Run my workflow now.")
     names = _names(context)
-    durable = [entry["durable"] for entry in context["catalog"]["workflows"]]
-    # The oldest workflow is durable, so it is still offered; the newer non-durable one is not.
-    assert "Weekly digest" in names and "Contract watcher" not in names
-    assert durable == sorted(durable, reverse=True)
+    # From 1.0.423 none is left out for its age or for not being durable.
+    assert {"Weekly digest", "Contract watcher"} <= set(names)
 
 
 def test_a_named_workflow_is_offered_even_when_it_is_not_durable(wf):
@@ -453,12 +447,12 @@ def test_a_named_workflow_is_offered_even_when_it_is_not_durable(wf):
 
 def test_proposals_only_keeps_the_newest_first_order(wf):
     calls = []
-    context = _build(wf, calls, PROPOSALS_ONLY)
+    context = _build(wf, calls, PROPOSALS_ONLY, request_text="Propose a new workflow.")
     live = sorted(
         (workflow for workflow in _workflows() if not workflow.get("deleting")),
-        key=lambda workflow: workflow["updated_at"], reverse=True,
+        key=lambda workflow: workflow.get("created_at") or workflow["updated_at"], reverse=True,
     )
-    assert _names(context) == [workflow["name"] for workflow in live][:wf.CATALOG_MAX_WORKFLOWS]
+    assert _names(context) == [workflow["name"] for workflow in live]
 
 
 @pytest.mark.parametrize(("name", "request_text", "named"), [

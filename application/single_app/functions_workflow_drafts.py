@@ -60,6 +60,11 @@ from functions_file_sync import (
 )
 from functions_group_workflows import build_group_workflow_document
 from functions_m365_enterprise import M365_SOURCE_ORDER
+from functions_orchestration_workflow_availability import (
+    WORKFLOW_OPERATION_CREATE,
+    workflow_finding_text,
+    workflow_operation_findings,
+)
 from functions_personal_workflows import (
     WORKFLOW_FILE_SYNC_MAX_SOURCES,
     build_personal_workflow_document,
@@ -178,7 +183,7 @@ DRAFT_ERROR_MESSAGES = {
     'too_many_tasks': 'This workflow has more tasks than allowed.',
     'trigger_invalid': 'The workflow trigger is not valid.',
     'cadence_below_minimum': 'Workflows created from chat cannot run this often.',
-    'quota_exceeded': 'You already have the most workflows created from chat allowed.',
+    'quota_exceeded': 'The limit on workflows created from chat is reached.',
     'agent_unavailable': 'This agent is not available to you. Choose another agent, or use the default model.',
     'reference_unknown': 'This handle does not name anything provided with this request.',
     'reference_unauthorized': 'This document is not available to you.',
@@ -1556,17 +1561,18 @@ def check_orchestration_workflow_quota(user_id, settings):
 
     The cap counts the user's workflows that chat orchestration created and that are not being
     deleted. Two accepts at the same moment can both pass, so the cap can be exceeded by the number
-    of concurrent accepts. A failed count raises, so the cap fails closed.
+    of concurrent accepts. A failed count raises, so the cap fails closed. The error carries the
+    typed ``finding`` it was decided by, with both numbers (from 1.0.423).
     """
     user_id = _required_id(user_id, 'user id')
     limit = get_chat_orchestration_max_workflows_per_user(_required_settings(settings))
-    if count_personal_orchestration_workflows(user_id, WORKFLOW_ORIGIN_SOURCE_ORCHESTRATION) < limit:
+    findings = workflow_operation_findings(WORKFLOW_OPERATION_CREATE, {
+        'quota_used': count_personal_orchestration_workflows(user_id, WORKFLOW_ORIGIN_SOURCE_ORCHESTRATION),
+        'quota_limit': limit,
+    })
+    if not findings:
         return None
-    noun = 'workflow' if limit == 1 else 'workflows'
-    return draft_error(
-        'quota_exceeded', '',
-        f'You already have {limit} {noun} created from chat, the most allowed. Delete one before adding another.',
-    )
+    return {**draft_error('quota_exceeded', '', workflow_finding_text(findings[0])), 'finding': findings[0]}
 
 
 def _checked_blueprint(user_id, blueprint, handles, *, workflow_id, settings, user_info, enabled, check_quota,
