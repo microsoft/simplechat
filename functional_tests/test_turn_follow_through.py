@@ -231,6 +231,25 @@ def test_failed_call_delivers_nothing_and_never_raises():
     assert (metadata, thoughts, usage) == (None, [], {})
 
 
+def test_usage_is_returned_for_the_turn_to_count():
+    reply = json.dumps({"follow_ups": [], "memory_changes": []})
+
+    def answered(**_kwargs):
+        response = _response(reply)
+        response.usage = types.SimpleNamespace(prompt_tokens=12, completion_tokens=3, total_tokens=15)
+        return response
+
+    _metadata, _thoughts, usage = ft.run_turn_follow_through(
+        answered, "gpt", options=ALL_ON, user_message="x", answer="y", conversation_id="c1",
+        scope_type="user", scope_id="u1", store=_FakeStore(SAVED),
+    )
+    assert usage["total_tokens"] == 15 * usage["request_count"] and usage["request_count"] >= 1
+    chats = _read("route_backend_chats.py")
+    assert chats.count("follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(") == 2
+    assert "                delegation_usage(delegation_budget),\n                follow_through_usage,\n" in chats
+    assert "token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)" in chats
+
+
 def test_requested_changes_are_saved_and_others_suggested():
     store = _FakeStore(SAVED)
     completion = _RecordingCompletion([{
@@ -345,9 +364,9 @@ def test_no_phrase_list_and_one_pass_wired_into_chat():
 def test_orchestration_finalize_runs_the_same_pass_once():
     execution = _read("functions_orchestration_execution.py")
     assert "from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through" in execution
-    assert "if self._follow_through_result is not None:" in execution
+    assert 'if "follow_through" in current:' in execution
     assert '**({"follow_through": follow_through} if follow_through else {}),' in execution
-    assert 'status not in {"waiting", "cancelled"} and not output_check.blocked' in execution
+    assert 'self.record.get("workflow_execution") or self.record.get("workflow_replay")' in execution
 
 
 def test_decision_route_and_settings_are_registered():

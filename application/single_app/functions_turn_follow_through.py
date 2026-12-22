@@ -353,6 +353,7 @@ def _usage_dict(response):
         'prompt_tokens': getattr(usage, 'prompt_tokens', 0) or 0,
         'completion_tokens': getattr(usage, 'completion_tokens', 0) or 0,
         'total_tokens': getattr(usage, 'total_tokens', 0) or 0,
+        'request_count': 1,
     }
 
 
@@ -382,7 +383,7 @@ def generate_follow_through(
     ]
     started = time.monotonic()
     attempts = 0
-    usage_total = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
+    usage_total = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0, 'request_count': 0}
     try:
         while True:
             attempts += 1
@@ -414,6 +415,8 @@ def generate_follow_through(
             extra={**log_context, 'error_type': type(error).__name__, 'attempts': attempts},
             level=logging.WARNING,
         )
+        # A first reply that arrived was still paid for.
+        result['usage'] = usage_total if usage_total['request_count'] else {}
         return result
 
     result.update(follow_ups=follow_ups, memory_changes=changes, findings=findings, usage=usage_total)

@@ -5184,7 +5184,7 @@ def run_chat_turn_follow_through(
     """Follow-ups and memory changes for a normal chat turn (functions_turn_follow_through).
 
     An agent turn already had the memory tool attached inline, so its memory is left alone; it
-    still gets follow-ups. Returns ``(metadata or None, thoughts)``.
+    still gets follow-ups. Returns ``(metadata or None, thoughts, usage)``.
     """
     options = resolve_follow_through_options(
         settings, user_settings,
@@ -5192,18 +5192,17 @@ def run_chat_turn_follow_through(
         memory_scope_available=bool(scope_id) and selected_agent is None,
     )
     if not options.any:
-        return None, []
+        return None, [], {}
     recent_user_messages = [
         message.get('content') for message in conversation_history or []
         if isinstance(message, dict) and message.get('role') == 'user' and isinstance(message.get('content'), str)
     ]
-    metadata, thoughts, _usage = run_turn_follow_through(
+    return run_turn_follow_through(
         _bound_chat_completion(gpt_client, FOLLOW_THROUGH_TIMEOUT_SECONDS), gpt_model,
         options=options, user_message=user_message, answer=answer, conversation_id=conversation_id,
         scope_type=scope_type, scope_id=scope_id, recent_user_messages=recent_user_messages,
         log_context={'execution_path': 'chat'},
     )
-    return metadata, thoughts
 
 
 def start_chat_turn_requested_length_read(user_message, gpt_client=None, gpt_model=None):
@@ -13470,7 +13469,7 @@ def register_route_backend_chats(bp):
             ai_message = _append_inline_chart_blocks_to_message(ai_message, agent_citations_list)
 
             # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
-            follow_through_metadata, follow_through_thoughts = run_chat_turn_follow_through(
+            follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
                 user_message=user_message, answer=ai_message, settings=settings,
                 user_settings=get_user_settings(user_id).get('settings', {}),
                 conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
@@ -13528,6 +13527,7 @@ def register_route_backend_chats(bp):
                 mixed_source_native_token_usage,
                 (selected_agent.last_usage or token_usage_data) if isinstance(selected_agent, AgentExecution) else token_usage_data,
                 delegation_usage(delegation_budget),
+                follow_through_usage,
             )
             if mixed_source_manifest:
                 emit_mixed_source_telemetry(
@@ -18372,7 +18372,7 @@ def register_route_backend_chats(bp):
                             yield f"data: {json.dumps({'content': appended_chart_content})}\n\n"
 
                     # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
-                    follow_through_metadata, follow_through_thoughts = run_chat_turn_follow_through(
+                    follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
                         user_message=user_message, answer=accumulated_content, settings=settings,
                         user_settings=get_user_settings(user_id).get('settings', {}),
                         conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
@@ -18382,6 +18382,7 @@ def register_route_backend_chats(bp):
                     )
                     for thought in follow_through_thoughts:
                         yield emit_thought(thought['step_type'], thought['content'], thought.get('detail'))
+                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
 
                     user_info_for_assistant = response_message_context.get('user_info')
                     user_thread_id = response_message_context.get('thread_id')

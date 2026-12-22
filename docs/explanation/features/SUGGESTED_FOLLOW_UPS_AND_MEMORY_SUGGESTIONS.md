@@ -39,7 +39,7 @@ Cosmos container.
 | --- | --- | --- |
 | Pass | `functions_turn_follow_through.py` | Builds the input, calls the model with a strict JSON schema, checks the reply, applies requested changes, records everything on the message |
 | Chat wiring | `route_backend_chats.py` (`run_chat_turn_follow_through`) | Runs the pass after streaming and non-streaming answers, before the assistant message is saved |
-| Orchestration wiring | `functions_orchestration_execution.py` (`HarnessExecution._follow_through`) | Runs the pass once when a run closes with an answer, with the plan and step outcomes |
+| Orchestration wiring | `functions_orchestration_execution.py` (`HarnessExecution._follow_through`) | Runs the pass once per run, when the answer's text is first published, with the plan and step outcomes |
 | Decision route | `route_backend_follow_through.py` | Save, dismiss or undo one memory entry |
 | V2 | `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `lib/followThrough.ts`, `MessageList.tsx`, `Composer.tsx`, `chatStore.ts` | Pills under the last answer, memory lines inside the answer, the send queue |
 | Classic | `static/js/chat/chat-messages.js`, `chat-streaming.js`, `static/css/chats.css` | The same pills and lines |
@@ -81,6 +81,22 @@ The reply is checked in code. Each problem is a closed code: `reply_not_json`,
 codes go back to the model once and it answers again. Valid items are kept either way.
 The pass never fails the turn: a model error or timeout (30 seconds) leaves the answer
 without suggestions and is logged as `[FOLLOW_THROUGH]`.
+
+### Orchestrated runs
+
+- The pass runs once per run. The run record is marked before the pass and keeps its result
+  (`follow_through`), so closing the run again asks no model and saves nothing twice. If the
+  process stops during the pass, it is not run again.
+- An answer that is shown while its files are still being made gets its pass then.
+- Publishing the answer again keeps the entries the message already holds, with what the person
+  decided on them (`_carry_follow_through` in `functions_orchestration_recovery.py`).
+- An attempt the server is about to follow with another gets no pass. The attempt that answers
+  the turn does.
+- A run that a workflow started, or a plan replay, never gets the pass. Its request is a saved
+  task with earlier tasks' output, not a message somebody typed.
+
+The pass's tokens are counted in the turn's `token_usage`, in chat and in orchestration, and in
+`usage_by_model` for an orchestrated run.
 
 Limits: 4 follow-ups of up to 200 characters, and 3 memory changes of up to 500
 characters. An update or removal must name a memory that was in `saved_memories`.
@@ -167,6 +183,8 @@ conversations. Agent turns get follow-up questions only.
 
 ## Testing and validation
 
+- `functional_tests/test_orchestration_follow_through_once.py`: one pass per orchestrated run,
+  none for workflow runs and replays, kept entries when an answer is published again, and usage.
 - `functional_tests/test_turn_follow_through.py`: options, reply findings and the
   correction, the input, failures that leave the answer alone, requested and suggested
   changes, every decision and refusal, undo of an update and a removal, the decision
