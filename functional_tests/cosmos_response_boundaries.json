@@ -29326,7 +29326,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "32816d9b8af9f3290de1c1a38ad9277f1090fd18ecc2599f3b27a4d2329d7ed2"
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
       },
       "classification": "sdk-compatible",
       "contract": "Title and creator are copied out as text. A missing shared conversation keeps the values of the hidden one.",
@@ -29347,7 +29347,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "32816d9b8af9f3290de1c1a38ad9277f1090fd18ecc2599f3b27a4d2329d7ed2"
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
       },
       "classification": "sdk-compatible",
       "contract": "One page of projected rows is turned into a list and the pager's continuation token is kept as text. The query has no ORDER BY, because a cross-partition query has a token only without one.",
@@ -29369,7 +29369,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "32816d9b8af9f3290de1c1a38ad9277f1090fd18ecc2599f3b27a4d2329d7ed2"
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
       },
       "classification": "sdk-compatible",
       "contract": "The mapping is returned for field reads; the pass changes its own fields on it and saves a plain copy. A missing item is None.",
@@ -29391,7 +29391,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "32816d9b8af9f3290de1c1a38ad9277f1090fd18ecc2599f3b27a4d2329d7ed2"
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
       },
       "classification": "sdk-compatible",
       "contract": "A plain copy of the pass state is upserted; the response is unused. One lock holder writes it.",
@@ -29422,7 +29422,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "32816d9b8af9f3290de1c1a38ad9277f1090fd18ecc2599f3b27a4d2329d7ed2"
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
       },
       "classification": "sdk-compatible",
       "contract": "The item is copied into a plain dict and merged, then created or replaced under its _etag. Conflicts are read again up to a fixed number of attempts; write responses are unused.",
@@ -29444,7 +29444,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "32816d9b8af9f3290de1c1a38ad9277f1090fd18ecc2599f3b27a4d2329d7ed2"
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
       },
       "classification": "sdk-compatible",
       "contract": "A new plain item is upserted; the response is unused.",

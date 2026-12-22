@@ -331,13 +331,9 @@ def _due_pass(state, request):
     return _new_pass(int(since.timestamp()), state['full_completed_at'])
 
 
-def _log(message, level=logging.INFO, **fields):
-    from functions_appinsights import log_event
-    log_event(f'[WORKSPACE_CONVERSATION_USAGE] {message}', extra=fields, level=level)
-
-
 def run_usage_backfill_once(budget_seconds=240):
     """Work through due pages until the time is up. Returns whether more is waiting."""
+    from functions_appinsights import log_event
     from functions_settings import get_settings
     if get_settings().get(USAGE_INDEX_ENABLED_SETTING) is not True:
         return False
@@ -351,8 +347,10 @@ def run_usage_backfill_once(budget_seconds=240):
         try:
             records, token = _read_page(source, state['since'], state['continuation_token'])
         except Exception as error:
-            _log('A backfill page could not be read.', logging.ERROR,
-                 source=source[0], error_type=type(error).__name__)
+            log_event(
+                '[WORKSPACE_CONVERSATION_USAGE] A backfill page could not be read.',
+                extra={'source': source[0], 'error_type': type(error).__name__}, level=logging.ERROR,
+            )
             # A saved place can stop being valid; reading the source again is harmless.
             state['continuation_token'] = None
             _save_state(state)
@@ -368,8 +366,14 @@ def run_usage_backfill_once(budget_seconds=240):
                     counts['written'] += _write_past_use(scope, use, users)
             except Exception as error:
                 counts['failed'] += 1
-                _log('A past conversation could not be added.', logging.ERROR,
-                     source=source[0], record_id=_text(record.get('id')), error_type=type(error).__name__)
+                log_event(
+                    '[WORKSPACE_CONVERSATION_USAGE] A past conversation could not be added.',
+                    extra={
+                        'source': source[0], 'record_id': _text(record.get('id')),
+                        'error_type': type(error).__name__,
+                    },
+                    level=logging.ERROR,
+                )
         state['continuation_token'] = token
         if not token:
             state['source_index'] += 1
@@ -381,7 +385,10 @@ def run_usage_backfill_once(budget_seconds=240):
     if state['mode'] == 'full':
         state['full_completed_at'] = state['completed_at']
     _save_state(state)
-    _log('A backfill pass finished.', mode=state['mode'], counts=state['counts'])
+    log_event(
+        '[WORKSPACE_CONVERSATION_USAGE] A backfill pass finished.',
+        extra={'mode': state['mode'], 'counts': state['counts']}, level=logging.INFO,
+    )
     return False
 
 
