@@ -2,8 +2,8 @@
 # test_knowledge_graph_settings_resolver.py
 """
 Functional test for the knowledge graph enablement resolver.
-Version: 1.0.341
-Implemented in: 1.0.341
+Version: 1.0.353
+Implemented in: 1.0.353
 
 This test ensures that ``is_knowledge_graph_enabled_for_scope`` is on only when the master
 switch, the switch for the workspace type, the allowlist (while assignment is required) and

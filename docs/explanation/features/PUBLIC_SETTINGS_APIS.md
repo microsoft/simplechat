@@ -65,7 +65,7 @@ and the public workspace context publish:
 | `PUT` and `DELETE /api/public-workspaces/W/settings/logo` | Upload or remove the logo |
 | `PATCH /api/public-workspaces/W/settings/downloads` | `disable_file_downloads`, a boolean |
 | `PATCH /api/public-workspaces/W/settings/retention` | The conversation and document retention days |
-| `PATCH /api/public-workspaces/W/settings/knowledge-graph` | `enabled` and `include_conversations` (from 1.0.341) |
+| `PATCH /api/public-workspaces/W/settings/knowledge-graph` | `enabled` and `include_conversations` (from 1.0.353) |
 | `GET /api/public-workspaces/W/insights/activity` | The activity feed |
 | `GET /api/public-workspaces/W/insights/stats` | The statistics, for a window |
 | `GET /api/public-workspaces/W/insights/file-count` | The number of current documents |
