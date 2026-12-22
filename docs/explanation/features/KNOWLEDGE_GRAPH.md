@@ -1,10 +1,8 @@
 # Knowledge Graph
 
-Version: 1.0.337 (contract and storage layer; nothing uses them yet)
+Version: 1.0.351 (graphs are built and published; nothing reads them yet)
 
-Version: 1.0.341 (settings and enablement; no graph is built yet)
-
-Version: 1.0.340 (the measurement run; the graph itself is not built yet)
+Earlier: 1.0.337 storage layer, 1.0.340 measurement run, 1.0.341 settings and enablement.
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -86,6 +84,7 @@ node:    id, graph_key, scope_key, version, item_type,
          attributes: {}
 edge:    id, graph_key, scope_key, version, item_type,
          source_node_id, target_node_id, relationship_type, description, weight,
+         source_node_name, source_entity_type, target_node_name, target_entity_type,
          source_document_ids: [], source_refs: []
 cluster: id, graph_key, scope_key, version, item_type,
          level, parent_cluster_id, node_count, title,
@@ -94,19 +93,28 @@ cluster: id, graph_key, scope_key, version, item_type,
 
 Every node and edge carries `source_document_ids`. Readers filter on it against current document access.
 
+- **Node ids** are `<node_kind>-<hash>` and stay the same from version to version while the thing they stand for does. An entity's comes from its type and normalized name, a document's from the document id, a tag's or classification's from its normalized name.
+- **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1.
+- **Entity `attributes`:** `merged_from` lists the `[type, normalized name]` pairs that became this node, when there is more than one. `merge_pending` is true when the model could not be asked whether the entity is the same as another.
+- **Document `attributes`:** `file_name`, `title`, `authors`, `keywords`, `publication_date` and `organization`, those that are set. The abstract is the node's description.
+
 **`graph_versions`**, partition key `/scope_key`. `item_type` is `workspace_state`, `version`, `job` or `ontology`.
 
 ```
 workspace_state: id = scope_key, published_version, building_version, ontology_revision,
-                 node_count, edge_count, size_bytes, updated_at
+                 node_count, edge_count, size_bytes, updated_at,
+                 build: {total_documents, completed_documents, failed_documents} | null   # while a version is built
 version:         id = graph_key, version,
                  status: "building" | "published" | "superseded" | "failed",
                  node_count, edge_count, size_bytes, excluded_document_ids: [],
-                 started_at, published_at
-job:             id, job_type: "extract_source" | "build_version",
+                 started_at, published_at,
+                 document_count, entity_index_ready, merge_pending_count, snapshot_path
+job:             id, job_type: "extract_source" | "build_version" | "backfill_scope",
                  status: "queued" | "running" | "succeeded" | "failed",
                  source_type, source_id, source_revision, version,
-                 attempts, lease_owner, lease_expires_at, error, created_at, updated_at
+                 outcome: "extracted" | "not_included" | "published" | "nothing_to_build" | "waiting" | null,
+                 attempts, not_before, rerun, requested_by,
+                 lease_owner, lease_expires_at, error, created_at, updated_at
 ontology:        id = "{scope_key}:ontology", revision,
                  entity_types: [{name, description}],
                  relationship_types: [{name, description}],
@@ -151,6 +159,19 @@ search_graph_entities(graph_key, *, search_text=None, vector=None, top=20)
 delete_graph_index_entries(graph_key)         # delete_version calls it
 ```
 
+For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `set_build_progress` and `record_version_details`.
+
+### Queue interface
+
+`functions_knowledge_graph_queue.py` is what other code calls when something a graph depends on changes. No function here raises, and each does nothing where the graph is off.
+
+```
+notify_document_ready(document_id, user_id, *, file_name, group_id=None, public_workspace_id=None)
+notify_document_deleted(document, user_id=None)
+notify_document_metadata_changed(before, after, user_id=None)
+notify_scope_enabled(scope_type, scope_id, user_id=None)     # also after the ontology changes
+```
+
 Rules callers can rely on:
 
 - `query_nodes`, `query_edges`, `get_node`, `get_neighborhood` and `search_graph_entities` accept `None` as the graph key, which is what `get_published_graph_key` returns for an unpublished workspace, and then return nothing.
@@ -177,7 +198,9 @@ Nodes and edges whose `source_document_ids` are all unreadable by the caller are
 
 ### Activity types
 
-`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. Model calls also log token usage.
+`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. The first three carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
+
+Token usage is also recorded as `token_usage` activity with `additional_context.source` set to `knowledge_graph` and `step` to `propose_ontology`, `extract`, `merge_entities` or `embed_entities`, for the person whose change queued the work.
 
 ### Extraction interface
 
@@ -200,6 +223,7 @@ A text unit is `{chunk_id, page_number, text}`. `chunk_id` is the chunk's AI Sea
 - `local_id` is unique within one extraction. The same entity found by two calls appears twice, and the version build merges it.
 - `weight` is an integer from 1 to 10.
 - An extraction is all or nothing. A failure raises `KnowledgeGraphExtractionError`, whose `code` is `model_unavailable`, `structured_output_rejected`, `call_failed`, `truncated`, `invalid_output`, `invalid_ontology` or `no_text`.
+- `decide_entity_merges(questions, *, model_selection, settings=None, identity_context=None)` returns `{answers, token_usage}`: for each entity, the position of the candidate that is the same thing, or `None`.
 - `propose_ontology_detailed` and `extract_from_text_units_detailed` also return a record of each call. The extraction one keeps what succeeded when a call fails.
 
 ## Technical specifications
@@ -208,7 +232,7 @@ Pieces not listed here are completed by the pull requests that build them.
 
 ### Storage
 
-`functions_knowledge_graph_store.py` holds all of it. Nothing calls it yet.
+`functions_knowledge_graph_store.py` holds all of it.
 
 **Containers.** `config.py` declares the three containers, and the Bicep, Terraform and Azure CLI deployers create them. An existing deployment gets them at the next start of the app: with a key through the data plane, and under managed identity through Azure Resource Manager (`functions_cosmos_container_provisioning.py`). They are created whether or not the feature is on, like every other container.
 
@@ -230,6 +254,67 @@ Running `publish_version` again after an interruption finishes the same publish.
 **Ontology.** `save_ontology` raises `revision` only when the types change, because extractions are cached against it.
 
 **AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. No deployer and no admin page creates or checks the index by itself, so an installation that does not use the feature has no fourth index. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
+
+### Jobs, build and publish
+
+| Module | Holds |
+|---|---|
+| `functions_knowledge_graph_queue.py` | What document and settings code calls; the document `graph_*` fields |
+| `functions_knowledge_graph_jobs.py` | The worker |
+| `functions_knowledge_graph_build.py` | Merging extractions into nodes and edges |
+| `functions_knowledge_graph_files.py` | Blob snapshots and stored embeddings |
+| `run_knowledge_graph_job_loop` in `background_tasks.py` | The loop, in the main app and in the standalone scheduler |
+
+```mermaid
+flowchart LR
+    ready[Document processed] --> extract[extract_source job]
+    enabled[Graph turned on] --> backfill[backfill_scope job] --> extract
+    extract --> cache[(graph_extractions)]
+    meta[Tags or metadata changed] --> build
+    deleted[Document deleted] --> build
+    cache --> build[build_version job]
+    build --> version[New version] --> publish[Publish] --> readers[Readers switch]
+```
+
+**What queues work.**
+
+| Change | Work |
+|---|---|
+| A document finishes processing, is extracted again, or becomes current because a newer revision was deleted | Read it, then build |
+| Title, authors, abstract, keywords, publication date, organization, classification, tags or file name change | Build only, no extraction |
+| A document is deleted | Its cached extraction is deleted at once, then build |
+| An owner turns the graph on | Queue every document the workspace owns |
+| An administrator changes who may use the graph, or the model | The same, for every workspace that is allowed and turned on. The loop notices the change; saving settings starts nothing itself |
+
+**Jobs.** A job's id follows from its workspace, type and document, so asking twice is one job. The loop holds a lock only while it finds and claims jobs, and runs up to 3 at a time in each process. A running job renews a 5-minute lease every minute; when its process stops, another takes the job once the lease has passed. A job is tried 3 times, 1 and then 10 minutes apart. A refused model or a reply that stays unusable is not tried again.
+
+**Reading a document.** The text comes from the chunks in AI Search. The revision is a hash of the chunks, so an unchanged document is never paid for twice, not even after the graph was turned off and on. A failed part of a document is read again up to 2 times before the document fails. Included types are text, Word, PowerPoint, PDF, HTML, Markdown, JSON, XML, YAML, email, OneNote and Visio files. Every other type is `not_included`, as are old revisions, documents that wait for approval and documents shared in from elsewhere.
+
+**Ontology.** The first document read has the model propose the types from a sample of up to 12 documents. When two workers propose at once, the first one saved is used by both.
+
+**Merging entities.**
+
+1. The same type and the same normalized name are one node.
+2. Names merged in the version before stay merged.
+3. For every other new entity, the model is shown the 5 nearest entities by embedding and says which one is the same thing, if any. Nearness only chooses what is asked about. There is no similarity score above which two entities are merged.
+
+An entity is asked about once, at its first build. When the model cannot be asked, the entities stay apart, are marked `merge_pending`, and are asked about at the next build.
+
+**Limits per element.** A description holds up to 2,000 characters from different documents. A node or relationship keeps up to 200 source references, taken from its documents in turn, and at most 20 of one document. `source_document_ids` is always complete.
+
+**Publishing.** A build starts when its workspace has no document left to read. Readers keep the version before until the new one is complete. A failed document is left out, listed in `excluded_document_ids`, and shows `failed` with a reason. A build that stops halfway is deleted and tried again. The first version is not published when no document could be read.
+
+**Search index.** The app does not create `simplechat-graph-index`, because its runtime identity may lack that right. Until an administrator creates it, versions are published with `entity_index_ready: false`. The next build after that fills it.
+
+**Blob files.** The private container `knowledge-graph` in the Enhanced Citations storage account holds one JSON snapshot for each kept version, and the entity embeddings of the last build. Without a storage account a graph still works; each build then embeds every entity again.
+
+**Turning a graph off** stops its queued work. The published version stays stored but unread. Turning it on again brings it up to date.
+
+**Known limits.**
+
+- A build holds the merged graph of one workspace in memory. The size a plan can hold has not been measured.
+- A workspace that receives new documents without a pause gets no new version until there is one.
+- The facts of a deleted document stay in the retained earlier version until later versions replace it. Readers leave them out, because the document can no longer be read. While a graph is off, they also stay in the published version.
 
 ### Settings and enablement
 
@@ -301,7 +386,7 @@ Fields of `POST /runs`:
 
 ## Usage instructions
 
-The feature is off by default. The settings below can be saved now; no graph is built until the pieces that build one ship.
+The feature is off by default. Once it is on for a workspace, its graph is built in the background. Nothing shows or uses a graph until the read API, the graph view and retrieval ship.
 
 ### Turn it on (administrators)
 
@@ -310,6 +395,15 @@ The feature is off by default. The settings below can be saved now; no graph is 
 3. Assign the group and public workspaces that may use it. **Only assigned group and public workspaces** is on by default, so with nothing assigned no group or public workspace can turn it on. Turn that switch off to allow all of them.
 4. Choose the **Extraction Model**. The list holds the chat models you have made available, each with its score from 0 to 5 or "not measured". The highest score is suggested.
 5. Save.
+6. Create the search index once, from the browser's developer console on a page of the app. No page offers this yet:
+
+    ```js
+    await (await fetch('/api/admin/settings/create_index', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ indexType: 'graph' }),
+    })).json();
+    ```
 
 ### Turn it on for a workspace (owners)
 
@@ -324,6 +418,13 @@ Every change is recorded as **Knowledge graph setting changed** in the Control C
 - `functional_tests/test_knowledge_graph_index_schema.py`: index fields, deployer copies, container declarations.
 
 These tests use in-memory containers and a stand-in for AI Search. The queries, batches and index have not been run against live Azure services.
+
+Jobs, build and publish:
+
+- `functional_tests/test_knowledge_graph_job_queue.py`: what queues work, one worker per job, takeover, repeats, and that a graph failure never reaches a document operation.
+- `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
+
+Both use in-memory Azure services and a scripted model. The jobs have not been run against live Azure services or a real model.
 
 Settings and enablement:
 

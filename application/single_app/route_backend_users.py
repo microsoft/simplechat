@@ -921,8 +921,11 @@ def register_route_backend_users(bp):
                 if success:
                     if knowledge_graph_change:
                         from functions_activity_logging import log_knowledge_graph_settings_change
+                        from functions_knowledge_graph_queue import notify_scope_enabled
 
                         log_knowledge_graph_settings_change(user_id, "personal", user_id, *knowledge_graph_change)
+                        if knowledge_graph_change[1]["enabled"]:
+                            notify_scope_enabled("personal", user_id, user_id)
                     return jsonify({"message": "User settings updated successfully"}), 200
                 else:
                     # update_user_settings should ideally log the specific error

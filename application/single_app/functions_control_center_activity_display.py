@@ -97,6 +97,9 @@ ACTIVITY_TYPES = {
     "workflow_run": ("Workflow run", "agents"),
     "file_sync": ("File sync", "data"),
     "knowledge_graph_settings_change": ("Knowledge graph setting changed", "data"),
+    "knowledge_graph_extraction": ("Document read for the knowledge graph", "data"),
+    "knowledge_graph_version_build": ("Knowledge graph version built", "data"),
+    "knowledge_graph_version_publish": ("Knowledge graph version published", "data"),
     "data_management": ("Data management", "data"),
     "index_auto_fix": ("Search index fields added", "data"),
 }

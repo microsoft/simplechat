@@ -1,0 +1,206 @@
+# functions_knowledge_graph_queue.py
+"""What the rest of the app calls when something a knowledge graph depends on changes.
+
+Each ``notify_*`` function records a durable job and returns. None of them raises: a document
+operation must never fail because of the graph, so a failure is logged.
+
+``functions_documents`` calls this module, so nothing here may import it, not even inside a
+function. The worker that runs the jobs is ``functions_knowledge_graph_jobs.py``.
+"""
+
+import functools
+import logging
+import os
+from datetime import datetime, timezone
+
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+
+from config import (
+    BASE_ALLOWED_EXTENSIONS,
+    DOCUMENT_EXTENSIONS,
+    EMAIL_EXTENSIONS,
+    ONENOTE_EXTENSIONS,
+    VISIO_EXTENSIONS,
+    cosmos_group_documents_container,
+    cosmos_public_documents_container,
+    cosmos_user_documents_container,
+)
+from functions_appinsights import log_event
+from functions_knowledge_graph_settings import is_knowledge_graph_enabled_for_scope
+from functions_knowledge_graph_store import (
+    JOB_BACKFILL_SCOPE,
+    JOB_BUILD_VERSION,
+    JOB_EXTRACT_SOURCE,
+    build_knowledge_graph_scope_key,
+    delete_graph_job,
+    delete_source_extractions,
+    queue_graph_job,
+)
+
+
+GRAPH_STATUS_NOT_INCLUDED = "not_included"
+GRAPH_STATUS_QUEUED = "queued"
+GRAPH_STATUS_EXTRACTING = "extracting"
+GRAPH_STATUS_EXTRACTED = "extracted"
+GRAPH_STATUS_IN_GRAPH = "in_graph"
+GRAPH_STATUS_FAILED = "failed"
+
+# Text documents. Tabular files (#2244) and images, audio, video and schemas (#2243) are not
+# built yet, and a file type nobody has added here is left out rather than guessed at.
+GRAPH_DOCUMENT_EXTENSIONS = frozenset(
+    BASE_ALLOWED_EXTENSIONS | DOCUMENT_EXTENSIONS | EMAIL_EXTENSIONS | ONENOTE_EXTENSIONS | VISIO_EXTENSIONS
+)
+
+# Document fields that become part of the graph without a model call.
+GRAPH_METADATA_FIELDS = (
+    "title", "authors", "abstract", "keywords", "publication_date", "organization",
+    "document_classification", "tags", "file_name",
+)
+
+# A burst of changes, such as a bulk tag edit, becomes one build.
+BUILD_DELAY_SECONDS = 60
+
+_DOCUMENT_CONTAINERS = {
+    "personal": cosmos_user_documents_container,
+    "group": cosmos_group_documents_container,
+    "public": cosmos_public_documents_container,
+}
+
+
+def get_document_container(scope_type):
+    return _DOCUMENT_CONTAINERS[scope_type]
+
+
+def is_graph_document_type(file_name):
+    """Whether the graph can hold this file's content today."""
+    return os.path.splitext(str(file_name or ""))[1].lower().lstrip(".") in GRAPH_DOCUMENT_EXTENSIONS
+
+
+def get_document_scope(document):
+    """Return ``(scope_type, scope_id)`` of the workspace that owns a document.
+
+    Public and group records can also carry a user id, the uploader, so it decides last.
+    """
+    for scope_type, field in (("public", "public_workspace_id"), ("group", "group_id"), ("personal", "user_id")):
+        if document.get(field):
+            return scope_type, document[field]
+    return None, None
+
+
+def set_document_graph_status(scope_type, document_id, status, *, error=None, **fields):
+    """Write a document's ``graph_*`` fields and nothing else. Returns False when it is gone.
+
+    A patch, not ``update_document``: that moves ``last_updated``, which retention counts from,
+    and rewrites the whole record.
+    """
+    values = {
+        "graph_status": status, "graph_error": error,
+        "graph_updated_at": datetime.now(timezone.utc).isoformat(), **fields,
+    }
+    try:
+        get_document_container(scope_type).patch_item(
+            item=document_id, partition_key=document_id,
+            patch_operations=[{"op": "set", "path": f"/{name}", "value": value} for name, value in values.items()],
+        )
+    except CosmosResourceNotFoundError:
+        return False
+    return True
+
+
+def _never_fails(function):
+    @functools.wraps(function)
+    def call(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except Exception as error:
+            log_event(
+                "[KNOWLEDGE_GRAPH] A change could not be queued for the knowledge graph.",
+                extra={"operation": function.__name__, "error_type": type(error).__name__},
+                level=logging.ERROR,
+            )
+            return None
+
+    return call
+
+
+def queue_graph_build(scope_key, requested_by=None, delay_seconds=BUILD_DELAY_SECONDS):
+    return queue_graph_job(
+        scope_key, JOB_BUILD_VERSION, requested_by=requested_by, delay_seconds=delay_seconds,
+    )
+
+
+def queue_document_extraction(scope_type, scope_id, document_id, requested_by=None):
+    """Queue one document. The job is recorded first, so a shown "queued" always has a job."""
+    queue_graph_job(
+        build_knowledge_graph_scope_key(scope_type, scope_id), JOB_EXTRACT_SOURCE,
+        source_type="document", source_id=document_id, requested_by=requested_by,
+    )
+    set_document_graph_status(scope_type, document_id, GRAPH_STATUS_QUEUED)
+
+
+@_never_fails
+def notify_document_ready(document_id, user_id, *, file_name, group_id=None, public_workspace_id=None):
+    """A document's chunks were written: a new upload, a new revision, or an extraction again.
+
+    Also for an older revision that became the current one because the newer was deleted.
+    """
+    scope_type, scope_id = get_document_scope(
+        {"public_workspace_id": public_workspace_id, "group_id": group_id, "user_id": user_id}
+    )
+    if not document_id or not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
+        return
+    if is_graph_document_type(file_name):
+        queue_document_extraction(scope_type, scope_id, document_id, requested_by=user_id)
+        return
+    set_document_graph_status(scope_type, document_id, GRAPH_STATUS_NOT_INCLUDED)
+    # A new revision may have replaced one that is in the graph.
+    queue_graph_build(build_knowledge_graph_scope_key(scope_type, scope_id), requested_by=user_id)
+
+
+@_never_fails
+def notify_document_deleted(document, user_id=None):
+    """A document record was deleted; ``document`` is what it was.
+
+    What the model read from it is deleted even while the graph is off, because it is the
+    document's content.
+    """
+    scope_type, scope_id = get_document_scope(document)
+    if not document.get("graph_status") or not scope_type:
+        return
+    scope_key = build_knowledge_graph_scope_key(scope_type, scope_id)
+    # The job goes first: a worker that loses its job deletes what it saved after this.
+    delete_graph_job(scope_key, JOB_EXTRACT_SOURCE, document["id"])
+    delete_source_extractions(document["id"])
+    if is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
+        queue_graph_build(scope_key, requested_by=user_id)
+
+
+@_never_fails
+def notify_document_metadata_changed(before, after, user_id=None):
+    """A saved document may have new tags, classification or metadata; no model call is needed."""
+    if after.get("graph_status") not in (GRAPH_STATUS_EXTRACTED, GRAPH_STATUS_IN_GRAPH):
+        return  # Not in a graph, or an extraction that ends in a build is already under way.
+    if all(before.get(field) == after.get(field) for field in GRAPH_METADATA_FIELDS):
+        return
+    scope_type, scope_id = get_document_scope(after)
+    if is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
+        queue_graph_build(build_knowledge_graph_scope_key(scope_type, scope_id), requested_by=user_id)
+
+
+@_never_fails
+def notify_scope_enabled(scope_type, scope_id, user_id=None):
+    """A workspace's graph was turned on: queue the documents it already has."""
+    if is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
+        queue_graph_job(
+            build_knowledge_graph_scope_key(scope_type, scope_id), JOB_BACKFILL_SCOPE, requested_by=user_id,
+        )
+
+
+__all__ = [
+    "BUILD_DELAY_SECONDS", "GRAPH_DOCUMENT_EXTENSIONS", "GRAPH_METADATA_FIELDS",
+    "GRAPH_STATUS_EXTRACTED", "GRAPH_STATUS_EXTRACTING", "GRAPH_STATUS_FAILED", "GRAPH_STATUS_IN_GRAPH",
+    "GRAPH_STATUS_NOT_INCLUDED", "GRAPH_STATUS_QUEUED",
+    "get_document_container", "get_document_scope", "is_graph_document_type", "notify_document_deleted",
+    "notify_document_metadata_changed", "notify_document_ready", "notify_scope_enabled",
+    "queue_document_extraction", "queue_graph_build", "set_document_graph_status",
+]
