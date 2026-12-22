@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.350)**
+### **(v1.0.354)**
 
 #### New Features
 
@@ -12,6 +12,10 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Only entities and relationships that come from documents you can read are shown. If a graph cannot be read, the search continues without it and says so.
     *   No graph is built yet, so nothing changes until the build ships.
     *   (Ref: `functions_knowledge_graph_retrieval.py`, `functions_knowledge_graph_query.py`, `functions_knowledge_graph_findings.py`, `functions_search.py`, `functions_orchestration_registry.py`, `functions_orchestration_adapters.py`, `knowledge_graph_plugin.py`, `test_knowledge_graph_retrieval.py`, `test_orchestration_graph_query.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.350)**
+
+#### New Features
 
 *   **Knowledge Graph Storage (Not Yet in Use)**
     *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.

@@ -188,7 +188,14 @@ class _ScopeQuery:
         if arguments.get('relationship_type'):
             edges = [edge for edge in edges if edge.get('relationship_type') == arguments['relationship_type']]
         edges = [edge for edge, _rows in self.visible(edges)]
-        linked = {center['id']} | {edge[end] for edge in edges for end in ('source_node_id', 'target_node_id')}
+        # Walked again over the relationships that are left, so an entity whose own link is
+        # hidden or of another type is not listed through a longer way round.
+        linked = {center['id']}
+        for _step in range(depth):
+            linked |= {
+                end for edge in edges for end in (edge['source_node_id'], edge['target_node_id'])
+                if edge['source_node_id'] in linked or edge['target_node_id'] in linked
+            }
         nodes = [node for node in found['nodes'] if node['id'] in linked]
         return nodes, edges, [], len(found['nodes']) > limit
 

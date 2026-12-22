@@ -33,7 +33,6 @@ from functions_embedding_compatibility import (
     search_with_embedding_profile,
 )
 from functions_knowledge_graph_findings import STATUS_CACHED, STATUS_UNAVAILABLE, record_graph_search
-from functions_knowledge_graph_retrieval import add_graph_evidence, published_graph_key_for_scope
 from functions_settings import get_settings
 from public_source_access import get_public_source_workspace_ids
 from utils_cache import (
@@ -60,7 +59,6 @@ __all__ = [
     "SEARCH_MAX_TOP_N",
     "hybrid_search",
     "normalize_search_top_n",
-    "open_workspace_chunk_reader",
 ]
 
 
@@ -581,6 +579,9 @@ def _published_graphs(scope_requests):
     graph_keys, complete = {}, True
     if not isinstance(settings, dict) or not settings.get("enable_knowledge_graph"):
         return graph_keys, complete
+    # The graph's storage modules load only where the feature is on.
+    from functions_knowledge_graph_retrieval import published_graph_key_for_scope
+
     for scope_type, scope_id, *_arguments in scope_requests:
         try:
             graph_key = published_graph_key_for_scope(scope_type, scope_id, settings)
@@ -973,6 +974,8 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
                 )
 
     if graph_keys:
+        from functions_knowledge_graph_retrieval import add_graph_evidence
+
         results, graphs_complete = add_graph_evidence(
             results, query=query, query_vector=query_embedding, graph_keys=graph_keys,
             read_chunks=_chunk_reader(user_id, scope, enable_file_sharing), top_n=top_n,

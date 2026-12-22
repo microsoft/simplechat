@@ -2,8 +2,8 @@
 # test_knowledge_graph_retrieval.py
 """
 Functional test for knowledge graph evidence in search and for graph queries.
-Version: 1.0.350
-Implemented in: 1.0.350
+Version: 1.0.354
+Implemented in: 1.0.354
 
 This test ensures that a search of a workspace with a published graph returns one merged set of
 chunk rows, that a workspace without one returns exactly what it did before, that a graph that
@@ -196,7 +196,7 @@ def graph_search(modules, monkeypatch):
                 if hasattr(module, name) and graph is not None:
                     monkeypatch.setattr(module, name, getattr(graph, name))
         lookup = lambda scope_type, scope_id, current: graph_key  # noqa: E731
-        for module in (search, query):
+        for module in (retrieval, query):
             monkeypatch.setattr(module, 'published_graph_key_for_scope', lookup)
         return case
 
@@ -258,7 +258,7 @@ def test_a_failing_graph_is_a_finding_and_not_a_failed_search(graph_search, monk
     if broken == 'chunks':
         monkeypatch.setattr(case.index, 'search', fail)
     elif broken == 'lookup':
-        monkeypatch.setattr(case.search, 'published_graph_key_for_scope', fail)
+        monkeypatch.setattr(case.retrieval, 'published_graph_key_for_scope', fail)
     else:
         monkeypatch.setattr(case.retrieval, broken, fail)
     with case.findings.graph_search_report() as findings:
