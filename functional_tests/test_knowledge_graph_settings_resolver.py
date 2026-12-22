@@ -6,7 +6,8 @@ Version: 1.0.353
 Implemented in: 1.0.353
 
 This test ensures that ``is_knowledge_graph_enabled_for_scope`` is on only when the master
-switch, the switch for the workspace type, the allowlist (while assignment is required) and
+switch, the switch for the workspace type, the allowlist of groups, public workspaces or users
+(while assignment is required) and
 the owner's own toggle all say so, for every combination of them and all three scope types.
 It also pins that a missing assignment setting counts as required, that an owner's record is
 not read while administrators disallow the workspace, and that a failed read is raised.
@@ -29,6 +30,7 @@ GROUP = "5b6d0c5e-4f3a-4b8e-9d2c-1a7e3f9b2c41"
 OTHER_GROUP = "d3b07384-d9a7-4f3b-8c2e-6f1a2b3c4d5e"
 SCOPE_IDS = {"personal": "user-1", "group": GROUP, "public": "public-1"}
 ALLOWLISTS = {
+    "personal": ("knowledge_graph_allowed_user_ids", "user-other"),
     "group": ("knowledge_graph_allowed_group_ids", OTHER_GROUP),
     "public": ("knowledge_graph_allowed_public_workspace_ids", "public-other"),
 }
@@ -71,6 +73,7 @@ def env(monkeypatch):
         "normalize_file_sync_allowed_public_workspace_ids",
         "normalize_knowledge_graph_allowed_group_ids",
         "normalize_knowledge_graph_allowed_public_workspace_ids",
+        "normalize_knowledge_graph_allowed_user_ids",
     }
     execute_functions("functions_settings.py", names, namespace)
     snapshot_calls = environment.snapshot_calls = []
@@ -99,15 +102,16 @@ def env(monkeypatch):
 
 
 def settings_for(scope, *, master, type_switch, required, listed):
-    settings = {
+    key, other = ALLOWLISTS[scope]
+    # The other switch says the opposite, so using the wrong one fails.
+    users, workspaces = (required, not required) if scope == "personal" else (not required, required)
+    return {
         "enable_knowledge_graph": master,
         f"enable_knowledge_graph_{scope}": type_switch,
-        "knowledge_graph_require_workspace_assignment": required,
+        "knowledge_graph_require_workspace_assignment": workspaces,
+        "knowledge_graph_require_user_assignment": users,
+        key: [other, SCOPE_IDS[scope]] if listed else [other],
     }
-    if scope in ALLOWLISTS:
-        key, other = ALLOWLISTS[scope]
-        settings[key] = [other, SCOPE_IDS[scope]] if listed else [other]
-    return settings
 
 
 @pytest.mark.parametrize("scope", list(SCOPE_IDS))
@@ -115,9 +119,7 @@ def settings_for(scope, *, master, type_switch, required, listed):
 def test_every_combination(env, scope, master, type_switch, required, listed, owner):
     env.set_owner_toggle(scope, owner)
     settings = settings_for(scope, master=master, type_switch=type_switch, required=required, listed=listed)
-    # The allowlist covers group and public workspaces only; a personal workspace has none.
-    assigned = scope == "personal" or not required or listed
-    allowed = master and type_switch and assigned
+    allowed = master and type_switch and (not required or listed)
 
     assert env.module.is_knowledge_graph_allowed_for_scope(scope, SCOPE_IDS[scope], settings) is allowed
     assert env.reads == [], "The administrator's part never reads a workspace record"
@@ -136,13 +138,15 @@ def test_the_defaults_and_an_empty_document_leave_it_off(env, scope):
 def test_a_missing_assignment_setting_counts_as_required(env, scope):
     env.set_owner_toggle(scope, True)
     assert env.module.is_knowledge_graph_enabled_for_scope(
-        scope, SCOPE_IDS[scope], {"enable_knowledge_graph": True},
+        scope, SCOPE_IDS[scope], {"enable_knowledge_graph": True, f"enable_knowledge_graph_{scope}": True},
     ) is False
 
 
 def test_personal_needs_its_own_switch_even_with_the_master_on(env):
     env.set_owner_toggle("personal", True)
-    assert env.module.is_knowledge_graph_enabled_for_scope("personal", "user-1", {"enable_knowledge_graph": True}) is False
+    assert env.module.is_knowledge_graph_enabled_for_scope("personal", "user-1", {
+        "enable_knowledge_graph": True, "knowledge_graph_require_user_assignment": False,
+    }) is False
 
 
 def test_settings_are_loaded_when_none_are_given(env):
@@ -171,7 +175,7 @@ def test_only_a_stored_true_turns_a_workspace_on(env, stored):
 
 def test_the_personal_read_works_without_a_signed_in_user(env):
     env.set_owner_toggle("personal", True)
-    settings = settings_for("personal", master=True, type_switch=True, required=True, listed=False)
+    settings = settings_for("personal", master=True, type_switch=True, required=True, listed=True)
     assert env.module.is_knowledge_graph_enabled_for_scope("personal", "user-1", settings) is True
     assert env.snapshot_calls == [True]
 

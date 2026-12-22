@@ -51,6 +51,14 @@ NODE_KINDS = frozenset({'entity', 'document', 'tag', 'classification', 'table', 
 # The property that types an element, and the order of each node sort.
 ELEMENT_TYPE_FIELDS = {'node': 'entity_type', 'edge': 'relationship_type'}
 NODE_SORTS = {'name': 'name_normalized ASC', 'degree': 'degree DESC'}
+# An edge between two entities is a relationship. Every other edge is a link, to a document,
+# tag, classification, table, column or conversation node, which has no entity type.
+EDGE_KIND_RELATIONSHIP = 'relationship'
+EDGE_KIND_LINK = 'link'
+EDGE_KIND_CONDITIONS = {
+    EDGE_KIND_RELATIONSHIP: "(c.source_entity_type != '' AND c.target_entity_type != '')",
+    EDGE_KIND_LINK: "(c.source_entity_type = '' OR c.target_entity_type = '')",
+}
 
 VERSION_BUILDING = 'building'
 VERSION_PUBLISHED = 'published'
@@ -466,6 +474,16 @@ def _readable_conditions(denied_document_ids):
     return [READABLE_ELEMENT], [('@denied', list(denied_document_ids))]
 
 
+def _edge_conditions(edge_kind, denied_document_ids):
+    """Return the condition and parameters of an edge read; an ``edge_kind`` of None keeps every edge."""
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    if edge_kind is not None:
+        if edge_kind not in EDGE_KIND_CONDITIONS:
+            raise ValueError('The edge kind must be "relationship" or "link".')
+        conditions.insert(0, EDGE_KIND_CONDITIONS[edge_kind])
+    return ["c.item_type = 'edge'", *conditions], parameters
+
+
 def _page_bounds(page, page_size):
     page, page_size = max(1, int(page)), min(MAX_PAGE_SIZE, max(1, int(page_size)))
     return page, page_size
@@ -517,14 +535,14 @@ def query_nodes(
 
 def query_edges(
     graph_key, *, query=None, relationship_type=None, node_id=None, page=1, page_size=50,
-    denied_document_ids=None,
+    denied_document_ids=None, edge_kind=None,
 ):
     """Return a page of edges, heaviest first.
 
-    ``query`` matches the name of either end; ``node_id`` keeps the edges that touch that node.
+    ``query`` matches the name of either end; ``node_id`` keeps the edges that touch that node;
+    ``edge_kind`` keeps only relationships between entities, or only links to other nodes.
     """
-    conditions, parameters = _readable_conditions(denied_document_ids)
-    conditions.insert(0, "c.item_type = 'edge'")
+    conditions, parameters = _edge_conditions(edge_kind, denied_document_ids)
     normalized_query = _normalize_name(query)
     if normalized_query:
         conditions.append(
@@ -573,13 +591,11 @@ def _batches(values, size):
     return (values[start:start + size] for start in range(0, len(values), size))
 
 
-def _edges_touching(graph_key, node_ids, limit, denied_document_ids):
+def _edges_touching(graph_key, node_ids, limit, denied_document_ids, edge_kind):
     """Return the heaviest edges with an end in ``node_ids``, and whether any were left out."""
-    conditions, parameters = _readable_conditions(denied_document_ids)
+    conditions, parameters = _edge_conditions(edge_kind, denied_document_ids)
     where = ' AND '.join([
-        "c.item_type = 'edge'",
-        '(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id))',
-        *conditions,
+        *conditions, '(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id))',
     ])
     edges = {}
     for ids in _batches(node_ids, QUERY_ID_BATCH):
@@ -606,12 +622,13 @@ def _nodes_by_id(graph_key, node_ids, denied_document_ids, select='*'):
     return nodes
 
 
-def get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None):
+def get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None, edge_kind=None):
     """Return ``{center_node_id, nodes, edges, truncated}`` around one node, the node itself first.
 
     ``limit`` caps the nodes and keeps the most connected ones; ``depth`` is at most 3. Every
     returned edge has both of its ends in ``nodes``. ``truncated`` says that connected nodes
-    may have been left out. An unknown node has a ``center_node_id`` of None.
+    may have been left out. An unknown node has a ``center_node_id`` of None. ``edge_kind`` is
+    that of ``query_edges``: only edges of that kind are walked, returned and counted.
     """
     center = get_node(graph_key, node_id, denied_document_ids=denied_document_ids)
     if center is None:
@@ -622,7 +639,7 @@ def get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_
     nodes, edges, frontier, truncated = {center['id']: center}, {}, [center['id']], False
     for _ in range(depth):
         found, more_edges = _edges_touching(
-            graph_key, frontier, limit * NEIGHBORHOOD_EDGES_PER_NODE, denied_document_ids,
+            graph_key, frontier, limit * NEIGHBORHOOD_EDGES_PER_NODE, denied_document_ids, edge_kind,
         )
         truncated = truncated or more_edges
         ends = list(dict.fromkeys(
@@ -936,15 +953,19 @@ def search_graph_entities(graph_key, *, search_text=None, vector=None, top=20):
     ]
 
 
-def delete_graph_index_entries(graph_key):
-    """Remove one version's entries from the index; an index that was never created has none."""
+def delete_graph_index_entries(graph_key, node_ids=None):
+    """Remove one version's entries from the index; an index that was never created has none.
+
+    ``node_ids`` names the entries of a version whose nodes are already deleted.
+    """
     _parse_graph_key(graph_key)
     client = CLIENTS.get(GRAPH_SEARCH_CLIENT)
     if client is None:
         return
-    node_ids = list(_query(
-        cosmos_graph_elements_container, graph_key, "SELECT VALUE c.id FROM c WHERE c.item_type = 'node'",
-    ))
+    if node_ids is None:
+        node_ids = list(_query(
+            cosmos_graph_elements_container, graph_key, "SELECT VALUE c.id FROM c WHERE c.item_type = 'node'",
+        ))
     for batch in _batches(node_ids, SEARCH_BATCH_DOCUMENTS):
         try:
             _execute_document_search_write(
@@ -963,7 +984,8 @@ def delete_graph_index_entries(graph_key):
 JOB_EXTRACT_SOURCE = 'extract_source'
 JOB_BUILD_VERSION = 'build_version'
 JOB_BACKFILL_SCOPE = 'backfill_scope'
-JOB_TYPES = frozenset({JOB_EXTRACT_SOURCE, JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE})
+JOB_INDEX_VERSION = 'index_version'
+JOB_TYPES = frozenset({JOB_EXTRACT_SOURCE, JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE, JOB_INDEX_VERSION})
 # Jobs that feed a build. A build waits until its workspace has none of them left.
 SOURCE_JOB_TYPES = (JOB_EXTRACT_SOURCE, JOB_BACKFILL_SCOPE)
 
@@ -1197,6 +1219,58 @@ def list_entity_nodes(graph_key):
         "SELECT c.id, c.name, c.entity_type, c.aliases, c.attributes FROM c "
         "WHERE c.item_type = 'node' AND c.node_kind = 'entity'",
     )]
+
+
+def list_entity_index_nodes(graph_key):
+    """Return id, name, type and description of a version's entity nodes, for the entity index."""
+    if not graph_key:
+        return []
+    return [_clean(item) for item in _query(
+        cosmos_graph_elements_container, graph_key,
+        "SELECT c.id, c.name, c.entity_type, c.description FROM c "
+        "WHERE c.item_type = 'node' AND c.node_kind = 'entity'",
+    )]
+
+
+def list_published_versions():
+    """Return ``{scope_key, graph_key, entity_index_ready}`` of the version readers use, for every workspace.
+
+    Two queries whatever the number of workspaces. The workspace's state decides, because a
+    version that was just replaced can still say it is published.
+    """
+    current = {item['scope_key']: item['published_version'] for item in cosmos_graph_versions_container.query_items(
+        query=(
+            "SELECT c.scope_key, c.published_version FROM c "
+            "WHERE c.item_type = 'workspace_state' AND c.published_version > 0"
+        ),
+        enable_cross_partition_query=True,
+    )}
+    return [
+        {
+            'scope_key': item['scope_key'], 'graph_key': item['id'],
+            'entity_index_ready': item.get('entity_index_ready') is True,
+        }
+        for item in cosmos_graph_versions_container.query_items(
+            query=(
+                "SELECT c.id, c.scope_key, c.version, c.entity_index_ready FROM c "
+                "WHERE c.item_type = 'version' AND c.status = 'published'"
+            ),
+            enable_cross_partition_query=True,
+        )
+        if current.get(item['scope_key']) == item['version']
+    ]
+
+
+def count_unfinished_graph_jobs(job_type):
+    """Count the queued and running jobs of one type, of every workspace."""
+    return next(iter(cosmos_graph_versions_container.query_items(
+        query=(
+            "SELECT VALUE COUNT(1) FROM c WHERE c.item_type = 'job' AND c.job_type = @job_type AND "
+            "(c.status = 'queued' OR c.status = 'running')"
+        ),
+        parameters=[{'name': '@job_type', 'value': job_type}],
+        enable_cross_partition_query=True,
+    )), 0)
 
 
 def set_build_progress(scope_key, progress):

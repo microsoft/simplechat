@@ -3982,7 +3982,10 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_knowledge_graph_personal",
             "type": "switch",
             "label": "Personal workspaces",
-            "help": "Each user may turn on a knowledge graph for their own workspace.",
+            "help": (
+                "Users may turn on a knowledge graph for their own workspace. Only the users "
+                "you assign can, unless you turn that limit off."
+            ),
             "default": False,
             "depends_on": {"key": "enable_knowledge_graph", "equals": True},
         },
@@ -4053,6 +4056,49 @@ ADMIN_SETTINGS_FIELDS = {
                 {"key": "enable_knowledge_graph_public", "equals": True},
                 {"key": "knowledge_graph_require_workspace_assignment", "equals": True},
             ],
+        },
+        {
+            "key": "knowledge_graph_require_user_assignment",
+            "type": "switch",
+            "label": "Only assigned users",
+            "help": (
+                "Only the users listed below may have a personal knowledge graph. With nobody "
+                "listed, no user can."
+            ),
+            "default": True,
+            "group": {"id": "user-assignment", "label": "Assigned users", "variant": "access"},
+            "depends_on": [
+                {"key": "enable_knowledge_graph", "equals": True},
+                {"key": "enable_knowledge_graph_personal", "equals": True},
+            ],
+        },
+        {
+            "key": "knowledge_graph_allowed_user_ids",
+            "type": "id_list",
+            "label": "Assigned users",
+            "help": "The users who may turn on a knowledge graph for their personal workspace.",
+            "default": [],
+            "placeholder": "Search users by name or email",
+            "search_endpoint": "/api/admin/file-sync/users/search",
+            "search_param": "q",
+            "results_key": "users",
+            "item_noun": "user",
+            "item_noun_plural": "users",
+            "id_kind": "user",
+            "group": {"id": "user-assignment", "label": "Assigned users", "variant": "access"},
+            "depends_on": [
+                {"key": "enable_knowledge_graph", "equals": True},
+                {"key": "enable_knowledge_graph_personal", "equals": True},
+                {"key": "knowledge_graph_require_user_assignment", "equals": True},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "knowledge-graph-index",
+            "label": "Search index",
+            "help": "The search index that lets search and answers find what is in a graph.",
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
         },
         {
             "key": "knowledge_graph_extraction_model",

@@ -72,7 +72,11 @@ from functions_mcp_server_config import (
 )
 from functions_mcp_server_registry import get_inbound_mcp_tool_registry
 from functions_file_sync import FILE_SYNC_DEFAULTS, get_file_sync_config
-from functions_knowledge_graph_settings import build_graph_extraction_model_scores, parse_knowledge_graph_admin_form
+from functions_knowledge_graph_settings import (
+    build_graph_extraction_model_scores,
+    describe_knowledge_graph_access_changes,
+    parse_knowledge_graph_admin_form,
+)
 from functions_source_review import SOURCE_REVIEW_DEFAULTS, get_source_review_config, get_source_review_runtime_capabilities, normalize_source_review_js_rendering_enabled, parse_source_review_list, peek_source_review_runtime_capabilities
 from functions_control_center_schedule import (
     calculate_next_control_center_auto_refresh_run,
@@ -91,7 +95,12 @@ from functions_branding_images import (
     prepare_favicon_image_for_storage,
     prepare_logo_image_for_storage,
 )
-from functions_activity_logging import log_web_search_consent_acceptance, log_general_admin_action, log_governance_change
+from functions_activity_logging import (
+    log_general_admin_action,
+    log_governance_change,
+    log_knowledge_graph_access_change,
+    log_web_search_consent_acceptance,
+)
 from functions_notifications import broadcast_system_notification
 from functions_logging import *
 from functions_document_actions import normalize_document_action_capabilities
@@ -2098,6 +2107,10 @@ def register_route_frontend_admin_settings(bp):
             knowledge_graph_settings, knowledge_graph_warnings = parse_knowledge_graph_admin_form(
                 form_data, settings, parsed_model_endpoints, enable_multi_model_endpoints, parse_admin_int,
             )
+            # Compared before the save, which may change the settings read for this request.
+            knowledge_graph_access_changes = describe_knowledge_graph_access_changes(
+                settings, knowledge_graph_settings,
+            )
             for knowledge_graph_warning in knowledge_graph_warnings:
                 flash(knowledge_graph_warning, 'warning')
 
@@ -3600,6 +3613,8 @@ def register_route_frontend_admin_settings(bp):
                             f"Failed to log governance toggle change: {governance_log_error}",
                             level=logging.ERROR,
                         )
+
+                log_knowledge_graph_access_change(user_id, admin_email, knowledge_graph_access_changes)
 
                 if chunk_size_changed:
                     try:

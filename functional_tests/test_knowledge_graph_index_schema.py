@@ -6,8 +6,8 @@ Version: 1.0.350
 Implemented in: 1.0.350
 
 This test ensures that the graph index schema has the contract's fields, that its deployer
-copies are identical, that the index takes part in the embedding model checks, that no deployer
-creates it by default, and that the Azure CLI deployer declares the three graph containers.
+copies are identical, that the index takes part in the embedding model checks, that the deployer
+that creates the search indexes creates this one too, and that the Azure CLI deployer declares the three graph containers.
 """
 
 import json
@@ -62,9 +62,9 @@ def test_embedding_model_checks_include_the_graph_index():
     assert "simplechat-graph-index" in EMBEDDING_SEARCH_INDEXES
 
 
-def test_deployment_does_not_create_the_optional_index():
+def test_deployment_creates_the_index_with_the_others():
     source = (ROOT / "deployers" / "bicep" / "deployment_configuration.py").read_text(encoding="utf-8")
-    assert 'for kind in ("user", "group", "public"):' in source
+    assert 'for kind in ("user", "group", "public", "graph"):' in source
 
 
 def test_azure_cli_deployer_declares_the_graph_containers():

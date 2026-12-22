@@ -37,6 +37,8 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { AdminModal } from '../components/admin/AdminModal';
 import { AdminMarkdown } from '../components/admin/AdminMarkdown';
 import { AppRoleRoster } from '../components/admin/AppRoleRoster';
+import { KnowledgeGraphIndexPanel } from '../components/admin/KnowledgeGraphIndexPanel';
+import { UserAssignmentField } from '../components/admin/UserAssignmentField';
 import { AssignmentPicker } from '../components/admin/AssignmentPicker';
 import { BrandingImageField } from '../components/admin/BrandingImageField';
 import { ChatDefaultModel } from '../components/admin/ChatDefaultModel';
@@ -1494,6 +1496,19 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
             );
         }
 
+        if (field.type === 'id_list' && field.id_kind === 'user') {
+            return (
+                <UserAssignmentField
+                    key={key}
+                    field={field}
+                    value={value}
+                    error={error}
+                    disabled={saving}
+                    onChange={(next) => field.key && setValue(field.key, next)}
+                />
+            );
+        }
+
         if (field.type === 'id_list') {
             return (
                 <AssignmentPicker
@@ -1894,6 +1909,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             text={readSibling('user_agreement_text')}
                         />
                     );
+                case 'knowledge-graph-index':
+                    return <KnowledgeGraphIndexPanel key={key} field={field} />;
                 case 'enhanced-citations-storage-test':
                     return (
                         <EnhancedCitationsStorageTest

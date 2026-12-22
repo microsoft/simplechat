@@ -594,13 +594,22 @@ Three choices have to agree before a workspace has a graph:
    default), **Group workspaces** or **Public workspaces** (both on). While **Only
    assigned group and public workspaces** is on, which is the default, a group or public
    workspace must also be on its list. With nothing on the lists, no group or public
-   workspace can use it.
+   workspace can use it. **Only assigned users** does the same for personal workspaces: it
+   is on by default, and only the users on its list may have a personal graph.
 3. The owner turns it on: a group or public workspace owner in the workspace's
    **Settings**, or a user for their own workspace under **Settings** > **Preferences**,
    both in the new interface.
 
 If you stop allowing a workspace, its owner's choice is kept but has no effect until you
 allow it again.
+
+**Search index** shows whether the index that search in a graph needs is there. Create it
+once, after you turn the feature on: select **Create index**. Graphs that were built
+before the index existed are added to it in the background, and the page shows how many
+are left. When an update of the app needs new fields, the page names them and offers
+**Add missing fields**.
+
+Changes to who may use the graph are recorded in the Control Center activity log.
 
 **Extraction Model** lists the chat models you have made available under
 [AI Models]({{ '/admin/ai-models/' | relative_url }}). Each shows how well it extracts a
@@ -616,6 +625,9 @@ measured yet, so there is no suggestion in this version.
 | Only assigned group and public workspaces | Limits groups and public workspaces to the two lists below it. | On | `knowledge_graph_require_workspace_assignment` |
 | Assigned groups | The groups that may use it. | Empty | `knowledge_graph_allowed_group_ids` |
 | Assigned public workspaces | The public workspaces that may use it. | Empty | `knowledge_graph_allowed_public_workspace_ids` |
+| Only assigned users | Limits personal workspaces to the users on the list below it. | On | `knowledge_graph_require_user_assignment` |
+| Assigned users | The users who may have a personal knowledge graph. | Empty | `knowledge_graph_allowed_user_ids` |
+| Search index | Shows whether the search index is ready, and creates or updates it. | N/A (runtime control) | `simplechat-graph-index` |
 | Extraction Model | The model that reads documents to build the graph. | Empty | `knowledge_graph_extraction_model`, `knowledge_graph_extraction_model_selection` |
 | Published versions to keep | How many published versions of its graph each workspace keeps, including the current one, from 1 to 10. | 2 | `knowledge_graph_retained_versions` |
 

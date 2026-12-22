@@ -58,7 +58,7 @@ from config import (
     ensure_custom_logo_file_exists,
     get_allowed_extension_categories,
 )
-from functions_activity_logging import log_governance_change
+from functions_activity_logging import log_governance_change, log_knowledge_graph_access_change
 from functions_appinsights import get_appinsights_runtime_state, log_event
 from functions_branding_images import (
     ALLOWED_FAVICON_EXTENSIONS,
@@ -92,6 +92,7 @@ from functions_custom_pages import get_custom_pages_nav
 from functions_governance import GOVERNANCE_AUDITED_SETTING_KEYS
 from functions_idle_timeout import build_idle_timeout_bootstrap
 from functions_knowledge_graph_settings import (
+    describe_knowledge_graph_access_changes,
     is_knowledge_graph_allowed_for_scope,
     mark_suggested_graph_extraction_model,
     resolve_knowledge_graph_extraction_model_selection,
@@ -2784,6 +2785,8 @@ def register_route_backend_v2_admin(bp):
             _seed_connections_on_first_enable(normalized, current_settings)
 
             validate_content_screening_settings(normalized, current_settings)
+            # Compared before the save, which may change the settings read for this request.
+            knowledge_graph_access_changes = describe_knowledge_graph_access_changes(current_settings, normalized)
             if not _persist_v2_admin_settings(
                 normalized, current_settings, expected_etag=expected_etag
             ):
@@ -2802,6 +2805,11 @@ def register_route_backend_v2_admin(bp):
                 level=logging.INFO,
             )
             _log_governance_setting_changes(current_settings, normalized)
+            if knowledge_graph_access_changes:
+                log_knowledge_graph_access_change(
+                    str(get_current_user_id() or ""), str((get_current_user_info() or {}).get("email") or ""),
+                    knowledge_graph_access_changes,
+                )
 
             # Logo scale and title changes are read from the settings document on the
             # next request, but the favicon and logo static files are written from it, so

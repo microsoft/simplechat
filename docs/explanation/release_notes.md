@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.369)**
+
+#### New Features
+
+*   **Create the Knowledge Graph's Search Index from Admin Settings**
+    *   The Knowledge Graph tab of both admin interfaces shows whether the `simplechat-graph-index` search index exists and has every field it needs, and creates it or adds the missing fields. The step in the browser's developer console is gone.
+    *   Graphs that were published before the index existed are added to it in the background, without reading any document again. The page shows how many are left, and can index the waiting graphs, or all of them, on request.
+    *   The Bicep deployment creates the index with the others. With Terraform and the Azure CLI, create it from the admin page.
+    *   (Ref: microsoft/simplechat#2238, `route_backend_knowledge_graph_index.py`, `route_backend_settings.py`, `functions_knowledge_graph_jobs.py`, `KnowledgeGraphIndexPanel.tsx`, `admin_settings.js`, `deployment_configuration.py`, `test_knowledge_graph_entity_index.py`, `KNOWLEDGE_GRAPH.md`)
+
+*   **Choose Which Users May Have a Personal Knowledge Graph**
+    *   **Only assigned users** works for personal workspaces as the group and public workspace lists do. It is on by default, so when you allow personal workspaces, add the users who may turn their graph on, or turn the limit off.
+    *   A user who is not allowed does not see the control in Preferences. One who had turned their graph on sees that it is paused, and their choice is kept.
+    *   Changes to who may use the knowledge graph, for users, groups and public workspaces, are recorded in the activity log.
+    *   (Ref: microsoft/simplechat#2238, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `functions_activity_logging.py`, `admin_settings_fields.py`, `UserAssignmentField.tsx`, `PreferencesTab.tsx`, `test_knowledge_graph_settings_resolver.py`, `KNOWLEDGE_GRAPH.md`)
+
+#### User Interface Enhancements
+
+*   **Knowledge Graph Assignment Lists in the Classic Admin Page**
+    *   The Manage buttons appear only while the switches that make their lists count are on, and a search needs two characters instead of returning an empty list.
+    *   (Ref: `knowledge-graph.html`, `admin_settings.js`, `test_admin_knowledge_graph_classic.py`)
+
 ### **(v1.0.362)**
 
 #### New Features

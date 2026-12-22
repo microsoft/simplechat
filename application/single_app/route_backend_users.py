@@ -869,7 +869,7 @@ def register_route_backend_users(bp):
                     # Turning it off is always allowed, so a user is never stuck with it on.
                     if requested_knowledge_graph and not is_knowledge_graph_allowed_for_scope("personal", user_id):
                         return jsonify({
-                            "error": "An administrator hasn't turned on the knowledge graph for personal workspaces."
+                            "error": "An administrator hasn't turned on the knowledge graph for your personal workspace."
                         }), 403
                     stored_knowledge_graph = (
                         get_user_settings(user_id).get("settings") or {}

@@ -253,7 +253,7 @@ def test_a_user_cannot_opt_in_when_administrators_do_not_allow_it(monkeypatch):
     save, saved, logged, queued = personal_route(monkeypatch, allowed=False, stored={})
     status, body = save(True)
     assert status == 403
-    assert body["error"] == "An administrator hasn't turned on the knowledge graph for personal workspaces."
+    assert body["error"] == "An administrator hasn't turned on the knowledge graph for your personal workspace."
     assert saved == [] and logged == []
     assert queued == []
 

@@ -191,6 +191,67 @@ with offline_app_imports(), ExitStack() as stack:
         check(response.status_code == 500, "An unknown index-read failure triggered index creation")
         check(search.create_index.call_count == 0, "Creation continued after an uncertain read")
 
+    phase("graph index creation and update")
+    graph_index = indexes.pop("simplechat-graph-index")
+    revision = store.read(use_cosmos=True)["_etag"]
+
+    def read_index(name):
+        if name not in indexes:
+            raise ResourceNotFoundError("missing")
+        return copy.deepcopy(indexes[name])
+
+    queue = Mock(return_value=3)
+    with (
+        patch.object(search, "get_index", side_effect=read_index),
+        patch.object(search, "create_index", side_effect=save_index) as create,
+        patch.object(classic, "queue_entity_index_jobs", queue),
+        patch.object(classic, "get_current_user_id", return_value="offline-admin"),
+    ):
+        def post(action, **payload):
+            response = client.post(f"/api/admin/settings/{action}", json={"indexType": "graph", **payload})
+            return response.status_code, response.get_json()
+
+        for action in ("create_index", "fix_index_fields"):
+            check(post(action, settings_etag="")[0] == 400, "An invalid form revision was accepted")
+            status, body = post(action, settings_etag="stale")
+            check(status == 409 and body["needsReload"], str(body))
+        check(create.call_count == 0 and queue.call_count == 0, "A stale form changed the index")
+
+        status, body = post("create_index", settings_etag=revision)
+        check(status == 200 and body["reindexQueued"] == 3, str(body))
+        check(body["settings_etag"] == store.read(use_cosmos=True)["_etag"], "The new revision was not returned")
+        check(queue.call_args.kwargs == {"requested_by": "offline-admin", "everything": True}, str(queue.call_args))
+        revision = body["settings_etag"]
+        check(post("create_index")[0] == 409 and queue.call_count == 1, "An existing index was created again")
+
+        status, body = post("check_index_fields", autoFix=False, settings_etag=revision)
+        check(status == 200 and body["missingFields"] == [], str(body))
+        created = indexes["simplechat-graph-index"]
+        created.fields = [field for field in created.fields if field.name != "entity_type"]
+        status, body = post("check_index_fields", autoFix=False, settings_etag=revision)
+        check(status == 200 and body["missingFields"] == ["entity_type"], str(body))
+        check(queue.call_count == 1, "A check changed the index")
+        status, body = post("fix_index_fields", settings_etag=revision)
+        check(status == 200 and body["added"] == ["entity_type"] and body["reindexQueued"] == 3, str(body))
+        status, body = post("fix_index_fields")
+        check(body["status"] == "nothingToAdd" and "reindexQueued" not in body and queue.call_count == 2, str(body))
+
+        del indexes["simplechat-graph-index"]
+        queue.side_effect = ServiceRequestError("private provider details")
+        status, body = post("create_index")
+        check(status == 200 and body["reindexQueued"] is None, "A failed queue reported the creation as failed")
+        check("private provider details" not in str(body), "Storage details leaked to the browser")
+        del indexes["simplechat-user-index"]
+        status, body = post("create_index", indexType="user")
+        check(status == 200 and "reindexQueued" not in body, "Another index queued the graphs")
+
+        gateway = {"enable_ai_search_apim": True, "azure_ai_search_endpoint": "", "azure_apim_ai_search_endpoint": "https://gateway.test"}
+        original = store.read(use_cosmos=True)
+        del indexes["simplechat-graph-index"]
+        with patch.object(classic, "get_settings", side_effect=lambda **kwargs: {**original, **gateway}):
+            check(post("create_index")[0] == 200, "Search through API Management counted as not configured")
+    indexes["simplechat-graph-index"] = graph_index
+
     phase("image diagnostics")
     endpoints = ("/api/admin/settings/test_connection", "/api/v2/admin/settings/test-connection")
     image_selection = {"endpoint_id": "saved-images", "model_id": "image-model", "provider": "aoai"}

@@ -2038,6 +2038,23 @@ def log_retention_policy_force_push(
         debug_print(f"⚠️  Warning: Failed to log retention policy force push: {str(e)}")
 
 
+def log_knowledge_graph_access_change(admin_user_id: str, admin_email: str, changes: dict) -> bool:
+    """Record what an administrator changed about who may use the knowledge graph.
+
+    ``changes`` comes from ``describe_knowledge_graph_access_changes``. Nothing is recorded
+    when it is empty.
+    """
+    if not changes:
+        return False
+    return log_general_admin_action(
+        admin_user_id=admin_user_id,
+        admin_email=admin_email,
+        action='knowledge_graph_access_updated',
+        description='Changed who may use the knowledge graph.',
+        additional_context={'changes': changes},
+    )
+
+
 def log_general_admin_action(
     admin_user_id: str,
     admin_email: str,

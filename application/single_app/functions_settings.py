@@ -1418,6 +1418,11 @@ def normalize_knowledge_graph_allowed_public_workspace_ids(value):
     return normalize_file_sync_allowed_public_workspace_ids(value)
 
 
+def normalize_knowledge_graph_allowed_user_ids(value):
+    """Normalize the list of users who may have a personal knowledge graph into unique user ids."""
+    return normalize_file_sync_allowed_public_workspace_ids(value)
+
+
 def is_personal_workspace_file_download_enabled(settings):
     """Return True when admins allow personal workspace file downloads."""
     return bool((settings or {}).get('allow_personal_workspace_file_downloads', False))
@@ -2357,6 +2362,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'knowledge_graph_require_workspace_assignment': True,
         'knowledge_graph_allowed_group_ids': [],
         'knowledge_graph_allowed_public_workspace_ids': [],
+        'knowledge_graph_require_user_assignment': True,
+        'knowledge_graph_allowed_user_ids': [],
         'knowledge_graph_extraction_model': '',
         'knowledge_graph_extraction_model_selection': {
             'endpoint_id': '',
@@ -5058,6 +5065,8 @@ def sanitize_settings_for_user(full_settings: dict) -> dict:
                 'client_key_path', 'bearer_token', 'token_url', 'embedding_vector_profile',
                 # Organization review guidance for the Review center assistant; only the model reads it.
                 'admin_review_ai_guidance',
+                # Who else may have a personal graph is not for every user to read.
+                'knowledge_graph_allowed_user_ids',
                 'web_iq',
             }:
                 continue

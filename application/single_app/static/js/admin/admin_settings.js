@@ -4849,7 +4849,7 @@ function createFileDownloadAssignmentManager(config) {
             nameCell.appendChild(meta);
 
             const descriptionCell = document.createElement('td');
-            descriptionCell.textContent = item?.description || '-';
+            descriptionCell.textContent = item?.[config.descriptionField || 'description'] || '-';
 
             const actionCell = document.createElement('td');
             actionCell.className = 'text-end';
@@ -4891,6 +4891,10 @@ function createFileDownloadAssignmentManager(config) {
         }
 
         const query = config.searchInput?.value?.trim() || '';
+        if (query.length < (config.minQueryLength || 0)) {
+            setStatus(`Enter at least ${config.minQueryLength} characters to search.`);
+            return;
+        }
         const originalButtonText = config.searchButton?.textContent || 'Search';
         setError('');
         setStatus(`Searching ${config.summaryPlural}...`);
@@ -5012,6 +5016,37 @@ function setupKnowledgeGraphSettings() {
         markFormAsModified();
     });
 
+    // A list is shown only while the switches that make it count are on.
+    settingsWrapper?.querySelectorAll('[data-knowledge-graph-requires]').forEach(element => {
+        const switches = element.dataset.knowledgeGraphRequires.split(' ')
+            .map(name => settingsWrapper.querySelector(`[name="${name}"]`))
+            .filter(Boolean);
+        const sync = () => element.classList.toggle('d-none', !switches.every(input => input.checked));
+        switches.forEach(input => input.addEventListener('change', sync));
+        sync();
+    });
+
+    createFileDownloadAssignmentManager({
+        input: document.getElementById('knowledge_graph_allowed_user_ids'),
+        summary: document.getElementById('knowledge-graph-user-assignment-summary'),
+        modal: document.getElementById('knowledgeGraphUserAssignmentModal'),
+        searchInput: document.getElementById('knowledge-graph-user-assignment-search'),
+        searchButton: document.getElementById('knowledge-graph-user-assignment-search-btn'),
+        status: document.getElementById('knowledge-graph-user-assignment-status'),
+        error: document.getElementById('knowledge-graph-user-assignment-error'),
+        body: document.getElementById('knowledge-graph-user-assignment-body'),
+        endpoint: '/api/admin/file-sync/users/search',
+        resultsKey: 'users',
+        titleField: 'displayName',
+        descriptionField: 'email',
+        minQueryLength: 2,
+        summarySingular: 'user',
+        summaryPlural: 'users',
+        unnamedLabel: 'Unnamed user',
+        emptyMessage: 'No users found.',
+        reviewMessage: 'Search for users to review current assignments.',
+    }).setup();
+
     createFileDownloadAssignmentManager({
         input: document.getElementById('knowledge_graph_allowed_group_ids'),
         summary: document.getElementById('knowledge-graph-group-assignment-summary'),
@@ -5028,6 +5063,7 @@ function setupKnowledgeGraphSettings() {
         summaryPlural: 'groups',
         unnamedLabel: 'Unnamed group',
         emptyMessage: 'No groups found.',
+        minQueryLength: 2,
         reviewMessage: 'Search for groups to review current assignments.',
     }).setup();
 
@@ -5047,8 +5083,126 @@ function setupKnowledgeGraphSettings() {
         summaryPlural: 'public workspaces',
         unnamedLabel: 'Unnamed public workspace',
         emptyMessage: 'No public workspaces found.',
+        minQueryLength: 2,
         reviewMessage: 'Search for public workspaces to review current assignments.',
     }).setup();
+}
+
+/**
+ * The knowledge graph's search index, checked when its part of the page is first seen.
+ *
+ * Checking and creating an index can write to the settings, which changes their revision.
+ * `runIndexWork(work)` holds Save meanwhile, and `postIndexRequest(path, body)` sends this form's
+ * revision and adopts the new one, so unsaved edits stay valid. It throws on an error answer,
+ * with the answer in `error.data`.
+ */
+function setupKnowledgeGraphIndex(runIndexWork, postIndexRequest) {
+    const block = document.getElementById('knowledge-graph-index');
+    const status = document.getElementById('knowledge-graph-index-status');
+    const fixButton = document.getElementById('knowledge-graph-index-fix-btn');
+    const reindexButton = document.getElementById('knowledge-graph-index-reindex-btn');
+    const checkButton = document.getElementById('knowledge-graph-index-check-btn');
+    if (!block || !status || !fixButton || !reindexButton || !checkButton) {
+        return;
+    }
+    const buttons = [fixButton, reindexButton, checkButton];
+    let indexAllGraphs = false;
+
+    function show(message, severity, action = null) {
+        status.className = `alert alert-${severity} py-2 mb-2`;
+        status.textContent = message;
+        fixButton.classList.toggle('d-none', !action);
+        fixButton.dataset.action = action || '';
+        fixButton.textContent = action === 'create' ? 'Create Index' : 'Add Missing Fields';
+        reindexButton.classList.add('d-none');
+    }
+
+    async function showGraphs() {
+        const response = await fetch('/api/admin/knowledge-graph/search-index', { credentials: 'same-origin' });
+        const progress = await response.json();
+        if (!response.ok) {
+            throw new Error(progress.error || 'The knowledge graphs could not be read.');
+        }
+        const count = number => `${number} published ${number === 1 ? 'graph' : 'graphs'}`;
+        if (progress.jobs > 0) {
+            show(`The index is ready. Adding graphs to it: ${progress.jobs} left.`, 'info');
+            return;
+        }
+        if (progress.waiting > 0) {
+            show(`The index is ready, but ${count(progress.waiting)} cannot be searched yet.`, 'warning');
+        } else if (progress.published > 0) {
+            show(`The index is ready. All ${count(progress.published)} can be searched.`, 'success');
+        } else {
+            show('The index is ready. New graphs are added to it when they are built.', 'success');
+            return;
+        }
+        indexAllGraphs = progress.waiting === 0;
+        reindexButton.textContent = indexAllGraphs ? 'Index All Graphs Again' : 'Index Them Now';
+        reindexButton.classList.remove('d-none');
+    }
+
+    async function check() {
+        try {
+            const data = await postIndexRequest('/api/admin/settings/check_index_fields', { indexType: 'graph', autoFix: false });
+            if (data.missingFields?.length) {
+                show(`The index lacks these fields: ${data.missingFields.join(', ')}.`, 'warning', 'fix');
+                return;
+            }
+            await showGraphs();
+        } catch (error) {
+            if (error.data?.needsCreation) {
+                show('The index is not created. Until it is, search finds nothing in any graph.', 'warning', 'create');
+            } else {
+                show(error.message, error.data?.needsConfiguration ? 'warning' : 'danger');
+            }
+        }
+    }
+
+    async function run(work) {
+        buttons.forEach(button => { button.disabled = true; });
+        try {
+            if (!await runIndexWork(work)) {
+                show('Settings changed since this page was loaded. Reload the page to review the latest settings.', 'danger');
+            }
+        } finally {
+            buttons.forEach(button => { button.disabled = false; });
+        }
+    }
+
+    checkButton.addEventListener('click', () => void run(check));
+    fixButton.addEventListener('click', () => {
+        const action = fixButton.dataset.action;
+        void run(async () => {
+            try {
+                await postIndexRequest(
+                    action === 'create' ? '/api/admin/settings/create_index' : '/api/admin/settings/fix_index_fields',
+                    { indexType: 'graph' },
+                );
+            } catch (error) {
+                show(error.message, 'danger', action);
+                return;
+            }
+            showToast(action === 'create' ? 'The search index was created.' : 'The missing fields were added.', 'success');
+            await check();
+        });
+    });
+    reindexButton.addEventListener('click', () => void run(async () => {
+        try {
+            await postIndexRequest('/api/admin/knowledge-graph/search-index/reindex', { all: indexAllGraphs });
+            await showGraphs();
+        } catch (error) {
+            show(error.message, 'danger');
+        }
+    }));
+
+    // Hidden with its tab, or while the feature is off, so neither costs a check.
+    const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+            observer.disconnect();
+            void run(check);
+        }
+    });
+    observer.observe(block);
 }
 
 function setKeyVaultReminderStatus(message, variant = 'info') {
@@ -10141,9 +10295,51 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    /** Send an index request with this form's revision and adopt the revision it answers with. */
+    async function postIndexRequest(path, body) {
+        const startingRevision = revisionInput?.value;
+        const response = await fetch(path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(startingRevision ? { ...body, settings_etag: startingRevision } : body)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            if (data.code === 'settings_conflict' || data.needsReload) {
+                indexSettingsConflict = true;
+            }
+            throw Object.assign(new Error(data.error || 'The request could not be completed.'), { data });
+        }
+        if (startingRevision && data.settings_etag) {
+            revisionInput.value = data.settings_etag;
+        }
+        return data;
+    }
+
+    /** Run index work after any before it, with Save held until it ends. */
+    function runIndexWork(work) {
+        indexChecksPending = true;
+        updateSaveButtonState();
+        const turn = checksFinished.then(async () => {
+            if (!indexSettingsConflict) {
+                await work();
+            }
+            return !indexSettingsConflict;
+        }).finally(() => {
+            // Later work may have been added meanwhile; the last one releases Save.
+            if (checksFinished === turn) {
+                indexChecksPending = false;
+            }
+            updateSaveButtonState();
+        });
+        checksFinished = turn;
+        return turn;
+    }
+
     indexChecksPending = true;
     updateSaveButtonState();
-    const checksFinished = (async () => {
+    let checksFinished = (async () => {
         for (const type of indexTypes) {
             await checkIndex(type);
             if (indexSettingsConflict) {
@@ -10151,10 +10347,14 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         return true;
-    })().finally(() => {
-        indexChecksPending = false;
+    })();
+    const pageChecks = checksFinished = checksFinished.finally(() => {
+        if (checksFinished === pageChecks) {
+            indexChecksPending = false;
+        }
         updateSaveButtonState();
     });
+    setupKnowledgeGraphIndex(runIndexWork, postIndexRequest);
 
     let submissionQueued = false;
     adminForm?.addEventListener('submit', async event => {

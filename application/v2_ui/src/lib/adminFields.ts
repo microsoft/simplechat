@@ -232,6 +232,11 @@ export interface AdminField {
     search_extra?: Record<string, string>;
     /** `id_list` only: property on the response holding the result array. */
     results_key?: string;
+    /**
+     * `id_list` only: what the ids belong to. A list of users is edited as named chips; any
+     * other list opens the assignment picker.
+     */
+    id_kind?: 'group' | 'opaque' | 'user';
     /** `id_list` only: what one assignable record is called, for summaries. */
     item_noun?: string;
     item_noun_plural?: string;
