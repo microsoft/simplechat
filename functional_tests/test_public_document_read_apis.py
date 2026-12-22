@@ -31,6 +31,7 @@ import pytest
 from flask import Blueprint, Flask, jsonify, request, session
 
 from test_support.agent_delegation import APP_ROOT, execute_functions, module_stub
+from test_support.upload_limits import load_upload_limits
 from test_support.versioning import assert_app_version_at_least
 
 # Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
@@ -243,6 +244,7 @@ def environment(monkeypatch):
             exceptions=SimpleNamespace(CosmosResourceNotFoundError=MissingRecord),
         )
         scoped.setitem(sys.modules, "config", config)
+        scoped.setitem(sys.modules, "functions_upload_limits", load_upload_limits())
 
         public_namespace = {}
         execute_functions("functions_public_workspaces.py", {

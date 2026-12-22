@@ -60,6 +60,12 @@ from functions_search import *
 from functions_settings import *
 from functions_mcp_server_config import is_mcp_ui_enabled
 from functions_rate_limit import build_rate_limit_error_payload
+from functions_upload_limits import (
+    UPLOAD_SETTINGS_EXTENSION,
+    UploadLimitedRequest,
+    build_too_large_payload,
+    build_upload_size_limits,
+)
 from functions_ui_pages import V2_HOME_PATH, has_app_user_role, is_modern_ui_available, render_page
 from functions_ui_redirect import has_classic_escape, redirect_classic_page_to_modern_ui
 from functions_ui_redirect import has_modern_request, with_modern_request
@@ -214,6 +220,8 @@ from functions_mcp_server_auth import inbound_mcp_required_blueprint
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
 
 app = Flask(__name__, static_url_path='/static', static_folder='static')
+app.request_class = UploadLimitedRequest
+app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
 
 disable_flask_instrumentation = os.environ.get("DISABLE_FLASK_INSTRUMENTATION", "0")
 if not (disable_flask_instrumentation == "1" or disable_flask_instrumentation.lower() == "true"):
@@ -660,6 +668,7 @@ def inject_settings():
         ui_policy=ui_policy,
         modern_ui_switch_path=ui_target["path"] if ui_target else "/v2",
         app_settings=public_settings,
+        upload_size_limits=build_upload_size_limits(settings),
         user_settings=user_settings,
         custom_pages_nav=custom_pages_nav,
         admin_nav=ADMIN_NAV,
@@ -1351,6 +1360,27 @@ def nl2br_filter(value):
     return Markup(str(escape(value)).replace('\n', '<br>\n'))  # xss-check: ignore - value is escaped before adding static br tags.
 
 app.jinja_env.filters['nl2br'] = nl2br_filter
+
+
+# =================== Request Too Large (413) Responses =====================
+app.extensions[UPLOAD_SETTINGS_EXTENSION] = get_request_settings
+
+
+@app.errorhandler(413)
+def handle_request_too_large(error):
+    """Answer an oversized upload or request with JSON that says which limit it passed."""
+    payload = build_too_large_payload(error, MAX_CONTENT_LENGTH)
+    log_event(
+        '[UPLOAD_LIMITS] Refused a request over its size limit.',
+        extra={
+            'path': request.path,
+            'content_length': request.content_length,
+            'code': payload['code'],
+            'limit_mb': payload['limit_mb'],
+        },
+        level=logging.WARNING,
+    )
+    return jsonify(payload), 413
 
 
 # =================== Rate Limiting (429) Responses =====================

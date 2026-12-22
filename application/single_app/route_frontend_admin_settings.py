@@ -117,6 +117,7 @@ from functions_terms_of_use import (
     normalize_terms_of_use_text,
 )
 from functions_terms_of_use_config import format_terms_of_use_version, get_terms_of_use_config
+from functions_upload_limits import normalize_upload_limit_settings
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
 from admin_settings_int_utils import safe_int_with_source
@@ -1333,7 +1334,6 @@ def register_route_frontend_admin_settings(bp):
                     )
                 )
             )
-            max_file_size_mb = int(form_data.get('max_file_size_mb', 16))
             conversation_history_limit = max(1, parse_admin_int(
                 form_data.get('conversation_history_limit'),
                 settings.get('conversation_history_limit', 10),
@@ -3096,7 +3096,7 @@ def register_route_frontend_admin_settings(bp):
                 'front_door_url': front_door_url,
 
                 # Other
-                'max_file_size_mb': max_file_size_mb,
+                **normalize_upload_limit_settings(form_data, settings),
                 'conversation_history_limit': conversation_history_limit,
                 'enable_idle_timeout': enable_idle_timeout,
                 'idle_timeout_minutes': idle_timeout_minutes,
