@@ -227,7 +227,7 @@ def test_workflow_explanation_exports_keep_the_original_source_restrictions(save
         "cosmos_conversations_container": SimpleNamespace(upsert_item=lambda item: item),
         **{name: noop for name in (
             "log_event", "apply_agent_document_citations", "initialize_conversation_used_document_tracking",
-            "merge_cited_documents_into_conversation",
+            "merge_cited_documents_and_record_usage",
             # This answer cites and reads no Microsoft 365 items.
             "_attach_workflow_m365_citations", "_merge_workflow_m365_items",
         )},

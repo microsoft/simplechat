@@ -517,7 +517,6 @@ from functions_agent_document_citations import apply_agent_document_citations
 from functions_citation_tracking import (
     build_cited_source_subsets,
     initialize_conversation_used_document_tracking,
-    merge_cited_documents_into_conversation,
 )
 from functions_m365_action_cards import (
     get_request_pending_action_references,
@@ -733,6 +732,7 @@ from functions_workflow_result_followup import (
 )
 from functions_settings import is_chat_workflow_results_enabled_for_user
 from functions_document_readiness import withhold_unavailable_document_request
+from functions_document_usage import merge_cited_documents_and_record_usage, record_selected_sources
 from functions_simplechat_operations import (
     delete_generated_chat_artifact_for_current_user,
     derive_conversation_title_from_message,
@@ -8031,6 +8031,10 @@ def register_route_backend_chats(bp):
                     user_message_id,
                 )
             )
+        record_selected_sources(
+            conversation_item, user_metadata, message_id=user_message_id,
+            selected_document_ids=selected_document_ids,
+        )
 
         try:
             document_action_activity_context = {
@@ -8818,9 +8822,10 @@ def register_route_backend_chats(bp):
         except Exception as exc:
             debug_print(f'[CHAT_DOCUMENT_ANALYSIS] Conversation metadata update failed: {exc}')
 
-        merge_cited_documents_into_conversation(
+        merge_cited_documents_and_record_usage(
             conversation_item,
             document_action_citation_tracking['cited_hybrid_citations'],
+            message_id=assistant_message_id,
         )
         _merge_m365_conversation_items(conversation_item, assistant_doc)
         conversation_item = update_analysis_conversation(user_id, conversation_item)
@@ -10400,6 +10405,7 @@ def register_route_backend_chats(bp):
                             user_metadata['conversation_reference_revision'] = conversation_reference_resolution['revision']
                     attach_chat_check(user_message_doc, input_check)
                     user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
+                    record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
 
                     debug_print(f"🔍 Chat API - Read retry user message:")
                     debug_print(f"    thread_id: {user_message_doc.get('metadata', {}).get('thread_info', {}).get('thread_id')}")
@@ -10669,6 +10675,7 @@ def register_route_backend_chats(bp):
                             user_message_id,
                         )
                     )
+                record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
 
                 # Log chat activity for real-time tracking
                 try:
@@ -13829,9 +13836,10 @@ def register_route_backend_chats(bp):
                 debug_print(f"Error collecting conversation metadata: {e}")
                 # Continue even if metadata collection fails
 
-            merge_cited_documents_into_conversation(
+            merge_cited_documents_and_record_usage(
                 conversation_item,
                 citation_tracking['cited_hybrid_citations'],
+                message_id=assistant_message_id,
             )
             _merge_m365_conversation_items(conversation_item, assistant_doc)
             # Add any other final updates to conversation_item if needed (like classifications if not done earlier)
@@ -15591,6 +15599,7 @@ def register_route_backend_chats(bp):
                         conversation_id,
                         user_message_id,
                     )
+                    record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
                     debug_print(
                         f"[STREAMING] Saved user message {user_message_id} | thread_id={current_user_thread_id} | previous_thread_id={previous_thread_id}"
                     )
@@ -17557,9 +17566,10 @@ def register_route_backend_chats(bp):
                                 level=logging.WARNING,
                                 exceptionTraceback=True,
                             )
-                        merge_cited_documents_into_conversation(
+                        merge_cited_documents_and_record_usage(
                             conversation_item,
                             partial_citation_tracking['cited_hybrid_citations'],
+                            message_id=assistant_message_id,
                         )
                         _merge_m365_conversation_items(conversation_item, assistant_doc)
                         cosmos_conversations_container.replace_item(item=conversation_item['id'], body=conversation_item)
@@ -18631,9 +18641,10 @@ def register_route_backend_chats(bp):
                     except Exception as e:
                         debug_print(f"Error collecting conversation metadata: {e}")
 
-                    merge_cited_documents_into_conversation(
+                    merge_cited_documents_and_record_usage(
                         conversation_item,
                         stream_citation_tracking['cited_hybrid_citations'],
+                        message_id=assistant_message_id,
                     )
                     _merge_m365_conversation_items(conversation_item, assistant_doc)
                     if is_personal_chat_conversation(conversation_item):
@@ -18916,11 +18927,12 @@ def register_route_backend_chats(bp):
                                     level=logging.WARNING,
                                     exceptionTraceback=True,
                                 )
-                            merge_cited_documents_into_conversation(
+                            merge_cited_documents_and_record_usage(
                                 conversation_item,
                                 interrupted_citation_tracking[
                                     'cited_hybrid_citations'
                                 ],
+                                message_id=assistant_message_id,
                             )
                             _merge_m365_conversation_items(conversation_item, assistant_doc)
                             cosmos_conversations_container.replace_item(

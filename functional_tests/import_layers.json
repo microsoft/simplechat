@@ -233,6 +233,7 @@
     "functions_document_transform_docx": "base",
     "functions_document_transform_pptx": "base",
     "functions_document_transform_sources": "base",
+    "functions_document_usage": "services",
     "functions_documents": "services",
     "functions_docx_markdown": "base",
     "functions_editor_assist": "base",

@@ -546,7 +546,7 @@ def test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage
         "cosmos_conversations_container": SimpleNamespace(upsert_item=lambda document: None),
         "initialize_conversation_used_document_tracking": lambda *args: None,
         "collect_stream_response_conversation_metadata": lambda: None,
-        "merge_cited_documents_into_conversation": lambda *args: None,
+        "merge_cited_documents_and_record_usage": lambda *args, **kwargs: None,
         "invalidate_conversation_cache_for_item": lambda *args, **kwargs: None,
         "log_event": lambda *args, **kwargs: None, "log_token_usage": lambda **kwargs: usage_events.append(kwargs),
         "_build_stream_cancel_event": lambda conversation_id, **kwargs: {"conversation_id": conversation_id, **kwargs},

@@ -329,7 +329,7 @@ def test_workflow_assistant_persists_token_usage():
                 'cited_hybrid_citations': [], 'cited_web_search_citations': [],
             },
             'initialize_conversation_used_document_tracking': lambda *args, **kwargs: None,
-            'merge_cited_documents_into_conversation': lambda *args, **kwargs: None,
+            'merge_cited_documents_and_record_usage': lambda *args, **kwargs: None,
             '_attach_workflow_m365_citations': lambda assistant_doc, *args: assistant_doc,
             '_merge_workflow_m365_items': lambda *args: None,
             'attach_m365_message_provenance': lambda assistant_doc: assistant_doc,

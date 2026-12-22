@@ -1971,6 +1971,7 @@ $cosmosContainerDefinitions = @(
     @{ Name = "group_prompts"; PartitionKeyPath = "/id"; DefaultTtl = $null },
     @{ Name = "public_prompts"; PartitionKeyPath = "/id"; DefaultTtl = $null },
     @{ Name = "file_processing"; PartitionKeyPath = "/document_id"; DefaultTtl = $null },
+    @{ Name = "document_usage"; PartitionKeyPath = "/document_id"; DefaultTtl = $null },
     @{ Name = "personal_agents"; PartitionKeyPath = "/user_id"; DefaultTtl = $null },
     @{ Name = "personal_actions"; PartitionKeyPath = "/user_id"; DefaultTtl = $null },
     @{ Name = "group_agents"; PartitionKeyPath = "/group_id"; DefaultTtl = $null },

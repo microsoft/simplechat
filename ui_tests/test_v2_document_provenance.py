@@ -1,12 +1,13 @@
 # test_v2_document_provenance.py
 """
 Production-SPA coverage for where a V2 document came from.
-Version: 1.0.296
+Version: 1.0.349
 Implemented in: 0.261.194
 A workflow alert's Open workflow, followed while that workflows list is already open: 0.261.199
 One more list read, and no more, for a workflow the open list lacks: 0.261.199
 Open run in Open workflow's place, for an alert that names its run: 0.261.251
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+The Provenance section, with Origin and Used in: 1.0.349
 
 The real SPA runs against closed synthetic document, workflow and chat APIs, with no live data.
 A list row says only which kind of origin a document has (`origin_kind`). The details pane asks
@@ -14,6 +15,9 @@ the single-document read for the `origin_summary` the server resolved for this r
 (`functions_document_provenance.resolve_origin_summary`) and shows it: a link to the workflow run
 or the conversation when the server sends one, and plain text when it does not. The fixtures
 never send a raw `origin`.
+
+"Used in" comes from the document's usage read, which names only conversations this reader can
+open. The pane adds no count and no hint that there are others.
 
 The workflows list acts on each navigation that names a run once, including one that only
 changes the address while the list is open, as a workflow alert's Open run does (Track N2).
@@ -61,6 +65,7 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
 pytestmark = pytest.mark.ui
 CHAT_ID = "existing-workspace-chat"
 LINKED_RUN_ID = "run-linked"
+USED_AT = "2026-10-02T09:30:00Z"
 LINKED_RUN_STARTED_AT = "2026-09-16T12:00:00Z"
 WORKFLOW_HREF = f"/workspace/workflows?workflow_id={WORKFLOW_ID}&run_id={LINKED_RUN_ID}"
 CHAT_HREF = f"/chat?conversationId={CHAT_ID}"
@@ -128,6 +133,7 @@ class ProvenanceDocumentsFixture(WorkflowEditorFixture):
             "workflow-report": copy.deepcopy(WORKFLOW_SUMMARY),
             "chat-notes": copy.deepcopy(CHAT_SUMMARY),
         }
+        self.usage = {}
         self.workflow_runs[WORKFLOW_ID] = [
             {"id": "run-latest", "workflow_id": WORKFLOW_ID, "status": "completed",
              "started_at": "2026-09-17T09:00:00Z"},
@@ -170,6 +176,12 @@ class ProvenanceDocumentsFixture(WorkflowEditorFixture):
             if entry.query.get("origin_summary") == ["1"] and summary is not None:
                 payload["origin_summary"] = copy.deepcopy(summary)
             self._json(route, payload)
+        elif (
+            method == "GET" and (match := re.fullmatch(r"/api/documents/([^/]+)/usage", path))
+            and match[1] in self.workspace_documents
+        ):
+            assert not entry.query, entry
+            self._json(route, {"document_id": match[1], "usage": copy.deepcopy(self.usage.get(match[1], []))})
         elif (
             method == "GET" and (match := re.fullmatch(r"/api/documents/([^/]+)/versions", path))
             and match[1] in self.workspace_documents
@@ -345,8 +357,16 @@ def details_button(ui, title):
     return ui.page.get_by_role("button", name=f"Details for {title}", exact=True)
 
 
+def provenance_section(ui):
+    return ui.page.locator("section").filter(has=ui.page.get_by_role("heading", name="Provenance", exact=True))
+
+
 def origin_section(ui):
-    return ui.page.locator("section").filter(has=ui.page.get_by_role("heading", name="Origin", exact=True))
+    return provenance_section(ui).get_by_role("group", name="Origin", exact=True)
+
+
+def used_in_section(ui):
+    return provenance_section(ui).get_by_role("group", name="Used in", exact=True)
 
 
 def details_pane(ui):
@@ -659,14 +679,14 @@ def test_chat_origin_opens_its_conversation(provenance_ui):
 def test_an_origin_the_reader_cannot_open_is_plain_text(provenance_ui):
     """A reader who cannot open the creator's workflow, run or chat is sent only the kind, so
     the pane names nothing and links nowhere. A read with no summary (a deleted origin) or with
-    one of the other kind falls back the same way. A document with no origin has no section, and
-    an older chat upload keeps the line it always had."""
+    one of the other kind falls back the same way. A plain upload says it was uploaded, and an
+    older chat upload never names its conversation, whose title was not checked for this reader."""
     ui = provenance_ui
     ui.origin_summaries["workflow-report"] = copy.deepcopy(WORKFLOW_FALLBACK)
     ui.origin_summaries["chat-notes"] = copy.deepcopy(CHAT_FALLBACK)
     ui.add_document("deleted-origin", "Orphaned report", "workflow", None)
     ui.add_document("mismatched-origin", "Mismatched notes", "chat", {**WORKFLOW_SUMMARY})
-    # A chat upload from before origins were recorded keeps the line it always had.
+    # A chat upload from before origins were recorded has only its own stored title.
     ui.workspace_documents["legacy-chat-upload"] = personal_document(
         "legacy-chat-upload", "Legacy notes", created_from_chat_upload=True, conversation_id=CHAT_ID,
         conversation_title_at_upload="Existing conversation",
@@ -688,11 +708,11 @@ def test_an_origin_the_reader_cannot_open_is_plain_text(provenance_ui):
         # "Budget notes" is a chat upload; its origin, even unresolved, replaces the older line.
         expect(details_pane(ui).get_by_text("Uploaded through chat")).to_have_count(0)
 
-    show_details(ui, "Manual upload")
-    expect(ui.page.get_by_role("heading", name="Origin", exact=True)).to_have_count(0)
-    show_details(ui, "Legacy notes")
-    expect(details_pane(ui).get_by_text('Uploaded through chat in "Existing conversation".')).to_be_visible()
-    expect(ui.page.get_by_role("heading", name="Origin", exact=True)).to_have_count(0)
+    origin = show_details(ui, "Manual upload")
+    expect(origin.locator("p")).to_have_text(re.compile(r"^Uploaded \u00b7 "))
+    origin = show_details(ui, "Legacy notes")
+    expect(origin.locator("p")).to_have_text(re.compile(r"^Uploaded through chat \u00b7 "))
+    expect(details_pane(ui).get_by_text("Existing conversation")).to_have_count(0)
     read_documents = [entry.path.rsplit("/", 1)[-1] for entry in ui.summary_reads()]
     assert read_documents == [
         "workflow-report", "chat-notes", "deleted-origin", "mismatched-origin",
@@ -767,9 +787,63 @@ def test_group_member_sees_what_the_server_resolved_for_them(group_provenance_ui
     expect(origin.locator("p")).to_have_text("Created in a chat")
     expect(origin.get_by_role("link")).to_have_count(0)
 
-    show_details(ui, "Published report")
-    expect(ui.page.get_by_role("heading", name="Origin", exact=True)).to_have_count(0)
+    origin = show_details(ui, "Published report")
+    expect(origin.locator("p")).to_have_text(re.compile(r"^Uploaded \u00b7 "))
+    expect(used_in_section(ui)).to_contain_text("Not used in any conversation you can open.")
     read_paths = [entry.path for entry in ui.summary_reads()]
     assert read_paths == [
         "/api/group_documents/same-document", "/api/group_documents/team-01", "/api/group_documents/team-02",
     ]
+
+
+def test_used_in_lists_the_conversations_this_reader_can_open(provenance_ui):
+    """Each entry names a conversation, how and when it used the document, and opens it. An
+    entry whose link is not a conversation is dropped, and nothing counts or mentions it."""
+    ui = provenance_ui
+    ui.usage["workflow-report"] = [
+        {"title": "Existing conversation", "href": CHAT_HREF, "use_kinds": ["cited", "selected"],
+         "last_used_at": USED_AT},
+        {"title": "Elsewhere", "href": "https://evil.example/chat?conversationId=x", "use_kinds": ["cited"]},
+    ]
+    open_documents(ui)
+    show_details(ui, "Quarterly findings")
+    used_in = used_in_section(ui)
+    used_at = ui.page.evaluate("value => new Date(value).toLocaleString()", USED_AT)
+    expect(used_in.get_by_role("listitem")).to_have_count(1)
+    expect(used_in.get_by_role("listitem").locator("p")).to_have_text(
+        normalized(f"Cited in an answer, Selected as a source \u00b7 {used_at}"),
+    )
+    expect(used_in.get_by_text("Elsewhere")).to_have_count(0)
+    expect(used_in.get_by_role("heading")).to_have_text("Used in")
+
+    used_in.get_by_role("link", name="Existing conversation", exact=True).click()
+    expect(ui.page).to_have_url(f"{ORIGIN}/v2{CHAT_HREF}")
+    expect(ui.page.get_by_text("An earlier conversation.", exact=True)).to_be_visible()
+
+
+def test_an_empty_or_failed_usage_read_says_so_and_retries(provenance_ui):
+    """An empty list speaks only of conversations this reader can open. A failed read is an
+    error with a retry, never an empty list, and leaves Origin alone."""
+    ui = provenance_ui
+    open_documents(ui)
+    show_details(ui, "Manual upload")
+    expect(used_in_section(ui).locator("p")).to_have_text("Not used in any conversation you can open.")
+
+    ui.reject_next("GET", "/api/documents/workflow-report/usage", error="Usage lookup failed.")
+    origin = show_details(ui, "Quarterly findings")
+    alert = used_in_section(ui).get_by_role("alert")
+    expect(alert).to_contain_text("Could not load the conversations that use this document.")
+    expect(origin.get_by_role("link")).to_have_attribute("href", f"/v2{WORKFLOW_HREF}")
+    alert.get_by_role("button", name="Retry used in", exact=True).click()
+    expect(used_in_section(ui).locator("p")).to_have_text("Not used in any conversation you can open.")
+
+
+def test_use_in_a_new_chat_opens_a_chat_with_the_document(provenance_ui):
+    """The Provenance action is the pane's Chat action for this one document."""
+    ui = provenance_ui
+    open_documents(ui)
+    show_details(ui, "Quarterly findings")
+    provenance_section(ui).get_by_role("button", name="Use in a new chat", exact=True).click()
+    expect(ui.page).to_have_url(re.compile(r"/v2/chat($|\?)"))
+    expect(ui.page.get_by_text("Quarterly findings").first).to_be_visible()
+    assert not [entry for entry in ui.writes if entry.path != "/api/user/settings"]

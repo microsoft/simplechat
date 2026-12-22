@@ -375,7 +375,7 @@ def _orchestration_boundary(info, content):
         "build_prompt_selection_metadata": build_prompt_selection_metadata,
         "cosmos_messages_container": storage, "datetime": datetime,
         "timezone": timezone, "uuid": uuid, "logging": logging, "log_event": Mock(),
-        "create_orchestration_run": capture_run,
+        "create_orchestration_run": capture_run, "_record_turn_sources": Mock(),
         "exceptions": cosmos_exceptions,
         "cosmos_conversations_container": conversations,
         "is_orchestration_backing": collaboration.is_orchestration_backing,

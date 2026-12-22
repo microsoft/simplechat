@@ -1799,14 +1799,16 @@ class HarnessExecution:
         including one from its imports, is raised to ``_finalize``, which logs it with the
         stage ``conversation_touch`` (from 1.0.28).
         """
-        from functions_citation_tracking import merge_cited_documents_into_conversation
         from functions_conversation_cache import invalidate_conversation_cache_for_item
+        from functions_document_usage import merge_cited_documents_and_record_usage
         from functions_m365_citations import merge_m365_items_into_conversation
 
         for _ in range(3):
             conversation = self._read_conversation()
             if documents:
-                merge_cited_documents_into_conversation(conversation, documents)
+                merge_cited_documents_and_record_usage(
+                    conversation, documents, message_id=(message or {}).get("id"),
+                )
             if message is not None:
                 # The answer's cited or read Microsoft 365 items join the Documents list.
                 merge_m365_items_into_conversation(conversation, message)

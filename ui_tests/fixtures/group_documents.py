@@ -126,6 +126,7 @@ class GroupDocumentsFixture(GroupWorkspaceFixture):
         self.now = int(datetime.now(timezone.utc).timestamp())
         self.documents = {}
         self.versions = {}
+        self.usage = {}
         self.detail_overrides = {}
         self.lock_chat = False
         self.allow_chat_writes = False
@@ -311,6 +312,12 @@ class GroupDocumentsFixture(GroupWorkspaceFixture):
                         "document_id": identifier, "group_id": group_id,
                         "revision_family_id": record["revision_family_id"],
                         "versions": [served(row) for row in self.versions.get((group_id, identifier), [record])],
+                    })
+                elif len(parts) == 5 and parts[4] == "usage":
+                    # Only conversations this reader can open; the response never says others exist.
+                    self._json(route, {
+                        "document_id": identifier, "group_id": group_id,
+                        "usage": copy.deepcopy(self.usage.get((group_id, identifier), [])),
                     })
                 else:
                     assert len(parts) == 4

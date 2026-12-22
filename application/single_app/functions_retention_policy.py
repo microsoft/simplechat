@@ -21,6 +21,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_settings import get_settings, update_settings, cosmos_user_settings_container
 from functions_group import cosmos_groups_container
 from functions_public_workspaces import cosmos_public_workspaces_container
+from functions_document_usage import delete_usage_for_conversation
 from functions_documents import delete_document, delete_document_chunks
 from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 from functions_activity_logging import log_conversation_deletion, log_conversation_archival
@@ -567,6 +568,7 @@ def _delete_standard_conversation_for_retention(
         debug_print(
             f"[RETENTION_POLICY] Conversation {conversation_id} was already deleted"
         )
+    delete_usage_for_conversation(conversation_id)
 
     invalidate_conversation_cache_for_item(
         conversation_item,

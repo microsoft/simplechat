@@ -214,6 +214,24 @@ after a failed or empty analysis. It queues analysis, not another upload, and
 does not imply success. Details refresh while analysis is running. Screening,
 publication approval, and workspace permissions remain in force.
 
+## See where a document came from and where it is used
+
+From version **1.0.349** (`application/single_app/config.py`), the V2 document details pane
+has a **Provenance** section. It applies to personal, group, and public documents.
+
+{% include media.html src="guides/upload-and-manage-documents-provenance.png"
+                      alt="The Provenance section of a document's details. Origin links to the workflow run that created it. Used in lists two conversations, each with how it used the document and when. A Use in a new chat button is below them."
+                      title="Provenance in the document details"
+                      capture="Open the details of a document that two sample conversations used, in V2, and capture the Provenance section. Use sample data." %}
+
+- **Origin** shows whether the document was uploaded, or which workflow run or chat created it.
+- **Used in** lists the conversations that cited the document, selected it as a source, or had it
+  attached. Choose one to open it.
+- **Use in a new chat** starts a chat with the document as its source.
+
+**Used in** shows only conversations you can open. When you share a document, the people you share
+it with do not see your conversations or how often you used it.
+
 ## Interpreting document chunk counts
 
 From **0.261.400**, **Chunks** reports the number of indexed Search chunks for the

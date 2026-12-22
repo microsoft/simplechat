@@ -6,7 +6,7 @@ import {
     buildDocumentListParams, DEFAULT_DOCUMENT_QUERY, DOCUMENT_SORT_FIELDS, documentId,
     generatedArtifactRestriction,
 } from './documentExplorer';
-import { readDocumentOriginSummary } from './documentProvenance';
+import { readDocumentOriginSummary, readDocumentUsage } from './documentProvenance';
 import {
     fetchPersonalDocument, fetchPersonalDocumentFacets, fetchPersonalDocuments,
     fetchPersonalDocumentTags, fetchPersonalDocumentVersions,
@@ -15,7 +15,7 @@ import { requireWorkspaceId, workspaceScopeKey, type GroupWorkspaceContext, type
 import { isRecord } from './workspaceAuthoring';
 import type {
     DocumentFacets, DocumentListResponse, DocumentOriginSummary, DocumentQuery, DocumentSortField,
-    DocumentVersionsResponse, WorkspaceDocument, WorkspaceTag,
+    DocumentUsageEntry, DocumentUsageResponse, DocumentVersionsResponse, WorkspaceDocument, WorkspaceTag,
 } from './types';
 
 export type DocumentReadScope =
@@ -37,6 +37,8 @@ export interface DocumentReadAdapter {
     versions: (id: string, signal?: AbortSignal) => Promise<DocumentVersionsResponse>;
     /** Where one document came from, resolved by the server for this reader; null when unreadable. */
     originSummary: (id: string, signal?: AbortSignal) => Promise<DocumentOriginSummary | null>;
+    /** The conversations that used one document, of those this reader can open. */
+    usage: (id: string, signal?: AbortSignal) => Promise<DocumentUsageEntry[]>;
 }
 
 /** Asks a single-document read to resolve the document's origin for this reader. */
@@ -56,6 +58,16 @@ async function fetchPersonalDocumentOriginSummary(id: string, signal?: AbortSign
     return readDocumentOriginSummary(response.origin_summary);
 }
 
+async function fetchPersonalDocumentUsage(id: string, signal?: AbortSignal) {
+    const response = await api.get<DocumentUsageResponse>(
+        `/api/documents/${encodeURIComponent(requireWorkspaceId(id))}/usage`, signal,
+    );
+    if (response?.document_id !== id) {
+        throw new Error('The usage response does not match this document. Refresh and try again.');
+    }
+    return readDocumentUsage(response.usage);
+}
+
 export const PERSONAL_DOCUMENT_READER: DocumentReadAdapter = {
     scope: { kind: 'personal' },
     queries: { sortFields: DOCUMENT_SORT_FIELDS, facets: true, places: true },
@@ -65,6 +77,7 @@ export const PERSONAL_DOCUMENT_READER: DocumentReadAdapter = {
     detail: fetchPersonalDocument,
     versions: fetchPersonalDocumentVersions,
     originSummary: fetchPersonalDocumentOriginSummary,
+    usage: fetchPersonalDocumentUsage,
 };
 
 export function documentExplorerScopeKey(viewerId: string, scope: DocumentReadScope): string {
@@ -162,6 +175,15 @@ export function createGroupDocumentReader(
             );
             assertGroupDocumentScope(response, groupId, id);
             return readDocumentOriginSummary(response.origin_summary);
+        },
+        usage: async (id, signal) => {
+            const response = await api.get<DocumentUsageResponse>(
+                groupReadUrl(groupId, `/${encodeURIComponent(requireWorkspaceId(id))}/usage`), signal,
+            );
+            if (response?.document_id !== id || response.group_id !== groupId) {
+                throw new Error('The usage response does not match this group document. Refresh and try again.');
+            }
+            return readDocumentUsage(response.usage);
         },
         versions: async (id, signal) => {
             const response = await api.get<DocumentVersionsResponse>(
@@ -269,6 +291,15 @@ export function createPublicDocumentReader(
             );
             assertPublicDocumentScope(response, workspaceId, id);
             return readDocumentOriginSummary(response.origin_summary);
+        },
+        usage: async (id, signal) => {
+            const response = await api.get<DocumentUsageResponse>(
+                publicReadUrl(workspaceId, `/${encodeURIComponent(requireWorkspaceId(id))}/usage`), signal,
+            );
+            if (response?.document_id !== id || response.public_workspace_id !== workspaceId) {
+                throw new Error('The usage response does not match this public document. Refresh and try again.');
+            }
+            return readDocumentUsage(response.usage);
         },
         versions: async (id, signal) => {
             const response = await api.get<DocumentVersionsResponse>(

@@ -371,6 +371,7 @@ class ConversionHarness:
             'invalidate_conversation_cache_for_item': self.invalidate,
             'log_event': lambda *args, **kwargs: self.logs.append((args, kwargs)),
             'log_conversation_archival': lambda **kwargs: None,
+            'delete_usage_for_conversation': lambda conversation_id: None,
             'log_conversation_deletion': lambda **kwargs: None,
             'sync_chat_upload_workspace_document_sharing_for_collaboration': lambda item: None,
             'strip_pending_action_references': strip_pending_action_references,
