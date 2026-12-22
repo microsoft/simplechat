@@ -3490,6 +3490,23 @@
         "functional_tests/test_keyvault_external_notification_telemetry.py"
       ]
     },
+    "functional_tests/test_knowledge_graph_store.py::GraphContainer": {
+      "boundary": {
+        "sha256": "91934597daac99d9e0ab9bb076e6123642e6ab5a82763a1b48a02d33b398a3bc",
+        "methods": [],
+        "kind": "class",
+        "inherited_bases": [
+          "AtomicMemoryContainer"
+        ],
+        "imports_sha256": "cf621ae4dfaada4cab36cf2b8cf183cfaecddd669ce9668d7cba6d762abd5a34"
+      },
+      "classification": "sdk-default",
+      "contract": "Inherits point, conditional and batch behaviour from AtomicMemoryContainer, which returns the installed CosmosDict. It overrides only query_items, which returns plain rows, stays inside one partition and fails on a query or condition it does not know.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_node_and_edge_pages",
+        "functional_tests/test_knowledge_graph_store.py::test_neighborhood_depth_limit_and_partition"
+      ]
+    },
     "functional_tests/test_large_image_api.py::FakeMessageContainer": {
       "boundary": {
         "sha256": "d1094cc92298cad5298db3ce7b9a69e434cec50a0d3ed4be234a8abb12b22430",
@@ -18867,6 +18884,126 @@
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_query": {
+      "boundary": {
+        "sha256": "5a55fc9ebe25d761ae1c6478b40976ee9baabeeaaabf5ecf1cbf92535da5e968",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "returned"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Queries are parameterized and pinned to one partition key. Rows are plain dictionaries; every caller that returns an item passes it through _clean, which copies it and drops the Cosmos system fields, and scalar projections return ids or a count.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_neighborhood_depth_limit_and_partition",
+        "functional_tests/test_knowledge_graph_store.py::test_node_and_edge_pages"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_read_item": {
+      "boundary": {
+        "sha256": "4663aa26f1e8b9d536cf7830cbca947b2948d4aa83b0cf29e62e145a66523886",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "normalized-strict",
+      "contract": "The point response is normalized with normalize_cosmos_document and keeps _etag for the conditional write in _update_item. A missing item becomes None; every other SDK error propagates.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_publish_switches_supersedes_and_keeps_two_versions",
+        "functional_tests/test_knowledge_graph_store.py::test_unpublished_workspace_returns_nothing"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_run_batches": {
+      "boundary": {
+        "sha256": "d12c02db184789c53be131eef512e50d4ae43285eb22b4d0f20436f665c4d337",
+        "points": [],
+        "queries": [],
+        "batches": [
+          {
+            "method": "execute_item_batch",
+            "receiver": "container",
+            "response": "unused"
+          },
+          {
+            "method": "execute_item_batch",
+            "receiver": "container",
+            "response": "unused"
+          }
+        ],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "response-unused",
+      "contract": "Batches of at most 100 operations and the item byte limit in one partition. The SDK raises CosmosBatchOperationError when a batch is refused, so the returned operation list is not read.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_elements_are_checked_before_any_write",
+        "functional_tests/test_knowledge_graph_store.py::test_saving_again_replaces_and_an_unfinished_save_is_not_returned"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::_update_item": {
+      "boundary": {
+        "sha256": "acddc4dc89e4e7253a89b3714941e1675f892704510492d3cbc1e48aa399aacc",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "container",
+            "response": "consumed"
+          },
+          {
+            "method": "replace_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "normalized-strict",
+      "contract": "The current item is read with its _etag and replaced only if unchanged; a missing item is created. A 409 or 412 rereads and applies the change again. The returned document is normalized by _clean before it leaves the module.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_state_update_applies_to_a_concurrent_writers_version",
+        "functional_tests/test_knowledge_graph_store.py::test_ontology_revision_goes_up_only_when_types_change"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::create_version": {
+      "boundary": {
+        "sha256": "fbaed7be3920733fd37e2d3f48103922cf8b0adaa0436ff7843c8d148eb88388",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "cosmos_graph_versions_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "2b93af64ba73d201c680bcd727175deaf9d32411e6786bbc1adb953a7ef6880a"
+      },
+      "classification": "normalized-strict",
+      "contract": "The create reserves the version number: a 409 moves on to the next number. The returned document is normalized by _clean, and the workspace state is written afterwards through _update_item.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_store.py::test_unpublished_workspace_returns_nothing",
+        "functional_tests/test_knowledge_graph_store.py::test_publish_order_and_abandoned_builds"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_legacy_document_upgrade.py::_legacy_documents": {
       "boundary": {
