@@ -49,7 +49,7 @@ class Capture:
 
 raise SystemExit(pytest.main([
     "-q", "-p", "no:cacheprovider", "-p", "test_support.cosmos_network_guard",
-    r"functional_tests\test_orchestration_followup_citation_provenance.py"
+    "functional_tests/test_orchestration_followup_citation_provenance.py"
     "::test_chained_followup_keeps_original_lineage_without_another_search",
 ], plugins=[Capture()]))
 '''
