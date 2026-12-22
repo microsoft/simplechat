@@ -1,0 +1,207 @@
+# test_v2_conversation_access_viewer.py
+"""
+Browser test for reading a group's conversation through approved access.
+Version: 1.0.357
+Implemented in: 1.0.357
+
+This test ensures that Read is offered only on conversations the person has approval for, that
+opening one sends one read, that the conversation is shown with nothing that edits, downloads,
+approves or opens part of it, that images are named and never loaded, that a refusal is explained
+and the list is checked again, and that nothing is offered while the setting is off. It uses the
+built local bundle with intercepted APIs.
+"""
+
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import pytest
+from playwright.sync_api import expect
+
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
+from ui_tests.test_v2_conversation_usage import UsageFixture, usage_row
+
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
+
+SCREENSHOTS = Path(__file__).resolve().parents[1] / "artifacts" / "conversation_access"
+SETTING = "enable_workspace_conversation_access_requests"
+BASE = "/api/workspaces/group/group-a/conversation-access"
+ENDS = "2099-01-10T12:00:00+00:00"
+ANSWER = """Acme paid <img src=x onerror=alert(1)> (Source: ledger.pdf, Page: 3) [#doc-1_3]. Also (A document from another workspace).
+
+![Site photo](https://images.example.test/site.png)
+
+- [ ] Check the total
+
+```simpleimage
+{"title": "Poster", "prompt": "A poster"}
+```
+
+```simplechart
+{"version": 1, "kind": "bar", "chartType": "bar", "title": "Payments", "options": {"showDataTable": true}, "table": {"columns": ["Label", "Paid"], "rows": [["Nov", 4]]}, "data": {"labels": ["Nov"], "datasets": [{"label": "Paid", "data": [4]}]}}
+```
+
+```mermaid
+flowchart LR
+  A[Invoice] --> B[Payment]
+```
+"""
+
+
+def conversation(**values):
+    return {
+        "conversation": {"id": "conversation-1", "kind": "personal", "title": "Vendor payments",
+                         "owner": {"id": "ana", "display_name": "Ana Analyst", "email": "ana@example.test"}},
+        "access": {"grant_id": "approval:a1", "expires_at": ENDS},
+        "content_scope": "whole", "other_workspace_count": 1, "hidden_turn_count": 0, "truncated": False,
+        "messages": [
+            {"id": "m1", "role": "user", "author": "Ana Analyst", "timestamp": "2026-12-01T10:00:00Z",
+             "content": "Who paid? <b>now</b>"},
+            {"id": "m2", "role": "file", "timestamp": "2026-12-01T10:01:00Z", "file_name": "diary.txt",
+             "uploaded": True, "content_shown": False},
+            {"id": "m3", "role": "assistant", "author": "Auditor", "model": "gpt", "timestamp": "2026-12-01T10:02:00Z",
+             "content": ANSWER, "citations": [
+                 {"type": "document", "in_workspace": True, "title": "Ledger 2026", "file_name": "ledger.pdf",
+                  "document_id": "doc-1", "citation_id": "doc-1_3", "location_label": "Page", "location_value": "3",
+                  "classification": ""},
+                 {"type": "document", "in_workspace": False, "title": "A document from another workspace"},
+                 {"type": "document", "in_workspace": False, "title": "A document from another workspace"},
+             ]},
+            {"id": "m4", "role": "user", "author": "Ana Analyst", "timestamp": "2026-12-01T10:03:00Z",
+             "content": "", "masked": "all"},
+        ],
+        **values,
+    }
+
+
+class AccessFixture(UsageFixture):
+    """The group's list with approved access on, and one conversation this person may read."""
+
+    def __init__(self, page):
+        self.access_on = True
+        self.answer = (200, conversation())
+        self.access_calls = []
+        self.grants = [{"id": "approval:a1", "status": "active", "expires_at": ENDS,
+                        "coverage": {"mode": "conversations", "conversation_ids": ["conversation-1"], "as_of": None}}]
+        self.image_loads = []
+        super().__init__(page)
+        self.rows = [usage_row(1, conversation_title="Vendor payments"), usage_row(2, conversation_title="Holiday rota")]
+        page.on("request", lambda request: self.image_loads.append(request.url)
+                if "images.example.test" in request.url else None)
+
+    def _bootstrap(self):
+        payload = super()._bootstrap()
+        payload["features"][SETTING] = self.access_on
+        return payload
+
+    def _route(self, route):
+        path = urlsplit(route.request.url).path
+        if not path.startswith(BASE):
+            super()._route(route)
+            return
+        self.access_calls.append((route.request.method, path.removeprefix(BASE)))
+        if path.endswith("/grants"):
+            route.fulfill(json={"grants": self.grants})
+            return
+        status, body = self.answer
+        route.fulfill(status=status, json=body)
+
+    def reads(self):
+        return [path for _method, path in self.access_calls if path != "/grants"]
+
+
+@pytest.fixture
+def access_ui(page):
+    return AccessFixture(page)
+
+
+def open_list(ui, **values):
+    ui.open("/groups/group-a/conversations", **values)
+    listing = ui.page.get_by_test_id("conversation-usage-list")
+    expect(listing.get_by_role("heading", name="Holiday rota")).to_be_visible()
+    return listing
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_an_approved_conversation_can_be_read_and_nothing_else(access_ui, theme, width, height):
+    page = access_ui.page
+    listing = open_list(access_ui, theme=theme, width=width, height=height)
+    read = listing.get_by_role("button", name=re.compile("^Read "))
+    expect(read).to_have_count(1)
+    expect(read).to_have_accessible_name("Read Vendor payments")
+    assert access_ui.reads() == []
+
+    read.click()
+    dialog = page.get_by_role("dialog", name="Vendor payments")
+    expect(dialog.get_by_text("Who paid? <b>now</b>")).to_be_visible()
+    expect(dialog.get_by_role("note")).to_contain_text("not change, export or join it")
+    expect(dialog.get_by_text("Attached file: diary.txt. Its content is not shown.")).to_be_visible()
+    expect(dialog.get_by_text("This message is masked.")).to_be_visible()
+    expect(dialog.get_by_text("ledger.pdf, Page 3")).to_be_visible()
+    expect(dialog.get_by_text("[Image not shown: Site photo]")).to_be_visible()
+    expect(dialog.get_by_text("An image was proposed here. It is not shown.")).to_be_visible()
+    expect(dialog.get_by_text("Payments", exact=True)).to_be_visible()
+    expect(dialog.get_by_role("checkbox")).to_be_disabled()
+    expect(dialog.get_by_role("button", name="Make the diagram larger")).to_be_visible()
+
+    # Closing, the diagram's zoom and the chart's data are all there is to press.
+    names = [button.get_attribute("aria-label") or button.inner_text().strip() for button in dialog.get_by_role("button").all()]
+    assert [name for name in names if re.search("edit|png|download|export|expand|style|colou?r|approve|copy|reply", name, re.I)] == []
+    expect(dialog.get_by_role("textbox")).to_have_count(0)
+    expect(dialog.locator("img, video, audio")).to_have_count(0)
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(SCREENSHOTS / f"viewer-{theme}-{width}.png"))
+
+    dialog.get_by_text("3 sources").click()
+    expect(dialog.get_by_role("link", name="Ledger 2026")).to_have_attribute(
+        "href", re.compile(r"/groups/group-a/documents\?document_id=doc-1$"))
+    expect(dialog.get_by_text("2 documents from other workspaces")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    expect(read).to_be_focused()
+    # Every read is recorded, so opening once must read once, and nothing may write.
+    assert access_ui.reads() == ["/conversations/conversation-1"]
+    assert {method for method, _path in access_ui.access_calls} == {"GET"}
+    assert access_ui.image_loads == []
+
+
+def test_a_restricted_or_cut_conversation_says_so(access_ui):
+    access_ui.answer = (200, conversation(content_scope="workspace_turns", hidden_turn_count=3, truncated=True))
+    open_list(access_ui).get_by_role("button", name="Read Vendor payments").click()
+    note = access_ui.page.get_by_role("dialog").get_by_role("note")
+    expect(note).to_contain_text("3 other turns are left out")
+    expect(note).to_contain_text("Only its first part is shown")
+
+
+def test_a_refusal_is_explained_and_the_list_checked_again(access_ui):
+    listing = open_list(access_ui)
+    access_ui.answer = (403, {"error": "You don't have approved access to this conversation.", "code": "refused"})
+    access_ui.grants = []
+    listing.get_by_role("button", name="Read Vendor payments").click()
+    dialog = access_ui.page.get_by_role("dialog", name="Vendor payments")
+    expect(dialog.get_by_role("alert")).to_contain_text("You don't have approved access")
+    assert access_ui.reads() == ["/conversations/conversation-1"]
+    dialog.get_by_role("button", name="Close").click()
+    expect(listing.get_by_role("button", name=re.compile("^Read "))).to_have_count(0)
+
+
+def test_the_conversation_goes_when_the_access_ends(access_ui):
+    page = access_ui.page
+    listing = open_list(access_ui)
+    ends = page.evaluate("new Date(Date.now() + 6000).toISOString()")
+    access_ui.answer = (200, conversation(access={"grant_id": "approval:a1", "expires_at": ends}))
+    listing.get_by_role("button", name="Read Vendor payments").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_text("Who paid?")).to_be_visible()
+    expect(dialog.get_by_role("alert")).to_contain_text("has ended", timeout=20000)
+    expect(dialog.get_by_text("Who paid?")).to_have_count(0)
+
+
+def test_nothing_is_offered_or_asked_while_the_setting_is_off(access_ui):
+    access_ui.access_on = False
+    listing = open_list(access_ui)
+    expect(listing.get_by_role("button", name=re.compile("^Read "))).to_have_count(0)
+    expect(listing.get_by_text("needs approval from a different person")).to_have_count(0)
+    assert access_ui.access_calls == []

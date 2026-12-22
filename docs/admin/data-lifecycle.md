@@ -225,8 +225,9 @@ version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
 approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
-recorded in Activity Logs. Asking for access is not available in this version, so turning this on
-has no effect yet. See
+recorded in Activity Logs. Asking for access is not available in this version, so nobody can be
+given it yet. Turning this on already changes the notice on a group's page and in chat, which then
+says an owner or admin can read a conversation if a different person approves. See
 [Conversation Content Access](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/CONVERSATION_CONTENT_ACCESS.md).
 
 | Setting | What it does | Default | Notes |

@@ -4,7 +4,7 @@
 
 In a group workspace, an Owner or Admin can be given approved access to read a conversation that used the group's documents. Access needs two people: the one who reads, and a different one who approved. It is read-only, ends by itself, can be revoked, and every conversation opened is recorded.
 
-This version has the access record, the check and the read API. Asking for access, approving it and the screens are not part of it yet, so nobody can be given access.
+This version has the access record, the check, the read API and the screen that shows a conversation. Asking for access and approving it are not part of it yet, so nobody can be given access.
 
 **Version implemented: 1.0.357**
 
@@ -55,6 +55,18 @@ An answer's own words are shown as they are, so they can describe a document fro
 
 A conversation longer than 5,000 messages is cut, and the response says so.
 
+### The screen
+
+In a group's **Conversations** list, **Read** appears on each conversation the person has access to, with the date the access ends. It opens the conversation in a dialog. Control Center and personal and public workspaces never offer it.
+
+- The dialog keeps its own copy of the conversation and does not use the chat page's state, so nothing that acts on an open chat can act on it.
+- Charts and diagrams have no Edit or download. Image proposals can't be approved. Checklists can't be ticked.
+- Images and clips linked in an answer are named and not loaded, so opening a conversation sends nothing to other sites.
+- Citations in the text don't open. The list of sources under an answer links to the group's documents.
+- Opening a conversation reads it once, so it is recorded once. When the access ends, the conversation is removed from the screen.
+
+While the setting is on, the notice on the group's page and in chat says that an owner or admin can read a conversation only if a different person approves, and for a limited time.
+
 ### API
 
 | Route | Returns |
@@ -90,12 +102,16 @@ Turning the first setting off stops all reading at once. Grants keep running and
 - `functions_conversation_access.py`: the grant, its dates and the check
 - `functions_conversation_access_view.py`: what a reader sees
 - `route_backend_conversation_access.py`: the API
+- `v2_ui/src/lib/conversationAccess.ts`, `v2_ui/src/components/workspace/GrantedConversationViewer.tsx`: the screen
+- `v2_ui/src/components/chat/readOnlyMessage.ts`: tells charts, diagrams and other message parts that they can only be read
 
 ## Testing and validation
 
 - `functional_tests/test_conversation_access_check.py`: each condition, ending, revoking and creating a grant
 - `functional_tests/test_conversation_access_view.py`: what is shown and what is not
 - `functional_tests/test_conversation_access_routes.py`: recording, refusals, and that nothing else uses a grant
+- `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered and what the notices say
+- `ui_tests/test_v2_conversation_access_viewer.py`: the screen, including that it edits, downloads and loads nothing
 
 ### Limitations
 
