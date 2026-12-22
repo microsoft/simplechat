@@ -51,6 +51,7 @@ ACTIONS_SECTIONS = (
     "actions-config",
     "planetary-computer-card",
     "shared-map-server-card",
+    "azure-maps-lookups-card",
 )
 
 # Built-in action toggles that used to be declared under `actions-config` and now

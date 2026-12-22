@@ -32,6 +32,7 @@ from collaboration_models import is_shared_conversation_backing
 from functions_authentication import *
 from functions_content import *
 from functions_settings import *
+from functions_upload_limits import upload_size_refusal
 from functions_document_readiness import documents_available, documents_unavailable_message
 from functions_chat_model_catalog import (
     build_chat_model_catalog as _build_chat_model_catalog,
@@ -82,6 +83,7 @@ from functions_public_workspaces import (
 from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 from functions_appinsights import log_event
 from functions_document_provenance import chat_upload_origin
+from functions_document_usage import USE_KIND_ATTACHED, record_document_usage
 from functions_chat_bootstrap_cache import (
     build_chat_bootstrap_cache_key,
     get_cached_chat_bootstrap_payload,
@@ -91,6 +93,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
 from functions_route_errors import log_route_exception
+from functions_geojson import GeoJsonValidationError, load_geojson_file, render_geojson_text
 from public_errors import PublicPermissionError, PublicValueError, public_error_message
 
 # Names other modules take from this one, through `from route_frontend_chats import *` or by name.
@@ -111,6 +114,7 @@ CHAT_WORKSPACE_UPLOAD_EXTENSIONS = (
     | TABULAR_EXTENSIONS
     | SCHEMA_EXTENSIONS
     | EMAIL_EXTENSIONS
+    | GEOSPATIAL_EXTENSIONS
     | {'doc', 'docm', 'html', 'txt', 'md', 'json', 'xml', 'yaml', 'yml', 'log'}
 )
 
@@ -1116,9 +1120,9 @@ def register_route_frontend_chats(bp):
         
         file.seek(0, os.SEEK_END)
         file_length = file.tell()
-        max_file_size_bytes = settings.get('max_file_size_mb') * 1024 * 1024
-        if file_length > max_file_size_bytes:
-            return jsonify({'error': 'File size exceeds maximum allowed size'}), 400
+        size_refusal = upload_size_refusal(file.filename, file_length, settings)
+        if size_refusal:
+            return jsonify({'error': size_refusal}), 413
         file.seek(0)
 
         filename = secure_filename(file.filename)
@@ -1294,6 +1298,10 @@ def register_route_frontend_chats(bp):
                 }), 500
 
         if workspace_document_info:
+            record_document_usage(
+                conversation_item, [workspace_document_info.get('document_id')],
+                USE_KIND_ATTACHED, message_id=file_message_id,
+            )
             try:
                 workspace_file_name = workspace_document_info.get('file_name') or filename
                 workspace_scope = workspace_document_info.get('scope') or workspace_upload_scope
@@ -1589,6 +1597,13 @@ def register_route_frontend_chats(bp):
                 extracted_content  = extract_text_file(temp_file_path)
             elif file_ext_nodot == 'md':
                 extracted_content  = extract_markdown_file(temp_file_path)
+            elif file_ext_nodot == 'geojson':
+                try:
+                    extracted_content = render_geojson_text(load_geojson_file(temp_file_path), filename)
+                except (GeoJsonValidationError, OSError, UnicodeDecodeError) as e:
+                    log_route_exception('upload_file', e)
+                    reason = public_error_message(e, 'The file could not be read as UTF-8 text.', context='upload_file')
+                    return jsonify({'error': f'{filename} is not valid GeoJSON. {reason}'}), 400
             elif file_ext_nodot == 'json':
                 with open(temp_file_path, 'r', encoding='utf-8') as f:
                     parsed_json = json.load(f)

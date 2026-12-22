@@ -88,6 +88,7 @@ const AZURE_MAPS_PLUGIN_TYPE = 'azure_maps_openlayers';
 const AZURE_MAPS_DEFAULT_ENDPOINT = 'https://atlas.microsoft.com';
 const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
 const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
+const AZURE_MAPS_LOOKUP_GROUPS = ['place_lookup', 'routing', 'nearby_search'];
 const ROCKSDB_PLUGIN_TYPE = 'rocksdb';
 const ROCKSDB_AUTH_SCHEME_NONE = 'none';
 const ROCKSDB_AUTH_SCHEME_BEARER = 'bearer';
@@ -773,6 +774,7 @@ export class PluginModalStepper {
     document.getElementById('plugin-auth-identity-select').addEventListener('change', () => this.handleActionIdentityChange('openapi'));
     document.getElementById('mcp-preconfiguration').addEventListener('change', () => this.applyMcpPreconfiguration());
     document.getElementById('azure-maps-source')?.addEventListener('change', () => this.toggleAzureMapsSourceFields());
+    document.getElementById('azure-maps-auth-type')?.addEventListener('change', () => this.toggleAzureMapsSourceFields());
     document.getElementById('mcp-server-profile').addEventListener('change', () => this.applyMcpServerProfile());
     document.getElementById('mcp-transport').addEventListener('change', () => this.toggleMcpTransportFields());
     document.getElementById('mcp-auth-method').addEventListener('change', () => this.toggleMcpAuthFields());
@@ -5181,9 +5183,9 @@ export class PluginModalStepper {
             }
           }
         } else if (isAzureMapsVisible) {
-          const azureMapsKey = document.getElementById('azure-maps-key').value.trim();
-          if (!this.usesSharedMapServer() && !azureMapsKey) {
-            this.showError('Azure Maps subscription key is required.');
+          const azureMapsError = this.getAzureMapsSignInError();
+          if (azureMapsError) {
+            this.showError(azureMapsError);
             return false;
           }
         } else if (isLogAnalyticsVisible) {
@@ -6127,18 +6129,77 @@ export class PluginModalStepper {
     const shared = this.usesSharedMapServer();
     document.getElementById('azure-maps-credentials-card')?.classList.toggle('d-none', shared);
     document.getElementById('azure-maps-shared-source-help')?.classList.toggle('d-none', !shared);
+    const identity = this.usesAzureMapsIdentity();
+    document.getElementById('azure-maps-identity-fields')?.classList.toggle('d-none', !identity);
+    document.getElementById('azure-maps-key-fields')?.classList.toggle('d-none', identity);
+  }
+
+  usesAzureMapsIdentity() {
+    return !this.usesSharedMapServer() && document.getElementById('azure-maps-auth-type')?.value === 'identity';
+  }
+
+  getAzureMapsSignInError() {
+    if (this.usesSharedMapServer()) {
+      return '';
+    }
+    if (this.usesAzureMapsIdentity()) {
+      return document.getElementById('azure-maps-client-id')?.value.trim() ? '' : 'Azure Maps account client ID is required.';
+    }
+    return document.getElementById('azure-maps-key')?.value.trim() ? '' : 'Azure Maps subscription key is required.';
+  }
+
+  setAzureMapsSignIn(plugin) {
+    const endpointSelect = document.getElementById('azure-maps-endpoint');
+    const endpoint = plugin?.endpoint || AZURE_MAPS_DEFAULT_ENDPOINT;
+    if (endpointSelect) {
+      endpointSelect.querySelector('[data-saved-endpoint]')?.remove();
+      if (![...endpointSelect.options].some(option => option.value === endpoint)) {
+        // An action saved with another address keeps it.
+        const saved = new Option(endpoint, endpoint);
+        saved.dataset.savedEndpoint = 'true';
+        endpointSelect.add(saved);
+      }
+      endpointSelect.value = endpoint;
+    }
+    const authType = document.getElementById('azure-maps-auth-type');
+    if (authType) {
+      authType.value = plugin?.auth?.type === 'identity' ? 'identity' : 'key';
+    }
+    const clientId = document.getElementById('azure-maps-client-id');
+    if (clientId) {
+      clientId.value = (plugin?.additionalFields || plugin?.additional_fields || {}).azure_maps_client_id || '';
+    }
+  }
+
+  getAzureMapsLookupGroups() {
+    return Object.fromEntries(AZURE_MAPS_LOOKUP_GROUPS.map(group =>
+      [group, Boolean(document.getElementById(`azure-maps-lookup-${group}`)?.checked)]));
+  }
+
+  setAzureMapsLookupGroups(groups) {
+    AZURE_MAPS_LOOKUP_GROUPS.forEach(group => {
+      const toggle = document.getElementById(`azure-maps-lookup-${group}`);
+      if (toggle) {
+        toggle.checked = groups?.[group] === true;
+      }
+    });
   }
 
   getAzureMapsConfiguration() {
     const mapSource = this.getAzureMapsSource();
     const shared = mapSource === AZURE_MAPS_SOURCE_SHARED_SERVER;
+    const identity = this.usesAzureMapsIdentity();
     return {
-      endpoint: AZURE_MAPS_DEFAULT_ENDPOINT,
-      auth: {
+      endpoint: document.getElementById('azure-maps-endpoint')?.value || AZURE_MAPS_DEFAULT_ENDPOINT,
+      auth: identity ? { type: 'identity', identity: 'managed_identity' } : {
         type: 'key',
         key: shared ? '' : (document.getElementById('azure-maps-key')?.value.trim() || '')
       },
-      additionalFields: { map_source: mapSource },
+      additionalFields: {
+        map_source: mapSource,
+        lookup_groups: this.getAzureMapsLookupGroups(),
+        ...(identity ? { azure_maps_client_id: document.getElementById('azure-maps-client-id')?.value.trim() || '' } : {})
+      },
       identityId: ''
     };
   }
@@ -6468,8 +6529,9 @@ export class PluginModalStepper {
 
     if (testKey === 'azureMaps') {
       const azureMapsConfig = this.getAzureMapsConfiguration();
-      if (azureMapsConfig.additionalFields.map_source !== AZURE_MAPS_SOURCE_SHARED_SERVER && !azureMapsConfig.auth.key && !this.isEditMode) {
-        throw new Error('Enter the Azure Maps subscription key before testing the connection.');
+      const azureMapsError = this.getAzureMapsSignInError();
+      if (azureMapsError && (this.usesAzureMapsIdentity() || !this.isEditMode)) {
+        throw new Error(azureMapsError);
       }
       return azureMapsConfig;
     }
@@ -7277,6 +7339,8 @@ export class PluginModalStepper {
           ? AZURE_MAPS_SOURCE_SHARED_SERVER
           : AZURE_MAPS_SOURCE_DIRECT;
       }
+      this.setAzureMapsLookupGroups(additionalFields.lookup_groups);
+      this.setAzureMapsSignIn(plugin);
       this.toggleAzureMapsSourceFields();
     } else if (this.isLogAnalyticsType(plugin.type)) {
       this.populateLogAnalyticsConfiguration(plugin);
@@ -7941,7 +8005,7 @@ export class PluginModalStepper {
     } else if (isMcpType) {
       return document.getElementById('mcp-endpoint').value.trim();
     } else if (isAzureMapsType) {
-      return AZURE_MAPS_DEFAULT_ENDPOINT;
+      return this.getAzureMapsConfiguration().endpoint;
     } else if (isLogAnalyticsType) {
       return this.getLogAnalyticsConfiguration().endpoint;
     } else if (isMsGraphType) {
@@ -8028,7 +8092,7 @@ export class PluginModalStepper {
     } else if (isMsGraphType) {
       return 'User';
     } else if (isAzureMapsType) {
-      return 'Subscription Key';
+      return this.usesAzureMapsIdentity() ? 'Managed Identity' : 'Subscription Key';
     } else if (isLogAnalyticsType) {
       if (this.getSelectedActionIdentity('logAnalytics')) {
         return 'Reusable Identity';
@@ -8677,7 +8741,7 @@ export class PluginModalStepper {
       } else if (isMsGraphType) {
         currentEndpoint = this.getEndpointValue();
       } else if (isAzureMapsType) {
-        currentEndpoint = AZURE_MAPS_DEFAULT_ENDPOINT;
+        currentEndpoint = this.getAzureMapsConfiguration().endpoint;
       } else if (isLogAnalyticsType) {
         currentEndpoint = this.getLogAnalyticsConfiguration().endpoint;
       } else if (isChartType) {
@@ -8752,8 +8816,9 @@ export class PluginModalStepper {
       } else if (isMsGraphType) {
         currentAuthType = 'user';
       } else if (isAzureMapsType) {
-        currentAuthType = 'key';
-        currentAuthKey = document.getElementById('azure-maps-key')?.value || '';
+        const azureMapsAuth = this.getAzureMapsConfiguration().auth;
+        currentAuthType = azureMapsAuth.type;
+        currentAuthKey = azureMapsAuth.key || '';
       } else if (isLogAnalyticsType) {
         const selectedIdentity = this.getSelectedActionIdentity('logAnalytics');
         currentAuthType = selectedIdentity ? 'identity' : (document.getElementById('log-analytics-auth-method')?.value || 'identity');
@@ -8803,7 +8868,7 @@ export class PluginModalStepper {
       } else if (isMsGraphType) {
         currentAdditionalFields = JSON.stringify(this.getMsGraphAdditionalFields(), null, 2);
       } else if (isAzureMapsType) {
-        currentAdditionalFields = '{}';
+        currentAdditionalFields = JSON.stringify(this.getAzureMapsConfiguration().additionalFields, null, 2);
       } else if (isLogAnalyticsType) {
         currentAdditionalFields = JSON.stringify(this.getLogAnalyticsConfiguration().additionalFields, null, 2);
       } else if (isChartType) {
@@ -9097,11 +9162,13 @@ export class PluginModalStepper {
     safeSetValue('plugin-auth-basic-password-generic');
     safeSetValue('plugin-auth-oauth2-token-generic');
     safeSetValue('azure-maps-key');
+    this.setAzureMapsSignIn(null);
     const azureMapsSourceSelect = document.getElementById('azure-maps-source');
     if (azureMapsSourceSelect) {
       azureMapsSourceSelect.value = AZURE_MAPS_SOURCE_DIRECT;
       this.toggleAzureMapsSourceFields();
     }
+    this.setAzureMapsLookupGroups(null);
 
     // Step 3 fields - Planetary Computer Plugin
     if (document.getElementById('planetary-computer-source')) {

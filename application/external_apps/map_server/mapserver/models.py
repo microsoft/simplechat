@@ -1,9 +1,9 @@
 # models.py
 """Request bodies the map server accepts. Text is trimmed to its stored limits by validation.py."""
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class _Request(BaseModel):
@@ -56,3 +56,54 @@ class UpdateFeatureRequest(_Request):
 class RetractFeatureRequest(_Request):
     reason: str = Field(max_length=10000)
     phase_id: str = Field(default="", max_length=8)
+
+
+# --- Lookups. These limits hold whatever SimpleChat sends. ---
+
+Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Moment = Annotated[str, Field(max_length=40, pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$")]
+AvoidOption = Literal[
+    "limitedAccessHighways", "tollRoads", "ferries", "tunnels", "borderCrossings", "lowEmissionZones", "unpavedRoads",
+]
+
+
+class PointRequest(_Request):
+    longitude: Longitude
+    latitude: Latitude
+
+
+class GeocodeRequest(_Request):
+    query: str = Field(min_length=1, max_length=300)
+    limit: int = Field(default=5, ge=1, le=20)
+    longitude: Optional[Longitude] = None
+    latitude: Optional[Latitude] = None
+
+
+class SearchRequest(PointRequest):
+    query: str = Field(min_length=1, max_length=300)
+    radius_m: int = Field(ge=1, le=50000)
+    limit: int = Field(default=10, ge=1, le=25)
+
+
+class RouteRequest(_Request):
+    stops: List[Tuple[Longitude, Latitude]] = Field(min_length=2, max_length=25)
+    mode: Literal["driving", "truck", "walking"] = "driving"
+    avoid: List[AvoidOption] = Field(default_factory=list, max_length=7)
+    depart_at: Optional[Moment] = None
+
+
+class ReachableAreaRequest(PointRequest):
+    mode: Literal["driving", "truck"] = "driving"
+    seconds: Optional[int] = Field(default=None, ge=1, le=7200)
+    meters: Optional[int] = Field(default=None, ge=1, le=200000)
+
+    @model_validator(mode="after")
+    def one_budget(self) -> "ReachableAreaRequest":
+        if (self.seconds is None) == (self.meters is None):
+            raise ValueError("Give either seconds or meters.")
+        return self
+
+
+class TimezoneRequest(PointRequest):
+    at: Optional[Moment] = None

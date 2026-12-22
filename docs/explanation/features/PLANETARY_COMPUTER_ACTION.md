@@ -5,7 +5,7 @@
 A built-in action type that searches Earth-observation catalogs, describes what it finds, and lists the scenes in chat. It
 is the first imagery source for raster layers on maps (microsoft/simplechat#2268).
 
-- **Implemented in version:** 1.0.348
+- **Implemented in version:** 1.0.364
 - **Issue:** microsoft/simplechat#2267, part of microsoft/simplechat#2264
 - **Dependencies:** none added. Requests use `requests` through the guarded action transport; a GeoCatalog uses `azure-identity`.
 - **Off by default:** `enable_planetary_computer_action`
@@ -66,9 +66,9 @@ Landsat, drawn from red (low) to green (high).
 
 ### Logging
 
-Each request logs its operation, source, collection id, HTTP status, outcome and duration. `plugin_function_logger` takes
-`shape_only_parameters`: the named arguments are written to the structured log and the console by type and length only.
-`search_scenes` marks `area_json` and `filters_json`. The values stay in the conversation's record of the call.
+Each request logs its operation, source, collection id, HTTP status, outcome and duration. `search_scenes`
+is recorded with `plugin_function_logger(..., log_content=False)`, so the log and the console hold neither its arguments nor
+its error text. The values stay in the conversation's record of the call.
 
 ## Endpoints confirmed
 
@@ -97,7 +97,7 @@ See the [action reference](../../reference/actions/planetary-computer.md) and
 - `functional_tests/test_planetary_computer_plugin.py`: requests, input checks, limits, normalization from recorded
   replies, hosts, tokens, presets, logging.
 - `functional_tests/test_planetary_computer_connection.py`, `test_planetary_computer_admin_switch.py`,
-  `test_plugin_invocation_shape_only_parameters.py`, `test_v2_scene_results_logic.mjs`.
+  `test_planetary_computer_search_logging.py`, `test_v2_scene_results_logic.mjs`.
 - `ui_tests/test_workspace_planetary_computer_action_modal.py`.
 
 ### Known limitations

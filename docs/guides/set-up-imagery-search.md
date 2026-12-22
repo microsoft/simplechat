@@ -4,14 +4,14 @@ title: "Set up imagery search"
 description: "Let agents search satellite imagery from the public Planetary Computer catalog or your own GeoCatalog."
 section: "Guides"
 audience: admin
-version: "1.0.348"
+version: "1.0.364"
 ---
 
 ## What this does
 
 The [Planetary Computer action]({{ '/reference/actions/planetary-computer/' | relative_url }}) lets agents search satellite
 imagery, elevation, land cover and other Earth-observation data by place and date. This guide turns it on and connects it
-to one of its two catalogs. Available from version **1.0.348**.
+to one of its two catalogs. Available from version **1.0.364**.
 
 ## Choose a catalog
 

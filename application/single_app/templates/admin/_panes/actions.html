@@ -340,4 +340,35 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Location lookups: billed Azure Maps calls that Azure Maps actions can turn on -->
+                <div class="card p-3 mb-4" id="azure-maps-lookups-card">
+                    <h5 class="card-title">
+                        <i class="bi bi-geo-alt me-2"></i>Azure Maps Location Lookups
+                    </h5>
+                    <p class="text-muted small">
+                        Lets Azure Maps actions look up places, addresses, nearby places, routes, reachable areas and time zones. Each action also chooses which ones it offers. What a person looks up is sent to Azure Maps, and Azure Maps bills each lookup.
+                    </p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_azure_maps_lookups" name="enable_azure_maps_lookups" {% if settings.enable_azure_maps_lookups %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_azure_maps_lookups">Allow Location Lookups</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="azure_maps_lookup_limit_per_user">Lookups per person</label>
+                            <input class="form-control" type="number" min="1" max="10000" id="azure_maps_lookup_limit_per_user" name="azure_maps_lookup_limit_per_user" value="{{ settings.azure_maps_lookup_limit_per_user or 60 }}">
+                            <div class="form-text">In the limit window, across all conversations.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="azure_maps_lookup_limit_per_conversation">Lookups per conversation</label>
+                            <input class="form-control" type="number" min="1" max="10000" id="azure_maps_lookup_limit_per_conversation" name="azure_maps_lookup_limit_per_conversation" value="{{ settings.azure_maps_lookup_limit_per_conversation or 30 }}">
+                            <div class="form-text">In the limit window, by everyone in the conversation.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="azure_maps_lookup_limit_window_seconds">Limit window (seconds)</label>
+                            <input class="form-control" type="number" min="60" max="86400" id="azure_maps_lookup_limit_window_seconds" name="azure_maps_lookup_limit_window_seconds" value="{{ settings.azure_maps_lookup_limit_window_seconds or 600 }}">
+                            <div class="form-text">600 seconds is 10 minutes.</div>
+                        </div>
+                    </div>
+                </div>
             </div>

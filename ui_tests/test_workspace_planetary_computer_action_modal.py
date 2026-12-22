@@ -1,8 +1,8 @@
 # test_workspace_planetary_computer_action_modal.py
 """
 UI test for the Planetary Computer action: its modal section and the scene list in chat.
-Version: 1.0.348
-Implemented in: 1.0.348
+Version: 1.0.364
+Implemented in: 1.0.364
 
 This test ensures users can create an action for the public catalog with no credentials, that the
 GeoCatalog choice shows its address field and is not offered outside a global action, and that a

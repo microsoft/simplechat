@@ -1,12 +1,13 @@
 # test_workspace_azure_maps_action_modal.py
 """
 UI test for the workspace Azure Maps action modal.
-Version: 0.241.046
+Version: 1.0.347
 Implemented in: 0.241.046
 
 This test ensures users can select the Azure Maps action type, provide only an
-Azure Maps subscription key, review the dedicated summary state, and save the
-action without falling back to the generic endpoint form.
+Azure Maps subscription key, choose which location lookups the action offers,
+review the dedicated summary state, and save the action without falling back to
+the generic endpoint form.
 """
 
 import json
@@ -115,8 +116,18 @@ def test_workspace_azure_maps_action_modal(playwright):
         expect(page.locator("#generic-config-section")).to_be_hidden()
         expect(page.locator("#sql-config-section")).to_be_hidden()
         expect(page.locator("#cosmos-config-section")).to_be_hidden()
-        expect(page.locator("#azure-maps-config-section")).to_contain_text("Only the Azure Maps subscription key is required")
+        expect(page.locator("#azure-maps-config-section")).to_contain_text("Choose where the maps come from")
+        lookups = {name: page.locator(f"#azure-maps-lookup-{name}") for name in ("place_lookup", "routing", "nearby_search")}
+        for toggle in lookups.values():
+            expect(toggle).not_to_be_checked()
+        expect(page.locator("#azure-maps-lookups-card")).to_contain_text("bills each one")
+        lookups["place_lookup"].check()
 
+        page.locator("#azure-maps-auth-type").select_option("identity")
+        expect(page.locator("#azure-maps-client-id")).to_be_visible()
+        expect(page.locator("#azure-maps-key")).to_be_hidden()
+        page.locator("#azure-maps-auth-type").select_option("key")
+        expect(page.locator("#azure-maps-client-id")).to_be_hidden()
         page.locator("#azure-maps-key").fill("maps-key-123")
         page.locator("#plugin-modal-skip").click()
 
@@ -128,6 +139,7 @@ def test_workspace_azure_maps_action_modal(playwright):
 
         expect(modal).to_be_hidden()
         assert len(validation_requests) == 1, "Expected the shared validation endpoint to be called once."
+        assert '"place_lookup":true' in json.dumps(validation_requests).replace(" ", "").replace("\\", ""), validation_requests
         assert not admin_validation_requests, "Workspace action save should not call the admin validation endpoint."
         assert len(saved_payloads) == 1, "Expected the workspace action save request to be submitted once."
 

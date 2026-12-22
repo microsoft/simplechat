@@ -487,7 +487,7 @@ def test_chat_publication_paths_persist_tracking_and_aggregates():
         "**citation_tracking,",
         "**stream_citation_tracking,",
         "initialize_conversation_used_document_tracking(conversation_item)",
-        "merge_cited_documents_into_conversation(",
+        "merge_cited_documents_and_record_usage(",
         "'hybrid_citations': hybrid_citations_list",
         "'web_search_citations': web_search_citations_list",
     ]
@@ -497,7 +497,7 @@ def test_chat_publication_paths_persist_tracking_and_aggregates():
         if snippet not in route_source
     ]
     assert not missing, f"Missing chat citation tracking wiring: {missing}"
-    assert route_source.count("merge_cited_documents_into_conversation(") >= 4
+    assert route_source.count("merge_cited_documents_and_record_usage(") >= 4
     assert "Copy the exact bracketed citation ID shown after the supporting excerpt." in route_source
     assert 'reason="chat_stream_interrupted"' in route_source
     assert route_source.count("collect_stream_response_conversation_metadata()") >= 4
@@ -570,12 +570,12 @@ def test_collaboration_and_workflow_propagate_tracking_contract():
         "used_documents",
     ):
         assert field_name in collaboration_source
-    assert "rebuild_conversation_used_documents(conversation_doc, remaining_messages)" in collaboration_source
+    assert "rebuild_used_documents_and_reconcile_usage(conversation_doc, remaining_messages)" in collaboration_source
     assert "'cited_hybrid_citations': serialized_assistant_message.get(" in collaboration_route_source
     assert "stream_payload['done'] = True" in collaboration_route_source
     assert "'conversation_kind': serialized_final_conversation.get(" in collaboration_route_source
     assert "citation_tracking = build_cited_source_subsets(" in workflow_source
-    assert "merge_cited_documents_into_conversation(" in workflow_source
+    assert "merge_cited_documents_and_record_usage(" in workflow_source
     assert "(Source: {file_name}, {location_label}: {location_value}) [#{citation_id}]" in workflow_source
     assert "'sheet_name': sheet_name" in workflow_source
     assert "resolve_citation_location(" in workflow_source

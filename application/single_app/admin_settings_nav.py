@@ -181,6 +181,7 @@ ADMIN_NAV = [
                     {"id": "actions-config", "label": "Global Actions", "icon": "bi-plugin"},
                     {"id": "planetary-computer-card", "label": "Planetary Computer", "icon": "bi-globe-americas"},
                     {"id": "shared-map-server-card", "label": "Shared Map Server", "icon": "bi-map"},
+                    {"id": "azure-maps-lookups-card", "label": "Azure Maps Location Lookups", "icon": "bi-geo-alt"},
                 ],
             },
             {

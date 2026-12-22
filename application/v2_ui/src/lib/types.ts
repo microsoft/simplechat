@@ -11,6 +11,7 @@ import type { ReasoningResolution } from './reasoning';
 import type { ContentScreeningSummary } from './contentScreening';
 import type { ImageReferenceRequest } from './imageReferences';
 import type { PublicWorkspaceSelection } from './publicChatScope';
+import type { UploadSizeLimits } from './uploadSizeLimits';
 import type { CredentialRequest } from './actionCredentialTypes';
 
 export type Json = Record<string, unknown>;
@@ -233,6 +234,24 @@ export interface DocumentOriginSummary {
     href?: string;
     /** When the originating workflow run started, for a workflow the reader may open. */
     run_started_at?: string;
+}
+
+/** How a conversation used a document. */
+export type DocumentUseKind = 'cited' | 'selected' | 'attached';
+
+/** One conversation that used a document and that this reader can open. */
+export interface DocumentUsageEntry {
+    title: string;
+    href: string;
+    use_kinds: DocumentUseKind[];
+    last_used_at?: string;
+}
+
+export interface DocumentUsageResponse {
+    document_id?: string;
+    group_id?: string;
+    public_workspace_id?: string;
+    usage?: unknown;
 }
 
 export interface WorkspaceDocument {
@@ -1339,6 +1358,8 @@ export interface BootstrapPayload {
     };
     /** Sanitized settings. Never contains keys, secrets or connection strings. */
     settings: Json;
+    /** Upload limits by file type; an older server sends only `settings.max_file_size_mb`. */
+    upload_size_limits?: UploadSizeLimits;
 }
 
 /**

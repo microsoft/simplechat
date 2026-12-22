@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from test_support.upload_limits import load_upload_limits
+
 
 TEST_ROOT = Path(__file__).resolve().parent
 APP_ROOT = TEST_ROOT.parent / "application" / "single_app"
@@ -60,6 +62,7 @@ class OneNoteIngestionTests(unittest.TestCase):
         self.namespace.update({
             "logging": logging,
             "ONENOTE_MAX_CHUNKS": onenote.ONENOTE_MAX_CHUNKS,
+            "get_max_file_size_bytes": load_upload_limits().get_max_file_size_bytes,
             "OneNoteExtractionError": onenote.OneNoteExtractionError,
             "extract_onenote": lambda source, maximum, **kwargs: self.result,
             "get_settings": lambda: self.settings,

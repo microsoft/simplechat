@@ -345,6 +345,8 @@ class ScreeningUiFixture(WorkspaceAuthoringFixture):
                 "processing": 1, "errors": 2, "recent": len(self.documents),
                 "shared_with_me": 0, "by_tag": {}, "by_classification": {},
             })
+        elif entry.method == "GET" and entry.path.startswith("/api/documents/") and entry.path.endswith("/usage"):
+            self._json(route, {"document_id": entry.path.split("/")[3], "usage": []})
         elif entry.method == "GET" and entry.path.startswith("/api/documents/"):
             identifier = entry.path.rsplit("/", 1)[-1]
             document = next((item for item in self.documents if item["id"] == identifier), None)

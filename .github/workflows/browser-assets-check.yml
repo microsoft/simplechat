@@ -4,7 +4,7 @@ on:
   push:
     branches: [Development]
   pull_request:
-    branches: [Development]
+    branches: [Development, feature/geospatial]  # Temporary: remove when feature/geospatial merges into Development (#2264)
     paths:
       - 'application/**'
       - 'docs/**'

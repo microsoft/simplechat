@@ -2,8 +2,8 @@
 # test_planetary_computer_connection.py
 """
 Functional test for the Planetary Computer action's connection test.
-Version: 1.0.348
-Implemented in: 1.0.348
+Version: 1.0.364
+Implemented in: 1.0.364
 
 This test ensures that the connection test reports a reachable, refused, unreachable and disallowed
 catalog in words a person can act on, reads past the cache, and never repeats an address or a token.

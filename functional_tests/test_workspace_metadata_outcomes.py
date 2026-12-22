@@ -22,6 +22,7 @@ import pytest
 from azure.cosmos._cosmos_responses import CosmosDict
 
 from test_support.app_source import run_definitions
+from test_support.upload_limits import load_upload_limits
 from test_m365_cosmos_sdk_contract import cosmos_factory  # noqa: F401
 from test_cosmos_wave5a_document_access_read_switch import (
     FakeCosmosContainer, _load_document_access_index_module, _succeeded_backfill_state,
@@ -246,6 +247,7 @@ def test_upload_dispatcher_preserves_ready_content_after_metadata_failure(
     for name in ("TABULAR", "IMAGE", "DOCUMENT", "VIDEO", "AUDIO", "VISIO", "EMAIL", "ONENOTE"):
         namespace[f"{name}_EXTENSIONS"] = set()
     namespace.update({
+        "upload_size_refusal": load_upload_limits().upload_size_refusal,
         "os": os, "allowed_file": lambda value: True, "current_extraction": lambda value: None,
         "PUBLICATION_BINDING": "generated_artifact_publication",
         "sync_chat_upload_workspace_attachment_status": lambda value: True,

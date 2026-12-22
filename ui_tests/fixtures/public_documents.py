@@ -397,6 +397,8 @@ class PublicDocumentsFixture(PublicWorkspaceFixture):
                             if self.viewer_may_see(workspace_id, row)
                         ],
                     })
+                elif len(parts) == 2 and parts[1] == "usage":
+                    self._json(route, {"document_id": identifier, "public_workspace_id": workspace_id, "usage": []})
                 else:
                     assert len(parts) == 1
                     self._json(route, served(record))

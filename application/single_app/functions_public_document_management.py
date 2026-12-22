@@ -60,6 +60,7 @@ from functions_public_document_access import (
     require_public_document_management_context,
 )
 from functions_settings import get_settings, is_enhanced_extraction_enabled
+from functions_upload_limits import build_upload_refusal, effective_upload_limit
 from utils_cache import invalidate_public_workspace_search_cache
 
 
@@ -562,7 +563,7 @@ def validate_public_download_response(user_id, workspace_id, documents):
         assert_document_available(document, user_id, public_workspace_id=workspace_id, purpose="download", metadata_reader=reader)
 
 
-def _save_upload(file, maximum_bytes):
+def _save_upload(file, limit):
     suffix = os.path.splitext(file.filename)[1].lower()
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temporary:
         path = temporary.name
@@ -570,8 +571,8 @@ def _save_upload(file, maximum_bytes):
         try:
             while chunk := file.stream.read(1024 * 1024):
                 size += len(chunk)
-                if size > maximum_bytes:
-                    raise PublicDocumentOperationError("The file exceeds the configured upload size limit.", 400)
+                if size > limit.max_bytes:
+                    raise PublicDocumentOperationError(build_upload_refusal(file.filename, limit), 400)
                 temporary.write(chunk)
             if size == 0:
                 raise PublicDocumentOperationError("Empty files cannot be uploaded.", 400)
@@ -586,9 +587,6 @@ def upload_public_documents(user_id, workspace_id, files, executor):
     _workspace, _role, settings = require_public_document_management_context(user_id, workspace_id, "upload")
     if not files:
         raise PublicDocumentOperationError("Select at least one file.", 400)
-    maximum_bytes = int(float(settings.get("max_file_size_mb", 16)) * 1024 * 1024)
-    if maximum_bytes <= 0:
-        raise PublicDocumentOperationError("The upload size limit is unavailable.", 503)
     accepted, errors = [], []
     for file in files:
         path = None
@@ -599,7 +597,7 @@ def upload_public_documents(user_id, workspace_id, files, executor):
                 raise PublicDocumentOperationError("A valid file name is required.", 400)
             if not allowed_file(name):
                 raise PublicDocumentOperationError("This file type is not allowed.", 400)
-            path = _save_upload(file, maximum_bytes)
+            path = _save_upload(file, effective_upload_limit(name, settings))
             require_public_document_management_context(user_id, workspace_id, "upload")
             document_id = str(uuid.uuid4())
             create_document(

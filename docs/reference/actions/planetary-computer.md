@@ -13,7 +13,7 @@ audience: user
 ## What this action does
 
 Lets an agent search satellite imagery, elevation, land cover and other Earth-observation data by place and date, and
-describe what it finds. Available from version **1.0.348**.
+describe what it finds. Available from version **1.0.364**.
 
 An action reads one of two catalogs:
 

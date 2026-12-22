@@ -27,7 +27,8 @@ def test_advanced_codeql_preserves_branch_and_periodic_coverage(workflow):
     events = workflow["on"]
     expected = {"main", "Staging", "Development", "paullizer-react-v2-ui"}
     assert set(events["push"]["branches"]) == expected
-    assert set(events["pull_request"]["branches"]) == expected
+    # feature/geospatial is temporary: remove when it merges into Development (#2264).
+    assert set(events["pull_request"]["branches"]) == expected | {"feature/geospatial"}
     assert "workflow_dispatch" in events
     assert "pull_request_target" not in events
     assert events["schedule"] == [{"cron": "17 4 * * 1"}]

@@ -1168,12 +1168,56 @@
               </div>
             </div>
 
+            <div class="card border-0 shadow-sm mb-3" id="azure-maps-lookups-card">
+              <div class="card-body p-3">
+                <div class="config-section-label">
+                  <i class="bi bi-search me-2"></i>Location Lookups
+                </div>
+                <div class="form-text mb-2">Optional. A lookup sends what people look up to Azure Maps, which bills each one. Lookups work once an admin allows them under Admin Settings, Actions, Azure Maps Location Lookups.</div>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" role="switch" id="azure-maps-lookup-place_lookup">
+                  <label class="form-check-label" for="azure-maps-lookup-place_lookup">Look up places, addresses and time zones</label>
+                </div>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" role="switch" id="azure-maps-lookup-routing">
+                  <label class="form-check-label" for="azure-maps-lookup-routing">Get routes and reachable areas</label>
+                </div>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" role="switch" id="azure-maps-lookup-nearby_search">
+                  <label class="form-check-label" for="azure-maps-lookup-nearby_search">Find places nearby</label>
+                </div>
+              </div>
+            </div>
+
             <div class="card border-0 shadow-sm mb-0" id="azure-maps-credentials-card">
               <div class="card-body p-3">
                 <div class="config-section-label">
                   <i class="bi bi-geo-alt me-2"></i>Azure Maps Credentials
                 </div>
-                <div class="mb-0">
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label for="azure-maps-endpoint" class="form-label">Azure Maps service</label>
+                    <select class="form-select" id="azure-maps-endpoint">
+                      <option value="https://atlas.microsoft.com" selected>Global</option>
+                      <option value="https://us.atlas.microsoft.com">United States data residency</option>
+                      <option value="https://eu.atlas.microsoft.com">Europe data residency</option>
+                      <option value="https://atlas.azure.us">Azure Government</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="azure-maps-auth-type" class="form-label">Sign-in</label>
+                    <select class="form-select" id="azure-maps-auth-type">
+                      <option value="key" selected>Subscription key</option>
+                      <option value="identity">Managed identity</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="mb-0 d-none" id="azure-maps-identity-fields">
+                  <label for="azure-maps-client-id" class="form-label">Azure Maps account client ID <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control" id="azure-maps-client-id" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" />
+                  <div class="form-text">On the account's Authentication page in the Azure portal. Give SimpleChat's identity the Azure Maps Data Reader role on the account. No key is stored.</div>
+                </div>
+                <div class="mb-0" id="azure-maps-key-fields">
                   <label for="azure-maps-key" class="form-label">Subscription Key <span class="text-danger">*</span></label>
                   <input type="password" class="form-control" id="azure-maps-key" placeholder="Azure Maps subscription key" autocomplete="new-password" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" />
                   <div class="form-text">The browser receives only a short-lived proxy token. The raw subscription key stays in the stored action configuration.</div>

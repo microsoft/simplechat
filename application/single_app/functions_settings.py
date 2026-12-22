@@ -1861,6 +1861,43 @@ def normalize_image_connection_api_version_settings(settings):
     return changed
 
 
+# The default general upload limit is also the most an admin can set: a larger file would be refused
+# by the request ceiling (config.MAX_CONTENT_LENGTH).
+DEFAULT_MAX_FILE_SIZE_MB = 5000
+MAX_FILE_SIZE_MB_CEILING = 5000
+
+# Ceilings for the file types whose reader has a lower limit (functions_upload_limits.py).
+UPLOAD_CATEGORY_LIMIT_DEFAULTS = {
+    'upload_limit_extraction_mb': 500,
+    'upload_limit_picture_mb': 64,
+    'upload_limit_tabular_mb': 250,
+    'upload_limit_geospatial_mb': 100,
+    'upload_limit_audio_mb': 300,
+    'upload_limit_video_mb': 2000,
+}
+
+
+def normalize_upload_limit_mb(value, default, maximum):
+    """A limit in whole megabytes; a missing, malformed or non-positive one is the default."""
+    try:
+        megabytes = int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        megabytes = 0
+    return min(megabytes if megabytes > 0 else default, maximum)
+
+
+def get_max_file_size_mb(settings):
+    """The general upload limit in megabytes."""
+    return normalize_upload_limit_mb(
+        (settings or {}).get('max_file_size_mb'), DEFAULT_MAX_FILE_SIZE_MB, MAX_FILE_SIZE_MB_CEILING,
+    )
+
+
+def get_max_file_size_bytes(settings):
+    """The general upload limit in bytes. Every reader of ``max_file_size_mb`` goes through here."""
+    return get_max_file_size_mb(settings) * 1024 * 1024
+
+
 def get_settings(use_cosmos=False, include_source=False):
     default_settings = {
         'enable_model_catalog_online_updates': False,
@@ -1903,6 +1940,11 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_shared_map_server': False,
         'shared_map_server_url': '',
         'shared_map_server_audience': '',
+        # Azure Maps location lookups (functions_azure_maps_lookup_action.py). Each one is billed, so they start off.
+        'enable_azure_maps_lookups': False,
+        'azure_maps_lookup_limit_per_user': 60,
+        'azure_maps_lookup_limit_per_conversation': 30,
+        'azure_maps_lookup_limit_window_seconds': 600,
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
@@ -2598,7 +2640,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'front_door_url': '',
 
         # Other
-        'max_file_size_mb': 150,
+        'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
+        **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,

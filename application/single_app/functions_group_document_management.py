@@ -54,6 +54,7 @@ from functions_group_document_access import (
     require_group_document_management_context,
 )
 from functions_settings import get_settings, is_enhanced_extraction_enabled
+from functions_upload_limits import build_upload_refusal, effective_upload_limit
 from utils_cache import invalidate_group_search_cache
 
 
@@ -556,7 +557,7 @@ def validate_group_download_response(user_id, group_id, documents):
         assert_document_available(document, user_id, group_id, purpose="download", metadata_reader=reader)
 
 
-def _save_upload(file, maximum_bytes):
+def _save_upload(file, limit):
     suffix = os.path.splitext(file.filename)[1].lower()
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temporary:
         path = temporary.name
@@ -564,8 +565,8 @@ def _save_upload(file, maximum_bytes):
         try:
             while chunk := file.stream.read(1024 * 1024):
                 size += len(chunk)
-                if size > maximum_bytes:
-                    raise GroupDocumentOperationError("The file exceeds the configured upload size limit.", 400)
+                if size > limit.max_bytes:
+                    raise GroupDocumentOperationError(build_upload_refusal(file.filename, limit), 400)
                 temporary.write(chunk)
             if size == 0:
                 raise GroupDocumentOperationError("Empty files cannot be uploaded.", 400)
@@ -580,9 +581,6 @@ def upload_group_documents(user_id, group_id, files, executor):
     _group, _role, settings = require_group_document_management_context(user_id, group_id, "upload")
     if not files:
         raise GroupDocumentOperationError("Select at least one file.", 400)
-    maximum_bytes = int(float(settings.get("max_file_size_mb", 16)) * 1024 * 1024)
-    if maximum_bytes <= 0:
-        raise GroupDocumentOperationError("The upload size limit is unavailable.", 503)
     accepted, errors = [], []
     for file in files:
         path = None
@@ -593,7 +591,7 @@ def upload_group_documents(user_id, group_id, files, executor):
                 raise GroupDocumentOperationError("A valid file name is required.", 400)
             if not allowed_file(name):
                 raise GroupDocumentOperationError("This file type is not allowed.", 400)
-            path = _save_upload(file, maximum_bytes)
+            path = _save_upload(file, effective_upload_limit(name, settings))
             require_group_document_management_context(user_id, group_id, "upload")
             document_id = str(uuid.uuid4())
             create_document(

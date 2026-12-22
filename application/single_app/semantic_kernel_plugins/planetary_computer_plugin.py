@@ -178,7 +178,7 @@ class PlanetaryComputerPlugin(BasePlugin):
 
         return self._answer("describe_collection", read)
 
-    @plugin_function_logger("PlanetaryComputerPlugin", shape_only_parameters=("area_json", "filters_json"))
+    @plugin_function_logger("PlanetaryComputerPlugin", log_content=False)
     @kernel_function(
         description=(
             "Search one collection for scenes over an area and period. The chat shows the scenes as a list. "

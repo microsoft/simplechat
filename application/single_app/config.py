@@ -18,6 +18,7 @@ mimetypes.add_type('application/vnd.ms-outlook', '.msg')
 mimetypes.add_type('application/onenote', '.one')
 mimetypes.add_type('application/onenote', '.onepkg')
 mimetypes.add_type('application/xml', '.xsd')
+mimetypes.add_type('application/geo+json', '.geojson')
 import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
@@ -72,7 +73,9 @@ __all__ = [
     "BASE_ALLOWED_EXTENSIONS",
     "DOCUMENT_EXTENSIONS",
     "EMAIL_EXTENSIONS",
+    "GEOSPATIAL_EXTENSIONS",
     "IMAGE_EXTENSIONS",
+    "MAX_CONTENT_LENGTH",
     "ONENOTE_EXTENSIONS",
     "SCHEMA_EXTENSIONS",
     "TABULAR_EXTENSIONS",
@@ -168,7 +171,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.348"
+VERSION = "1.0.364"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -268,6 +271,7 @@ SCHEMA_EXTENSIONS = {'xsd'}
 VISIO_EXTENSIONS = {'vsdx'}
 EMAIL_EXTENSIONS = {'msg'}
 ONENOTE_EXTENSIONS = {'one', 'onepkg'}
+GEOSPATIAL_EXTENSIONS = {'geojson'}
 
 # Updates to image, video, audio, or Visio extensions should also be made in static/js/chat/chat-enhanced-citations.js if the new file types can be natively rendered in the browser.
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'bmp', 'tiff', 'tif', 'heif', 'heic'}
@@ -303,6 +307,7 @@ def get_allowed_extensions(enable_video=False, enable_audio=False):
     extensions.update(VISIO_EXTENSIONS)
     extensions.update(EMAIL_EXTENSIONS)
     extensions.update(ONENOTE_EXTENSIONS)
+    extensions.update(GEOSPATIAL_EXTENSIONS)
 
     if enable_video:
         extensions.update(VIDEO_EXTENSIONS)
@@ -337,6 +342,10 @@ def get_allowed_extension_categories(enable_video=False, enable_audio=False, ena
             'name': 'OneNote (typed text and tables)',
             'extensions': ONENOTE_EXTENSIONS,
         },
+        {
+            'name': 'Maps and geospatial data',
+            'extensions': GEOSPATIAL_EXTENSIONS,
+        },
     ]
 
     if enable_audio:
@@ -369,7 +378,8 @@ ALLOWED_EXTENSIONS = get_allowed_extensions(enable_video=True, enable_audio=True
 
 # Admin UI specific extensions (for logo/favicon uploads)
 ALLOWED_EXTENSIONS_IMG = {'png', 'jpg', 'jpeg'}
-MAX_CONTENT_LENGTH = 5000 * 1024 * 1024  # 5000 MB AKA 5 GB
+# The largest request the app accepts: a 5 GiB file plus 16 MiB for the multipart framing around it.
+MAX_CONTENT_LENGTH = 5 * 1024 ** 3 + 16 * 1024 ** 2
 
 # Add Support for Custom Azure Environments
 CUSTOM_GRAPH_URL_VALUE = os.getenv("CUSTOM_GRAPH_URL_VALUE", "")
@@ -972,6 +982,12 @@ cosmos_document_access_index_container_name = "document_access_index"
 cosmos_document_access_index_container = cosmos_database.create_container_if_not_exists(
     id=cosmos_document_access_index_container_name,
     partition_key=PartitionKey(path="/scope_key")
+)
+
+cosmos_document_usage_container_name = "document_usage"
+cosmos_document_usage_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_document_usage_container_name,
+    partition_key=PartitionKey(path="/document_id")
 )
 
 cosmos_content_screening_container_name = "content_screening"

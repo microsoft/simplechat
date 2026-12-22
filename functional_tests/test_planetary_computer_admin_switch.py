@@ -2,8 +2,8 @@
 # test_planetary_computer_admin_switch.py
 """
 Functional test for the Planetary Computer action type's admin switch and scope rule.
-Version: 1.0.348
-Implemented in: 1.0.348
+Version: 1.0.364
+Implemented in: 1.0.364
 
 This test ensures that the type is off by default and, while off, is left out of the catalogs a
 person or the planner chooses from, cannot be created, tested or loaded, and refuses its own calls,

@@ -79,6 +79,13 @@ from openai import AzureOpenAI
 from typing import List
 from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
+from functions_geojson import (
+    GeoJsonValidationError,
+    build_geojson_chunks,
+    geojson_document_metadata,
+    load_geojson_file,
+    summarize_geojson,
+)
 from functions_document_status import (
     is_document_processing_complete,
     is_document_processing_failure,
@@ -109,6 +116,7 @@ from functions_document_revisions import (
     set_document_chunk_visibility,
 )
 from functions_document_tag_filters import normalize_tag
+from functions_document_usage import delete_usage_for_document
 from functions_document_origin import (
     ORIGIN_FIELD_NAMES,
     DocumentOriginError,
@@ -175,7 +183,8 @@ from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
 # After the star imports: functions_search passes on functions_content's get_settings wrapper.
-from functions_settings import get_settings
+from functions_settings import get_max_file_size_bytes, get_settings
+from functions_upload_limits import upload_size_refusal
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (
@@ -1471,9 +1480,7 @@ def require_xsd_ingestion_capability(
             str(file_name or ""),
             xsd_logical_path,
         ),
-        "max_file_size_bytes": int(
-            effective_settings.get("max_file_size_mb", 16) or 16
-        ) * 1024 * 1024,
+        "max_file_size_bytes": get_max_file_size_bytes(effective_settings),
     }
 
 
@@ -6170,6 +6177,7 @@ def delete_document(
                 item=document_id,
                 partition_key=document_id
             )
+        delete_usage_for_document(document_id)
         projection = delete_document_access_index_for_document_fail_open(
             document_item,
             operation='document_deleted',
@@ -10104,6 +10112,127 @@ def process_json(document_id, user_id, temp_file_path, original_filename, enable
     # Return the count of chunks actually saved
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
+
+def process_geojson(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
+    """
+    Processes GeoJSON (RFC 7946) files.
+
+    The file is validated as a FeatureCollection, Feature or Geometry, then indexed as a file
+    summary (geometry types, feature count, bounding box) followed by per-feature records with
+    properties and coordinates. With Enhanced Citations the original file is stored unchanged,
+    so map tools can read the full geometry. Uses the JSON chunk size setting.
+    """
+    is_group = group_id is not None
+    is_public_workspace = public_workspace_id is not None
+
+    update_callback(status="Validating GeoJSON file...")
+    try:
+        geojson_data = load_geojson_file(temp_file_path)
+    except GeoJsonValidationError as e:
+        raise Exception(f"{original_filename} is not valid GeoJSON: {e}")
+    except (OSError, UnicodeDecodeError) as e:
+        raise Exception(f"Error reading GeoJSON file {original_filename}: {e}")
+
+    if enable_enhanced_citations:
+        args = {
+            "temp_file_path": temp_file_path,
+            "user_id": user_id,
+            "document_id": document_id,
+            "blob_filename": original_filename,
+            "update_callback": update_callback
+        }
+
+        if is_group:
+            args["group_id"] = group_id
+        elif is_public_workspace:
+            args["public_workspace_id"] = public_workspace_id
+
+        upload_to_blob(**args)
+
+    update_callback(status="Processing GeoJSON file...")
+    chunk_config = get_chunk_size_config(get_settings())
+    max_chunk_size_chars = chunk_config.get('json', {}).get('value', 4000)
+    chunks = build_geojson_chunks(geojson_data, original_filename, max_chunk_size_chars)
+    summary = summarize_geojson(geojson_data)
+    update_callback(**geojson_document_metadata(summary))
+    log_event(
+        "[GEOJSON_INGESTION] Built index chunks",
+        extra={
+            "document_id": document_id,
+            "root_type": summary["root_type"],
+            "feature_count": summary["feature_count"],
+            "geometry_type_counts": summary["geometry_type_counts"],
+            "vertex_count": summary["vertex_count"],
+            "chunk_count": len(chunks),
+        },
+        level=logging.INFO,
+    )
+
+    total_chunks_saved = 0
+    total_embedding_tokens = 0
+    embedding_model_name = None
+    update_callback(number_of_pages=len(chunks))
+
+    for idx, chunk_content in enumerate(chunks, start=1):
+        update_callback(
+            current_file_chunk=idx,
+            status=f"Saving chunk {idx}/{len(chunks)}..."
+        )
+        args = {
+            "page_text_content": chunk_content,
+            "page_number": idx,
+            "file_name": original_filename,
+            "user_id": user_id,
+            "document_id": document_id
+        }
+
+        if is_public_workspace:
+            args["public_workspace_id"] = public_workspace_id
+        elif is_group:
+            args["group_id"] = group_id
+
+        token_usage = save_chunks(**args)
+        total_chunks_saved += 1
+
+        if token_usage:
+            total_embedding_tokens += token_usage.get('total_tokens', 0)
+            if not embedding_model_name:
+                embedding_model_name = token_usage.get('model_deployment_name')
+
+    settings = get_settings()
+    enable_extract_meta_data = settings.get('enable_extract_meta_data', False)
+    if auto_extract_metadata and enable_extract_meta_data and total_chunks_saved > 0:
+        try:
+            update_callback(status="Extracting final metadata...")
+            args = {
+                "document_id": document_id,
+                "user_id": user_id
+            }
+
+            if public_workspace_id:
+                args["public_workspace_id"] = public_workspace_id
+            elif group_id:
+                args["group_id"] = group_id
+
+            document_metadata = extract_document_metadata(**args)
+
+            if document_metadata:
+                update_fields = {k: v for k, v in document_metadata.items() if v is not None and v != ""}
+                if update_fields:
+                    update_fields['status'] = "Final metadata extracted"
+                    update_callback(**update_fields)
+                else:
+                    update_callback(status="Final metadata extraction yielded no new info")
+        except Exception as e:
+            log_event(
+                "[GEOJSON_INGESTION] Final metadata extraction failed.",
+                extra={"document_id": document_id, "error_type": type(e).__name__, "error": str(e)},
+                level=logging.WARNING,
+            )
+            update_callback(status="Processing complete (metadata extraction warning)")
+
+    return total_chunks_saved, total_embedding_tokens, embedding_model_name
+
 TABULAR_SCHEMA_SUMMARY_MAX_SHEETS = 8
 TABULAR_SCHEMA_SUMMARY_MAX_COLUMNS = 12
 TABULAR_SCHEMA_SUMMARY_MAX_PREVIEW_ROWS = 3
@@ -10678,7 +10807,7 @@ def process_onenote(document_id, user_id, temp_file_path, original_filename, ena
 
     try:
         settings = get_settings()
-        max_file_size_bytes = int(settings.get("max_file_size_mb", 16) * 1024 * 1024)
+        max_file_size_bytes = get_max_file_size_bytes(settings)
         chunk_config = get_chunk_size_config(settings)
         target_words = chunk_config["txt"]["value"]
         max_characters = get_embedding_safe_chunk_characters(settings)
@@ -12112,8 +12241,9 @@ def process_audio_document(
     # 1) size guard
     file_size = os.path.getsize(temp_file_path)
     print(f"File size: {file_size} bytes")
-    if file_size > 300 * 1024 * 1024:
-        raise ValueError("Audio exceeds 300 MB limit.")
+    size_refusal = upload_size_refusal(original_filename, file_size, settings)
+    if size_refusal:
+        raise ValueError(size_refusal)
 
     # 2) prepare speech configuration
     settings = get_settings()
@@ -12728,7 +12858,6 @@ def _process_document_upload_background_impl(
     settings = get_settings()
     enable_enhanced_citations = settings.get('enable_enhanced_citations', False) # Default to False if missing
     enable_extract_meta_data = settings.get('enable_extract_meta_data', False) # Used by DI flow
-    max_file_size_bytes = settings.get('max_file_size_mb', 16) * 1024 * 1024
 
     # Get allowed extensions from config.py to determine which processing function to call
     tabular_extensions = tuple('.' + ext for ext in TABULAR_EXTENSIONS)
@@ -12779,8 +12908,9 @@ def _process_document_upload_background_impl(
              raise ValueError(f"File type {file_ext} is not allowed.")
 
         file_size = os.path.getsize(temp_file_path)
-        if file_size > max_file_size_bytes:
-            raise ValueError(f"File exceeds maximum allowed size ({max_file_size_bytes / (1024*1024):.1f} MB).")
+        size_refusal = upload_size_refusal(original_filename, file_size, settings)
+        if size_refusal:
+            raise ValueError(size_refusal)
 
         update_doc_callback(
             status=f"Processing file {original_filename}, type: {file_ext}",
@@ -12873,6 +13003,10 @@ def _process_document_upload_background_impl(
                 total_chunks_saved, total_embedding_tokens, embedding_model_name = result
             else:
                 total_chunks_saved = result
+        elif file_ext == '.geojson':
+            total_chunks_saved, total_embedding_tokens, embedding_model_name = process_geojson(
+                **{k: v for k, v in processor_args_without_auto_metadata.items() if k != "file_ext"}
+            )
         elif file_ext == '.json':
             result = process_json(**{k: v for k, v in processor_args_without_auto_metadata.items() if k != "file_ext"})
             if isinstance(result, tuple) and len(result) == 3:
