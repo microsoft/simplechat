@@ -468,7 +468,8 @@ def test_no_module_records_citations_without_the_index():
 def test_selections_uploads_and_deletes_reach_the_index():
     assert application_calls("record_selected_sources") == {"route_backend_chats": 4}
     recorders = application_calls("record_document_usage")
-    assert recorders.pop("functions_document_usage")
+    own_calls = recorders.pop("functions_document_usage", 0)
+    assert own_calls
     assert recorders == {"route_backend_orchestration": 1, "route_frontend_chats": 1}
     assert application_calls("delete_usage_for_document") == {"functions_documents": 1}
     assert application_calls("delete_usage_for_conversation") == {

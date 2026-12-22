@@ -63,7 +63,6 @@ DOCUMENT_USE_KINDS = (USE_KIND_CITED, USE_KIND_SELECTED, USE_KIND_ATTACHED)
 
 CONVERSATION_KIND_PERSONAL = "personal"
 CONVERSATION_KIND_WORKFLOW = "workflow"
-CONVERSATION_KIND_COLLABORATIVE = "collaborative"
 
 _WRITE_ATTEMPTS = 4
 # "all" is the composer's value for "no single document", never a document id.
@@ -96,8 +95,8 @@ def _utc_text(value=None):
 
 def _log_failure(message, error, **ids):
     log_event(
-        f"[DocumentUsage] {message}",
-        extra={**ids, "error_type": type(error).__name__},
+        "[DocumentUsage] A document usage update failed.",
+        extra={**ids, "detail": message, "error_type": type(error).__name__},
         level=logging.WARNING,
     )
 
@@ -106,7 +105,7 @@ def _run(operation, arguments):
     try:
         operation(*arguments)
     except Exception as exc:
-        _log_failure("A document usage update failed.", exc, operation=operation.__name__)
+        _log_failure("The background update raised.", exc, operation=operation.__name__)
 
 
 def _submit(operation, *arguments):

@@ -5,6 +5,13 @@ Version: 0.261.438
 Implemented in: 0.261.096
 Contextual action return labels extended in: 0.261.333
 Native model menu contrast regression added in: 0.261.438
+Updated for the current agent and action editors: 1.0.336 (saved references no longer show raw
+ids, an action type is chosen after authoring permissions load, MCP edits are discovered before
+saving, MCP server templates share one select, and sending with an agent reads the
+action-recovery context and action health first and names the agent's catalog_key).
+Reset and discard checks wait for the restored text to render, and the stale-agent and action-type
+checks wait for the list and catalogue they read: 1.0.336
+Choosing an instruction reference no longer takes the keyboard back a frame later: 1.0.336
 
 Run against a fresh production V2 build with the existing pytest-playwright
 runner. The imported connect_options fixture supports an authenticated Azure
@@ -106,6 +113,16 @@ def assert_patch(ui, path, revision, updates, *, clear=(), removed=()):
     )
 
 
+def answer_agent_send_checks(page):
+    """Answer the two reads a send with an agent makes before streaming.
+
+    The composer first reads the action-recovery CSRF context, then asks whether the agent's
+    actions are ready; the closed fixture answers neither.
+    """
+    page.route("**/api/action-recovery/context", lambda route: route.fulfill(json={"csrf_token": "authoring-csrf"}))
+    page.route("**/api/chat/action-health", lambda route: route.fulfill(json={"state": "ready"}))
+
+
 def assert_action_save_blocked(ui):
     """Disabled Save and visible submit-time validation must both prevent writes."""
     count = len(ui.editor_writes)
@@ -190,7 +207,12 @@ def configure_agent(page, agent_type, name):
 
 
 def begin_action(page, action_type, name):
+    # A type chosen before the editor has loaded and confirmed authoring permissions is not applied.
+    expect(page.get_by_role("heading", name="New action", exact=True)).to_be_visible()
+    expect(page.get_by_text("Checking action authoring permissions…", exact=True)).to_have_count(0)
     action_field(page, "Action type").select_option(action_type)
+    expect(action_field(page, "Action type")).to_have_value(action_type)
+    expect(page.get_by_role("region", name="Configuration", exact=True)).to_be_attached()
     name_field(page, "action").fill(name)
     page.get_by_label("Description", exact=True).fill("A browser-authored workspace action.")
     if action_type == "agent":
@@ -354,7 +376,9 @@ def test_mixed_bindings_preserve_legacy_unknown_references_and_self_call_protect
     editor_section(page, "Actions")
     expect(assigned_action(page, "Workspace API")).to_be_checked()
     expect(assigned_action(page, "Call self")).to_be_disabled()
-    expect(page.get_by_text("unavailable-action", exact=True)).to_be_visible()
+    # A saved reference the catalogue cannot resolve stays listed for review, without its raw id.
+    expect(page.get_by_role("button", name="Remove unavailable action", exact=True)).to_be_visible()
+    expect(page.get_by_text("unavailable-action", exact=True)).to_have_count(0)
     assigned_action(page, "Call reviewer").check()
     assigned_action(page, "Workspace MCP").check()
     assert save_resource(ui, "agent", identifier=AGENT_ID).status == 200
@@ -397,8 +421,11 @@ def test_denied_action_catalog_does_not_block_unrelated_agent_edit(workspace_ui)
     editor_section(page, "Actions")
     expect(page.get_by_role("alert").filter(has_text="Actions cannot be listed")).to_be_visible()
     expect(page.get_by_role("checkbox", name=re.compile("^Assign "))).to_have_count(0)
-    expect(page.get_by_text("legacy-tool", exact=True)).to_be_visible()
-    expect(page.get_by_text("unavailable-action", exact=True)).to_be_visible()
+    # Both saved references stay listed for review, numbered, without their raw ids.
+    expect(page.get_by_role("button", name="Remove unavailable action 1", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Remove unavailable action 2", exact=True)).to_be_visible()
+    expect(page.get_by_text("legacy-tool", exact=True)).to_have_count(0)
+    expect(page.get_by_text("unavailable-action", exact=True)).to_have_count(0)
     editor_section(page, "Instructions")
     instructions = page.get_by_role("textbox", name="Instructions", exact=True)
     expect(instructions).to_be_enabled()
@@ -941,6 +968,7 @@ def test_agent_advanced_json_validation_nested_changes_false_zero_and_default_to
     settings_input.fill("[]")
     expect(page.get_by_role("alert").filter(has_text="JSON object")).to_be_visible()
     page.get_by_role("button", name="Reset JSON text to current settings", exact=True).click()
+    expect(settings_input).not_to_have_value("[]")
     assert json.loads(settings_input.input_value()) == before["other_settings"]
     edited_settings = copy.deepcopy(before["other_settings"])
     edited_settings["custom_policy"].update({"enabled": False, "limit": 0, "items": []})
@@ -1029,6 +1057,7 @@ def test_array_replacement_keeps_secrets_by_position_and_removes_omitted_fields(
     assert ui.agents[AGENT_ID] == before
     assert json.loads(field.input_value()) == settings
     page.get_by_role("button", name="Reset JSON text to current settings", exact=True).click()
+    expect(field).not_to_have_value(json.dumps(settings))
     assert json.loads(field.input_value()) == safe_settings
     expect(field).to_have_attribute("aria-invalid", "false")
     assert not ui.editor_writes
@@ -1111,6 +1140,37 @@ def test_new_array_mask_is_rejected_without_writing_or_dropping_the_draft(worksp
     assert ui.agents[AGENT_ID] == before
     assert ui.revision(AGENT_ID) == revision
     assert len(ui.editor_writes) == 0
+
+
+def test_moving_on_right_after_choosing_a_reference_keeps_the_keyboard(workspace_ui):
+    """A reference chosen with Tab places the caret in the same commit, never on a later frame
+    that would take the keyboard back from the field the reader moved to."""
+    ui, page = workspace_ui, workspace_ui.page
+    ui.open(f"/workspace/agents/{AGENT_ID}")
+    editor_section(page, "Instructions")
+    instructions = page.get_by_role("textbox", name="Instructions", exact=True)
+    brief = page.get_by_label("Instruction brief", exact=True)
+    instructions.fill("Use #action:Workspace")
+    expect(page.get_by_role("listbox", name="Instruction references", exact=True)).to_be_visible()
+    # Frames come late, as on a busy device, so anything left for a frame runs after the move.
+    page.evaluate("""() => {
+        const original = window.requestAnimationFrame.bind(window);
+        window.__releaseFrames = () => { window.requestAnimationFrame = original; };
+        window.requestAnimationFrame = (callback) => window.setTimeout(() => original(callback), 300);
+    }""")
+    try:
+        instructions.press("Tab")
+        expect(instructions).to_have_value('Use #action:"Workspace API" ')
+        expect(instructions).to_be_focused()
+        brief.focus()
+        page.wait_for_timeout(500)
+        expect(brief).to_be_focused()
+    finally:
+        page.evaluate("() => window.__releaseFrames()")
+    brief.press_sequentially("Review")
+    expect(brief).to_have_value("Review")
+    expect(instructions).to_have_value('Use #action:"Workspace API" ')
+    assert not ui.editor_writes
 
 
 def test_instruction_references_and_generation_never_overwrite_newer_draft(workspace_ui):
@@ -1201,7 +1261,8 @@ def test_templates_preview_confirm_apply_and_submit_without_saving_agent(workspa
     expect(page.get_by_label("Display name", exact=True)).to_have_value("Approved review example")
     assert not ui.editor_writes
     editor_section(page, "Actions")
-    expect(page.get_by_text("missing-template-tool", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Remove unavailable action", exact=True)).to_be_visible()
+    expect(page.get_by_text("missing-template-tool", exact=True)).to_have_count(0)
     editor_section(page, "Advanced")
     template_settings = json.loads(page.get_by_label("Additional settings JSON", exact=True).input_value())
     assert template_settings == {"custom_policy": {"enabled": False, "limit": 0}, "private": {}}
@@ -1220,7 +1281,7 @@ def test_templates_preview_confirm_apply_and_submit_without_saving_agent(workspa
     }}
     assert not ui.editor_writes
     editor_section(page, "Actions")
-    page.get_by_role("button", name="Remove action reference missing-template-tool", exact=True).click()
+    page.get_by_role("button", name="Remove unavailable action", exact=True).click()
     assert save_resource(ui, "agent").status == 201
     assert ui.agents[CREATED_AGENT_ID]["actions_to_load"] == []
     assert SECRET_MASK not in json.dumps(ui.agents[CREATED_AGENT_ID])
@@ -1340,6 +1401,7 @@ def test_use_in_chat_starts_fresh_with_exact_scoped_agent_and_no_model_override(
     ui, page = workspace_ui, workspace_ui.page
     before_messages = copy.deepcopy(ui.messages["existing-workspace-chat"])
     ui.agents[GLOBAL_AGENT_ID]["display_name"] = ui.agents[AGENT_ID]["display_name"]
+    answer_agent_send_checks(page)
     ui.open("/chat?conversationId=existing-workspace-chat")
     expect(page.get_by_text("An earlier conversation.", exact=True)).to_be_visible()
     page.get_by_role("link", name="My Workspace", exact=True).click()
@@ -1359,7 +1421,7 @@ def test_use_in_chat_starts_fresh_with_exact_scoped_agent_and_no_model_override(
     assert body["agent_info"] == {
         "id": identifier, "name": ui.agents[identifier]["name"],
         "display_name": "Workspace reviewer", "is_global": scope == "global", "is_group": False,
-        "group_id": None, "group_name": None,
+        "group_id": None, "group_name": None, "catalog_key": f"{scope}:{identifier}",
     }
     assert not {"model_deployment", "model_id", "model_endpoint_id", "model_provider"} & set(body)
     assert body["conversation_id"] != "existing-workspace-chat"
@@ -1372,9 +1434,12 @@ def test_use_in_chat_starts_fresh_with_exact_scoped_agent_and_no_model_override(
 def test_use_in_chat_refreshes_authorization_instead_of_using_stale_catalog(workspace_ui):
     ui, page = workspace_ui, workspace_ui.page
     ui.open("/workspace/agents")
+    use_in_chat = collection_item(page, AGENT_ID).get_by_role("link", name="Use in chat", exact=True)
+    # The agent is removed on the server only after the list showing it has been read.
+    expect(use_in_chat).to_be_visible()
     initial_bootstraps = len([request for request in ui.requests if request.path == "/api/v2/bootstrap"])
     del ui.agents[AGENT_ID]
-    collection_item(page, AGENT_ID).get_by_role("link", name="Use in chat", exact=True).click()
+    use_in_chat.click()
     expect(page.get_by_text("That agent is no longer available in this workspace.", exact=True)).to_be_visible()
     assert len([request for request in ui.requests if request.path == "/api/v2/bootstrap"]) > initial_bootstraps
     assert not any(request.path in ("/api/create_conversation", "/api/chat/stream") for request in ui.writes)
@@ -1433,6 +1498,7 @@ def test_group_use_in_chat_link_selects_the_agent_from_the_named_group(workspace
         group_catalogue_agent(FINANCE_GROUP, "Finance reviewer"),
         group_catalogue_agent(RESEARCH_GROUP, "Research reviewer"),
     ]
+    answer_agent_send_checks(page)
     ui.open(f"/chat?agent_id={GROUP_AGENT_ID}&agent_scope=group&agent_scope_id=group-research&new=1")
     expect(page.locator("#composer-input")).to_be_enabled()
     page.locator("#composer-input").fill("Review this evidence with the research agent.")
@@ -1444,6 +1510,7 @@ def test_group_use_in_chat_link_selects_the_agent_from_the_named_group(workspace
     assert body["agent_info"] == {
         "id": GROUP_AGENT_ID, "name": "group-reviewer", "display_name": "Research reviewer",
         "is_global": False, "is_group": True, "group_id": "group-research", "group_name": "Research",
+        "catalog_key": f"group:group-research:{GROUP_AGENT_ID}",
     }
     assert not {"model_deployment", "model_id", "model_endpoint_id", "model_provider"} & set(body)
     expect(page.get_by_text("Workspace review response.", exact=True)).to_be_visible()
@@ -1679,6 +1746,7 @@ def test_failed_openapi_import_retains_processed_specification_and_pending_sourc
         "heading", name="Workspace API", exact=True
     )).to_be_visible()
     page.get_by_role("button", name="Discard unprocessed source changes", exact=True).click()
+    expect(source).not_to_have_value('{"openapi": "unfinished')
     assert json.loads(source.input_value()) == before["additionalFields"]["openapi_spec_content"]
     assert ui.actions[ACTION_ID] == before
     assert not ui.editor_writes
@@ -1786,6 +1854,11 @@ def test_retired_mcp_requires_explicit_remote_reconfiguration(workspace_ui, them
     expect(page.get_by_text("cannot be executed in any workspace", exact=False)).to_have_count(0)
     assert ui.actions[MCP_ACTION_ID] == before
     assert not ui.editor_writes
+    # A changed endpoint or transport is saved only after its tools are discovered and approved.
+    assert_action_save_blocked(ui)
+    page.get_by_role("button", name="Discover MCP tools", exact=True).click()
+    expect(page.get_by_role("status").filter(has_text="Discovered 2 tools.")).to_be_visible()
+    assert not ui.editor_writes
     assert save_resource(ui, "action", identifier=MCP_ACTION_ID).status == 200
     assert ui.actions[MCP_ACTION_ID]["additionalFields"]["transport"] == "streamable_http"
     assert ui.actions[MCP_ACTION_ID]["endpoint"] == "https://mcp.example.test/reconfigured"
@@ -1804,20 +1877,36 @@ def test_mcp_reusable_identity_and_explicit_secret_header_removal(workspace_ui):
     page.get_by_role("button", name="Remove header X-Workspace", exact=True).click()
     expect(page.get_by_label("X-Workspace", exact=True)).to_have_count(0)
     assert not ui.editor_writes
+    # Changed authentication is saved only after the server's tools are discovered again.
+    assert_action_save_blocked(ui)
+    editor_section(page, "Configuration")
+    page.get_by_role("button", name="Discover MCP tools", exact=True).click()
+    expect(page.get_by_role("status").filter(has_text="Discovered 2 tools.")).to_be_visible()
+    assert not ui.editor_writes
     assert save_resource(ui, "action", identifier=MCP_ACTION_ID).status == 200
     assert_patch(
         ui, f"/api/user/plugins/{MCP_ACTION_ID}", revision,
         {
             "identity_id": "workspace-identity",
             "auth": {"type": "identity", "identity": "workspace-identity"},
-            "additionalFields": {"auth_method": "identity", "identity_auth_type": "managed_identity"},
+            "additionalFields": {
+                "auth_method": "identity", "identity_auth_type": "managed_identity",
+                "mcp_tools": [
+                    {**tool, "output_schema": {}, "annotations": {}}
+                    for tool in ui.extra_posts["/api/plugins/mcp/discover"]["tools"]
+                ],
+                "mcp_prompts": [],
+                "mcp_tool_fingerprints": ui.extra_posts["/api/plugins/mcp/discover"]["fingerprints"],
+                "mcp_tool_drift": None,
+            },
         },
         clear=["/additionalFields/custom_headers/X-Workspace"],
     )
     assert ui.actions[MCP_ACTION_ID]["auth"]["key"] == before["auth"]["key"]
     assert ui.actions[MCP_ACTION_ID]["additionalFields"]["custom_headers"] == {}
     assert ui.actions[MCP_ACTION_ID]["additionalFields"]["custom"] == before["additionalFields"]["custom"]
-    assert not any("/test-" in request.path or "/discover" in request.path for request in ui.writes)
+    assert not any("/test-" in request.path for request in ui.writes)
+    assert [request.path for request in ui.writes if "/discover" in request.path] == ["/api/plugins/mcp/discover"]
     ui.assert_no_secret_storage()
 
 
@@ -1875,7 +1964,7 @@ def test_failed_mcp_preconfiguration_catalog_preserves_saved_configuration(works
     expect(page.get_by_role("alert").filter(has_text="MCP starting points could not be loaded.")).to_be_visible()
     expect(action_field(page, "MCP server endpoint")).to_have_value(before["endpoint"])
     page.get_by_role("button", name="Retry catalogues", exact=True).click()
-    expect(page.get_by_label("Preconfigured server", exact=True).get_by_role(
+    expect(page.get_by_label("Server template", exact=True).get_by_role(
         "option", name="Review MCP server", exact=True
     )).to_be_attached()
     assert ui.actions[MCP_ACTION_ID] == before
@@ -1886,6 +1975,8 @@ def test_action_type_picker_uses_complete_governed_catalog_including_custom_type
     ui, page = workspace_ui, workspace_ui.page
     ui.open("/workspace/actions/new")
     chooser = action_field(page, "Action type")
+    # The catalogue arrives in one read: once its custom type is listed, every type is.
+    expect(chooser.get_by_role("option", name="Custom governed connector", exact=True)).to_have_count(1)
     values = chooser.get_by_role("option").evaluate_all(
         "options => options.map(option => option.value).filter(Boolean)"
     )

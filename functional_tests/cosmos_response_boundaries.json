@@ -15867,7 +15867,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "732ce5044fcd377acf1b0c926cac47893755b35c51cac86e4b13f6ea2047ce59"
+        "module_sha256": "65c86ba59ea3cbe7952d1df8d540b15bc540b5080c5c1f67f9aefe0a68142b1d"
       },
       "classification": "sdk-compatible",
       "contract": "Rows are projected to id, document_id and use_kinds and read as mappings. The parameterized cross-partition query runs only on a rebuild or a conversation delete.",
@@ -15888,7 +15888,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "732ce5044fcd377acf1b0c926cac47893755b35c51cac86e4b13f6ea2047ce59"
+        "module_sha256": "65c86ba59ea3cbe7952d1df8d540b15bc540b5080c5c1f67f9aefe0a68142b1d"
       },
       "classification": "response-unused",
       "contract": "The delete response is discarded; an item already gone is skipped.",
@@ -15914,7 +15914,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "732ce5044fcd377acf1b0c926cac47893755b35c51cac86e4b13f6ea2047ce59"
+        "module_sha256": "65c86ba59ea3cbe7952d1df8d540b15bc540b5080c5c1f67f9aefe0a68142b1d"
       },
       "classification": "response-unused",
       "contract": "The ETag-conditioned replace and delete responses are discarded; a 412 or 404 reads the item again. The replacement body is a plain copy of the item read.",
@@ -15935,7 +15935,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "732ce5044fcd377acf1b0c926cac47893755b35c51cac86e4b13f6ea2047ce59"
+        "module_sha256": "65c86ba59ea3cbe7952d1df8d540b15bc540b5080c5c1f67f9aefe0a68142b1d"
       },
       "classification": "sdk-compatible",
       "contract": "Returns the point document or None. Its two callers, _write_use and _drop_cited, read it as a mapping and copy it to a plain dict before a write; it never leaves the module.",
@@ -15961,7 +15961,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "732ce5044fcd377acf1b0c926cac47893755b35c51cac86e4b13f6ea2047ce59"
+        "module_sha256": "65c86ba59ea3cbe7952d1df8d540b15bc540b5080c5c1f67f9aefe0a68142b1d"
       },
       "classification": "response-unused",
       "contract": "Create and ETag-conditioned replace responses are discarded; a 409, 412 or 404 reads the item again, up to four attempts.",
@@ -15982,7 +15982,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "732ce5044fcd377acf1b0c926cac47893755b35c51cac86e4b13f6ea2047ce59"
+        "module_sha256": "65c86ba59ea3cbe7952d1df8d540b15bc540b5080c5c1f67f9aefe0a68142b1d"
       },
       "classification": "sdk-compatible",
       "contract": "Rows are projected to id and document_id, read as mappings and limited to one document partition.",

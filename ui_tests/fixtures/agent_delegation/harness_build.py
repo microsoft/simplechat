@@ -11,7 +11,16 @@ Only HTTP APIs are mocked; React components, state, API helpers and built CSS ar
 import os
 import json
 import subprocess
+import sys
 from pathlib import Path
+
+# esbuild/bin/esbuild is a node script on Windows and the native executable on Linux, so it is
+# started through functional_tests' shared launcher. conftest puts functional_tests on the path;
+# this does too, for the modules' script runners.
+_FUNCTIONAL_TESTS = str(Path(__file__).resolve().parents[3] / "functional_tests")
+if _FUNCTIONAL_TESTS not in sys.path:
+    sys.path.append(_FUNCTIONAL_TESTS)
+from test_support.node_tools import esbuild_command  # noqa: E402
 
 
 HERE = Path(__file__).resolve().parent
@@ -30,7 +39,7 @@ def ensure_bundle(*, entry=None, bundle=None, api_base=None):
     env = dict(os.environ, NODE_PATH=str(V2 / "node_modules"))
     subprocess.run(
         [
-            "node", str(esbuild), str(entry),
+            *esbuild_command(esbuild), str(entry),
             "--bundle", "--format=iife", "--platform=browser", "--jsx=automatic",
             f"--define:import.meta.env={json.dumps({'VITE_API_BASE': api_base} if api_base is not None else {})}",
             '--define:process.env.NODE_ENV="development"',
