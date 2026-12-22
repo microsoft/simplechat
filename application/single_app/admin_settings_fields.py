@@ -4199,6 +4199,33 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": True,
         },
+        {
+            "key": "enable_memory_suggestions",
+            "type": "switch",
+            "label": "Suggest Memories",
+            "help": (
+                "After each answer, offers details and preferences from the chat to save "
+                "to memory, and offers to update a saved memory that a message contradicts. "
+                "Nothing is saved until the user chooses Save. When this is off, memories "
+                "are still saved when a user asks for it. Users can turn suggestions off "
+                "for themselves. Needs Fact Memory."
+            ),
+            "default": True,
+        },
+    ],
+    "follow-ups-section": [
+        {
+            "key": "enable_suggested_follow_ups",
+            "type": "switch",
+            "label": "Suggest Follow-up Questions",
+            "help": (
+                "Shows up to four suggested next questions under the latest answer, drawn "
+                "from the answer, the work an orchestrated plan did and the user's saved "
+                "memories. Clicking one sends it. This adds one short model call after "
+                "each answer. Users can turn it off for themselves."
+            ),
+            "default": True,
+        },
     ],
     "user-feedback-section": [
         {

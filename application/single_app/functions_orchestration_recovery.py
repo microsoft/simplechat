@@ -392,6 +392,18 @@ def checkpoint_store(record, authorize, *, token=None, claim_id=None, authorize_
     )
 
 
+def _carry_follow_through(document, previous):
+    """Keep the follow-ups and memory entries a published reply already shows.
+
+    They hold what the person has decided since (saved, dismissed, undone), so the saved ones
+    replace those of the reply being published again. The guarded batch replaces the reply only
+    as it was read here, so a decision made meanwhile is never overwritten.
+    """
+    saved = (previous.get('metadata') or {}).get('follow_through')
+    if isinstance(saved, dict) and document.get('role') == 'assistant':
+        document['metadata'] = {**(document.get('metadata') or {}), 'follow_through': deepcopy(saved)}
+
+
 def _publication_id(run_id):
     return f'orchestration_guard_{fingerprint(run_id)[:40]}'
 
@@ -1310,6 +1322,8 @@ class ExecutionLease:
                 if previous is not None and reply_is_retracted(previous):
                     document.clear()
                     document.update(run_store._strip_cosmos_metadata(previous))
+                elif previous is not None:
+                    _carry_follow_through(document, previous)
                 replacement = run_store._strip_cosmos_metadata(guard)
                 replacement['published_message_id'] = document['id']
                 replacement['document_digest'] = fingerprint(run_store._strip_cosmos_metadata(document))
@@ -2497,6 +2511,8 @@ def _create_attempt(
         'execution_deadline_at', 'pending_results', 'task_results', 'outputs', 'result_outputs',
         'message', 'summary', 'final_response', 'delivery_facts', 'render_output_ids', 'deliverable_states',
         'completed_results',
+        # Made for the parent's own answer; the child's answer has its own.
+        'follow_through',
     ):
         child.pop(key, None)
     child.update({
