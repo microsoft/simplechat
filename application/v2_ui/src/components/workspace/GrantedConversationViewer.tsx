@@ -5,16 +5,17 @@
 // conversation can act on this one. Opening it is one recorded read: it is fetched once, and
 // again only when the reader chooses Retry.
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
-    describeWithheld, fetchGrantedConversation, summarizeCitations,
+    describeWithheld, fetchGrantedConversation, maskedPlaces, summarizeCitations,
     type CitationSummary, type GrantedConversation, type GrantedMessage,
 } from '../../lib/conversationAccess';
 import { groupWorkspaceDocumentPath } from '../../lib/groupWorkspaceNavigation';
 import { safeWebSourceUrl } from '../../lib/webCitations';
 import { AssistantMarkdown } from '../chat/AssistantMarkdown';
+import { MaskedSpan } from '../chat/MaskedSpan';
 import { ReadOnlyMessageProvider } from '../chat/readOnlyMessage';
 import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
@@ -68,6 +69,22 @@ function Sources({ groupId, message }: { groupId: string; message: GrantedMessag
     ) : null;
 }
 
+/** A question as it was typed, with each masked passage labelled where it was. */
+function PlainText({ message }: { message: GrantedMessage }) {
+    const content = message.content ?? '';
+    const places = maskedPlaces(message);
+    return (
+        <p className="whitespace-pre-wrap break-words text-sm text-text-1">
+            {places.map((place, index) => (
+                <Fragment key={place.start}>
+                    {content.slice(index ? places[index - 1].end : 0, place.start)}<MaskedSpan range={undefined} />
+                </Fragment>
+            ))}
+            {content.slice(places.length ? places[places.length - 1].end : 0)}
+        </p>
+    );
+}
+
 function Message({ groupId, message }: { groupId: string; message: GrantedMessage }) {
     const withheld = describeWithheld(message);
     const author = message.role === 'assistant' ? (message.author || 'Assistant')
@@ -79,8 +96,8 @@ function Message({ groupId, message }: { groupId: string; message: GrantedMessag
             </p>
             {message.content ? (
                 message.role === 'assistant' && !message.unavailable
-                    ? <AssistantMarkdown content={message.content} />
-                    : <p className="whitespace-pre-wrap break-words text-sm text-text-1">{message.content}</p>
+                    ? <AssistantMarkdown content={message.content} masks={maskedPlaces(message)} />
+                    : <PlainText message={message} />
             ) : null}
             {withheld ? <p className="break-words text-xs italic text-text-3">{withheld}</p> : null}
             <Sources groupId={groupId} message={message} />

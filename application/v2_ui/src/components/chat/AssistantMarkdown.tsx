@@ -175,7 +175,8 @@ function Markdown({
                 {
                     tag: 'mask',
                     pattern: MASK_PLACEHOLDER_PATTERN,
-                    render: (index, key) => <MaskedSpan key={key} range={maskRanges[index]} />,
+                    // Who masked it is not known for someone who may only read the message.
+                    render: (index, key) => <MaskedSpan key={key} range={readOnly ? undefined : maskRanges[index]} />,
                 },
                 {
                     tag: 'cite',
@@ -309,11 +310,15 @@ function Markdown({
                 if (node?.properties[WEB_SOURCE_LINK_PROPERTY]) {
                     return <a href={safeMarkdownHref(href)} target="_blank" rel="noopener noreferrer">{children}</a>;
                 }
+                // A clip or recording stays a link: a read-only message loads no media.
+                if (readOnly) {
+                    return <a href={safeMarkdownHref(href)} target="_blank" rel="noopener noreferrer">{children}</a>;
+                }
                 const tile = readMediaTileIndex(node);
                 if (tile !== null) {
                     return <MediaGalleryTile index={tile} />;
                 }
-                const kind = readOnly ? null : inlineMediaKind(href);
+                const kind = inlineMediaKind(href);
                 const source = safeMediaUrl(href);
                 if (kind && source) {
                     const title = inlineMediaTitle(node ? toText(node) : '', source);
@@ -339,6 +344,8 @@ function Markdown({
             // Markdown produces no other div, but any other is rendered as it was.
             div: ({ children, node, ...props }) => {
                 const items = readMediaGallery(node);
+                // Its images and clips are only named here, so there is nothing to step through.
+                if (items && readOnly) return <div>{children}</div>;
                 return items ? <MediaGallery items={items}>{children}</MediaGallery> : <div {...props}>{children}</div>;
             },
             figure: ({ children, node: _node, ...props }) => (
@@ -440,8 +447,7 @@ function Markdown({
                 rehypePlugins={[
                     rehypeRichBlockIndex, rehypeTaskListItems,
                     [rehypeWebCitationMedia, { citations: webCitations }],
-                    // A gallery loads its images and clips, which a read-only message only names.
-                    ...(readOnly ? [] : [rehypeMediaGallery]), rehypeHighlightSubset,
+                    rehypeMediaGallery, rehypeHighlightSubset,
                 ]}
                 components={components}
             >

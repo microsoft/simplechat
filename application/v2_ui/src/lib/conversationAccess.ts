@@ -106,6 +106,19 @@ export function summarizeCitations(citations: readonly GrantedCitation[] = []): 
     return summary;
 }
 
+// What the server puts where a passage was masked (functions_conversation_access_view.py).
+const MASKED_MARKER = '\u27E6masked\u27E7';
+
+/** The places in a message where text is masked, for drawing the same label the owner sees. */
+export function maskedPlaces(message: GrantedMessage): { start: number; end: number }[] {
+    const content = message.masked === 'part' ? message.content ?? '' : '';
+    const places: { start: number; end: number }[] = [];
+    for (let start = content.indexOf(MASKED_MARKER); start >= 0; start = content.indexOf(MASKED_MARKER, start + 1)) {
+        places.push({ start, end: start + MASKED_MARKER.length });
+    }
+    return places;
+}
+
 /** What stands in for something in the conversation that a reader is not shown. */
 export function describeWithheld(message: GrantedMessage): string | null {
     if (message.role === 'file') return `Attached file: ${message.file_name || 'unnamed'}. Its content is not shown.`;
@@ -114,6 +127,6 @@ export function describeWithheld(message: GrantedMessage): string | null {
             ? `Attached image: ${message.file_name || 'unnamed'}. It is not shown.`
             : 'An image was generated here. It is not shown.';
     }
-    if (message.masked === 'all') return 'This message is masked.';
-    return message.masked === 'part' ? 'Part of this message is masked.' : null;
+    if (message.masked === 'all') return 'This message is masked. The hidden text is not available to you.';
+    return message.masked === 'part' ? 'Part of this message is masked. The hidden text is not available to you.' : null;
 }

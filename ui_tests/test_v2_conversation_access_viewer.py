@@ -31,6 +31,11 @@ ANSWER = """Acme paid <img src=x onerror=alert(1)> (Source: ledger.pdf, Page: 3)
 
 ![Site photo](https://images.example.test/site.png)
 
+![North gate](https://images.example.test/north.png)
+![South gate](https://images.example.test/south.png)
+
+[Site tour](https://images.example.test/tour.mp4)
+
 - [ ] Check the total
 
 ```simpleimage
@@ -69,6 +74,10 @@ def conversation(**values):
              ]},
             {"id": "m4", "role": "user", "author": "Ana Analyst", "timestamp": "2026-12-01T10:03:00Z",
              "content": "", "masked": "all"},
+            {"id": "m5", "role": "user", "author": "Ana Analyst", "timestamp": "2026-12-01T10:04:00Z",
+             "content": "Call \u27e6masked\u27e7 today", "masked": "part"},
+            {"id": "m6", "role": "assistant", "author": "", "model": "", "timestamp": "2026-12-01T10:05:00Z",
+             "content": "I rang **\u27e6masked\u27e7** twice.", "masked": "part", "citations": []},
         ],
         **values,
     }
@@ -136,9 +145,17 @@ def test_an_approved_conversation_can_be_read_and_nothing_else(access_ui, theme,
     expect(dialog.get_by_text("Who paid? <b>now</b>")).to_be_visible()
     expect(dialog.get_by_role("note")).to_contain_text("not change, export or join it")
     expect(dialog.get_by_text("Attached file: diary.txt. Its content is not shown.")).to_be_visible()
-    expect(dialog.get_by_text("This message is masked.")).to_be_visible()
+    expect(dialog.get_by_text(re.compile("^This message is masked"))).to_be_visible()
+    # A masked passage is labelled where it was, in a question and in an answer.
+    expect(dialog.get_by_text("Part of this message is masked.")).to_have_count(2)
+    expect(dialog.get_by_title("Masked content")).to_have_count(2)
+    expect(dialog.get_by_text("Call masked today")).to_have_count(1)
+    expect(dialog.get_by_text("\u27e6")).to_have_count(0)
     expect(dialog.get_by_text("ledger.pdf, Page 3")).to_be_visible()
     expect(dialog.get_by_text("[Image not shown: Site photo]")).to_be_visible()
+    # A run of images would be a gallery and a clip a player; neither loads here.
+    expect(dialog.get_by_text("[Image not shown: North gate]")).to_be_visible()
+    expect(dialog.get_by_role("link", name="Site tour")).to_have_attribute("target", "_blank")
     expect(dialog.get_by_text("An image was proposed here. It is not shown.")).to_be_visible()
     expect(dialog.get_by_text("Payments", exact=True)).to_be_visible()
     expect(dialog.get_by_role("checkbox")).to_be_disabled()

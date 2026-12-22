@@ -31,6 +31,7 @@ THEIRS = {
     "page_number": 4, "metadata_content": "HR abstract",
 }
 USER = {"role": "user", "content": "Who paid?"}
+MASKED = "\u27e6masked\u27e7"
 
 
 @pytest.fixture
@@ -136,7 +137,38 @@ def test_masked_text_stays_masked(world):
     )
     shown = world.read()["messages"]
     assert (shown[0]["content"], shown[0]["masked"]) == ("", "all")
-    assert (shown[1]["content"], shown[1]["masked"]) == ("Call  at home", "part")
+    assert (shown[1]["content"], shown[1]["masked"]) == (f"Call {MASKED} at home", "part")
+
+
+@pytest.mark.parametrize("ranges, expected", [
+    ([(0, 4), (5, 8)], f"{MASKED} {MASKED} at home"),
+    ([(5, 11), (0, 8)], f"{MASKED} home"),
+    ([(0, 16), (5, 8)], MASKED),
+    ([(12, 900)], f"Call Sam at {MASKED}"),
+    ([(5, 5), (900, 950)], "Call Sam at home"),
+])
+def test_each_masked_passage_is_marked_where_it_was(world, ranges, expected):
+    masked = [{"start": start, "end": end} for start, end in ranges]
+    world.add_conversation("c1", USER, answer("Call Sam at home", metadata={"masked_ranges": masked}))
+    assert world.read()["messages"][1]["content"] == expected
+
+
+@pytest.mark.parametrize("entry", [{"start": "x", "end": 4}, {"start": 1}, {"end": 4}, None, "text"])
+def test_a_mask_that_cannot_be_read_hides_the_whole_message(world, entry):
+    world.add_conversation("c1", USER, answer("Call Sam at home", metadata={"masked_ranges": [entry]}))
+    shown = world.read()["messages"][1]
+    assert (shown["content"], shown["masked"]) == ("", "all")
+
+
+def test_a_mask_that_cuts_a_citation_marker_leaves_no_name_behind(world):
+    text = f"Fired (Source: HR plan.docx, Page: 4) [#{DOC_Y}_4]. Done."
+    start = text.index("Page")
+    world.add_conversation("c1", USER, answer(
+        text, hybrid_citations=[THEIRS], metadata={"masked_ranges": [{"start": start, "end": start + 4}]},
+    ))
+    shown = world.read()["messages"][1]
+    assert "HR" not in json.dumps(shown) and DOC_Y not in json.dumps(shown)
+    assert shown["content"] == f"Fired {MASKED}. Done."
 
 
 def test_messages_that_are_not_part_of_the_conversation_are_left_out(world):

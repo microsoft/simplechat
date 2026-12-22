@@ -42,7 +42,7 @@ Grants are kept in the `conversation_access_grants` container, partitioned by wo
 | Content | Shown |
 | --- | --- |
 | Messages | The text, who wrote it and when |
-| Masked text | Not shown. The message says it is masked |
+| Masked text | Not shown. A **masked** label stands where the text was, and the message says text is hidden |
 | Attached files and images | The name of an upload. Never the content |
 | Citations to the group's documents | Title, file name and place in the file |
 | Citations to documents from other workspaces | "A document from another workspace", in the citation list and in the answer's citation markers |
@@ -61,7 +61,7 @@ In a group's **Conversations** list, **Read** appears on each conversation the p
 
 - The dialog keeps its own copy of the conversation and does not use the chat page's state, so nothing that acts on an open chat can act on it.
 - Charts and diagrams have no Edit or download. Image proposals can't be approved. Checklists can't be ticked.
-- Images and clips linked in an answer are named and not loaded, so opening a conversation sends nothing to other sites.
+- Images in an answer are named and clips stay links. Neither is loaded, so opening a conversation sends nothing to other sites.
 - Citations in the text don't open. The list of sources under an answer links to the group's documents.
 - Opening a conversation reads it once, so it is recorded once. When the access ends, the conversation is removed from the screen.
 

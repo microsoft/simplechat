@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
 
-const { describeWithheld, listOffersReading, readableUntil, summarizeCitations } = await import(
+const { describeWithheld, listOffersReading, maskedPlaces, readableUntil, summarizeCitations } = await import(
     '../application/v2_ui/src/lib/conversationAccess.ts');
 const { chatConversationNotice, workspaceConversationNotice } = await import(
     '../application/v2_ui/src/lib/conversationUsage.ts');
@@ -66,6 +66,12 @@ assert.match(describeWithheld({ role: 'image', uploaded: false }), /generated he
 assert.match(describeWithheld({ role: 'user', masked: 'all' }), /This message is masked/);
 assert.match(describeWithheld({ role: 'assistant', masked: 'part' }), /Part of this message/);
 assert.equal(describeWithheld({ role: 'user', content: 'Hi' }), null);
+
+// A masked passage is found where the server marked it, and only in a message it masked.
+const marked = 'Call \u27E6masked\u27E7 or \u27E6masked\u27E7';
+assert.deepEqual(maskedPlaces({ role: 'user', masked: 'part', content: marked }), [{ start: 5, end: 13 }, { start: 17, end: 25 }]);
+assert.deepEqual(maskedPlaces({ role: 'user', content: marked }), []);
+assert.deepEqual(maskedPlaces({ role: 'user', masked: 'part' }), []);
 
 // People are told their conversations can be read, only where that is possible.
 const reading = /only if a different person approves/;
