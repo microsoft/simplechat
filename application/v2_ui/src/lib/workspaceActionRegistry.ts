@@ -23,6 +23,16 @@ export function usesSharedMapServer(draft: Pick<ActionConfiguration, 'type' | 'a
     return draft.type === 'azure_maps_openlayers'
         && (draft.additionalFields ?? {}).map_source === AZURE_MAPS_SOURCE_SHARED_SERVER;
 }
+
+/** The Planetary Computer action's two catalogs: Microsoft's public one, or an organization's own GeoCatalog. */
+export const PLANETARY_COMPUTER_PUBLIC = 'public_catalog';
+export const PLANETARY_COMPUTER_GEOCATALOG = 'geocatalog';
+
+export function readsGeoCatalog(draft: Pick<ActionConfiguration, 'type' | 'additionalFields'>): boolean {
+    return draft.type === 'planetary_computer'
+        && (draft.additionalFields ?? {}).catalog_source === PLANETARY_COMPUTER_GEOCATALOG;
+}
+
 const choice = (key: string, label: string, values: (string | [string, string])[], extra: Partial<ActionFieldDescriptor> = {}) =>
     field(key, label, { kind: 'select', options: options(values), ...extra });
 
@@ -346,6 +356,28 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
         identityTypes: [],
         testPath: '/api/plugins/test-azure-maps-connection',
         help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action needs an Azure Maps key. With the shared map server, each conversation gets one live map the agent adds to over time.',
+    },
+    planetary_computer: {
+        fields: [
+            choice('catalog_source', 'Catalog source', [
+                [PLANETARY_COMPUTER_PUBLIC, 'Planetary Computer data catalog (public)'],
+                [PLANETARY_COMPUTER_GEOCATALOG, 'GeoCatalog (Planetary Computer Pro)'],
+            ], {
+                required: true,
+                help: 'The public data catalog needs no sign-in. A GeoCatalog is your organization’s own; only a global action, which an admin adds, can read one.',
+            }),
+            {
+                ...endpoint('GeoCatalog URI', 'Copy it from the GeoCatalog resource in the Azure portal, such as https://name.id.region.geocatalog.spatio.azure.com.'),
+                visible: readsGeoCatalog,
+            },
+            field('allowed_collections', 'Allowed collections', { kind: 'lines', help: 'One collection id per line, such as sentinel-2-l2a. Leave empty to allow every collection.' }),
+            field('allowed_presets', 'Allowed render presets', { kind: 'lines', help: 'One preset name per line, such as natural_colour. Leave empty to offer every preset a collection has.' }),
+            number('max_scenes_per_search', 'Most scenes per search', 1, 50),
+        ],
+        defaults: { endpoint: '', auth: { type: 'NoAuth' }, additionalFields: { catalog_source: PLANETARY_COMPUTER_PUBLIC, max_scenes_per_search: 50 } },
+        identityTypes: [],
+        testPath: '/api/plugins/test-planetary-computer-connection',
+        help: 'Search satellite imagery, elevation, land cover and other Earth-observation data by place and date, and describe what was found. The place and dates of a search are sent to the catalog.',
     },
     document_search: {
         fields: documentSearchFields,

@@ -51,6 +51,7 @@ import { attachGeneratedImageProposalResults, extractInlineImageProposalBlocks, 
 import { renderInlineVideoGalleries } from './chat-inline-videos.js';
 import { renderInlineImageGalleries } from './chat-inline-images.js';
 import { renderInlineAzureMaps } from './chat-inline-maps.js';
+import { renderSceneResults } from './chat-scene-results.js';
 import { enableTaskListCheckboxes } from './chat-task-lists.js';
 import { getCitedHybridCitations, getCitedWebCitations } from './chat-citation-tracking.js';
 import { parseMath, restoreMathSource } from './chat-math-segments.js';
@@ -6437,6 +6438,7 @@ export function appendMessage(
         messageId,
         messageConversationId
       );
+      await renderSceneResults(messageDiv, agentCitations || [], messageConversationId);
     })();
 
     // Highlight code blocks in the messages

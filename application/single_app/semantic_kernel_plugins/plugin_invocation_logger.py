@@ -305,10 +305,20 @@ class PluginInvocation:
     # What the call came to: returned, not_found or failed (functions_call_outcomes). Set once,
     # by log_plugin_invocation, and copied by every record of the call (from 1.0.330).
     outcome: Optional[str] = None
+    # Arguments a log record names by type and length only, such as the area of a map search. The
+    # citation keeps their values (from the Planetary Computer action, microsoft/simplechat#2267).
+    shape_only_parameters: tuple = ()
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
         return asdict(self)
+
+    def loggable_parameters(self) -> Dict[str, Any]:
+        """The arguments as a log record may hold them."""
+        return {
+            key: str(_summarize_plugin_parameter_value(value)) if key in self.shape_only_parameters else value
+            for key, value in (self.parameters or {}).items()
+        }
 
     def to_safe_dict(self) -> Dict[str, Any]:
         """Convert to dictionary with secret-bearing values redacted for browser/model use."""
@@ -502,7 +512,7 @@ class PluginInvocationLogger:
             if invocation.parameters:
                 log_data["parameter_count"] = len(invocation.parameters)
                 safe_parameters = sanitize_plugin_invocation_value(
-                    invocation.parameters,
+                    invocation.loggable_parameters(),
                     max_string_length=100,
                 )
                 sanitized_params = {}
@@ -562,7 +572,7 @@ class PluginInvocationLogger:
             # Add sanitized parameters (truncate large values)
             if invocation.parameters:
                 safe_parameters = sanitize_plugin_invocation_value(
-                    invocation.parameters,
+                    invocation.loggable_parameters(),
                     max_string_length=200,
                 )
                 sanitized_params = {}
@@ -845,7 +855,8 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
                          success: bool = True, error_message: Optional[str] = None,
                          conversation_id: Optional[str] = None,
                          invocation_id: Optional[str] = None,
-                         provenance: Optional[Dict[str, Any]] = None):
+                         provenance: Optional[Dict[str, Any]] = None,
+                         shape_only_parameters: tuple = ()):
     """Convenience function to log a plugin invocation."""
     user_id, resolved_conversation_id = _resolve_invocation_context(conversation_id)
     
@@ -867,6 +878,7 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         m365_items=_capture_m365_items(result) if success else None,
         called_plugin_name=called_plugin_name(function_name),
         outcome=call_outcome(result, reported_failure=not success),
+        shape_only_parameters=tuple(shape_only_parameters),
     )
     
     _plugin_logger.log_invocation(invocation)
@@ -883,8 +895,12 @@ def _execution_provenance():
     }
 
 
-def plugin_function_logger(plugin_name: str):
-    """Decorator to automatically log plugin function invocations."""
+def plugin_function_logger(plugin_name: str, *, shape_only_parameters: tuple = ()):
+    """Decorator to automatically log plugin function invocations.
+
+    ``shape_only_parameters`` names arguments whose values are never written to a log, only their
+    type and length. The function and the call's citation still receive the values.
+    """
     def decorator(func: Callable) -> Callable:
         log_event(f"[PLUGIN_FUNCTION_LOGGER] Decorating function for plugin",
                  extra={"function_name": func.__name__, "plugin_name": plugin_name}, 
@@ -914,6 +930,13 @@ def plugin_function_logger(plugin_name: str):
         except (TypeError, ValueError):
             # Keep all args if the callable cannot be introspected.
             skip_first_positional_arg = False
+
+        # A positional argument is recorded as ``arg_<n>``, so it is held back under that name too.
+        held_parameters = set(shape_only_parameters)
+        if held_parameters:
+            names = [name for name in inspect.signature(unwrapped_func).parameters]
+            names = names[1:] if skip_first_positional_arg else names
+            held_parameters.update(f"arg_{i}" for i, name in enumerate(names) if name in shape_only_parameters)
 
         is_async_callable = inspect.iscoroutinefunction(unwrapped_func)
         
@@ -1017,6 +1040,7 @@ def plugin_function_logger(plugin_name: str):
                 success=error_message is None,
                 error_message=error_message,
                 invocation_id=invocation_id,
+                shape_only_parameters=held_parameters,
             )
 
         if is_async_callable:
@@ -1057,6 +1081,7 @@ def plugin_function_logger(plugin_name: str):
                         success=False,
                         error_message="Agent execution was cancelled." if isinstance(e, asyncio.CancelledError) else str(e),
                         invocation_id=invocation_id,
+                        shape_only_parameters=held_parameters,
                     )
 
                     raise
@@ -1112,6 +1137,7 @@ def plugin_function_logger(plugin_name: str):
                                     success=False,
                                     error_message="Agent execution was cancelled." if isinstance(await_error, asyncio.CancelledError) else str(await_error),
                                     invocation_id=invocation_id,
+                                    shape_only_parameters=held_parameters,
                                 )
                                 raise
 
@@ -1136,6 +1162,7 @@ def plugin_function_logger(plugin_name: str):
                         success=False,
                         error_message=str(e),
                         invocation_id=invocation_id,
+                        shape_only_parameters=held_parameters,
                     )
 
                     raise

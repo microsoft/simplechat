@@ -1903,6 +1903,9 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_shared_map_server': False,
         'shared_map_server_url': '',
         'shared_map_server_audience': '',
+        # The Planetary Computer action type (functions_planetary_computer.py).
+        'enable_planetary_computer_action': False,
+        'planetary_computer_max_scenes_per_search': 50,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,

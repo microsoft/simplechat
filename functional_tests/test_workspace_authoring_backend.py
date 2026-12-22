@@ -259,7 +259,7 @@ def environment(monkeypatch):
             "functions_mcp_operations", "functions_mcp_tool_pinning", "functions_snowflake_operations", "functions_yamcs_operations",
             "functions_databricks_operations", "functions_tableau_operations", "functions_blob_storage_operations",
             "functions_chart_operations", "functions_microsoft_decision_operations", "functions_msgraph_operations",
-            "functions_azure_endpoint_validation", "functions_icon_utils",
+            "functions_azure_endpoint_validation", "functions_icon_utils", "planetary_computer_settings",
         ):
             modules.append(_load_module(stack, name))
         rocks = _load_module(stack, "semantic_kernel_plugins.rocksdb_plugin", "semantic_kernel_plugins/rocksdb_plugin.py")
@@ -385,7 +385,7 @@ def environment(monkeypatch):
         }, namespace, blueprint="bpa")
         execute_functions("route_backend_plugins.py", {
             "_apply_plugin_runtime_defaults", "_validate_action_identity_for_scope",
-            "_prepare_personal_action_for_editor", "_prepare_personal_action_payload",
+            "_prepare_personal_action_for_editor", "_prepare_personal_action_payload", "_planetary_computer_save_error",
             "get_user_plugins", "set_user_plugins", "get_user_plugin", "update_user_plugin", "delete_user_plugin",
             "get_user_plugin_types", "_rehydrate_action_test_secret", "_hydrate_mcp_custom_headers_for_test",
             "_resolve_secret_value_for_action_test", "_load_existing_plugin_for_test",

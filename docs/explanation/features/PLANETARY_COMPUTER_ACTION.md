@@ -1,0 +1,107 @@
+# Planetary Computer Action
+
+## Overview
+
+A built-in action type that searches Earth-observation catalogs, describes what it finds, and lists the scenes in chat. It
+is the first imagery source for raster layers on maps (microsoft/simplechat#2268).
+
+- **Implemented in version:** 1.0.348
+- **Issue:** microsoft/simplechat#2267, part of microsoft/simplechat#2264
+- **Dependencies:** none added. Requests use `requests` through the guarded action transport; a GeoCatalog uses `azure-identity`.
+- **Off by default:** `enable_planetary_computer_action`
+
+This version holds the action type, both catalog sources, `list_collections`, `describe_collection`, `search_scenes`,
+`describe_scene`, the render preset definitions and the scene list. Adding a scene to a map, mosaics, pixel values and area
+statistics need the layer contract of #2268 and come after it.
+
+## How a call flows
+
+```mermaid
+flowchart LR
+    Agent["Agent calls search_scenes"] --> Plugin["planetary_computer_plugin<br/>switch on? collection allowed?"]
+    Plugin --> Checks["functions_planetary_computer<br/>check area, dates, filters, limit"]
+    Checks --> Client["CatalogClient<br/>fixed host and path"]
+    Client --> Guard["Guarded session<br/>address checks, no redirect, size and time limits"]
+    Guard --> Public["Public data catalog<br/>no sign-in"]
+    Guard --> Geo["GeoCatalog<br/>managed identity token"]
+    Public --> Normalize["Copy named fields<br/>no address, token or tiler parameter"]
+    Geo --> Normalize
+    Normalize --> Card["Scene list in chat"]
+    Normalize --> Agent
+```
+
+## Technical specifications
+
+| File | Role |
+| --- | --- |
+| `planetary_computer_settings.py` | The two sources, configuration checks, the switch and the scope rule |
+| `functions_planetary_computer.py` | Input checks, presets, normalization, the client |
+| `semantic_kernel_plugins/planetary_computer_plugin.py` | The four functions |
+| `static/json/schemas/planetary_computer.definition.json`, `planetary_computer_plugin.additional_settings.schema.json` | Sign-in types and additional fields |
+| `route_backend_plugins.py` | Defaults on save, the switch and scope checks, `POST /api/plugins/test-planetary-computer-connection` |
+| `functions_action_catalog.py`, `semantic_kernel_loader.py` | A turned-off action is neither offered to a plan nor loaded |
+| `static/js/chat/chat-scene-results.js`, `SceneResultsCard.tsx`, `sceneResults.ts` | The scene list, classic and V2 |
+
+### Requests
+
+- The host is `planetarycomputer.microsoft.com` or the action's GeoCatalog, which must end in `.geocatalog.spatio.azure.com`
+  or `.geocatalog.spatio.azure.us`. The path is built in code from checked ids. No address in a reply is requested,
+  including asset links, `next` links and TileJSON.
+- 5 seconds to connect, 20 seconds between reads, 45 seconds in all, no redirect. Replies are capped: 4 MB for the
+  collection list, 2 MB for a search, 1 MB for an item or a collection, 256 KB for render options.
+- A search is one page of up to 50 scenes. The limit is the lower of the action's and the admin's.
+- An area is a bounding box or a Point, Polygon or MultiPolygon of up to 500 positions. A filter is a property, one of
+  `eq`, `lt`, `lte`, `gt`, `gte`, `in`, and a value. Raw CQL is not accepted.
+- What a catalog says about its collections is kept in memory for 15 minutes. Scenes and areas are not cached.
+
+### Render presets
+
+A preset is defined in `RENDER_PRESETS` with its tiler parameters and legend. An answer carries its name, meaning and
+legend, never its parameters. Adding a preset is a code change with a test. A GeoCatalog's presets are the render options
+configured on the collection there.
+
+The natural colour, shortwave infrared, NDVI and land cover presets use the parameters the catalog publishes. The catalog
+does not publish a burn index: `nbr` is `(B8A-B12)/(B8A+B12)` for Sentinel-2 and `(nir08-swir22)/(nir08+swir22)` for
+Landsat, drawn from red (low) to green (high).
+
+### Logging
+
+Each request logs its operation, source, collection id, HTTP status, outcome and duration. `plugin_function_logger` takes
+`shape_only_parameters`: the named arguments are written to the structured log and the console by type and length only.
+`search_scenes` marks `area_json` and `filters_json`. The values stay in the conversation's record of the call.
+
+## Endpoints confirmed
+
+Checked on 2026-12-21.
+
+| Endpoint | How it was confirmed |
+| --- | --- |
+| Public STAC: `GET /api/stac/v1/collections`, `/collections/{id}`, `/collections/{id}/items/{item}`, `POST /search` | Called |
+| Public render options: `GET /api/data/v1/mosaic/info?collection=` | Called |
+| Public preview, point value and TileJSON: `/api/data/v1/item/preview.png`, `/item/point/{lon},{lat}`, `/item/tilejson.json` | Called; not used in this version |
+| Public class legend: `GET /api/data/v1/legend/classmap/{name}` | Called; the colours are in code |
+| Public mosaic registration and area statistics | Not called |
+| GeoCatalog STAC under `/stac`, `api-version=2026-04-15`, render options at `/collections/{id}/configurations/render-options` | Published reference only |
+| GeoCatalog token scopes: `https://geocatalog.spatio.azure.com/.default`, and `.azure.us` in Azure Government | Published reference only |
+
+The TileJSON the public catalog returns names tiles under `/api/data/v1/collections/{collection}/items/{item}/tiles/...`.
+A GeoCatalog's tiler uses `/data/mosaic/collections/{collection}/items/{item}/...`.
+
+## Usage
+
+See the [action reference](../../reference/actions/planetary-computer.md) and
+[Set up imagery search](../../guides/set-up-imagery-search.md).
+
+## Testing and validation
+
+- `functional_tests/test_planetary_computer_plugin.py`: requests, input checks, limits, normalization from recorded
+  replies, hosts, tokens, presets, logging.
+- `functional_tests/test_planetary_computer_connection.py`, `test_planetary_computer_admin_switch.py`,
+  `test_plugin_invocation_shape_only_parameters.py`, `test_v2_scene_results_logic.mjs`.
+- `ui_tests/test_workspace_planetary_computer_action_modal.py`.
+
+### Known limitations
+
+- The GeoCatalog source is tested against the published reply shapes, not a live GeoCatalog, in either cloud.
+- The catalog publishes no request limit. A 429 reply is reported to the agent and not retried.
+- An area that crosses the 180 degree line must be searched as two boxes.

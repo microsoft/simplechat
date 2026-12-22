@@ -6202,6 +6202,30 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
     ],
+    "planetary-computer-card": [
+        {
+            "key": "enable_planetary_computer_action",
+            "type": "switch",
+            "label": "Enable Planetary Computer Actions",
+            "help": (
+                "Lets agents search satellite imagery, elevation, land cover and other Earth-observation data by place "
+                "and date. An action reads Microsoft's public Planetary Computer data catalog, or, as a global action, "
+                "your organization's own GeoCatalog. The place and dates of a search are sent to the catalog. While "
+                "this is off, the action type cannot be created and saved actions of the type do not run."
+            ),
+            "default": False,
+        },
+        {
+            "key": "planetary_computer_max_scenes_per_search",
+            "type": "number",
+            "label": "Most Scenes per Search",
+            "help": "The most scenes any action can return from one search, from 1 to 50. An action can set a lower limit.",
+            "default": 50,
+            "min": 1,
+            "max": 50,
+            "depends_on": {"key": "enable_planetary_computer_action", "equals": True},
+        },
+    ],
     # --- Inbound MCP ------------------------------------------------------
     #
     # The whole card is gated by ENABLE_MCP_UI, an App Service application

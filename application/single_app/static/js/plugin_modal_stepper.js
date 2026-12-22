@@ -33,6 +33,11 @@ const SNOWFLAKE_DEFAULT_ENDPOINT = 'snowflake://query';
 const SNOWFLAKE_AUTH_METHOD_PASSWORD = 'password';
 const SNOWFLAKE_AUTH_METHOD_KEY_PAIR = 'key_pair';
 const SNOWFLAKE_AUTH_METHOD_OAUTH = 'oauth';
+const PLANETARY_COMPUTER_PLUGIN_TYPE = 'planetary_computer';
+const PLANETARY_COMPUTER_PUBLIC_ENDPOINT = 'https://planetarycomputer.microsoft.com';
+const PLANETARY_COMPUTER_SOURCE_PUBLIC = 'public_catalog';
+const PLANETARY_COMPUTER_SOURCE_GEOCATALOG = 'geocatalog';
+const PLANETARY_COMPUTER_MAX_SCENES = 50;
 const TABLEAU_PLUGIN_TYPE = 'tableau';
 const TABLEAU_AUTH_METHOD_PAT = 'personal_access_token';
 const TABLEAU_AUTH_METHOD_USERNAME_PASSWORD = 'username_password';
@@ -103,6 +108,7 @@ const ACTION_CONNECTION_TEST_CONFIG = {
   logAnalytics: { idPrefix: 'log-analytics', url: '/api/plugins/test-log-analytics-connection', label: 'Log Analytics' },
   mcp: { idPrefix: 'mcp', url: '/api/plugins/test-mcp-connection', label: 'MCP' },
   snowflake: { idPrefix: 'snowflake', url: '/api/plugins/test-snowflake-connection', label: 'Snowflake' },
+  planetaryComputer: { idPrefix: 'planetary-computer', url: '/api/plugins/test-planetary-computer-connection', label: 'Planetary Computer' },
   tableau: { idPrefix: 'tableau', url: '/api/plugins/test-tableau-connection', label: 'Tableau' },
   microsoftDecision: { idPrefix: 'microsoft-decision', url: '/api/plugins/test-microsoft-decision-connection', label: 'Microsoft Decision' }
 };
@@ -776,6 +782,7 @@ export class PluginModalStepper {
     document.getElementById('databricks-identity-select').addEventListener('change', () => this.handleActionIdentityChange('databricks'));
     document.getElementById('snowflake-auth-method').addEventListener('change', () => this.toggleSnowflakeAuthFields());
     document.getElementById('snowflake-identity-select').addEventListener('change', () => this.handleActionIdentityChange('snowflake'));
+    document.getElementById('planetary-computer-source')?.addEventListener('change', () => this.togglePlanetaryComputerSourceFields());
     document.getElementById('tableau-auth-method').addEventListener('change', () => this.toggleTableauAuthFields());
     document.getElementById('tableau-identity-select').addEventListener('change', () => this.handleActionIdentityChange('tableau'));
     document.getElementById('yamcs-auth-method').addEventListener('change', () => this.toggleYamcsAuthFields());
@@ -1453,6 +1460,10 @@ export class PluginModalStepper {
 
   isSnowflakeType(type = this.selectedType) {
     return !!(type && type.toLowerCase() === SNOWFLAKE_PLUGIN_TYPE);
+  }
+
+  isPlanetaryComputerType(type = this.selectedType) {
+    return !!(type && type.toLowerCase() === PLANETARY_COMPUTER_PLUGIN_TYPE);
   }
 
   isTableauType(type = this.selectedType) {
@@ -2835,6 +2846,70 @@ export class PluginModalStepper {
     };
   }
 
+  getPlanetaryComputerSource() {
+    return document.getElementById('planetary-computer-source')?.value === PLANETARY_COMPUTER_SOURCE_GEOCATALOG
+      ? PLANETARY_COMPUTER_SOURCE_GEOCATALOG
+      : PLANETARY_COMPUTER_SOURCE_PUBLIC;
+  }
+
+  togglePlanetaryComputerSourceFields() {
+    const geocatalog = this.getPlanetaryComputerSource() === PLANETARY_COMPUTER_SOURCE_GEOCATALOG;
+    document.getElementById('planetary-computer-geocatalog-group')?.classList.toggle('d-none', !geocatalog);
+  }
+
+  initializePlanetaryComputerConfiguration() {
+    // Only a global action may read a GeoCatalog: it is read with SimpleChat's own identity.
+    const option = document.querySelector(`#planetary-computer-source option[value="${PLANETARY_COMPUTER_SOURCE_GEOCATALOG}"]`);
+    if (option) {
+      option.disabled = !window.location.pathname.includes('admin');
+    }
+    this.togglePlanetaryComputerSourceFields();
+  }
+
+  setPlanetaryComputerConfiguration(plugin = {}) {
+    const additionalFields = plugin.additionalFields || plugin.additional_fields || {};
+    const geocatalog = additionalFields.catalog_source === PLANETARY_COMPUTER_SOURCE_GEOCATALOG;
+    const asLines = (value) => (Array.isArray(value) ? value.join('\n') : '');
+    document.getElementById('planetary-computer-source').value = geocatalog
+      ? PLANETARY_COMPUTER_SOURCE_GEOCATALOG
+      : PLANETARY_COMPUTER_SOURCE_PUBLIC;
+    document.getElementById('planetary-computer-endpoint').value = geocatalog ? (plugin.endpoint || '') : '';
+    document.getElementById('planetary-computer-collections').value = asLines(additionalFields.allowed_collections);
+    document.getElementById('planetary-computer-presets').value = asLines(additionalFields.allowed_presets);
+    document.getElementById('planetary-computer-max-scenes').value = additionalFields.max_scenes_per_search || PLANETARY_COMPUTER_MAX_SCENES;
+    this.togglePlanetaryComputerSourceFields();
+  }
+
+  getPlanetaryComputerConfiguration() {
+    const source = this.getPlanetaryComputerSource();
+    const geocatalog = source === PLANETARY_COMPUTER_SOURCE_GEOCATALOG;
+    const lines = (id) => (document.getElementById(id)?.value || '').split(/[\n,]/).map((line) => line.trim()).filter(Boolean);
+    return {
+      endpoint: geocatalog
+        ? (document.getElementById('planetary-computer-endpoint')?.value.trim() || '')
+        : PLANETARY_COMPUTER_PUBLIC_ENDPOINT,
+      auth: geocatalog ? { type: 'identity', identity: 'managed_identity' } : { type: 'NoAuth' },
+      additionalFields: {
+        catalog_source: source,
+        allowed_collections: lines('planetary-computer-collections'),
+        allowed_presets: lines('planetary-computer-presets'),
+        max_scenes_per_search: Number(document.getElementById('planetary-computer-max-scenes')?.value || PLANETARY_COMPUTER_MAX_SCENES)
+      },
+      identityId: ''
+    };
+  }
+
+  getPlanetaryComputerError(config = this.getPlanetaryComputerConfiguration()) {
+    const maxScenes = config.additionalFields.max_scenes_per_search;
+    if (!config.endpoint) {
+      return 'Enter the GeoCatalog URI.';
+    }
+    if (!Number.isInteger(maxScenes) || maxScenes < 1 || maxScenes > PLANETARY_COMPUTER_MAX_SCENES) {
+      return `Scenes per search must be a whole number from 1 to ${PLANETARY_COMPUTER_MAX_SCENES}.`;
+    }
+    return '';
+  }
+
   normalizeTableauServerUrl(serverUrl = '') {
     const value = String(serverUrl || '').trim().replace(/\/+$/, '');
     if (!value) {
@@ -4209,6 +4284,7 @@ export class PluginModalStepper {
         || this.isBlobStorageType(type)
         || this.isDatabricksType(type)
         || this.isSnowflakeType(type)
+        || this.isPlanetaryComputerType(type)
         || this.isTableauType(type)
         || this.isYamcsType(type)
         || this.isMicrosoftDecisionType(type)
@@ -4233,6 +4309,7 @@ export class PluginModalStepper {
       blobStorage: document.getElementById('blob-storage-config-section'),
       databricks: document.getElementById('databricks-config-section'),
       snowflake: document.getElementById('snowflake-config-section'),
+      planetaryComputer: document.getElementById('planetary-computer-config-section'),
       tableau: document.getElementById('tableau-config-section'),
       yamcs: document.getElementById('yamcs-config-section'),
       microsoftDecision: document.getElementById('microsoft-decision-config-section'),
@@ -4285,6 +4362,9 @@ export class PluginModalStepper {
     } else if (this.isSnowflakeType()) {
       showOnly('snowflake');
       this.toggleSnowflakeAuthFields();
+    } else if (this.isPlanetaryComputerType()) {
+      showOnly('planetaryComputer');
+      this.initializePlanetaryComputerConfiguration();
     } else if (this.isTableauType()) {
       showOnly('tableau');
       this.toggleTableauAuthFields();
@@ -4370,6 +4450,8 @@ export class PluginModalStepper {
           titleEl.textContent = 'Databricks Configuration';
         } else if (isSnowflakeType) {
           titleEl.textContent = 'Snowflake Configuration';
+        } else if (this.isPlanetaryComputerType()) {
+          titleEl.textContent = 'Planetary Computer Configuration';
         } else if (isTableauType) {
           titleEl.textContent = 'Tableau Configuration';
         } else if (this.isYamcsType()) {
@@ -4886,6 +4968,12 @@ export class PluginModalStepper {
           }
           if (Number.isNaN(loginTimeout) || loginTimeout < 1 || loginTimeout > 300) {
             this.showError('Snowflake login timeout must be between 1 and 300 seconds.');
+            return false;
+          }
+        } else if (this.isPlanetaryComputerType()) {
+          const planetaryComputerError = this.getPlanetaryComputerError();
+          if (planetaryComputerError) {
+            this.showError(planetaryComputerError);
             return false;
           }
         } else if (isTableauVisible) {
@@ -6386,6 +6474,15 @@ export class PluginModalStepper {
       return azureMapsConfig;
     }
 
+    if (testKey === 'planetaryComputer') {
+      const planetaryComputerConfig = this.getPlanetaryComputerConfiguration();
+      const planetaryComputerError = this.getPlanetaryComputerError(planetaryComputerConfig);
+      if (planetaryComputerError) {
+        throw new Error(planetaryComputerError);
+      }
+      return planetaryComputerConfig;
+    }
+
     if (testKey === 'blobStorage') {
       const blobStorageConfig = this.getBlobStorageConfiguration();
       if (!blobStorageConfig.additionalFields.container_name) {
@@ -7151,6 +7248,8 @@ export class PluginModalStepper {
       this.populateDatabricksForm(plugin);
     } else if (this.isSnowflakeType(plugin.type)) {
       this.populateSnowflakeForm(plugin);
+    } else if (this.isPlanetaryComputerType(plugin.type)) {
+      this.setPlanetaryComputerConfiguration(plugin);
     } else if (this.isTableauType(plugin.type)) {
       this.populateTableauForm(plugin);
     } else if (this.isYamcsType(plugin.type)) {
@@ -7504,6 +7603,11 @@ export class PluginModalStepper {
       auth = mcpConfig.auth;
       additionalFields = mcpConfig.additionalFields;
       identityId = mcpConfig.identityId;
+    } else if (this.isPlanetaryComputerType()) {
+      const planetaryComputerConfig = this.getPlanetaryComputerConfiguration();
+      endpoint = planetaryComputerConfig.endpoint;
+      auth = planetaryComputerConfig.auth;
+      additionalFields = planetaryComputerConfig.additionalFields;
     } else if (this.isSimpleChatType()) {
       endpoint = '';
       auth.type = 'user';
@@ -7703,6 +7807,14 @@ export class PluginModalStepper {
       endpointRow.style.display = '';
       document.getElementById('summary-plugin-database-type').textContent = 'Model Context Protocol server';
       databaseTypeRow.style.display = '';
+    } else if (this.isPlanetaryComputerType()) {
+      const planetaryComputerSource = this.getPlanetaryComputerSource();
+      document.getElementById('summary-plugin-endpoint').textContent = this.getEndpointValue() || '-';
+      endpointRow.style.display = '';
+      document.getElementById('summary-plugin-database-type').textContent = planetaryComputerSource === PLANETARY_COMPUTER_SOURCE_GEOCATALOG
+          ? 'GeoCatalog (Planetary Computer Pro)'
+          : 'Planetary Computer data catalog';
+      databaseTypeRow.style.display = '';
     } else if (isSimpleChatType) {
       endpointRow.style.display = 'none';
       document.getElementById('summary-plugin-database-type').textContent = 'Built-in SimpleChat action';
@@ -7824,6 +7936,8 @@ export class PluginModalStepper {
       return this.normalizeYamcsServerUrl(document.getElementById('yamcs-server-url')?.value || '');
     } else if (this.isMicrosoftDecisionType()) {
       return document.getElementById('microsoft-decision-endpoint')?.value.trim() || '';
+    } else if (this.isPlanetaryComputerType()) {
+      return this.getPlanetaryComputerConfiguration().endpoint;
     } else if (isMcpType) {
       return document.getElementById('mcp-endpoint').value.trim();
     } else if (isAzureMapsType) {
@@ -7907,6 +8021,8 @@ export class PluginModalStepper {
         return 'Reusable Identity';
       }
       return this.formatAuthType(document.getElementById('mcp-auth-method')?.value || 'none');
+    } else if (this.isPlanetaryComputerType()) {
+      return this.getPlanetaryComputerSource() === PLANETARY_COMPUTER_SOURCE_GEOCATALOG ? 'Managed Identity' : 'None';
     } else if (isSimpleChatType) {
       return 'User';
     } else if (isMsGraphType) {
@@ -8552,6 +8668,8 @@ export class PluginModalStepper {
         currentEndpoint = this.normalizeTableauServerUrl(document.getElementById('tableau-server-url')?.value || '');
       } else if (isYamcsType) {
         currentEndpoint = this.normalizeYamcsServerUrl(document.getElementById('yamcs-server-url')?.value || '');
+      } else if (this.isPlanetaryComputerType()) {
+        currentEndpoint = this.getEndpointValue();
       } else if (isMcpType) {
         currentEndpoint = this.getEndpointValue();
       } else if (isSimpleChatType) {
@@ -8627,6 +8745,8 @@ export class PluginModalStepper {
         } else if (!selectedIdentity && currentAuthType === 'basic') {
           currentAuthKey = document.getElementById('mcp-basic-password')?.value || '';
         }
+      } else if (this.isPlanetaryComputerType()) {
+        currentAuthType = this.getPlanetaryComputerConfiguration().auth.type;
       } else if (isSimpleChatType) {
         currentAuthType = 'user';
       } else if (isMsGraphType) {
@@ -8674,6 +8794,8 @@ export class PluginModalStepper {
         } catch (error) {
             return null;
         }
+      } else if (this.isPlanetaryComputerType()) {
+        currentAdditionalFields = JSON.stringify(this.getPlanetaryComputerConfiguration().additionalFields, null, 2);
       } else if (isSimpleChatType) {
         currentAdditionalFields = JSON.stringify({
           simplechat_capabilities: this.getSelectedSimpleChatCapabilities()
@@ -8979,6 +9101,11 @@ export class PluginModalStepper {
     if (azureMapsSourceSelect) {
       azureMapsSourceSelect.value = AZURE_MAPS_SOURCE_DIRECT;
       this.toggleAzureMapsSourceFields();
+    }
+
+    // Step 3 fields - Planetary Computer Plugin
+    if (document.getElementById('planetary-computer-source')) {
+      this.setPlanetaryComputerConfiguration();
     }
 
     // Step 3 fields - Log Analytics Plugin

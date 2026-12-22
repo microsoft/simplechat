@@ -49,6 +49,7 @@ ACTIONS_SECTIONS = (
     "plugin-feature-toggles",
     "core-plugin-toggles",
     "actions-config",
+    "planetary-computer-card",
     "shared-map-server-card",
 )
 

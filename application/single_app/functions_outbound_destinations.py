@@ -22,6 +22,7 @@ _HOST_LABEL = re.compile(r"[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?")
 _NUMERIC_HOST = re.compile(r"(?:[0-9.]+|0x[0-9a-f]+)", re.IGNORECASE)
 _HTTP_ACTION_TYPES = {
     "openapi", "rocksdb", "yamcs", "tableau", "databricks", "azure_maps_openlayers", "azure_function", "mcp", "bitbucket",
+    "planetary_computer",
 }
 
 
@@ -201,6 +202,8 @@ def action_connection_signature(manifest):
         plugin_type = "databricks"
     elif plugin_type == "azure_maps_openlayers":
         endpoint = endpoint or "https://atlas.microsoft.com"
+    elif plugin_type == "planetary_computer":
+        endpoint = endpoint or "https://planetarycomputer.microsoft.com"
     if not endpoint:
         return plugin_type, None
     if not isinstance(endpoint, str):

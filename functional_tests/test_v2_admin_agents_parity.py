@@ -57,6 +57,7 @@ DECLARED_PANES = {
         "plugin-feature-toggles",
         "core-plugin-toggles",
         "actions-config",
+        "planetary-computer-card",
         "shared-map-server-card",
     ),
     "enterprise-connections": ("m365-enterprise-connection", "m365-retrieval-configuration"),

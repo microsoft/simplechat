@@ -340,6 +340,27 @@ than as separate settings.
 
 Values outside the range are clamped on save rather than rejected.
 
+### Planetary Computer {#planetary-computer-card}
+
+Since **1.0.348**, agents can search satellite imagery, elevation, land cover and
+other Earth-observation data by place and date. An action reads Microsoft's
+public Planetary Computer data catalog, which needs no account, or your
+organization's own GeoCatalog. A GeoCatalog is read with SimpleChat's managed
+identity, so only a global action can use one.
+
+The place, dates and filters of a search are sent to the catalog. See
+[Set up imagery search]({{ '/guides/set-up-imagery-search/' | relative_url }})
+for the steps and the
+[action reference]({{ '/reference/actions/planetary-computer/' | relative_url }})
+for what agents can do.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Planetary Computer Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created or tested, and existing actions stay saved but don't run. | Off | `enable_planetary_computer_action` |
+| Most scenes per search | The most scenes any action can return from one search. | 50 | `planetary_computer_max_scenes_per_search`; 1–50. An action can set a lower limit. |
+
 ### Shared Map Server {#shared-map-server-card}
 
 Since **1.0.75**, the Azure Maps action can use SimpleChat's shared map server
