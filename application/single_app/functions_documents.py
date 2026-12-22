@@ -79,12 +79,11 @@ from openai import AzureOpenAI
 from typing import List
 from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
-from functions_geojson import (
-    GeoJsonValidationError,
-    build_geojson_chunks,
-    geojson_document_metadata,
-    load_geojson_file,
-    summarize_geojson,
+from functions_geojson import build_geojson_chunks, geojson_document_metadata, summarize_geojson
+from functions_geospatial_convert import (
+    conversion_document_metadata,
+    conversion_summary_lines,
+    convert_vector_file,
 )
 from functions_document_status import (
     is_document_processing_complete,
@@ -183,7 +182,8 @@ from functions_authentication import *
 from functions_debug import *
 # After the star imports: functions_search passes on functions_content's get_settings wrapper.
 from functions_settings import get_max_file_size_bytes, get_settings
-from functions_upload_limits import upload_size_refusal
+from functions_upload_limits import effective_upload_limit, upload_size_refusal
+from public_errors import PublicValueError
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (
@@ -10111,11 +10111,11 @@ def process_json(document_id, user_id, temp_file_path, original_filename, enable
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 
-def process_geojson(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
+def process_geospatial(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
     """
-    Processes GeoJSON (RFC 7946) files.
+    Processes map files: GeoJSON, KML, KMZ, GPX, GeoPackage and zipped shapefiles.
 
-    The file is validated as a FeatureCollection, Feature or Geometry, then indexed as a file
+    The file is read as GeoJSON in WGS 84 and validated against RFC 7946, then indexed as a file
     summary (geometry types, feature count, bounding box) followed by per-feature records with
     properties and coordinates. With Enhanced Citations the original file is stored unchanged,
     so map tools can read the full geometry. Uses the JSON chunk size setting.
@@ -10123,13 +10123,18 @@ def process_geojson(document_id, user_id, temp_file_path, original_filename, ena
     is_group = group_id is not None
     is_public_workspace = public_workspace_id is not None
 
-    update_callback(status="Validating GeoJSON file...")
+    update_callback(status="Reading map file...")
     try:
-        geojson_data = load_geojson_file(temp_file_path)
-    except GeoJsonValidationError as e:
-        raise Exception(f"{original_filename} is not valid GeoJSON: {e}")
+        geojson_data, conversion = convert_vector_file(
+            temp_file_path, original_filename,
+            max_unpacked_bytes=effective_upload_limit(original_filename, get_settings()).max_bytes,
+        )
+    except PublicValueError as e:
+        if original_filename.lower().endswith('.geojson'):
+            raise Exception(f"{original_filename} is not valid GeoJSON: {e}") from e
+        raise Exception(f"{original_filename} can't be used: {e}") from e
     except (OSError, UnicodeDecodeError) as e:
-        raise Exception(f"Error reading GeoJSON file {original_filename}: {e}")
+        raise Exception(f"Error reading map file {original_filename}: {e}") from e
 
     if enable_enhanced_citations:
         args = {
@@ -10147,17 +10152,27 @@ def process_geojson(document_id, user_id, temp_file_path, original_filename, ena
 
         upload_to_blob(**args)
 
-    update_callback(status="Processing GeoJSON file...")
+    update_callback(status="Processing map file...")
     chunk_config = get_chunk_size_config(get_settings())
     max_chunk_size_chars = chunk_config.get('json', {}).get('value', 4000)
-    chunks = build_geojson_chunks(geojson_data, original_filename, max_chunk_size_chars)
+    chunks = build_geojson_chunks(
+        geojson_data, original_filename, max_chunk_size_chars,
+        source_format=conversion["source_format"], source_lines=conversion_summary_lines(conversion),
+    )
     summary = summarize_geojson(geojson_data)
-    update_callback(**geojson_document_metadata(summary))
+    # The index text is built; a large file's parsed geometry isn't held while chunks are embedded.
+    del geojson_data
+    update_callback(**geojson_document_metadata(summary), **conversion_document_metadata(conversion))
     log_event(
-        "[GEOJSON_INGESTION] Built index chunks",
+        "[GEOSPATIAL_INGESTION] Built index chunks",
         extra={
             "document_id": document_id,
             "root_type": summary["root_type"],
+            "source_format": conversion["source_format"],
+            "source_crs": conversion["source_crs"],
+            "reprojected": conversion["reprojected"],
+            "layer_count": len(conversion["layers"]),
+            "skipped": conversion["skipped"],
             "feature_count": summary["feature_count"],
             "geometry_type_counts": summary["geometry_type_counts"],
             "vertex_count": summary["vertex_count"],
@@ -10223,7 +10238,7 @@ def process_geojson(document_id, user_id, temp_file_path, original_filename, ena
                     update_callback(status="Final metadata extraction yielded no new info")
         except Exception as e:
             log_event(
-                "[GEOJSON_INGESTION] Final metadata extraction failed.",
+                "[GEOSPATIAL_INGESTION] Final metadata extraction failed.",
                 extra={"document_id": document_id, "error_type": type(e).__name__, "error": str(e)},
                 level=logging.WARNING,
             )
@@ -13001,8 +13016,8 @@ def _process_document_upload_background_impl(
                 total_chunks_saved, total_embedding_tokens, embedding_model_name = result
             else:
                 total_chunks_saved = result
-        elif file_ext == '.geojson':
-            total_chunks_saved, total_embedding_tokens, embedding_model_name = process_geojson(
+        elif file_ext.lstrip('.') in GEOSPATIAL_EXTENSIONS:
+            total_chunks_saved, total_embedding_tokens, embedding_model_name = process_geospatial(
                 **{k: v for k, v in processor_args_without_auto_metadata.items() if k != "file_ext"}
             )
         elif file_ext == '.json':

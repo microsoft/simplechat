@@ -19,7 +19,7 @@ import { useOrchestrationStore } from '../stores/orchestrationStore';
 
 // The /upload route supports these formats, not the workspace-only audio/video processors.
 export const CHAT_UPLOAD_ACCEPT = [
-    'txt', 'doc', 'docm', 'html', 'md', 'json', 'geojson', 'xml', 'yaml', 'yml', 'log',
+    'txt', 'doc', 'docm', 'html', 'md', 'json', 'geojson', 'kml', 'kmz', 'gpx', 'gpkg', 'zip', 'xml', 'yaml', 'yml', 'log',
     'pdf', 'docx', 'dotx', 'pptx', 'potx', 'ppt', 'csv', 'xlsx', 'xls', 'xlsm', 'msg',
     'jpg', 'jpeg', 'png', 'bmp', 'tiff', 'tif', 'heif', 'heic',
 ].map((extension) => `.${extension}`).join(',');
@@ -40,6 +40,12 @@ const CHAT_TRANSFER_MIME_EXTENSIONS = new Map([
     ['text/markdown', 'md'],
     ['application/json', 'json'],
     ['application/geo+json', 'geojson'],
+    ['application/vnd.google-earth.kml+xml', 'kml'],
+    ['application/vnd.google-earth.kmz', 'kmz'],
+    ['application/gpx+xml', 'gpx'],
+    ['application/geopackage+sqlite3', 'gpkg'],
+    ['application/zip', 'zip'],
+    ['application/x-zip-compressed', 'zip'],
     ['text/csv', 'csv'],
     ['application/xml', 'xml'],
     ['text/xml', 'xml'],

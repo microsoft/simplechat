@@ -184,21 +184,31 @@ def validate_geojson(data):
     return root_type
 
 
-def load_geojson_text(text):
-    """Parse and validate GeoJSON text, returning the parsed document."""
+def _parse_geojson_text(text):
     try:
-        data = json.loads(text)
+        return json.loads(text)
     except json.JSONDecodeError as exc:
         raise GeoJsonValidationError(f"The file is not valid JSON: {exc}") from exc
     except ValueError as exc:
         raise GeoJsonValidationError("The file is not valid JSON: it holds a number with too many digits.") from exc
     except RecursionError as exc:
         raise GeoJsonValidationError("The file is nested too deeply to read.") from exc
+
+
+def load_geojson_text(text):
+    """Parse and validate GeoJSON text, returning the parsed document."""
+    data = _parse_geojson_text(text)
     try:
         validate_geojson(data)
     except RecursionError as exc:
         raise GeoJsonValidationError("The file is nested too deeply to read.") from exc
     return data
+
+
+def parse_geojson_file(file_path):
+    """Read and parse a GeoJSON file without validating it."""
+    with open(file_path, "r", encoding="utf-8-sig") as handle:
+        return _parse_geojson_text(handle.read())
 
 
 def load_geojson_file(file_path):
@@ -292,11 +302,10 @@ def summarize_geojson(data):
         for position in _geometry_positions(feature.get("geometry"))
     )
     bbox, vertex_count = _bbox(all_positions)
-    property_keys = []
+    # A dict keeps first-seen order and stays fast for wide attribute tables.
+    property_keys = {}
     for feature in features:
-        for key in (feature.get("properties") or {}):
-            if key not in property_keys:
-                property_keys.append(key)
+        property_keys.update(dict.fromkeys(feature.get("properties") or {}))
     foreign_members = {
         key: value for key, value in data.items()
         if key not in _DEFINED_ROOT_MEMBERS
@@ -308,7 +317,7 @@ def summarize_geojson(data):
         "bbox": bbox,
         "declared_bbox": data.get("bbox"),
         "vertex_count": vertex_count,
-        "property_keys": property_keys,
+        "property_keys": list(property_keys),
         "collection_members": foreign_members,
     }
 
@@ -318,7 +327,7 @@ def geojson_document_metadata(summary):
 
     geo_bbox is [west, south, east, north] over every position in the file, or None when
     the file holds no positions. geo_geometry_types lists the geometry types present, sorted,
-    without the null geometry. Other geospatial formats write the same four fields.
+    without the null geometry. Every geospatial format writes these four fields.
     """
     return {
         "geo_bbox": summary["bbox"],
@@ -330,12 +339,12 @@ def geojson_document_metadata(summary):
     }
 
 
-def _summary_text(file_name, summary):
+def _summary_text(file_name, summary, source_format, source_lines):
     geometry_counts = ", ".join(
         f"{geometry_type} {count}" for geometry_type, count in summary["geometry_type_counts"].items()
     ) or "none"
     lines = [
-        f"GeoJSON file: {file_name}",
+        f"{source_format} file: {file_name}",
         f"Root type: {summary['root_type']}",
         f"Feature count: {summary['feature_count']}",
         f"Geometry types: {geometry_counts}",
@@ -350,6 +359,7 @@ def _summary_text(file_name, summary):
         lines.append(f"Feature property keys: {', '.join(str(key) for key in summary['property_keys'])}")
     if summary["collection_members"]:
         lines.append(f"Collection members: {_compact_json(summary['collection_members'])}")
+    lines.extend(source_lines)
     return "\n".join(lines)
 
 
@@ -359,6 +369,8 @@ def _feature_record(feature, index, total, include_coordinates):
     lines = [f"Feature {index} of {total}"]
     if feature.get("id") is not None:
         lines.append(f"id: {feature['id']}")
+    if isinstance(feature.get("layer"), str):
+        lines.append(f"layer: {feature['layer']}")
     lines.append(f"geometry: {_geometry_label(geometry)}")
     if bbox:
         lines.append(f"bbox [west, south, east, north]: {_compact_json(bbox)}")
@@ -375,24 +387,25 @@ def _feature_record(feature, index, total, include_coordinates):
     return "\n".join(lines)
 
 
-def build_geojson_chunks(data, file_name, max_chunk_chars):
+def build_geojson_chunks(data, file_name, max_chunk_chars, source_format="GeoJSON", source_lines=()):
     """
     Build the search chunks for a validated GeoJSON document.
 
     The first chunk is the file summary. Feature records follow, packed in file order into
     chunks no longer than max_chunk_chars; each chunk names the file and its feature range so
     it stands alone when retrieved. A feature record that cannot fit in one chunk with its
-    coordinates is indexed without them.
+    coordinates is indexed without them. source_format names the format the file was uploaded in,
+    and source_lines are added to the summary.
     """
     max_chunk_chars = max(1, int(max_chunk_chars))
     features = _root_features(data)
     total = len(features)
-    chunks = [_summary_text(file_name, summarize_geojson(data))]
+    chunks = [_summary_text(file_name, summarize_geojson(data), source_format, source_lines)]
 
     records = []
     for index, feature in enumerate(features, start=1):
         record = _feature_record(feature, index, total, include_coordinates=True)
-        header_allowance = len(_chunk_header(file_name, index, index, total)) + 1
+        header_allowance = len(_chunk_header(source_format, file_name, index, index, total)) + 1
         if len(record) + header_allowance > max_chunk_chars:
             record = _feature_record(feature, index, total, include_coordinates=False)
         records.append((index, record))
@@ -401,31 +414,31 @@ def build_geojson_chunks(data, file_name, max_chunk_chars):
     pending_length = 0
     for index, record in records:
         first_index = pending[0][0] if pending else index
-        header_length = len(_chunk_header(file_name, first_index, index, total)) + 1
+        header_length = len(_chunk_header(source_format, file_name, first_index, index, total)) + 1
         added_length = len(record) + (2 if pending else 0)
         if pending and header_length + pending_length + added_length > max_chunk_chars:
-            chunks.append(_join_chunk(file_name, pending, total))
+            chunks.append(_join_chunk(source_format, file_name, pending, total))
             pending = []
             pending_length = 0
             added_length = len(record)
         pending.append((index, record))
         pending_length += added_length
     if pending:
-        chunks.append(_join_chunk(file_name, pending, total))
+        chunks.append(_join_chunk(source_format, file_name, pending, total))
     return chunks
 
 
-def _chunk_header(file_name, first_index, last_index, total):
+def _chunk_header(source_format, file_name, first_index, last_index, total):
     if first_index == last_index:
-        return f"GeoJSON file {file_name}, feature {first_index} of {total}:"
-    return f"GeoJSON file {file_name}, features {first_index}-{last_index} of {total}:"
+        return f"{source_format} file {file_name}, feature {first_index} of {total}:"
+    return f"{source_format} file {file_name}, features {first_index}-{last_index} of {total}:"
 
 
-def _join_chunk(file_name, pending, total):
-    header = _chunk_header(file_name, pending[0][0], pending[-1][0], total)
+def _join_chunk(source_format, file_name, pending, total):
+    header = _chunk_header(source_format, file_name, pending[0][0], pending[-1][0], total)
     return header + "\n" + "\n\n".join(record for _, record in pending)
 
 
-def render_geojson_text(data, file_name):
+def render_geojson_text(data, file_name, source_format="GeoJSON", source_lines=()):
     """Render the whole document as one text block, for inline chat attachments."""
-    return "\n\n".join(build_geojson_chunks(data, file_name, max_chunk_chars=10 ** 9))
+    return "\n\n".join(build_geojson_chunks(data, file_name, 10 ** 9, source_format, source_lines))

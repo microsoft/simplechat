@@ -79,6 +79,43 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
+/** What a map file held and which coordinate system it came in. */
+function MapDataSection({ document }: { document: WorkspaceDocument }) {
+    const layers = document.geo_layers ?? [];
+    const unlisted = (document.geo_layer_count ?? layers.length) - layers.length;
+    const accuracy = document.geo_transformation_accuracy_m;
+    return (
+        <Section title="Map data">
+            <dl>
+                <Field label="Format">{document.geo_source_format}</Field>
+                <Field label="Features">{document.geo_feature_count ?? '—'}</Field>
+                {document.geo_geometry_types?.length ? (
+                    <Field label="Shapes">{document.geo_geometry_types.join(', ')}</Field>
+                ) : null}
+                <Field label="Source system">{document.geo_source_crs || '—'}</Field>
+                {document.geo_reprojected ? (
+                    <Field label="Converted">
+                        To WGS 84 with {document.geo_transformation}
+                        {typeof accuracy === 'number'
+                            ? ` (stated accuracy ${accuracy} m)`
+                            : ' (accuracy not stated)'}
+                    </Field>
+                ) : null}
+                {layers.length > 0 ? (
+                    <Field label="Layers">
+                        <ul>
+                            {layers.map((layer) => (
+                                <li key={layer.name}>{layer.name} ({layer.feature_count})</li>
+                            ))}
+                            {unlisted > 0 ? <li>and {unlisted} more</li> : null}
+                        </ul>
+                    </Field>
+                ) : null}
+            </dl>
+        </Section>
+    );
+}
+
 export interface DocumentActionAvailability {
     upload: boolean;
     tagDocuments: boolean;
@@ -685,6 +722,8 @@ export function DocumentDetailsPane({
                         ) : null}
                     </dl>
                 </Section>
+
+                {available && document.geo_source_format ? <MapDataSection document={document} /> : null}
 
                 {available && (authors.length > 0 || keywords.length > 0 || document.publication_date) ? (
                     <Section title="Metadata">

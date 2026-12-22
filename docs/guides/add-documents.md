@@ -86,14 +86,28 @@ deployment requirements, processing limits, and failure guidance.
 
 ## Upload map data
 
-From version **1.0.338**, personal, group and public workspaces and chat accept `.geojson` files.
+Personal, group and public workspaces and chat accept `.geojson` files from version **1.0.338**, and KML,
+KMZ, GPX, GeoPackage and zipped shapefiles from version **1.0.359**.
 Each point, line and polygon is indexed with its properties and exact coordinates, so you can ask
 about the features and, where an agent has the Azure Maps action, have them drawn on a map.
 
-The file must be GeoJSON in WGS 84 longitude and latitude, with closed polygon rings. If it is not,
-the error names the part of the file to correct, for example `features[3].geometry.coordinates[0]`.
+| To upload | Choose |
+| --- | --- |
+| GeoJSON | The `.geojson` file |
+| Google Earth | The `.kml` or `.kmz` file |
+| A GPS recording | The `.gpx` file |
+| GeoPackage | The `.gpkg` file. Every feature layer is indexed |
+| Shapefile | One `.zip` with the `.shp`, `.shx`, `.dbf` and `.prj` files. Add the `.cpg` file if there is one |
 
-See [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md) for what is indexed.
+Coordinates in another coordinate system are converted to WGS 84 longitude and latitude. The file has to
+say which system it uses: for a shapefile, that is the `.prj` file. A file that does not say is refused, so
+export it again with its coordinate system. In the V2 interface, select the document and look under
+**Map data** to check the system, how it was converted and the layers found.
+
+A `.zip` file is accepted only as a shapefile. If a file is refused, the error says what to correct.
+
+See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md) for limits and accuracy,
+and [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md) for what is indexed.
 
 ## Metadata choices that improve retrieval
 

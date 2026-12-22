@@ -109,8 +109,13 @@ for attachment processing and retry controls.
 **Maps and geospatial data** (from version **1.0.338**, workspace and chat uploads):
 - `.geojson` - GeoJSON (RFC 7946) points, lines and polygons. Each feature is indexed with its id,
   properties, geometry type, bounding box and coordinates, so chat and the Azure Maps action can use
-  the shapes. The file must be valid GeoJSON in WGS 84 longitude/latitude.
+  the shapes. A file in another coordinate system must name it.
   See [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md).
+- `.kml`, `.kmz` - Google Earth placemarks (from version **1.0.359**, as are the formats below)
+- `.gpx` - GPS waypoints, routes and tracks
+- `.gpkg` - GeoPackage feature layers
+- `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
+  See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
 
 **Office Documents**:
 - `.pdf` - PDF documents
@@ -415,7 +420,7 @@ upload, to avoid duplicates. See
 for the attachment and retry workflow.
 
 **Large file size**:
-- The message names the limit and the reason. Pictures, spreadsheets, GeoJSON, Office files, audio and video each
+- The message names the limit and the reason. Pictures, spreadsheets, map files, Office files, audio and video each
   have their own, usually lower than the general limit
 - Compress the file or split it into smaller pieces
 - Ask an admin to raise the limit, set under [Maximum File Size]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }})

@@ -343,7 +343,7 @@ already captures the surrounding structure.
 | Office and PDF Limit (MB) | Refuses Office files, and PDFs when Enhanced Citations is off, that text extraction cannot read. | 500 | `upload_limit_extraction_mb`; 1 to 500 |
 | Picture Limit (MB) | Refuses pictures too large to preview or send to image analysis. | 64 | `upload_limit_picture_mb`; 1 to 500 |
 | Spreadsheet and CSV Limit (MB) | Refuses CSV and Excel files too large to load for analysis. | 250 | `upload_limit_tabular_mb`; 1 to 5000 |
-| GeoJSON Limit (MB) | Refuses GeoJSON files too large to load for indexing. | 100 | `upload_limit_geospatial_mb`; 1 to 5000 |
+| Map File Limit (MB) | Refuses GeoJSON, KML, KMZ, GPX, GeoPackage and shapefile `.zip` files too large to load for indexing. It also applies to the unzipped size of a `.kmz` or `.zip`. | 100 | `upload_limit_geospatial_mb`; 1 to 5000 |
 | Audio Limit (MB) | Refuses audio files too large to transcribe. | 300 | `upload_limit_audio_mb`; 1 to 500 |
 | Video Limit (MB) | Refuses video files too large to send to Azure AI Video Indexer. | 2000 | `upload_limit_video_mb`; 1 to 2000 |
 | Enable Extract Meta Data | Runs a model pass on upload to record title, authors, subject and keywords for each document. | Off | `enable_extract_meta_data`; capability toggle |
@@ -387,7 +387,7 @@ already captures the surrounding structure.
 | XML (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_xml` |
 | YAML (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_yaml` |
 | YML (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_yml` |
-| JSON (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. GeoJSON uploads use this size too, packing whole feature records into each chunk. | 4000 characters | `chunk_size_json` |
+| JSON (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. Map file uploads use this size too, packing whole feature records into each chunk. | 4000 characters | `chunk_size_json` |
 | Transcripts (words) | Applies to new audio transcripts. | 400 words | `chunk_size_transcript` |
 | PDF (pages) | Pages per chunk after extraction. | 1 page | `chunk_size_pdf` |
 | PPT/PPTX (slides) | Slides per chunk after extraction. | 1 slide | `chunk_size_pptx` |
