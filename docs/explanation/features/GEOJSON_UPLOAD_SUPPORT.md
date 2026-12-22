@@ -21,6 +21,10 @@ Azure Maps action's `create_map_visualization` (`locations_json`, `paths_json`, 
 and the shared map server's `add_to_map`. So a chat or orchestration turn can retrieve the
 shapes from an uploaded file and draw them on a map with no new map tool.
 
+From version **1.0.366** KML, KMZ, GPX, GeoPackage and shapefile uploads take the same path, and a GeoJSON file
+that names another coordinate system is converted. See
+[Geospatial vector formats](GEOSPATIAL_VECTOR_FORMATS.md).
+
 **Dependencies:** none new. Validation and extraction use the Python standard library.
 
 ## Technical specifications
@@ -31,7 +35,7 @@ shapes from an uploaded file and draw them on a map with no new map tool.
 flowchart LR
     U[".geojson upload<br/>(workspace or chat)"] --> A["allowed_file()<br/>GEOSPATIAL_EXTENSIONS"]
     A --> D["process_document_upload_background<br/>dispatch: .geojson"]
-    D --> V["load_geojson_file()<br/>RFC 7946 validation"]
+    D --> V["convert_vector_file()<br/>RFC 7946 validation"]
     V -- invalid --> E["Document status: Error<br/>names the failing member"]
     V -- valid --> B["upload_to_blob()<br/>(Enhanced Citations on)"]
     V -- valid --> C["build_geojson_chunks()<br/>summary + feature records"]
@@ -57,7 +61,7 @@ geometry type (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`
 
 A file that fails these checks fails processing. The document status names the failing member,
 for example `features[3].geometry.coordinates[0] is a polygon ring whose first and last positions differ`.
-That covers files in a projected coordinate system, which go past the longitude range.
+That covers files in a projected coordinate system that they do not name, which go past the longitude range.
 A chat attachment that fails is refused with the same detail.
 From version **1.0.343** a GeoJSON file over 100 MB is refused before it is sent. An admin can change
 that limit; see [Upload size limits](UPLOAD_SIZE_LIMITS.md#geojson-measurements).
@@ -102,11 +106,14 @@ to this table.
 | `geo_bbox` | array of 4 numbers | `[west, south, east, north]` over every position in the file, in degrees. It is computed from the coordinates, not copied from a declared `bbox` member. The field is absent when the file holds no positions. |
 | `geo_feature_count` | integer | Number of features, including those with a null geometry. A bare geometry counts as one. |
 | `geo_geometry_types` | array of strings | The geometry types present, sorted, such as `["LineString", "Point"]`. Null geometries are left out. |
-| `geo_crs` | string | Coordinate reference system of `geo_bbox` and the indexed coordinates. Always `EPSG:4326` for GeoJSON. |
+| `geo_crs` | string | Coordinate reference system of `geo_bbox` and the indexed coordinates. Always `EPSG:4326`. |
+
+The fields that describe the source file are in
+[Geospatial vector formats](GEOSPATIAL_VECTOR_FORMATS.md#document-fields).
 
 A file whose shapes cross the antimeridian gets a `geo_bbox` that spans from its lowest to its
 highest longitude. `functions_geojson.geojson_document_metadata()` builds the fields and
-`process_geojson()` saves them after validation. A chat attachment with no workspace copy has no
+`process_geospatial()` saves them after validation. A chat attachment with no workspace copy has no
 document record, so it has no fields.
 
 ### Upload paths
@@ -114,7 +121,7 @@ document record, so it has no fields.
 | Path | Change |
 |------|--------|
 | `config.py` | `GEOSPATIAL_EXTENSIONS = {'geojson'}` is part of `get_allowed_extensions()`. Upload dialogs show a "Maps and geospatial data" category. `.geojson` is registered as `application/geo+json`. |
-| `functions_documents.py` | `process_geojson()` and its dispatch branch serve personal, group and public workspace uploads, including chat uploads copied to a workspace and file sync. |
+| `functions_documents.py` | `process_geospatial()` and its dispatch branch serve personal, group and public workspace uploads, including chat uploads copied to a workspace and file sync. |
 | `route_frontend_chats.py` | `.geojson` is in `CHAT_WORKSPACE_UPLOAD_EXTENSIONS`. A chat attachment with no workspace copy is validated and rendered as the same summary and feature text. |
 | `functions_mixed_source_orchestration.py` | `.geojson` counts as a narrative source for orchestration source selection. |
 | `functions_workflow_document_selection.py`, `application/v2_ui/src/lib/workflowDocumentSelection.ts` | A workflow can select documents by the `geojson` file type. |
@@ -151,7 +158,7 @@ file types.
   a reason, so a list that is missed fails the test;
 - the allow-list, the upload category, the MIME registration, the chat allow-list and both
   chat file pickers;
-- `process_geojson` saving chunks with the workspace scope, storing the raw file only with
+- `process_geospatial` saving chunks with the workspace scope, storing the raw file only with
   Enhanced Citations, and failing an invalid file before storage and indexing;
 - the dispatch branch.
 

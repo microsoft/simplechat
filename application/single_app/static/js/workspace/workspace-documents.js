@@ -363,6 +363,11 @@ function getDocumentCardIcon(fileName = "") {
         html: 'bi-filetype-html',
         json: 'bi-filetype-json',
         geojson: 'bi-geo-alt',
+        kml: 'bi-geo-alt',
+        kmz: 'bi-geo-alt',
+        gpx: 'bi-geo-alt',
+        gpkg: 'bi-geo-alt',
+        zip: 'bi-geo-alt',
         xml: 'bi-filetype-xml'
     };
 

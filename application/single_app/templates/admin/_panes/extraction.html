@@ -637,10 +637,10 @@
                         <div class="form-text">Loading a CSV takes about three times its size in memory; an Excel file takes far more for its size.</div>
                     </div>
                     <div class="mb-3">
-                        <label for="upload_limit_geospatial_mb" class="form-label">GeoJSON Limit (MB)</label>
+                        <label for="upload_limit_geospatial_mb" class="form-label">Map File Limit (MB)</label>
                         <input type="number" class="form-control" id="upload_limit_geospatial_mb" name="upload_limit_geospatial_mb" min="1" max="5000"
                             value="{{ settings.upload_limit_geospatial_mb }}">
-                        <div class="form-text">Loading a GeoJSON file takes about eight to ten times its size in memory.</div>
+                        <div class="form-text">GeoJSON, KML, KMZ, GPX, GeoPackage and shapefile .zip. Loading one takes about eight to ten times its unzipped size in memory.</div>
                     </div>
                     <div class="mb-3">
                         <label for="upload_limit_audio_mb" class="form-label">Audio Limit (MB)</label>

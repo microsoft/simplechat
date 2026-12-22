@@ -4,7 +4,7 @@
 export const MAX_DOCUMENT_WINDOW_MINUTES = 525600;
 export const DOCUMENT_FILE_TYPES = [
     'pdf', 'csv', 'xlsx', 'xls', 'xlsm', 'docx', 'doc', 'pptx', 'ppt', 'txt', 'md',
-    'json', 'geojson', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
+    'json', 'geojson', 'kml', 'kmz', 'gpx', 'gpkg', 'zip', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
 ] as const;
 export type DocumentScope = { scope_type: 'personal' | 'group' | 'public'; scope_id?: string };
 export type DocumentFilterField = 'filename' | 'tags' | 'file_type' | 'classification' | 'author' | 'keywords';

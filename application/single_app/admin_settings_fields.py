@@ -4506,11 +4506,11 @@ ADMIN_SETTINGS_FIELDS = {
         {
             "key": "upload_limit_geospatial_mb",
             "type": "number",
-            "label": "GeoJSON Limit (MB)",
+            "label": "Map File Limit (MB)",
             "help": (
-                "Refuses GeoJSON files too large to load for indexing. Loading one takes about "
-                "eight to ten times its size in memory. Raise it only on a host with memory to "
-                "spare."
+                "Refuses GeoJSON, KML, KMZ, GPX, GeoPackage and shapefile .zip files too large to "
+                "load for indexing. Loading one takes about eight to ten times its size in memory, "
+                "counted after unzipping. Raise it only on a host with memory to spare."
             ),
             "default": 100,
             "min": 1,

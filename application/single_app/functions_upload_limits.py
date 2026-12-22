@@ -72,7 +72,7 @@ UPLOAD_SIZE_CATEGORIES = (
         MAX_FILE_SIZE_MB_CEILING, "are too large to load for analysis",
     ),
     UploadSizeCategory(
-        "geospatial", "GeoJSON files", frozenset(GEOSPATIAL_EXTENSIONS),
+        "geospatial", "Map files", frozenset(GEOSPATIAL_EXTENSIONS),
         "upload_limit_geospatial_mb", UPLOAD_CATEGORY_LIMIT_DEFAULTS["upload_limit_geospatial_mb"],
         MAX_FILE_SIZE_MB_CEILING, "are too large to load for indexing",
     ),
