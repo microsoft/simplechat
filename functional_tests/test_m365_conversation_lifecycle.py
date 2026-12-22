@@ -445,7 +445,7 @@ def run_lifecycle_scenarios(runtime):
             call.delete_document(user_id=None, document_id="admin-group-document", group_id="admin-group"),
             call.delete_document_chunks(document_id="admin-group-document", group_id="admin-group"),
             call.invalidate_group_search_cache("admin-group"),
-            call.delete_group("admin-group"),
+            call.delete_group("admin-group", expected_etag=None),
         ], "Approved group deletion skipped or reordered document cleanup side effects.")
         require(state(admin_intent) == "cancelled", "Approved group cleanup left its pending intent active.")
         require("admin-group-conversation" not in config.cosmos_group_conversations_container.items, "Approved group cleanup retained its conversation.")
@@ -469,7 +469,7 @@ def run_lifecycle_scenarios(runtime):
         document_query.assert_called_once()
         require(
             result == {"success": True, "message": "Group completely deleted"}
-            and cleanup.mock_calls == [call.delete_group("admin-group")],
+            and cleanup.mock_calls == [call.delete_group("admin-group", expected_etag=None)],
             "Approved group deletion changed its existing handling of a failed document cleanup result.",
         )
     require(len(runtime.graph_calls) == calls_before_cleanup, "Copying, cancellation, archival, or retention called Graph.")

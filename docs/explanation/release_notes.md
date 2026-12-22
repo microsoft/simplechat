@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.361)**
+
+#### New Features
+
+*   **Legal Hold Keeps a Group's Documents, Prompts and Memory**
+    *   While a group is on legal hold, its documents and all their versions, its prompts, its agent memory and the group itself can't be deleted. This covers people, retention, file sync and deletions that were approved before the hold was placed.
+    *   Documents another group shares with the held group are kept too, and so are files uploaded in a held conversation.
+    *   A generated file waiting for approval can't be rejected or canceled during a hold, because that would delete it. It can still be approved.
+    *   When a file is gone from its sync source, the document is kept and the sync run carries on.
+    *   A hold still can't be released in this version. Everything is off by default.
+    *   (Ref: `functions_legal_hold.py`, `functions_documents.py`, `functions_file_sync.py`, `functions_retention_policy.py`, `route_backend_control_center.py`, `LEGAL_HOLD.md`)
+
 ### **(v1.0.357)**
 
 #### New Features

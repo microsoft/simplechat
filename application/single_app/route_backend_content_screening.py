@@ -118,6 +118,7 @@ from functions_authentication import (
     user_required,
     user_required_blueprint,
 )
+from functions_legal_hold import LegalHoldRefusal
 from functions_settings import cosmos_settings_container, get_settings, update_settings, validate_content_screening_settings
 from swagger_wrapper import swagger_route, get_auth_security
 
@@ -347,6 +348,10 @@ def register_route_backend_content_screening(bp):
     @bp.errorhandler(ScreeningError)
     def screening_error(error):
         return jsonify({"error": error.public_message, "code": _safe_code(error.code)}), error.status_code
+
+    @bp.errorhandler(LegalHoldRefusal)
+    def screening_retained_error(error):
+        return jsonify({"error": str(error), "code": error.code}), error.status_code
 
     @bp.errorhandler(Exception)
     def screening_unexpected_error(error):

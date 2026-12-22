@@ -29,6 +29,7 @@ from functools import wraps
 from pathlib import Path
 
 import pytest
+from azure.cosmos import exceptions
 from flask import Flask, jsonify, request, session
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,6 +114,13 @@ def real_route(file_name, function_name, namespace):
     raise LookupError(f"{file_name} defines no {function_name}")
 
 
+class Refusal(Exception):
+    """Stands in for functions_legal_hold.LegalHoldRefusal."""
+
+    status_code = 409
+    code = "item_retained"
+
+
 class RealRoutes:
     """The two delete routes over in-memory stores, called through a Flask test client."""
 
@@ -124,6 +132,12 @@ class RealRoutes:
         self.roles = ["User"]
         self.deleted_groups = []
         self.deleted_workspaces = []
+        self.group_check = lambda group_id: "etag"
+
+        def delete_group(group_id, *, expected_etag):
+            if expected_etag != "etag":
+                raise exceptions.CosmosAccessConditionFailedError(status_code=412)
+            self.deleted_groups.append(group_id)
 
         auth = {
             "wraps": wraps, "session": session, "request": request, "jsonify": jsonify,
@@ -135,7 +149,8 @@ class RealRoutes:
         group_route, self.group_source = real_route("route_backend_groups.py", "api_delete_group", {
             "jsonify": jsonify, "get_current_user_info": who,
             "find_group_by_id": lambda group_id: self.groups.get(group_id),
-            "delete_group": self.deleted_groups.append,
+            "delete_group": delete_group, "exceptions": exceptions, "LegalHoldRefusal": Refusal,
+            "assert_group_deletable": lambda group_id: self.group_check(group_id),
         })
         public_route, self.public_source = real_route(
             "route_backend_public_workspaces.py", "api_delete_public_workspace", {
@@ -206,6 +221,18 @@ def test_group_delete_answers_match_the_real_route_for_every_role(real, role, ex
     # Only the owner's delete reaches the storage call, on both sides.
     assert real.deleted_groups == ([REAL_ID] if role == "Owner" else [])
     assert fixture.deleted_groups == ([FIXTURE_GROUP] if role == "Owner" else [])
+
+
+def test_a_group_on_legal_hold_is_not_deleted(real):
+    def held(_group_id):
+        raise Refusal("Kept.")
+
+    real.group_check = held
+    assert real.delete(f"/api/groups/{REAL_ID}") == (409, {"error": "Kept.", "code": "item_retained"})
+    # A hold placed after the check changes the group's ETag, so the delete fails.
+    real.group_check = lambda _group_id: "older"
+    assert real.delete(f"/api/groups/{REAL_ID}") == (409, {"error": "The group changed. Refresh and try again."})
+    assert real.deleted_groups == []
 
 
 def test_group_delete_of_a_missing_group_is_a_404_on_both_sides(real):
@@ -321,7 +348,7 @@ def test_the_real_routes_neither_count_documents_nor_create_an_approval_request(
     delete_response = real.delete(f"/api/public_workspaces/{REAL_ID}")
     assert delete_response[0] == 200
     for source in (real.group_source, real.public_source):
-        lowered = source.lower()
+        lowered = source.lower().replace("status_code", "")  # The answer, not the workspace status.
         assert "approval" not in lowered, "A delete route now creates or checks an approval request."
         assert "filecount" not in lowered and "count_documents" not in lowered
         assert "status" not in lowered, "A delete route now looks at the workspace status."

@@ -27,6 +27,7 @@ from functions_group_document_policy import (
 )
 from functions_group_document_projection_fence import group_collaboration_projection_context
 from functions_group_document_publication_view import _approval_available
+from functions_legal_hold import assert_document_deletable
 from functions_notifications import delete_notifications_by_metadata
 from functions_settings import get_settings
 from utils_cache import invalidate_group_search_cache
@@ -91,6 +92,8 @@ def decide_group_document_publication(user_id, group_id, document_id, action, pa
         raise GroupDocumentCollaborationError("operation_busy", "Reconcile the existing document operation before making another decision.", 409)
     if previous_operation and previous_operation.get("phase") not in {"complete", None} and previous_operation.get("action") != action:
         raise GroupDocumentCollaborationError("operation_busy", "A different collaboration operation needs reconciliation.", 409)
+    if choice != "approved":
+        assert_document_deletable(document)
     operation_id = str(uuid.uuid4())
     execution_token = str(uuid.uuid4())
     operation = {
