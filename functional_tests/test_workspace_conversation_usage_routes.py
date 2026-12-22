@@ -2,12 +2,13 @@
 # test_workspace_conversation_usage_routes.py
 """
 Functional test for the workspace conversation usage routes.
-Version: 1.0.339
+Version: 1.0.354
 Implemented in: 1.0.339
 
 This test ensures that only the people who run a workspace can list the conversations that used
 it, that each kind of workspace is behind its own setting, that Control Center access uses the
-administrator check, that filters are validated, and that a storage error is not shown.
+administrator check, that filters are validated, that only an Admin can see or request the
+backfill, and that a storage error is not shown.
 """
 
 import importlib
@@ -34,7 +35,7 @@ def passthrough(function):
 @pytest.fixture
 def world(monkeypatch):
     state = types.SimpleNamespace(
-        user="olga", control_center=False, calls=[], error=None,
+        user="olga", control_center=False, admin=False, calls=[], actions=[], error=None,
         settings={name: True for name in (usage.USAGE_INDEX_ENABLED_SETTING, *usage.USAGE_VISIBILITY_SETTINGS.values())},
     )
 
@@ -48,6 +49,14 @@ def world(monkeypatch):
             return guarded
         return decorate
 
+    def admin_required(function):
+        @wraps(function)
+        def guarded(*args, **kwargs):
+            if not state.admin:
+                return jsonify({"error": "Forbidden"}), 403
+            return function(*args, **kwargs)
+        return guarded
+
     def assert_group_role(user_id, group_id, allowed_roles):
         if group_id != "gx":
             raise LookupError("no group")
@@ -60,9 +69,11 @@ def world(monkeypatch):
         monkeypatch.setitem(sys.modules, name, stub)
 
     module("functions_appinsights", log_event=lambda *args, **kwargs: None)
+    module("functions_activity_logging", log_general_admin_action=lambda **fields: state.actions.append(fields))
     module(
         "functions_authentication", login_required=passthrough, user_required=passthrough,
         get_current_user_id=lambda: state.user, control_center_required=control_center_required,
+        admin_required=admin_required,
     )
     module("functions_group", assert_group_role=assert_group_role)
     module(
@@ -84,8 +95,16 @@ def world(monkeypatch):
         state.calls.append((scope_type, scope_id, filters))
         return {"conversations": [], "total": 0}
 
+    def backfill_status():
+        if state.error:
+            raise state.error
+        return {"status": "requested" if "requested" in state.calls else "not_started"}
+
     monkeypatch.setattr(routes, "list_workspace_conversation_usage", listing)
+    monkeypatch.setattr(routes, "get_usage_backfill_status", backfill_status)
+    monkeypatch.setattr(routes, "request_usage_backfill", lambda: state.calls.append("requested"))
     app = Flask(__name__)
+    app.secret_key = "test"
     routes.register_route_backend_workspace_conversation_usage(app)
     state.client = app.test_client()
     yield state
@@ -142,3 +161,23 @@ def test_filters_are_validated_and_errors_are_not_shown(world):
     world.error = RuntimeError("AccountKey=secret")
     response = world.client.get(path)
     assert response.status_code == 500 and b"secret" not in response.data
+
+
+def test_only_an_admin_sees_or_requests_the_backfill(world):
+    path = "/api/v2/admin/conversation-usage/backfill"
+    world.control_center = True
+    assert (world.client.get(path).status_code, world.client.post(path).status_code) == (403, 403)
+    assert world.calls == []
+
+    world.admin = True
+    assert world.client.get(path).get_json() == {"status": "not_started"}
+    response = world.client.post(path)
+    assert (response.get_json(), response.headers["Cache-Control"]) == ({"status": "requested"}, "no-store")
+    assert [entry["action"] for entry in world.actions] == ["conversation_usage_backfill_requested"]
+
+    world.error = RuntimeError("AccountKey=secret")
+    response = world.client.get(path)
+    assert response.status_code == 500 and b"secret" not in response.data
+    world.settings[usage.USAGE_INDEX_ENABLED_SETTING] = False
+    assert world.client.post(path).status_code == 404
+    assert world.calls == ["requested"]

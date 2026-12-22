@@ -424,6 +424,12 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_workspace_conversation_usage.py", "api_v2_control_center_workspace_conversation_usage"): (
         "login_required", "control_center_required",
     ),
+    ("route_backend_workspace_conversation_usage.py", "api_v2_admin_conversation_usage_backfill"): (
+        "login_required", "admin_required",
+    ),
+    ("route_backend_workspace_conversation_usage.py", "api_v2_admin_request_conversation_usage_backfill"): (
+        "login_required", "admin_required",
+    ),
     # The Access restricted screen: login-only, see REGISTERED_BLUEPRINT_POLICIES.
     ("route_access_restriction.py", "v2_access_restricted"): ("login_required",),
     ("route_access_restriction.py", "v2_access_restriction"): ("login_required",),

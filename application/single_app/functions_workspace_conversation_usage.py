@@ -313,6 +313,7 @@ def _read_conversation_identity(collector):
         # A shared conversation runs its AI turns in a hidden source conversation.
         collaboration_id = _text(conversation.get('collaboration_conversation_id'))
     except CosmosResourceNotFoundError:
+        # Not a personal conversation: the id may name a shared one, which is read next.
         pass
     if not collaboration_id:
         return identity
@@ -329,7 +330,8 @@ def _read_conversation_identity(collector):
     }
 
 
-def _read_user_snapshot(user_id):
+def read_usage_user_snapshot(user_id):
+    """Return the name and email an item shows for its user."""
     from azure.cosmos.exceptions import CosmosResourceNotFoundError
     from config import cosmos_user_settings_container
     if not user_id:
@@ -474,7 +476,7 @@ def _upsert_usage_item(scope, rows, others, identity, collector):
         )
         try:
             if existing is None:
-                item.update(_read_user_snapshot(identity['user_id']))
+                item.update(read_usage_user_snapshot(identity['user_id']))
                 container.create_item(body=item)
             else:
                 container.replace_item(
@@ -600,6 +602,8 @@ def public_usage_row(item):
         'last_used_at': item.get('last_used_at'),
         'turn_count': item.get('turn_count') or 0,
         'sources': item.get('sources') or [],
+        # Added from saved history: its dates are approximate and its turns were not counted.
+        'backfilled': item.get('backfilled') is True,
         'document_count': item.get('document_count') or 0,
         'documents_truncated': item.get('documents_truncated') is True,
         'documents': [

@@ -196,8 +196,9 @@ deleted, and shows whether the conversation was archived, deleted or removed by 
 Titles are generated from the conversation, so they can hint at its content. Tell people before
 you turn a list on.
 
-Recording starts when the index is turned on. Earlier conversations are not listed, and entries
-are not a copy of the conversation: this is not legal hold.
+Recording starts when the index is turned on. A background task then adds earlier conversations
+that saved which documents they used, with approximate dates, and checks for changes once a day.
+Entries are not a copy of the conversation: this is not legal hold.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
