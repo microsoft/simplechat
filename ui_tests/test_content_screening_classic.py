@@ -3,6 +3,7 @@
 Classic Content Screening policy, hold, review, and remediation workflows.
 Version: 0.261.230
 Implemented in: 0.261.106
+A modal opened and closed at once waits for Bootstrap to finish showing it, so the Close is not ignored: 1.0.336
 Empty-policy scan feedback implemented in: 0.261.114
 Approvals screening notice follows the screening setting from: 0.261.230
 Updated for the current classic UI: 1.0.336 (the workspace toolbar renders only while
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
 from content_screening_classic import ClassicScreeningFixture, USER_ID, content_unit
 from playwright_connection import connect_options  # noqa: F401
+from ui_tests.fixtures.bootstrap_modal import wait_for_modal_shown
 
 
 pytestmark = pytest.mark.ui
@@ -460,6 +462,7 @@ def test_classic_delete_requires_confirmation_and_clears_evidence(classic_screen
     page = classic_screening.page
     page.locator("#screening-decision-reason").fill("Remove this synthetic test document.")
     page.locator("#screening-delete").click()
+    wait_for_modal_shown(page.locator("#screening-confirm-modal"))
     page.locator("#screening-confirm-modal").get_by_role("button", name="Cancel", exact=True).click()
     expect(page.locator("#screening-confirm-modal")).not_to_be_visible()
     assert classic_screening.decisions == []
