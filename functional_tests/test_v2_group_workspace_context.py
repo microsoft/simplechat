@@ -374,7 +374,7 @@ def test_a_legal_workspace_is_named_to_every_member_and_shows_no_more_sections(e
     sections = {user: read_as(environment, user).get_json()["sections"] for user in ("owner", "admin", "reader")}
 
     since = "2026-12-22T18:00:00+00:00"
-    environment.groups["group-a"].update(workspace_type="legal", lifecycle={"legal": {"since": since}})
+    environment.records["group-a"].update(workspace_type="legal", lifecycle={"legal": {"since": since}})
     for user, before in sections.items():
         body = read_as(environment, user).get_json()
         assert (body["workspace"]["workspace_type"], body["workspace"]["legal_since"]) == ("legal", since)
