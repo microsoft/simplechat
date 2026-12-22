@@ -27,7 +27,7 @@ import pytest
 from test_orchestration_harness_routes import modules  # noqa: F401
 from test_orchestration_typed_choices import _choice_question
 from test_orchestration_workflow_planning_context import (  # noqa: F401
-    AGENT_SETTINGS, OWNER, PRIVATE, WEEKLY_WORKFLOW_ID, _build, _readers, wf,
+    AGENT_SETTINGS, OWNER, PRIVATE, _build, _readers, wf,
 )
 from test_orchestration_workflow_propose_capability import (
     ANSWER, DELIVERABLES, _available, _blueprint, _describe, _handle, _normalize, _plan_request, _propose, _raw_plan,
@@ -112,7 +112,8 @@ def test_the_limit_refuses_creating_and_nothing_else(availability):
         operation: availability.workflow_operation_findings(operation, FINDING["facts"])
         for operation in availability.WORKFLOW_OPERATIONS
     }
-    assert refused.pop("create") == [FINDING]
+    created = refused.pop("create")
+    assert created == [FINDING]
     assert refused == {"revise": [], "run": [], "read": [], "handoff": []}
     assert availability.workflow_finding_text(FINDING) == SENTENCE
     with pytest.raises(ValueError):
