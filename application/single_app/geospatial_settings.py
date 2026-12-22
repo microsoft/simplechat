@@ -16,6 +16,7 @@ GEOSPATIAL_DEFAULT_ENDPOINT = "internal://geospatial"
 DEFAULT_MAX_VERTICES = 20_000
 MIN_VERTEX_LIMIT = 100
 MAX_VERTEX_LIMIT = 100_000
+MAX_RETURNED_FEATURES = 500
 
 GEOSPATIAL_SWITCHED_OFF_MESSAGE = "Geospatial actions are turned off. An admin can turn them on in Admin Settings > Actions."
 
@@ -44,6 +45,22 @@ def normalize_vertex_limit(value: Any) -> int:
     except (TypeError, ValueError) as exc:
         raise ValueError(message) from exc
     if not number.is_integer() or not MIN_VERTEX_LIMIT <= number <= MAX_VERTEX_LIMIT:
+        raise ValueError(message)
+    return int(number)
+
+
+def normalize_feature_limit(value: Any) -> int:
+    """The most features one call may return, from 1 to 500."""
+    if value in (None, ""):
+        return MAX_RETURNED_FEATURES
+    message = f"Most features per answer must be a whole number from 1 to {MAX_RETURNED_FEATURES}."
+    if isinstance(value, bool):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if not number.is_integer() or not 1 <= number <= MAX_RETURNED_FEATURES:
         raise ValueError(message)
     return int(number)
 

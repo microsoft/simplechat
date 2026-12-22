@@ -85,6 +85,7 @@ from functions_geospatial_convert import (
     conversion_summary_lines,
     convert_vector_file,
 )
+from functions_geospatial_store import FEATURES_FILE_NAME, INDEX_FILE_NAME, STORE_VERSION, build_feature_store
 from functions_document_status import (
     is_document_processing_complete,
     is_document_processing_failure,
@@ -1393,7 +1394,10 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
         public_workspace_id=public_workspace_id,
     )
 
-    for blob_path in [primary_blob_path, document_item.get("archived_blob_path")]:
+    for blob_path in [
+        primary_blob_path, document_item.get("archived_blob_path"),
+        document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+    ]:
         if not container_name or not blob_path:
             continue
 
@@ -5982,7 +5986,10 @@ def delete_from_blob_storage(
         )
         if persisted_sources_only:
             persisted_paths = {
-                path for path in (document_item.get("blob_path"), document_item.get("archived_blob_path"))
+                path for path in (
+                    document_item.get("blob_path"), document_item.get("archived_blob_path"),
+                    document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+                )
                 if isinstance(path, str) and path
             }
             delete_targets = [
@@ -10113,6 +10120,51 @@ def process_json(document_id, user_id, temp_file_path, original_filename, enable
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 
+def _store_map_features(geojson_data, document_id, user_id, update_callback, group_id=None, public_workspace_id=None):
+    """Keep a map file's features beside its original, so later reads never parse the whole file.
+
+    The Geospatial action reads them (functions_geospatial_features). A failure here does not fail the
+    upload: the file is still indexed, and the action says that its features were not kept.
+    """
+    if current_extraction(document_id) is not None:
+        return
+    update_callback(status="Saving map features...")
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        blob_container = document.get("blob_container") or _get_blob_container_name(
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
+        with tempfile.TemporaryDirectory(prefix="sc_map_features_") as directory:
+            files = build_feature_store(geojson_data, directory)
+            # The digest keeps an index and its features together, and a changed file at another path.
+            folder = f"{public_workspace_id or group_id or user_id}/geo-features/{document_id}/{files.digest[:16]}"
+            paths = {
+                "geo_features_blob_path": f"{folder}/{FEATURES_FILE_NAME}",
+                "geo_features_index_path": f"{folder}/{INDEX_FILE_NAME}",
+            }
+            client = _ensure_blob_container_ready(_get_blob_service_client(), blob_container)
+            for local, path in ((files.features_path, paths["geo_features_blob_path"]), (files.index_path, paths["geo_features_index_path"])):
+                with open(local, "rb") as handle:
+                    client.get_blob_client(path).upload_blob(handle, overwrite=True, metadata={"document_id": str(document_id)})
+        update_callback(**paths, geo_features_version=STORE_VERSION)
+        for path in (document.get("geo_features_blob_path"), document.get("geo_features_index_path")):
+            if path and path not in paths.values():
+                client.delete_blob(path)
+        log_event(
+            "[GEOSPATIAL_INGESTION] Stored map features",
+            extra={"document_id": document_id, "feature_count": files.feature_count, "bytes": files.bytes},
+            level=logging.INFO,
+        )
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Map features could not be stored.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+
+
 def process_geospatial(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
     """
     Processes map files: GeoJSON, KML, KMZ, GPX, GeoPackage and zipped shapefiles.
@@ -10153,6 +10205,7 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
             args["public_workspace_id"] = public_workspace_id
 
         upload_to_blob(**args)
+        _store_map_features(geojson_data, document_id, user_id, update_callback, group_id, public_workspace_id)
 
     update_callback(status="Processing map file...")
     chunk_config = get_chunk_size_config(get_settings())

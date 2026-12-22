@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.374)**
+
+#### New Features
+
+*   **Agents Can Find, Count and Rank the Features of an Uploaded Map File**
+    *   The **Geospatial** action has three new functions. They find features inside an area, crossing a shape or within a distance of one, by property values too; count them and total their area and length, by the values of a property; and list the ones closest to a point.
+    *   Every match is counted, and only the features near the place asked about are read. The file never passes through the model.
+    *   A calculation can name a feature by its number, so an agent never copies its coordinates.
+    *   **This needs Enhanced Citations**, because SimpleChat keeps uploaded files only while it is on. It works for map files uploaded to a workspace from this version on. Upload an earlier file again to use it. For any other file the action says what to do.
+    *   An admin can lower how many features one answer lists under Admin Settings, Actions, **Geospatial**.
+    *   (Ref: `functions_geospatial_features.py`, `functions_geospatial_store.py`, `functions_geospatial_operations.py`, `functions_documents.py`, `geospatial_plugin.py`, `test_geospatial_feature_store.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
 ### **(v1.0.369)**
 
 #### New Features

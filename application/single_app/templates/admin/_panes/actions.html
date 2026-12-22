@@ -312,6 +312,11 @@
                             <input class="form-control" type="number" id="geospatial_max_vertices" name="geospatial_max_vertices" min="100" max="100000" step="1" value="{{ settings.geospatial_max_vertices or 20000 }}">
                             <div class="form-text">The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.</div>
                         </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_features_returned">Most features per answer</label>
+                            <input class="form-control" type="number" id="geospatial_max_features_returned" name="geospatial_max_features_returned" min="1" max="500" step="1" value="{{ settings.geospatial_max_features_returned or 500 }}">
+                            <div class="form-text">The most features of an uploaded map file one call can return. Reading a file's features needs Enhanced Citations.</div>
+                        </div>
                     </div>
                 </div>
 

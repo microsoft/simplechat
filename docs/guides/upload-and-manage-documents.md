@@ -117,6 +117,9 @@ for attachment processing and retry controls.
 - `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
   See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
 
+To let agents search a map file and measure its features, turn on Enhanced Citations before you upload it. See the
+[Geospatial action](../reference/actions/geospatial.md#read-an-uploaded-map-file).
+
 **Office Documents**:
 - `.pdf` - PDF documents
 - `.docx` - Word documents

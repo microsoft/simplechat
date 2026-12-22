@@ -165,5 +165,6 @@ No setting turns this on. Admins can change the size limit under
   the application is planned.
 - A plain `.zip` is accepted by the file pickers, and by File Sync, only as a shapefile bundle. Any other
   `.zip` fails with a message that says so.
-- The converted GeoJSON is not stored. With Enhanced Citations, the original file is.
+- With Enhanced Citations, the original file is stored and, from 1.0.374, so are its converted features, for the
+  [Geospatial action](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md). Without it, neither is.
 - The classic interface does not show the coordinate system on the document.
