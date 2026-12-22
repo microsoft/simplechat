@@ -28,7 +28,6 @@ for entry in (ROOT / "functional_tests", ROOT / "application" / "single_app"):
         sys.path.insert(0, str(entry))
 
 import content_screening.contracts as screening_contracts
-import functions_authentication
 import functions_group
 import functions_group_document_access as group_access
 import functions_knowledge_graph_reads as reads
@@ -176,7 +175,8 @@ def assert_node(item):
 def test_every_route_returns_the_contract_shape(world):
     publish(world)
     status = world.get("group/g-1/status")
-    assert status.pop("updated_at") and status.pop("size_bytes") > 0
+    updated_at, size_bytes = status.pop("updated_at"), status.pop("size_bytes")
+    assert updated_at and size_bytes > 0
     assert status == {
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
         "build": None,
