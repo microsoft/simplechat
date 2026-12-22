@@ -2206,7 +2206,7 @@ def log_knowledge_graph_settings_change(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Knowledge graph settings change logged: {action}",
+            message="Knowledge graph settings change logged",
             extra=activity_record,
             level=logging.INFO
         )

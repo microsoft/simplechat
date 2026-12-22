@@ -80,7 +80,7 @@ def environment():
         "is_action_assistant_enabled", "is_admin_review_assistant_enabled",
         "is_chat_workflow_results_enabled_for_user", "is_source_review_enabled_for_user",
         "is_url_access_enabled_for_user", "is_conversation_contents_drawer_enabled",
-        "is_chat_orchestration_enabled_for_user",
+        "is_chat_orchestration_enabled_for_user", "is_knowledge_graph_allowed_for_scope",
     ):
         namespace[name] = Mock(return_value=True)
     for name in (
