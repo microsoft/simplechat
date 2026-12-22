@@ -34,6 +34,9 @@ const defaultModelInput = document.getElementById("default_model_selection_json"
 const defaultModelWrapper = document.getElementById("default-model-selection-wrapper");
 const metadataExtractionModelSelect = document.getElementById("metadata_extraction_model");
 const metadataExtractionModelInput = document.getElementById("metadata_extraction_model_selection_json");
+const knowledgeGraphModelSelect = document.getElementById("knowledge_graph_extraction_model");
+const knowledgeGraphModelInput = document.getElementById("knowledge_graph_extraction_model_selection_json");
+const knowledgeGraphModelSuggestion = document.getElementById("knowledge-graph-model-suggestion");
 const legacyGptApimToggle = document.getElementById("enable_gpt_apim");
 const legacyApimGptDeploymentInput = document.getElementById("azure_apim_gpt_deployment");
 const migrationPanel = document.getElementById("agent-default-model-migration-panel");
@@ -162,6 +165,14 @@ let metadataExtractionModelSelection = window.metadataExtractionModelSelection &
     ? { ...window.metadataExtractionModelSelection }
     : {};
 const legacyMetadataExtractionModel = String(window.legacyMetadataExtractionModel || "").trim();
+// The knowledge graph extraction model: a connection model reference, or a deployment name while
+// AI Connections are off. Scores come from the server's model catalog, keyed the same way.
+let knowledgeGraphModelSelection = normalizeDefaultModelSelection(window.knowledgeGraphExtractionModelSelection || {});
+let knowledgeGraphDeployment = String(window.legacyKnowledgeGraphExtractionModel || "").trim();
+const knowledgeGraphModelScores = new Map(
+    (Array.isArray(window.knowledgeGraphModelScores) ? window.knowledgeGraphModelScores : [])
+        .map((entry) => [JSON.stringify([entry.endpoint_id, entry.model_id]), entry])
+);
 let migrationPreviewState = null;
 let migrationSelectedKeys = new Set();
 
@@ -872,8 +883,9 @@ function buildPlannerModelOptions() {
 }
 
 function buildMetadataExtractionModelOptions() {
-    // The planner model choice lists the same models, so it follows every rebuild of them.
+    // The planner and knowledge graph model choices list the same models, so they follow every rebuild of them.
     buildPlannerModelOptions();
+    buildKnowledgeGraphModelOptions();
     if (!metadataExtractionModelSelect) {
         return;
     }
@@ -900,6 +912,102 @@ function buildMetadataExtractionModelOptions() {
     });
 
     applyMetadataExtractionModelSelection(metadataExtractionModelSelection);
+}
+
+function getClassicChatDeployments() {
+    if (legacyGptApimToggle?.checked) {
+        return String(legacyApimGptDeploymentInput?.value || "")
+            .split(",")
+            .map((deployment) => deployment.trim())
+            .filter(Boolean)
+            .map((deployment) => ({ deployment, label: deployment }));
+    }
+    return (Array.isArray(window.gptSelected) ? window.gptSelected : [])
+        .filter((model) => model?.deploymentName)
+        .map((model) => ({
+            deployment: model.deploymentName,
+            label: `${model.deploymentName} (${model.modelName || model.deploymentName})`
+        }));
+}
+
+function describeKnowledgeGraphScore(endpointId, modelId) {
+    const entry = knowledgeGraphModelScores.get(JSON.stringify([endpointId, modelId]));
+    const score = entry?.graph_extraction_score;
+    if (!Number.isInteger(score)) {
+        return { text: "not measured", suggested: false };
+    }
+    return { text: `score ${score} of 5`, suggested: entry.graph_extraction_suggested === true };
+}
+
+function buildKnowledgeGraphModelOptions() {
+    if (!knowledgeGraphModelSelect) {
+        return;
+    }
+
+    const useConnections = isMultiEndpointModeEnabled();
+    const options = [];
+    if (useConnections) {
+        modelEndpoints.forEach((endpoint) => {
+            if (endpoint.provider === "openai_compatible") return;
+            (Array.isArray(endpoint.models) ? endpoint.models : []).forEach((model) => {
+                if (!modelPublishesCapability(model, "chat")) return;
+                options.push(buildEndpointModelOption(endpoint, model));
+            });
+        });
+    } else {
+        getClassicChatDeployments().forEach(({ deployment, label }) => {
+            const option = new Option(label, deployment);
+            option.dataset.endpointId = "";
+            option.dataset.modelId = deployment;
+            options.push(option);
+        });
+    }
+
+    let suggestedLabel = "";
+    options.forEach((option) => {
+        const score = describeKnowledgeGraphScore(option.dataset.endpointId, option.dataset.modelId);
+        if (score.suggested && !option.disabled) {
+            suggestedLabel = option.textContent;
+        }
+        option.textContent += ` - ${score.text}${score.suggested ? ", suggested" : ""}`;
+    });
+    knowledgeGraphModelSelect.replaceChildren(new Option("No extraction model selected", ""), ...options);
+
+    const selected = options.find((option) => !option.disabled && (useConnections
+        ? option.dataset.endpointId === knowledgeGraphModelSelection.endpoint_id
+            && option.dataset.modelId === knowledgeGraphModelSelection.model_id
+        : option.value === knowledgeGraphDeployment));
+    knowledgeGraphModelSelect.value = selected?.value || "";
+    updateKnowledgeGraphModelInput();
+
+    if (knowledgeGraphModelSuggestion) {
+        knowledgeGraphModelSuggestion.textContent = suggestedLabel
+            ? `Suggested: ${suggestedLabel}, the highest score among your available models.`
+            : "None of your available models has been measured yet, so there is no suggestion.";
+    }
+}
+
+function updateKnowledgeGraphModelInput() {
+    if (!knowledgeGraphModelInput) {
+        return;
+    }
+    const option = knowledgeGraphModelSelect?.selectedOptions[0];
+    const isConnectionModel = isMultiEndpointModeEnabled() && option?.value;
+    knowledgeGraphModelInput.value = JSON.stringify({
+        endpoint_id: isConnectionModel ? option.dataset.endpointId : "",
+        model_id: isConnectionModel ? option.dataset.modelId : "",
+        provider: isConnectionModel ? option.dataset.provider : ""
+    });
+}
+
+function handleKnowledgeGraphModelChange() {
+    updateKnowledgeGraphModelInput();
+    if (isMultiEndpointModeEnabled()) {
+        knowledgeGraphModelSelection = JSON.parse(knowledgeGraphModelInput?.value || "{}");
+    } else {
+        knowledgeGraphDeployment = knowledgeGraphModelSelect.value;
+    }
+    markModified();
 }
 
 function buildLegacyMetadataExtractionModelOptions() {
@@ -3738,6 +3846,10 @@ function init() {
 
     if (metadataExtractionModelSelect) {
         metadataExtractionModelSelect.addEventListener("change", handleMetadataExtractionModelChange);
+    }
+
+    if (knowledgeGraphModelSelect) {
+        knowledgeGraphModelSelect.addEventListener("change", handleKnowledgeGraphModelChange);
     }
 
     if (legacyGptApimToggle) {

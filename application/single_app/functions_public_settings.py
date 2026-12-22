@@ -25,6 +25,8 @@ classic details payload, so it carries no owner email and no member list:
 - ``logo``: whether one is stored, its version and its URL;
 - ``downloads``: present only when the administrator allows file downloads for the
   workspace, with the workspace's own switch;
+- ``knowledge_graph``: present only when administrators let the workspace use the
+  knowledge graph, with the owner's ``enabled`` and ``include_conversations`` toggles;
 - ``retention``: present only when public retention policies are on. Each value is
   what the retention job resolves it as: a number of days, ``"none"`` or ``"default"``
   (the organization default, which a missing value also means). The settings' bounds
@@ -65,10 +67,14 @@ revision are checked again on the copy being written. A workspace deleted mid-wr
 - The downloads write takes ``disable_file_downloads`` as a boolean only.
 - The retention write merges the values it is sent into the stored policy. Each is a
   whole number of days within the configured bounds, ``"none"`` or ``"default"``.
+- The knowledge graph write takes ``enabled`` and ``include_conversations``, either or
+  both, as booleans only. It has no classic writer.
 
 The cache and audit effects are the classic writers': the profile and downloads writes
 bump the chat bootstrap cache with ``public_workspace_updated``, the logo and retention
-writes bump nothing, and none of them records an activity event or a notification.
+writes bump nothing, and none of them records an activity event or a notification. The
+knowledge graph write bumps nothing and, when a toggle really changes, records
+``knowledge_graph_settings_change``.
 Every response is ``no-store``, and every failure is a stable, data-free message with
 an ``error_code``; an unexpected one is logged with only its error type and status code.
 """
@@ -83,7 +89,13 @@ from urllib.parse import quote
 from flask import jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from functions_activity_logging import log_knowledge_graph_settings_change
 from functions_appinsights import log_event
+from functions_knowledge_graph_settings import (
+    KNOWLEDGE_GRAPH_SCOPE_PUBLIC,
+    KNOWLEDGE_GRAPH_WORKSPACE_FIELDS,
+    get_workspace_knowledge_graph_settings,
+)
 from functions_public_directory import PublicDirectoryError, _require_user_id
 from functions_public_settings_policy import (
     PUBLIC_MANAGER_REQUIRED,
@@ -91,6 +103,7 @@ from functions_public_settings_policy import (
     PUBLIC_SETTINGS_REFUSAL_MESSAGES,
     PUBLIC_STATUS_UNAVAILABLE,
     build_public_settings_management,
+    public_knowledge_graph_allowed,
     public_retention_enabled,
     public_settings_decisions,
 )
@@ -117,7 +130,7 @@ from functions_workspace_branding import (
 
 
 PUBLIC_SETTINGS_SCHEMA_VERSION = 1
-PUBLIC_SETTINGS_SECTIONS = ("profile", "logo", "downloads", "retention")
+PUBLIC_SETTINGS_SECTIONS = ("profile", "logo", "downloads", "retention", "knowledge_graph")
 PUBLIC_PROFILE_FIELDS = ("name", "description", "hero_color")
 PUBLIC_RETENTION_FIELDS = ("conversation_retention_days", "document_retention_days")
 PUBLIC_KNOWN_STATUSES = ("active", "locked", "upload_disabled", "inactive")
@@ -296,6 +309,8 @@ def _section_fields(workspace, section):
         return {"disable_file_downloads": workspace.get("disable_file_downloads")}
     if section == "retention":
         return {"retention_policy": workspace.get("retention_policy")}
+    if section == "knowledge_graph":
+        return {"knowledge_graph": workspace.get("knowledge_graph")}
     raise ValueError(f"Unknown public workspace settings section: {section}")
 
 
@@ -416,6 +431,11 @@ def build_public_settings(workspace, role, settings):
                 ),
             },
             "revision": section_revision(workspace, "retention"),
+        }
+    if public_knowledge_graph_allowed(settings, workspace):
+        payload["knowledge_graph"] = {
+            **get_workspace_knowledge_graph_settings(workspace),
+            "revision": section_revision(workspace, "knowledge_graph"),
         }
     return payload
 
@@ -679,3 +699,48 @@ def update_public_retention(user_id, workspace_id):
         return fresh
 
     return _written_settings(_write(workspace_id, apply, cache_reason=None), user_id, settings)
+
+
+def _knowledge_graph_changes(body):
+    changes = {field: body[field] for field in KNOWLEDGE_GRAPH_WORKSPACE_FIELDS if field in body}
+    if not changes:
+        raise _invalid("Include enabled or include_conversations to change.")
+    for field, value in changes.items():
+        if not isinstance(value, bool):
+            raise _invalid(f"Set {field} to true or false.")
+    return changes
+
+
+def update_public_knowledge_graph(user_id, workspace_id):
+    """Set the workspace's knowledge graph toggles and return ``({"settings": ...}, 200)``."""
+    user_id = _require_user_id(user_id)
+    reject_query_parameters()
+    settings = get_settings()
+    workspace, role = load_public_workspace(user_id, workspace_id)
+    require_operation(workspace, role, settings, "edit_knowledge_graph")
+    body, revision = _read_body(
+        KNOWLEDGE_GRAPH_WORKSPACE_FIELDS, "Only enabled and include_conversations can be changed here.",
+    )
+    changes = _knowledge_graph_changes(body)
+    previous = {}
+
+    def apply(fresh):
+        require_operation(fresh, caller_role(fresh, user_id), settings, "edit_knowledge_graph")
+        require_revision(fresh, "knowledge_graph", revision)
+        # Assigned on every attempt, so a retried write reports the values it replaced.
+        previous["values"] = get_workspace_knowledge_graph_settings(fresh)
+        stored = fresh.get("knowledge_graph")
+        fresh["knowledge_graph"] = {
+            **(stored if isinstance(stored, dict) else {}), **previous["values"], **changes,
+        }
+        fresh["modifiedDate"] = _stored_timestamp()
+        return fresh
+
+    committed = _write(workspace_id, apply, cache_reason=None)
+    current = get_workspace_knowledge_graph_settings(committed)
+    if current != previous["values"]:
+        log_knowledge_graph_settings_change(
+            user_id, KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, previous["values"], current,
+            workspace_name=_text(committed.get("name")),
+        )
+    return _written_settings(committed, user_id, settings)

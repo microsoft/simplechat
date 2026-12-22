@@ -775,6 +775,22 @@ def resolve_model_tokenizer(model, *, catalog_records=None):
     return declared if isinstance(declared, str) and evidence.get("status") == "verified" else ""
 
 
+def read_graph_extraction_score(record):
+    """A catalog record's graph extraction suitability: a whole number 0 to 5, or None when unmeasured."""
+    score = record.get("graphExtractionScore") if isinstance(record, Mapping) else None
+    return score if type(score) is int and 0 <= score <= 5 else None
+
+
+def resolve_model_graph_extraction_score(model, *, catalog_records=None):
+    """How well this exact model extracts a knowledge graph, 0 to 5, or None when unmeasured.
+
+    A score is a measurement of one model, so the match is the one numeric limits use: the
+    record's id or a verified alias, never a family or a deployment suffix. No catalog record
+    carries a score until microsoft/simplechat#2239 measures them, so every model is None today.
+    """
+    return read_graph_extraction_score(_numeric_catalog_record(model, catalog_records))
+
+
 def _verified_catalog_model_version(model, record):
     """Recover a snapshot only from an exact numeric alias and an audited profile."""
     if record is None:

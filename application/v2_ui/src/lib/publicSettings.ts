@@ -43,6 +43,7 @@ const REFUSAL_TEXT: Record<string, string> = {
         "This workspace is locked or inactive, so its name, description, color and logo can't be changed.",
     public_workspace_downloads_not_enabled: "An administrator hasn't turned on file downloads for this workspace.",
     public_workspace_retention_disabled: "Retention policies aren't turned on for public workspaces.",
+    public_workspace_knowledge_graph_not_enabled: "An administrator hasn't turned on the knowledge graph for this workspace.",
 };
 
 /** The reviewed text for a withheld operation's reason code, or undefined when none is known. */
