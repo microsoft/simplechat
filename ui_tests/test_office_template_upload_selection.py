@@ -101,8 +101,10 @@ def test_disabled_uploads_keep_existing_recovery_message(template_picker):
 
 @pytest.mark.ui
 def test_react_upload_validation_accepts_templates_but_not_active_formats(page):
-    source = (ROOT / "application" / "v2_ui" / "src" / "lib" / "chatUploads.ts").read_text(encoding="utf-8")
+    lib = ROOT / "application" / "v2_ui" / "src" / "lib"
+    source = (lib / "chatUploads.ts").read_text(encoding="utf-8")
     snippet = source[source.index("// The /upload route supports"):source.index("interface LocalPreviewEntry")]
+    snippet = (lib / "uploadSizeLimits.ts").read_text(encoding="utf-8") + snippet
     build = subprocess.run(
         ["node", "-e", (
             "const fs=require('fs'); const esbuild=require('./application/v2_ui/node_modules/esbuild');"
@@ -118,7 +120,7 @@ def test_react_upload_validation_accepts_templates_but_not_active_formats(page):
     page.goto("http://simplechat.test/")
     checks = page.evaluate("""() => ['dotx','potx','dotm','potm'].map(extension => ({
         extension,
-        result: UploadRules.chatUploadValidationError(new File(['template'], `reference.${extension}`), true, 16)
+        result: UploadRules.chatUploadValidationError(new File(['template'], `reference.${extension}`), true, { max_file_size_mb: 16 })
     }))""")
     assert [entry["result"] for entry in checks[:2]] == [None, None]
     assert all(entry["result"] == "This file type is not supported for chat uploads." for entry in checks[2:])

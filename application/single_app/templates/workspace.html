@@ -2584,6 +2584,7 @@
   <script type="module" src="{{ url_for('static', filename='js/workspace/workspace_model_endpoints.js') }}"></script>
   {% endif %}
    <script src="/static/js/simplemde/simplemde.min.js"></script>
+   <script src="{{ url_for('static', filename='js/upload-size-limits.js') }}?v={{ config['VERSION'] }}"></script>
 
   <script>
     // Pass settings/flags needed by JS
@@ -2607,7 +2608,7 @@
       workflow_max_tasks: {{ settings.workflow_max_tasks|default(50, true)|tojson }},
       enable_workflow_alert_sounds: {{ settings.get('enable_workflow_alert_sounds', True)|tojson }}
     };
-    window.max_file_size_mb = {{ settings.max_file_size_mb | default(16) }};
+    window.uploadSizeLimits = {{ upload_size_limits | tojson }};
     
     // Pass current user ID for ownership checks
     window.current_user_id = "{{ session.get('user', {}).get('oid', '') }}";

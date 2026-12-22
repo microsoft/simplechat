@@ -616,6 +616,7 @@
     "functions_ui_mode": "services",
     "functions_ui_pages": "services",
     "functions_ui_redirect": "services",
+    "functions_upload_limits": "services",
     "functions_url_access_policy_test": "services",
     "functions_user_input": "base",
     "functions_v2_agents_catalog": "base",

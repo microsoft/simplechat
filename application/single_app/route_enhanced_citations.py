@@ -33,7 +33,7 @@ from excel_workbook_reader import build_excel_table_preview
 from functions_authentication import login_required, user_required, get_current_user_id, get_current_user_info
 from functions_appinsights import log_event
 from functions_artifact_publication import publish_generated_chat_artifact_for_user
-from functions_settings import get_settings, enabled_required
+from functions_settings import get_max_file_size_mb, get_settings, enabled_required
 from functions_documents import get_document_blob_storage_info, get_document_record
 from functions_image_formats import ImageFormatError, PREVIEW_VARIANTS, is_image_file_name, to_browser_image
 from functions_image_references import personal_document_metadata_reader
@@ -1013,7 +1013,7 @@ def register_enhanced_citations_routes(bp):
                 return serve_enhanced_citation_content(raw_doc, force_download=True)
 
             settings = get_settings()
-            max_blob_size = int(settings.get('visio_preview_max_blob_size_mb', settings.get('max_file_size_mb', 16))) * 1024 * 1024
+            max_blob_size = int(settings.get('visio_preview_max_blob_size_mb', get_max_file_size_mb(settings))) * 1024 * 1024
             max_edge_px = int(settings.get('visio_preview_max_edge_px', 3200))
             blob_service_client = CLIENTS.get("storage_account_office_docs_client")
             if not blob_service_client:

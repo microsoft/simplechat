@@ -148,7 +148,7 @@ for the enabled extraction paths and their dependencies.
 - Use clear, descriptive filenames
 - Ensure text is readable (not blurry scans)
 - Organize related documents logically
-- Keep file sizes reasonable (check admin settings for limits)
+- Keep files within the size limit for their type (see [Large file size](#troubleshooting-common-issues))
 
 ## Step 2: Upload to Your Workspace
 
@@ -409,9 +409,10 @@ upload, to avoid duplicates. See
 for the attachment and retry workflow.
 
 **Large file size**:
-- Check admin settings for file size limits
-- Compress large files or split into smaller pieces
-- Contact admin to increase limits if needed
+- The message names the limit and the reason. Pictures, spreadsheets, Office files, audio and video each
+  have their own, usually lower than the general limit
+- Compress the file or split it into smaller pieces
+- Ask an admin to raise the limit, set under [Maximum File Size]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }})
 
 **Unsupported file type**:
 - Convert to supported format

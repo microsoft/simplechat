@@ -611,8 +611,42 @@
                     </p>
                     <div class="mb-3">
                         <label for="max_file_size_mb" class="form-label">Maximum File Size (MB)</label>
-                        <input type="number" class="form-control" id="max_file_size_mb" name="max_file_size_mb"
+                        <input type="number" class="form-control" id="max_file_size_mb" name="max_file_size_mb" min="1" max="5000"
                             value="{{ settings.max_file_size_mb }}">
+                        <div class="form-text">5000 is the most the application accepts in one request.</div>
+                    </div>
+                    <p class="text-muted">
+                        These file types have a lower limit because the service that reads them does.
+                    </p>
+                    <div class="mb-3">
+                        <label for="upload_limit_extraction_mb" class="form-label">Office and PDF Limit (MB)</label>
+                        <input type="number" class="form-control" id="upload_limit_extraction_mb" name="upload_limit_extraction_mb" min="1" max="500"
+                            value="{{ settings.upload_limit_extraction_mb }}">
+                        <div class="form-text">Document Intelligence accepts 500 MB on the S0 tier and 4 MB on F0. With Enhanced Citations on, a larger PDF is split into parts and only the general limit applies to it.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="upload_limit_picture_mb" class="form-label">Picture Limit (MB)</label>
+                        <input type="number" class="form-control" id="upload_limit_picture_mb" name="upload_limit_picture_mb" min="1" max="500"
+                            value="{{ settings.upload_limit_picture_mb }}">
+                        <div class="form-text">Previews and image analysis stop at 64 MB.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="upload_limit_tabular_mb" class="form-label">Spreadsheet and CSV Limit (MB)</label>
+                        <input type="number" class="form-control" id="upload_limit_tabular_mb" name="upload_limit_tabular_mb" min="1" max="5000"
+                            value="{{ settings.upload_limit_tabular_mb }}">
+                        <div class="form-text">Loading a CSV takes about three times its size in memory; an Excel file takes far more for its size.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="upload_limit_audio_mb" class="form-label">Audio Limit (MB)</label>
+                        <input type="number" class="form-control" id="upload_limit_audio_mb" name="upload_limit_audio_mb" min="1" max="500"
+                            value="{{ settings.upload_limit_audio_mb }}">
+                        <div class="form-text">Fast transcription accepts files under 500 MB.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="upload_limit_video_mb" class="form-label">Video Limit (MB)</label>
+                        <input type="number" class="form-control" id="upload_limit_video_mb" name="upload_limit_video_mb" min="1" max="2000"
+                            value="{{ settings.upload_limit_video_mb }}">
+                        <div class="form-text">Video Indexer accepts up to 2 GB for an uploaded file.</div>
                     </div>
                 </div>
 

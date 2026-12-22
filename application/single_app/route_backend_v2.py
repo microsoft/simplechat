@@ -93,6 +93,7 @@ from functions_governance import GOVERNANCE_AUDITED_SETTING_KEYS
 from functions_idle_timeout import build_idle_timeout_bootstrap
 from functions_landing_layout import LANDING_PAGE_ALIGNMENTS, normalize_landing_content_width
 from functions_ui_mode import get_ui_policy
+from functions_upload_limits import build_upload_size_limits
 from document_source_selection import DocumentSourceSelectionError
 from functions_document_source_discovery import discover_document_sources
 from functions_group import (
@@ -1387,7 +1388,7 @@ def register_route_backend_v2(bp):
                 "workspace_uploads": workspace_uploads,
                 "safety_warnings": {"pending": pending_safety_warnings},
                 "session": session_block,
-                "settings": public_settings,
+                "settings": {**public_settings, "upload_size_limits": build_upload_size_limits(settings)},
             }
 
             response = jsonify(payload)

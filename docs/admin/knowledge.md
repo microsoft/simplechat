@@ -251,10 +251,34 @@ required.
 
 ### Maximum File Size {#file-size-limit-section}
 
-The ceiling applies to every upload, whether a document going into a workspace or a file
-attached to a chat message, and it is checked before any extraction runs. That makes it the
-cheapest control available for protecting the extraction pipeline: an oversized file is
-refused outright rather than consuming Document Intelligence capacity and then failing.
+The general limit applies to every upload, whether a document going into a workspace or a file
+attached to a chat message. A new deployment starts at 5000 MB, which is also the most the
+application accepts in one request. A deployment that already has a saved limit keeps it.
+
+Some file types have a lower limit of their own, because the service that reads them does. The
+lower of the two applies. A file over its limit is refused in the browser before it is sent, and
+again on the server, with a message that gives the limit and the reason.
+
+| File types | Default | When to change it |
+| --- | --- | --- |
+| Office files, and PDFs when Enhanced Citations is off | 500 MB | Set 4 if Document Intelligence is on the free F0 tier. With Enhanced Citations on, a larger PDF is split into parts and only the general limit applies to it. |
+| Pictures, TIFF included | 64 MB | Raise it to read larger pictures for text only. Previews and image analysis still stop at 64 MB. |
+| CSV and Excel | 250 MB | Raise it only on a host with memory to spare. A CSV takes about three times its size in memory; an Excel file takes about 16 to 18 times its size and much longer to load. |
+| Audio | 300 MB | Up to 500 MB, the limit of fast transcription. |
+| Video | 2000 MB | Lower it to limit Video Indexer use. 2000 is the most Video Indexer accepts from an upload. |
+| OneNote | 128 MB | Not adjustable. |
+
+Before you raise the general limit on an existing deployment, check:
+
+- **Temporary disk.** Allow twice the file size for each upload in progress. Mount
+  [`/sc-temp-files`]({{ '/deploy/manual/provision-azure-resources/' | relative_url }}) if the plan's
+  own disk is small.
+- **Memory.** Text, Markdown, HTML, JSON, XML, YAML and log files are read into memory whole, and
+  only the general limit applies to them.
+- **Anything in front of the application.** A gateway has its own limit. Azure Front Door accepts 2 GB
+  for each request that is not chunked, and Application Gateway v2 accepts 4 GB.
+- **Connection speed.** The file arrives in one request. Upload a file of the size you plan to allow
+  before you tell people they can.
 
 It sits with extraction rather than with Workspaces because both upload paths feed the same
 pipeline, and because the practical ceiling is whatever your extraction and storage tiers can
@@ -315,7 +339,12 @@ already captures the surrounding structure.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Maximum File Size (MB) | Rejects an upload larger than this before extraction runs. Applies to workspace documents and chat attachments alike. | 150 | `max_file_size_mb` |
+| Maximum File Size (MB) | The largest file that may be uploaded to a workspace or attached to a chat message. | 5000 | `max_file_size_mb`; 1 to 5000 |
+| Office and PDF Limit (MB) | Refuses Office files, and PDFs when Enhanced Citations is off, that text extraction cannot read. | 500 | `upload_limit_extraction_mb`; 1 to 500 |
+| Picture Limit (MB) | Refuses pictures too large to preview or send to image analysis. | 64 | `upload_limit_picture_mb`; 1 to 500 |
+| Spreadsheet and CSV Limit (MB) | Refuses CSV and Excel files too large to load for analysis. | 250 | `upload_limit_tabular_mb`; 1 to 5000 |
+| Audio Limit (MB) | Refuses audio files too large to transcribe. | 300 | `upload_limit_audio_mb`; 1 to 500 |
+| Video Limit (MB) | Refuses video files too large to send to Azure AI Video Indexer. | 2000 | `upload_limit_video_mb`; 1 to 2000 |
 | Enable Extract Meta Data | Runs a model pass on upload to record title, authors, subject and keywords for each document. | Off | `enable_extract_meta_data`; capability toggle |
 | Extraction Model | The deployment the metadata pass sends its requests to. | Empty | `metadata_extraction_model` |
 | Enable Multi-Modal Vision Analysis | Asks a vision model to describe each uploaded image, so an image can be found and cited by what it shows even when it contains no text. | Off | `enable_multimodal_vision`; capability toggle |

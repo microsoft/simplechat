@@ -955,7 +955,7 @@ export function ComposerEditor({
         // Only files that will really be sent need the user agreement; a file refused below never
         // leaves the browser. Cancel leaves the composer as it was, and ends a retry-by-picker.
         const sendable = selectedFiles.filter((file) => !(referenceUploadValidationError(file)
-            ?? chatUploadValidationError(file, uploadsEnabled, bootstrap?.settings?.max_file_size_mb)));
+            ?? chatUploadValidationError(file, uploadsEnabled, bootstrap?.settings)));
         const gatedOwner = owner;
         if (sendable.length > 0 && !(await agreementGate.confirm(CHAT_AGREEMENT_SCOPE, sendable))) {
             retryFileId.current = null;
@@ -979,7 +979,7 @@ export function ComposerEditor({
         ])];
         const queued = selectedFiles.map((file, index) => {
             const error = referenceUploadValidationError(file)
-                ?? chatUploadValidationError(file, uploadsEnabled, bootstrap?.settings?.max_file_size_mb);
+                ?? chatUploadValidationError(file, uploadsEnabled, bootstrap?.settings);
             const upload: ComposerUpload = {
                 id: replacedUpload && index === 0
                     ? replacedUpload.id
@@ -1033,7 +1033,7 @@ export function ComposerEditor({
             return;
         }
         const error = referenceUploadValidationError(file)
-            ?? chatUploadValidationError(file, uploadsEnabled, bootstrap?.settings?.max_file_size_mb);
+            ?? chatUploadValidationError(file, uploadsEnabled, bootstrap?.settings);
         if (error) {
             updateUpload(upload.id, { state: 'failed', error });
             return;

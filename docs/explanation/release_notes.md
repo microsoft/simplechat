@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.343)**
+
+#### New Features
+
+*   **Uploads up to 5 GB by Default, with a Limit for Each File Type**
+    *   A new deployment accepts files up to 5000 MB; the default was 150 MB. **An existing deployment keeps the limit it has saved** until an admin changes it. Before you raise it, read the sizing guidance under **Knowledge > Document Extraction > Maximum File Size**.
+    *   Office files, pictures, spreadsheets, audio and video have limits of their own, set beside the general one, because the service that reads them has a lower limit. **These also apply to existing deployments.** If yours allows more than 64 MB, note that pictures now stop at 64 MB unless you raise that limit.
+    *   A file over its limit is refused before it is sent, in both interfaces and now also in the classic chat, with a message that gives the limit and the reason. The server applies the same limits while the file arrives, instead of after it has been received in full.
+    *   The application now refuses any request over 5 GB. An oversized upload is answered with HTTP 413 and JSON; a chat upload over the limit was answered with 400 before. When one file of a multi-file request is over its limit, the whole request is refused.
+    *   (Ref: `functions_upload_limits.py`, `functions_settings.py`, `app.py`, `config.py`, `admin_settings_fields.py`, `upload-size-limits.js`, `uploadSizeLimits.ts`, `test_upload_size_limits.py`, `UPLOAD_SIZE_LIMITS.md`)
+
 ### **(v1.0.335)**
 
 #### User Interface Enhancements

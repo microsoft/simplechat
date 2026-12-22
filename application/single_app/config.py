@@ -73,6 +73,7 @@ __all__ = [
     "DOCUMENT_EXTENSIONS",
     "EMAIL_EXTENSIONS",
     "IMAGE_EXTENSIONS",
+    "MAX_CONTENT_LENGTH",
     "ONENOTE_EXTENSIONS",
     "SCHEMA_EXTENSIONS",
     "TABULAR_EXTENSIONS",
@@ -168,7 +169,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.335"
+VERSION = "1.0.343"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -369,7 +370,8 @@ ALLOWED_EXTENSIONS = get_allowed_extensions(enable_video=True, enable_audio=True
 
 # Admin UI specific extensions (for logo/favicon uploads)
 ALLOWED_EXTENSIONS_IMG = {'png', 'jpg', 'jpeg'}
-MAX_CONTENT_LENGTH = 5000 * 1024 * 1024  # 5000 MB AKA 5 GB
+# The largest request the app accepts: a 5 GiB file plus 16 MiB for the multipart framing around it.
+MAX_CONTENT_LENGTH = 5 * 1024 ** 3 + 16 * 1024 ** 2
 
 # Add Support for Custom Azure Environments
 CUSTOM_GRAPH_URL_VALUE = os.getenv("CUSTOM_GRAPH_URL_VALUE", "")
