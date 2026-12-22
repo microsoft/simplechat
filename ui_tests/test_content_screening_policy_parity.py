@@ -5,7 +5,8 @@ Version: 0.261.127
 Implemented in: 0.261.108
 Empty-policy activation coverage: 0.261.114
 Updated for the current V2 workspace controls: 1.0.336 (the Screening scans button
-renders only while Content Screening is enabled).
+renders only while Content Screening is enabled; the refused classic toggle is clicked, as it turns
+itself back off before check() can read it on a fast runner).
 
 Validate custom rules, shared packs, disabled AI settings, independent model
 permissions, and mandatory baseline summaries for #1476. The existing closed
@@ -215,8 +216,12 @@ def test_policy_draft_survives_an_activation_storage_failure(policy_ui):
     ui.rules.get_by_label("Rule name", exact=True).fill("Keep my draft")
     ui.rules.get_by_label("Literal values or phrases", exact=True).fill("DRAFT_VALUE")
     if ui.classic:
-        ui.app.page.locator("#enable_content_screening").check()
+        # The refused change turns the box back off at once, so a fast runner can see it unchecked
+        # before check() reads it back; click it and check that it is turned back off instead.
+        toggle = ui.app.page.locator("#enable_content_screening")
+        toggle.click()
         expect(ui.editor.get_by_text("Content Screening could not be changed.", exact=False)).to_be_visible()
+        expect(toggle).not_to_be_checked()
     else:
         set_toggle(ui.app.page, "Enable Content Screening", True)
         ui.app.page.get_by_role("button", name="Save changes", exact=True).click()

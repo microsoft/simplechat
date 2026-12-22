@@ -113,6 +113,24 @@ Tests that were right and found an application bug were left failing and listed 
 - `.github/workflows/ui-test-suite.yml` (new): builds the V2 UI once, runs the suite in eight
   shards of three files at a time on pull requests into Development (when the application or the
   tests' shared code changed), Staging and main, and reports one `ui tests` check.
+- For a failed file, `run_tests.py` prints each failing test's summary line before the end of its
+  output, so a long failure message cannot hide which test failed.
+
+### Running on Linux
+
+The workflow's first full run was also the suite's first on Linux. Fixes for what differs there:
+
+- On Linux, `esbuild/bin/esbuild` is the native executable; on Windows it is a node script. The two
+  harness builders (`fixtures/orchestration/harness_build.py`, `fixtures/agent_delegation/harness_build.py`)
+  and two seam checks (`test_v2_group_actions.py`, `test_v2_group_file_sources.py`) started it
+  with `node`. They now use `esbuild_command()` from `functional_tests/test_support/node_tools.py`,
+  as the functional tests do.
+- `test_v2_followup_citations.py` named its functional test with a backslash path.
+- Two waits that a faster runner wins: the classic Content Screening toggle turns itself back off
+  when the change is refused, before `check()` can read it, so the test clicks it and checks that it
+  is off; and the dashboard's stacked-bar drill-through finds its chart again after going back, as
+  the charts mount a second time.
+- No file reference in `ui_tests` resolves only on a case-insensitive file system.
 
 ### Files modified
 
@@ -121,7 +139,7 @@ Tests that were right and found an application bug were left failing and listed 
   `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
   `agent_modal_stepper.js`, `workspace/group_agents.js`.
 - Tests: `ui_tests/conftest.py`, `ui_tests/known_failures.txt` (new),
-  `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
+  `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the two harness builders, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
   `functional_tests/test_m365_chat_action_cards.py`,
   `functional_tests/test_random_uuid_plain_http_fallback.py` (new).
 - CI and scripts: `.github/workflows/ui-test-suite.yml` (new), `scripts/run_tests.py`,

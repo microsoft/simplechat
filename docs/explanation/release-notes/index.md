@@ -656,7 +656,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 *   **Browser Tests Run on Every Pull Request**
     *   A new UI test suite workflow builds the V2 UI once and runs every `ui_tests` file in eight shards, one file per process, on pull requests into Development (when the application or the tests' shared code changes), Staging and main. Its `ui tests` check is the one to require.
-    *   The UI test files that had fallen behind the application are repaired: 152 of 499 failed before. Shared causes are fixed once in the stubs and fixtures, and the rest follow the pages as they are now.
+    *   The UI test files that had fallen behind the application are repaired: 152 of 499 failed before. Shared causes are fixed once in the stubs and fixtures, and the rest follow the pages as they are now. The suite also runs on Linux runners, where esbuild is started as the native executable it is there.
     *   The UI tests that still fail are listed with their reasons in `ui_tests/known_failures.txt`: all but one catch an application bug that is still to be fixed. The list may only shrink, as the functional list does.
     *   (Ref: `.github/workflows/ui-test-suite.yml`, `scripts/run_tests.py`, `ui_tests/known_failures.txt`, `ui_tests/conftest.py`, `v2_pending_action_stubs.py`, `harness_build.py`, `docs/contributing/testing.md`, `UI_TEST_SUITE_REPAIR_FIX.md`)
 
