@@ -15,6 +15,7 @@ import { useTourLauncher } from '../../components/tour/TourLauncher';
 import { EmptyState } from '../../components/ui/primitives';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { WorkspaceShell } from '../../components/workspace/WorkspaceShell';
+import { withDevKnowledgeGraphSection } from '../../lib/knowledgeGraphSource';
 import { resolveWorkspaceSections } from '../../lib/workspaceSections';
 import { OverviewSection } from './OverviewSection';
 import { WORKSPACE_SECTIONS, WORKSPACE_SECTIONS_BY_ID } from './sections';
@@ -27,7 +28,7 @@ export function WorkspacePage() {
     const { section: requestedSection, resourceId } = useParams<{ section?: string; resourceId?: string }>();
 
     const resolved = useMemo(
-        () => resolveWorkspaceSections(WORKSPACE_SECTIONS, workspace),
+        () => resolveWorkspaceSections(WORKSPACE_SECTIONS, withDevKnowledgeGraphSection(workspace)),
         [workspace],
     );
 
@@ -70,7 +71,7 @@ export function WorkspacePage() {
 
     const renderBody = () => {
         if (showOverview) {
-            return <OverviewSection resolved={resolved} />;
+            return <OverviewSection resolved={resolved} ownerId={ownerId} />;
         }
         if (!activeEntry) {
             return (

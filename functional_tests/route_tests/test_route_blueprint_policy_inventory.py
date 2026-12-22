@@ -67,6 +67,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_content_screening": ("login_required", "user_required"),
     "backend_control_center": ("login_required",),
     "backend_support_exports": ("login_required", "admin_required"),
+    "backend_knowledge_graph_measure": ("login_required", "admin_required"),
     "backend_support_export_consents": ("login_required", "user_required"),
     "backend_conversation_export": ("login_required", "user_required"),
     "backend_conversation_handoffs": ("login_required", "user_required"),

@@ -104,6 +104,7 @@ from route_custom_pages import register_route_custom_pages
 
 from route_backend_chats import *
 from route_backend_analysis_results import register_route_backend_analysis_results
+from route_backend_knowledge_graph_measure import register_route_backend_knowledge_graph_measure
 from route_backend_support_exports import (
     register_route_backend_support_exports,
     register_route_backend_support_export_consents,
@@ -1726,6 +1727,7 @@ register_route_blueprint('backend_group_settings', register_route_backend_group_
 # ------------------- API Control Center Routes ---------
 register_route_blueprint('backend_control_center', register_route_backend_control_center, login_required_blueprint)
 register_route_blueprint('backend_support_exports', register_route_backend_support_exports, admin_required_blueprint)
+register_route_blueprint('backend_knowledge_graph_measure', register_route_backend_knowledge_graph_measure, admin_required_blueprint)
 register_route_blueprint('backend_support_export_consents', register_route_backend_support_export_consents, user_required_blueprint)
 
 # ------------------- API Notifications Routes ----------

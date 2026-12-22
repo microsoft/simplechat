@@ -53,6 +53,11 @@ export const WORKSPACE_GROUPS: WorkspaceGroupMeta[] = [
 export interface WorkspaceSectionDescriptor {
     id: string;
     group: WorkspaceSectionGroup;
+    /**
+     * Leave the section out when the server does not report it, rather than showing it locked.
+     * For a feature an administrator has not turned on for anyone, which has nothing to explain.
+     */
+    hideWhenUnreported?: boolean;
 }
 
 export interface ResolvedWorkspaceSection<T extends WorkspaceSectionDescriptor> {
@@ -81,7 +86,7 @@ export function resolveWorkspaceSections<T extends WorkspaceSectionDescriptor>(
     availability: WorkspaceAvailability | null | undefined,
 ): ResolvedWorkspaceSection<T>[] {
     const sections = availability?.sections ?? {};
-    return descriptors.map((section) => {
+    return descriptors.filter((section) => sections[section.id] || !section.hideWhenUnreported).map((section) => {
         const state = sections[section.id];
         if (!state) {
             return { section, enabled: false, reason: MISSING_SECTION_REASON };

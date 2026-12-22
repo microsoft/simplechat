@@ -2,8 +2,8 @@
 # test_knowledge_graph_read_api.py
 """
 Functional test for the knowledge graph read API.
-Version: 1.0.352
-Implemented in: 1.0.352
+Version: 1.0.360
+Implemented in: 1.0.360
 
 This test ensures that the routes under /api/knowledge-graph/<scope_type>/<scope_id> return the
 shapes the V2 client validates, refuse a caller who may not read the workspace, read only the
@@ -14,8 +14,10 @@ The real routes, read module and store run on in-memory containers. Sign-in is r
 header, and group and public membership come from the real access helpers over stored records.
 """
 
+import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,6 +38,7 @@ import functions_knowledge_graph_store as store
 import functions_public_document_access as public_access
 import route_backend_knowledge_graph as routes
 from test_knowledge_graph_store import GraphContainer, SearchIndex, edge, node
+from test_support.knowledge_graph_fixture import V2_DIR, build_graph, run_typescript
 
 
 OWNER, MEMBER, OUTSIDER = "u-owner", "u-member", "u-outsider"
@@ -55,6 +58,23 @@ SETTINGS = {
 }
 DOCUMENT_QUERY = re.compile(r"SELECT (?P<fields>c\.\w+(?:, c\.\w+)*) FROM c WHERE (?P<where>.+)")
 TEXT = (str, type(None))
+# Storage fields the generated data also holds. The routes leave them out and the client drops them.
+STORED_ONLY_FIELDS = {"graph_key", "scope_key", "item_type", "version", "name_normalized"}
+# Every call the graph pages make, as TypeScript, with the address the client asks for.
+CLIENT_CALLS = {
+    "status()": "status",
+    "schema()": "schema",
+    "versions()": "versions",
+    "nodes()": "nodes?page=1&page_size=50",
+    "nodes({ query: 'ad', entityType: 'person', nodeKind: 'entity', sort: 'degree', pageSize: 1 })":
+        "nodes?query=ad&entity_type=person&node_kind=entity&sort=degree&page=1&page_size=1",
+    "node('ada')": "nodes/ada",
+    "neighborhood('ada', { limit: 2 })": "nodes/ada/neighborhood?depth=1&limit=2",
+    "neighborhood('ada', { depth: 2, limit: 500 })": "nodes/ada/neighborhood?depth=2&limit=500",
+    "edges()": "edges?page=1&page_size=50",
+    "edges({ query: 'bob', relationshipType: 'knows', nodeId: 'ada' })":
+        "edges?query=bob&relationship_type=knows&node_id=ada&page=1&page_size=50",
+}
 
 
 class DocumentContainer:
@@ -218,6 +238,49 @@ def test_every_route_returns_the_contract_shape(world):
 
     (version,) = world.get("group/g-1/versions")["items"]
     assert set(version) == set(reads.VERSION_FIELDS) and version["status"] == "published"
+
+
+def test_the_v2_client_accepts_every_real_response(world):
+    """Feed the routes' own answers to the V2 interface's typed client, which refuses a malformed one."""
+    publish(world)
+    base = "/api/knowledge-graph/group/g-1/"
+    answers = {base + path: world.get(f"group/g-1/{path}") for path in CLIENT_CALLS.values()}
+    client = (V2_DIR / "src" / "lib" / "knowledgeGraph.ts").as_posix()
+    source = f"""
+import {{ createKnowledgeGraphClient }} from {json.dumps(client)};
+const answers = {json.dumps(answers)};
+globalThis.fetch = async (input) => {{
+    const url = String(input instanceof Request ? input.url : input);
+    if (!(url in answers)) throw new Error(`The client asked for an unexpected address: ${{url}}`);
+    return new Response(JSON.stringify(answers[url]), {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }});
+}};
+const client = createKnowledgeGraphClient({{ type: 'group', id: 'g-1' }});
+const read = [{", ".join(f"await client.{call}" for call in CLIENT_CALLS)}];
+process.stdout.write(JSON.stringify(read));
+"""
+    with tempfile.TemporaryDirectory() as folder:
+        entry = Path(folder) / "read_api_client.ts"
+        entry.write_text(source, encoding="utf-8")
+        result = run_typescript(entry)
+    assert result.returncode == 0, result.stderr
+    assert len(json.loads(result.stdout)) == len(CLIENT_CALLS)
+
+
+def test_the_browser_tests_data_has_the_fields_of_the_real_responses(world):
+    """The V2 browser tests run on generated data, so a field that differs would hide a broken page."""
+    publish(world)
+    graph = build_graph(40)
+    detail = world.get("group/g-1/nodes/ada")
+    for name, generated, real in (
+        ("status", graph["status"], world.get("group/g-1/status")),
+        ("schema", graph["schema"], world.get("group/g-1/schema")),
+        ("node", graph["nodes"][0], detail["node"]),
+        ("edge", graph["edges"][0], world.get("group/g-1/edges")["items"][0]),
+        ("version", graph["versions"][0], world.get("group/g-1/versions")["items"][0]),
+        ("document", graph["documents"][0], detail["source_documents"][0]),
+    ):
+        assert set(real) <= set(generated), name
+        assert set(generated) - set(real) <= STORED_ONLY_FIELDS, name
 
 
 @pytest.mark.parametrize("scope,scope_id,user,status", [

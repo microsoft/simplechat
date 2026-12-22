@@ -2,8 +2,8 @@
 # test_knowledge_graph_admin_settings.py
 """
 Functional test for the knowledge graph admin settings.
-Version: 1.0.341
-Implemented in: 1.0.341
+Version: 1.0.353
+Implemented in: 1.0.353
 
 This test ensures that:
 - the feature ships off, with the defaults the shared contract names;

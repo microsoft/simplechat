@@ -19,9 +19,10 @@ import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspace
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill } from '../components/workspace/primitives';
 import {
-    PUBLIC_GROUP_BLURBS, PUBLIC_SECTION_BLURBS, PUBLIC_STATUS_LABELS, publicWorkspacePath,
+    PUBLIC_GROUP_BLURBS, PUBLIC_SECTION_BLURBS, PUBLIC_STATUS_LABELS, publicWorkspaceDocumentPath, publicWorkspacePath,
     isPublicManageSection, isPublicWorkspaceSection, readPublicDocumentTarget,
 } from '../lib/publicWorkspaceNavigation';
+import { withDevKnowledgeGraphSection } from '../lib/knowledgeGraphSource';
 import { PUBLIC_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { usePublicWorkspaceLabels } from '../lib/publicWorkspaceLabels';
 import { resolveWorkspaceSections } from '../lib/workspaceSections';
@@ -31,8 +32,10 @@ import { usePublicWorkspaceStore, PublicWorkspaceRequestSuperseded } from '../st
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
 import { PUBLIC_MANAGE_SECTIONS } from './workspace/publicManageSections';
 import { PUBLIC_SHARING_SECTIONS } from './workspace/sharingSections';
+import { PUBLIC_KNOWLEDGE_GRAPH_SECTION } from './workspace/knowledgeGraphSections';
+import { KnowledgeGraphSection } from './workspace/KnowledgeGraphSection';
 import { LinksSection } from './workspace/LinksSection';
-import { isWorkspaceSharingSection } from '../lib/groupWorkspaceNavigation';
+import { isWorkspaceOptionalSection, isWorkspaceSharingSection } from '../lib/groupWorkspaceNavigation';
 import { PublicDocumentsSection } from './workspace/DocumentsSection';
 import { PublicTagsSection } from './workspace/TagsSection';
 import { PublicPromptsSection } from './workspace/PromptsSection';
@@ -89,7 +92,8 @@ export function PublicWorkspacePage() {
     // rather than leaving the reader on a URL that renders nothing it understands.
     useEffect(() => {
         if (!workspaceId || !section || !resourceId
-            || !(isPublicWorkspaceSection(section) || isPublicManageSection(section) || isWorkspaceSharingSection(section))) return;
+            || !(isPublicWorkspaceSection(section) || isPublicManageSection(section) || isWorkspaceSharingSection(section)
+                || isWorkspaceOptionalSection(section))) return;
         navigate(publicWorkspacePath(workspaceId, section), { replace: true });
     }, [workspaceId, section, resourceId, navigate]);
 
@@ -161,7 +165,8 @@ export function PublicWorkspacePage() {
         return { id, label, icon, group, blurb: PUBLIC_SECTION_BLURBS[id] };
     }), []);
     const resolved = useMemo(() => resolveWorkspaceSections(
-        [...sections, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS], context,
+        [...sections, PUBLIC_KNOWLEDGE_GRAPH_SECTION, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS],
+        withDevKnowledgeGraphSection(context),
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where the document list's Create link goes, offered only to the workspace's owner and admins.
@@ -169,6 +174,7 @@ export function PublicWorkspacePage() {
     const nativeDocuments = Boolean(ready && section === 'documents' && !resourceId
         && selected?.enabled && context.document_permissions.can_view);
     const nativePrompts = Boolean(ready && section === 'prompts' && !resourceId && selected?.enabled);
+    const nativeGraph = Boolean(ready && section === 'graph' && !resourceId && selected?.enabled);
     // The Manage group's Settings, Activity and Statistics sections (M10C) share one scoped client. It
     // is keyed on the workspace id ALONE, so a plain refocus (which reparses the context into a new
     // object) never rebuilds it and never discards the Settings section's open drafts; the freshest
@@ -274,7 +280,7 @@ export function PublicWorkspacePage() {
 
     const error = notice || state.error;
     return (
-        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts}>
+        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeGraph}>
             {error ? <div role="alert" className="mb-4 space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
                 <p>{error}</p>
                 <GlassButton size="sm" disabled={state.loading || state.refreshing} onClick={() => {
@@ -294,7 +300,7 @@ export function PublicWorkspacePage() {
                     action={<GlassButton size="sm" variant="subtle" onClick={() => navigate('/public/directory')}><LayoutGrid size={14} />Browse the public directory</GlassButton>} />
             ) : ready ? (
                 <div key={`${context.scope.id}:${section ?? 'overview'}`}
-                    className={nativeDocuments || nativePrompts ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
+                    className={nativeDocuments || nativePrompts || nativeGraph ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
                     {!section ? (
                         <>
                             <dl className="space-y-2 text-sm text-text-2">
@@ -347,6 +353,10 @@ export function PublicWorkspacePage() {
                                 <PublicIdentitiesSection context={context} />
                             ) : section === 'sync' && !resourceId ? (
                                 <PublicFileSourcesSection context={context} />
+                            ) : nativeGraph ? (
+                                <KnowledgeGraphSection scopeType="public" scopeId={context.scope.id}
+                                    canSeeVersions={context.can_manage_workspace}
+                                    documentHref={(id) => publicWorkspaceDocumentPath(context.scope.id, id)} />
                             ) : (
                                 // Only a stray resource segment gets here, for the instant before the redirect
                                 // above drops it and the section itself opens.

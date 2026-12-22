@@ -34,6 +34,7 @@ import {
     isDocumentOriginKind, originFallbackLabel, originSummaryText,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
+import { documentGraphStatusView } from '../../lib/knowledgeGraph';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import {
     commonTags,
@@ -56,6 +57,7 @@ import {
     ClassificationBadge,
     DocumentIcon,
     DocumentStatusBadge,
+    GraphStatusBadge,
     TagChip,
 } from './documentPresentation';
 
@@ -583,6 +585,7 @@ export function DocumentDetailsPane({
     const document = documents[0];
     const available = !documentSelectionReason(document, reader.scope);
     const { primary, secondary } = documentDisplayName(document);
+    const graphStatus = documentGraphStatusView(document);
     const tags = normalizeTags(document.tags);
     const authors = available ? normalizeStringList(document.authors) : [];
     const keywords = available ? normalizeStringList(document.keywords) : [];
@@ -619,6 +622,13 @@ export function DocumentDetailsPane({
                 {Object.prototype.hasOwnProperty.call(document, 'content_screening') ? (
                     <Section title="Content screening">
                         <ScreeningStatusBadge summary={document.content_screening ?? null} detail />
+                    </Section>
+                ) : null}
+
+                {graphStatus ? (
+                    <Section title="Knowledge graph">
+                        <GraphStatusBadge document={document} />
+                        <p className="mt-1.5 text-xs text-text-3">{graphStatus.detail}</p>
                     </Section>
                 ) : null}
 

@@ -2,7 +2,7 @@
 # test_knowledge_graph_store.py
 """
 Functional test for the knowledge graph storage layer.
-Version: 1.0.352
+Version: 1.0.360
 Implemented in: 1.0.350
 
 This test ensures that graph extractions, elements and versions are stored as the contract in
