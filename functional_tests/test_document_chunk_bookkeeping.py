@@ -487,6 +487,7 @@ def test_upload_finalizer_persists_actual_not_processor_estimated_count(runtime,
         "PUBLICATION_BINDING": "generated_artifact_publication_binding",
         "_run_final_metadata_extraction": lambda *args, **kwargs: "disabled",
         "sync_chat_upload_workspace_attachment_status": lambda value: None,
+        "notify_document_ready": lambda *args, **kwargs: None,
     })
     runtime.search.visible = {}
 

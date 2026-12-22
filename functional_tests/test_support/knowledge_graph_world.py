@@ -16,6 +16,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 from azure.core.exceptions import ResourceNotFoundError
+from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 import functions_knowledge_graph_extraction as extraction
@@ -93,7 +94,7 @@ class DocumentContainer:
         assert item == partition_key
         if item not in self.items:
             raise CosmosResourceNotFoundError(status_code=404, message="Test document not found")
-        return deepcopy(self.items[item])
+        return CosmosDict(deepcopy(self.items[item]), response_headers={})
 
     def patch_item(self, item, partition_key, patch_operations):
         self.read_item(item, partition_key)

@@ -302,6 +302,7 @@ def pipeline(monkeypatch):
         "debug_print": lambda *args: None,
         "add_file_task_to_file_processing_log": lambda **kwargs: None,
         "sync_chat_upload_workspace_attachment_status": lambda *args: None,
+        "notify_document_ready": lambda *args, **kwargs: None,
         "_get_documents_container": lambda group_id=None, public_workspace_id=None: containers[
             "public" if public_workspace_id else "group" if group_id else "personal"
         ],

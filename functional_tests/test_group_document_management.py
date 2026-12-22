@@ -303,6 +303,9 @@ def management(environment):
         "delete_document_chunks": lambda document_id, **kwargs: env.deleted_chunks.append((document_id, kwargs)),
         "set_document_chunk_visibility": lambda item, active: env.visibility.append((item["id"], active)),
         "_promote_document_blob_to_current_alias": Mock(),
+        "notify_document_ready": lambda *args, **kwargs: None,
+        "notify_document_deleted": lambda *args, **kwargs: None,
+        "notify_document_metadata_changed": lambda *args, **kwargs: None,
         "require_xsd_ingestion_capability": lambda *_args, **_kwargs: None,
         "initial_document_marker": lambda _item: None,
         # The gate is read at call time, so a module that activates screening is seen here.
