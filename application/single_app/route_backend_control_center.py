@@ -142,7 +142,10 @@ from functions_legal_hold import (
     assert_document_deletable,
     assert_group_data_deletable,
     assert_group_deletable,
+    release_legal_hold,
 )
+from functions_activity_logging import log_legal_hold_released
+from public_errors import PublicError
 from functions_route_errors import log_route_exception
 
 
@@ -7044,12 +7047,9 @@ def register_route_backend_control_center(bp):
             # Execute the approved action
             execution_result = _execute_approved_action(approval, user_id, user_email, user_name)
             
-            return jsonify({
-                'success': True,
-                'message': 'Request approved and executed',
-                'approval': approval,
-                'execution_result': execution_result
-            }), 200
+            return _approval_outcome_response(approval, execution_result)
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7106,6 +7106,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Request denied',
                 'approval': approval
             }), 200
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7300,12 +7302,9 @@ def register_route_backend_control_center(bp):
             # Execute the approved action
             execution_result = _execute_approved_action(approval, user_id, user_email, user_name)
             
-            return jsonify({
-                'success': True,
-                'message': 'Request approved and executed',
-                'approval': approval,
-                'execution_result': execution_result
-            }), 200
+            return _approval_outcome_response(approval, execution_result)
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7361,6 +7360,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Request denied',
                 'approval': approval
             }), 200
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7423,6 +7424,9 @@ def register_route_backend_control_center(bp):
                 # Execute delete user documents
                 result = _execute_delete_user_documents(approval, executor_id, executor_email, executor_name)
 
+            elif request_type == TYPE_RELEASE_LEGAL_HOLD:
+                result = _execute_release_legal_hold(approval)
+
             elif request_type in {TYPE_WARN_USER, TYPE_SUSPEND_USER, TYPE_BLOCK_USER}:
                 result = _execute_safety_violation_request(approval, executor_id, executor_email, executor_name)
             
@@ -7462,6 +7466,26 @@ def register_route_backend_control_center(bp):
                 result_message=f"Execution error: {str(e)}"
             )
             raise
+
+    def _execute_release_legal_hold(approval):
+        """Release the hold an approved request names. A hold placed since is left alone."""
+        try:
+            hold = release_legal_hold(approval)
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+        log_legal_hold_released(approval['group_id'], hold)
+        return {'success': True, 'message': 'The legal hold was released.'}
+
+    def _approval_outcome_response(approval, execution_result):
+        """Answer an approval. A release that changed nothing is reported as a failure."""
+        if approval.get('request_type') == TYPE_RELEASE_LEGAL_HOLD and not execution_result['success']:
+            return jsonify({'error': execution_result['message'], 'execution_result': execution_result}), 409
+        return jsonify({
+            'success': True,
+            'message': 'Request approved and executed',
+            'approval': approval,
+            'execution_result': execution_result
+        }), 200
 
     def _execute_safety_violation_request(approval, executor_id, executor_email, executor_name):
         """Execute an approved safety violation warning or user access restriction."""

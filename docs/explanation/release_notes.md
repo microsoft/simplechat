@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.366)**
+
+#### New Features
+
+*   **Release a Legal Hold With Two People**
+    *   A group's Owner or Admin, or a Control Center administrator, can ask to release a legal hold. A different Owner or Admin of the group, or a platform admin, approves it. The person who asked can never approve.
+    *   A request releases only the hold it was made for, expires after three days and stays on record.
+    *   The group keeps each released hold with the reason and both people.
+    *   Asking is through the API in this version, and requests are decided on the Approvals page.
+    *   (Ref: `functions_approvals.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `LEGAL_HOLD.md`)
+
 ### **(v1.0.361)**
 
 #### New Features
