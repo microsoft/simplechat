@@ -84,6 +84,17 @@ OneNote export and sensitivity-label policies.
 See [Native OneNote Ingestion](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/ONENOTE_INGESTION.md) for
 deployment requirements, processing limits, and failure guidance.
 
+## Upload map data
+
+From version **1.0.338**, personal, group and public workspaces and chat accept `.geojson` files.
+Each point, line and polygon is indexed with its properties and exact coordinates, so you can ask
+about the features and, where an agent has the Azure Maps action, have them drawn on a map.
+
+The file must be GeoJSON in WGS 84 longitude and latitude, with closed polygon rings. If it is not,
+the error names the part of the file to correct, for example `features[3].geometry.coordinates[0]`.
+
+See [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md) for what is indexed.
+
 ## Metadata choices that improve retrieval
 
 - Use descriptive filenames so citations are meaningful.

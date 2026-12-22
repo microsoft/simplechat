@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - Development
+      - feature/geospatial  # Temporary: remove when feature/geospatial merges into Development (#2264)
     types:
       - opened
       - reopened

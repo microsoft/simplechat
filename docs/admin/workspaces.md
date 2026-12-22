@@ -18,7 +18,7 @@ allowed to create one, and how a file may leave a workspace once it is in there.
 Two things that used to be in this group now live elsewhere, because neither is really a
 workspace decision:
 
-- **Maximum File Size** is on [Knowledge > Document Extraction]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }}). It caps chat attachments as well as workspace uploads, and it exists to protect the extraction pipeline.
+- **Maximum File Size** is on [Knowledge > Document Extraction]({{ '/admin/knowledge/#file-size-limit-section' | relative_url }}). It caps chat attachments as well as workspace uploads, with a lower limit for the file types that need one.
 - **Global Identities** are on [Security > Global Identities]({{ '/admin/security/#workspace-identities' | relative_url }}). They are stored credentials that File Sync sources and actions reuse, and they keep their secrets in Key Vault.
 
 ## Why it matters

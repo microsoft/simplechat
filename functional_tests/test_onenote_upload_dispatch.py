@@ -23,6 +23,7 @@ from unittest.mock import Mock, patch
 
 from test_onenote_workspace_ingestion import APP_ROOT, chunk_tests, onenote
 from document_chunk_counts import begin_chunk_tracking, end_chunk_tracking
+from test_support.upload_limits import load_upload_limits
 
 
 def config_namespace():
@@ -89,6 +90,7 @@ class OneNoteUploadDispatchTests(unittest.TestCase):
             "cosmos_public_documents_container": container,
             "log_event": lambda *args, **kwargs: None,
             "begin_chunk_tracking": begin_chunk_tracking, "end_chunk_tracking": end_chunk_tracking,
+            "upload_size_refusal": load_upload_limits().upload_size_refusal,
             "_indexed_chunk_count_for_document": lambda document: 3,
             "TEMPLATE_EXTENSIONS": (),
             "document_is_available": lambda document: True,

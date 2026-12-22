@@ -1653,7 +1653,7 @@ def test_a_file_the_explorer_refuses_never_triggers_the_agreement(harness):
     harness.explorer_input.set_input_files(
         {"name": "huge.txt", "mimeType": "text/plain", "buffer": b"x" * (2 * 1024 * 1024)},
     )
-    expect(harness.page.get_by_text("huge.txt exceeds the 1 MB limit.", exact=True)).to_be_visible()
+    expect(harness.page.get_by_text('"huge.txt" is 2 MB. The upload limit is 1 MB.', exact=True)).to_be_visible()
     harness.settle()
     assert harness.sequence() == []
     expect(harness.dialog).to_have_count(0)

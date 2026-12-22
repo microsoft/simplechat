@@ -75,6 +75,7 @@ import {
 } from '../../lib/documentSavedViews';
 import { workspaceAgreementScope } from '../../lib/userAgreement';
 import { useUserAgreementGate } from '../../lib/useUserAgreementGate';
+import { uploadSizeRefusal } from '../../lib/uploadSizeLimits';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useChatStore } from '../../stores/chatStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
@@ -198,7 +199,8 @@ function ScopedDocumentExplorer({
 }: DocumentExplorerProps & { reader: DocumentReadAdapter; operations: DocumentOperationAdapter; scopeKey: string }) {
     const navigate = useNavigate();
     const features = useBootstrapStore((state) => state.data?.features);
-    const settings = useBootstrapStore((state) => state.data?.settings);
+    const bootstrap = useBootstrapStore((state) => state.data);
+    const settings = bootstrap?.settings;
     const uploadCategories = useBootstrapStore((state) => state.data?.workspace_uploads?.categories);
     const allowedExtensions = useMemo(
         () => uploadCategories
@@ -1044,17 +1046,19 @@ function ScopedDocumentExplorer({
                 }
             }
 
-            const maxSizeMb = Number(settings?.max_file_size_mb ?? 0);
-            const tooLarge = maxSizeMb > 0 ? files.filter((file) => file.size > maxSizeMb * 1024 * 1024) : [];
+            const tooLarge = files.flatMap((file) => {
+                const refusal = uploadSizeRefusal(file, bootstrap);
+                return refusal ? [{ file, refusal }] : [];
+            });
             if (tooLarge.length) {
-                toast.error(`${tooLarge.map((file) => file.name).join(', ')} exceeds the ${maxSizeMb} MB limit.`);
+                toast.error(tooLarge.map(({ refusal }) => refusal).join(' '));
             }
-            const accepted = files.filter((file) => !tooLarge.includes(file));
+            const accepted = files.filter((file) => !tooLarge.some((refused) => refused.file === file));
             // Nothing left to send: the size refusal above already said why, so no request goes out
             // and no "processing is queued" feedback is shown.
             if (!accepted.length) return;
-            const validationErrors = tooLarge.map((file) => ({
-                document_id: file.name, message: `Exceeds the ${maxSizeMb} MB upload limit.`,
+            const validationErrors = tooLarge.map(({ file, refusal }) => ({
+                document_id: file.name, message: refusal,
             }));
             // The user agreement is asked about only the files that will really be sent. Access is checked
             // again afterwards because the answer can take as long as the person needs to read it.
@@ -1110,7 +1114,7 @@ function ScopedDocumentExplorer({
                 finishMutation();
             }
         },
-        [operationTargets, beginMutation, finishMutation, refreshAll, settings, allowedExtensions, agreementGate.confirm, scopeKey],
+        [operationTargets, beginMutation, finishMutation, refreshAll, bootstrap, allowedExtensions, agreementGate.confirm, scopeKey],
     );
 
     const onStopUpload = useCallback(() => {

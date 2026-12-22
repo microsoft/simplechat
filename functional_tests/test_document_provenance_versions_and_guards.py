@@ -65,6 +65,7 @@ import functions_document_origin as document_origin
 import functions_document_provenance as provenance
 from test_support.versioning import assert_app_version_at_least
 from test_support.public_error_names import add_public_error_names
+from test_support.upload_limits import load_upload_limits
 import public_errors  # noqa: E402
 
 
@@ -915,6 +916,7 @@ def chat_upload(tmp_path):
             "enable_user_workspace": True, "enable_group_workspaces": True, "enable_enhanced_citations": False,
         },
         "session": {"user": {"roles": []}},
+        "upload_size_refusal": load_upload_limits().upload_size_refusal,
         "jsonify": jsonify,
         "request": request,
         "get_current_user_id": lambda: "actor",

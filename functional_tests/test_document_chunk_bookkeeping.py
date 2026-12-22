@@ -47,6 +47,7 @@ from content_screening import access
 from test_document_search_metadata_sync import Harness
 from test_m365_cosmos_sdk_contract import cosmos_factory  # noqa: F401
 from test_support.app_source import run_definitions
+from test_support.upload_limits import load_upload_limits
 from test_cosmos_wave6_document_access_cache import (
     FakeRedisClient, _load_document_access_index_module as cache_module,
 )
@@ -157,6 +158,7 @@ def runtime(request, monkeypatch):
         "debug_print": lambda *args: None,
         "VISION_ANALYSIS_CONTENT_FIELDS": ("description", "text", "analysis", "objects"),
         "begin_chunk_tracking": begin_chunk_tracking, "end_chunk_tracking": end_chunk_tracking,
+        "upload_size_refusal": load_upload_limits().upload_size_refusal,
         "count_indexed_chunks": count_indexed_chunks, "record_chunk_deletions": record_chunk_deletions,
         "os": os, "math": math,
     })
