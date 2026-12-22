@@ -266,7 +266,7 @@ class GraphDraft:
                 node = nodes[edge[f"{end}_node_id"]]
                 node["degree"] += 1
                 # A published version never changes, so its edges can carry their ends' names.
-                edge[f"{end}_node_name"], edge[f"{end}_entity_type"] = node["name"], node["entity_type"]
+                edge[f"{end}_node_name"], edge[f"{end}_entity_type"] = node["name"], node["entity_type"] or ""
         return list(nodes.values()), list(edges.values()), entity_keys
 
     def _entity_node(self, members):

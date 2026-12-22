@@ -192,6 +192,24 @@ def test_the_model_decides_what_is_the_same_and_it_stays_so(world):
     assert world.model.count("knowledge_graph_merges") == asked, "A settled entity is not asked about again."
 
 
+def test_who_can_read_an_edge_can_read_both_of_its_ends(world):
+    """An edge shows its ends' names, so each of its documents must also be on both ends."""
+    world.upload("d1", f"{ADA}\n{CONTOSO}\n{WORKS}", tags=["Finance"], document_classification="Internal")
+    world.upload("d2", "Ada L | Person | Engineer\nContoso Ltd | Company | Maker\nAda L > works_for > Contoso Ltd",
+                 tags=["finance"], document_classification="internal")
+    world.model.same = {frozenset(("Ada", "Ada L")), frozenset(("Contoso", "Contoso Ltd"))}
+    world.run()
+    nodes, edges = world.graph()
+    by_id = {node["id"]: node for node in nodes.values()}
+    assert any(len(edge["source_document_ids"]) == 2 for edge in edges.values()), "The merged edge has both documents."
+    for edge in edges.values():
+        for end in ("source", "target"):
+            node = by_id[edge[f"{end}_node_id"]]
+            assert set(edge["source_document_ids"]) <= set(node["source_document_ids"])
+            assert edge[f"{end}_node_name"] == node["name"]
+            assert edge[f"{end}_entity_type"] == (node["entity_type"] or "")
+
+
 def test_entities_that_could_not_be_asked_about_are_asked_at_the_next_build(world):
     world.upload("d1", "IBM | Company | Computers\nBig Blue | Company | Computers")
     world.model.same = {frozenset(("IBM", "Big Blue"))}

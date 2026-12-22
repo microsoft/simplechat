@@ -95,6 +95,7 @@ Every node and edge carries `source_document_ids`. Readers filter on it against 
 
 - **Node ids** are `<node_kind>-<hash>` and stay the same from version to version while the thing they stand for does. An entity's comes from its type and normalized name, a document's from the document id, a tag's or classification's from its normalized name.
 - **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1.
+- **Edge ends:** the names and entity types of an edge's two nodes, with an empty type for a node that is not an entity. Each of an edge's `source_document_ids` is on both of its nodes too.
 - **Entity `attributes`:** `merged_from` lists the `[type, normalized name]` pairs that became this node, when there is more than one. `merge_pending` is true when the model could not be asked whether the entity is the same as another.
 - **Document `attributes`:** `file_name`, `title`, `authors`, `keywords`, `publication_date` and `organization`, those that are set. The abstract is the node's description.
 
