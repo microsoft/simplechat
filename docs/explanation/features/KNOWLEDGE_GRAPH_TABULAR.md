@@ -293,7 +293,7 @@ On 2026-12-21 the owner accepted the recommendations on decisions 1, 3, 4, 6 and
 
 ## Build plan
 
-Each step is one pull request against `Development`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
+Each step is one pull request against `feature/knowledge-graph`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
 
 1. **Profile pass.** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
 2. **Column classification.** `classify_table_columns` with typed output, validation codes and one correction round; functional tests with a stubbed model for the validation paths.
