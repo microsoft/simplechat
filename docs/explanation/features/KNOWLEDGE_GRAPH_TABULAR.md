@@ -314,7 +314,7 @@ Two known costs: several tables on one sheet are read one after another, each fr
 
 ## Build plan
 
-Each step is one pull request against `Development`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
+Each step is one pull request against `feature/knowledge-graph`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
 
 1. **Profile pass (built in 1.0.345).** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
 2. **Column classification.** `classify_table_columns` with typed output, validation codes and one correction round; functional tests with a stubbed model for the validation paths.
