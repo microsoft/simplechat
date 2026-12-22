@@ -74,7 +74,9 @@ import {
     composerDraftUnfilledVariables,
     composerDraftUserPromptValues,
     createComposerDraft,
+    type ComposerDraft,
 } from '../../lib/composerDraft';
+import type { SendOutcome } from '../../lib/firstSend';
 import { composerAttachmentDrafts, composerAttachmentOwner, useComposerAttachmentDraft } from '../../lib/composerAttachmentDrafts';
 import { clearChatUploadLocalPreviews } from '../../lib/chatUploads';
 import type { ResolvedChatLink } from '../../lib/chatLinks';
@@ -117,6 +119,7 @@ import {
 } from '../../lib/mentions';
 import { useUiStore } from '../../stores/uiStore';
 import { toast } from '../../stores/toastStore';
+import { useUnsentMessageStore } from '../../stores/unsentMessageStore';
 import {
     adoptConversationModeDraft,
     conversationModes,
@@ -153,6 +156,7 @@ import { AiNotice } from './AiNotice';
 import { ContextUsageButton } from './ContextUsage';
 import { useContextUsageStore } from '../../stores/contextUsageStore';
 import { ActionRecoveryNotice } from './ActionRecoveryNotice';
+import { UnsentMessages } from './UnsentMessages';
 import { requestDesktopNotificationPermission } from '../../lib/desktopNotifications';
 import { useDictation } from '../../lib/useDictation';
 import { VoiceInput, type RecordingState } from './VoiceInput';
@@ -325,7 +329,7 @@ export function Composer({
     const editorActionsRef = useRef<ComposerEditorActions>(null);
 
     const navigationEpoch = currentConversationEpoch();
-    const { owner, attachments, draft, setDraft, setDocumentSearch, recoverDraft } = useComposerAttachmentDraft(
+    const { owner, attachments, draft, setDraft, setDocumentSearch, recoverDraft, restoreUntouchedDraft } = useComposerAttachmentDraft(
         bootstrap?.user?.id ?? '', activeConversationId, shared, navigationEpoch, currentAttachmentOwner,
     );
     const { text, attachedPrompt } = draft;
@@ -1580,6 +1584,22 @@ export function Composer({
         return composerAttachmentDrafts.read(owner).revision;
     };
 
+    /**
+     * Give back a message that was not sent.
+     *
+     * A first message returns to the composer only while that is still the untouched composer it
+     * was sent from. Otherwise it is shown above the composer, so newer text is never replaced.
+     */
+    const keepUnsentDraft = (
+        result: SendOutcome, message: string, sentDraft: ComposerDraft, clearedRevision: number,
+    ) => {
+        if (result === false) {
+            recoverDraft(sentDraft, clearedRevision);
+        } else if (result && !restoreUntouchedDraft(sentDraft, clearedRevision)) {
+            useUnsentMessageStore.getState().add(owner.accountId, message, result);
+        }
+    };
+
     const dispatch = (outgoing: { message: string; promptInfo: Json | null }) => {
         if (!ensureCurrentDraft()) return;
         // Remembered only once the message is actually on its way, so a prompt that was
@@ -1608,14 +1628,15 @@ export function Composer({
             conversationReferences: draft.conversationReferences ?? [],
             imageReferences: options.imageGeneration && !orchestrating ? draftImageReferences : [],
             promptInfo: outgoing.promptInfo,
+            firstMessage: !activeConversationId,
         });
         if (adoptingUploadConversation) {
             void useChatStore.getState().showSentUploads(uploadConversationId, composerDraftUploadMessageIds(draft));
         }
         const clearedRevision = clearDraft();
         void sending.then((result) => {
-            if (result === false) recoverDraft(sentDraft, clearedRevision);
-            if (result !== false && options.chatLinkReference) {
+            keepUnsentDraft(result, outgoing.message, sentDraft, clearedRevision);
+            if (result === undefined && options.chatLinkReference) {
                 setOptions((current) => ({ ...current, chatLinkReference: undefined }));
             }
         });
@@ -1777,9 +1798,11 @@ export function Composer({
             adoptConversationModeDraft(conversationModes.captureDraft(modeAccountId), conversationId);
             useChatStore.setState({ activeConversationId: conversationId, activeConversationKind: 'personal' });
         }
-        void startOrchestrationPlan({
+        const sentDraft = draft;
+        const planning = startOrchestrationPlan({
             conversationId,
             message,
+            firstMessage: !activeConversationId,
             approvalMode: effectiveApprovalMode,
             // Who a shared conversation's question addressed travels with the plan request, so
             // the server can post the question to the shared thread as it was asked.
@@ -1788,7 +1811,8 @@ export function Composer({
         if (!activeConversationId && conversationId) {
             void useChatStore.getState().showSentUploads(conversationId, composerDraftUploadMessageIds(draft));
         }
-        clearDraft();
+        const clearedRevision = clearDraft();
+        void planning.then((result) => keepUnsentDraft(result, message, sentDraft, clearedRevision));
         stopTyping();
     };
 
@@ -1859,7 +1883,7 @@ export function Composer({
         });
         // A chat link applies to one sent message, as it does for a typed one.
         void sending.then((result) => {
-            if (result !== false && options.chatLinkReference) {
+            if (result === undefined && options.chatLinkReference) {
                 setOptions((current) => ({ ...current, chatLinkReference: undefined }));
             }
         });
@@ -2284,6 +2308,7 @@ export function Composer({
                         </div>
                     )}
 
+                    <UnsentMessages />
                     <ActionRecoveryNotice conversationId={activeConversationId}
                         agentSelection={options.agentSelection} />
                     {sourceMigrationError && publicWorkspaceSelection && <div role="alert" className="mb-2 rounded-lg bg-surface-2 p-3 text-sm text-danger">

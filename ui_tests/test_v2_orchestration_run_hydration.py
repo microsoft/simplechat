@@ -4,6 +4,7 @@
 UI test for hydrating a conversation's stored orchestration runs into the V2 plan drawer.
 Version: 0.261.139
 Implemented in: 0.261.139
+Page checks wait for the render they read: 1.0.336
 
 Orchestration runs have always been written to Cosmos and read back by the planner, but nothing in
 the browser ever asked for them. The drawer's Map view built its rows purely from what this page
@@ -32,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import harness_build as hb  # noqa: E402
+from playwright.sync_api import expect  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -386,11 +388,12 @@ def test_choosing_a_stored_row_loads_a_read_only_run():
             "() => document.getElementById('mount-a').innerText.includes('cannot be changed')",
             timeout=5000,
         )
+        panel = page.locator("#mount-a")
+        expect(panel, "the Run view must show the chosen run's plan").to_contain_text(STORED_SUMMARY)
+        expect(panel, "the stored plan's steps must be shown").to_contain_text("Search the ledger")
+        expect(panel, "read-only records must show the completed step status").to_contain_text("Completed")
+        expect(panel, "read-only records must show the failed step status").to_contain_text("Failed")
         text = page.inner_text("#mount-a")
-        assert STORED_SUMMARY in text, "the Run view must show the chosen run's plan"
-        assert "Search the ledger" in text, "the stored plan's steps must be shown"
-        assert "Completed" in text, "read-only records must show the completed step status"
-        assert "Failed" in text, "read-only records must show the failed step status"
         assert "Will run" not in text, "read-only records must not summarize saved steps as future work"
         toggles = page.evaluate(
             "() => document.querySelectorAll(\"#mount-a [role='switch']\").length"
@@ -490,6 +493,10 @@ PAGE_TESTS = [
     test_failed_fetch_is_reported_not_hidden,
     test_legacy_plan_409_shows_server_message_without_affordances,
 ]
+
+# Under pytest these fixtures do what main() does: one harness page, reset before each page
+# check, set as _PAGE for its duration.
+hb.script_page_fixtures(globals())
 
 
 def main():

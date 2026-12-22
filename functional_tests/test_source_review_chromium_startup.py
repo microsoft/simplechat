@@ -1,11 +1,13 @@
 # test_source_review_chromium_startup.py
 """
 Regression coverage for the Chromium driver startup in Admin Settings and Source Review.
-Version: 0.261.465
+Version: 1.0.336
 Implemented in: 0.261.465
 
 The image launcher removes only the incompatible Azure preload, and an
 unresponsive driver cannot indefinitely block configuration or rendering.
+The stalled-driver check reads the shared probe under its lock, as the app does, so it always waits
+for the probe it releases: 1.0.336
 """
 
 import asyncio
@@ -97,7 +99,12 @@ def test_stalled_driver_returns_unavailable_without_starting_more_drivers(monkey
         try:
             driver_entered = entered.wait(1)
             assert driver_entered
-            probe = review_module._SOURCE_REVIEW_RUNTIME_PROBE
+            # The first caller holds the lock while it starts the probe and stores it, as every
+            # caller reads it; read without the lock, a driver already started can leave no probe
+            # to wait for, so the call after release would get the timed-out answer.
+            with review_module._SOURCE_REVIEW_RUNTIME_PROBE_LOCK:
+                probe = review_module._SOURCE_REVIEW_RUNTIME_PROBE
+            assert probe is not None
             second = callers.submit(review_module.get_source_review_runtime_capabilities, True)
             for result in (first.result(timeout=1), second.result(timeout=1)):
                 assert result["playwright_available"] is True
