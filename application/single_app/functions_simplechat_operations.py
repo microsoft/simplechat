@@ -47,7 +47,6 @@ from functions_chat_message_blob_files import delete_blob_backed_chat_message_fi
 from functions_workflow_alert_signals import is_workflow_alert_signal_scope_active, record_workflow_alert_signal
 from content_screening.contracts import generated_screening_exemption
 from content_screening.document_scans import prepare_document_upload
-from functions_citation_tracking import rebuild_conversation_used_documents
 from functions_authentication import (
     get_current_user_info,
     get_graph_endpoint,
@@ -65,6 +64,7 @@ from functions_collaboration import (
     persist_collaboration_message,
 )
 from functions_document_intake import process_document_upload_background
+from functions_document_usage import delete_usage_for_conversation, rebuild_used_documents_and_reconcile_usage
 from functions_documents import (
     allowed_file,
     create_document,
@@ -809,6 +809,7 @@ def _cleanup_failed_fork(
             level=logging.ERROR,
             extra={"fork_conversation_id": fork_conversation_id},
         )
+    delete_usage_for_conversation(fork_conversation_id)
 
 
 def fork_personal_conversation_for_user(
@@ -881,7 +882,7 @@ def fork_personal_conversation_for_user(
         normalized_user_id,
         destination_chat_type,
     )
-    rebuild_conversation_used_documents(
+    rebuild_used_documents_and_reconcile_usage(
         fork_conversation,
         fork_documents,
         rebuild_legacy=True,

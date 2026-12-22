@@ -89,7 +89,6 @@ from functions_agent_document_citations import apply_agent_document_citations
 from functions_citation_tracking import (
     build_cited_source_subsets,
     initialize_conversation_used_document_tracking,
-    merge_cited_documents_into_conversation,
     resolve_citation_location,
 )
 from functions_activity_logging import log_conversation_creation, log_token_usage, log_workflow_run
@@ -167,6 +166,7 @@ from functions_document_access_index import (
 from functions_document_comparison import run_document_comparison, run_evidence_document_comparison
 from functions_debug import debug_print
 from functions_document_analysis import run_document_analysis
+from functions_document_usage import merge_cited_documents_and_record_usage
 from functions_analysis_access import analysis_source_snapshot, resolve_analysis_source_manifest
 from functions_native_analysis_results import (
     adapt_native_analysis_result, collect_native_foreground_output, native_analysis_state,
@@ -5041,8 +5041,8 @@ def _merge_workflow_m365_items(conversation, assistant_doc):
 def _update_workflow_mirror_conversation(conversation_doc, message_doc, *, delivery_message_id=None):
     if 'citation_tracking_version' in message_doc:
         initialize_conversation_used_document_tracking(conversation_doc)
-        merge_cited_documents_into_conversation(
-            conversation_doc, message_doc.get('cited_hybrid_citations'),
+        merge_cited_documents_and_record_usage(
+            conversation_doc, message_doc.get('cited_hybrid_citations'), message_id=message_doc.get('id'),
         )
     _merge_workflow_m365_items(conversation_doc, message_doc)
     conversation_doc.update(
@@ -7219,9 +7219,10 @@ def _create_assistant_message(conversation, workflow, result, trigger_source, ru
     conversation['last_unread_assistant_message_id'] = assistant_message_id
     conversation['last_unread_assistant_at'] = timestamp
     initialize_conversation_used_document_tracking(conversation)
-    merge_cited_documents_into_conversation(
+    merge_cited_documents_and_record_usage(
         conversation,
         citation_tracking['cited_hybrid_citations'],
+        message_id=assistant_message_id,
     )
     _merge_workflow_m365_items(conversation, assistant_doc)
     cosmos_conversations_container.upsert_item(conversation)

@@ -655,7 +655,7 @@ def test_chat_route_attaches_and_aggregates_at_every_persistence_site():
     for site in persist_sites:
         preceding = source[max(0, site - 600):site]
         assert "_attach_m365_citations(" in preceding, source[site - 200:site + 120]
-    merge_sites = [match.start() for match in re.finditer(r"merge_cited_documents_into_conversation\(", source)]
+    merge_sites = [match.start() for match in re.finditer(r"merge_cited_documents_and_record_usage\(", source)]
     assert len(merge_sites) == 5
     for site in merge_sites:
         assert "_merge_m365_conversation_items(conversation_item, assistant_doc)" in source[site:site + 500]

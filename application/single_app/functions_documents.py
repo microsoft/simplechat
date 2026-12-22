@@ -116,6 +116,7 @@ from functions_document_revisions import (
     set_document_chunk_visibility,
 )
 from functions_document_tag_filters import normalize_tag
+from functions_document_usage import delete_usage_for_document
 from functions_document_origin import (
     ORIGIN_FIELD_NAMES,
     DocumentOriginError,
@@ -6176,6 +6177,7 @@ def delete_document(
                 item=document_id,
                 partition_key=document_id
             )
+        delete_usage_for_document(document_id)
         projection = delete_document_access_index_for_document_fail_open(
             document_item,
             operation='document_deleted',

@@ -47,8 +47,6 @@ from functions_appinsights import log_event
 from functions_chat_content_checks import strip_private_chat_checks
 from functions_citation_tracking import (
     initialize_conversation_used_document_tracking,
-    merge_cited_documents_into_conversation,
-    rebuild_conversation_used_documents,
 )
 from functions_collaboration_participation import (
     assert_user_can_participate_in_collaboration_conversation,
@@ -66,6 +64,11 @@ from functions_collaboration_participation import (
     is_personal_collaboration_conversation,
 )
 from functions_conversation_cache import bump_conversation_cache_version, invalidate_conversation_cache_for_item
+from functions_document_usage import (
+    delete_usage_for_conversation,
+    merge_cited_documents_and_record_usage,
+    rebuild_used_documents_and_reconcile_usage,
+)
 from functions_documents import sync_chat_upload_workspace_document_sharing_for_collaboration
 from functions_group import (
     assert_group_role,
@@ -1831,9 +1834,10 @@ def _save_collaboration_message_doc(conversation_doc, message_doc):
         )
     ):
         initialize_conversation_used_document_tracking(conversation_doc)
-        merge_cited_documents_into_conversation(
+        merge_cited_documents_and_record_usage(
             conversation_doc,
             message_doc.get('cited_hybrid_citations'),
+            message_id=message_doc.get('id'),
         )
 
     conversation_doc['last_message_at'] = message_doc.get('timestamp')
@@ -2099,7 +2103,7 @@ def _refresh_collaboration_conversation_message_summary(conversation_doc):
         raise PublicValueError('conversation_id is required')
 
     remaining_messages = list_collaboration_messages(conversation_id)
-    rebuild_conversation_used_documents(conversation_doc, remaining_messages)
+    rebuild_used_documents_and_reconcile_usage(conversation_doc, remaining_messages)
     conversation_doc['message_count'] = len(remaining_messages)
 
     if remaining_messages:
@@ -2593,6 +2597,7 @@ def _cleanup_linked_collaboration_source(
         source_conversation_id,
         source_conversation_id,
     )
+    delete_usage_for_conversation(source_conversation_id)
     invalidate_conversation_cache_for_item(
         source_conversation,
         reason='collaboration_source_deleted',
@@ -2818,6 +2823,8 @@ def _delete_collaboration_conversation_records(
         conversation_id,
         conversation_id,
     )
+    # Orchestrate's backing record shares this id, so its items go here too.
+    delete_usage_for_conversation(conversation_id)
     invalidate_conversation_cache_for_item(
         conversation_doc,
         reason='collaboration_deleted',

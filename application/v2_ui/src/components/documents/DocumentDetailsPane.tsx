@@ -25,13 +25,13 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
-import type { DocumentOriginSummary, WorkspaceDocument } from '../../lib/types';
+import type { DocumentOriginSummary, DocumentUsageEntry, WorkspaceDocument } from '../../lib/types';
 import { isScreeningAvailable } from '../../lib/contentScreening';
 import {
     documentSelectionReason, groupDocumentOrigin, type DocumentReadAdapter,
 } from '../../lib/documentReadAdapter';
 import {
-    isDocumentOriginKind, originFallbackLabel, originSummaryText,
+    isDocumentOriginKind, originFallbackLabel, originSummaryText, uploadOriginText, usageEntryDetail,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
@@ -392,14 +392,24 @@ function DocumentVersions({
     );
 }
 
+/** One named part of the Provenance section. */
+function ProvenancePart({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <div role="group" aria-label={title} className="py-1">
+            <h5 className="mb-0.5 text-xs font-medium text-text-1">{title}</h5>
+            {children}
+        </div>
+    );
+}
+
 /**
- * Where the document came from: a workflow run or a chat.
+ * Where the document came from: a workflow run, a chat, or an upload.
  *
  * The list only says which kind. The name, the run time and the link come from a detail read
  * the server resolves for this reader, so a member who cannot open the creator's workflow or
  * chat sees only "Created by a workflow" or "Created in a chat".
  */
-function DocumentProvenance({
+function DocumentOrigin({
     document, reader, enabled,
 }: {
     document: WorkspaceDocument;
@@ -430,10 +440,16 @@ function DocumentProvenance({
         return () => controller.abort();
     }, [id, kind, reader, enabled, retry]);
 
-    if (!kind) return null;
+    if (!kind) {
+        return (
+            <ProvenancePart title="Origin">
+                <p className="text-xs text-text-2">{uploadOriginText(document, documentDate(document))}</p>
+            </ProvenancePart>
+        );
+    }
     const text = summary ? originSummaryText(summary) : originFallbackLabel(kind);
     return (
-        <Section title="Origin">
+        <ProvenancePart title="Origin">
             {loading ? <p role="status" className="text-xs text-text-3">Checking where this document came from...</p>
                 : summary?.href ? (
                     // xss-check: ignore reviewed: every reader passes origin_summary through readDocumentOriginSummary and its strict same-origin route allowlist.
@@ -445,7 +461,64 @@ function DocumentProvenance({
                 <p>Could not load where this document came from.</p>
                 <GlassButton size="sm" disabled={!enabled} onClick={() => setRetry((value) => value + 1)}>Retry origin</GlassButton>
             </div> : null}
-        </Section>
+        </ProvenancePart>
+    );
+}
+
+/**
+ * The conversations that used the document, of those this reader can open.
+ *
+ * The server leaves the others out without saying so. The text here must not either: no count,
+ * and an empty list says only what this reader can open.
+ */
+function DocumentUsage({
+    document, reader, enabled,
+}: {
+    document: WorkspaceDocument;
+    reader: DocumentReadAdapter;
+    enabled: boolean;
+}) {
+    const id = documentId(document);
+    const [entries, setEntries] = useState<DocumentUsageEntry[] | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [retry, setRetry] = useState(0);
+
+    useEffect(() => {
+        setEntries(null);
+        setFailed(false);
+        if (!id || !enabled) return;
+        const controller = new AbortController();
+        void reader.usage(id, controller.signal).then((result) => {
+            if (!controller.signal.aborted) setEntries(result);
+        }).catch(() => {
+            if (!controller.signal.aborted) setFailed(true);
+        });
+        return () => controller.abort();
+    }, [id, reader, enabled, retry]);
+
+    return (
+        <ProvenancePart title="Used in">
+            {failed ? <div role="alert" className="space-y-2 text-xs text-danger">
+                <p>Could not load the conversations that use this document.</p>
+                <GlassButton size="sm" disabled={!enabled} onClick={() => setRetry((value) => value + 1)}>Retry used in</GlassButton>
+            </div> : entries === null ? (
+                <p role="status" className="text-xs text-text-3">Checking which conversations use this document...</p>
+            ) : entries.length === 0 ? (
+                <p className="text-xs text-text-3">Not used in any conversation you can open.</p>
+            ) : (
+                <ul className="space-y-1.5">
+                    {entries.map((entry) => (
+                        <li key={entry.href} className="text-xs">
+                            {/* xss-check: ignore reviewed: every reader passes usage through readDocumentUsage, which keeps only same-origin chat links. */}
+                            <Link to={entry.href} className="font-medium break-words text-accent underline underline-offset-2">
+                                {entry.title}
+                            </Link>
+                            <p className="text-text-3">{usageEntryDetail(entry)}</p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </ProvenancePart>
     );
 }
 
@@ -718,20 +791,24 @@ export function DocumentDetailsPane({
                     </Section>
                 ) : null}
 
-                <DocumentProvenance key={`origin:${documentId(document)}`} document={document} reader={reader}
-                    enabled={!interactionDisabled} />
-
-                {!isDocumentOriginKind(document.origin_kind) && document.created_from_chat_upload && document.conversation_id ? (
-                    <Section title="Source">
-                        <p className="text-xs text-text-2">
-                            Uploaded through chat
-                            {document.conversation_title_at_upload
-                                ? ` in "${document.conversation_title_at_upload}"`
-                                : ''}
-                            .
-                        </p>
-                    </Section>
-                ) : null}
+                <Section title="Provenance">
+                    <DocumentOrigin key={`origin:${documentId(document)}`} document={document} reader={reader}
+                        enabled={!interactionDisabled} />
+                    <DocumentUsage key={`usage:${documentId(document)}`} document={document} reader={reader}
+                        enabled={!interactionDisabled} />
+                    {isScreeningAvailable(document) ? (
+                        <GlassButton
+                            variant="subtle"
+                            size="sm"
+                            className="mt-1"
+                            disabled={!availability.chat || Boolean(selectionReason(document))}
+                            onClick={() => actions.onChat([document])}
+                        >
+                            <MessageSquare size={14} />
+                            Use in a new chat
+                        </GlassButton>
+                    ) : null}
+                </Section>
 
                 <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />
 

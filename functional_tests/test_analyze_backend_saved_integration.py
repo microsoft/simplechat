@@ -586,7 +586,8 @@ def chat(saved_chat, monkeypatch):
         "initialize_conversation_used_document_tracking": lambda *args: None,
         "collect_conversation_metadata": lambda **kwargs: kwargs["conversation_item"],
         "_build_agent_selection_metadata": lambda *args: {},
-        "merge_cited_documents_into_conversation": lambda *args: None,
+        "merge_cited_documents_and_record_usage": lambda *args, **kwargs: None,
+        "record_selected_sources": lambda *args, **kwargs: None,
         # Chat text checks are off in this fixture; their real behavior has its own tests.
         "check_chat_content": lambda text, stage, **kwargs: SimpleNamespace(blocked=False),
         "attach_chat_check": lambda document, result: None,

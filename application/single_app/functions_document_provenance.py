@@ -9,6 +9,10 @@ set or edit it. Browsers receive at most the coarse ``origin_kind`` on document
 responses, plus an access-checked ``origin_summary`` on single-document detail
 reads that ask for one.
 
+The same access rule answers the opposite question, which conversations use a document
+(``list_document_usage``), from the index ``functions_document_usage`` keeps. A reader sees only
+conversations they can open, and nothing says whether others were left out.
+
 ``functions_documents`` does not import this module: it stamps origins with
 ``functions_document_origin.apply_document_provenance``, and the personal document route passes
 ``remember_document_origin_summary`` to ``get_document`` when a read asks for a summary.
@@ -57,6 +61,12 @@ ORIGIN_NOT_FOUND_MESSAGE = "Origin not found."
 _MAX_LABEL_TEXT_LENGTH = 200
 _MAX_TIMESTAMP_LENGTH = 64
 _TRUE_VALUES = frozenset({"1", "true"})
+# "Used in" bounds: the entries returned, the index items read for one document version, and the
+# versions read. The reader's own conversations and shared ones are read separately, so a busy
+# shared document cannot push the reader's own conversations out.
+MAX_USAGE_ENTRIES = 50
+_MAX_USAGE_ITEMS_PER_VERSION = 200
+_MAX_USAGE_VERSIONS = 25
 _EXPECTED_ACCESS_ERRORS = (PermissionError, LookupError, ValueError)
 
 
@@ -580,8 +590,13 @@ def _chat_summary(conversation_id, title):
     }
 
 
-def _chat_origin_summary(user_id, origin, settings):
-    conversation = _read_conversation(origin["conversation_id"])
+def _openable_conversation(user_id, conversation_id, collaboration_id, settings):
+    """``(id, record)`` of the conversation this reader opens for a stored one, or None.
+
+    A shared conversation runs on a hidden conversation owned by the person who started it. A
+    participant opens the shared one; everyone else can open only conversations they own.
+    """
+    conversation = _read_conversation(conversation_id)
     if conversation is None:
         return None
     try:
@@ -592,15 +607,107 @@ def _chat_origin_summary(user_id, origin, settings):
         return None
     collaboration_id = (
         _id_text(_mapping(context).get("collaboration_conversation_id"))
-        or origin.get("collaboration_conversation_id")
+        or collaboration_id
     )
     if collaboration_id and _collaboration_enabled(settings):
         collaboration = _participating_collaboration(user_id, collaboration_id)
         if collaboration is not None:
-            return _chat_summary(collaboration_id, collaboration.get("title"))
+            return collaboration_id, collaboration
     if _mapping(context).get("is_owner"):
-        return _chat_summary(origin["conversation_id"], conversation.get("title"))
+        return conversation_id, conversation
     return None
+
+
+def _chat_origin_summary(user_id, origin, settings):
+    opened = _openable_conversation(
+        user_id, origin["conversation_id"], origin.get("collaboration_conversation_id"), settings,
+    )
+    return _chat_summary(opened[0], opened[1].get("title")) if opened is not None else None
+
+
+def _usage_items(document_id, user_id, *, shared):
+    """One document version's newest index items: the reader's own, or other people's shared ones.
+
+    Another person's unshared conversation can never be opened, so it is not read at all.
+    """
+    condition = (
+        "(NOT IS_STRING(c.user_id) OR c.user_id != @user_id) AND (c.conversation_kind = 'collaborative' "
+        "OR IS_STRING(c.collaboration_conversation_id))"
+    ) if shared else "c.user_id = @user_id"
+    return list(import_module("config").cosmos_document_usage_container.query_items(
+        query=(
+            f"SELECT TOP {_MAX_USAGE_ITEMS_PER_VERSION} * FROM c WHERE {condition} "
+            "ORDER BY c.last_used_at DESC"
+        ),
+        parameters=[{"name": "@user_id", "value": user_id}],
+        partition_key=document_id,
+    ))
+
+
+def _usage_conversation(user_id, item, settings):
+    """``(id, record)`` of the conversation an index item opens for this reader, or None."""
+    conversation_id = item.get("conversation_id")
+    shared_id = item.get("collaboration_conversation_id")
+    opened = _openable_conversation(user_id, conversation_id, shared_id, settings)
+    if opened is None and item.get("conversation_kind") == "collaborative" and _collaboration_enabled(settings):
+        # A shared conversation's own record is not in the personal conversations.
+        collaboration = _participating_collaboration(user_id, conversation_id)
+        opened = (conversation_id, collaboration) if collaboration is not None else None
+    if opened is None or opened[1].get("is_hidden") is True:
+        return None
+    if opened[0] != conversation_id or item.get("conversation_kind") == "collaborative":
+        # Each participant hides a shared conversation for themselves, on their own state.
+        state = import_module("functions_collaboration_participation").get_collaboration_user_state_or_none(
+            user_id, opened[0],
+        )
+        if _mapping(state).get("is_hidden") is True:
+            return None
+    return opened
+
+
+def list_document_usage(user_id, document_ids, *, settings=None):
+    """The conversations that used a document, newest first, that this reader can open.
+
+    ``document_ids`` are the document's versions the caller has already authorized for this
+    reader. Conversations the reader cannot open are left out, with no count and no sign that
+    any were. Titles are read now; the index stores none.
+    """
+    if settings is None:
+        settings = _current_settings()
+    items = []
+    for document_id in list(dict.fromkeys(document_ids))[:_MAX_USAGE_VERSIONS]:
+        for shared in (False, True):
+            items.extend(_usage_items(document_id, user_id, shared=shared))
+    items.sort(key=lambda item: str(item.get("last_used_at") or ""), reverse=True)
+
+    entries, resolved = {}, {}
+    for item in items:
+        conversation_id = item.get("conversation_id")
+        if conversation_id not in resolved:
+            if len(entries) >= MAX_USAGE_ENTRIES:
+                continue
+            try:
+                resolved[conversation_id] = _usage_conversation(user_id, item, settings)
+            except Exception as exc:
+                _log_event(
+                    "[DocumentProvenance] A conversation that used a document could not be authorized.",
+                    extra={"conversation_id": conversation_id, "error_type": type(exc).__name__},
+                    level=logging.WARNING,
+                )
+                resolved[conversation_id] = None
+        opened = resolved[conversation_id]
+        if opened is None:
+            continue
+        entry = entries.setdefault(opened[0], {
+            "title": _display_text(opened[1].get("title"), UNTITLED_CONVERSATION_LABEL),
+            "href": chat_origin_href(opened[0]),
+            "use_kinds": [],
+            "last_used_at": item.get("last_used_at"),
+        })
+        entry["use_kinds"].extend(
+            kind for kind in item.get("use_kinds") or [] if kind not in entry["use_kinds"]
+        )
+    return list(entries.values())
 
 
 def _fallback_summary(kind):

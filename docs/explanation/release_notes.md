@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.349)**
+
+#### New Features
+
+*   **See Which Conversations Use a Document**
+    *   The document details pane in V2 has a **Provenance** section for personal, group and public documents. **Origin** shows where the document came from, **Used in** lists the conversations that cited it, selected it as a source or had it attached, and **Use in a new chat** starts a chat with it.
+    *   Each entry in **Used in** opens its conversation. You see only conversations you can open: people a document is shared with are not shown your conversations, a count, or a sign that there are others.
+    *   Deleting a conversation or a document removes its entries. Conversations from before this version appear after they next use the document.
+    *   The details of an older chat upload no longer name the conversation it was uploaded in.
+    *   A new Cosmos DB container, `document_usage`, holds ids, kinds of use and times, never titles or text. The application creates it at startup, the deployers include it, and backups and migrations carry it. Deployers are now version 1.0.49.
+    *   (Ref: `functions_document_usage.py`, `functions_document_provenance.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_document_reads.py`, `DocumentDetailsPane.tsx`, `documentProvenance.ts`, `cosmosDb.bicep`, `test_document_usage_index.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
 ### **(v1.0.347)**
 
 #### New Features
