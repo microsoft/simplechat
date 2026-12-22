@@ -1,0 +1,337 @@
+# functions_conversation_access_view.py
+"""What a person with a grant sees of a conversation: its messages and citations, and nothing else.
+
+Every message is built field by field, so a field added to stored messages is not shown by
+accident. Nothing here writes, and nothing is read with the reader's own access: the steps the chat
+page runs for its owner (attached workspace files, Microsoft 365 cards, retry recovery) are left out
+on purpose.
+
+- Attached files and images are named, never shown. They belong to the person who had the
+  conversation, not to the group whose documents gave the approval.
+- A document from another workspace is not named, in the citations or in the citation markers
+  inside an answer.
+- A tool call shows its name and result status, not what was sent or returned.
+- Text that was masked stays masked.
+
+``config``, and the modules that open storage when they are imported, are loaded inside functions.
+"""
+
+import re
+
+from collaboration_models import is_shared_conversation_backing
+from functions_call_outcomes import recorded_outcome
+from functions_chat_retry import order_retry_messages
+from functions_citation_tracking import (
+    get_message_reference_citation_buckets,
+    get_message_source_citation_buckets,
+)
+from functions_conversation_access import ConversationAccessDeletedError, ConversationAccessNotFoundError
+from functions_message_block_revisions import resolve_block_sources_in_content
+from functions_message_deletion import exclude_soft_deleted_messages
+from functions_message_masking import remove_masked_content
+from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
+from functions_workspace_conversation_usage import USAGE_KIND_COLLABORATION
+
+
+CONTENT_SCOPE_SETTING = 'conversation_access_content_scope'
+CONTENT_SCOPE_WHOLE = 'whole'
+CONTENT_SCOPE_WORKSPACE_TURNS = 'workspace_turns'
+MAX_MESSAGES_PER_VIEW = 5000
+OTHER_WORKSPACE_LABEL = 'A document from another workspace'
+M365_LABEL = 'A Microsoft 365 item'
+BLOCKED_MESSAGE = 'This message was blocked by content safety.'
+UNAVAILABLE_MESSAGE = 'This message is not available.'
+_SHOWN_ROLES = ('user', 'assistant', 'file', 'image', 'safety')
+
+# The markers an answer carries for its citations, as v2_ui/src/lib/citations.ts reads them. Here the
+# trailing ids are optional, because a marker that lost them still names the file.
+_SOURCE_MARKER = re.compile(
+    r'\(Source:\s*((?:(?!\(Source:).)+?),\s*(?:Pages?|Sheets?|Location|Worksheet cell):\s*'
+    r'(?:(?!\(Source:).)+?\)[ \t]*((?:\[#[^\]]*\][ \t]*)*)',
+    re.IGNORECASE,
+)
+# The same marker without a place in the file. Read after the full form, which can hold brackets.
+_BARE_SOURCE_MARKER = re.compile(r'\(Source:\s*([^\n]+?)\)(?=[\s,;:\[]|\.(?:\s|$)|$)', re.IGNORECASE)
+_ID_MARKER = re.compile(r'[ \t]*\[#([^\]]*)\]')
+_RAW_ID_MARKER = re.compile(
+    r'[ \t]*[\u3010\[]\s*#?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}_[^\u3011\]]{1,400}[\u3011\]]', re.IGNORECASE,
+)
+
+
+def _text(value):
+    return str(value or '').strip()
+
+
+def _mapping(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _web_url(value):
+    url = _text(value)
+    return url if url.lower().startswith(('https://', 'http://')) else ''
+
+
+class _WorkspaceDocuments:
+    """Which cited documents belong to the workspace the grant is for."""
+
+    def __init__(self, usage):
+        self.group_id = _text(usage.get('scope_id'))
+        self.document_ids = {_text(entry.get('document_id')) for entry in usage.get('documents') or []} - {''}
+
+    def document_id(self, citation):
+        return _text(citation.get('document_id')) or _text(citation.get('citation_id')).rpartition('_')[0]
+
+    def includes(self, citation):
+        return isinstance(citation, dict) and (
+            _text(citation.get('group_id')) == self.group_id
+            or self.document_id(citation) in self.document_ids
+        )
+
+
+def _load_messages(container, conversation_id):
+    """One more than the limit, so a longer conversation can say it was cut."""
+    return list(container.query_items(
+        query=(
+            'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
+            'AND ARRAY_CONTAINS(@roles, c.role) ORDER BY c.timestamp ASC OFFSET 0 LIMIT @limit'
+        ),
+        parameters=[
+            {'name': '@conversation_id', 'value': conversation_id},
+            {'name': '@roles', 'value': list(_SHOWN_ROLES)},
+            {'name': '@limit', 'value': MAX_MESSAGES_PER_VIEW + 1},
+        ],
+        partition_key=conversation_id,
+    ))
+
+
+def _load_conversation(usage):
+    """Return the conversation, its owner's id and its messages."""
+    import config
+    from azure.cosmos.exceptions import CosmosResourceNotFoundError
+
+    conversation_id = usage['conversation_id']
+    shared = usage.get('conversation_kind') == USAGE_KIND_COLLABORATION
+    container = config.cosmos_collaboration_conversations_container if shared else config.cosmos_conversations_container
+    try:
+        conversation = dict(container.read_item(item=conversation_id, partition_key=conversation_id))
+    except CosmosResourceNotFoundError:
+        raise ConversationAccessDeletedError() from None
+    if shared:
+        return conversation, _text(conversation.get('created_by_user_id')), _load_messages(
+            config.cosmos_collaboration_messages_container, conversation_id,
+        )
+    # Shared since: it is now listed, and has to be asked for, under the shared conversation.
+    if is_shared_conversation_backing(conversation) or _text(conversation.get('collaboration_conversation_id')):
+        raise ConversationAccessNotFoundError()
+    return conversation, _text(conversation.get('user_id')), _load_messages(
+        config.cosmos_messages_container, conversation_id,
+    )
+
+
+def _is_current(message):
+    metadata = _mapping(message.get('metadata'))
+    active = _mapping(metadata.get('thread_info')).get('active_thread')
+    return metadata.get('is_generated_chat_artifact') is not True and (active is True or active is None)
+
+
+def _display_role(message):
+    source_role = _text(_mapping(message.get('metadata')).get('source_role')).lower()
+    return source_role if source_role in ('file', 'image', 'safety') else message.get('role')
+
+
+def _checked_messages(messages, owner_user_id):
+    """Apply the withholding the owner's own view applies: removed replies and lost results."""
+    from azure.core.exceptions import AzureError
+    from content_screening.contracts import ScreeningError
+    from functions_chat_checked_history import refresh_checked_message
+    from functions_saved_analysis import sanitize_saved_analysis_messages
+
+    checked = []
+    for message in messages:
+        if _mapping(message.get('metadata')).get('content_moderation'):
+            try:
+                message = refresh_checked_message(message)
+            except (ScreeningError, AzureError):
+                message = {**message, 'access_unavailable': True}
+        checked.append(message)
+    return sanitize_saved_analysis_messages(checked, owner_user_id)
+
+
+def _hide_other_workspaces(content, citations, documents):
+    """Replace the citation markers in an answer that name something outside the workspace."""
+    shown_ids, shown_names = set(), set()
+    for citation in citations:
+        if documents.includes(citation):
+            shown_ids.add(_text(citation.get('citation_id')).lstrip('#'))
+            shown_names.add(_text(citation.get('file_name')).lower())
+            shown_names.add(_text(citation.get('title')).lower())
+    shown_ids.discard('')
+    shown_names.discard('')
+
+    def is_shown(citation_id):
+        return citation_id in shown_ids or citation_id.rpartition('_')[0] in documents.document_ids
+
+    def label(ids):
+        return f'({M365_LABEL if any(value.startswith("m365-") for value in ids) else OTHER_WORKSPACE_LABEL})'
+
+    def outside_markers(text):
+        def bare_source(match):
+            name = _text(match.group(1))
+            return match.group(0) if _web_url(name) or name.lower() in shown_names else label(())
+
+        def raw_ids(match):
+            ids = re.split(r'[;,\s]+', match.group(0).strip(' \t\u3010\u3011[]'))
+            return match.group(0) if all(is_shown(value.lstrip('#')) for value in ids if value) else ''
+
+        text = _BARE_SOURCE_MARKER.sub(bare_source, text)
+        text = _ID_MARKER.sub(lambda match: match.group(0) if is_shown(_text(match.group(1))) else '', text)
+        return _RAW_ID_MARKER.sub(raw_ids, text)
+
+    parts, position = [], 0
+    for match in _SOURCE_MARKER.finditer(content):
+        name = _text(match.group(1))
+        ids = [_text(value) for value in _ID_MARKER.findall(match.group(2))]
+        keep = _web_url(name) or (all(map(is_shown, ids)) if ids else name.lower() in shown_names)
+        parts.extend((outside_markers(content[position:match.start()]), match.group(0) if keep else label(ids)))
+        position = match.end()
+    parts.append(outside_markers(content[position:]))
+    return ''.join(parts)
+
+
+def _document_citation(citation, documents):
+    if not documents.includes(citation):
+        return {'type': 'document', 'in_workspace': False, 'title': OTHER_WORKSPACE_LABEL}
+    return {
+        'type': 'document', 'in_workspace': True,
+        'title': _text(citation.get('title')) or _text(citation.get('file_name')),
+        'file_name': _text(citation.get('file_name')),
+        'document_id': documents.document_id(citation),
+        'citation_id': _text(citation.get('citation_id')),
+        'location_label': _text(citation.get('location_label')) or ('Sheet' if citation.get('sheet_name') else 'Page'),
+        'location_value': _text(
+            citation.get('location_value') or citation.get('sheet_name') or citation.get('page_number')
+        ),
+        'classification': _text(citation.get('classification')),
+    }
+
+
+def _public_citations(message, documents):
+    buckets = get_message_reference_citation_buckets(message)
+    citations = [_document_citation(entry, documents) for entry in buckets['hybrid']]
+    # Older citations do not say which workspace they came from, so they are not named.
+    citations.extend(_document_citation({}, documents) for _entry in buckets['legacy'])
+    for entry in buckets['web']:
+        url = _web_url(_mapping(entry).get('url'))
+        if url:
+            citations.append({'type': 'web', 'title': _text(entry.get('title')) or url, 'url': url})
+    for entry in buckets['agent']:
+        entry = _mapping(entry)
+        citations.append({
+            'type': 'tool',
+            'title': _text(entry.get('tool_name')) or _text(entry.get('function_name')) or 'Tool',
+            'outcome': recorded_outcome(entry),
+            'success': entry.get('success') if isinstance(entry.get('success'), bool) else None,
+        })
+    citations.extend({'type': 'm365', 'title': M365_LABEL} for _entry in message.get('m365_citations') or [])
+    return citations
+
+
+def _public_message(message, owner_name, documents):
+    metadata = _mapping(message.get('metadata'))
+    role = _display_role(message)
+    shown = {'id': message.get('id'), 'role': role, 'timestamp': message.get('timestamp')}
+    if role in ('file', 'image'):
+        uploaded = role == 'file' or metadata.get('is_user_upload') is True
+        shown.update({
+            'file_name': _text(message.get('filename')) if uploaded else '',
+            'uploaded': uploaded, 'content_shown': False,
+        })
+        return shown
+    if role == 'safety':
+        return {**shown, 'content': BLOCKED_MESSAGE}
+    if role == 'user':
+        sender = _mapping(metadata.get('sender'))
+        shown['author'] = _text(sender.get('display_name')) or owner_name
+    else:
+        shown['author'] = _text(message.get('agent_display_name'))
+        shown['model'] = _text(message.get('model_deployment_name'))
+    if message.get('access_unavailable'):
+        return {**shown, 'content': UNAVAILABLE_MESSAGE, 'unavailable': True}
+    if metadata.get('masked') is True:
+        return {**shown, 'content': '', 'masked': 'all'}
+    content = message.get('content') if isinstance(message.get('content'), str) else ''
+    ranges = metadata.get('masked_ranges')
+    if isinstance(ranges, list) and ranges:
+        # Before anything else changes the text: the ranges are positions in the stored text.
+        content = remove_masked_content(content, ranges)
+        shown['masked'] = 'part'
+    content = resolve_block_sources_in_content(message, content)
+    if role == 'assistant':
+        cited = get_message_source_citation_buckets(message)['hybrid']
+        content = _hide_other_workspaces(content, cited, documents)
+        shown['citations'] = _public_citations(message, documents)
+    return {**shown, 'content': content}
+
+
+def _turns(messages):
+    """Split into turns: a question and everything up to the next one."""
+    turns = []
+    for message in messages:
+        if not turns or _display_role(message) == 'user':
+            turns.append([])
+        turns[-1].append(message)
+    return turns
+
+
+def _used_workspace(turn, documents):
+    return any(
+        documents.includes(citation)
+        for message in turn for citation in get_message_source_citation_buckets(message)['hybrid']
+    )
+
+
+def content_scope(settings):
+    """Whole conversations unless the setting says otherwise. An unknown value is the narrower one."""
+    value = (settings or {}).get(CONTENT_SCOPE_SETTING, CONTENT_SCOPE_WHOLE)
+    return CONTENT_SCOPE_WHOLE if value == CONTENT_SCOPE_WHOLE else CONTENT_SCOPE_WORKSPACE_TURNS
+
+
+def read_granted_conversation(access):
+    """Return the conversation that ``resolve_conversation_content_access`` allowed."""
+    usage = access['usage']
+    conversation, owner_user_id, messages = _load_conversation(usage)
+    truncated = len(messages) > MAX_MESSAGES_PER_VIEW
+    messages = [
+        message for message in exclude_soft_deleted_messages(messages[:MAX_MESSAGES_PER_VIEW])
+        if _is_current(message) and message.get('role') in _SHOWN_ROLES
+    ]
+    messages = exclude_superseded_orchestration_attempts(order_retry_messages(messages))
+    documents = _WorkspaceDocuments(usage)
+    scope = content_scope(access['settings'])
+    hidden_turns = 0
+    if scope == CONTENT_SCOPE_WORKSPACE_TURNS:
+        turns = _turns(messages)
+        kept = [turn for turn in turns if _used_workspace(turn, documents)]
+        hidden_turns = len(turns) - len(kept)
+        messages = [message for turn in kept for message in turn]
+    owner_name = _text(usage.get('user_display_name'))
+    grant = access['grant']
+    return {
+        'conversation': {
+            'id': usage['conversation_id'],
+            'kind': usage.get('conversation_kind'),
+            'title': _text(conversation.get('title')) or _text(usage.get('conversation_title')),
+            'owner': {
+                'id': owner_user_id, 'display_name': owner_name, 'email': _text(usage.get('user_email')),
+            },
+        },
+        'access': {'grant_id': grant.get('id'), 'expires_at': access['expires_at']},
+        'content_scope': scope,
+        'other_workspace_count': len(usage.get('other_workspaces') or []),
+        'messages': [
+            _public_message(message, owner_name, documents)
+            for message in _checked_messages(messages, owner_user_id)
+        ],
+        'hidden_turn_count': hidden_turns,
+        'truncated': truncated,
+    }

@@ -222,6 +222,19 @@ recording, and neither can be turned off while a group is on hold. Let **Past co
 finish before relying on a hold for older conversations. Placing a hold is through the API in this
 version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
+**Approved access to group conversations** is for reading a conversation, not only listing it. A
+group's Owner or Admin can read one that used the group's documents after a different person
+approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
+recorded in Activity Logs. Asking for access is not available in this version, so turning this on
+has no effect yet. See
+[Conversation Content Access](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/CONVERSATION_CONTENT_ACCESS.md).
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Approved access to group conversations | Lets approved Owners and Admins read conversations that used the group's documents. Turning it off stops all reading at once. | Off | `enable_workspace_conversation_access_requests`; needs the group list; capability toggle |
+| Longest access (days) | The most days one approval can last. Lowering it also shortens access already given. | 30 | `conversation_access_max_days`; 1 to 365 |
+| What approved readers see | The whole conversation, or only turns that used the group's documents. Documents from other workspaces are never named. | The whole conversation | `conversation_access_content_scope` |
+
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 

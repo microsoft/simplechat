@@ -68,6 +68,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_control_center": ("login_required",),
     "backend_support_exports": ("login_required", "admin_required"),
     "backend_support_export_consents": ("login_required", "user_required"),
+    "backend_conversation_access": ("login_required", "user_required"),
     "backend_conversation_export": ("login_required", "user_required"),
     "backend_conversation_handoffs": ("login_required", "user_required"),
     "backend_conversations": ("login_required", "user_required"),
@@ -420,6 +421,12 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_control_center.py", "api_get_approval_stats"): ("login_required",),
     # Which conversations used a workspace: its managers, and Control Center administrators.
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage"): (
+        "login_required", "user_required",
+    ),
+    ("route_backend_conversation_access.py", "api_workspace_conversation_access_grants"): (
+        "login_required", "user_required",
+    ),
+    ("route_backend_conversation_access.py", "api_workspace_conversation_access_read"): (
         "login_required", "user_required",
     ),
     ("route_backend_legal_hold.py", "api_group_legal_hold"): ("login_required", "user_required"),

@@ -980,6 +980,12 @@ cosmos_workspace_conversation_usage_container = cosmos_database.create_container
     partition_key=PartitionKey(path="/scope_key")
 )
 
+cosmos_conversation_access_grants_container_name = "conversation_access_grants"
+cosmos_conversation_access_grants_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_conversation_access_grants_container_name,
+    partition_key=PartitionKey(path="/scope_key")
+)
+
 cosmos_content_screening_container_name = "content_screening"
 # Content Screening is withheld from 1.0: its container is neither created nor
 # opened. The one-time release cleanup reaches an existing one by name.
