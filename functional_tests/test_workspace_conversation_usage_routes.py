@@ -2,16 +2,19 @@
 # test_workspace_conversation_usage_routes.py
 """
 Functional test for the workspace conversation usage routes.
-Version: 1.0.354
+Version: 1.0.356
 Implemented in: 1.0.339
 
 This test ensures that only the people who run a workspace can list the conversations that used
 it, that each kind of workspace is behind its own setting, that Control Center access uses the
-administrator check, that filters are validated, that only an Admin can see or request the
-backfill, and that a storage error is not shown.
+administrator check, that filters are validated, that every view and export is recorded first
+and refused when it can't be, that an export is complete or says it isn't, that only an Admin can
+see or request the backfill, and that a storage error is not shown.
 """
 
+import csv
 import importlib
+import io
 import sys
 import types
 from functools import wraps
@@ -36,6 +39,7 @@ def passthrough(function):
 def world(monkeypatch):
     state = types.SimpleNamespace(
         user="olga", control_center=False, admin=False, calls=[], actions=[], error=None,
+        reads=[], recorded=True, rows=[],
         settings={name: True for name in (usage.USAGE_INDEX_ENABLED_SETTING, *usage.USAGE_VISIBILITY_SETTINGS.values())},
     )
 
@@ -69,7 +73,14 @@ def world(monkeypatch):
         monkeypatch.setitem(sys.modules, name, stub)
 
     module("functions_appinsights", log_event=lambda *args, **kwargs: None)
-    module("functions_activity_logging", log_general_admin_action=lambda **fields: state.actions.append(fields))
+    def record_read(**fields):
+        state.reads.append(fields)
+        return state.recorded
+
+    module(
+        "functions_activity_logging", log_conversation_list_access=record_read,
+        log_general_admin_action=lambda **fields: state.actions.append(fields),
+    )
     module(
         "functions_authentication", login_required=passthrough, user_required=passthrough,
         get_current_user_id=lambda: state.user, control_center_required=control_center_required,
@@ -95,12 +106,20 @@ def world(monkeypatch):
         state.calls.append((scope_type, scope_id, filters))
         return {"conversations": [], "total": 0}
 
+    def exporting(scope_type, scope_id, filters):
+        for row in state.rows:
+            if isinstance(row, Exception):
+                raise row
+            yield row
+
     def backfill_status():
         if state.error:
             raise state.error
         return {"status": "requested" if "requested" in state.calls else "not_started"}
 
     monkeypatch.setattr(routes, "list_workspace_conversation_usage", listing)
+    monkeypatch.setattr(routes, "iter_workspace_conversation_usage", exporting)
+    monkeypatch.setattr(routes, "USAGE_EXPORT_MAX_ROWS", 3)
     monkeypatch.setattr(routes, "get_usage_backfill_status", backfill_status)
     monkeypatch.setattr(routes, "request_usage_backfill", lambda: state.calls.append("requested"))
     app = Flask(__name__)
@@ -161,6 +180,83 @@ def test_filters_are_validated_and_errors_are_not_shown(world):
     world.error = RuntimeError("AccountKey=secret")
     response = world.client.get(path)
     assert response.status_code == 500 and b"secret" not in response.data
+
+
+def usage_row(conversation_id="c1", **values):
+    return usage.public_usage_row({
+        "conversation_id": conversation_id, "conversation_title": "Bank records", "user_id": "ana",
+        "turn_count": 2, "document_count": 1,
+        "documents": [{"document_id": "d1", "title": "Ledger"}, {"document_id": "d2", "file_name": "b.pdf"}],
+        **values,
+    })
+
+
+def exported(world, path):
+    response = world.client.get(path)
+    assert response.status_code == 200 and response.mimetype == "text/csv"
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert response.headers["Cache-Control"] == "no-store"
+    return list(csv.DictReader(io.StringIO(response.data.decode("utf-8-sig"))))
+
+
+GROUP_EXPORT = "/api/workspaces/group/gx/conversation-usage/export.csv"
+ADMIN_EXPORT = "/api/v2/control-center/workspaces/group/any/conversation-usage/export.csv"
+
+
+def test_an_export_has_the_same_guards_as_the_list(world):
+    assert {user: status(world, GROUP_EXPORT, user) for user in [*GROUP_ROLES, "stranger"]} == {
+        "olga": 200, "adam": 200, "dora": 403, "uma": 403, "stranger": 403,
+    }
+    assert status(world, ADMIN_EXPORT) == 403
+    world.control_center = True
+    assert status(world, ADMIN_EXPORT) == 200
+    assert status(world, f"{GROUP_EXPORT}?state=gone") == 400
+    world.settings[usage.USAGE_VISIBILITY_SETTINGS["group"]] = False
+    assert (status(world, GROUP_EXPORT), status(world, ADMIN_EXPORT)) == (404, 200)
+
+
+def test_an_export_is_safe_to_open_in_a_spreadsheet(world):
+    world.rows = [usage_row(conversation_title="=HYPERLINK(1)"), usage_row("c2", backfilled=True, turn_count=0)]
+    first, second = exported(world, GROUP_EXPORT)
+    assert first["Title"] == "'=HYPERLINK(1)" and first["Turns"] == "2"
+    assert first["Document names"] == "Ledger; b.pdf" and first["Document IDs"] == "d1; d2"
+    # A past conversation's turns were not counted, so the cell is empty rather than zero.
+    assert (second["Turns"], second["Added from history"]) == ("", "Yes")
+
+
+def test_an_incomplete_export_says_so(world):
+    world.rows = [usage_row(f"c{number}") for number in range(4)]
+    rows = exported(world, GROUP_EXPORT)
+    assert len(rows) == 4 and rows[-1]["Conversation ID"].startswith("Export stopped at 3")
+
+    world.rows = [usage_row(), RuntimeError("AccountKey=secret")]
+    rows = exported(world, GROUP_EXPORT)
+    assert rows[-1]["Conversation ID"].startswith("Export incomplete") and "secret" not in repr(rows)
+
+    world.rows = [RuntimeError("AccountKey=secret")]
+    response = world.client.get(GROUP_EXPORT)
+    assert response.status_code == 500 and b"secret" not in response.data
+
+
+def test_every_read_is_recorded_before_anything_is_returned(world):
+    world.control_center = True
+    world.client.get("/api/workspaces/group/gx/conversation-usage?search=bank&page=2")
+    world.client.get(GROUP_EXPORT)
+    world.client.get(ADMIN_EXPORT)
+    assert [(read["exported"], read["from_control_center"]) for read in world.reads] == [
+        (False, False), (True, False), (True, True),
+    ]
+    assert world.reads[0]["filters"]["search"] == "bank" and world.reads[0]["filters"]["page"] == "2"
+    assert (world.reads[0]["user_id"], world.reads[0]["scope_type"], world.reads[0]["scope_id"]) == ("olga", "group", "gx")
+
+    # A refused reader is not recorded as having read it, and nothing is read without a record.
+    world.reads.clear()
+    assert status(world, GROUP_EXPORT, "uma") == 403 and world.reads == []
+    world.recorded, world.calls[:] = False, []
+    world.rows = [usage_row()]
+    assert status(world, GROUP_EXPORT) == 503
+    assert status(world, "/api/workspaces/group/gx/conversation-usage") == 503
+    assert world.calls == []
 
 
 def test_only_an_admin_sees_or_requests_the_backfill(world):

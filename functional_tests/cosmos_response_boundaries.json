@@ -1395,6 +1395,22 @@
         "functional_tests/test_conversation_handoffs.py"
       ]
     },
+    "functional_tests/test_conversation_list_access_log.py::ActivityContainer": {
+      "boundary": {
+        "sha256": "8060854234107a5038510eeb1ddab04ec9e6d1aa03665ec653165a37dc87bf2e",
+        "methods": [
+          "create_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "3ea91137ee0ec9663dacfd2caae371f2ae867a76a48df88bcd68d07ca9634236"
+      },
+      "classification": "sdk-default",
+      "contract": "create_item answers with the installed CosmosDict, or raises.",
+      "tests": [
+        "functional_tests/test_conversation_list_access_log.py::test_a_read_leaves_a_complete_record"
+      ]
+    },
     "functional_tests/test_conversation_references.py::ReferenceContainer": {
       "boundary": {
         "sha256": "65a027d4f7fdd618624f4e60bdc42d0efdf88841bd5a1fa91c1024bdaf7ba2d0",
@@ -9192,10 +9208,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "sdk-compatible",
-      "contract": "_create_activity_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "_create_activity_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -9214,10 +9230,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "_log_agent_template_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "_log_agent_template_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9238,10 +9254,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "sdk-compatible",
-      "contract": "get_user_login_activity_summary: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "get_user_login_activity_summary: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -9260,10 +9276,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "sdk-compatible",
-      "contract": "has_user_accepted_agreement_today: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "has_user_accepted_agreement_today: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -9282,10 +9298,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_action_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_action_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9301,10 +9317,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_action_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_action_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9320,10 +9336,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_action_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_action_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9339,10 +9355,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_admin_feedback_email_submission: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_admin_feedback_email_submission: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9358,10 +9374,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_admin_release_notifications_registration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_admin_release_notifications_registration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9377,10 +9393,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_agent_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_agent_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9396,10 +9412,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_agent_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_agent_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9415,10 +9431,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_agent_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_agent_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9434,10 +9450,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_chat_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_chat_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9453,10 +9469,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_conversation_archival: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_conversation_archival: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9472,10 +9488,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_conversation_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_conversation_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9491,12 +9507,34 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_conversation_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_conversation_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
+    },
+    "application/single_app/functions_activity_logging.py::log_conversation_list_access": {
+      "boundary": {
+        "sha256": "ae049a218ec78b2e7895c066aca565e7296f6e67116983fa69468e71b4196053",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "cosmos_activity_logs_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
+      },
+      "classification": "response-unused",
+      "contract": "A new plain record is created; the response is unused. A write error is logged by type and returned as False, so the caller refuses the read.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_conversation_list_access_log.py::test_a_read_leaves_a_complete_record",
+        "functional_tests/test_conversation_list_access_log.py::test_a_record_that_cannot_be_saved_is_reported"
+      ]
     },
     "application/single_app/functions_activity_logging.py::log_document_deletion_transaction": {
       "boundary": {
@@ -9510,10 +9548,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_document_deletion_transaction: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_document_deletion_transaction: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9529,10 +9567,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_document_metadata_update_transaction: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_document_metadata_update_transaction: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9548,10 +9586,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_file_sync_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_file_sync_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9567,10 +9605,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_general_admin_action: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_general_admin_action: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9586,10 +9624,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_governance_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_governance_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9605,10 +9643,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_group_member_deleted: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_group_member_deleted: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9624,10 +9662,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_group_status_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_group_status_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9643,10 +9681,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_index_auto_fix: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_index_auto_fix: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9662,10 +9700,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_public_workspace_status_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_public_workspace_status_change: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9681,10 +9719,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_retention_policy_force_push: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_retention_policy_force_push: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9700,10 +9738,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "The terms-acceptance create response is intentionally unused; persistence failure remains inside the existing non-fatal audit log boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "The terms-acceptance create response is intentionally unused; persistence failure remains inside the existing non-fatal audit log boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "tests": [
         "functional_tests/test_terms_of_use.py"
       ]
@@ -9720,10 +9758,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "The terms-decline create response is intentionally unused; persistence failure remains inside the existing non-fatal audit log boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "The terms-decline create response is intentionally unused; persistence failure remains inside the existing non-fatal audit log boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "tests": [
         "functional_tests/test_terms_of_use.py"
       ]
@@ -9740,10 +9778,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_user_agreement_accepted: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_user_agreement_accepted: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9759,10 +9797,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_user_login: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_user_login: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9778,10 +9816,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_user_support_feedback_email_submission: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_user_support_feedback_email_submission: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9797,10 +9835,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_web_search_consent_acceptance: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "log_web_search_consent_acceptance: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9816,10 +9854,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_workflow_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_workflow_creation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9835,10 +9873,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_workflow_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_workflow_deletion: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -9854,10 +9892,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6f6eb2b8b527c50cee415457cc732deee2684c824b6a28b7e5fcb503e12606eb"
+        "module_sha256": "b96d0c0b1a5377803b4ad32f83b5b39abf62b5c1d41e0378166f5d7f3fbfe1d7"
       },
       "classification": "response-unused",
-      "contract": "log_workflow_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged.",
+      "contract": "log_workflow_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the conversation list access record.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -12499,10 +12537,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "da382313ea8183ebc5ad2a9103b04db741a3a0b7b2c2672b6af2071d7680234a"
+        "module_sha256": "8b690ca2d420ce9e4c649d6880098b350a213a52928ff018ba84a04edaced227"
       },
       "classification": "sdk-compatible",
-      "contract": "_lookup: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage.",
+      "contract": "_lookup: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the display of conversation list access.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -12521,10 +12559,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "da382313ea8183ebc5ad2a9103b04db741a3a0b7b2c2672b6af2071d7680234a"
+        "module_sha256": "8b690ca2d420ce9e4c649d6880098b350a213a52928ff018ba84a04edaced227"
       },
       "classification": "sdk-compatible",
-      "contract": "search_activity_people: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage.",
+      "contract": "search_activity_people: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the display of conversation list access.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -12543,10 +12581,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "da382313ea8183ebc5ad2a9103b04db741a3a0b7b2c2672b6af2071d7680234a"
+        "module_sha256": "8b690ca2d420ce9e4c649d6880098b350a213a52928ff018ba84a04edaced227"
       },
       "classification": "sdk-compatible",
-      "contract": "search_activity_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage.",
+      "contract": "search_activity_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the display of conversation list access.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -18432,10 +18470,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "17771f87e419b3db9bd88ac22db9217fe38c251fa83c384cd0dee8f445d963c2"
+        "module_sha256": "9910f62dfe5f799f8278415efe2d4dbd4eed851d48cde90c8962dadc0040cbc9"
       },
       "classification": "sdk-compatible",
-      "contract": "read_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "read_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.356: the boundary's own AST is unchanged; the feed gained two activity types.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -18453,10 +18491,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "17771f87e419b3db9bd88ac22db9217fe38c251fa83c384cd0dee8f445d963c2"
+        "module_sha256": "9910f62dfe5f799f8278415efe2d4dbd4eed851d48cde90c8962dadc0040cbc9"
       },
       "classification": "sdk-compatible",
-      "contract": "read_group_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "read_group_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.356: the boundary's own AST is unchanged; the feed gained two activity types.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -24394,10 +24432,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0acb8da162c6bb235ed058b3119f9b34d6e62b83cde230de1005d8ca9666caf6"
+        "module_sha256": "a0ba9b0746432d29cf3160922928a3da9def20a15dd66336ffec498022fc25a3"
       },
       "classification": "sdk-compatible",
-      "contract": "read_public_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "read_public_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.356: the boundary's own AST is unchanged; the feed gained two activity types.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -24415,10 +24453,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0acb8da162c6bb235ed058b3119f9b34d6e62b83cde230de1005d8ca9666caf6"
+        "module_sha256": "a0ba9b0746432d29cf3160922928a3da9def20a15dd66336ffec498022fc25a3"
       },
       "classification": "sdk-compatible",
-      "contract": "read_public_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "read_public_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.356: the boundary's own AST is unchanged; the feed gained two activity types.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -29176,10 +29214,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
       },
       "classification": "sdk-compatible",
-      "contract": "Titles and owner ids are copied out as text; no response mapping is kept. A missing conversation keeps the collected identity. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
+      "contract": "Titles and owner ids are copied out as text; no response mapping is kept. A missing conversation keeps the collected identity. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the export reader.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_shared_conversation_is_listed_instead_of_its_hidden_source",
@@ -29198,10 +29236,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
       },
       "classification": "sdk-compatible",
-      "contract": "The document is read for shared_group_ids only. A missing document resolves to no group. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
+      "contract": "The document is read for shared_group_ids only. A missing document resolves to no group. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the export reader.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_shared_documents_are_listed_for_both_workspaces"
@@ -29229,19 +29267,40 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
       },
       "classification": "sdk-compatible",
-      "contract": "The item is copied into a plain dict and merged, then created or replaced under its _etag. Conflicts are read again up to a fixed number of attempts; write responses are unused. Re-review at 1.0.354: only the name of the profile helper it calls changed; the reads, writes and ETag guard are the same.",
+      "contract": "The item is copied into a plain dict and merged, then created or replaced under its _etag. Conflicts are read again up to a fixed number of attempts; write responses are unused. Re-review at 1.0.354: only the name of the profile helper it calls changed; the reads, writes and ETag guard are the same. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the export reader.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_parallel_writers_lose_nothing",
         "functional_tests/test_workspace_conversation_usage_index.py::test_a_failure_never_reaches_the_turn"
       ]
     },
+    "application/single_app/functions_workspace_conversation_usage.py::iter_workspace_conversation_usage": {
+      "boundary": {
+        "sha256": "8d2fba281c44afb17b9f4c9418ce8aeecd0179383b211ba9b8736352d4ae6c2a",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One parameterized query in one partition, read lazily up to a fixed number of rows. Rows leave through public_usage_row, which copies named metadata fields only.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_index.py::test_an_export_reads_one_partition_and_stops_past_its_limit"
+      ]
+    },
     "application/single_app/functions_workspace_conversation_usage.py::list_workspace_conversation_usage": {
       "boundary": {
-        "sha256": "4581b3426fb9c20a0cf17c946bb650b64a3a99166915f2b90df117d8b0584528",
+        "sha256": "3d3d318b7bb3a7a146fd36b37a269158d6df2c41963eb31d534bef8fff9fc2ad",
         "points": [],
         "queries": [
           {
@@ -29256,10 +29315,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
       },
       "classification": "sdk-compatible",
-      "contract": "Both queries are parameterized and stay in one partition. Rows leave through public_usage_row, which copies named metadata fields only. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
+      "contract": "Both queries are parameterized and stay in one partition. Rows leave through public_usage_row, which copies named metadata fields only. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill. Re-review at 1.0.356: the filter clauses moved to _usage_filter, shared with the export; both queries, their parameters and the partition are the same.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_listing_is_one_partition_and_metadata_only"
@@ -29283,10 +29342,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
       },
       "classification": "sdk-compatible",
-      "contract": "Only id and scope_key are projected. Items are patched, never deleted; patch responses are unused. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
+      "contract": "Only id and scope_key are projected. Items are patched, never deleted; patch responses are unused. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the export reader.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_items_outlive_their_conversation"
@@ -29304,10 +29363,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+        "module_sha256": "2bfcc239a3b79ea3c519205276b70459fbed473cbc4afc39a3fc42d5f6ff9caa"
       },
       "classification": "sdk-compatible",
-      "contract": "Display name and email are copied out as text. A missing profile gives empty values. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
+      "contract": "Display name and email are copied out as text. A missing profile gives empty values. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill. Re-review at 1.0.356: the boundary's own AST is unchanged; the module gained the export reader.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_one_item_and_one_turn_per_workspace",
@@ -36329,8 +36388,8 @@
     "application/single_app/functions_group_document_projection_fence.py::_read_source": "ae4bd0b61fc18306196ce6c14c78f0f0b298b0c045fe6f0191f92bb170c56077",
     "application/single_app/functions_group_document_projection_fence.py::_replace_source": "d9023802bd07aa0edd1b55deac280eb5b4de4fc6ed47c3c5debd839ca2089be2",
     "application/single_app/functions_group_document_publication.py::decide_group_document_publication": "0a175bfb69a056d3e8d6d06a2d534f0cb2858ac86ca7a103e511540875104b55",
-    "application/single_app/functions_group_insights.py::read_group_activity": "05ae4171d2be71290d2986837627a588da62307e977e2e3884c59475ac72a2ce",
-    "application/single_app/functions_group_insights.py::read_group_stats_rows": "26971ceb4e786e4d01ddc04bbf2227b317cd707036ba97e6aff1a88b3fc9652a",
+    "application/single_app/functions_group_insights.py::read_group_activity": "26b289ea031f5e11ca2b7484b08241c04063465c98dcaa07c1cfaba304296cc7",
+    "application/single_app/functions_group_insights.py::read_group_stats_rows": "4d5d624ba7992250fa03837c751bedc06ab2690274f86143e61b020596801827",
     "application/single_app/functions_image_messages.py::get_complete_image_content": "9a2e8a4368b5a6277111d63a9b71467c2d12eb510a077472689f3d58c43b9208",
     "application/single_app/functions_keyvault_reminders.py::list_key_vault_secret_reminders": "428216f6ea1a157e12e943fe49d7b8bc4bb3e10e72dd3adcf914dd04aa26affd",
     "application/single_app/functions_keyvault_reminders.py::mark_key_vault_secret_reminder_disabled": "f68553d9bd9e41f600ac17f2ae0bc3f51aa8b69361a02ecdede50ec7b3b136a3",
@@ -36364,8 +36423,8 @@
     "application/single_app/functions_public_document_management.py::_current_owned_documents": "6df1797be86be94a9352e7e002d8258d7cd70042c550560227acdb9167a02c3a",
     "application/single_app/functions_public_document_management.py::_patch_tag_definitions": "9985a97915b54e5e4a849121036079d16f5087eaec8eb2fea188c25c0d149c4a",
     "application/single_app/functions_public_document_publication.py::decide_public_document_publication": "696ce695b6a376b6c357a06faa00345fab8358fb6088d9520f512af3350116f6",
-    "application/single_app/functions_public_insights.py::read_public_activity": "3af20659c8da2a99e2432823c2bb59b694559c569ba84389336308ff1eaf9250",
-    "application/single_app/functions_public_insights.py::read_public_stats_rows": "b77aad80dbb748ac3e080de5b3df9e8047498449275340b3de1f287b3e33b217",
+    "application/single_app/functions_public_insights.py::read_public_activity": "6bf68e4b5b4c2467ec544b84922280bf50c160bf63b0b2e8e77e50466ea513a0",
+    "application/single_app/functions_public_insights.py::read_public_stats_rows": "ec732a776b7f8072ed5b1cf5a1e51cba7e6a7b9bc67db2971761a9fdc9040615",
     "application/single_app/functions_retention_policy.py::_delete_standard_conversation_for_retention": "da6ad02f1623ee17668d9c58015efab9d74462c4c4008874cad49ae51997b503",
     "application/single_app/functions_retention_policy.py::_get_existing_public_workspace_ids": "2759ad85200f6ad9895d7be14aea5593711706cef1f465f508b011042d42f8d8",
     "application/single_app/functions_retention_policy.py::delete_aged_conversations": "7247b5f496bafbc8da07495fe0300be1bb6b7c034ea151e1fdeb076539571ff1",

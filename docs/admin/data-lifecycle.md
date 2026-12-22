@@ -207,7 +207,13 @@ Entries are not a copy of the conversation: this is not legal hold.
 | Group owners and admins can list conversations | Owners and Admins see who used the group's documents, when, and the conversation title. | Off | `enable_group_workspace_conversation_visibility`; needs the index |
 | Public workspace owners and admins can list conversations | Owners and Admins see who used the workspace's documents, when, and the conversation title. | Off | `enable_public_workspace_conversation_visibility`; needs the index |
 
-The lists are available through the API in this version. See
+**Past conversations**, below the switch, shows how far adding earlier conversations has got, and
+can ask for all history to be read again.
+
+The lists are in the new interface: **Conversations** under **Manage** in a workspace, and the
+**Conversations** tab of a group or public workspace in Control Center. Every view and export is
+recorded in the activity log. While a list is on, people see a notice on the workspace's page and
+in chat that says who can list their conversations. See
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 
 ## Common tasks

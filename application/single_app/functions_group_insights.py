@@ -143,7 +143,11 @@ ACTIVITY_SUMMARIES = {
     "workflow_update": "Updated a workflow",
     "workflow_deletion": "Deleted a workflow",
     "workflow_run": "Ran a workflow",
+    "conversation_list_viewed": "Viewed the list of conversations",
+    "conversation_list_exported": "Exported the list of conversations",
 }
+# Outside the workspace's own people, only an administrator can do these.
+ADMINISTRATOR_ACTIVITY_TYPES = ("group_status_change", "conversation_list_viewed", "conversation_list_exported")
 ACTIVITY_TYPES = (*ACTIVITY_SUMMARIES, "token_usage", "group_status_change", "file_sync")
 
 
@@ -259,7 +263,9 @@ def activity_actor(record, group, names):
         return {"kind": "system"}
     if actor_id in names:
         return {"kind": "member", "display_name": names[actor_id]}
-    return {"kind": "system"} if status_change else {"kind": "former_member"}
+    if record.get("activity_type") in ADMINISTRATOR_ACTIVITY_TYPES:
+        return {"kind": "system"}
+    return {"kind": "former_member"}
 
 
 def occurred_at(value):

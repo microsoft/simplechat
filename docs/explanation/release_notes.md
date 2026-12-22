@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.356)**
+
+#### New Features
+
+*   **See Which Conversations Used a Workspace's Documents**
+    *   A **Conversations** section lists the conversations that used a workspace's documents: title, person, dates, turns and documents. It never shows what was said. It is in personal, group and public workspaces, and in the group and public workspace details in Control Center.
+    *   Filter by title, state and dates, and export the list as CSV. An export that is not complete says so in its last row.
+    *   Every view and export is written to the activity log first. If that record can't be saved, the list is not shown.
+    *   While a list is on, a notice on the shared workspace's page and in chat says who can see it.
+    *   Admin Settings shows the progress of adding past conversations and can ask for all history to be read again.
+    *   Everything is off by default. The section is not mentioned until an administrator turns a list on.
+    *   (Ref: `ConversationUsageList.tsx`, `ConversationUsageNotice.tsx`, `ConversationUsageBackfillPanel.tsx`, `conversationUsage.ts`, `route_backend_workspace_conversation_usage.py`, `functions_activity_logging.py`, `WORKSPACE_CONVERSATION_USAGE_INDEX.md`)
+
 ### **(v1.0.354)**
 
 #### New Features

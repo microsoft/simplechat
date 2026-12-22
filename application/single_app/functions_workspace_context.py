@@ -77,6 +77,7 @@ from functions_settings import (
     is_public_workspace_file_download_enabled,
 )
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
+from functions_workspace_conversation_usage import workspace_conversation_list_enabled
 from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
 from functions_public_document_policy import (
     public_document_collaboration_operations,
@@ -284,6 +285,13 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         **section(manage_decisions["view_activity"] is None, reason=manage_reason, viewable=manage_viewable),
         "group": GROUP_MANAGE_SECTION_GROUP,
     }
+    # Conversations is reported only while an administrator has turned the list on. Like
+    # Activity, its route admits the Owner and Admins in every status.
+    if workspace_conversation_list_enabled(settings, "group"):
+        sections["conversations"] = {
+            **section(manage_manager, reason=manage_reason, viewable=manage_viewable),
+            "group": GROUP_MANAGE_SECTION_GROUP,
+        }
     sections["statistics"] = {
         **section(manage_decisions["view_stats"] is None, reason=manage_reason, viewable=manage_viewable),
         "group": GROUP_MANAGE_SECTION_GROUP,
@@ -539,6 +547,16 @@ def build_public_workspace_context(user_id, workspace_id, settings, *, user_info
         **section(activity_allowed, reason=settings_manager_reason, viewable=bool(view_allowed or activity_allowed)),
         "group": GROUP_MANAGE_SECTION_GROUP,
     }
+    # Conversations is reported only while an administrator has turned the list on, and opens to
+    # the people Settings opens to, as its route does.
+    if workspace_conversation_list_enabled(settings, "public"):
+        sections["conversations"] = {
+            **section(
+                settings_manager, reason=settings_manager_reason,
+                viewable=bool(view_allowed or settings_manager),
+            ),
+            "group": GROUP_MANAGE_SECTION_GROUP,
+        }
     sections["statistics"] = {
         **section(
             statistics_allowed,

@@ -351,6 +351,23 @@ def test_managers_keep_every_manage_section_in_every_status(environment, user_id
     assert body["can_manage_workspace"] is manager
 
 
+@pytest.mark.parametrize("user_id,manager", [
+    ("owner", True), ("admin", True), ("manager", False), ("reader", False),
+])
+def test_conversations_is_reported_only_while_the_list_is_on(environment, user_id, manager):
+    """The section is not mentioned until an administrator turns the list on, and then opens to the
+    Owner and Admins in every status, as its route does."""
+    assert "conversations" not in read_as(environment, user_id).get_json()["sections"]
+    environment.settings["enable_group_workspace_conversation_visibility"] = True
+    assert "conversations" not in read_as(environment, user_id).get_json()["sections"]
+    environment.settings["enable_workspace_conversation_usage_index"] = True
+    for status in ("active", "inactive"):
+        environment.records["group-a"]["status"] = status
+        entry = read_as(environment, user_id).get_json()["sections"]["conversations"]
+        assert (entry["group"], entry["enabled"], entry["can_manage"]) == ("manage", manager, False)
+        assert (entry["reason"] is None) is manager
+
+
 def test_members_section_needs_no_capability_setting(environment):
     """Membership is part of every group workspace, so no feature gate turns the section off."""
     for key in (

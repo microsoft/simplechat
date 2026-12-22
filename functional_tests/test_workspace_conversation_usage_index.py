@@ -2,7 +2,7 @@
 # test_workspace_conversation_usage_index.py
 """
 Functional test for the workspace conversation usage index.
-Version: 1.0.339
+Version: 1.0.356
 Implemented in: 1.0.339
 
 This test ensures that document use collected during a turn becomes one item per workspace, that
@@ -327,6 +327,25 @@ def test_listing_is_one_partition_and_metadata_only(world):
     for query, parameters, options in world.index.queries:
         assert options == {"partition_key": "group:gx"}
         assert "bank" not in query and "@search" in query
+
+
+def test_an_export_reads_one_partition_and_stops_past_its_limit(world):
+    record([group_hit()])
+    rows = list(usage.iter_workspace_conversation_usage("group", "gx", {"search": "bank"}))
+    assert [row["conversation_id"] for row in rows] == ["c1"]
+    query, parameters, options = world.index.queries[-1]
+    assert options["partition_key"] == "group:gx" and "bank" not in query
+    assert {"name": "@limit", "value": usage.USAGE_EXPORT_MAX_ROWS + 1} in parameters
+
+
+@pytest.mark.parametrize("scope_type", usage.USAGE_SCOPE_TYPES)
+def test_a_list_needs_the_index_and_its_own_setting(scope_type):
+    own = usage.USAGE_VISIBILITY_SETTINGS[scope_type]
+    both = {usage.USAGE_INDEX_ENABLED_SETTING: True, own: True}
+    assert usage.workspace_conversation_list_enabled(both, scope_type) is True
+    for settings in (None, {}, {own: True}, {usage.USAGE_INDEX_ENABLED_SETTING: True}, {**both, own: "true"}):
+        assert usage.workspace_conversation_list_enabled(settings, scope_type) is False
+    assert usage.workspace_conversation_list_enabled(both, "other") is False
 
 
 if __name__ == "__main__":

@@ -7610,9 +7610,17 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": False,
             "notice": (
-                "Recording starts when this is turned on. Earlier conversations are not listed."
+                "Conversations from before this was turned on are added in the background, when "
+                "they saved which documents they used."
             ),
             "notice_level": "info",
+        },
+        {
+            "type": "component",
+            "component": "conversation-usage-backfill",
+            "label": "Past conversations",
+            "help": "Progress of adding conversations from before recording was turned on.",
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
         },
         {
             "key": "enable_personal_workspace_conversation_visibility",

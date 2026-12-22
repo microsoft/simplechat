@@ -2105,6 +2105,67 @@ def log_general_admin_action(
         return False
 
 
+def log_conversation_list_access(
+    user_id: str,
+    user_email: str,
+    scope_type: str,
+    scope_id: str,
+    exported: bool = False,
+    from_control_center: bool = False,
+    filters: Optional[dict] = None
+) -> bool:
+    """
+    Record that someone viewed or exported the conversations that used a workspace.
+
+    Who talked about a workspace's documents is itself sensitive, so the caller refuses the
+    request when this returns False.
+
+    Args:
+        user_id (str): User ID of the person reading the list
+        user_email (str): Email of the person reading the list
+        scope_type (str): personal, group or public
+        scope_id (str): ID of the workspace
+        exported (bool): True for a CSV export, False for a view
+        from_control_center (bool): True when an administrator read it in Control Center
+        filters (dict, optional): The filters that were applied
+    """
+    activity_type = 'conversation_list_exported' if exported else 'conversation_list_viewed'
+    try:
+        reader_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        context = {'scope_type': scope_type}
+        if scope_type == 'group':
+            context['group_id'] = scope_id
+        elif scope_type == 'public':
+            context['public_workspace_id'] = scope_id
+        else:
+            context['personal_workspace_id'] = scope_id
+        verb = 'Exported' if exported else 'Viewed'
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': reader_id,
+            'activity_type': activity_type,
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': reader_id, 'email': user_email},
+            'workspace_type': scope_type,
+            'workspace_context': context,
+            'conversation_list': {
+                'source': 'control_center' if from_control_center else 'workspace',
+                'filters': {key: value for key, value in (filters or {}).items() if value},
+            },
+            'description': f'{verb} the list of conversations that used this workspace',
+        })
+        return True
+    except Exception as error:
+        log_event(
+            message='Conversation list access could not be recorded.',
+            extra={'scope_type': scope_type, 'activity_type': activity_type, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+        return False
+
+
 def log_file_sync_activity(
     user_id: str,
     action: str,

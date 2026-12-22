@@ -16,6 +16,9 @@
 /** Set for the session once the web search notice has been dismissed. */
 export const WEB_SEARCH_NOTICE_SESSION_KEY = 'webSearchNoticeDismissed';
 
+/** Prefix for dismissing the notice that conversations using workspace documents can be listed. */
+export const CONVERSATION_USAGE_NOTICE_SESSION_KEY = 'simplechat.conversationUsageNoticeDismissed';
+
 /** Prefix for the per-message-version AI notice dismissal. */
 export const AI_NOTICE_SESSION_KEY_PREFIX = 'simplechat.aiNoticeDismissal';
 

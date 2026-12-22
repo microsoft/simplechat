@@ -24,12 +24,14 @@ import {
 } from '../lib/publicWorkspaceNavigation';
 import { PUBLIC_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { usePublicWorkspaceLabels } from '../lib/publicWorkspaceLabels';
-import { resolveWorkspaceSections } from '../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
 import { PUBLIC_WORKSPACES } from '../lib/workspaces';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { usePublicWorkspaceStore, PublicWorkspaceRequestSuperseded } from '../stores/publicWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
 import { PUBLIC_MANAGE_SECTIONS } from './workspace/publicManageSections';
+import { ConversationsSection } from './workspace/ConversationsSection';
+import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
 import { PUBLIC_SHARING_SECTIONS } from './workspace/sharingSections';
 import { LinksSection } from './workspace/LinksSection';
 import { isWorkspaceSharingSection } from '../lib/groupWorkspaceNavigation';
@@ -161,7 +163,7 @@ export function PublicWorkspacePage() {
         return { id, label, icon, group, blurb: PUBLIC_SECTION_BLURBS[id] };
     }), []);
     const resolved = useMemo(() => resolveWorkspaceSections(
-        [...sections, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS], context,
+        withoutUnreportedConversations([...sections, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS], context), context,
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where the document list's Create link goes, offered only to the workspace's owner and admins.
@@ -301,6 +303,7 @@ export function PublicWorkspacePage() {
                                 <div><dt className="text-xs text-text-3">About this workspace</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
+                            <WorkspaceConversationNotice scopeType="public" />
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={state.refreshing}
                                 groupBlurbs={PUBLIC_GROUP_BLURBS}
                                 description={`Published documents and prompts for this ${labels.lower_singular}, and how it's connected and run. A locked section shows why it's unavailable to you.`} />
@@ -325,6 +328,9 @@ export function PublicWorkspacePage() {
                             )
                             : section === 'statistics' && !resourceId && publicSettingsAdapter ? (
                                 <PublicStatisticsSection adapter={publicSettingsAdapter} />
+                            )
+                            : section === 'conversations' && !resourceId ? (
+                                <ConversationsSection scopeType="public" scopeId={context.scope.id} />
                             )
                             : section === 'links' && !resourceId ? (
                                 <LinksSection owner={{ kind: 'public', id: context.scope.id }} />

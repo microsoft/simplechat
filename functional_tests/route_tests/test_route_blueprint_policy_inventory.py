@@ -421,7 +421,13 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage"): (
         "login_required", "user_required",
     ),
+    ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage_export"): (
+        "login_required", "user_required",
+    ),
     ("route_backend_workspace_conversation_usage.py", "api_v2_control_center_workspace_conversation_usage"): (
+        "login_required", "control_center_required",
+    ),
+    ("route_backend_workspace_conversation_usage.py", "api_v2_control_center_workspace_conversation_usage_export"): (
         "login_required", "control_center_required",
     ),
     ("route_backend_workspace_conversation_usage.py", "api_v2_admin_conversation_usage_backfill"): (
