@@ -286,6 +286,11 @@ the page to show the change. The rest were looked for before the next push.
     activity with its outcome. Check saved status is only offered once the run has ended, so the test
     now waits for that before checking. The recovery helper also clicks with short timeouts inside its
     retry loop, so a disclosure replaced while being clicked is found again on the next attempt.
+- `test_v2_control_center_groups.py`: after Refresh groups, the filter check waited for the forced
+  reload's network answer, not for the page to apply it. A filter change before then rightly carried
+  `force_refresh` over, so the check failed when the page was slow to apply the answer. The test now
+  gives the group another member once the bulk action's own reload is answered, waits for the page
+  to show that count (only the Refresh reload carries it), and checks the read the filter starts.
 - Only slower than its timeout under the throttle, so left unchanged: `test_model_endpoint_capacity_editor.py`
   (`test_explicit_model_routing_round_trip[admin]` and `test_custom_api_key_header_and_prefix_round_trip`)
   waits 5 seconds for the endpoint editor to finish opening again after a save. A profile shows
