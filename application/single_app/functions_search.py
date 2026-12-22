@@ -31,6 +31,7 @@ from functions_embedding_compatibility import (
     read_embedding_settings,
     search_with_embedding_profile,
 )
+from functions_workspace_conversation_usage import note_document_use
 from public_source_access import get_public_source_workspace_ids
 from utils_cache import (
     generate_search_cache_key,
@@ -538,6 +539,7 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         available_cached_results = filter_available_results(cached_results, user_id=user_id, cached=True)
         assert_evidence_available(selected_sources, user_id=user_id)
         if len(available_cached_results) == len(cached_results):
+            note_document_use(available_cached_results, user_id, active_group_ids=active_group_ids)
             return available_cached_results
 
     from functions_document_revisions import normalize_document_revision_families
@@ -838,6 +840,7 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
 
     results = filter_available_results(results, user_id=user_id, cached=True)
     assert_evidence_available(selected_sources, user_id=user_id)
+    note_document_use(results, user_id, active_group_ids=active_group_ids)
     return results
 
 def extract_search_results(paged_results, top_n):

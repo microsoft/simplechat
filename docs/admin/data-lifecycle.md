@@ -187,6 +187,28 @@ are removed. Documents are always deleted permanently, whether archiving is on o
 | --- | --- | --- | --- |
 | Archive deleted conversations | Copies deleted conversations and messages to the archive instead of deleting them outright. | Off | `enable_conversation_archiving`; "Enable Conversation Archiving" on the classic page; capability toggle |
 
+#### Workspace conversations
+
+The same section can also record which conversations used each workspace's documents: who, when, the conversation title
+and which documents. It never records what was said. An entry stays after its conversation is
+deleted, and shows whether the conversation was archived, deleted or removed by retention.
+
+Titles are generated from the conversation, so they can hint at its content. Tell people before
+you turn a list on.
+
+Recording starts when the index is turned on. Earlier conversations are not listed, and entries
+are not a copy of the conversation: this is not legal hold.
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Record which conversations use workspace documents | Keeps the list for every workspace. Control Center administrators can read it. | Off | `enable_workspace_conversation_usage_index`; capability toggle |
+| Personal workspaces can list their conversations | People see conversations that used documents in their personal workspace, including other people's conversations that used a document they shared. | Off | `enable_personal_workspace_conversation_visibility`; needs the index |
+| Group owners and admins can list conversations | Owners and Admins see who used the group's documents, when, and the conversation title. | Off | `enable_group_workspace_conversation_visibility`; needs the index |
+| Public workspace owners and admins can list conversations | Owners and Admins see who used the workspace's documents, when, and the conversation title. | Off | `enable_public_workspace_conversation_visibility`; needs the index |
+
+The lists are available through the API in this version. See
+[Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
+
 ## Common tasks
 
 1. **Keep group records for a year.** Switch **Group workspaces** on, set both group defaults

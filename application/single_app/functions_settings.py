@@ -2445,6 +2445,13 @@ def get_settings(use_cosmos=False, include_source=False):
         'require_member_of_feedback_admin': False,
         'enable_conversation_archiving': False,
 
+        # Which conversations used a workspace's documents (metadata only). The index records
+        # it; each visibility setting decides whether that kind of workspace can list it.
+        'enable_workspace_conversation_usage_index': False,
+        'enable_personal_workspace_conversation_visibility': False,
+        'enable_group_workspace_conversation_visibility': False,
+        'enable_public_workspace_conversation_visibility': False,
+
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.
         'enable_admin_review_ai_assistant': False,

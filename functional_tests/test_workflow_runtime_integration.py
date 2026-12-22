@@ -33,6 +33,7 @@ from functions_workflow_results import (
 from functions_workflow_repeat_state import prepare_repeat_grant
 import functions_workflow_runtime as runtime
 import functions_workflow_runtime_worker as runtime_worker
+from functions_workspace_conversation_usage import set_workspace_usage_conversation
 
 
 class ServiceContainer(RuntimeContainer):
@@ -143,6 +144,7 @@ def integration(monkeypatch):
         "_add_workflow_activity_thought": lambda *args, **kwargs: None,
         "_create_workflow_priority_alert": lambda *args, **kwargs: None,
         "log_workflow_run": lambda **kwargs: None,
+        "set_workspace_usage_conversation": set_workspace_usage_conversation,
         "get_settings": lambda: {"allow_user_workflows": True, "enable_workflow_completeness_check": False},
         "get_personal_workflow_run": lambda user_id, run_id: runs.read_item(item=run_id, partition_key=user_id),
         "get_personal_workflow": lambda user_id, workflow_id: services["load_workflow"](),

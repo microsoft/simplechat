@@ -40,6 +40,7 @@ from content_screening import history as screening_history
 from document_metadata_identity import document_cache_identity
 from content_screening.contracts import DocumentHeldError, ScreeningConflictError, ScreeningError, document_is_available, hash_payload
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
+from functions_workspace_conversation_usage import note_document_use
 from public_chat_scope_state import aggregate_public_workspace_ids, current_public_chat_scope
 from search_scope_utils import normalize_search_id_list, normalize_search_scope
 
@@ -99,6 +100,7 @@ class SearchBoundaryTests(ScreeningAccessFixture):
             "normalize_search_scope": normalize_search_scope,
             "debug_print": lambda *_args, **_kwargs: None,
             "logger": SimpleNamespace(info=lambda *_args, **_kwargs: None),
+            "note_document_use": note_document_use,
             "generate_search_cache_key": lambda **_kwargs: "test-key",
             "get_cache_settings": lambda: (True, 300),
             "get_cached_search_results": lambda *_args, **_kwargs: self.cached_results,

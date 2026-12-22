@@ -7598,6 +7598,49 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "notice_level": "info",
         },
+        {
+            "key": "enable_workspace_conversation_usage_index",
+            "type": "switch",
+            "role": "capability",
+            "label": "Record which conversations use workspace documents",
+            "help": (
+                "Keeps a list, for each workspace, of the conversations that used its "
+                "documents: who, when, the conversation title and which documents. It never "
+                "holds what was said. An entry stays after its conversation is deleted."
+            ),
+            "default": False,
+            "notice": (
+                "Recording starts when this is turned on. Earlier conversations are not listed."
+            ),
+            "notice_level": "info",
+        },
+        {
+            "key": "enable_personal_workspace_conversation_visibility",
+            "type": "switch",
+            "label": "Personal workspaces can list their conversations",
+            "help": (
+                "People see the conversations that used documents in their personal workspace, "
+                "including other people's conversations that used a document they shared."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+        },
+        {
+            "key": "enable_group_workspace_conversation_visibility",
+            "type": "switch",
+            "label": "Group owners and admins can list conversations",
+            "help": "They see who used the group's documents, when, and the conversation title.",
+            "default": False,
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+        },
+        {
+            "key": "enable_public_workspace_conversation_visibility",
+            "type": "switch",
+            "label": "Public workspace owners and admins can list conversations",
+            "help": "They see who used the workspace's documents, when, and the conversation title.",
+            "default": False,
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+        },
     ],
     # ------------------------------------------------------------------
     # Scale / Redis & Caching
@@ -9662,6 +9705,18 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workspace_conversation_usage_index": (
+        "Added with the workspace conversation list, which the server-rendered pages do not have."
+    ),
+    "enable_personal_workspace_conversation_visibility": (
+        "Added with the workspace conversation list, which the server-rendered pages do not have."
+    ),
+    "enable_group_workspace_conversation_visibility": (
+        "Added with the workspace conversation list, which the server-rendered pages do not have."
+    ),
+    "enable_public_workspace_conversation_visibility": (
+        "Added with the workspace conversation list, which the server-rendered pages do not have."
+    ),
     "embedding_model_selection": (
         "Both interfaces save the global embedding reference through the capability-models API. "
         "Classic has no named form field that could overwrite the shared binding or bypass compatibility checks."

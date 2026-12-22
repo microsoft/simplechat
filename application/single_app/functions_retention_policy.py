@@ -30,6 +30,7 @@ from functions_m365_pending_delivery import cancel_m365_conversation_deliveries
 from functions_conversation_cache import invalidate_conversation_cache_for_item
 from functions_notifications import create_notification, create_group_notification, create_public_workspace_notification
 from functions_thoughts import archive_thoughts_for_conversation, delete_thoughts_for_conversation
+from functions_workspace_conversation_usage import deleted_conversation_state, mark_conversation_usage_state
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from datetime import datetime, timezone, timedelta
@@ -567,6 +568,9 @@ def _delete_standard_conversation_for_retention(
         debug_print(
             f"[RETENTION_POLICY] Conversation {conversation_id} was already deleted"
         )
+    mark_conversation_usage_state(
+        conversation_id, deleted_conversation_state(archiving_enabled, by_retention=True),
+    )
 
     invalidate_conversation_cache_for_item(
         conversation_item,

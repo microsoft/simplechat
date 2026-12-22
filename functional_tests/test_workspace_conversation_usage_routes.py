@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# test_workspace_conversation_usage_routes.py
+"""
+Functional test for the workspace conversation usage routes.
+Version: 1.0.339
+Implemented in: 1.0.339
+
+This test ensures that only the people who run a workspace can list the conversations that used
+it, that each kind of workspace is behind its own setting, that Control Center access uses the
+administrator check, that filters are validated, and that a storage error is not shown.
+"""
+
+import importlib
+import sys
+import types
+from functools import wraps
+from pathlib import Path
+
+import pytest
+from flask import Flask, jsonify
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "application" / "single_app"))
+
+import functions_workspace_conversation_usage as usage  # noqa: E402
+
+GROUP_ROLES = {"olga": "Owner", "adam": "Admin", "dora": "DocumentManager", "uma": "User"}
+
+
+def passthrough(function):
+    return function
+
+
+@pytest.fixture
+def world(monkeypatch):
+    state = types.SimpleNamespace(
+        user="olga", control_center=False, calls=[], error=None,
+        settings={name: True for name in (usage.USAGE_INDEX_ENABLED_SETTING, *usage.USAGE_VISIBILITY_SETTINGS.values())},
+    )
+
+    def control_center_required(level):
+        def decorate(function):
+            @wraps(function)
+            def guarded(*args, **kwargs):
+                if level != "admin" or not state.control_center:
+                    return jsonify({"error": "Forbidden"}), 403
+                return function(*args, **kwargs)
+            return guarded
+        return decorate
+
+    def assert_group_role(user_id, group_id, allowed_roles):
+        if group_id != "gx":
+            raise LookupError("no group")
+        if GROUP_ROLES.get(user_id) not in allowed_roles:
+            raise PermissionError("no")
+
+    def module(name, **values):
+        stub = types.ModuleType(name)
+        vars(stub).update(values)
+        monkeypatch.setitem(sys.modules, name, stub)
+
+    module("functions_appinsights", log_event=lambda *args, **kwargs: None)
+    module(
+        "functions_authentication", login_required=passthrough, user_required=passthrough,
+        get_current_user_id=lambda: state.user, control_center_required=control_center_required,
+    )
+    module("functions_group", assert_group_role=assert_group_role)
+    module(
+        "functions_public_workspaces",
+        find_public_workspace_by_id=lambda value: {"id": value} if value == "pub" else None,
+        get_user_role_in_public_workspace=lambda _workspace, user_id: GROUP_ROLES.get(user_id, "User"),
+    )
+    module("functions_settings", get_settings=lambda: state.settings)
+    module(
+        "swagger_wrapper", get_auth_security=lambda: None,
+        swagger_route=lambda **_kwargs: passthrough,
+    )
+    monkeypatch.delitem(sys.modules, "route_backend_workspace_conversation_usage", raising=False)
+    routes = importlib.import_module("route_backend_workspace_conversation_usage")
+
+    def listing(scope_type, scope_id, filters):
+        if state.error:
+            raise state.error
+        state.calls.append((scope_type, scope_id, filters))
+        return {"conversations": [], "total": 0}
+
+    monkeypatch.setattr(routes, "list_workspace_conversation_usage", listing)
+    app = Flask(__name__)
+    routes.register_route_backend_workspace_conversation_usage(app)
+    state.client = app.test_client()
+    yield state
+    sys.modules.pop("route_backend_workspace_conversation_usage", None)
+
+
+def status(world, path, user="olga"):
+    world.user = user
+    return world.client.get(path).status_code
+
+
+@pytest.mark.parametrize("scope", ["group/gx", "public/pub"])
+def test_only_owners_and_admins_list_a_shared_workspace(world, scope):
+    path = f"/api/workspaces/{scope}/conversation-usage"
+    assert {user: status(world, path, user) for user in [*GROUP_ROLES, "stranger"]} == {
+        "olga": 200, "adam": 200, "dora": 403, "uma": 403, "stranger": 403,
+    }
+    assert status(world, f"/api/workspaces/{scope}-other/conversation-usage") == 404
+
+
+def test_a_personal_workspace_is_only_its_owners(world):
+    assert status(world, "/api/workspaces/personal/olga/conversation-usage") == 200
+    assert status(world, "/api/workspaces/personal/olga/conversation-usage", "adam") == 403
+
+
+@pytest.mark.parametrize("scope_type, scope_id", [("personal", "olga"), ("group", "gx"), ("public", "pub")])
+def test_each_setting_is_required(world, scope_type, scope_id):
+    path = f"/api/workspaces/{scope_type}/{scope_id}/conversation-usage"
+    for setting in (usage.USAGE_VISIBILITY_SETTINGS[scope_type], usage.USAGE_INDEX_ENABLED_SETTING):
+        world.settings[setting] = False
+        assert status(world, path) == 404
+        world.settings[setting] = True
+    assert status(world, path) == 200
+    assert status(world, "/api/workspaces/model/x/conversation-usage") == 404
+
+
+def test_control_center_needs_its_own_role(world):
+    path = "/api/v2/control-center/workspaces/group/any/conversation-usage"
+    assert status(world, path) == 403
+    world.control_center = True
+    assert status(world, path) == 200
+    world.settings[usage.USAGE_INDEX_ENABLED_SETTING] = False
+    assert status(world, path) == 404
+
+
+def test_filters_are_validated_and_errors_are_not_shown(world):
+    path = "/api/workspaces/group/gx/conversation-usage"
+    assert status(world, f"{path}?state=gone") == 400
+    assert status(world, f"{path}?date_from=yesterday") == 400
+    response = world.client.get(f"{path}?search={'x' * 900}&other=1&date_to=2026-12-21")
+    assert response.headers["Cache-Control"] == "no-store"
+    filters = world.calls[-1][2]
+    assert len(filters["search"]) == 200 and "other" not in filters
+    world.error = RuntimeError("AccountKey=secret")
+    response = world.client.get(path)
+    assert response.status_code == 500 and b"secret" not in response.data

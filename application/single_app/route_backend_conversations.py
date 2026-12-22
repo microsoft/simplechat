@@ -119,6 +119,7 @@ from functions_simplechat_operations import (
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_activity_logging import log_conversation_creation, log_conversation_deletion, log_conversation_archival
 from functions_thoughts import archive_thoughts_for_conversation, delete_thoughts_for_conversation
+from functions_workspace_conversation_usage import deleted_conversation_state, mark_conversation_usage_state
 from functions_orchestration_recovery import (
     cleanup_conversation_checkpoints,
     conversation_cleanup_failure_context,
@@ -2268,6 +2269,7 @@ def register_route_backend_conversations(bp):
                 partition_key=conversation_id
             )
             bump_conversation_cache_version(user_id, reason="conversation_deleted")
+            mark_conversation_usage_state(conversation_id, deleted_conversation_state(archiving_enabled))
             # TODO: Delete any facts that were stored with this conversation.
         except Exception as error:
             payload, status_code = _conversation_delete_failure(
@@ -2404,6 +2406,7 @@ def register_route_backend_conversations(bp):
                     partition_key=conversation_id
                 )
                 
+                mark_conversation_usage_state(conversation_id, deleted_conversation_state(archiving_enabled))
                 success_count += 1
                 
             except Exception as error:

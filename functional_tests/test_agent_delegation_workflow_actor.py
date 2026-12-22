@@ -58,6 +58,8 @@ def workflow_environment():
                 "_get_workflow_group_id": lambda workflow: workflow.get("group_id"),
                 "_get_workflow_scope": lambda workflow: "group" if workflow.get("group_id") else "personal",
                 "action_usage_identity": importlib.import_module("action_usage").action_usage_identity,
+                "workspace_usage_scope": importlib.import_module(
+                    "functions_workspace_conversation_usage").workspace_usage_scope,
                 "current_public_source_policy": importlib.import_module(
                     "public_source_policy"
                 ).current_public_source_policy,
