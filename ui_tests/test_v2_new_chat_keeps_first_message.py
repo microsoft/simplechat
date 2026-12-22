@@ -142,6 +142,14 @@ def wait_for_sends(page, count):
     return sends(page)
 
 
+def wait_for_chat(page, condition, *args):
+    """Wait until the chat store meets `condition`, a JS expression over its state `S`."""
+    page.wait_for_function(
+        f"(args) => {{ const S = window.OrchHarness.stores.chat.useChatStore.getState(); return {condition}; }}",
+        arg=list(args),
+    )
+
+
 def path_for(kind):
     return base.PLAN if kind == "orchestrated" else base.CHAT
 
@@ -199,10 +207,9 @@ def test_first_message_is_delivered_once_and_newer_text_is_kept(send_ui, kind, s
     assert len(api.created()) == 1
     # Creating the first chat neither takes the screen nor touches the newer text.
     expect(base.draft(page)).to_have_value(NEWER)
-    state = base.chat_state(page)
-    assert state["active"] == (None if how == "new-chat" else attachments.OTHER_CHAT)
-    assert QUESTION not in state["messages"]
-    assert state["streaming"] is False
+    wait_for_chat(page, "S.activeConversationId === args[0] && !S.streaming",
+                  None if how == "new-chat" else attachments.OTHER_CHAT)
+    assert QUESTION not in base.chat_state(page)["messages"]
     expect(unsent(page)).to_have_count(0)
     assert not any(path.startswith("/api/chat/stream/cancel") for _, path in api.requests)
 
@@ -246,7 +253,7 @@ def test_kept_text_is_sent_once_to_its_own_new_chat(send_ui, kind):
         {"text": QUESTION, "chat": base.CREATED}, {"text": NEWER, "chat": "second-chat"},
     ]
     expect(base.draft(page)).to_have_value("")
-    assert base.chat_state(page)["active"] == "second-chat"
+    wait_for_chat(page, "S.activeConversationId === 'second-chat' && S.streaming")
     # The first message ending in the background leaves the second one's reply running.
     if kind != "orchestrated":
         base.emit(page, base.CHAT, base.CREATED, {
@@ -294,6 +301,7 @@ def test_file_uploaded_into_the_first_chat_stays_there_and_says_so(send_ui):
     base.draft(page).fill(NEWER)
     attachments.attach_file(page, "first-chat.txt")
     expect(attached(page)).to_contain_text("Ready")
+    base.wait_until(page, lambda: bool(api.uploads), "The file was never uploaded.")
     assert api.uploads[0]["conversation"] == base.CREATED
     base.click_new_chat(page)
     expect(page.get_by_text("already uploaded to the chat you left", exact=False)).to_be_visible()
@@ -336,7 +344,7 @@ def test_failed_creation_keeps_both_messages(send_ui, kind, leaves):
         base.end_stream(page, base.PLAN, base.CREATED)
     expect(unsent(page)).to_have_count(0)
     expect(base.draft(page)).to_have_value(NEWER)
-    assert base.chat_state(page)["active"] is None
+    wait_for_chat(page, "S.activeConversationId === null")
 
 
 @pytest.mark.parametrize("kind", KINDS)
