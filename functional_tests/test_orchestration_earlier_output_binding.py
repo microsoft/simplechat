@@ -72,6 +72,14 @@ def test_every_tool_render_type_has_a_kind():
     assert found <= set(shown.RENDER_TYPE_KINDS), sorted(found - set(shown.RENDER_TYPE_KINDS))
 
 
+def test_a_scene_list_is_shown_but_never_holds_a_later_search():
+    listed = {"function_result": {"success": True, "render_type": "imagery_search_results", "scenes": []}}
+    drawn = {"function_result": {"success": True, "render_type": "azure_maps_openlayers", "map_payload": {}}}
+    step = {"step_id": "s1", "capability_id": "agent_invoke"}
+    assert shown.step_shown_outputs(step, {"citations": [listed, listed]}) == []
+    assert [entry["kind"] for entry in shown.step_shown_outputs(step, {"citations": [listed, drawn]})] == ["map"]
+
+
 def test_rows_name_their_maker_and_how_a_later_turn_is_held():
     for capability, row in shown.CAPABILITY_SHOWN_OUTPUTS.items():
         if row is None:

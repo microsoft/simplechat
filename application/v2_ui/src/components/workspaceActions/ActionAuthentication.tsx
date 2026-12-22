@@ -9,7 +9,7 @@ import {
     changeActionAuth, changeActionCredentialSource, changeActionField, selectActionIdentity,
     usesPersonalActionCredential,
 } from '../../lib/workspaceActionLogic';
-import { nativeActionDefinition, sqlConnectionMethod, usesSharedMapServer } from '../../lib/workspaceActionRegistry';
+import { nativeActionDefinition, readsGeoCatalog, sqlConnectionMethod, usesSharedMapServer } from '../../lib/workspaceActionRegistry';
 import type { ActionTypeDefinition } from '../../lib/workspaceAuthoring';
 import type { ActionConnectorProps } from '../../lib/workspaceActionTypes';
 
@@ -98,6 +98,17 @@ export function ActionAuthentication(props: ActionConnectorProps & { definition:
     ) : null;
 
     if (draft.type === 'bitbucket') return <p className="text-sm text-text-2">Configure Bitbucket authentication and your private connection in Configuration. Shared credentials are never substituted for a failed personal connection.</p>;
+    if (draft.type === 'planetary_computer') return (
+        <div className="space-y-5">
+            <p className="text-sm text-text-2">
+                {readsGeoCatalog(draft)
+                    ? 'SimpleChat signs in with its managed identity, which needs the GeoCatalog Reader role on that resource. Everyone who can use this action can read whatever that identity can read there.'
+                    : 'The public data catalog needs no sign-in.'}
+            </p>
+            <ActionConnectionCheck props={props} definition={definition} />
+        </div>
+    );
+
     if (native.internal) return (
         <p className="text-sm text-text-2">
             {draft.auth.type === 'user'

@@ -128,6 +128,7 @@ from functions_azure_maps import (
 from functions_action_connection_tests import (
     test_azure_maps_connection,
     test_blob_storage_connection,
+    test_planetary_computer_connection,
     test_databricks_connection,
     test_log_analytics_connection,
     test_mcp_connection,
@@ -211,6 +212,15 @@ from functions_msgraph_operations import (
 )
 from functions_m365_operations import M365_PLUGIN_TYPES, get_m365_action_definition, get_m365_default_config
 from functions_m365_enterprise import get_m365_source_policy
+from planetary_computer_settings import (
+    PLANETARY_COMPUTER_DISPLAY_NAME,
+    PLANETARY_COMPUTER_PLUGIN_TYPE,
+    PUBLIC_CATALOG_ENDPOINT,
+    SWITCHED_OFF_MESSAGE,
+    apply_planetary_computer_defaults,
+    is_planetary_computer_enabled,
+    planetary_computer_scope_error,
+)
 from functions_simplechat_operations import SIMPLECHAT_PLUGIN_TYPE
 from functions_simplechat_endpoint import SIMPLECHAT_DEFAULT_ENDPOINT
 from functions_control_center_dashboard import (
@@ -471,7 +481,25 @@ def _apply_plugin_runtime_defaults(plugin_payload):
             plugin_payload['endpoint'] = AGENT_DEFAULT_ENDPOINT
         plugin_payload.setdefault('auth', {'type': 'user'})
 
+    elif plugin_type == PLANETARY_COMPUTER_PLUGIN_TYPE:
+        apply_planetary_computer_defaults(plugin_payload)
+
     return plugin_payload
+
+
+def _planetary_computer_save_error(plugin_to_save, scope, existing=None):
+    """Why a Planetary Computer action may not be saved in this scope, or None.
+
+    Turned off, the type cannot be created. A saved action may still be kept, because a personal save
+    sends every action back and would otherwise fail on this one; it does not run while turned off.
+    """
+    if plugin_to_save.get('type') != PLANETARY_COMPUTER_PLUGIN_TYPE:
+        return None
+    kept = isinstance(existing, dict) and existing.get('type') == PLANETARY_COMPUTER_PLUGIN_TYPE
+    if not kept and not is_planetary_computer_enabled(get_settings()):
+        return SWITCHED_OFF_MESSAGE
+    return planetary_computer_scope_error(plugin_to_save, scope)
+
 
 def discover_plugin_types(include_legacy=False):
     # Dynamically discover allowed plugin types from available plugin classes.
@@ -763,6 +791,8 @@ def get_plugin_types(allowed_type_filter=None, m365_scope=None):
                                 'auth': {'type': 'key', 'key': 'dummy'},
                                 'metadata': {'description': 'Azure Maps visualization plugin'}
                             }
+                        elif module_type == PLANETARY_COMPUTER_PLUGIN_TYPE:
+                            safe_manifest = apply_planetary_computer_defaults({'endpoint': PUBLIC_CATALOG_ENDPOINT})
                         elif 'log_analytics' in module_name.lower():
                             safe_manifest = {
                                 'endpoint': 'https://api.loganalytics.io',
@@ -838,6 +868,8 @@ def get_plugin_types(allowed_type_filter=None, m365_scope=None):
     types = list(type_entries.values())
     if callable(allowed_type_filter):
         types = [plugin_type for plugin_type in types if allowed_type_filter(plugin_type.get('type'))]
+    if not is_planetary_computer_enabled(get_settings()):
+        types = [plugin_type for plugin_type in types if plugin_type.get('type') != PLANETARY_COMPUTER_PLUGIN_TYPE]
     if m365_scope == 'global':
         types = [plugin_type for plugin_type in types if plugin_type.get('type') not in M365_PLUGIN_TYPES]
     elif m365_scope == 'workspace':
@@ -1600,6 +1632,12 @@ def _prepare_personal_action_payload(user_id, plugin, *, editor=False, existing=
     plugin_to_save.setdefault('endpoint', '')
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
+    planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_PERSONAL, existing)
+    if planetary_computer_error and editor:
+        # The editor shows a returned error as a general one; this one says what to do.
+        raise WorkspaceAuthoringValidation(planetary_computer_error)
+    if planetary_computer_error:
+        return None, (jsonify({'error': planetary_computer_error}), 400)
     try:
         validate_action_connection_update(existing, plugin_to_save, plugin if submitted is None else submitted)
     except WorkspaceAuthoringValidation as exc:
@@ -1681,6 +1719,9 @@ def _prepare_group_action_payload(user_id, group_id, plugin, settings, existing)
     plugin_to_save.setdefault('endpoint', '')
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
+    planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GROUP, existing)
+    if planetary_computer_error:
+        raise WorkspaceAuthoringValidation(planetary_computer_error)
     try:
         _validate_action_identity_for_scope(
             plugin_to_save,
@@ -1759,6 +1800,9 @@ def _prepare_global_action_payload(user_id, plugin, settings, existing):
     plugin_to_save.setdefault('endpoint', '')
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
+    planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GLOBAL, existing)
+    if planetary_computer_error:
+        raise WorkspaceAuthoringValidation(planetary_computer_error)
     allowed_types = discover_plugin_types(include_legacy=existing is not None)
     if allowed_types is not None and plugin_type not in allowed_types:
         return None, (jsonify({'error': 'This action type is not available.'}), 400)
@@ -2619,6 +2663,9 @@ def add_plugin():
             return jsonify({'error': LEGACY_ACTION_CREATION_MESSAGE}), 400
         governance_policy_payload = new_plugin.pop('governance_policy', None) if isinstance(new_plugin, dict) else None
         _apply_plugin_runtime_defaults(new_plugin)
+        planetary_computer_error = _planetary_computer_save_error(new_plugin, WORKSPACE_IDENTITY_SCOPE_GLOBAL)
+        if planetary_computer_error:
+            return jsonify({'error': planetary_computer_error}), 400
         new_plugin = apply_plugin_validation_defaults(new_plugin)
         
         # Strict validation with dynamic allowed types
@@ -2737,6 +2784,11 @@ def edit_plugin(plugin_name):
                 return jsonify({'error': 'Action not found.'}), 404
         governance_policy_payload = updated_plugin.pop('governance_policy', None) if isinstance(updated_plugin, dict) else None
         _apply_plugin_runtime_defaults(updated_plugin)
+        planetary_computer_error = _planetary_computer_save_error(
+            updated_plugin, WORKSPACE_IDENTITY_SCOPE_GLOBAL, existing,
+        )
+        if planetary_computer_error:
+            return jsonify({'error': planetary_computer_error}), 400
         updated_plugin = apply_plugin_validation_defaults(updated_plugin)
         
         # Strict validation with dynamic allowed types
@@ -4482,6 +4534,28 @@ def test_openapi_action_connection():
 def test_azure_maps_action_connection():
     """Test an Azure Maps action by retrieving a single base road tile."""
     return _run_action_connection_test(AZURE_MAPS_PLUGIN_TYPE, 'Azure Maps', test_azure_maps_connection)
+
+
+def _require_planetary_computer_test(manifest, scope_type, _scope_id):
+    """Refuse a test while the type is off, or of a GeoCatalog outside a global action."""
+    message = (
+        planetary_computer_scope_error(manifest, scope_type)
+        if is_planetary_computer_enabled(get_settings()) else SWITCHED_OFF_MESSAGE
+    )
+    if message:
+        raise WorkspaceAuthoringValidation(message)
+
+
+@bpap.route('/api/plugins/test-planetary-computer-connection', methods=['POST'])
+@swagger_route(security=get_auth_security())
+@login_required
+@user_required
+def test_planetary_computer_action_connection():
+    """Test a Planetary Computer action by reading its catalog's collection list."""
+    return _run_action_connection_test(
+        PLANETARY_COMPUTER_PLUGIN_TYPE, PLANETARY_COMPUTER_DISPLAY_NAME, test_planetary_computer_connection,
+        before_test=_require_planetary_computer_test,
+    )
 
 
 @bpap.route('/api/plugins/test-blob-storage-connection', methods=['POST'])
