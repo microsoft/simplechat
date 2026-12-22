@@ -8,7 +8,11 @@ This test ensures the Admin Settings Enhanced Citations section exposes a
 non-blocking startup storage status and a safe explicit storage test action.
 """
 
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +35,7 @@ def _extract_function(source, function_name):
 
 def test_admin_enhanced_citations_storage_status_contract():
     """Validate static Admin Settings storage status and test-button wiring."""
-    template = _read_text(ADMIN_TEMPLATE)
+    template = read_composed_template(ADMIN_TEMPLATE)
     admin_js = _read_text(ADMIN_SETTINGS_JS)
     frontend_route = _read_text(ROUTE_FRONTEND_ADMIN_SETTINGS)
     backend_route = _read_text(ROUTE_BACKEND_SETTINGS)
