@@ -153,6 +153,7 @@ Allowed (`plan-replay-allowlist-v1`):
 | Capability | Label | Why it is safe to repeat as the creator |
 | --- | --- | --- |
 | `document_search` | Search documents | Searches documents the creator can still open; access is re-checked before every run. |
+| `graph_query` | Query knowledge graph | Reads published knowledge graphs of workspaces the creator can still open; it writes nothing. |
 | `document_analyze` | Analyse documents | Analyzes documents the creator can still open, with the frozen instructions. |
 | `document_compare` | Compare documents | Compares documents the creator can still open, with the frozen instructions. |
 | `document_merge` | Merge documents | Merges documents the creator can still open into a file kept with the run. |

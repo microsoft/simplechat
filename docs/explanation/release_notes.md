@@ -2,6 +2,23 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.350)**
+
+#### New Features
+
+*   **Knowledge Graph in Search, Chat, Agents and Workflows**
+    *   A search of a workspace with a published knowledge graph now also returns the passages its entities and relationships come from, merged with the AI Search results. They are ordinary document passages, so citations and source names work as before. Workspaces without a graph are unchanged.
+    *   A new orchestration step, **Query knowledge graph**, answers how two things are connected, what is related to one of them, and which entities and relationships a workspace holds. It is offered only when one of your workspaces has a published graph. Agents have the same questions as functions, and a saved workflow may repeat the step.
+    *   Only entities and relationships that come from documents you can read are shown. If a graph cannot be read, the search continues without it and says so.
+    *   No graph is built yet, so nothing changes until the build ships.
+    *   (Ref: `functions_knowledge_graph_retrieval.py`, `functions_knowledge_graph_query.py`, `functions_knowledge_graph_findings.py`, `functions_search.py`, `functions_orchestration_registry.py`, `functions_orchestration_adapters.py`, `knowledge_graph_plugin.py`, `test_knowledge_graph_retrieval.py`, `test_orchestration_graph_query.py`, `KNOWLEDGE_GRAPH.md`)
+
+*   **Knowledge Graph Storage (Not Yet in Use)**
+    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
+    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
+    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
+    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.341)**
 
 #### New Features
@@ -13,16 +30,6 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The extraction model list shows a score from 0 to 5 for how well each available model extracts a graph and suggests the highest. No model has been measured yet, so every model reads "not measured".
     *   When an admin allows a workspace, its owner can turn the graph on in the workspace's **Settings**, and a user can turn it on for their own workspace under **Preferences**, both in the new interface. Each change is recorded in the Control Center activity log.
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
-
-### **(v1.0.KGSTORE)**
-
-#### New Features
-
-*   **Knowledge Graph Storage (Not Yet in Use)**
-    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
-    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
-    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
-    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
 
 ### **(v1.0.337)**
 

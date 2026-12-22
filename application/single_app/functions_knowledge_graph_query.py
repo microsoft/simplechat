@@ -1,0 +1,413 @@
+# functions_knowledge_graph_query.py
+"""Questions asked of the knowledge graph itself.
+
+The orchestration step ``graph_query`` and the agents' ``KnowledgeGraphPlugin`` both call
+``run_graph_query``. It answers what a search cannot express: which entities a workspace
+holds, what is related to one of them, how two of them are connected, and which
+relationships exist across a workspace.
+
+Every entity and relationship returned cites a chunk that was read for this caller through
+the search layer's own filters (``functions_search.open_workspace_chunk_reader``). What
+could not be answered is a typed finding, not an error and not an empty list on its own.
+"""
+
+import logging
+import time
+from collections import deque
+
+from functions_appinsights import log_event
+from functions_content import generate_embedding
+from functions_embedding_compatibility import active_embedding_profile, read_embedding_settings
+from functions_knowledge_graph_findings import graph_version
+from functions_knowledge_graph_retrieval import element_references, published_graph_key_for_scope
+from functions_knowledge_graph_store import (
+    get_neighborhood,
+    get_node,
+    query_edges,
+    query_nodes,
+    search_graph_entities,
+)
+from functions_search import open_workspace_chunk_reader
+from functions_settings import get_settings
+
+
+OPERATION_FIND_ENTITIES = 'find_entities'
+OPERATION_NEIGHBORHOOD = 'neighborhood'
+OPERATION_PATH = 'path'
+OPERATION_LIST_ENTITIES = 'list_entities'
+OPERATION_LIST_RELATIONSHIPS = 'list_relationships'
+REQUIRED_ARGUMENTS = {
+    OPERATION_FIND_ENTITIES: ('query',),
+    OPERATION_NEIGHBORHOOD: ('entity',),
+    OPERATION_PATH: ('from_entity', 'to_entity'),
+    OPERATION_LIST_ENTITIES: (),
+    OPERATION_LIST_RELATIONSHIPS: (),
+}
+
+DEFAULT_LIMIT = 25
+MAX_LIMIT = 50
+MAX_DEPTH = 3
+PATH_SEARCH_NODES = 1000
+MAX_PATHS = 3
+# A path whose steps cannot be shown to the caller is looked for again without them.
+MAX_PATH_ATTEMPTS = 10
+MAX_CANDIDATES = 5
+NAME_MATCH_PAGE = 50
+
+REFERENCES_PER_PASS = 3
+MAX_REFERENCES_READ = 600
+MAX_EVIDENCE_CHUNKS = 20
+
+FINDING_NO_GRAPH = 'no_published_graph'
+FINDING_UNAVAILABLE = 'graph_unavailable'
+FINDING_ENTITY_NOT_FOUND = 'entity_not_found'
+FINDING_AMBIGUOUS_ENTITY = 'ambiguous_entity'
+FINDING_SIMILAR_ENTITY = 'similar_entity_used'
+FINDING_NO_PATH = 'no_path_found'
+FINDING_CHECK_INCOMPLETE = 'access_check_incomplete'
+FINDING_EVIDENCE_LIMITED = 'evidence_limited'
+
+
+class GraphQueryArgumentError(ValueError):
+    """The question names an unknown operation or leaves out what the operation needs."""
+
+
+def _bounded(value, default, maximum):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return default
+    return min(value, maximum)
+
+
+def _normalized(name):
+    return ' '.join(str(name or '').split()).casefold()
+
+
+class _ScopeQuery:
+    """One workspace's graph, read for one caller."""
+
+    def __init__(self, scope_type, scope_id, graph_key, read_chunks, findings):
+        self.scope = {'scope_type': scope_type, 'scope_id': scope_id}
+        self.graph_key = graph_key
+        self.version = graph_version(graph_key)
+        self.findings = findings
+        self._read_chunks = read_chunks
+        self._rows = {}
+        self._reported_incomplete = False
+
+    def finding(self, finding_type, **details):
+        self.findings.append({'type': finding_type, **self.scope, **details})
+
+    # --- What the caller may see ---
+
+    def visible(self, elements):
+        """The elements that cite a chunk this caller may read, each with those chunks.
+
+        References are read a few per element at a time, and only for elements that have
+        none yet, so an element is left out because none of its chunks can be read, not
+        because the first ones could not.
+        """
+        elements = list({element['id']: element for element in elements}.values())
+        pending = {element['id']: element_references(element) for element in elements}
+        evidence = {element['id']: [] for element in elements}
+        while pending:
+            batch = {key: references[:REFERENCES_PER_PASS] for key, references in pending.items()}
+            wanted = list(dict.fromkeys(
+                reference for references in batch.values() for reference in references
+                if reference not in self._rows
+            ))
+            if len(self._rows) + len(wanted) > MAX_REFERENCES_READ:
+                if not self._reported_incomplete:
+                    self._reported_incomplete = True
+                    self.finding(FINDING_CHECK_INCOMPLETE, unchecked_element_count=len(pending))
+                break
+            if wanted:
+                found = self._read_chunks(self.scope['scope_type'], self.scope['scope_id'], wanted)
+                self._rows.update({reference: found.get(reference) for reference in wanted})
+            for key, references in batch.items():
+                evidence[key].extend(self._rows[item] for item in references if self._rows[item] is not None)
+            pending = {
+                key: references[REFERENCES_PER_PASS:] for key, references in pending.items()
+                if not evidence[key] and references[REFERENCES_PER_PASS:]
+            }
+        return [(element, evidence[element['id']]) for element in elements if evidence[element['id']]]
+
+    # --- Naming an entity ---
+
+    def candidates(self, text, limit):
+        """Visible entities for a name or id, and how they were matched: exact or similar."""
+        if not any(character in text for character in '/\\?#'):
+            node = get_node(self.graph_key, text)
+            if node is not None and self.visible([node]):
+                return [node], 'exact'
+        name = _normalized(text)
+        named = [
+            node for node in query_nodes(self.graph_key, query=text, page_size=NAME_MATCH_PAGE)['items']
+            if name == _normalized(node.get('name')) or name in map(_normalized, node.get('aliases') or [])
+        ]
+        named = [node for node, _rows in self.visible(named)]
+        if named:
+            return sorted(named, key=lambda node: node.get('degree') or 0, reverse=True)[:limit], 'exact'
+        return [node for node, _rows in self.visible(self._indexed(text, limit))], 'similar'
+
+    def _indexed(self, text, limit):
+        profile = active_embedding_profile(read_embedding_settings())
+        embedded = generate_embedding(text, purpose='query', profile=profile)
+        vector = embedded[0] if isinstance(embedded, tuple) else embedded
+        matches = search_graph_entities(self.graph_key, search_text=text, vector=vector, top=limit)
+        nodes = (get_node(self.graph_key, match['node_id']) for match in matches)
+        return [node for node in nodes if node is not None]
+
+    def resolve(self, text, argument):
+        """The one entity an argument names, or None with a finding that says why."""
+        nodes, matched_by = self.candidates(text, MAX_CANDIDATES)
+        named = [{'id': node['id'], 'name': node.get('name'), 'type': node.get('entity_type')} for node in nodes]
+        if not nodes:
+            self.finding(FINDING_ENTITY_NOT_FOUND, argument=argument, value=text)
+            return None
+        if matched_by == 'similar':
+            self.finding(FINDING_SIMILAR_ENTITY, argument=argument, value=text, used=named[0], candidates=named)
+        elif len(nodes) > 1:
+            self.finding(FINDING_AMBIGUOUS_ENTITY, argument=argument, value=text, used=named[0], candidates=named)
+        return nodes[0]
+
+    # --- Operations. Each returns nodes, edges, paths (as node and edge ids) and has_more. ---
+
+    def find_entities(self, arguments, limit, page):
+        nodes, _matched_by = self.candidates(arguments['query'], limit)
+        if not nodes:
+            self.finding(FINDING_ENTITY_NOT_FOUND, argument='query', value=arguments['query'])
+        return nodes, [], [], False
+
+    def neighborhood(self, arguments, limit, page):
+        center = self.resolve(arguments['entity'], 'entity')
+        if center is None:
+            return [], [], [], False
+        depth = _bounded(arguments.get('depth'), 1, MAX_DEPTH)
+        found = get_neighborhood(self.graph_key, center['id'], depth=depth, limit=limit + 1)
+        edges = found['edges']
+        if arguments.get('relationship_type'):
+            edges = [edge for edge in edges if edge.get('relationship_type') == arguments['relationship_type']]
+        edges = [edge for edge, _rows in self.visible(edges)]
+        linked = {center['id']} | {edge[end] for edge in edges for end in ('source_node_id', 'target_node_id')}
+        nodes = [node for node in found['nodes'] if node['id'] in linked]
+        return nodes, edges, [], len(found['nodes']) > limit
+
+    def path(self, arguments, limit, page):
+        start = self.resolve(arguments['from_entity'], 'from_entity')
+        end = self.resolve(arguments['to_entity'], 'to_entity')
+        if start is None or end is None:
+            return [], [], [], False
+        if start['id'] == end['id']:
+            return [start], [], [{'node_ids': [start['id']], 'edge_ids': []}], False
+        around = [
+            get_neighborhood(self.graph_key, node['id'], depth=MAX_DEPTH, limit=PATH_SEARCH_NODES)
+            for node in (start, end)
+        ]
+        nodes = {node['id']: node for found in around for node in found['nodes']}
+        edges = {edge['id']: edge for found in around for edge in found['edges']}
+        paths, kept_nodes, kept_edges = [], {}, {}
+        for _attempt in range(MAX_PATH_ATTEMPTS):
+            route = _shortest_path(edges.values(), start['id'], end['id'])
+            if route is None or len(paths) == MAX_PATHS:
+                break
+            node_ids, edge_ids = route
+            steps = [*(nodes[key] for key in node_ids), *(edges[key] for key in edge_ids)]
+            seen = {element['id'] for element, _rows in self.visible(steps)}
+            hidden = [element['id'] for element in steps if element['id'] not in seen]
+            if not hidden:
+                paths.append({'node_ids': node_ids, 'edge_ids': edge_ids})
+                kept_nodes.update((key, nodes[key]) for key in node_ids)
+                kept_edges.update((key, edges[key]) for key in edge_ids)
+                # The next path must use other relationships, or it is the same connection.
+                hidden = edge_ids
+            edges = {
+                key: edge for key, edge in edges.items()
+                if key not in hidden and edge['source_node_id'] not in hidden and edge['target_node_id'] not in hidden
+            }
+        if not paths:
+            self.finding(
+                FINDING_NO_PATH, from_entity=start.get('name'), to_entity=end.get('name'),
+                searched_steps=2 * MAX_DEPTH,
+                search_complete=all(len(found['nodes']) < PATH_SEARCH_NODES for found in around),
+            )
+            return [start, end], [], [], False
+        return list(kept_nodes.values()), list(kept_edges.values()), paths, False
+
+    def list_entities(self, arguments, limit, page):
+        found = query_nodes(
+            self.graph_key, query=arguments.get('query'), entity_type=arguments.get('entity_type'),
+            page=page, page_size=limit,
+        )
+        return found['items'], [], [], page * limit < found['total']
+
+    def list_relationships(self, arguments, limit, page):
+        found = query_edges(
+            self.graph_key, relationship_type=arguments.get('relationship_type'), page=page, page_size=limit,
+        )
+        edges = [edge for edge, _rows in self.visible(found['items'])]
+        ends = dict.fromkeys(edge[end] for edge in edges for end in ('source_node_id', 'target_node_id'))
+        nodes = [node for node in (get_node(self.graph_key, key) for key in ends) if node is not None]
+        return nodes, edges, [], page * limit < found['total']
+
+
+def _shortest_path(edges, start, end):
+    """The node ids and edge ids of a shortest path, following relationships either way."""
+    links = {}
+    for edge in edges:
+        links.setdefault(edge['source_node_id'], []).append((edge['target_node_id'], edge['id']))
+        links.setdefault(edge['target_node_id'], []).append((edge['source_node_id'], edge['id']))
+    came_from, queue = {start: None}, deque([start])
+    while queue and end not in came_from:
+        current = queue.popleft()
+        for other, edge_id in links.get(current, ()):
+            if other not in came_from:
+                came_from[other] = (current, edge_id)
+                queue.append(other)
+    if end not in came_from:
+        return None
+    node_ids, edge_ids = [end], []
+    while came_from[node_ids[-1]] is not None:
+        previous, edge_id = came_from[node_ids[-1]]
+        node_ids.append(previous)
+        edge_ids.append(edge_id)
+    return node_ids[::-1], edge_ids[::-1]
+
+
+def _read_any(readers, accepts_row=None):
+    def read(scope_type, scope_id, references):
+        found = {}
+        for reader in readers:
+            missing = [reference for reference in references if reference not in found]
+            if missing:
+                found.update({
+                    reference: row for reference, row in reader(scope_type, scope_id, missing).items()
+                    if accepts_row is None or accepts_row(row)
+                })
+        return found
+    return read
+
+
+def _documents(rows):
+    return list({row['document_id']: {
+        'document_id': row['document_id'], 'file_name': row.get('file_name'), 'page_number': row.get('page_number'),
+    } for row in reversed(rows)}.values())
+
+
+def _entity(query, node, rows):
+    return {
+        'id': node['id'], **query.scope, 'name': node.get('name'), 'kind': node.get('node_kind'),
+        'type': node.get('entity_type'), 'description': node.get('description'),
+        'aliases': list(node.get('aliases') or []), 'connection_count': node.get('degree'),
+        'documents': _documents(rows),
+    }
+
+
+def _relationship(query, edge, names, rows):
+    return {
+        'id': edge['id'], **query.scope, 'type': edge.get('relationship_type'),
+        'source_id': edge['source_node_id'], 'source': names.get(edge['source_node_id']),
+        'target_id': edge['target_node_id'], 'target': names.get(edge['target_node_id']),
+        'description': edge.get('description'), 'weight': edge.get('weight'),
+        'documents': _documents(rows),
+    }
+
+
+def _choose_evidence(described):
+    """The fewest chunks that cover the elements in order, and each element's chunk ids."""
+    chosen = {}
+    for _item, rows in described:
+        if not any(row['id'] in chosen for row in rows) and len(chosen) < MAX_EVIDENCE_CHUNKS:
+            chosen[rows[0]['id']] = rows[0]
+    for item, rows in described:
+        item['evidence_chunk_ids'] = [row['id'] for row in rows if row['id'] in chosen]
+    return list(chosen.values()), sum(1 for item, _rows in described if not item['evidence_chunk_ids'])
+
+
+def run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None):
+    """Answer one question of the published graphs a caller's search would cover.
+
+    ``search_scopes`` are ``hybrid_search`` scope arguments, one dict per search the caller
+    would run, and ``accepts_row`` an extra test the caller puts on every row. Returns the
+    entities, relationships and paths with ``evidence``, the search rows they cite, and
+    ``findings``. A workspace whose graph fails is a finding; the others still answer.
+    """
+    arguments = {key: value for key, value in (arguments or {}).items() if value not in (None, '')}
+    if operation not in REQUIRED_ARGUMENTS:
+        raise GraphQueryArgumentError(f"Unknown graph operation. Use one of: {', '.join(REQUIRED_ARGUMENTS)}.")
+    for name in REQUIRED_ARGUMENTS[operation]:
+        if not isinstance(arguments.get(name), str) or not arguments[name].strip():
+            raise GraphQueryArgumentError(f'The operation {operation} needs {name}.')
+        arguments[name] = arguments[name].strip()
+    started_at = time.monotonic()
+    limit = _bounded(arguments.get('limit'), DEFAULT_LIMIT, MAX_LIMIT)
+    page = _bounded(arguments.get('page'), 1, 10_000)
+    settings = get_settings()
+    findings, scopes, described, paths, has_more = [], [], [], [], False
+    # Two searches can cover one workspace with different restrictions, such as one chosen
+    # document and a whole workspace. Its graph is asked once, with what either may read.
+    readers = {}
+    for scope_arguments in search_scopes:
+        workspaces, read_chunks = open_workspace_chunk_reader(user_id, **scope_arguments)
+        for workspace in workspaces:
+            readers.setdefault(workspace, []).append(read_chunks)
+    for (scope_type, scope_id), scope_readers in readers.items():
+        scope = {'scope_type': scope_type, 'scope_id': scope_id}
+        graph_key = None
+        try:
+            graph_key = published_graph_key_for_scope(scope_type, scope_id, settings)
+            if graph_key is None:
+                findings.append({'type': FINDING_NO_GRAPH, **scope})
+                continue
+            query = _ScopeQuery(scope_type, scope_id, graph_key, _read_any(scope_readers, accepts_row), findings)
+            nodes, edges, routes, more = getattr(query, operation)(arguments, limit, page)
+            nodes, edges = query.visible(nodes), query.visible(edges)
+        except Exception as error:
+            findings.append({'type': FINDING_UNAVAILABLE, **scope, 'error_type': type(error).__name__})
+            log_event(
+                '[KNOWLEDGE_GRAPH] A graph query failed for one workspace.',
+                extra={
+                    **scope, 'operation': operation, 'graph_version': graph_version(graph_key),
+                    'error_type': type(error).__name__,
+                },
+                level=logging.WARNING, exceptionTraceback=True,
+            )
+            continue
+        scopes.append({**scope, 'graph_version': query.version})
+        names = {node['id']: node.get('name') for node, _rows in nodes}
+        # A relationship is shown only with both of its ends.
+        edges = [
+            (edge, rows) for edge, rows in edges
+            if edge['source_node_id'] in names and edge['target_node_id'] in names
+        ]
+        # Relationships first: their chunk usually covers both ends as well.
+        described.extend(('relationship', _relationship(query, edge, names, rows), rows) for edge, rows in edges)
+        described.extend(('entity', _entity(query, node, rows), rows) for node, rows in nodes)
+        by_id = {edge['id']: edge for edge, _rows in edges}
+        paths.extend({
+            **scope, 'entity_ids': route['node_ids'], 'relationship_ids': route['edge_ids'],
+            'steps': [{
+                'source': names[by_id[key]['source_node_id']], 'type': by_id[key].get('relationship_type'),
+                'target': names[by_id[key]['target_node_id']],
+            } for key in route['edge_ids']],
+        } for route in routes)
+        has_more = has_more or more
+    evidence, uncovered = _choose_evidence([(item, rows) for _kind, item, rows in described])
+    if uncovered:
+        findings.append({'type': FINDING_EVIDENCE_LIMITED, 'elements_without_excerpt': uncovered})
+    result = {
+        'operation': operation, 'scopes': scopes,
+        'entities': [item for kind, item, _rows in described if kind == 'entity'],
+        'relationships': [item for kind, item, _rows in described if kind == 'relationship'],
+        'paths': paths, 'page': page, 'has_more': has_more, 'findings': findings, 'evidence': evidence,
+    }
+    log_event(
+        '[KNOWLEDGE_GRAPH] Graph query answered.',
+        extra={
+            'operation': operation, 'scope_count': len(scopes), 'entity_count': len(result['entities']),
+            'relationship_count': len(result['relationships']), 'path_count': len(paths),
+            'evidence_count': len(evidence), 'finding_types': sorted({item['type'] for item in findings}),
+            'duration_ms': round((time.monotonic() - started_at) * 1000),
+        },
+        level=logging.INFO,
+    )
+    return result

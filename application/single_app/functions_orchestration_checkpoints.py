@@ -416,7 +416,7 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
     )
     if arguments.get('left_document_id'):
         document_ids.add(arguments['left_document_id'])
-    if step['capability_id'] == 'document_search' and not document_ids:
+    if step['capability_id'] in ('document_search', 'graph_query') and not document_ids:
         document_ids.update(context.selected_document_ids)
     model = getattr(context, 'model_context', None) or {}
     capability = get_capability(step['capability_id'], contract_version=2)

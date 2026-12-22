@@ -262,7 +262,8 @@ RESOLUTION_MAX_TOKENS = 1200
 RESOLUTION_MAX_ATTEMPTS = 2
 RESOLVED_REQUEST_MAX_LENGTH = 6000
 CONVERSATION_RETRIEVAL_CAPABILITIES = frozenset({
-    'document_search', 'document_analyze', 'tabular_analyze', 'web_search', 'url_fetch', 'deep_research',
+    'document_search', 'graph_query', 'document_analyze', 'tabular_analyze', 'web_search', 'url_fetch',
+    'deep_research',
 })
 # Selections the user made with a control. They are structured input, not wording.
 RETRIEVAL_SELECTION_KEYS = ('document_ids', 'elicitation_references', 'public_workspace_selection', 'tags')

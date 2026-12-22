@@ -585,6 +585,11 @@ which uses tokens. It is off by default.
 These settings decide which workspaces may have one. This version saves the choices; no
 graph is built yet.
 
+Once a workspace has a published graph, there is nothing more to choose. Every search of that
+workspace also returns the passages the graph points at, in chat, agents and workflows, and
+people can ask how two things are connected. Only passages from documents a person can read
+are used.
+
 Three choices have to agree before a workspace has a graph:
 
 1. **Enable the knowledge graph** is on.

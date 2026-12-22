@@ -104,6 +104,7 @@ from functions_mixed_source_orchestration import (
     partition_source_manifest,
     raise_if_mixed_source_cancelled,
 )
+from functions_knowledge_graph_findings import graph_search_report
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
     CAPABILITY_AGENT_INVOKE,
@@ -115,6 +116,7 @@ from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_COMPARE,
     CAPABILITY_DOCUMENT_MERGE,
     CAPABILITY_DOCUMENT_SEARCH,
+    CAPABILITY_GRAPH_QUERY,
     CAPABILITY_TABULAR_ANALYZE,
     CAPABILITY_TABULAR_INSPECT,
     CAPABILITY_TABULAR_MERGE,
@@ -625,6 +627,22 @@ def _read_conversation_image(message, query, context, *, settings, user_id, canc
     }
 
 
+def _search_arguments(context, scope):
+    """One scope of ``_workspace_search_scopes`` as the search layer's scope arguments."""
+    return {
+        'document_source_selection': (_ctx(context, 'seeds', {}) or {}).get('document_source_selection'),
+        'document_source_conversation_id': _ctx(context, 'conversation_id'),
+        'document_ids': scope['document_ids'],
+        'doc_scope': scope['doc_scope'],
+        'active_group_ids': scope['active_group_ids'] or None,
+        'active_public_workspace_id': scope['active_public_workspace_id'] or None,
+        # Tags and their filter mode apply equally to a supplemental workspace
+        # query and the ordinary workspace document search.
+        'tags_filter': _ctx(context, 'tags', None) or None,
+        'document_filter_mode': _ctx(context, 'document_filter_mode', 'intersection'),
+    }
+
+
 def run_document_search(step, context, *, settings, user_id, emit, cancel_requested):
     arguments = _arguments(step)
     if arguments.get('native_section') == 'comments':
@@ -642,6 +660,7 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
     try:
         from functions_search import hybrid_search
 
+        graph_findings = []
         requested_ids = _string_list(
             arguments.get('document_ids') or _ctx(context, 'selected_document_ids', None)
         )
@@ -679,21 +698,11 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
         search_scopes = list(_workspace_search_scopes(context, arguments, requested_ids, workspace_ids))
         top_n = _coerce_int(arguments.get('top_n'), 12)
         for scope in search_scopes:
-            workspace_results = hybrid_search(
-                query,
-                user_id,
-                document_source_selection=(_ctx(context, 'seeds', {}) or {}).get('document_source_selection'),
-                document_source_conversation_id=_ctx(context, 'conversation_id'),
-                document_ids=scope['document_ids'],
-                top_n=top_n,
-                doc_scope=scope['doc_scope'],
-                active_group_ids=scope['active_group_ids'] or None,
-                active_public_workspace_id=scope['active_public_workspace_id'] or None,
-                # Tags and their filter mode apply equally to a supplemental workspace
-                # query and the ordinary workspace document search.
-                tags_filter=_ctx(context, 'tags', None) or None,
-                document_filter_mode=_ctx(context, 'document_filter_mode', 'intersection'),
-            ) or []
+            with graph_search_report() as scope_findings:
+                workspace_results = hybrid_search(
+                    query, user_id, top_n=top_n, **_search_arguments(context, scope),
+                ) or []
+            graph_findings.extend(scope_findings)
             for hit in workspace_results:
                 if not isinstance(hit, dict):
                     raise ValueError('The search returned an invalid source record.')
@@ -772,6 +781,8 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
                 'workspace_scopes': search_scopes, 'chat_attachment_ids': selected_chat_ids,
                 'top_n_per_scope': top_n, 'tags_filter': _ctx(context, 'tags', None) or [],
                 'document_filter_mode': _ctx(context, 'document_filter_mode', 'intersection'),
+                # What each searched knowledge graph added, or why it could not be read.
+                **({'knowledge_graph': graph_findings} if graph_findings else {}),
             },
         )
     narrative_sources = [{'document_id': document_id} for document_id in document_ids]
@@ -786,6 +797,78 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
     return build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=summary,
+        evidence=envelopes,
+        citations=citations,
+        task_result=task_result,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# graph_query -> functions_knowledge_graph_query.run_graph_query
+# --------------------------------------------------------------------------------------
+
+def run_graph_query_step(step, context, *, settings, user_id, emit, cancel_requested):
+    """Ask the published graphs of the workspaces a document search of this request covers."""
+    arguments = _arguments(step)
+    if _is_cancelled(cancel_requested):
+        return _cancelled_result('Cancelled before querying the knowledge graph.')
+    _emit(emit, _progress(step, CAPABILITY_GRAPH_QUERY, 'Querying the knowledge graph'))
+    try:
+        from functions_knowledge_graph_query import run_graph_query
+
+        selected_ids = _string_list(_ctx(context, 'selected_document_ids', None))
+        chat_ids = {
+            item['id'] for item in _ctx(context, 'elicitation_references', []) or []
+            if item.get('kind') == 'chat_attachment'
+        }
+        # A chat attachment is in no workspace, so it is in no graph.
+        workspace_ids = [document_id for document_id in selected_ids if document_id not in chat_ids]
+        scopes = list(_workspace_search_scopes(context, arguments, selected_ids, workspace_ids))
+        graph = run_graph_query(
+            user_id, arguments.get('operation'),
+            {key: value for key, value in arguments.items() if key not in ('operation', 'doc_scope')},
+            [_search_arguments(context, scope) for scope in scopes],
+        )
+    except Exception as exc:
+        log_event(
+            f'{_LOG_PREFIX} graph_query failed.',
+            extra={
+                'user_id': user_id, 'step_id': (step or {}).get('step_id'),
+                'exception_type': type(exc).__name__,
+            },
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+        return _failed_result('The knowledge graph query failed.', exc)
+
+    results = graph.pop('evidence')
+    document_ids = list(dict.fromkeys(row['document_id'] for row in results))
+    citations = _citations_from_search_results(results)
+    task_result = None
+    if _ctx(context, 'result_service') is not None:
+        raise_if_mixed_source_cancelled(cancel_requested, 'orchestration_graph_retention')
+        manifest = resolve_context_source_manifest(
+            context, document_ids, settings=settings, user_id=user_id, cancel_requested=cancel_requested,
+        )
+        task_result = retain_document_search_result(
+            step, context, results, source_manifest=manifest, citations=citations,
+            search_scope={
+                'workspace_scopes': scopes, 'tags_filter': _ctx(context, 'tags', None) or [],
+                'document_filter_mode': _ctx(context, 'document_filter_mode', 'intersection'),
+            },
+            capability_id=CAPABILITY_GRAPH_QUERY, graph=graph,
+        )
+    envelopes = build_narrative_evidence_envelopes(
+        [{'document_id': document_id} for document_id in document_ids], results, _selection_mode(context),
+    )
+    return build_step_result(
+        status=STEP_STATUS_COMPLETED,
+        summary=(
+            f"Found {len(graph['entities'])} entities, {len(graph['relationships'])} relationships and "
+            f"{len(graph['paths'])} paths, with {len(results)} excerpt(s) from {len(document_ids)} document(s)."
+            if graph['entities'] or graph['relationships']
+            else 'The knowledge graph held nothing for this question.'
+        ),
         evidence=envelopes,
         citations=citations,
         task_result=task_result,
@@ -3257,6 +3340,7 @@ def run_conversation_capability(step, context, *, settings, user_id, emit=None, 
 # executor can look an adapter up straight from the step's capability without a second map.
 ADAPTER_REGISTRY = {
     CAPABILITY_DOCUMENT_SEARCH: run_document_search,
+    CAPABILITY_GRAPH_QUERY: run_graph_query_step,
     CAPABILITY_DOCUMENT_ANALYZE: run_document_analyze,
     CAPABILITY_DOCUMENT_COMPARE: run_document_compare,
     CAPABILITY_TABULAR_ANALYZE: run_tabular_analyze,

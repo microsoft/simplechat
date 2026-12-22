@@ -46,6 +46,7 @@ SHOWN_RESULTS = {
 
 NOT_SHOWN_RESULTS = {
     "document_search": "Passages of the person's own documents, not a result written from them.",
+    "graph_query": "Entities, relationships and passages for the answer, not a result written from them.",
     "document_inspect": "A description of a file for the step that changes it.",
     "tabular_inspect": "A description of a table for the step that calculates from it.",
     "tabular_merge": "Record rows; the file made from them is the result.",

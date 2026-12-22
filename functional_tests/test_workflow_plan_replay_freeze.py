@@ -124,9 +124,9 @@ def test_version_includes_plan_replay():
 def test_the_allowlist_is_versioned_and_names_a_reason_for_each_entry(replay):
     require(replay.PLAN_REPLAY_ALLOWLIST_VERSION == "plan-replay-allowlist-v1", "The allowlist is versioned.")
     require(set(replay.REPLAYABLE_CAPABILITIES) == {
-        "document_search", "document_analyze", "document_compare", "document_merge",
+        "document_search", "graph_query", "document_analyze", "document_compare", "document_merge",
         "tabular_inspect", "compose", "generate_image",
-    }, "Only the seven reviewed capabilities may repeat.")
+    }, "Only the eight reviewed capabilities may repeat.")
     for capability_id, reason in replay.REPLAYABLE_CAPABILITIES.items():
         require(isinstance(reason, str) and len(reason) > 20, f"{capability_id} needs a written reason.")
     registry = importlib.import_module("functions_orchestration_registry")
@@ -140,7 +140,7 @@ def test_the_allowlist_is_versioned_and_names_a_reason_for_each_entry(replay):
 
 
 @pytest.mark.parametrize("capability_id", [
-    "document_search", "document_analyze", "document_compare", "document_merge",
+    "document_search", "graph_query", "document_analyze", "document_compare", "document_merge",
     "tabular_inspect", "compose", "generate_image",
 ])
 def test_each_allowed_capability_passes_classification(replay, capability_id):
