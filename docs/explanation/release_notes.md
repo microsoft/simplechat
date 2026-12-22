@@ -14,6 +14,56 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The document record holds the file's bounding box, feature count, geometry types and coordinate reference system (`geo_bbox`, `geo_feature_count`, `geo_geometry_types`, `geo_crs`).
     *   (Ref: `functions_geojson.py`, `functions_documents.py`, `config.py`, `route_frontend_chats.py`, `functions_mixed_source_orchestration.py`, `functions_workflow_document_selection.py`, `document_scans.py`, `chatUploads.ts`, `GEOJSON_UPLOAD_SUPPORT.md`, `test_geojson_upload_support.py`)
 
+### **(v1.0.337)**
+
+#### Bug Fixes
+
+*   **New Chat No Longer Loses a Message Being Sent**
+    *   Clicking **New chat**, or opening another chat, while a new chat's first message was still being sent stopped an agent's message before it reached the server. The message is now delivered to its own chat, which appears in the conversation list with its answer.
+    *   Files, sources and the prompt added after Send move to the new chat with the text. A file already uploaded into the first chat stays there, and a notice says so.
+    *   A first message that could not be sent is no longer lost. It returns to the composer when that is still open and empty, and is otherwise shown above it with **Send again** and **Dismiss**. Sending again first checks that the message was not already saved.
+    *   (Ref: `firstSend.ts`, `unsentMessageStore.ts`, `UnsentMessages.tsx`, `chatStore.ts`, `actionRecovery.ts`, `orchestrationController.ts`, `composerAttachmentDrafts.ts`, `test_v2_new_chat_keeps_first_message.py`, `V2_NEW_CHAT_FIRST_MESSAGE_FIX.md`)
+
+### **(v1.0.336)**
+
+#### Bug Fixes
+
+*   **Chat Sends on Plain-HTTP Hosts**
+    *   Sending, retrying or editing a message, resuming a held action, answering a guided question and saving a new agent no longer fail with "crypto.randomUUID is not a function" when SimpleChat is opened over plain HTTP on a host other than localhost. Browsers offer that function only over HTTPS and on localhost.
+    *   The V2 UI and the classic chat each have one helper that falls back to the browser's secure random bytes and returns the same kind of id.
+    *   (Ref: `v2_ui/src/lib/randomUuid.ts`, `static/js/chat/chat-utils.js`, `chatStore.ts`, `endpoints.ts`, `chat-streaming.js`, `test_random_uuid_plain_http_fallback.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **New Identities Keep Their Sign-In Fields**
+    *   In a public workspace, typing a new identity's name the moment its editor opened could leave the form with no username field while the method list read Username/password. The editor now opens with a method the workspace offers, and changing what an identity is used for picks a valid method in the same step.
+    *   (Ref: `IdentityWorkbenchSection.tsx`, `IdentityEditorDialog.tsx`, `identityFields.ts`, `test_v2_identity_editor_auth_method.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Alerts Acknowledged Elsewhere Close Even While Opening**
+    *   On the classic pages, a must-acknowledge workflow alert that was acknowledged in another tab or by someone else while its window was still opening stayed on screen. It now closes as soon as it has finished opening, and an alert that arrives meanwhile is left open.
+    *   (Ref: `static/js/notifications.js`, `test_workflow_alert_classic_ack_during_show.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Notifications Keep the Keyboard on Slow Devices**
+    *   On the Notifications page, when a read failed again after **Try again**, a slow device could leave the keyboard on the list instead of returning it to the button. The button gets it back once it is shown again, unless the person has moved on.
+    *   After **Mark read** or **Dismiss**, a slow device could put the keyboard on a button of the old row just before the refreshed list replaced it, leaving the keyboard on the page. It now moves once the refreshed list is shown: to the notice's row when it stays, or to the list when it has gone.
+    *   (Ref: `NotificationsPage.tsx`, `test_v2_notifications_try_again_focus.py`, `test_v2_notifications_row_action_focus.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Ask AI's Reload Keeps the Keyboard on Slow Devices**
+    *   In the workflow editor's Ask AI tab, **Reload workflow** moves the keyboard to **Keep editing**, and a reload that fails moves it back to **Reload workflow**. On a slow device the keyboard could be lost instead, because the move was made before the button was shown or while it was still disabled. It is now made once the button is shown.
+    *   (Ref: `WorkflowAskAiTab.tsx`, `test_v2_workflow_ask_ai.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Choosing an Instruction Reference Keeps Your Next Field**
+    *   In the agent editor, accepting a `#` reference suggestion in Instructions moved the keyboard back to Instructions a moment later. Moving straight on to the brief or another field could send what you typed into Instructions. The caret is now placed when the reference is written, and a field you have moved to keeps the keyboard.
+    *   (Ref: `AgentInstructionsFields.tsx`, `test_v2_workspace_authoring.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **An Alert Arriving During an Acknowledgment Is Shown**
+    *   Acknowledging a workflow alert also marks it read. If another alert arrived just then, the unread count came back unchanged and the new alert could wait up to five minutes to appear. Now, after you read, dismiss or acknowledge something, the alerts are checked whenever anything is still unread.
+    *   (Ref: `useWorkflowAlertRuntime.ts`, `test_v2_workflow_alert_notices.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Browser Tests Run on Every Pull Request**
+    *   A new UI test suite workflow builds the V2 UI once and runs every `ui_tests` file in eight shards, one file per process, on pull requests into Development (when the application or the tests' shared code changes), Staging and main. Its `ui tests` check is the one to require.
+    *   The UI test files that had fallen behind the application are repaired: 152 of 499 failed before. Shared causes are fixed once in the stubs and fixtures, and the rest follow the pages as they are now. The suite also runs on Linux runners, where esbuild is started as the native executable it is there.
+    *   The UI tests that still fail are listed with their reasons in `ui_tests/known_failures.txt`: all but one catch an application bug that is still to be fixed. The list may only shrink, as the functional list does.
+    *   (Ref: `.github/workflows/ui-test-suite.yml`, `scripts/run_tests.py`, `ui_tests/known_failures.txt`, `ui_tests/conftest.py`, `v2_pending_action_stubs.py`, `harness_build.py`, `docs/contributing/testing.md`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
 ### **(v1.0.335)**
 
 #### User Interface Enhancements

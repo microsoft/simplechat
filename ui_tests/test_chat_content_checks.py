@@ -3,6 +3,9 @@
 Browser regressions for chat content controls, reply replacement, and admin rechecks.
 Version: 0.261.127
 Implemented in: 0.261.127
+Updated for the current admin settings and chat: 1.0.336 (chat check behavior
+moved to the Content Safety section while Content Screening is withheld, and the
+V2 message list gained a screen-reader status region beside reply notices).
 
 Use real local classic assets and React components with synthetic, closed HTTP
 boundaries. The shared connection fixture supports Azure Playwright with
@@ -147,7 +150,8 @@ class V2ChecksUi(ScreeningUiFixture):
                 if isinstance(key, ast.Constant) and key.value == "content-safety-section"
             )
             schema = copy.deepcopy(screening_admin_schema())
-            schema["content-safety-section"] = [ast.literal_eval(field) for field in safety.elts[:3]]
+            # Connection switch, both Content Safety checkpoints, and the shared chat check behavior.
+            schema["content-safety-section"] = [ast.literal_eval(field) for field in safety.elts[:5]]
             self._json(route, {
                 "settings": self.values,
                 "field_schema": schema,
@@ -180,11 +184,12 @@ def test_classic_checkpoint_switches_and_behaviors_round_trip(page, width):
     expect(page.get_by_label("Screen workspace uploads", exact=True)).to_be_checked()
     page.get_by_label("Screen submitted chat messages", exact=True).check()
     page.get_by_label("Screen AI replies", exact=True).check()
-    page.get_by_label("When to show AI replies", exact=True).select_option("check_before_display")
-    page.get_by_label("When a chat check cannot finish", exact=True).select_option("block")
+    # Chat check behavior moved to the Content Safety pane when Content Screening was withheld.
     page.get_by_role("tab", name="Content Safety", exact=True).click()
     expect(page.get_by_label("Check submitted messages with Content Safety", exact=True)).to_be_checked()
     page.get_by_label("Check AI replies with Content Safety", exact=True).check()
+    page.get_by_label("When to show AI replies", exact=True).select_option("check_before_display")
+    page.get_by_label("When a chat check cannot finish", exact=True).select_option("block")
     page.get_by_role("button", name="Save changes", exact=True).click()
     expect(page.get_by_label("Screen AI replies", exact=True)).to_be_checked()
     expect(page.get_by_label("When to show AI replies", exact=True)).to_have_value("check_before_display")
@@ -197,20 +202,22 @@ def test_v2_checkpoint_switches_save_and_reload(page):
     ui = V2ChecksUi(page)
     ui.open("/admin")
     section = page.locator("#content-screening-section")
+    safety_section = page.locator("#content-safety-section")
     section.get_by_role("button", name=re.compile("^Where to check")).click()
-    section.get_by_role("button", name=re.compile("^Chat check behavior")).click()
     for label in ("Screen submitted chat messages", "Screen AI replies"):
         toggle = page.get_by_role("checkbox", name=re.compile(f"^{re.escape(label)}"))
         toggle.focus()
         toggle.press("Space")
         expect(toggle).to_be_checked()
+    # Chat check behavior moved to Content Safety when Content Screening was withheld.
+    safety_section.get_by_role("button", name=re.compile("^Chat check behavior")).click()
     page.get_by_label("When to show AI replies", exact=True).select_option("check_before_display")
     page.get_by_label("When a chat check cannot finish", exact=True).select_option("block")
     page.get_by_role("button", name="Save changes", exact=True).click()
     expect(page.get_by_text("Saved 4 settings.", exact=True)).to_be_visible()
     page.reload()
     section.get_by_role("button", name=re.compile("^Where to check")).click()
-    section.get_by_role("button", name=re.compile("^Chat check behavior")).click()
+    safety_section.get_by_role("button", name=re.compile("^Chat check behavior")).click()
     expect(page.get_by_role("checkbox", name=re.compile("^Screen AI replies"))).to_be_checked()
     expect(page.get_by_label("When a chat check cannot finish", exact=True)).to_have_value("block")
     assert ui.values["enable_content_screening_chat_input"] is True
@@ -336,5 +343,6 @@ def test_streamed_answer_is_replaced_without_leaving_old_text(page, interface, b
         expect(root).not_to_contain_text("not_checked")
         expect(root).not_to_contain_text("not checked")
         if interface == "v2" and blocked:
-            expect(root.get_by_role("status")).to_contain_text("Content check")
+            # The message list also has an empty screen-reader live region; check the reply's own notice.
+            expect(root.get_by_role("status").filter(has_text=REMOVED)).to_contain_text("Content check")
         assert not errors

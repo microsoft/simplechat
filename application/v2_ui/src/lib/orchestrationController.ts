@@ -16,7 +16,11 @@
 
 import { createConversation, type AttemptOrchestrationRequest } from './endpoints';
 import { api, ApiError } from './apiClient';
-import { adoptConversationModeDraft, conversationModes } from './conversationMode';
+import { adoptConversationModeDraft, conversationModes, type DraftModeChoice } from './conversationMode';
+import {
+    ALREADY_SAVED_MESSAGE, acceptFirstSend, beginFirstSend, finishFirstSend, firstMessageSaved, unsentMessage,
+    type FirstSend, type SendOutcome,
+} from './firstSend';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import type { CredentialRequest } from './actionCredentialTypes';
 import { legacyPlanErrorMessage } from './orchestrationErrors';
@@ -75,7 +79,8 @@ import { filesNeedPlanRetry } from './orchestrationOutputs';
 import { choosePlanSubmissionId, rememberPlanSubmission } from './planSubmissionIds';
 import { canonicalPlanReferences, PlanReferenceError, type PlanReference } from './planReferences';
 import { announceCompletedReply } from './replyEvents';
-import { currentConversationEpoch, useChatStore } from '../stores/chatStore';
+import { currentConversationEpoch, showAcceptedFirstMessage, useChatStore } from '../stores/chatStore';
+import { toast } from '../stores/toastStore';
 import { currentConnection, useTokenAllowanceStore } from '../stores/tokenAllowanceStore';
 import { chatPendingActionsStore } from '../stores/m365PendingActionsStore';
 import {
@@ -447,43 +452,40 @@ export interface StartPlanParams {
      * `required_capabilities` and legacy `web_search_enabled`. Unchecked controls are neutral.
      */
     seeds?: OrchestrationSeeds;
+    /** The first message of a chat an upload already created. */
+    firstMessage?: boolean;
+    /** Sends a first message that failed again, in the background and into its own chat. */
+    resend?: { draftMode: DraftModeChoice };
 }
 
 /**
- * Create the conversation a first message needs, or pass an existing one through.
+ * Create the conversation a first message needs.
  *
  * Mirrors the minimal half of `sendMessage`'s creation: claim `activeConversationId` only if the
  * reader is still in the new chat this was sent from, so a reader who opens another thread -- or
  * starts another new chat -- meanwhile keeps their place while this turn still attaches to the
  * conversation it created.
  */
-async function ensureConversation(
-    conversationId: string | null,
+async function createFirstConversation(
     message: string,
-): Promise<string | null> {
-    if (conversationId) {
-        return conversationId;
-    }
+    draftMode: DraftModeChoice,
+    background: boolean,
+): Promise<string> {
     // Taken before the round trip: New chat leaves the id null too, so only the epoch says the
     // reader has moved on to a different new chat.
     const epoch = currentConversationEpoch();
-    const draftMode = conversationModes.captureDraft(useBootstrapStore.getState().data?.user?.id ?? '');
-    try {
-        const created = await createConversation(message);
-        adoptConversationModeDraft(draftMode, created.conversation_id);
-        const chat = useChatStore.getState();
-        if (chat.activeConversationId === null && currentConversationEpoch() === epoch) {
-            useChatStore.setState({
-                activeConversationId: created.conversation_id,
-                activeConversationKind: 'personal',
-            });
-        }
-        // Refresh the rail so the new conversation appears with its server-side title.
-        void chat.loadConversations({ reset: true });
-        return created.conversation_id;
-    } catch {
-        return null;
+    const created = await createConversation(message);
+    adoptConversationModeDraft(draftMode, created.conversation_id);
+    const chat = useChatStore.getState();
+    if (!background && chat.activeConversationId === null && currentConversationEpoch() === epoch) {
+        useChatStore.setState({
+            activeConversationId: created.conversation_id,
+            activeConversationKind: 'personal',
+        });
     }
+    // Refresh the rail so the new conversation appears with its server-side title.
+    void chat.loadConversations({ reset: true });
+    return created.conversation_id;
 }
 
 /**
@@ -522,7 +524,14 @@ async function dispatchPlan(
     context: TurnContext,
     addUserMessage: boolean,
     continuation?: ElicitationContinuation,
+    firstSend?: FirstSend | null,
 ): Promise<ElicitationSubmitResult> {
+    /** The server has the question, so leaving the chat can no longer lose it. */
+    const accepted = () => {
+        if (!firstSend || firstSend.accepted) return;
+        acceptFirstSend(firstSend);
+        if (firstSend.action.left) showAcceptedFirstMessage(currentConversationId);
+    };
     let uncertain = false;
     // The ids the turn is keyed on. Mutable because the server can, in principle, reconcile
     // either one mid-stream: it names a brand-new conversation on `conversation_metadata`, and it
@@ -554,6 +563,7 @@ async function dispatchPlan(
     }
 
     const controller = new AbortController();
+    if (firstSend) firstSend.controller = controller;
     // A re-plan supersedes whatever was open for this conversation.
     activeControllers.get(currentConversationId)?.abort();
     activeControllers.set(currentConversationId, controller);
@@ -720,6 +730,7 @@ async function dispatchPlan(
                     savedId: event.user_message_id,
                 });
                 context.pendingUserMessageId = event.user_message_id;
+                accepted();
                 context.serverManaged = event.server_managed === true;
                 if (acceptedAnswer && continuation) {
                     useOrchestrationStore.getState().acceptElicitationSubmission(
@@ -746,6 +757,7 @@ async function dispatchPlan(
                     || turn.turn_id !== currentTurnId) return;
                 adoption.turn = turn;
                 produced = true;
+                accepted();
             },
             onPlan: (plan, exportCatalog, turnIdentity, serverManaged) => {
                 if (!isCurrentRequest()) {
@@ -773,6 +785,7 @@ async function dispatchPlan(
                     return;
                 }
                 adoptServerTurnId(normalized.turn_id);
+                accepted();
                 if (turnIdentity) {
                     useChatStore.getState().reconcileOrchestrationUserMessage({
                         conversationId: currentConversationId,
@@ -821,6 +834,7 @@ async function dispatchPlan(
                     return;
                 }
                 if ((elicitation.revision ?? 0) < context.revision) return;
+                accepted();
                 adoptServerTurnId(elicitation.turn_id);
                 context.revision = elicitation.revision ?? context.revision;
                 if (context.serverManaged) {
@@ -964,18 +978,43 @@ async function dispatchPlan(
  *
  * Creates the conversation if there is none, mints the turn id, and dispatches the first plan.
  */
-export async function startOrchestrationPlan(params: StartPlanParams): Promise<void> {
+export async function startOrchestrationPlan(params: StartPlanParams): Promise<SendOutcome> {
     const message = params.message.trim();
     if (!message) {
         return;
     }
     const seeds = structuredClone(params.seeds ?? {});
-    const conversationId = await ensureConversation(params.conversationId, message);
+    let conversationId = params.conversationId;
+    const firstSend = !conversationId || params.firstMessage || params.resend
+        ? beginFirstSend({ conversationId, agent: false, background: Boolean(params.resend) }) : null;
+    const draftMode = params.resend?.draftMode
+        ?? conversationModes.captureDraft(useBootstrapStore.getState().data?.user?.id ?? '');
+    const unsent = (error: string) => {
+        const failedConversationId = conversationId;
+        return unsentMessage(failedConversationId, error, () => startOrchestrationPlan({
+            ...params, conversationId: failedConversationId, seeds,
+            // The new chat on screen by then has its own mode choice, which this must not use up.
+            resend: { draftMode: { ...draftMode, draftId: -1 } },
+        }), () => {
+            toast.info(ALREADY_SAVED_MESSAGE);
+            if (failedConversationId) showAcceptedFirstMessage(failedConversationId);
+        });
+    };
     if (!conversationId) {
-        return;
+        try {
+            conversationId = await createFirstConversation(message, draftMode, Boolean(params.resend));
+            if (firstSend) firstSend.conversationId = conversationId;
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : 'Could not start a new conversation.';
+            if (firstSend) finishFirstSend(firstSend);
+            if (!firstSend?.action.left) {
+                useChatStore.setState({ streamError: reason, streamAuthUrl: null, streamAgentCredentialRecovery: null });
+            }
+            return unsent(reason);
+        }
     }
     const turnId = makeTurnId();
-    await dispatchPlan(
+    const result = await dispatchPlan(
         conversationId,
         turnId,
         {
@@ -986,7 +1025,18 @@ export async function startOrchestrationPlan(params: StartPlanParams): Promise<v
             pendingUserMessageId: '',
         },
         true,
+        undefined,
+        firstSend,
     );
+    if (!firstSend) return;
+    finishFirstSend(firstSend);
+    // On screen, the thread already shows how planning ended and offers to try again.
+    if (result.ok || firstSend.accepted || firstSend.cancelled || !firstSend.action.left) return;
+    if (await firstMessageSaved(conversationId)) {
+        showAcceptedFirstMessage(conversationId);
+        return;
+    }
+    return unsent(result.error);
 }
 
 export async function planRegeneratedMessage(prepared: AttemptOrchestrationRequest): Promise<ElicitationSubmitResult> {

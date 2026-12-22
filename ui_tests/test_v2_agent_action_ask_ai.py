@@ -5,6 +5,7 @@ Version: 0.261.333
 Implemented in: 0.261.288
 SQL draft and debug-diagnostic coverage extended in: 0.261.329
 Inline action handoff continuity extended in: 0.261.333
+Setup return waits for the action editor to be ready before going back: 1.0.336
 
 Covers the agent editor applying a proposal to the unsaved draft with Undo, an agent turn that
 drafts a new action that blocks saving until the person finishes it in the action editor and is
@@ -311,7 +312,12 @@ def test_setup_return_without_save_keeps_thread_and_safe_undo(ask_ai_ui, return_
     panel = ask(page, "Add ticket lookup.")
     card = panel.locator("[data-editor-assist-action]")
     card.get_by_role("button", name=f"Finish setup for {NEW_ACTION_NAME} in Actions").click()
-    expect(page.get_by_label(re.compile(r"^Action name"))).to_have_value(NEW_ACTION_NAME)
+    action_name = page.get_by_label(re.compile(r"^Action name"))
+    expect(action_name).to_have_value(NEW_ACTION_NAME)
+    # The seeded name shows on the editor's first render, but its leave guard is registered in
+    # effects after that render; Back pressed in between leaves with no prompt. Act once the editor
+    # is ready to edit: the name is enabled only after the authoring check answers, later than that.
+    expect(action_name).to_be_enabled()
     if return_control == "browser-back":
         page.go_back()
     else:

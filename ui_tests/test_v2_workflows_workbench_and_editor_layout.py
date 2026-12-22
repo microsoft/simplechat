@@ -3,6 +3,7 @@
 UI tests for the V2 Workflows workbench and editor in the Admin Settings design language.
 Version: 1.0.296
 Implemented in: 0.261.271
+Updated for the current Execution card, where Chat capabilities is a choice under the one switch, and the Results card: 1.0.336
 
 These tests drive the real V2 SPA bundle against the closed workflow API fixture. They check the
 layout the redesign promises, which the behavioural workflow suites don't: one-line rows beside a
@@ -226,20 +227,22 @@ def test_editor_cards_carry_admin_status_and_the_index_moves_focus(workflow_ui):
     expect(editor).to_be_visible()
     expect(editor.get_by_role("heading", name=QUARTERLY, level=2)).to_be_focused()
 
-    for name in ("Workflow basics", "Trigger and schedule", "File Sync", "Execution",
+    for name in ("Workflow basics", "Trigger and schedule", "File Sync", "Execution", "Results",
                  "Workflow shared references", "Workflow tasks", "Alerts"):
         expect(card(page, name)).to_be_visible()
     expect(card(page, "Limits")).to_have_count(0)
     basics = card(page, "Workflow basics")
     expect(basics.get_by_text("Configured", exact=True)).to_be_visible()
     expect(card(page, "File Sync").get_by_text("Off", exact=True).first).to_be_visible()
-    expect(card(page, "Execution").get_by_text("Halt on failure · 1 retry", exact=True)).to_be_visible()
+    expect(card(page, "Execution").get_by_text(
+        "Halt on failure · 1 retry · Legacy core capabilities (unchanged)", exact=True,
+    )).to_be_visible()
 
     index = editor.get_by_role("navigation", name="On this page", exact=True)
     expect(index).to_be_visible()
-    expect(index).to_contain_text("7 sections")
+    expect(index).to_contain_text("8 sections")
     entries = index.get_by_role("link")
-    expect(entries).to_have_count(7)
+    expect(entries).to_have_count(8)
     expect(index.get_by_role("link", name=re.compile(r"^Basics\b"))).to_contain_text("Configured")
 
     # A section that isn't ready says so on its card and in the index, as Admin's do.
@@ -274,13 +277,17 @@ def test_fields_sit_beside_their_labels_and_stack_when_narrow(workflow_ui):
     assert box(dependent)["x"] > box(basics.locator("label", has_text="Runner type").first)["x"]
     assert box(dependent)["y"] > box(runner)["y"]
 
-    # Independent switches pair up on a wide card.
+    # Durable execution is the card's one switch; Chat capabilities, a choice since 0.261.343, sits
+    # below it with its label beside its control on a wide card.
+    execution = card(page, "Execution")
     durable = page.get_by_role("checkbox", name=re.compile(r"^Durable execution"))
-    capabilities = page.get_by_role("checkbox", name=re.compile(r"^Chat capabilities enabled"))
-    durable_row = card(page, "Execution").locator(".admin-switch-row").filter(has=durable)
-    capabilities_row = card(page, "Execution").locator(".admin-switch-row").filter(has=capabilities)
-    assert abs(box(durable_row)["y"] - box(capabilities_row)["y"]) < 4, "Two switches share a row on a wide card"
-    assert box(durable_row)["x"] < box(capabilities_row)["x"]
+    durable_row = execution.locator(".admin-switch-row").filter(has=durable)
+    capabilities = execution.get_by_label("Chat capabilities", exact=True)
+    capabilities_label = execution.locator("label", has_text="Chat capabilities").first
+    expect(durable_row).to_have_count(1)
+    assert box(durable_row)["y"] + box(durable_row)["height"] <= box(capabilities)["y"] + 1
+    label_box, field_box = box(capabilities_label), box(capabilities)
+    assert label_box["x"] + label_box["width"] <= field_box["x"], "A wide card puts the choice beside its label"
 
     # Reopened at phone width, so the shell collapses its rails as it does on a phone.
     ui.open(workflow_editor_path(WORKFLOW_ID), width=390, height=844)
@@ -290,12 +297,14 @@ def test_fields_sit_beside_their_labels_and_stack_when_narrow(workflow_ui):
     expect(field).to_be_visible()
     label_box, field_box = box(label), box(field)
     assert label_box["y"] + label_box["height"] <= field_box["y"] + 1, "A narrow card stacks the label above its control"
+    execution = card(page, "Execution")
     durable = page.get_by_role("checkbox", name=re.compile(r"^Durable execution"))
-    capabilities = page.get_by_role("checkbox", name=re.compile(r"^Chat capabilities enabled"))
-    durable_row = card(page, "Execution").locator(".admin-switch-row").filter(has=durable)
-    capabilities_row = card(page, "Execution").locator(".admin-switch-row").filter(has=capabilities)
-    assert abs(box(durable_row)["x"] - box(capabilities_row)["x"]) < 4, "Switches stack on a narrow card"
-    assert box(durable_row)["y"] < box(capabilities_row)["y"]
+    durable_row = execution.locator(".admin-switch-row").filter(has=durable)
+    capabilities = execution.get_by_label("Chat capabilities", exact=True)
+    capabilities_label = execution.locator("label", has_text="Chat capabilities").first
+    assert box(durable_row)["y"] < box(capabilities)["y"]
+    label_box, field_box = box(capabilities_label), box(capabilities)
+    assert label_box["y"] + label_box["height"] <= field_box["y"] + 1, "A narrow card stacks the choice under its label"
     # The page header has room to name the Changes panel in words at every width.
     changes = workflow_editor(page).get_by_role("button", name=re.compile(r"^Changes \("))
     expect(changes.get_by_text("Changes", exact=True)).to_be_visible()

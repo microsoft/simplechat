@@ -4,6 +4,7 @@ Browser regressions for Documents-style search in V2 chat catalog pickers.
 Version: 0.261.465
 Implemented in: 0.261.395
 Model persona inspection added in: 0.261.465
+Updated for the current composer (Documents field gated on documents_available): 1.0.336
 
 Runs the real Composer, Dropdown, stores, and production theme CSS; only HTTP is
 synthetic. Reuses local Chromium or configured Azure Playwright through the shared
@@ -339,6 +340,9 @@ def test_search_stays_visible_during_scrolling_and_matches_legacy_documents_styl
     page.evaluate("""() => {
         const H = window.OrchHarness;
         H.unmount('mount-a');
+        // The Documents field is offered only when the deployment reports documents ready.
+        H.stores.bootstrap.useBootstrapStore.setState(state => ({data: {...state.data,
+            features: {...state.data.features, documents_available: true}}}));
         H.mount('mount-a', 'ComposerEditor', {
             id: 'legacy-picker-reference', label: 'Answer', conversationId: null,
             draft: {text: '', contextItems: [], attachedPrompt: null, promptValues: {}, uploads: [], imageReferences: []},
