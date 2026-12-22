@@ -10,7 +10,8 @@ name: Functional test suite
 
 on:
   pull_request:
-    branches: [Development, Staging, main]
+    # feature/workspace-archive-and-hold is temporary: remove it when that branch merges into Development.
+    branches: [Development, Staging, main, feature/workspace-archive-and-hold]
   workflow_dispatch:
 
 permissions:
@@ -21,9 +22,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pull requests into Development run the selected Python test files; everything
-  # else runs all of them.
-  SELECT_ARGS: ${{ (github.event_name == 'pull_request' && github.base_ref == 'Development') && format('--base origin/{0}', github.base_ref) || '--all' }}
+  # Pull requests into Development and feature/workspace-archive-and-hold run the
+  # selected Python test files; everything else runs all of them.
+  SELECT_ARGS: ${{ (github.event_name == 'pull_request' && (github.base_ref == 'Development' || github.base_ref == 'feature/workspace-archive-and-hold')) && format('--base origin/{0}', github.base_ref) || '--all' }}
 
 jobs:
   known-failures-shrink-only:

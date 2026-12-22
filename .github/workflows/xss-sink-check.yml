@@ -5,6 +5,7 @@ on:
     branches:
       - Development
       - paullizer-react-v2-ui  # Temporary: remove when paullizer-react-v2-ui merges into Development (#1571)
+      - feature/workspace-archive-and-hold  # Temporary: remove when this branch merges into Development
     paths:
       - 'application/**/*.js'
       - 'application/**/*.html'
