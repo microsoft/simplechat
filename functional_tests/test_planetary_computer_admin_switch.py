@@ -87,6 +87,21 @@ def test_every_save_path_asks():
     } <= asking
 
 
+def test_the_editor_says_why_a_save_was_refused(environment):  # noqa: F811
+    def create(manifest):
+        updates = {**{key: value for key, value in manifest.items() if key != "id"}, "displayName": "Imagery", "description": "", "metadata": {}}
+        response = environment.client.post("/api/user/plugins?view=editor", json={
+            "updates": updates, "clear_secret_paths": [], "removed_paths": [],
+        })
+        return response.status_code, response.get_json().get("error")
+
+    assert create(PUBLIC) == (400, rules.SWITCHED_OFF_MESSAGE)
+    environment.services.settings.update(ON)
+    assert create(OWNED) == (400, rules.GEOCATALOG_SCOPE_MESSAGE)
+    assert not environment.services.writes
+    assert create(PUBLIC) == (201, None)
+
+
 def test_the_connection_test_is_refused(routes):  # noqa: F811
     namespace = routes.env.namespace
     namespace.update({

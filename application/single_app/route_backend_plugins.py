@@ -1622,6 +1622,9 @@ def _prepare_personal_action_payload(user_id, plugin, *, editor=False, existing=
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
     planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_PERSONAL, existing)
+    if planetary_computer_error and editor:
+        # The editor shows a returned error as a general one; this one says what to do.
+        raise WorkspaceAuthoringValidation(planetary_computer_error)
     if planetary_computer_error:
         return None, (jsonify({'error': planetary_computer_error}), 400)
     try:
@@ -1707,7 +1710,7 @@ def _prepare_group_action_payload(user_id, group_id, plugin, settings, existing)
     plugin_type = plugin_to_save['type']
     planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GROUP, existing)
     if planetary_computer_error:
-        return None, (jsonify({'error': planetary_computer_error}), 400)
+        raise WorkspaceAuthoringValidation(planetary_computer_error)
     try:
         _validate_action_identity_for_scope(
             plugin_to_save,
@@ -1788,7 +1791,7 @@ def _prepare_global_action_payload(user_id, plugin, settings, existing):
     plugin_type = plugin_to_save['type']
     planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GLOBAL, existing)
     if planetary_computer_error:
-        return None, (jsonify({'error': planetary_computer_error}), 400)
+        raise WorkspaceAuthoringValidation(planetary_computer_error)
     allowed_types = discover_plugin_types(include_legacy=existing is not None)
     if allowed_types is not None and plugin_type not in allowed_types:
         return None, (jsonify({'error': 'This action type is not available.'}), 400)

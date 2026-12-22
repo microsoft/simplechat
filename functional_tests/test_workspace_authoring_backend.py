@@ -545,6 +545,7 @@ def test_agent_types_create_edit_and_redact(environment, kind, vault_enabled):
 def test_every_action_type_create_edit_reload_delete(environment, kind):
     env = environment
     env.services.add_agent()
+    env.services.settings["enable_planetary_computer_action"] = True
     draft = configured_action_payload(env, kind)
     resource = create(env, "plugins", draft)
     saved_type = "databricks" if kind == "databricks_table" else kind

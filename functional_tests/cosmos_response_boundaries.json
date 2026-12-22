@@ -34316,7 +34316,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c4c6b47bfe3bd0a2e9da5be223985ce691277697832a07cc727027cac1544f1e"
+        "module_sha256": "e6b5ac3e6c57ba74c832913aabab04a7b8053eac9cf745a8978d61202eae6dd7"
       },
       "classification": "sdk-compatible",
       "contract": "The admin route still passes its exact scoped CosmosDict point read to the mapping-compatible legacy validator; IDs, ETags, destination retention checks, and missing/mismatched-record refusal remain intact. Re-reviewed for the 0.261.442 Yamcs-only module/import change: this owner's AST and storage calls are unchanged, and both affected real-owner suites passed all 13 SDK-default cases with network access blocked. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-reviewed 1.0.348: the module change adds the Planetary Computer defaults, save checks and connection test route; this owner's point reads and SDK response use are unchanged; it only reads the action's type and the plain settings.",
@@ -34339,7 +34339,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c4c6b47bfe3bd0a2e9da5be223985ce691277697832a07cc727027cac1544f1e"
+        "module_sha256": "e6b5ac3e6c57ba74c832913aabab04a7b8053eac9cf745a8978d61202eae6dd7"
       },
       "classification": "sdk-compatible",
       "contract": "The classic collection save retains its actor-partitioned SDK point mapping and mapping-compatible legacy validator; IDs, ETags, destination checks, and foreign/missing exact-record refusal remain intact. Re-reviewed for the 0.261.442 Yamcs-only module/import change: this owner's AST and storage calls are unchanged, and both affected real-owner suites passed all 13 SDK-default cases with network access blocked. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-reviewed 1.0.348: the module change adds the Planetary Computer defaults, save checks and connection test route; this owner is unchanged.",
@@ -34362,7 +34362,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c4c6b47bfe3bd0a2e9da5be223985ce691277697832a07cc727027cac1544f1e"
+        "module_sha256": "e6b5ac3e6c57ba74c832913aabab04a7b8053eac9cf745a8978d61202eae6dd7"
       },
       "classification": "response-unused",
       "contract": "The authorized probe drains scalar SELECT TOP 1 VALUE c.id query rows to verify permission; no strict document contract consumes them. Re-reviewed for the 0.261.442 Yamcs-only module/import change: this owner's AST and query consumer are unchanged, and the 13 network-blocked SDK-default owner cases preserve metadata handling, lazy draining, routing, and response-hook headers. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-reviewed 1.0.348: the module change adds the Planetary Computer defaults, save checks and connection test route; this owner is unchanged.",
