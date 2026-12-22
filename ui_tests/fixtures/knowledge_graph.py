@@ -1,8 +1,8 @@
 # knowledge_graph.py
 """
 Closed HTTP fixtures for the V2 knowledge graph section.
-Version: 1.0.342
-Implemented in: 1.0.342
+Version: 1.0.357
+Implemented in: 1.0.357
 
 `KnowledgeGraphRoutes` answers the read API of docs/explanation/features/KNOWLEDGE_GRAPH.md over a
 graph from the V2 interface's own seeded generator, and mixes into the personal, group and public

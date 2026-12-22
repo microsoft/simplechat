@@ -128,7 +128,9 @@ export function KnowledgeGraphSection({ scopeType, scopeId, canSeeVersions, docu
             {!status && loading ? <SectionSkeleton /> : null}
             {status && !status.enabled ? (
                 <EmptyState icon={<Network size={28} />} title="The knowledge graph isn't turned on for this workspace"
-                    description="Once it's turned on, the workspace's files are read and the graph is built from them." />
+                    description={`${scopeType === 'personal'
+                        ? 'You can turn it on in Settings, under Preferences, Memory and data.'
+                        : "The workspace's owner can turn it on in its Settings."} The files are then read and the graph is built from them.`} />
             ) : null}
             {status?.enabled ? (
                 <>

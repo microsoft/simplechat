@@ -4,6 +4,7 @@ Real-component browser tests for the Microsoft 365 connection cards in V2 Settin
 Version: 0.261.374
 Implemented in: 0.261.302
 Workflow authorization names and navigation implemented in: 0.261.374
+Updated for the current Settings page: 1.0.336 (preferences stub returns the administrator's available sources)
 
 The production M365Cards, Toaster and connect flow run in Chromium with the production CSS;
 only HTTP responses are deterministic. The sign-in window ends on the real callback result
@@ -57,6 +58,8 @@ PREFERENCES = {
     "sources": {"calendar": "ask", "email": "ask", "onedrive": "ask", "spo": "ask"},
     "extended_analysis": {"onedrive": "ask", "spo": "ask"},
 }
+# The sources an administrator turned on in Enterprise Connections; the cards refuse a missing list.
+AVAILABLE_SOURCES = ["calendar", "email", "onedrive", "spo"]
 CONNECTED = {
     "id": "m365-connection-ui", "status": "connected", "tenant_id": "tenant-ui", "cloud": "public",
     "account_username": "tester@contoso.test", "sources": ["email"], "authorized_scopes": ["Mail.Read"],
@@ -96,7 +99,10 @@ class SettingsApi:
             serve_static(route, path)
             return
         if request.method == "GET" and path == "/api/m365/preferences":
-            route.fulfill(json={"success": True, "preferences": PREFERENCES, "csrf_token": CSRF_TOKEN})
+            route.fulfill(json={
+                "success": True, "preferences": PREFERENCES, "csrf_token": CSRF_TOKEN,
+                "available_sources": AVAILABLE_SOURCES, "access_granted": True,
+            })
         elif request.method == "GET" and path == "/api/m365/chat/connection":
             route.fulfill(json={"success": True, "connection": self.chat_connection, "csrf_token": CSRF_TOKEN})
         elif request.method == "POST" and path == "/api/m365/chat/connection/disconnect":

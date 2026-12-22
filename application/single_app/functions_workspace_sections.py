@@ -30,6 +30,7 @@ from functions_governance import (
     is_action_scope_access_allowed,
     is_governance_access_allowed,
 )
+from functions_knowledge_graph_settings import is_knowledge_graph_allowed_for_scope
 from functions_settings import is_user_workflows_enabled_for_user
 
 # Order matters: it is the order the sections are presented in, within their groups.
@@ -47,9 +48,9 @@ WORKSPACE_SECTION_IDS = (
 )
 
 # The knowledge graph section, kept out of WORKSPACE_SECTION_IDS because it is reported only while
-# the feature is on. Every other section is always reported, with the reason it is closed; this one
-# is left out altogether until an administrator turns the feature on, and the V2 interface shows
-# nothing for a section it was not told about.
+# administrators let the workspace use it. Every other section is always reported, with the reason it
+# is closed; this one is left out altogether until then, and the V2 interface shows nothing for a
+# section it was not told about.
 KNOWLEDGE_GRAPH_SECTION_ID = "graph"
 
 # Grouping is reported with the availability so the two interfaces agree on where a
@@ -96,14 +97,14 @@ def _governance_allows(feature_key, user_id, *, scope=None):
         return True
 
 
-def knowledge_graph_section_reported(settings):
-    """Whether any workspace shows a Knowledge graph section.
+def knowledge_graph_section_reported(scope_type, scope_id, settings):
+    """Whether this workspace shows a Knowledge graph section.
 
-    The administrator's master switch only, off by default. Whether one workspace has turned its own
-    graph on is the graph's status to answer (``GET /api/knowledge-graph/.../status``), so the section
-    can open and say so.
+    The administrators' part alone, which is also what offers the owner the toggle. Whether the owner
+    has turned the graph on is its status to answer (``GET /api/knowledge-graph/.../status``), so the
+    section can open and say so.
     """
-    return bool((settings or {}).get("enable_knowledge_graph", False))
+    return is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings or {})
 
 
 def _section(enabled, reason=None):
@@ -231,7 +232,7 @@ def build_workspace_section_availability(
         "links": _section(chat_links_enabled(source_settings), CHAT_LINKS_DISABLED_REASON),
     }
 
-    if knowledge_graph_section_reported(source_settings):
+    if knowledge_graph_section_reported("personal", resolved_user_id, source_settings):
         sections[KNOWLEDGE_GRAPH_SECTION_ID] = _section(True)
 
     for section_id, section in sections.items():

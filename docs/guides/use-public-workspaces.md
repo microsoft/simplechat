@@ -139,8 +139,8 @@ sources. A new ordinary chat starts with document search off. See the
 [document-source picker]({{ '/reference/chat-controls/#react-v2-document-source-picker' | relative_url }}).
 
 From version **0.261.185**, the Owner and Admins manage the workspace's
-**Settings** (name, description, color and logo for the Owner; file downloads
-and retention for both), read its **Activity**, and chart and export its
+**Settings** (name, description, color, logo and, when an administrator allows
+it, the knowledge graph for the Owner; file downloads and retention for both), read its **Activity**, and chart and export its
 **Statistics**, which DocumentManagers can also see, under **Manage**. From
 version **0.261.448** the Owner also deletes the workspace in V2, from the
 bottom of Settings. It shows how many current documents the workspace holds and

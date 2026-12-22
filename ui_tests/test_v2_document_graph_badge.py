@@ -1,8 +1,8 @@
 # test_v2_document_graph_badge.py
 """
 Browser coverage for the knowledge graph badge on V2 documents.
-Version: 1.0.342
-Implemented in: 1.0.342
+Version: 1.0.357
+Implemented in: 1.0.357
 
 Checks each graph_status the contract defines in the documents table, the tiles and the details pane
 of the real production SPA, and that a document without one shows no badge anywhere.

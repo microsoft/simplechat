@@ -19,6 +19,7 @@ import type { ExportVisualAsset } from './exportVisuals';
 import type { GeneratedArtifact, GeneratedRunStatus } from './generatedArtifacts';
 import type { PromotionRequestBody } from './generatedArtifactActions';
 import type { MaskAction, MaskedRange, MaskSelection } from './masking';
+import { randomUuid } from './randomUuid';
 import type {
     ActiveScopePayload,
     AiNoticeFrequency,
@@ -360,7 +361,7 @@ export const regenerateOrchestrationMessage = (
     options: SelectionFields & { submission_id?: string } = {},
 ) => api.post<AttemptOrchestrationRequest>(`/api/v2/orchestration/messages/${encodeURIComponent(messageId)}/regenerate`, {
     ...options,
-    submission_id: options.submission_id || crypto.randomUUID(),
+    submission_id: options.submission_id || randomUuid(),
 });
 
 export const retryMessage = (
@@ -368,10 +369,10 @@ export const retryMessage = (
     options: SelectionFields & { model?: string; submission_id?: string } = {},
 ) => api.post<AttemptChatRequest>(`/api/message/${encodeURIComponent(messageId)}/retry`, {
     ...options,
-    submission_id: options.submission_id || crypto.randomUUID(),
+    submission_id: options.submission_id || randomUuid(),
 });
 
-export const editMessage = (messageId: string, content: string, submissionId = crypto.randomUUID()) =>
+export const editMessage = (messageId: string, content: string, submissionId = randomUuid()) =>
     api.post<AttemptChatRequest>(`/api/message/${encodeURIComponent(messageId)}/edit`, {
         content,
         submission_id: submissionId,

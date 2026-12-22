@@ -371,6 +371,11 @@ def test_the_settings_hint_is_the_public_settings_decision(public, role, status)
      "public_workspace_downloads_not_enabled"),
     ({"require_public_workspace_assignment_for_file_downloads": True,
       "file_download_allowed_public_workspace_ids": [WORKSPACE_ID]}, "edit_downloads", None),
+    ({}, "edit_knowledge_graph", "public_workspace_knowledge_graph_not_enabled"),
+    ({"enable_knowledge_graph": True, "knowledge_graph_allowed_public_workspace_ids": ["pub-other"]},
+     "edit_knowledge_graph", "public_workspace_knowledge_graph_not_enabled"),
+    ({"enable_knowledge_graph": True, "knowledge_graph_allowed_public_workspace_ids": [WORKSPACE_ID]},
+     "edit_knowledge_graph", None),
 ])
 def test_the_settings_hint_follows_the_deployment_switches(public, changes, operation, reason):
     """Outside the modelled deployment the hint still is the decision: retention opens with the public
@@ -479,6 +484,7 @@ def test_the_manage_section_reasons_are_the_policys_texts(public):
 SWITCH_VARIANTS = [
     pytest.param({"allow_public_workspace_file_downloads": False}, {}, id="downloads-admin-off"),
     pytest.param({"enable_retention_policy_public": True}, {}, id="retention-on"),
+    pytest.param({"enable_knowledge_graph": True}, {}, id="knowledge-graph-on"),
     pytest.param({}, {"disable_file_downloads": True}, id="workspace-downloads-off"),
     pytest.param(
         {"allow_public_workspace_file_downloads": False, "enable_retention_policy_public": True},
@@ -493,7 +499,8 @@ SWITCH_VARIANTS = [
 def test_every_settings_switch_variant_is_the_servers(public, role, status, settings_changes, workspace_changes):
     """The switches the settings fixture passes to public_context change every field they change on the
     server -- the settings hint, the download permission and the download operation -- and nothing else."""
-    public.settings.update(settings_changes)
+    # The fixture's one knowledge graph switch stands for "on for this workspace", so no assignment is needed.
+    public.settings.update({"knowledge_graph_require_workspace_assignment": False, **settings_changes})
     public.public_records[WORKSPACE_ID].update(workspace_changes)
     served = fixture_module.public_context(
         WORKSPACE_ID, WORKSPACE_NAME, role=role, status=status, viewer=ROLE_USERS[role],

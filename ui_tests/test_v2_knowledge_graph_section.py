@@ -1,8 +1,8 @@
 # test_v2_knowledge_graph_section.py
 """
 Browser coverage for the V2 knowledge graph section, its tabs and the overview indicator.
-Version: 1.0.342
-Implemented in: 1.0.342
+Version: 1.0.357
+Implemented in: 1.0.357
 
 Loads the real production SPA over a closed HTTP boundary that serves the read API contract from the
 interface's own generated graph. Covers personal, group and public workspaces, a public reader who is
@@ -295,6 +295,7 @@ def test_workspace_without_a_graph_says_so(make_ui):
     ui.graph["status"] = dict(DISABLED_STATUS)
     open_graph(ui)
     expect(ui.page.get_by_text("The knowledge graph isn't turned on for this workspace")).to_be_visible()
+    expect(ui.page.get_by_text("The workspace's owner can turn it on in its Settings.")).to_be_visible()
     expect(ui.page.get_by_role("tablist")).to_have_count(0)
     assert {item[0] for item in ui.graph_requests} == {"status"}
 

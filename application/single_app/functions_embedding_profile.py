@@ -33,6 +33,7 @@ EMBEDDING_PROFILE_FIELD = "embedding_profile_id"
 EMBEDDING_VECTOR_FIELDS = ("embedding", "video_ocr_embedding")
 EMBEDDING_SEARCH_INDEXES = (
     "simplechat-user-index", "simplechat-group-index", "simplechat-public-index",
+    "simplechat-graph-index",
 )
 EMBEDDING_OPERATION_FIELDS = {"api", "endpoint", "api_version", "is_apim", "auth_header"}
 

@@ -3,6 +3,7 @@
 Browser coverage for the classic safety review changes and the classic Access restricted page.
 Version: 0.261.298
 Implemented in: 0.261.297
+A modal opened and closed at once waits for Bootstrap to finish showing it, so the Close is not ignored: 1.0.336
 Requesting a suspension or block again: 0.261.298
 Reading the action select through a fixed list of actions: 0.261.298
 
@@ -27,6 +28,7 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from jinja2 import ChainableUndefined, ChoiceLoader, DictLoader, Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import Page, expect
+from ui_tests.fixtures.bootstrap_modal import wait_for_modal_shown
 
 from ui_tests.fixtures.playwright_connection import connect_options  # noqa: F401
 
@@ -183,6 +185,7 @@ def _open_review(page, log_id):
     page.locator(f'#safetyLogsTable button[data-log-id="{log_id}"][data-action="view"]').click()
     modal = page.locator("#editModal")
     expect(modal).to_be_visible()
+    wait_for_modal_shown(modal)
     return modal
 
 

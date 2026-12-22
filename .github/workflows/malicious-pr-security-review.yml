@@ -5,6 +5,7 @@ on:
     branches:
       - Development
       - paullizer-react-v2-ui  # Temporary: remove when paullizer-react-v2-ui merges into Development (#1571)
+      - feature/knowledge-graph  # Temporary: remove when feature/knowledge-graph merges into Development (#2238)
     paths:
       - 'application/**'
       - 'deployers/**'

@@ -1,0 +1,297 @@
+# functions_knowledge_graph_settings.py
+"""Whether the knowledge graph is on for a workspace, decided in one place.
+
+``is_knowledge_graph_enabled_for_scope`` answers every "is it on" question. No other
+module reads the ``enable_knowledge_graph*`` and ``knowledge_graph_*`` settings, or a
+workspace's stored toggle, to decide enablement. All of these must hold:
+
+1. ``enable_knowledge_graph``, the master switch;
+2. the switch for the scope type: ``enable_knowledge_graph_personal``,
+   ``enable_knowledge_graph_group`` or ``enable_knowledge_graph_public``;
+3. for a group or public workspace while ``knowledge_graph_require_workspace_assignment``
+   is on (its default), the workspace is on its allowlist. A missing setting counts as on,
+   so an incomplete settings document never opens the feature to every workspace;
+4. the owner's own choice: ``knowledge_graph.enabled`` on the group or public workspace
+   record, or ``knowledge_graph_enabled`` in the user's settings.
+
+``is_knowledge_graph_allowed_for_scope`` is the administrator's part alone, steps 1 to 3.
+It decides whether an owner is offered the toggle. An owner's stored choice is kept while
+administrators disallow the workspace, and has no effect until they allow it again.
+
+An unknown scope type or an empty id is never enabled. A failed read of the workspace
+record is raised, not reported as "off": a caller that removes a graph when the feature is
+turned off must not act on a storage error.
+"""
+
+import json
+
+import functions_settings
+from functions_ai_connections import filter_model_endpoints_by_capability, supports_model_capability
+from functions_model_capabilities import resolve_model_graph_extraction_score
+from functions_model_endpoint_types import resolve_model_endpoint_request_model
+
+
+KNOWLEDGE_GRAPH_SCOPE_PERSONAL = "personal"
+KNOWLEDGE_GRAPH_SCOPE_GROUP = "group"
+KNOWLEDGE_GRAPH_SCOPE_PUBLIC = "public"
+KNOWLEDGE_GRAPH_SCOPE_TYPES = (
+    KNOWLEDGE_GRAPH_SCOPE_PERSONAL,
+    KNOWLEDGE_GRAPH_SCOPE_GROUP,
+    KNOWLEDGE_GRAPH_SCOPE_PUBLIC,
+)
+KNOWLEDGE_GRAPH_WORKSPACE_FIELDS = ("enabled", "include_conversations")
+KNOWLEDGE_GRAPH_USER_SETTING = "knowledge_graph_enabled"
+KNOWLEDGE_GRAPH_RETAINED_VERSIONS_DEFAULT = 2
+KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MIN = 1
+KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MAX = 10
+
+
+def _scope_id(scope_id):
+    return scope_id.strip() if isinstance(scope_id, str) else ""
+
+
+def is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None):
+    """Whether administrators let this workspace use the knowledge graph.
+
+    This says nothing about the owner's own toggle; it is what decides if the toggle is
+    offered.
+    """
+    scope_id = _scope_id(scope_id)
+    if scope_type not in KNOWLEDGE_GRAPH_SCOPE_TYPES or not scope_id:
+        return False
+    source = functions_settings.get_settings() if settings is None else settings
+    if not isinstance(source, dict) or not source.get("enable_knowledge_graph", False):
+        return False
+    if scope_type == KNOWLEDGE_GRAPH_SCOPE_PERSONAL:
+        return bool(source.get("enable_knowledge_graph_personal", False))
+    if not source.get(f"enable_knowledge_graph_{scope_type}", True):
+        return False
+    if not source.get("knowledge_graph_require_workspace_assignment", True):
+        return True
+    if scope_type == KNOWLEDGE_GRAPH_SCOPE_GROUP:
+        allowed = functions_settings.normalize_knowledge_graph_allowed_group_ids(
+            source.get("knowledge_graph_allowed_group_ids")
+        )
+    else:
+        allowed = functions_settings.normalize_knowledge_graph_allowed_public_workspace_ids(
+            source.get("knowledge_graph_allowed_public_workspace_ids")
+        )
+    return scope_id in allowed
+
+
+def get_workspace_knowledge_graph_settings(workspace):
+    """A group or public workspace record's stored toggles, each ``False`` unless stored as ``True``."""
+    stored = workspace.get("knowledge_graph") if isinstance(workspace, dict) else None
+    stored = stored if isinstance(stored, dict) else {}
+    return {field: stored.get(field) is True for field in KNOWLEDGE_GRAPH_WORKSPACE_FIELDS}
+
+
+def _owner_enabled(scope_type, scope_id):
+    # The record readers are imported here, not at the top, so the group and public settings
+    # policies, which decide only from the values they are given, can import this module
+    # without loading the workspace storage modules.
+    if scope_type == KNOWLEDGE_GRAPH_SCOPE_PERSONAL:
+        # The snapshot reader never creates or repairs the document, and a background job
+        # has no signed-in user to match.
+        document = functions_settings.read_user_settings_snapshot(scope_id, allow_cross_user=True)
+        return (document.get("settings") or {}).get(KNOWLEDGE_GRAPH_USER_SETTING) is True
+    if scope_type == KNOWLEDGE_GRAPH_SCOPE_GROUP:
+        from functions_group import find_group_by_id
+
+        workspace = find_group_by_id(scope_id)
+    else:
+        from functions_public_workspaces import find_public_workspace_by_id
+
+        workspace = find_public_workspace_by_id(scope_id)
+    return get_workspace_knowledge_graph_settings(workspace)["enabled"]
+
+
+def is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None):
+    """Whether the knowledge graph is on for this workspace: allowed by administrators and
+    turned on by its owner. The workspace record is read only when administrators allow it."""
+    if not is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings):
+        return False
+    return _owner_enabled(scope_type, _scope_id(scope_id))
+
+
+# ---------------------------------------------------------------------------
+# The extraction model
+# ---------------------------------------------------------------------------
+
+def resolve_knowledge_graph_extraction_model_selection(selection, endpoints, multi_endpoint_enabled=True):
+    """Re-resolve the graph extraction model. See ``functions_settings.resolve_model_selection``."""
+    return functions_settings.resolve_model_selection(
+        selection, endpoints, multi_endpoint_enabled, label="Knowledge graph extraction model",
+    )
+
+
+def get_knowledge_graph_extraction_model_selection(settings=None):
+    """The chosen extraction model as ``{endpoint_id, model_id, provider}``, empty when none is chosen.
+
+    This is the ``model_selection`` the extraction functions take. While AI Connections are
+    off the stored selection is empty and the model is a classic deployment, so its name is
+    returned as ``model_id`` with no endpoint.
+    """
+    source = functions_settings.get_settings() if settings is None else settings
+    source = source if isinstance(source, dict) else {}
+    stored = source.get("knowledge_graph_extraction_model_selection")
+    stored = stored if isinstance(stored, dict) else {}
+    selection = {field: str(stored.get(field) or "").strip() for field in ("endpoint_id", "model_id", "provider")}
+    if source.get("enable_multi_model_endpoints", False):
+        return selection if selection["endpoint_id"] and selection["model_id"] else dict.fromkeys(selection, "")
+    deployment = str(source.get("knowledge_graph_extraction_model") or "").strip()
+    return {"endpoint_id": "", "model_id": deployment, "provider": "aoai" if deployment else ""}
+
+
+def mark_suggested_graph_extraction_model(entries):
+    """Set ``graph_extraction_suggested`` on each entry: ``True`` for the highest measured score.
+
+    An unmeasured model is never suggested, and neither is one that scored 0, so nothing is
+    suggested until a model is measured. The first of several equal entries wins, so the
+    suggestion follows the order the picker shows.
+    """
+    best = None
+    for entry in entries:
+        entry["graph_extraction_suggested"] = False
+        score = entry.get("graph_extraction_score")
+        if type(score) is int and score > 0 and (best is None or score > best["graph_extraction_score"]):
+            best = entry
+    if best is not None:
+        best["graph_extraction_suggested"] = True
+    return entries
+
+
+def _available_extraction_models(settings):
+    """``(endpoint_id, model_id, model)`` for each chat model administrators have made available.
+
+    A classic deployment, used while AI Connections are off, has no endpoint and is named by
+    its deployment.
+    """
+    if settings.get("enable_multi_model_endpoints", bool(settings.get("model_endpoints"))):
+        for endpoint in filter_model_endpoints_by_capability(settings.get("model_endpoints")):
+            for model in endpoint.get("models") or []:
+                if model.get("enabled", True):
+                    yield str(endpoint.get("id") or ""), str(model.get("id") or ""), model
+        return
+    if settings.get("enable_gpt_apim", False):
+        models = [name.strip() for name in str(settings.get("azure_apim_gpt_deployment") or "").split(",")]
+    else:
+        selected = settings.get("gpt_model")
+        models = (selected.get("selected") if isinstance(selected, dict) else None) or []
+    for model in models:
+        name = model if isinstance(model, str) else (model.get("deploymentName") or model.get("deployment") or "")
+        if name and supports_model_capability(model, "chat", "aoai"):
+            yield "", str(name), model
+
+
+def build_graph_extraction_model_scores(settings):
+    """The scores the classic settings page shows next to each available extraction model."""
+    source = settings if isinstance(settings, dict) else {}
+    return mark_suggested_graph_extraction_model([
+        {
+            "endpoint_id": endpoint_id,
+            "model_id": model_id,
+            "graph_extraction_score": resolve_model_graph_extraction_score(model),
+        }
+        for endpoint_id, model_id, model in _available_extraction_models(source)
+    ])
+
+
+# ---------------------------------------------------------------------------
+# The classic settings form
+# ---------------------------------------------------------------------------
+
+def _submitted_model_selection(form_data, current):
+    """``(selection, warning)`` from the form's hidden field, keeping the stored one if it is unreadable."""
+    raw = form_data.get("knowledge_graph_extraction_model_selection_json") or "{}"
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        parsed = None
+    if isinstance(parsed, dict):
+        return parsed, None
+    return (
+        current.get("knowledge_graph_extraction_model_selection") or {},
+        "The knowledge graph extraction model could not be read, so it was not changed.",
+    )
+
+
+def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoint_enabled, parse_int):
+    """Read the knowledge graph fields of the classic settings form.
+
+    Returns ``(updates, warnings)``: the settings to store and any messages to show the
+    administrator. ``parse_int(raw, fallback, field, default)`` is the form handler's own
+    integer reader.
+    """
+    warnings = []
+    selection, warning = _submitted_model_selection(form_data, current)
+    if warning:
+        warnings.append(warning)
+    selection, reason = resolve_knowledge_graph_extraction_model_selection(
+        selection, endpoints, multi_endpoint_enabled=multi_endpoint_enabled,
+    )
+    if reason:
+        warnings.append(reason)
+
+    if not multi_endpoint_enabled:
+        model_name = str(form_data.get("knowledge_graph_extraction_model") or "").strip()
+    elif selection["model_id"]:
+        endpoint = next(entry for entry in endpoints if entry.get("id") == selection["endpoint_id"])
+        model = next(entry for entry in endpoint["models"] if entry.get("id") == selection["model_id"])
+        model_name = str(resolve_model_endpoint_request_model(endpoint, model) or "").strip()
+    else:
+        model_name = ""
+
+    retained = parse_int(
+        form_data.get("knowledge_graph_retained_versions"),
+        current.get("knowledge_graph_retained_versions", KNOWLEDGE_GRAPH_RETAINED_VERSIONS_DEFAULT),
+        "knowledge_graph_retained_versions",
+        KNOWLEDGE_GRAPH_RETAINED_VERSIONS_DEFAULT,
+    )
+    updates = {
+        key: form_data.get(key) == "on"
+        for key in (
+            "enable_knowledge_graph",
+            "enable_knowledge_graph_personal",
+            "enable_knowledge_graph_group",
+            "enable_knowledge_graph_public",
+            "knowledge_graph_require_workspace_assignment",
+        )
+    }
+    updates.update({
+        "knowledge_graph_allowed_group_ids": functions_settings.normalize_knowledge_graph_allowed_group_ids(
+            form_data.get("knowledge_graph_allowed_group_ids", "")
+        ),
+        "knowledge_graph_allowed_public_workspace_ids": (
+            functions_settings.normalize_knowledge_graph_allowed_public_workspace_ids(
+                form_data.get("knowledge_graph_allowed_public_workspace_ids", "")
+            )
+        ),
+        "knowledge_graph_extraction_model": model_name,
+        "knowledge_graph_extraction_model_selection": selection,
+        "knowledge_graph_retained_versions": min(
+            max(retained, KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MIN), KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MAX,
+        ),
+    })
+    return updates, warnings
+
+
+__all__ = [
+    "KNOWLEDGE_GRAPH_RETAINED_VERSIONS_DEFAULT",
+    "KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MAX",
+    "KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MIN",
+    "KNOWLEDGE_GRAPH_SCOPE_GROUP",
+    "KNOWLEDGE_GRAPH_SCOPE_PERSONAL",
+    "KNOWLEDGE_GRAPH_SCOPE_PUBLIC",
+    "KNOWLEDGE_GRAPH_SCOPE_TYPES",
+    "KNOWLEDGE_GRAPH_USER_SETTING",
+    "KNOWLEDGE_GRAPH_WORKSPACE_FIELDS",
+    "build_graph_extraction_model_scores",
+    "get_knowledge_graph_extraction_model_selection",
+    "get_workspace_knowledge_graph_settings",
+    "is_knowledge_graph_allowed_for_scope",
+    "is_knowledge_graph_enabled_for_scope",
+    "mark_suggested_graph_extraction_model",
+    "parse_knowledge_graph_admin_form",
+    "resolve_knowledge_graph_extraction_model_selection",
+]

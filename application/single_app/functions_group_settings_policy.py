@@ -26,6 +26,8 @@ routes' outcomes):
 - ``edit_retention`` needs the owner or an admin, with group workspaces and
   ``enable_retention_policy_group`` on, the switch the classic manage page shows
   its retention section by;
+- ``edit_knowledge_graph`` needs the owner, and the administrator's permission for the
+  group (``is_knowledge_graph_allowed_for_scope``). It has no classic writer;
 - ``view_activity`` and ``view_stats`` need the owner or an admin, and
   ``view_file_count`` the owner, in every status, as the classic reads.
 
@@ -37,6 +39,7 @@ The decision reads only the values it is given.
 """
 
 from functions_group_directory_policy import GROUP_CREATION_ROLE_REQUIRED, group_creation_role_missing
+from functions_knowledge_graph_settings import KNOWLEDGE_GRAPH_SCOPE_GROUP, is_knowledge_graph_allowed_for_scope
 from functions_settings import is_group_workspace_file_download_admin_enabled
 
 
@@ -49,6 +52,7 @@ GROUP_SETTINGS_OPERATIONS = (
     "edit_logo",
     "edit_downloads",
     "edit_retention",
+    "edit_knowledge_graph",
     "view_activity",
     "view_stats",
     "view_file_count",
@@ -68,12 +72,21 @@ GROUP_MANAGER_REQUIRED = "group_manager_required"
 GROUP_STATUS_UNAVAILABLE = "group_status_unavailable"
 GROUP_DOWNLOADS_NOT_ENABLED = "group_downloads_not_enabled"
 GROUP_RETENTION_DISABLED = "group_retention_disabled"
+GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED = "group_knowledge_graph_not_enabled"
 
 
 def group_retention_enabled(settings):
     """Whether group retention policies are on: group workspaces and the group retention switch."""
     source = settings if isinstance(settings, dict) else {}
     return bool(source.get("enable_group_workspaces", False)) and bool(source.get("enable_retention_policy_group", False))
+
+
+def group_knowledge_graph_allowed(settings, group):
+    """Whether administrators let this group use the knowledge graph, whatever its owner chose."""
+    group_id = group.get("id") if isinstance(group, dict) else None
+    return is_knowledge_graph_allowed_for_scope(
+        KNOWLEDGE_GRAPH_SCOPE_GROUP, group_id, settings if isinstance(settings, dict) else {},
+    )
 
 
 def group_settings_read_only(group):
@@ -117,6 +130,12 @@ def group_settings_decisions(role, group, settings, session_roles):
         decisions["edit_retention"] = GROUP_RETENTION_DISABLED
     else:
         decisions["edit_retention"] = None
+    if not owner:
+        decisions["edit_knowledge_graph"] = GROUP_OWNER_REQUIRED
+    elif not group_knowledge_graph_allowed(settings, group):
+        decisions["edit_knowledge_graph"] = GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED
+    else:
+        decisions["edit_knowledge_graph"] = None
     decisions["view_activity"] = None if manager else GROUP_MANAGER_REQUIRED
     decisions["view_stats"] = None if manager else GROUP_MANAGER_REQUIRED
     decisions["view_file_count"] = None if owner else GROUP_OWNER_REQUIRED
@@ -143,6 +162,7 @@ def build_group_settings_management(role, group, settings, session_roles):
 
 __all__ = [
     "GROUP_DOWNLOADS_NOT_ENABLED",
+    "GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED",
     "GROUP_MANAGER_REQUIRED",
     "GROUP_OWNER_REQUIRED",
     "GROUP_PROFILE_OPERATIONS",
@@ -154,6 +174,7 @@ __all__ = [
     "GROUP_SETTINGS_WRITABLE_STATUSES",
     "GROUP_STATUS_UNAVAILABLE",
     "build_group_settings_management",
+    "group_knowledge_graph_allowed",
     "group_retention_enabled",
     "group_settings_decisions",
     "group_settings_operations",

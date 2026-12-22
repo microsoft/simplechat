@@ -4,6 +4,8 @@ Azure Playwright-ready chat, workflow, and Approvals pending-delivery regression
 
 Version: 0.261.038
 Implemented in: 0.261.038
+Updated for the current chat and workflow pages: 1.0.336 (workflow activity loads as an ES module; a chat with
+no known action stays quiet on a background storage error; shared action events no longer trigger list reads)
 
 Reuses the M365 suite's DefaultAzureCredential / azure-mgmt-playwright workspace
 fixture, or its identical local Chromium fallback. Real local chat modules consume
@@ -27,6 +29,7 @@ from test_m365_lifecycle_and_approvals import (
     ORIGIN,
     approval,
     initialize_chat,
+    load_workflow_activity,
     m365_browser,  # noqa: F401 - pytest fixture used by the tests below
     start_chat_stream,
     ui,
@@ -571,10 +574,16 @@ def test_recovery_query_surfaces_storage_errors_and_paginates(pending_ui):
     pending.list_failure = ({"success": False, "error": "storage_unavailable"}, 503)
     page.goto(f"{ORIGIN}/chats")
     initialize_chat(page)
-    page.evaluate("() => window.messagesModule.loadMessages('visible-conversation')")
-    expect(page.locator("#chat-m365-pending-actions")).to_contain_text("not an empty inbox")
+    with page.expect_response(lambda response: urlsplit(response.url).path == PENDING_PATH and response.status == 503):
+        page.evaluate("() => window.messagesModule.loadMessages('visible-conversation')")
+    # The chat's own background load stays quiet while it knows of no saved action (so an
+    # unrelated storage hiccup does not warn during ordinary prompts), and it never claims
+    # the conversation has nothing waiting.
+    section = page.locator("#chat-m365-pending-actions")
+    expect(section).to_be_hidden()
+    expect(section).not_to_contain_text("No Microsoft 365 outgoing actions are waiting.")
     pending.list_failure = None
-    page.get_by_role("button", name="Refresh outgoing actions").click()
+    page.evaluate("() => window.SimpleChatM365PendingActions.refreshConversation('visible-conversation')")
     expect(page.locator(".m365-pending-action-card")).to_have_count(1)
     page.get_by_role("button", name="Load more outgoing actions").click()
     expect(page.locator(".m365-pending-action-card")).to_have_count(2)
@@ -582,6 +591,13 @@ def test_recovery_query_surfaces_storage_errors_and_paginates(pending_ui):
     expect(page.locator(".m365-pending-action-card")).to_have_count(3)
     assert all(query["conversation_id"] == ["visible-conversation"] for query in pending.queries)
     assert pending.queries[-1]["continuation_token"] == ["2"]
+    # Once saved actions are known, a storage error on an explicit refresh is surfaced and
+    # the known cards stay: it is not an empty inbox.
+    pending.list_failure = ({"success": False, "error": "storage_unavailable"}, 503)
+    page.get_by_role("button", name="Refresh outgoing actions").click()
+    expect(section).to_contain_text("not an empty inbox")
+    expect(page.locator(".m365-pending-action-card")).to_have_count(3)
+    pending.list_failure = None
     assert not pending.writes
     assert not api.chat_requests
     assert not api.errors
@@ -659,7 +675,7 @@ def test_owner_workflow_refresh_does_not_require_hidden_conversation_access(pend
     pending.records[action["id"]] = action
     pending.readable_conversations[action["id"]] = set()
     page.goto(f"{ORIGIN}/workflow-controls")
-    page.add_script_tag(url=f"{ORIGIN}/static/js/workflow/workflow-activity.js")
+    load_workflow_activity(page)
     page.evaluate("action => renderPendingActionControls({ pending_action: action })", action)
     card(page).get_by_role("button", name="Refresh status", exact=True).click()
     expect(card(page)).to_contain_text("Current server status loaded")
@@ -670,7 +686,25 @@ def test_owner_workflow_refresh_does_not_require_hidden_conversation_access(pend
     assert not api.errors
 
 
+def track_shared_message(page, message_id, action_ids):
+    """A shared message that carries saved action references, as the collaboration renderer passes it."""
+    page.evaluate("""({ messageId, actionIds }) => {
+        const node = document.createElement('div');
+        node.dataset.messageId = messageId;
+        node.dataset.conversationId = 'visible-conversation';
+        (document.getElementById('chatbox') || document.body).appendChild(node);
+        window.SimpleChatM365PendingActions.trackMessage(node, {
+            id: messageId, conversation_id: 'visible-conversation',
+            metadata: { m365_pending_action_ids: actionIds, m365_request_id: 'collaboration-pending-request' },
+        });
+    }""", {"messageId": message_id, "actionIds": action_ids})
+
+
 def test_collaboration_reference_events_refresh_active_cards_after_inflight_reads(pending_ui):
+    # Since 0.261.049 the shared event stream and the outgoing-action list are decoupled: a
+    # collaboration.m365.pending_action event no longer triggers a list read. Cards for a
+    # shared conversation arrive through the saved message's references, and those must
+    # survive an empty list page that was already in flight.
     page, api, pending = pending_ui
     pending.include_in_list = True
     page.goto(f"{ORIGIN}/chats")
@@ -678,14 +712,18 @@ def test_collaboration_reference_events_refresh_active_cards_after_inflight_read
     page.evaluate("() => window.SimpleChatM365PendingActions.refreshConversation('visible-conversation')")
     guard_original_resume(page)
     reads_before = len(pending.queries)
+    details_before = len(pending.detail_requests)
     emit_collaboration_action_refs(page, ["unrelated"], "another-conversation")
+    emit_collaboration_action_refs(page, ["event-zero"])
+    expect(page.locator(".m365-pending-action-card")).to_have_count(0)
     assert len(pending.queries) == reads_before
+    assert len(pending.detail_requests) == details_before
     pending.hold_next_list = True
     with page.expect_request(lambda request: urlsplit(request.url).path == PENDING_PATH):
         page.evaluate("() => { void window.SimpleChatM365PendingActions.refreshConversation('visible-conversation'); }")
     first = shared_action("event-one")
     pending.records[first["id"]] = first
-    emit_collaboration_action_refs(page, [first["id"]])
+    track_shared_message(page, "shared-message-one", [first["id"]])
     assert pending.held_list is not None
     pending.held_list.fulfill(
         content_type="application/json",
@@ -694,7 +732,7 @@ def test_collaboration_reference_events_refresh_active_cards_after_inflight_read
     expect(card(page, first["id"])).to_be_visible()
     second = shared_action("event-two")
     pending.records[second["id"]] = second
-    emit_collaboration_action_refs(page, [second["id"]])
+    track_shared_message(page, "shared-message-two", [second["id"]])
     expect(page.locator(".m365-pending-action-card")).to_have_count(2)
     reads_before = len(pending.queries)
     emit_collaboration_action_refs(page, [second["id"]])
@@ -702,6 +740,7 @@ def test_collaboration_reference_events_refresh_active_cards_after_inflight_read
     page.evaluate("() => window.chatCollaboration.deactivateConversation()")
     emit_collaboration_action_refs(page, ["late-after-deactivation"])
     assert len(pending.queries) == reads_before
+    expect(page.locator(".m365-pending-action-card")).to_have_count(2)
     expect(card(page, first["id"]).get_by_role("button", name="Send", exact=True)).to_have_count(0)
     assert not pending.writes
     assert not api.chat_requests
@@ -847,7 +886,7 @@ def test_send_sharing_approval_refreshes_only_the_same_card(pending_ui, surface)
         open_chat(page, api, [action])
     else:
         page.goto(f"{ORIGIN}/workflow-controls")
-        page.add_script_tag(url=f"{ORIGIN}/static/js/workflow/workflow-activity.js")
+        load_workflow_activity(page)
         page.evaluate("action => renderPendingActionControls({ pending_action: action })", action)
     guard_original_resume(page)
     card(page).get_by_role("button", name="Send", exact=True).click()
@@ -1098,7 +1137,7 @@ def test_countdown_only_refreshes_and_tears_down_with_the_view(pending_ui, surfa
         open_chat(page, api, [action])
     else:
         page.goto(f"{ORIGIN}/workflow-controls")
-        page.add_script_tag(url=f"{ORIGIN}/static/js/workflow/workflow-activity.js")
+        load_workflow_activity(page)
         page.evaluate("action => renderPendingActionControls({ pending_action: action })", action)
     expect(card(page).get_by_role("button", name="Send now", exact=True)).to_be_visible()
     page.clock.fast_forward(3500)
@@ -1127,7 +1166,7 @@ def test_workflow_focus_refreshes_an_action_changed_elsewhere(pending_ui):
     action = pending_action(workflow_id="workflow", run_id="run")
     pending.records[action["id"]] = copy.deepcopy(action)
     page.goto(f"{ORIGIN}/workflow-controls")
-    page.add_script_tag(url=f"{ORIGIN}/static/js/workflow/workflow-activity.js")
+    load_workflow_activity(page)
     page.evaluate("action => renderPendingActionControls({ pending_action: action })", action)
     expect(card(page).get_by_role("button", name="Send", exact=True)).to_be_enabled()
     pending.update(action["id"], status="sent", can_send_now=False, can_approve=False, can_cancel=False)

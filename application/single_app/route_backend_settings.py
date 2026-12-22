@@ -382,6 +382,11 @@ def run_admin_settings_connection_test(payload):
         return jsonify({'error': str(exc)}), 500
 
 
+# The knowledge graph index is only created on request, so no page checks it by itself.
+SEARCH_INDEX_TYPES = ('user', 'group', 'public', 'graph')
+INVALID_INDEX_TYPE_MESSAGE = 'Invalid indexType. Must be "user", "group", "public", or "graph"'
+
+
 def _index_settings_for_revision(expected_etag=None):
     settings = get_settings(use_cosmos=expected_etag is not None)
     if expected_etag is not None and settings.get("_etag") != expected_etag:
@@ -407,7 +412,7 @@ def auto_fix_index_fields(
     """
     Automatically fix missing fields in an Azure AI Search index.
         Args:
-        idx_type (str): Type of index ('user', 'group', or 'public')
+        idx_type (str): Type of index, one of SEARCH_INDEX_TYPES
         user_id (str): User ID triggering the fix
         admin_email (str): Admin email if available
         
@@ -696,7 +701,7 @@ def register_route_backend_settings(bp):
             if not isinstance(data, dict):
                 log_event("[EMBEDDING] Invalid index check request.", level=logging.WARNING)
                 return jsonify({'error': 'Index check payload must be an object.'}), 400
-            idx_type = data.get('indexType')  # 'user', 'group', or 'public'
+            idx_type = data.get('indexType')
             auto_fix = data.get('autoFix', True)  # Default to auto-fix enabled
             expected_etag = data.get('settings_etag')
             if expected_etag is not None and (
@@ -705,8 +710,8 @@ def register_route_backend_settings(bp):
                 log_event("[EMBEDDING] Invalid index check revision.", level=logging.WARNING)
                 return jsonify({'error': 'The settings revision is invalid.'}), 400
 
-            if not idx_type or idx_type not in ['user', 'group', 'public']:
-                return jsonify({'error': 'Invalid indexType. Must be "user", "group", or "public"'}), 400
+            if idx_type not in SEARCH_INDEX_TYPES:
+                return jsonify({'error': INVALID_INDEX_TYPE_MESSAGE}), 400
 
             # load your golden JSON
             fname = secure_filename(f'ai_search-index-{idx_type}.json')
@@ -830,7 +835,9 @@ def register_route_backend_settings(bp):
     def fix_index_fields():
         try:
             data     = request.get_json(force=True)
-            idx_type = data.get('indexType')  # 'user' or 'group'
+            idx_type = data.get('indexType')
+            if idx_type not in SEARCH_INDEX_TYPES:
+                return jsonify({'error': INVALID_INDEX_TYPE_MESSAGE}), 400
 
             # load your “golden” JSON schema
             json_name = secure_filename(f'ai_search-index-{idx_type}.json')
@@ -921,10 +928,10 @@ def register_route_backend_settings(bp):
         """Create an AI Search index from scratch using the JSON schema."""
         try:
             data = request.get_json(force=True)
-            idx_type = data.get('indexType')  # 'user', 'group', or 'public'
+            idx_type = data.get('indexType')
 
-            if not idx_type or idx_type not in ['user', 'group', 'public']:
-                return jsonify({'error': 'Invalid indexType. Must be "user", "group", or "public"'}), 400
+            if idx_type not in SEARCH_INDEX_TYPES:
+                return jsonify({'error': INVALID_INDEX_TYPE_MESSAGE}), 400
 
             # Load the JSON schema
             json_name = secure_filename(f'ai_search-index-{idx_type}.json')

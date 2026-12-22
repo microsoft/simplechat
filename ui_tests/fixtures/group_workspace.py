@@ -879,11 +879,11 @@ def prompt_management(role, status):
 
 # --- settings_management: a self-contained port of functions_group_settings_policy.py ------------
 # The operations in the server's order (GROUP_SETTINGS_OPERATIONS), and the settings the modelled
-# deployment gives the policy: the administrator's group downloads allowed, group retention off, and
-# no CreateGroups role requirement.
+# deployment gives the policy: the administrator's group downloads allowed, group retention and the
+# knowledge graph off, and no CreateGroups role requirement.
 GROUP_SETTINGS_OPERATIONS = (
     "edit_name", "edit_description", "edit_color", "edit_logo", "edit_downloads",
-    "edit_retention", "view_activity", "view_stats", "view_file_count",
+    "edit_retention", "edit_knowledge_graph", "view_activity", "view_stats", "view_file_count",
 )
 GROUP_SETTINGS_READ_ONLY_STATUSES = ("locked", "inactive")
 # As the server's GROUP_SETTINGS_WRITABLE_STATUSES (0.261.157): the only statuses in which the profile
@@ -903,6 +903,7 @@ GROUP_CREATION_ROLE_REQUIRED = "create_groups_role_required"
 GROUP_STATUS_UNAVAILABLE = "group_status_unavailable"
 GROUP_DOWNLOADS_NOT_ENABLED = "group_downloads_not_enabled"
 GROUP_RETENTION_DISABLED = "group_retention_disabled"
+GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED = "group_knowledge_graph_not_enabled"
 
 # The reviewed refusal text, verbatim from functions_group_settings.REFUSAL_MESSAGES.
 GROUP_SETTINGS_REFUSAL_MESSAGES = {
@@ -914,6 +915,7 @@ GROUP_SETTINGS_REFUSAL_MESSAGES = {
         "This group is locked or inactive, so its name, description, color and logo can't be changed.",
     GROUP_DOWNLOADS_NOT_ENABLED: "An administrator hasn't turned on file downloads for this group.",
     GROUP_RETENTION_DISABLED: "Retention policies aren't turned on for group workspaces.",
+    GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED: "An administrator hasn't turned on the knowledge graph for this group.",
 }
 # An unrecognized status has its own profile/logo refusal text, verbatim from functions_group_settings.
 # functions_group_settings.refusal() picks it in place of the "locked or inactive" sentence when the
@@ -973,6 +975,7 @@ def group_settings_flags(group=None):
         "retention_enabled": False,
         "create_role_required": False,
         "has_create_role": True,
+        "knowledge_graph_allowed": False,
     }
     if isinstance(source, dict):
         flags.update({key: bool(source[key]) for key in flags if key in source})
@@ -980,7 +983,7 @@ def group_settings_flags(group=None):
 
 
 def settings_decisions(role, status, *, downloads_admin=True, retention_enabled=False,
-                       create_role_required=False, has_create_role=True):
+                       create_role_required=False, has_create_role=True, knowledge_graph_allowed=False):
     """Return ``{operation: None or reason}`` for every operation, in the server's order.
 
     A self-contained port of functions_group_settings_policy.group_settings_decisions: the profile and
@@ -1019,6 +1022,10 @@ def settings_decisions(role, status, *, downloads_admin=True, retention_enabled=
         decisions["edit_retention"] = GROUP_RETENTION_DISABLED
     else:
         decisions["edit_retention"] = None
+    if not owner:
+        decisions["edit_knowledge_graph"] = GROUP_OWNER_REQUIRED
+    else:
+        decisions["edit_knowledge_graph"] = None if knowledge_graph_allowed else GROUP_KNOWLEDGE_GRAPH_NOT_ENABLED
     decisions["view_activity"] = None if manager else GROUP_MANAGER_REQUIRED
     decisions["view_stats"] = None if manager else GROUP_MANAGER_REQUIRED
     decisions["view_file_count"] = None if owner else GROUP_OWNER_REQUIRED
@@ -1041,7 +1048,7 @@ def settings_management(role, status, **flags):
 
 
 def _settings_kwargs(flags):
-    """Map an internal settings-flags dict to the four ``group_context`` keyword switches it feeds.
+    """Map an internal settings-flags dict to the ``group_context`` keyword switches it feeds.
 
     ``group_settings_flags`` fills any absent switch with the modelled deployment's default, so a
     partial dict (one test turning retention on, say) rebuilds a complete, consistent context.
@@ -1052,6 +1059,7 @@ def _settings_kwargs(flags):
         "enable_retention_policy_group": resolved["retention_enabled"],
         "require_member_of_create_group": resolved["create_role_required"],
         "holds_create_groups_role": resolved["has_create_role"],
+        "enable_knowledge_graph": resolved["knowledge_graph_allowed"],
     }
 
 
@@ -1073,7 +1081,7 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
                   enable_extract_meta_data=False, allow_group_agents=True, allow_group_plugins=True,
                   allow_group_workspace_file_downloads=True, enable_retention_policy_group=False,
                   require_member_of_create_group=False, holds_create_groups_role=True,
-                  disable_file_downloads=False):
+                  disable_file_downloads=False, enable_knowledge_graph=False):
     """The selected-group context the server builds, as a fresh copy on every call.
 
     `enable_extract_meta_data` turns metadata extraction on, as the document fixtures' deployment does.
@@ -1081,11 +1089,12 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
     as managing them also needs group plugins. `allow_group_agents=False` switches group agents off, and
     with them group actions and the Call agent tools, which both need group agents on the server.
 
-    The four settings switches feed the native group settings policy, each named for the server setting
+    The five settings switches feed the native group settings policy, each named for the server setting
     it stands for so one dict configures both this fixture and the real builder: whether the
     administrator allows group file downloads, whether group retention is on, whether creating a group's
-    profile needs the CreateGroups app role, and whether the caller holds it. The defaults are the
-    deployment the context parity test pins: downloads on, retention off and no CreateGroups requirement.
+    profile needs the CreateGroups app role, whether the caller holds it, and whether the knowledge
+    graph is on for the group. The defaults are the deployment the context parity test pins: downloads
+    on, retention and the knowledge graph off, and no CreateGroups requirement.
     """
     status = status if status in GROUP_STATUSES else "unknown"
     status_reason = group_status_reason(status)
@@ -1094,13 +1103,14 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
     manager = role in GROUP_CONTENT_MANAGER_ROLES
     automation = role in WRITER_ROLES
     actions_available = allow_group_agents and allow_group_plugins
-    # The four settings switches, mapped to the internal flag names settings_decisions and
+    # The settings switches, mapped to the internal flag names settings_decisions and
     # settings_management read, so the manage sections and the settings hint model one deployment.
     settings_flags = {
         "downloads_admin": allow_group_workspace_file_downloads,
         "retention_enabled": enable_retention_policy_group,
         "create_role_required": require_member_of_create_group,
         "has_create_role": holds_create_groups_role,
+        "knowledge_graph_allowed": enable_knowledge_graph,
     }
     downloads_enabled = settings_flags["downloads_admin"] and not disable_file_downloads
 
@@ -1156,6 +1166,9 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
     # Admins in a status that can be viewed, as build_group_workspace_context builds it.
     links_manager = role in CHAT_LINK_WORKSPACE_MANAGER_ROLES
     sections["links"] = section("sharing", links_manager, links_manager, CHAT_LINKS_MANAGER_REASON)
+    # The knowledge graph section is left out, not closed, until administrators allow the group.
+    if enable_knowledge_graph:
+        sections["graph"] = section("knowledge", True, manage_manager, None)
     return {
         "schema_version": 1, "enabled": True, "viewer_id": viewer,
         "scope": {"kind": "group", "id": identifier},
@@ -1421,8 +1434,9 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             "logo_version": 1,
             "disable_file_downloads": False,
             "retention": {"conversation_retention_days": "default", "document_retention_days": "default"},
+            "knowledge_graph": {"enabled": False, "include_conversations": False},
         }
-        for section in ("profile", "logo", "downloads", "retention"):
+        for section in ("profile", "logo", "downloads", "retention", "knowledge_graph"):
             self.settings_revisions[(group_id, section)] = 0
         self.group_settings_flags_by_id.setdefault(group_id, {})
         # A modest, deterministic activity feed and statistics window so the views render real
@@ -1994,6 +2008,10 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
                 },
                 "revision": self._settings_revision(group_id, "retention"),
             }
+        if flags["knowledge_graph_allowed"]:
+            read["knowledge_graph"] = {
+                **store["knowledge_graph"], "revision": self._settings_revision(group_id, "knowledge_graph"),
+            }
         return read
 
     def _group_logo(self, route, entry):
@@ -2090,6 +2108,8 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             return self._write_group_downloads(group_id, role, status, flags, decisions, entry)
         if method == "PATCH" and section == "retention":
             return self._write_group_retention(group_id, role, status, flags, decisions, entry)
+        if method == "PATCH" and section == "knowledge-graph":
+            return self._write_group_knowledge_graph(group_id, role, status, flags, decisions, entry)
         self.unexpected_requests.append(f"{method} {entry.path}")
         self._refuse("Unexpected group settings request.", 500, "group_settings_unavailable")
         return None
@@ -2268,6 +2288,23 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
         self._check_settings_write(group_id, "retention", revision)
         self.native_group_settings[group_id]["retention"].update(values)
         self._advance_revision(group_id, "retention")
+        return {"settings": self._build_settings_read(group_id, role, status, flags)}, 200
+
+    def _write_group_knowledge_graph(self, group_id, role, status, flags, decisions, entry):
+        self._require_operation(decisions, "edit_knowledge_graph")
+        fields = ("enabled", "include_conversations")
+        body, revision = self._read_settings_body(
+            entry, fields, "Only enabled and include_conversations can be changed here.",
+        )
+        changes = {field: body[field] for field in fields if field in body}
+        if not changes:
+            self._refuse("Include enabled or include_conversations to change.", 400, "invalid_request")
+        for field, value in changes.items():
+            if not isinstance(value, bool):
+                self._refuse(f"Set {field} to true or false.", 400, "invalid_request")
+        self._check_settings_write(group_id, "knowledge_graph", revision)
+        self.native_group_settings[group_id]["knowledge_graph"].update(changes)
+        self._advance_revision(group_id, "knowledge_graph")
         return {"settings": self._build_settings_read(group_id, role, status, flags)}, 200
 
     def _group_insights(self, route, entry):

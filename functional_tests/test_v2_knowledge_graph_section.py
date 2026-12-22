@@ -2,13 +2,13 @@
 # test_v2_knowledge_graph_section.py
 """
 Functional test for the V2 knowledge graph section, its client and its graph library.
-Version: 1.0.342
-Implemented in: 1.0.342
+Version: 1.0.357
+Implemented in: 1.0.357
 
 This test ensures that:
 - the typed client, validators, view model, fixtures and badge behave (the TypeScript checks);
-- the server reports the Knowledge graph section for personal, group and public workspaces only while
-  enable_knowledge_graph is on, to every role that can view the workspace, public readers included;
+- the server reports the Knowledge graph section for personal, group and public workspaces only where
+  administrators allow the graph, to every role that can view the workspace, public readers included;
 - the graph library is pinned, has its licence notice, and stays out of the main bundle;
 - the development-only switch and its made-up data never reach a production build.
 """
@@ -46,14 +46,21 @@ def _read(path):
 
 def test_knowledge_graph_logic():
     """Run the client, validator, view, fixture and badge checks."""
-    assert_app_version_at_least("1.0.342")
+    assert_app_version_at_least("1.0.357")
     result = run_typescript(ROOT / "functional_tests" / "test_v2_knowledge_graph_logic.ts")
     assert result.returncode == 0, f"Knowledge graph checks failed:\n{result.stdout}\n{result.stderr}"
     assert result.stdout.count("  ok  ") >= 21, result.stdout
 
 
 def _personal_sections(settings):
-    """Run the real personal section builder with its services stubbed."""
+    """Run the real personal section builder and resolver with the other services stubbed."""
+    resolver = {
+        "KNOWLEDGE_GRAPH_SCOPE_PERSONAL": "personal", "KNOWLEDGE_GRAPH_SCOPE_GROUP": "group",
+        "KNOWLEDGE_GRAPH_SCOPE_TYPES": ("personal", "group", "public"),
+    }
+    execute_functions("functions_knowledge_graph_settings.py", {
+        "_scope_id", "is_knowledge_graph_allowed_for_scope",
+    }, resolver)
     source = ast.parse(_read(APP_ROOT / "functions_workspace_sections.py"))
     constants = {
         target.id: ast.literal_eval(node.value)
@@ -68,6 +75,7 @@ def _personal_sections(settings):
         "is_action_scope_access_allowed": Mock(return_value=True),
         "is_user_workflows_enabled_for_user": Mock(return_value=False),
         "is_file_sync_enabled_for_user": Mock(return_value=False),
+        "is_knowledge_graph_allowed_for_scope": resolver["is_knowledge_graph_allowed_for_scope"],
         "_DENIED_BY_GOVERNANCE": "Restricted.",
     }
     execute_functions("functions_workspace_sections.py", {
@@ -76,28 +84,36 @@ def _personal_sections(settings):
     return namespace["build_workspace_section_availability"](settings, "user-1")["sections"]
 
 
-@pytest.mark.parametrize("settings", [{}, {"enable_knowledge_graph": False}, {"enable_knowledge_graph": None}])
-def test_personal_section_is_not_reported_while_the_feature_is_off(settings):
+@pytest.mark.parametrize("settings", [
+    {}, {"enable_knowledge_graph": None},
+    {"enable_knowledge_graph": False, "enable_knowledge_graph_personal": True},
+    {"enable_knowledge_graph": True},
+])
+def test_personal_section_is_not_reported_until_administrators_allow_it(settings):
     sections = _personal_sections({"enable_user_workspace": True, **settings})
     assert "graph" not in sections
     assert "documents" in sections
 
 
-def test_personal_section_is_reported_while_the_feature_is_on():
-    sections = _personal_sections({"enable_user_workspace": True, "enable_knowledge_graph": True})
+def test_personal_section_is_reported_when_administrators_allow_it():
+    sections = _personal_sections({
+        "enable_user_workspace": True, "enable_knowledge_graph": True, "enable_knowledge_graph_personal": True,
+    })
     assert sections["graph"] == {"enabled": True, "reason": None, "group": "knowledge"}
 
 
-def test_group_section_follows_the_switch_and_opens_to_every_member(environment):  # noqa: F811
+def test_group_section_follows_the_allowlist_and_opens_to_every_member(environment):  # noqa: F811
     assert "graph" not in read_as(environment).get_json()["sections"]
     environment.settings["enable_knowledge_graph"] = True
+    assert "graph" not in read_as(environment).get_json()["sections"], "group-a is not assigned"
+    environment.settings["knowledge_graph_allowed_group_ids"] = ["group-a"]
     for user_id, can_manage in (("owner", True), ("admin", True), ("manager", False), ("reader", False)):
         section = read_as(environment, user_id).get_json()["sections"]["graph"]
         assert section == {"enabled": True, "can_manage": can_manage, "reason": None, "group": "knowledge"}
 
 
 def test_group_section_closes_with_the_group(environment):  # noqa: F811
-    environment.settings["enable_knowledge_graph"] = True
+    environment.settings.update({"enable_knowledge_graph": True, "knowledge_graph_require_workspace_assignment": False})
     environment.records["group-a"]["status"] = "inactive"
     sections = read_as(environment, "reader").get_json()["sections"]
     assert sections["graph"]["enabled"] is False
@@ -116,6 +132,8 @@ def test_public_section_opens_to_a_signed_in_reader_who_is_not_a_member(environm
 
     assert "graph" not in sections()
     environment.settings["enable_knowledge_graph"] = True
+    assert "graph" not in sections(), "pub-a is not assigned"
+    environment.settings["knowledge_graph_allowed_public_workspace_ids"] = ["pub-a"]
     assert sections()["graph"] == {"enabled": True, "can_manage": False, "reason": None, "group": "knowledge"}
 
 

@@ -1,0 +1,169 @@
+# ui-test-suite.yml
+# Runs every Playwright UI test file under ui_tests/ with the UI known-failures
+# list active, and keeps that list from growing. See docs/contributing/testing.md,
+# "UI tests in CI":
+# - the V2 UI is built once and shared with the shards;
+# - each shard runs every Nth ui_tests/test_*.py file, one pytest process per file;
+# - pull requests into Development run it when they change the application, the UI
+#   tests or what they share; pull requests into Staging and main, and manual runs,
+#   always run it.
+# Files that need a live deployment skip, as they do locally without
+# SIMPLECHAT_UI_BASE_URL. The "ui tests" job passes only when every other job
+# passed; it is the one check to require in branch protection.
+name: UI test suite
+
+on:
+  pull_request:
+    branches: [Development, Staging, main, feature/knowledge-graph]  # Temporary: remove when feature/knowledge-graph merges into Development (#2238)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-test-suite-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHARD_COUNT: '8'
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Decide whether the UI tests run
+        id: plan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ "$BASE_REF" != "Development" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # UI tests serve the built V2 UI, load classic templates and scripts, and import
+          # application modules, so any application change can affect them.
+          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -E -q \
+            '^(application/|ui_tests/|functional_tests/test_support/|scripts/run_tests\.py|scripts/check_known_failures_shrink\.py|requirements-dev\.txt|\.github/workflows/ui-test-suite\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No application or UI test changes; the UI tests do not run."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  known-failures-shrink-only:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.12'
+      - name: Require that the UI known-failures list only shrinks
+        run: >-
+          python scripts/check_known_failures_shrink.py
+          --base "origin/${{ github.event.pull_request.base.ref }}"
+          --list ui_tests/known_failures.txt
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+      - name: Restore frontend dependencies
+        run: npm --prefix application/v2_ui ci --no-audit --no-fund
+      - name: Build the V2 UI
+        run: npm --prefix application/v2_ui run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: v2-build
+          path: application/single_app/static/v2
+          retention-days: 1
+          if-no-files-found: error
+
+  ui:
+    needs: [plan, build]
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: ui (shard ${{ matrix.shard }} of 8)
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.12'
+          cache: pip
+          cache-dependency-path: |
+            application/single_app/requirements.txt
+            application/single_app/requirements.lock.txt
+            requirements-dev.txt
+            ui_tests/requirements.txt
+            docker-customization/requirements-build.lock.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: v2-build
+          path: application/single_app/static/v2
+      - name: Install pinned application and test dependencies
+        run: |
+          python -m pip install pip==26.0.1
+          python -m pip install --build-constraint docker-customization/requirements-build.lock.txt -r application/single_app/requirements.txt -r requirements-dev.txt -r ui_tests/requirements.txt
+      # The orchestration and notification harnesses bundle V2 components with esbuild.
+      - name: Restore frontend dependencies used by the component harnesses
+        run: npm --prefix application/v2_ui ci --no-audit --no-fund
+      - name: Install the test browser
+        run: python -m playwright install --with-deps chromium
+      - name: Run UI tests
+        run: >-
+          python scripts/run_tests.py ui --prepare-ui-build
+          --shard ${{ matrix.shard }}/${{ env.SHARD_COUNT }} --jobs 3
+          --trace-dir ui-test-traces
+      # A trace of each failed test, kept briefly to diagnose failures that do not repeat.
+      # The tests run against stubbed APIs and test doubles, with no secrets in this job.
+      - name: Upload traces of failed UI tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-traces-shard-${{ matrix.shard }}
+          path: ui-test-traces
+          retention-days: 3
+          if-no-files-found: ignore
+
+  result:
+    name: ui tests
+    if: always()
+    needs: [plan, known-failures-shrink-only, build, ui]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every UI test job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "A UI test job finished with: $result"; exit 1 ;;
+            esac
+          done

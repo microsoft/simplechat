@@ -255,8 +255,8 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         ),
     }
     # Every member who can view the group may read its graph, as they may its documents. Reported
-    # only while the feature is on.
-    if knowledge_graph_section_reported(settings):
+    # only where administrators allow the graph.
+    if knowledge_graph_section_reported("group", group_id, settings):
         sections[KNOWLEDGE_GRAPH_SECTION_ID] = section(True, role in ("Owner", "Admin"))
     for section_id, entry in sections.items():
         entry["group"] = WORKSPACE_SECTION_GROUPS[section_id]
@@ -506,9 +506,9 @@ def build_public_workspace_context(user_id, workspace_id, settings, *, user_info
             connections_manager_reason if not manager else PUBLIC_FILE_SOURCES_UNAVAILABLE_REASON,
         ),
     }
-    # Anyone who can see a public workspace's files can see its graph. Reported only while the
-    # feature is on.
-    if knowledge_graph_section_reported(settings):
+    # Anyone who can see a public workspace's files can see its graph. Reported only where
+    # administrators allow the graph.
+    if knowledge_graph_section_reported("public", workspace_id, settings):
         sections[KNOWLEDGE_GRAPH_SECTION_ID] = section(True, role in ("Owner", "Admin"))
     for section_id, entry in sections.items():
         entry["group"] = WORKSPACE_SECTION_GROUPS[section_id]

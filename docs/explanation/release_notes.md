@@ -2,16 +2,100 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.342)**
+### **(v1.0.357)**
 
 #### New Features
 
 *   **Knowledge Graph Section in the V2 Interface (Hidden Until Enabled)**
-    *   Groundwork for the optional workspace knowledge graph. Personal, group and public workspaces gain a Knowledge graph section with a visual graph, the schema, entities, relationships, and versions with build progress. Nothing changes for anyone yet: the section appears only when `enable_knowledge_graph` is on, and the services that build a graph are still to come.
+    *   Groundwork for the optional workspace knowledge graph. Personal, group and public workspaces gain a Knowledge graph section with a visual graph, the schema, entities, relationships, and versions with build progress. Nothing changes for anyone yet: the section appears only where an administrator allows the knowledge graph, and the services that build a graph are still to come.
     *   The graph view loads one neighborhood at a time. Search for an entity, click a node to see its description, type, source files and connections, and show or hide types. Everything the drawing does is also available from the keyboard.
     *   The workspace overview says whether the graph is on, and documents show their graph status in the table, the tiles and the details pane once they have one.
     *   Adds Cytoscape.js 3.35.1 (MIT), which loads only when the graph view opens.
     *   (Ref: `KnowledgeGraphSection.tsx`, `GraphCanvas.tsx`, `knowledgeGraph.ts`, `functions_workspace_sections.py`, `functions_workspace_context.py`, `documentPresentation.tsx`, `test_v2_knowledge_graph_section.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.355)**
+
+#### New Features
+
+*   **Measure What a Knowledge Graph Would Cost**
+    *   Administrators can run a measurement over one workspace they can read: a chosen model reads the text already indexed for its documents and records the entities and relationships it finds. No knowledge graph is built, and chat does not change.
+    *   The report gives tokens, time, counts and stored size for each document, and totals and averages for the run. Cost per document, per page and per 1,000 documents is included when you enter the model's prices.
+    *   Spreadsheets and CSV files are loaded, not sent to a model. The report records their rows, columns and memory use.
+    *   The raw extractions can be downloaded and checked by hand, and a later run can repeat the same documents with another model.
+    *   It is an admin API with no page of its own. Results are kept in a private container in the Enhanced Citations storage account until they are deleted.
+    *   (Ref: `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_measure.py`, `route_backend_knowledge_graph_measure.py`, `test_knowledge_graph_extraction_shapes.py`, `test_knowledge_graph_measure_run.py`, `KNOWLEDGE_GRAPH.md`, microsoft/simplechat#2239)
+
+### **(v1.0.353)**
+
+#### New Features
+
+*   **Knowledge Graph Settings (Off by Default)**
+    *   Admins have a new **Knowledge Graph** tab under Knowledge, in both interfaces. It holds the switch for the feature, the kinds of workspace that may use it, the lists of groups and public workspaces allowed to, the extraction model and how many published versions to keep. The feature is off until an admin turns it on, and nothing changes for anyone while it is off.
+    *   This version saves the choices only. No graph is built yet.
+    *   Group and public workspaces must be assigned before they can use it, unless the admin turns that rule off. Personal workspaces are off until an admin allows them.
+    *   The extraction model list shows a score from 0 to 5 for how well each available model extracts a graph and suggests the highest. No model has been measured yet, so every model reads "not measured".
+    *   When an admin allows a workspace, its owner can turn the graph on in the workspace's **Settings**, and a user can turn it on for their own workspace under **Preferences**, both in the new interface. Each change is recorded in the Control Center activity log.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.350)**
+
+#### New Features
+
+*   **Knowledge Graph Storage (Not Yet in Use)**
+    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
+    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
+    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
+    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.337)**
+
+#### Bug Fixes
+
+*   **New Chat No Longer Loses a Message Being Sent**
+    *   Clicking **New chat**, or opening another chat, while a new chat's first message was still being sent stopped an agent's message before it reached the server. The message is now delivered to its own chat, which appears in the conversation list with its answer.
+    *   Files, sources and the prompt added after Send move to the new chat with the text. A file already uploaded into the first chat stays there, and a notice says so.
+    *   A first message that could not be sent is no longer lost. It returns to the composer when that is still open and empty, and is otherwise shown above it with **Send again** and **Dismiss**. Sending again first checks that the message was not already saved.
+    *   (Ref: `firstSend.ts`, `unsentMessageStore.ts`, `UnsentMessages.tsx`, `chatStore.ts`, `actionRecovery.ts`, `orchestrationController.ts`, `composerAttachmentDrafts.ts`, `test_v2_new_chat_keeps_first_message.py`, `V2_NEW_CHAT_FIRST_MESSAGE_FIX.md`)
+
+### **(v1.0.336)**
+
+#### Bug Fixes
+
+*   **Chat Sends on Plain-HTTP Hosts**
+    *   Sending, retrying or editing a message, resuming a held action, answering a guided question and saving a new agent no longer fail with "crypto.randomUUID is not a function" when SimpleChat is opened over plain HTTP on a host other than localhost. Browsers offer that function only over HTTPS and on localhost.
+    *   The V2 UI and the classic chat each have one helper that falls back to the browser's secure random bytes and returns the same kind of id.
+    *   (Ref: `v2_ui/src/lib/randomUuid.ts`, `static/js/chat/chat-utils.js`, `chatStore.ts`, `endpoints.ts`, `chat-streaming.js`, `test_random_uuid_plain_http_fallback.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **New Identities Keep Their Sign-In Fields**
+    *   In a public workspace, typing a new identity's name the moment its editor opened could leave the form with no username field while the method list read Username/password. The editor now opens with a method the workspace offers, and changing what an identity is used for picks a valid method in the same step.
+    *   (Ref: `IdentityWorkbenchSection.tsx`, `IdentityEditorDialog.tsx`, `identityFields.ts`, `test_v2_identity_editor_auth_method.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Alerts Acknowledged Elsewhere Close Even While Opening**
+    *   On the classic pages, a must-acknowledge workflow alert that was acknowledged in another tab or by someone else while its window was still opening stayed on screen. It now closes as soon as it has finished opening, and an alert that arrives meanwhile is left open.
+    *   (Ref: `static/js/notifications.js`, `test_workflow_alert_classic_ack_during_show.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Notifications Keep the Keyboard on Slow Devices**
+    *   On the Notifications page, when a read failed again after **Try again**, a slow device could leave the keyboard on the list instead of returning it to the button. The button gets it back once it is shown again, unless the person has moved on.
+    *   After **Mark read** or **Dismiss**, a slow device could put the keyboard on a button of the old row just before the refreshed list replaced it, leaving the keyboard on the page. It now moves once the refreshed list is shown: to the notice's row when it stays, or to the list when it has gone.
+    *   (Ref: `NotificationsPage.tsx`, `test_v2_notifications_try_again_focus.py`, `test_v2_notifications_row_action_focus.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Ask AI's Reload Keeps the Keyboard on Slow Devices**
+    *   In the workflow editor's Ask AI tab, **Reload workflow** moves the keyboard to **Keep editing**, and a reload that fails moves it back to **Reload workflow**. On a slow device the keyboard could be lost instead, because the move was made before the button was shown or while it was still disabled. It is now made once the button is shown.
+    *   (Ref: `WorkflowAskAiTab.tsx`, `test_v2_workflow_ask_ai.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Choosing an Instruction Reference Keeps Your Next Field**
+    *   In the agent editor, accepting a `#` reference suggestion in Instructions moved the keyboard back to Instructions a moment later. Moving straight on to the brief or another field could send what you typed into Instructions. The caret is now placed when the reference is written, and a field you have moved to keeps the keyboard.
+    *   (Ref: `AgentInstructionsFields.tsx`, `test_v2_workspace_authoring.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **An Alert Arriving During an Acknowledgment Is Shown**
+    *   Acknowledging a workflow alert also marks it read. If another alert arrived just then, the unread count came back unchanged and the new alert could wait up to five minutes to appear. Now, after you read, dismiss or acknowledge something, the alerts are checked whenever anything is still unread.
+    *   (Ref: `useWorkflowAlertRuntime.ts`, `test_v2_workflow_alert_notices.py`, `UI_TEST_SUITE_REPAIR_FIX.md`)
+
+*   **Browser Tests Run on Every Pull Request**
+    *   A new UI test suite workflow builds the V2 UI once and runs every `ui_tests` file in eight shards, one file per process, on pull requests into Development (when the application or the tests' shared code changes), Staging and main. Its `ui tests` check is the one to require.
+    *   The UI test files that had fallen behind the application are repaired: 152 of 499 failed before. Shared causes are fixed once in the stubs and fixtures, and the rest follow the pages as they are now. The suite also runs on Linux runners, where esbuild is started as the native executable it is there.
+    *   The UI tests that still fail are listed with their reasons in `ui_tests/known_failures.txt`: all but one catch an application bug that is still to be fixed. The list may only shrink, as the functional list does.
+    *   (Ref: `.github/workflows/ui-test-suite.yml`, `scripts/run_tests.py`, `ui_tests/known_failures.txt`, `ui_tests/conftest.py`, `v2_pending_action_stubs.py`, `harness_build.py`, `docs/contributing/testing.md`, `UI_TEST_SUITE_REPAIR_FIX.md`)
 
 ### **(v1.0.335)**
 

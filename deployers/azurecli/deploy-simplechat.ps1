@@ -148,6 +148,7 @@ STEP 4) Configure Azure Search indexes
     file: ai_search-index-group.json
     file: ai_search-index-user.json
     file: ai_search-index-public.json
+    file: ai_search-index-graph.json (only when the knowledge graph is used)
 
 STEP 5) Entra Security Groups
     - If you opted to have Security Groups created by this deployer, 
@@ -1971,6 +1972,9 @@ $cosmosContainerDefinitions = @(
     @{ Name = "group_prompts"; PartitionKeyPath = "/id"; DefaultTtl = $null },
     @{ Name = "public_prompts"; PartitionKeyPath = "/id"; DefaultTtl = $null },
     @{ Name = "file_processing"; PartitionKeyPath = "/document_id"; DefaultTtl = $null },
+    @{ Name = "graph_extractions"; PartitionKeyPath = "/source_id"; DefaultTtl = $null },
+    @{ Name = "graph_elements"; PartitionKeyPath = "/graph_key"; DefaultTtl = $null },
+    @{ Name = "graph_versions"; PartitionKeyPath = "/scope_key"; DefaultTtl = $null },
     @{ Name = "personal_agents"; PartitionKeyPath = "/user_id"; DefaultTtl = $null },
     @{ Name = "personal_actions"; PartitionKeyPath = "/user_id"; DefaultTtl = $null },
     @{ Name = "group_agents"; PartitionKeyPath = "/group_id"; DefaultTtl = $null },
