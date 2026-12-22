@@ -5,11 +5,16 @@ import base64
 import hashlib
 import json
 import logging
+import re
+import threading
+import time
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Union
 from urllib.parse import parse_qs, quote_plus, urlparse
 
+from azure.core.exceptions import AzureError
+from azure.identity import DefaultAzureCredential
 from cryptography.fernet import Fernet, InvalidToken
 
 from config import SECRET_KEY
@@ -20,6 +25,16 @@ AZURE_MAPS_PLUGIN_TYPE = "azure_maps_openlayers"
 AZURE_MAPS_PLUGIN_DISPLAY_NAME = "Azure Maps (OpenLayers)"
 AZURE_MAPS_RENDER_TYPE = "azure_maps_openlayers"
 AZURE_MAPS_DEFAULT_ENDPOINT = "https://atlas.microsoft.com"
+# Azure Maps' own hosts: global, kept in the US, kept in the EU, and Azure Government. Tiles load only from these.
+AZURE_MAPS_ENDPOINTS = (
+    AZURE_MAPS_DEFAULT_ENDPOINT,
+    "https://us.atlas.microsoft.com",
+    "https://eu.atlas.microsoft.com",
+    "https://atlas.azure.us",
+)
+# The same for Azure Government.
+AZURE_MAPS_TOKEN_SCOPE = "https://atlas.microsoft.com/.default"
+AZURE_MAPS_TOKEN_REFRESH_MARGIN_SECONDS = 300
 AZURE_MAPS_TILE_API_VERSION = "2024-04-01"
 # The lookup services' versions (functions_azure_maps_services.py). The map server pins the same ones.
 AZURE_MAPS_GEOCODE_API_VERSION = "2025-01-01"
@@ -46,6 +61,8 @@ AZURE_MAPS_LOOKUP_GROUPS = {
     "nearby_search": ("search_nearby",),
 }
 
+_CLIENT_ID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
 
 def _additional_fields(manifest: Any) -> Dict[str, Any]:
     manifest = manifest if isinstance(manifest, dict) else {}
@@ -71,13 +88,77 @@ def get_lookup_function_names(manifest: Any) -> Tuple[str, ...]:
     return tuple(name for group, names in AZURE_MAPS_LOOKUP_GROUPS.items() if groups[group] for name in names)
 
 
-def build_azure_maps_auth_headers(manifest: Any) -> Dict[str, str]:
-    """The sign-in headers for an Azure Maps action's own calls. The key never goes in a URL."""
-    auth = manifest.get("auth") if isinstance(manifest, dict) else None
-    key = str((auth if isinstance(auth, dict) else {}).get("key") or "").strip()
+def normalize_azure_maps_client_id(value: Any) -> str:
+    """The Azure Maps account's client ID, or an empty string when the value isn't one."""
+    text = str(value or "").strip().lower()
+    return text if _CLIENT_ID_PATTERN.fullmatch(text) else ""
+
+
+def is_azure_maps_endpoint(endpoint: Any) -> bool:
+    """Whether an endpoint is one of Azure Maps' own hosts, over https and with nothing else in it."""
+    return str(endpoint or "").strip().rstrip("/").lower() in AZURE_MAPS_ENDPOINTS
+
+
+def get_azure_maps_sign_in(manifest: Any) -> Dict[str, str]:
+    """How a direct Azure Maps action signs in: its subscription key, or SimpleChat's managed identity.
+
+    Raises ValueError, with a message that is safe to show, when the action's sign-in isn't complete.
+    """
+    manifest = manifest if isinstance(manifest, dict) else {}
+    auth = manifest.get("auth") if isinstance(manifest.get("auth"), dict) else {}
+    endpoint = str(manifest.get("endpoint") or AZURE_MAPS_DEFAULT_ENDPOINT).strip().rstrip("/")
+    if auth.get("type") == "identity":
+        client_id = normalize_azure_maps_client_id(_additional_fields(manifest).get("azure_maps_client_id"))
+        if not client_id:
+            raise ValueError("This action needs the Azure Maps account's client ID to use managed identity.")
+        if not is_azure_maps_endpoint(endpoint):
+            # Any other host would be sent a token for SimpleChat's own identity.
+            raise ValueError("Managed identity works only with Azure Maps' own service addresses.")
+        return {"client_id": client_id, "endpoint": endpoint.lower()}
+    key = str(auth.get("key") or "").strip()
     if not key:
         raise ValueError("This action is missing its Azure Maps subscription key.")
-    return {"subscription-key": key}
+    return {"subscription_key": key, "endpoint": endpoint}
+
+
+class _IdentityTokens:
+    """Azure Maps tokens for SimpleChat's own identity, reused until shortly before they expire."""
+
+    def __init__(self, credential: Optional[Any] = None):
+        self._credential = credential
+        self._lock = threading.Lock()
+        self._token, self._expires_on = "", 0.0
+
+    def token(self) -> str:
+        with self._lock:
+            if self._expires_on - AZURE_MAPS_TOKEN_REFRESH_MARGIN_SECONDS <= time.time():
+                if self._credential is None:
+                    self._credential = DefaultAzureCredential()
+                access = self._credential.get_token(AZURE_MAPS_TOKEN_SCOPE)
+                self._token, self._expires_on = access.token, float(access.expires_on)
+            return self._token
+
+
+_IDENTITY_TOKENS = _IdentityTokens()
+
+
+def build_sign_in_headers(sign_in: Dict[str, Any]) -> Dict[str, str]:
+    """The headers that sign a call in to Azure Maps. Credentials never go in a URL.
+
+    Raises ValueError, with a message that is safe to show, when the identity can't get a token.
+    """
+    if not sign_in.get("client_id"):
+        return {"subscription-key": str(sign_in["subscription_key"])}
+    try:
+        token = _IDENTITY_TOKENS.token()
+    except AzureError as exc:
+        log_event(
+            "[AZURE_MAPS] SimpleChat's identity couldn't get an Azure Maps token.",
+            extra={"error_type": type(exc).__name__},
+            level=logging.ERROR,
+        )
+        raise ValueError("SimpleChat's managed identity couldn't sign in to Azure Maps.") from exc
+    return {"Authorization": f"Bearer {token}", "x-ms-client-id": str(sign_in["client_id"])}
 
 
 def _build_fernet_cipher() -> Fernet:
@@ -86,18 +167,35 @@ def _build_fernet_cipher() -> Fernet:
     return Fernet(derived_key)
 
 
+def _tile_credential(source: Dict[str, Any]) -> Dict[str, str]:
+    """The sign-in a tile token carries, or an empty dict. Tokens from before 1.0.347 hold only a key."""
+    client_id = normalize_azure_maps_client_id(source.get("client_id"))
+    key = str(source.get("subscription_key") or "").strip()
+    credential = {"client_id": client_id} if client_id else {"subscription_key": key} if key else {}
+    endpoint = str(source.get("endpoint") or "").strip().rstrip("/").lower()
+    if credential and endpoint != AZURE_MAPS_DEFAULT_ENDPOINT and is_azure_maps_endpoint(endpoint):
+        credential["endpoint"] = endpoint
+    return credential
+
+
 def create_tile_proxy_token(
-    subscription_key: str,
+    sign_in: Union[str, Dict[str, Any]],
     *,
     expires_in_minutes: int = AZURE_MAPS_TILE_TOKEN_TTL_MINUTES,
 ) -> str:
-    normalized_key = str(subscription_key or "").strip()
-    if not normalized_key:
+    """An encrypted, short-lived token that lets the browser load tiles without the action's credentials.
+
+    ``sign_in`` is what ``get_azure_maps_sign_in`` returns, or a subscription key. With managed identity
+    the token holds only the account's client ID; SimpleChat signs in when the tile is loaded.
+    """
+    sign_in = sign_in if isinstance(sign_in, dict) else {"subscription_key": sign_in}
+    credential = _tile_credential(sign_in)
+    if not credential:
         raise ValueError("Azure Maps subscription key is required.")
 
     ttl_minutes = max(1, int(expires_in_minutes or AZURE_MAPS_TILE_TOKEN_TTL_MINUTES))
     payload = {
-        "subscription_key": normalized_key,
+        **credential,
         "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)).isoformat(),
     }
     encrypted_payload = _build_fernet_cipher().encrypt(json.dumps(payload).encode("utf-8"))
@@ -119,9 +217,9 @@ def decode_tile_proxy_token(tile_proxy_token: str, *, allow_expired: bool = Fals
         log_event(f"[AZURE_MAPS] Failed to decode Azure Maps tile proxy token payload: {exc}", level=logging.WARNING)
         return None
 
-    subscription_key = str(payload.get("subscription_key") or "").strip()
+    credential = _tile_credential(payload)
     expires_at_raw = str(payload.get("expires_at") or "").strip()
-    if not subscription_key or not expires_at_raw:
+    if not credential or not expires_at_raw:
         return None
 
     try:
@@ -139,7 +237,7 @@ def decode_tile_proxy_token(tile_proxy_token: str, *, allow_expired: bool = Fals
         return None
 
     return {
-        "subscription_key": subscription_key,
+        **credential,
         "expires_at": expires_at.isoformat(),
         "is_expired": is_expired,
     }
@@ -154,11 +252,7 @@ def refresh_tile_proxy_token(
     if not token_payload:
         return None
 
-    subscription_key = str(token_payload.get("subscription_key") or "").strip()
-    if not subscription_key:
-        return None
-
-    return create_tile_proxy_token(subscription_key, expires_in_minutes=expires_in_minutes)
+    return create_tile_proxy_token(token_payload, expires_in_minutes=expires_in_minutes)
 
 
 def build_tile_proxy_url_template(

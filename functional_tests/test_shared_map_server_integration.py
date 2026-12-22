@@ -358,7 +358,7 @@ def test_routes_are_secured_and_registered():
 def test_action_settings_hide_the_key_for_the_shared_source():
     print("Testing the action editors' map source...")
     stepper = (APP_DIR / "static" / "js" / "plugin_modal_stepper.js").read_text(encoding="utf-8")
-    assert "additionalFields: { map_source: mapSource, lookup_groups: this.getAzureMapsLookupGroups() }" in stepper
+    assert "map_source: mapSource,\n        lookup_groups: this.getAzureMapsLookupGroups()," in stepper
     assert "key: shared ? '' :" in stepper
     template = (APP_DIR / "templates" / "_plugin_modal.html").read_text(encoding="utf-8")
     assert 'id="azure-maps-source"' in template and 'value="shared_map_server"' in template

@@ -27,7 +27,7 @@ Use it when an agent needs to turn locations, areas, or paths into a map inside 
 ## Before you start
 
 - Agents enabled with `enable_semantic_kernel`.
-- For the Azure Maps source: an Azure Maps subscription key.
+- For the Azure Maps source: an Azure Maps account, and either its subscription key or managed identity access to it.
 - For the shared map server source: a deployed map server, turned on by an admin under Admin Settings, Actions,
   **Shared Map Server** (`enable_shared_map_server`). The action itself needs no key.
 - Users also need access to the action through workspace or governance policy where applicable.
@@ -35,25 +35,41 @@ Use it when an agent needs to turn locations, areas, or paths into a map inside 
 
 ## Configuration overview
 
-Choose the **Map source** in Configuration. For Azure Maps, enter the subscription key in **Authentication**, then run the connection check from the same section after the credential is present. For the shared map server, Authentication shows no key field: SimpleChat reaches the map server with its own identity, and the map server reaches Azure Maps with its own. Actions saved before the choice existed use Azure Maps.
+Choose the **Map source** in Configuration. For Azure Maps, choose the **Azure Maps service** the account is in, set up **Authentication** with a subscription key or [managed identity](#sign-in-with-managed-identity), then run the connection check from the same section after the credential is present. For the shared map server, Authentication shows no key field: SimpleChat reaches the map server with its own identity, and the map server reaches Azure Maps with its own. Actions saved before the choice existed use Azure Maps.
 
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
+
+## Sign in with managed identity
+
+From version **1.0.347**, an action with the Azure Maps source can sign in with SimpleChat's own identity, so no key is
+stored. It covers tiles, location lookups and the connection check.
+
+1. In the Azure portal, open the Azure Maps account, then **Access control (IAM)**. Give the identity of SimpleChat's
+   App Service the **Azure Maps Data Reader** role.
+2. On the account's **Authentication** page, copy the **Client ID**.
+3. In the action, choose the **Azure Maps service** the account is in: Global, United States or Europe data residency,
+   or Azure Government.
+4. Choose **Managed identity** as the sign-in method and paste the client ID.
+5. Run the connection check. A new role can take a few minutes to work.
+
+Managed identity works only with those four service addresses.
 
 ## Troubleshoot the connection check
 
 With the shared map server source, the check loads one basemap tile through the map server. It fails with a message
 when shared maps are off, the URL or audience is wrong, or the map server doesn't accept SimpleChat's identity.
 
-With the Azure Maps source, the check requests a road tile through SimpleChat using the action's subscription key.
+With the Azure Maps source, the check requests a road tile through SimpleChat with the action's sign-in.
 It reports success only when Azure returns HTTP 200 with an image content type.
 If the first tile returns **HTTP 204 (No Content)**, SimpleChat tries one different tile
 using the time remaining in the connection check's request timeout budget.
 
 If both tiles return 204, Azure was reached but did not return tile content, so map
-image retrieval remains unverified. This response is not a subscription-key rejection.
+image retrieval remains unverified. This response is not a sign-in rejection.
 Try the check again; if it persists, check Azure Maps service availability.
 HTTP 401 or 403 follows a separate failure path: verify the action's subscription key
-and that it belongs to the intended Azure Maps account.
+and that it belongs to the intended Azure Maps account. With managed identity, check the
+role and the account's client ID.
 
 The alternate-tile check was implemented in version **0.261.453**. It does not change
 tile rendering in chat or prove why Azure returned no content for a particular request.
@@ -114,7 +130,7 @@ Lookups are off until both of these are done, because Azure Maps bills each one:
 | **Get routes and reachable areas** | `get_route`, `get_reachable_area` |
 | **Find places nearby** | `search_nearby` |
 
-With the Azure Maps source, lookups use the action's own subscription key. With the shared map server source, they go
+With the Azure Maps source, lookups use the action's own sign-in. With the shared map server source, they go
 through the map server, which needs version **0.2.0** or later and an Azure Maps account.
 
 ### What each one does
@@ -143,7 +159,7 @@ any other tool call. Each lookup is one billed Azure Maps transaction.
 |---|---|
 | Location lookup isn't configured | The shared map server runs without an Azure Maps account. Deploy it again with `-AzureMapsMode existing` or `new`. |
 | The shared map server is an earlier version | Deploy the map server again to update it. |
-| Azure Maps refused this action's sign-in | Check the subscription key with Test connection. |
+| Azure Maps refused this action's sign-in | Check the subscription key, or the role and client ID, with Test connection. |
 | Has used its location lookups for now | Wait for the time shown, or have an admin raise the limit. |
 
 ## Photos and facts on a point

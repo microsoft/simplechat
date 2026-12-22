@@ -2,6 +2,8 @@
 
 Implemented in version: **1.0.346**
 
+Managed identity for the Azure Maps source added in version: **1.0.347**
+
 Related issue: [#2271](https://github.com/microsoft/simplechat/issues/2271)
 
 ## Overview
@@ -11,7 +13,7 @@ and a wrong one drew a confident marker in the wrong place. The action can now l
 address, find places near a point, get a route, get the area within reach and get a time zone. An agent finds first and
 maps what Azure Maps returned.
 
-Dependencies: an Azure Maps account, reached with the action's subscription key or by the shared map server (`0.2.0` or
+Dependencies: an Azure Maps account, reached with the action's subscription key or SimpleChat's managed identity, or by the shared map server (`0.2.0` or
 later) with its own identity.
 
 ## Technical specifications
@@ -79,6 +81,19 @@ Azure Maps has no option to simplify a route's line. SimpleChat drops the points
 Each action has `additionalFields.lookup_groups` with `place_lookup`, `routing` and `nearby_search`. An action saved
 before 1.0.346 has none on and works as before.
 
+### Managed identity for the Azure Maps source
+
+An action can sign in with SimpleChat's own identity. `auth.type` is `identity` and
+`additionalFields.azure_maps_client_id` holds the account's client ID; no key is stored.
+
+- The identity needs **Azure Maps Data Reader** on the account.
+- The token is requested for `https://atlas.microsoft.com/.default`, in Azure Government too.
+- Because the token stands for SimpleChat itself, it is sent only to `atlas.microsoft.com`, `us.atlas.microsoft.com`,
+  `eu.atlas.microsoft.com` and `atlas.azure.us`. An action with any other address can't use managed identity.
+- A tile link carries the client ID, encrypted, instead of a key. SimpleChat signs in when the tile is loaded. Links
+  saved with a key keep working.
+- Tiles now load from the service address the action chose. Before, they always came from `atlas.microsoft.com`.
+
 ### Privacy
 
 - The six functions are logged with `plugin_function_logger(..., log_content=False)`: the function, duration and
@@ -98,6 +113,7 @@ before 1.0.346 has none on and works as before.
 - `functional_tests/test_azure_maps_location_services.py`: calls, results, ambiguity, limits, switches, both sources and
   what the logs hold.
 - `functional_tests/test_azure_maps_lookup_limits.py`: the counters.
+- `functional_tests/test_azure_maps_managed_identity.py`: sign-in, tile links, saving and Test connection.
 - `functional_tests/test_map_server_api.py`: the endpoints' role check and limits.
 
 The tests use answers in the shapes the REST reference documents.

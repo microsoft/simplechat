@@ -203,8 +203,11 @@ export function ActionAuthentication(props: ActionConnectorProps & { definition:
                     ? secretField('/additionalFields/private_key_passphrase', 'Private key passphrase', 'Only needed for an encrypted private key.') : null}
                 {draft.type === 'rocksdb' && method === 'api_key'
                     ? textField('/additionalFields/api_key_header', 'API key header name', 'Defaults to X-API-Key.') : null}
-                {draft.auth.type === 'identity' && !sql && !['cosmos_query', 'databricks', 'databricks_table', 'blob_storage'].includes(draft.type)
+                {draft.auth.type === 'identity' && !sql && !['cosmos_query', 'databricks', 'databricks_table', 'blob_storage', 'azure_maps_openlayers'].includes(draft.type)
                     ? textField('/auth/identity', 'Managed identity client ID', 'Use managed_identity for the system-assigned application identity, or the configured user-assigned client ID.') : null}
+                {draft.auth.type === 'identity' && draft.type === 'azure_maps_openlayers'
+                    ? textField('/additionalFields/azure_maps_client_id', 'Azure Maps account client ID',
+                        'On the account’s Authentication page in the Azure portal. Give SimpleChat’s identity the Azure Maps Data Reader role on the account.', true) : null}
                 {draft.auth.type === 'identity' ? <p className="text-xs text-text-3">
                     {method === 'integrated' ? 'Integrated authentication uses the application server’s database login.' :
                         method === 'connection_string_only' ? 'Credentials are supplied by the database connection string.' :

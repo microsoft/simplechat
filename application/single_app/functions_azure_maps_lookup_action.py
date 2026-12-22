@@ -16,9 +16,9 @@ from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
 from functions_azure_maps import (
-    AZURE_MAPS_DEFAULT_ENDPOINT,
     AZURE_MAPS_SOURCE_SHARED_SERVER,
-    build_azure_maps_auth_headers,
+    build_sign_in_headers,
+    get_azure_maps_sign_in,
     get_azure_maps_source,
     get_lookup_function_names,
 )
@@ -69,12 +69,12 @@ class AzureMapsLookupFunctions:
     def _lookup_transport(self) -> Any:
         if get_azure_maps_source(self.manifest) == AZURE_MAPS_SOURCE_SHARED_SERVER:
             return MapServerLookupTransport(MapServerClient(require_shared_map_server_config()))
-        endpoint = str((self.manifest or {}).get("endpoint") or AZURE_MAPS_DEFAULT_ENDPOINT)
         try:
-            headers = build_azure_maps_auth_headers(self.manifest)
+            sign_in = get_azure_maps_sign_in(self.manifest)
+            headers = build_sign_in_headers(sign_in)
         except ValueError as exc:
             raise LocationLookupError("lookup_auth_failed", str(exc)) from exc
-        return DirectLookupTransport(endpoint, headers)
+        return DirectLookupTransport(sign_in["endpoint"], headers)
 
     def _lookup(
         self,

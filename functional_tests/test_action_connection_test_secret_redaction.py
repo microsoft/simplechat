@@ -60,6 +60,15 @@ def _install_test_stubs():
     azure_maps_module.get_azure_maps_source = (
         lambda manifest: "shared_map_server" if ((manifest or {}).get("additionalFields") or {}).get("map_source") == "shared_map_server" else "azure_maps"
     )
+    # Managed identity sign-in has its own test (test_azure_maps_managed_identity.py); these actions use a key.
+    def get_azure_maps_sign_in(manifest):
+        key = (manifest.get("auth") or {}).get("key")
+        if not key:
+            raise ValueError("This action is missing its Azure Maps subscription key.")
+        return {"subscription_key": key, "endpoint": manifest["endpoint"].rstrip("/")}
+
+    azure_maps_module.get_azure_maps_sign_in = get_azure_maps_sign_in
+    azure_maps_module.build_sign_in_headers = lambda sign_in: {"subscription-key": sign_in["subscription_key"]}
     sys.modules["functions_azure_maps"] = azure_maps_module
 
 

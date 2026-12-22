@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.347)**
+
+#### New Features
+
+*   **Azure Maps Actions Can Sign In With Managed Identity**
+    *   An action that uses Azure Maps directly can sign in with SimpleChat's own identity instead of a stored subscription key. Tiles, location lookups and Test connection all use it. Give the identity the Azure Maps Data Reader role and enter the account's client ID.
+    *   The action now chooses its Azure Maps service: Global, United States or Europe data residency, or Azure Government. Before, tiles always came from the global service.
+    *   The subscription key is sent to Azure Maps in a header instead of the address. Existing actions and maps in older replies keep working.
+    *   (Ref: `functions_azure_maps.py`, `route_frontend_conversations.py`, `functions_action_connection_tests.py`, `plugin_health_checker.py`, `workspaceActionRegistry.ts`, `plugin_modal_stepper.js`, `test_azure_maps_managed_identity.py`, `AZURE_MAPS_LOCATION_SERVICES.md`)
+
 ### **(v1.0.346)**
 
 #### New Features

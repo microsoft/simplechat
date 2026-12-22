@@ -122,6 +122,7 @@ from functions_azure_maps import (
     AZURE_MAPS_PLUGIN_TYPE,
     AZURE_MAPS_SOURCE_SHARED_SERVER,
     get_azure_maps_source,
+    normalize_azure_maps_client_id,
     normalize_lookup_groups,
 )
 from functions_action_connection_tests import (
@@ -340,12 +341,19 @@ def _apply_plugin_runtime_defaults(plugin_payload):
         if not str(plugin_payload.get('endpoint') or '').strip():
             plugin_payload['endpoint'] = AZURE_MAPS_DEFAULT_ENDPOINT
         auth = plugin_payload.get('auth') if isinstance(plugin_payload.get('auth'), dict) else {}
-        auth['type'] = 'key'
+        auth['type'] = 'identity' if auth.get('type') == 'identity' else 'key'
         additional_fields = plugin_payload.get('additionalFields') if isinstance(plugin_payload.get('additionalFields'), dict) else {}
         additional_fields['map_source'] = get_azure_maps_source({'additionalFields': additional_fields})
         if additional_fields['map_source'] == AZURE_MAPS_SOURCE_SHARED_SERVER:
             # The shared map server is reached with SimpleChat's identity, so the action keeps no key.
-            auth['key'] = ''
+            auth = {'type': 'key', 'key': ''}
+        if auth['type'] == 'identity':
+            auth = {'type': 'identity', 'identity': 'managed_identity'}
+            client_id = additional_fields.get('azure_maps_client_id')
+            # A value that isn't a client ID stays as typed, so validation can say so.
+            additional_fields['azure_maps_client_id'] = normalize_azure_maps_client_id(client_id) or client_id or ''
+        else:
+            additional_fields.pop('azure_maps_client_id', None)
         if 'lookup_groups' in additional_fields:
             additional_fields['lookup_groups'] = normalize_lookup_groups(additional_fields['lookup_groups'])
         plugin_payload['additionalFields'] = additional_fields

@@ -17,6 +17,13 @@ const flag = (key: string, label: string, help?: string): ActionFieldDescriptor 
 /** The Azure Maps action's two map sources: Azure Maps directly, or SimpleChat's shared map server. */
 export const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
 export const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
+/** Azure Maps' own hosts. The server signs in with managed identity only to these. */
+const AZURE_MAPS_ENDPOINT_OPTIONS: [string, string][] = [
+    ['https://atlas.microsoft.com', 'Global'],
+    ['https://us.atlas.microsoft.com', 'United States data residency'],
+    ['https://eu.atlas.microsoft.com', 'Europe data residency'],
+    ['https://atlas.azure.us', 'Azure Government'],
+];
 const AZURE_MAPS_LOOKUP_HELP = 'Sends what people look up to Azure Maps, which bills each lookup. '
     + 'Works once an admin allows lookups under Admin Settings, Actions, Azure Maps Location Lookups.';
 
@@ -343,6 +350,13 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
                 required: true,
                 help: 'The shared map server keeps one map per conversation that the agent builds up over phases. An admin sets it up under Admin Settings, Actions, Shared Map Server.',
             }),
+            {
+                path: '/endpoint', label: 'Azure Maps service', kind: 'select', options: options(AZURE_MAPS_ENDPOINT_OPTIONS),
+                help: 'Where the Azure Maps account is. Azure Government accounts have their own address.',
+                // An action saved with another address keeps it untouched.
+                visible: (draft) => !usesSharedMapServer(draft)
+                    && (!draft.endpoint || AZURE_MAPS_ENDPOINT_OPTIONS.some(([value]) => value === draft.endpoint)),
+            },
             flag('lookup_groups/place_lookup', 'Look up places, addresses and time zones', AZURE_MAPS_LOOKUP_HELP),
             flag('lookup_groups/routing', 'Get routes and reachable areas', AZURE_MAPS_LOOKUP_HELP),
             flag('lookup_groups/nearby_search', 'Find places nearby', AZURE_MAPS_LOOKUP_HELP),
@@ -353,7 +367,7 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
         } },
         identityTypes: [],
         testPath: '/api/plugins/test-azure-maps-connection',
-        help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action needs an Azure Maps key. With the shared map server, each conversation gets one live map the agent adds to over time.',
+        help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action signs in with an Azure Maps key or managed identity. With the shared map server, each conversation gets one live map the agent adds to over time.',
     },
     document_search: {
         fields: documentSearchFields,

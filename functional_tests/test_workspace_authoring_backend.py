@@ -251,6 +251,8 @@ def environment(monkeypatch):
                 # These tests save Azure Maps actions only with the direct source.
                 AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server",
                 get_azure_maps_source=lambda _manifest: "azure_maps",
+                is_azure_maps_endpoint=lambda _endpoint: True,
+                normalize_azure_maps_client_id=str,
             ),
         }
         stack.enter_context(patch.dict(sys.modules, stubs))
