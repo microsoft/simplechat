@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.352)**
+
+#### New Features
+
+*   **Knowledge Graph Read API (No Graph Is Built Yet)**
+    *   Seven read routes under `/api/knowledge-graph/<scope_type>/<scope_id>` return the status, types, nodes, edges, connections around a node, and versions of a workspace's published knowledge graph. They are what the coming graph pages use.
+    *   A personal graph is read only by its user, a group's by its members, and a public workspace's by any signed-in user. The version list is for the owner and admins.
+    *   Nodes and edges that come only from documents the reader can't open are left out, from the totals too. That covers documents that were deleted, are held for approval or screening, or are no longer shared.
+    *   (Ref: microsoft/simplechat#2240, microsoft/simplechat#2242, `route_backend_knowledge_graph.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_store.py`, `test_knowledge_graph_read_api.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.341)**
 
 #### New Features

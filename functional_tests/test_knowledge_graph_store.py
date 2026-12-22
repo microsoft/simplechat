@@ -2,7 +2,7 @@
 # test_knowledge_graph_store.py
 """
 Functional test for the knowledge graph storage layer.
-Version: 1.0.337
+Version: 1.0.352
 Implemented in: 1.0.337
 
 This test ensures that graph extractions, elements and versions are stored as the contract in
@@ -37,27 +37,34 @@ import functions_knowledge_graph_store as store
 
 SCOPE = "group:g-1"
 QUERY = re.compile(
-    r"SELECT (?P<select>\*|VALUE c\.id|VALUE COUNT\(1\)) FROM c"
+    r"SELECT (?P<select>\*|VALUE c\.id|c\.id, c\.degree|VALUE COUNT\(1\)) FROM c"
     r"(?: WHERE (?P<where>.+?))?"
-    r"(?: ORDER BY c\.(?P<order>\w+)(?P<descending> DESC)?)?"
+    r"(?: ORDER BY c\.(?P<order>\w+)(?: (?P<direction>ASC|DESC))?)?"
     r"(?: OFFSET (?P<offset>@?\w+) LIMIT (?P<limit>@?\w+))?$"
 )
-NAME_QUERY = (
+# The store's conditions that are more than "one property compared with one value".
+GROUPS = {
     "(CONTAINS(c.name_normalized, @query) OR "
-    "EXISTS(SELECT VALUE a FROM a IN c.aliases WHERE CONTAINS(a, @query, true)))"
-)
-EDGE_QUERY = "(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id))"
+    "EXISTS(SELECT VALUE a FROM a IN c.aliases WHERE CONTAINS(a, @query, true)))":
+        lambda row, params: params["@query"] in row["name_normalized"] or any(
+            params["@query"] in alias.lower() for alias in row["aliases"]
+        ),
+    "(CONTAINS(c.source_node_name_normalized, @query) OR CONTAINS(c.target_node_name_normalized, @query))":
+        lambda row, params: params["@query"] in row["source_node_name_normalized"]
+        or params["@query"] in row["target_node_name_normalized"],
+    "(c.source_node_id = @node_id OR c.target_node_id = @node_id)":
+        lambda row, params: params["@node_id"] in (row["source_node_id"], row["target_node_id"]),
+    "(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id))":
+        lambda row, params: row["source_node_id"] in params["@ids"] or row["target_node_id"] in params["@ids"],
+    "EXISTS(SELECT VALUE d FROM d IN c.source_document_ids WHERE NOT ARRAY_CONTAINS(@denied, d))":
+        lambda row, params: any(d not in params["@denied"] for d in row["source_document_ids"]),
+    "ARRAY_CONTAINS(@ids, c.id)": lambda row, params: row["id"] in params["@ids"],
+}
 
 
 def _condition(text, row, params):
-    if text == NAME_QUERY:
-        return params["@query"] in row["name_normalized"] or any(
-            params["@query"] in alias.lower() for alias in row["aliases"]
-        )
-    if text == EDGE_QUERY:
-        return row["source_node_id"] in params["@ids"] or row["target_node_id"] in params["@ids"]
-    if text == "ARRAY_CONTAINS(@ids, c.id)":
-        return row["id"] in params["@ids"]
+    if text in GROUPS:
+        return GROUPS[text](row, params)
     match = re.fullmatch(r"c\.(\w+) (=|>=) ('\w+'|@\w+)", text)
     assert match, f"The test container does not know this condition: {text}"
     field, operator, operand = match.groups()
@@ -76,17 +83,16 @@ class GraphContainer(AtomicMemoryContainer):
         parsed = QUERY.fullmatch(query)
         assert parsed, f"The test container does not know this query: {query}"
         where = parsed["where"] or ""
-        for index, group in enumerate((NAME_QUERY, EDGE_QUERY)):
-            where = where.replace(group, f"<{index}>")
-        conditions = [
-            {"<0>": NAME_QUERY, "<1>": EDGE_QUERY}.get(text, text) for text in where.split(" AND ") if text
-        ]
+        names = {f"<{index}>": group for index, group in enumerate(GROUPS)}
+        for name, group in names.items():
+            where = where.replace(group, name)
+        conditions = [names.get(text, text) for text in where.split(" AND ") if text]
         rows = [
             deepcopy(item) for (partition, _), item in self.items.items()
             if partition == partition_key and all(_condition(text, item, params) for text in conditions)
         ]
         if parsed["order"]:
-            rows.sort(key=lambda row: row[parsed["order"]], reverse=bool(parsed["descending"]))
+            rows.sort(key=lambda row: row[parsed["order"]], reverse=parsed["direction"] == "DESC")
         if parsed["limit"]:
             start, count = (params[v] if v.startswith("@") else int(v) for v in (parsed["offset"], parsed["limit"]))
             rows = rows[start:start + count]
@@ -141,7 +147,8 @@ def node(node_id, **fields):
 def edge(source, target, weight=1, **fields):
     return {
         "id": f"{source}-{target}", "item_type": "edge", "source_node_id": source, "target_node_id": target,
-        "relationship_type": "knows", "weight": weight, "source_document_ids": ["d1"], **fields,
+        "relationship_type": "knows", "weight": weight, "source_document_ids": ["d1"],
+        "source_node_name": source, "source_entity_type": "person", "target_node_name": target, **fields,
     }
 
 
@@ -217,7 +224,7 @@ def test_unpublished_workspace_returns_nothing(world):
     assert store.query_nodes(graph_key) == empty
     assert store.query_edges(graph_key) == empty
     assert store.get_node(graph_key, "n1") is None
-    assert store.get_neighborhood(graph_key, "n1") == {"nodes": [], "edges": []}
+    assert store.get_neighborhood(graph_key, "n1") == {"center_node_id": None, "nodes": [], "edges": [], "truncated": False}
     assert store.search_graph_entities(graph_key, search_text="n1") == []
     assert store.measure_graph_size_bytes(SCOPE) == 0
     assert store.get_workspace_graph_state(SCOPE)["building_version"] == 1
@@ -292,7 +299,8 @@ def test_interrupted_publish_finishes_on_the_next_run(world, monkeypatch):
     real = store._update_item
 
     def fail_on_version(container, item_id, *args, **kwargs):
-        if item_id == f"{SCOPE}:v2":
+        # The first write to the version lists its documents; readers need it before the switch.
+        if item_id == f"{SCOPE}:v2" and store.get_published_graph_key(SCOPE) == f"{SCOPE}:v2":
             raise ServiceRequestError("stopped")
         return real(container, item_id, *args, **kwargs)
 
@@ -300,6 +308,7 @@ def test_interrupted_publish_finishes_on_the_next_run(world, monkeypatch):
     with pytest.raises(ServiceRequestError):
         store.publish_version(SCOPE, 2)
     assert store.get_published_graph_key(SCOPE) == f"{SCOPE}:v2"
+    assert store.get_denied_document_ids(f"{SCOPE}:v2", []) == ["d1"]
     monkeypatch.setattr(store, "_update_item", real)
     store.publish_version(SCOPE, 2)
     assert [record["status"] for record in store.list_versions(SCOPE)] == ["published", "superseded"]
@@ -364,7 +373,8 @@ def test_neighborhood_depth_limit_and_partition(world):
     limited = store.get_neighborhood(key, "e", depth=3, limit=2)
     assert [item["id"] for item in limited["nodes"]] == ["e", "d"]
     assert [item["id"] for item in limited["edges"]] == ["d-e"]
-    assert store.get_neighborhood(key, "none") == {"nodes": [], "edges": []}
+    assert limited["truncated"] is True and one["truncated"] is False and one["center_node_id"] == "a"
+    assert store.get_neighborhood(key, "none") == {"center_node_id": None, "nodes": [], "edges": [], "truncated": False}
     assert {item["id"] for item in store.get_neighborhood(other["id"], "a")["nodes"]} == {"a", "z"}
     assert {partition for _, partition in world.elements.queries} == {key, other["id"]}
     assert not any(field.startswith("_") for item in two["nodes"] + two["edges"] for field in item)
@@ -377,8 +387,11 @@ def test_node_and_edge_pages(world):
         edge("n1", "n2", 1), edge("n2", "t1", 4, relationship_type="tagged"),
         {"id": "c1", "item_type": "cluster", "level": 0},
     ])["id"]
-    assert [item["id"] for item in store.query_nodes(key)["items"]] == ["n2", "n1", "t1"]
-    assert [item["id"] for item in store.query_nodes(key, query=" ADA ")["items"]] == ["n2", "n1"]
+    assert [item["id"] for item in store.query_nodes(key)["items"]] == ["n1", "n2", "t1"]
+    assert [item["id"] for item in store.query_nodes(key, sort="degree")["items"]] == ["n2", "n1", "t1"]
+    with pytest.raises(ValueError):
+        store.query_nodes(key, sort="weight")
+    assert [item["id"] for item in store.query_nodes(key, query=" ADA ")["items"]] == ["n1", "n2"]
     assert [item["id"] for item in store.query_nodes(key, query="ada lovelace")["items"]] == ["n1"]
     assert [item["id"] for item in store.query_nodes(key, node_kind="tag")["items"]] == ["t1"]
     assert store.query_nodes(key, entity_type="person")["total"] == 2
@@ -388,6 +401,67 @@ def test_node_and_edge_pages(world):
     assert store.query_edges(key, relationship_type="tagged")["total"] == 1
     assert store.get_node(key, "n1")["name_normalized"] == "ada lovelace"
     assert store.get_node(key, "n1-n2") is None and store.get_node(key, "none") is None
+    assert store.get_node(key, "a/b") is None
+
+
+def test_edges_are_found_by_an_end_name_and_by_node(world):
+    key = build([
+        node("n1", name="Ada"), node("n2", name="Babbage"), node("n3", name="Turing"),
+        edge("n1", "n2", 1, source_node_name="Ada  Lovelace", target_node_name="Babbage", target_entity_type=None),
+        edge("n2", "n3", 4, source_node_name="Babbage", target_node_name="Turing", relationship_type="taught"),
+    ])["id"]
+    found = store.query_edges(key, query=" ada LOVELACE")["items"]
+    assert [item["id"] for item in found] == ["n1-n2"]
+    assert (found[0]["source_node_name"], found[0]["target_entity_type"]) == ("Ada  Lovelace", "")
+    assert [item["id"] for item in store.query_edges(key, query="babb")["items"]] == ["n2-n3", "n1-n2"]
+    assert [item["id"] for item in store.query_edges(key, node_id="n3")["items"]] == ["n2-n3"]
+    assert store.query_edges(key, node_id="n2", relationship_type="knows")["total"] == 1
+    assert store.count_elements(key, "edge", type_name="taught") == 1
+    assert store.count_elements(key, "node") == 3 and store.count_elements(None, "node") == 0
+
+
+def test_neighborhood_keeps_the_most_connected_nodes(world):
+    # The lightest edge leads to the best connected node.
+    key = build([
+        node("hub"), *(node(f"n{i}", degree=i) for i in range(1, 6)),
+        *(edge("hub", f"n{i}", 10 - i) for i in range(1, 6)),
+    ])["id"]
+    found = store.get_neighborhood(key, "hub", limit=3)
+    assert [item["id"] for item in found["nodes"]] == ["hub", "n5", "n4"] and found["truncated"] is True
+    assert {item["id"] for item in found["edges"]} == {"hub-n5", "hub-n4"}
+    exact = store.get_neighborhood(key, "hub", limit=6)
+    assert len(exact["nodes"]) == 6 and exact["truncated"] is False
+    assert store.get_neighborhood(key, "hub", limit=1)["truncated"] is True
+
+
+def test_reads_leave_out_elements_of_denied_documents(world):
+    key = build([
+        node("n1", source_document_ids=["d1", "d2"]), node("n2", source_document_ids=["d2"]), node("n3"),
+        edge("n1", "n2", source_document_ids=["d2"]), edge("n1", "n3", source_document_ids=["d1", "d2"]),
+    ])["id"]
+    record = store.publish_version(SCOPE, 1, excluded_document_ids=["d9"])
+    assert record["document_ids"] == ["d1", "d2"]
+    assert "document_ids" not in store.get_workspace_graph_state(SCOPE)
+
+    assert store.get_denied_document_ids(key, ["d1", "d2", "d9", "other"]) == ["d9"]
+    denied = store.get_denied_document_ids(key, ["d1"])
+    assert denied == ["d2", "d9"]
+    nodes = store.query_nodes(key, denied_document_ids=denied)
+    assert ([item["id"] for item in nodes["items"]], nodes["total"]) == (["n1", "n3"], 2)
+    edges = store.query_edges(key, denied_document_ids=denied)
+    assert ([item["id"] for item in edges["items"]], edges["total"]) == (["n1-n3"], 1)
+    assert store.count_elements(key, "node", denied_document_ids=denied) == 2
+    assert store.get_node(key, "n2", denied_document_ids=denied) is None and store.get_node(key, "n2")
+    around = store.get_neighborhood(key, "n1", depth=3, denied_document_ids=denied)
+    assert [item["id"] for item in around["nodes"]] == ["n1", "n3"] and around["truncated"] is False
+    assert store.get_neighborhood(key, "n2", denied_document_ids=denied)["center_node_id"] is None
+
+    # An element added to the published version brings its document into the list.
+    store.write_graph_elements(key, [node("n4", source_document_ids=["d4"])])
+    assert store.get_denied_document_ids(key, ["d1"]) == ["d2", "d4", "d9"]
+    world.versions.items[(SCOPE, key)].pop("document_ids")
+    with pytest.raises(store.KnowledgeGraphVersionError):
+        store.get_denied_document_ids(key, ["d1"])
 
 
 def test_elements_are_checked_before_any_write(world, monkeypatch):
@@ -396,6 +470,9 @@ def test_elements_are_checked_before_any_write(world, monkeypatch):
         {"id": "x", "item_type": "other"}, node("a/b"), node(""),
         {key_: value for key_, value in node("x").items() if key_ != "source_document_ids"},
         {key_: value for key_, value in edge("a", "b").items() if key_ != "source_document_ids"},
+        node("x", source_document_ids=[]), node("x", name=" "), node("x", node_kind="thing"),
+        edge("a", "b", source_node_name=None), edge("a", "b", target_node_name=""),
+        edge("a", "b", relationship_type=None),
     ]
     for bad in bad_items:
         with pytest.raises(ValueError):
