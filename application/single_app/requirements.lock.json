@@ -1,13 +1,18 @@
 {
-  "selected_at": "2026-12-22T18:07:52.549197+00:00",
+  "selected_at": "2026-12-22T22:46:14.526798+00:00",
   "minimum_age_days": 14,
   "inputs": {
-    "application/single_app/requirements.txt": "7d178989a6ae690f7fff7f5a0f5817fe0ad97a20251c3a7bb4d323d0e6c0203c",
+    "application/single_app/requirements.txt": "4b3edff66eec791e6f8ced033ec152f6f0a8e824829f79b45cbfde2efcf38246",
     "requirements-dev.txt": "0b55b28a0cf8e8ef7dbfa4d08cca4783c65f081b8ffeaf5188b7c586c893b3a7",
     "ui_tests/requirements.txt": "3e9c0c14d869101fd009a0aa02f5631ff52de3b2ce36d37853633db62e60197c"
   },
-  "lock_sha256": "634713e9c745024e43f9c92d07f6716e30abe091c7e4fc76ab62875f71deda52",
+  "lock_sha256": "38907fefc213dd9fdd3944a95e759f1076c2b255442032034892b5cce943ca2f",
   "packages": {
+    "affine==3.0.1": {
+      "released_at": "2026-08-28T18:38:12.837095Z",
+      "source": "https://pypi.org/pypi/affine/3.0.1/json",
+      "grandfathered_pin": false
+    },
     "aiohappyeyeballs==2.7.1": {
       "released_at": "2026-07-01T17:11:54.055058Z",
       "source": "https://pypi.org/pypi/aiohappyeyeballs/2.7.1/json",
@@ -866,12 +871,12 @@
     "pyproj==3.8.0": {
       "released_at": "2026-09-05T20:03:10.928904Z",
       "source": "https://pypi.org/pypi/pyproj/3.8.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "pyshp==3.1.9": {
       "released_at": "2026-11-16T19:53:34.993635Z",
       "source": "https://pypi.org/pypi/pyshp/3.1.9/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "pyspnego==0.12.4": {
       "released_at": "2026-10-06T03:46:21.509977Z",
@@ -937,6 +942,11 @@
       "released_at": "2024-08-06T20:31:40.178426Z",
       "source": "https://pypi.org/pypi/pyyaml/6.0.2/json",
       "grandfathered_pin": true
+    },
+    "rasterio==1.5.2": {
+      "released_at": "2026-09-30T15:55:32.220850Z",
+      "source": "https://pypi.org/pypi/rasterio/1.5.2/json",
+      "grandfathered_pin": false
     },
     "redis-entraid==1.2.2": {
       "released_at": "2026-10-08T14:07:29.339200Z",

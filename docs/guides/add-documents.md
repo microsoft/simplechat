@@ -97,6 +97,7 @@ about the features and, where an agent has the Azure Maps action, have them draw
 | Google Earth | The `.kml` or `.kmz` file |
 | A GPS recording | The `.gpx` file |
 | GeoPackage | The `.gpkg` file. Every feature layer is indexed |
+| Imagery, elevation or another raster | The GeoTIFF `.tif` file, from version **1.0.370**, in a workspace |
 | Shapefile | One `.zip` with the `.shp`, `.shx`, `.dbf` and `.prj` files. Add the `.cpg` file if there is one |
 
 Coordinates in another coordinate system are converted to WGS 84 longitude and latitude. The file has to
@@ -104,10 +105,15 @@ say which system it uses: for a shapefile, that is the `.prj` file. A file that 
 export it again with its coordinate system. In the V2 interface, select the document and look under
 **Map data** to check the system, how it was converted and the layers found.
 
+A GeoTIFF is indexed by where it is, its resolution and its bands, so you can find it and ask about those.
+Its map coordinates have to be inside the `.tif`: export it again if they are in a separate file. A TIFF
+without them is read as a picture.
+
 A `.zip` file is accepted only as a shapefile. If a file is refused, the error says what to correct.
 
 See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md) for limits and accuracy,
-and [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md) for what is indexed.
+[GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md) for what is indexed,
+and [GeoTIFF support](../explanation/features/GEOTIFF_SUPPORT.md) for rasters.
 
 ## Metadata choices that improve retrieval
 

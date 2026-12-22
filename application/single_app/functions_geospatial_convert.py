@@ -228,7 +228,7 @@ def _positions(geometry):
 # Coordinate systems
 # ---------------------------------------------------------------------------
 
-def _horizontal(crs):
+def horizontal_crs(crs):
     """The horizontal part of a system. Heights are kept as the file stores them."""
     if crs.is_compound:
         crs = crs.sub_crs_list[0]
@@ -237,14 +237,14 @@ def _horizontal(crs):
 
 def _crs_from_wkt(text, described):
     try:
-        return _horizontal(CRS.from_wkt(text))
+        return horizontal_crs(CRS.from_wkt(text))
     except ProjError as exc:
         raise GeospatialConversionError(f"The coordinate system in {described} can't be read.") from exc
 
 
 def _crs_from_epsg(code, described):
     try:
-        return _horizontal(CRS.from_epsg(code))
+        return horizontal_crs(CRS.from_epsg(code))
     except ProjError as exc:
         raise GeospatialConversionError(f"{described} names EPSG:{code}, which is not a known coordinate system.") from exc
 
@@ -262,7 +262,7 @@ def _is_wgs84(crs):
     return crs.equals(_WGS84_CRS, ignore_axis_order=True)
 
 
-def _crs_label(crs):
+def crs_label(crs):
     if _is_wgs84(crs):
         return f"WGS 84 ({WGS84})"  # one name for it, whichever way the file wrote it
     authority = crs.to_authority()
@@ -271,7 +271,7 @@ def _crs_label(crs):
 
 def _convert_to_wgs84(geometries, crs, collector):
     """Rewrite every position of the geometries in WGS 84, in place."""
-    label = _crs_label(crs)
+    label = crs_label(crs)
     collector.source_systems[label] = True
     if _is_wgs84(crs):
         return
@@ -980,7 +980,7 @@ def _convert_geojson(path, collector, assigned_crs):
     member = data.get("crs") if isinstance(data, dict) else None
     if member is None:
         # RFC 7946: a file with no crs member is WGS 84.
-        collector.source_systems[_crs_label(_WGS84_CRS)] = True
+        collector.source_systems[crs_label(_WGS84_CRS)] = True
         return data
     crs = _declared_or_assigned(
         _geojson_crs(member), assigned_crs,

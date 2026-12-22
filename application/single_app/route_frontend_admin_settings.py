@@ -3107,6 +3107,7 @@ def register_route_frontend_admin_settings(bp):
 
                 # Other
                 **normalize_upload_limit_settings(form_data, settings),
+                'enable_geotiff_processing': form_data.get('enable_geotiff_processing') == 'on',
                 'conversation_history_limit': conversation_history_limit,
                 'enable_idle_timeout': enable_idle_timeout,
                 'idle_timeout_minutes': idle_timeout_minutes,

@@ -270,6 +270,7 @@
     "functions_generated_office_adapters": "base",
     "functions_geojson": "base",
     "functions_geospatial_convert": "base",
+    "functions_geotiff": "base",
     "functions_global_actions": "services",
     "functions_global_agents": "services",
     "functions_global_editor_access": "services",
