@@ -126,6 +126,8 @@ def environment(monkeypatch):
         "functions_workspace_branding": module_stub("functions_workspace_branding", **branding_namespace),
         "functions_workspace_sections": module_stub(
             "functions_workspace_sections", WORKSPACE_SECTION_GROUPS=section_groups,
+            KNOWLEDGE_GRAPH_SECTION_ID="graph",
+            knowledge_graph_section_reported=lambda source: bool((source or {}).get("enable_knowledge_graph", False)),
         ),
         # Public workspaces are out of scope here, but the context module imports their
         # lookups at load time. These stand in for the Cosmos-backed functions only.

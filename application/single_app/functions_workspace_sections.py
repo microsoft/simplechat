@@ -46,6 +46,12 @@ WORKSPACE_SECTION_IDS = (
     "links",
 )
 
+# The knowledge graph section, kept out of WORKSPACE_SECTION_IDS because it is reported only while
+# the feature is on. Every other section is always reported, with the reason it is closed; this one
+# is left out altogether until an administrator turns the feature on, and the V2 interface shows
+# nothing for a section it was not told about.
+KNOWLEDGE_GRAPH_SECTION_ID = "graph"
+
 # Grouping is reported with the availability so the two interfaces agree on where a
 # section belongs. "knowledge" is what the assistant can draw on, "automation" is what it
 # can do, and "connections" is the shared plumbing the other two reuse.
@@ -61,6 +67,7 @@ WORKSPACE_SECTION_GROUPS = {
     "endpoints": "connections",
     # "sharing" is what you hand to other people: the chat links a workspace owns.
     "links": "sharing",
+    "graph": "knowledge",
 }
 
 _DENIED_BY_GOVERNANCE = "Your administrator has restricted your access to this capability."
@@ -87,6 +94,16 @@ def _governance_allows(feature_key, user_id, *, scope=None):
             exceptionTraceback=True,
         )
         return True
+
+
+def knowledge_graph_section_reported(settings):
+    """Whether any workspace shows a Knowledge graph section.
+
+    The administrator's master switch only, off by default. Whether one workspace has turned its own
+    graph on is the graph's status to answer (``GET /api/knowledge-graph/.../status``), so the section
+    can open and say so.
+    """
+    return bool((settings or {}).get("enable_knowledge_graph", False))
 
 
 def _section(enabled, reason=None):
@@ -214,6 +231,9 @@ def build_workspace_section_availability(
         "links": _section(chat_links_enabled(source_settings), CHAT_LINKS_DISABLED_REASON),
     }
 
+    if knowledge_graph_section_reported(source_settings):
+        sections[KNOWLEDGE_GRAPH_SECTION_ID] = _section(True)
+
     for section_id, section in sections.items():
         section["group"] = WORKSPACE_SECTION_GROUPS[section_id]
 
@@ -237,8 +257,10 @@ def build_workspace_governance(settings, user_id, *, user_info=None, user_roles=
 
 
 __all__ = [
+    "KNOWLEDGE_GRAPH_SECTION_ID",
     "WORKSPACE_SECTION_GROUPS",
     "WORKSPACE_SECTION_IDS",
     "build_workspace_governance",
     "build_workspace_section_availability",
+    "knowledge_graph_section_reported",
 ]

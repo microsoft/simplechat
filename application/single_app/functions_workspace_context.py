@@ -77,7 +77,11 @@ from functions_settings import (
     is_public_workspace_file_download_enabled,
 )
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
-from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
+from functions_workspace_sections import (
+    KNOWLEDGE_GRAPH_SECTION_ID,
+    WORKSPACE_SECTION_GROUPS,
+    knowledge_graph_section_reported,
+)
 from functions_public_document_policy import (
     public_document_collaboration_operations,
     public_document_capabilities,
@@ -250,6 +254,10 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
             manager_reason if not manager else "File Sync is not available for this group.",
         ),
     }
+    # Every member who can view the group may read its graph, as they may its documents. Reported
+    # only while the feature is on.
+    if knowledge_graph_section_reported(settings):
+        sections[KNOWLEDGE_GRAPH_SECTION_ID] = section(True, role in ("Owner", "Admin"))
     for section_id, entry in sections.items():
         entry["group"] = WORKSPACE_SECTION_GROUPS[section_id]
     # Members (M7B) is a group-only section in the "manage" group, so the personal section
@@ -498,6 +506,10 @@ def build_public_workspace_context(user_id, workspace_id, settings, *, user_info
             connections_manager_reason if not manager else PUBLIC_FILE_SOURCES_UNAVAILABLE_REASON,
         ),
     }
+    # Anyone who can see a public workspace's files can see its graph. Reported only while the
+    # feature is on.
+    if knowledge_graph_section_reported(settings):
+        sections[KNOWLEDGE_GRAPH_SECTION_ID] = section(True, role in ("Owner", "Admin"))
     for section_id, entry in sections.items():
         entry["group"] = WORKSPACE_SECTION_GROUPS[section_id]
     # Members (M10A) is a public management section in the "manage" group, mirroring the

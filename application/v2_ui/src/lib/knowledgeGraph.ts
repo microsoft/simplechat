@@ -1,0 +1,537 @@
+// knowledgeGraph.ts
+// The typed client for a workspace's knowledge graph, and the validators behind it.
+//
+// Every read route of the contract in docs/explanation/features/KNOWLEDGE_GRAPH.md has one
+// function here. Each response is checked before a component sees it: a malformed envelope is an
+// error with a retry, never an empty graph, because an empty graph is a real answer ("nothing has
+// been extracted yet") and must not stand in for a failure.
+//
+// Nothing here touches React or the graph library, so the rules run directly in a test.
+
+import { api } from './apiClient';
+import { isRecord } from './workspaceAuthoring';
+import { requireWorkspaceId } from './workspaceContext';
+import type { DocumentGraphStatus } from './types';
+
+export type KnowledgeGraphScopeType = 'personal' | 'group' | 'public';
+
+export interface KnowledgeGraphScope {
+    type: KnowledgeGraphScopeType;
+    id: string;
+}
+
+export const KNOWLEDGE_GRAPH_NODE_KINDS = [
+    'entity', 'document', 'tag', 'classification', 'table', 'column', 'conversation',
+] as const;
+export type KnowledgeGraphNodeKind = typeof KNOWLEDGE_GRAPH_NODE_KINDS[number];
+
+export const KNOWLEDGE_GRAPH_VERSION_STATUSES = ['building', 'published', 'superseded', 'failed'] as const;
+export type KnowledgeGraphVersionStatus = typeof KNOWLEDGE_GRAPH_VERSION_STATUSES[number];
+
+/** The server caps these; asking for more would only be cut back. */
+export const KNOWLEDGE_GRAPH_MAX_PAGE_SIZE = 200;
+export const KNOWLEDGE_GRAPH_MAX_NEIGHBORHOOD = 500;
+
+export interface KnowledgeGraphSourceRef {
+    document_id: string;
+    chunk_id: string | null;
+    page_number: number | null;
+}
+
+export interface KnowledgeGraphNode {
+    id: string;
+    node_kind: KnowledgeGraphNodeKind;
+    /** One of the workspace's own entity types. Empty for a node that is not an entity. */
+    entity_type: string;
+    name: string;
+    description: string;
+    aliases: string[];
+    degree: number;
+    cluster_ids: string[];
+    source_document_ids: string[];
+    source_refs: KnowledgeGraphSourceRef[];
+    attributes: Record<string, unknown>;
+}
+
+export interface KnowledgeGraphEdge {
+    id: string;
+    source_node_id: string;
+    target_node_id: string;
+    relationship_type: string;
+    description: string;
+    weight: number;
+    source_document_ids: string[];
+    source_refs: KnowledgeGraphSourceRef[];
+}
+
+/** An edge as the relationships list serves it: readable without a second read for its ends. */
+export interface KnowledgeGraphListedEdge extends KnowledgeGraphEdge {
+    source_node_name: string;
+    source_entity_type: string;
+    target_node_name: string;
+    target_entity_type: string;
+}
+
+export interface KnowledgeGraphBuild {
+    total_documents: number;
+    completed_documents: number;
+    failed_documents: number;
+}
+
+export interface KnowledgeGraphStatus {
+    enabled: boolean;
+    published_version: number | null;
+    building_version: number | null;
+    node_count: number;
+    edge_count: number;
+    size_bytes: number;
+    updated_at: string | null;
+    build: KnowledgeGraphBuild | null;
+}
+
+export interface KnowledgeGraphType {
+    name: string;
+    description: string;
+    /** How many nodes or edges of the published version have this type, when the server says. */
+    count?: number;
+}
+
+export interface KnowledgeGraphSchema {
+    revision: number;
+    entity_types: KnowledgeGraphType[];
+    relationship_types: KnowledgeGraphType[];
+    origin: 'proposed' | 'edited' | null;
+}
+
+export interface KnowledgeGraphPage<T> {
+    items: T[];
+    page: number;
+    page_size: number;
+    total: number;
+}
+
+export interface KnowledgeGraphSourceDocument {
+    id: string;
+    file_name: string;
+    title: string;
+}
+
+export interface KnowledgeGraphNodeDetail {
+    node: KnowledgeGraphNode;
+    source_documents: KnowledgeGraphSourceDocument[];
+}
+
+export interface KnowledgeGraphNeighborhood {
+    center_node_id: string;
+    nodes: KnowledgeGraphNode[];
+    edges: KnowledgeGraphEdge[];
+    /** The limit left connected nodes out; the most connected ones were kept. */
+    truncated: boolean;
+}
+
+export interface KnowledgeGraphVersion {
+    id: string;
+    version: number;
+    status: KnowledgeGraphVersionStatus;
+    node_count: number;
+    edge_count: number;
+    size_bytes: number;
+    excluded_document_ids: string[];
+    started_at: string | null;
+    published_at: string | null;
+}
+
+export interface KnowledgeGraphNodeQuery {
+    query?: string;
+    entityType?: string;
+    nodeKind?: KnowledgeGraphNodeKind;
+    sort?: 'name' | 'degree';
+    page?: number;
+    pageSize?: number;
+}
+
+export interface KnowledgeGraphEdgeQuery {
+    query?: string;
+    relationshipType?: string;
+    nodeId?: string;
+    page?: number;
+    pageSize?: number;
+}
+
+export interface KnowledgeGraphClient {
+    scope: KnowledgeGraphScope;
+    status: (signal?: AbortSignal) => Promise<KnowledgeGraphStatus>;
+    schema: (signal?: AbortSignal) => Promise<KnowledgeGraphSchema>;
+    nodes: (query?: KnowledgeGraphNodeQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphNode>>;
+    node: (nodeId: string, signal?: AbortSignal) => Promise<KnowledgeGraphNodeDetail>;
+    neighborhood: (
+        nodeId: string, options?: { depth?: 1 | 2; limit?: number }, signal?: AbortSignal,
+    ) => Promise<KnowledgeGraphNeighborhood>;
+    edges: (query?: KnowledgeGraphEdgeQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphListedEdge>>;
+    /** Managers only; the server refuses anyone else. */
+    versions: (signal?: AbortSignal) => Promise<KnowledgeGraphVersion[]>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Validators
+// ---------------------------------------------------------------------------------------------
+
+function invalid(what: string): Error {
+    return new Error(`The knowledge graph returned an invalid ${what}. Refresh and try again.`);
+}
+
+function isCount(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isVersionNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
+function isIdentifier(value: unknown): value is string {
+    return typeof value === 'string' && value.length > 0;
+}
+
+/** Optional text: absent and null both read as empty, and anything else is malformed. */
+function readText(value: unknown, what: string): string {
+    if (value === undefined || value === null) return '';
+    if (typeof value !== 'string') throw invalid(what);
+    return value;
+}
+
+function readTimestamp(value: unknown, what: string): string | null {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) throw invalid(what);
+    return value;
+}
+
+function readTextList(value: unknown, what: string): string[] {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) throw invalid(what);
+    return value;
+}
+
+function readSourceRefs(value: unknown, what: string): KnowledgeGraphSourceRef[] {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw invalid(what);
+    return value.map((item) => {
+        if (!isRecord(item) || !isIdentifier(item.document_id)) throw invalid(what);
+        return {
+            document_id: item.document_id,
+            chunk_id: typeof item.chunk_id === 'string' ? item.chunk_id : null,
+            page_number: typeof item.page_number === 'number' ? item.page_number : null,
+        };
+    });
+}
+
+export function readKnowledgeGraphNode(value: unknown): KnowledgeGraphNode {
+    if (!isRecord(value) || !isIdentifier(value.id) || !isIdentifier(value.name)
+        || !KNOWLEDGE_GRAPH_NODE_KINDS.some((kind) => kind === value.node_kind)
+        || !isCount(value.degree)) throw invalid('entity');
+    return {
+        id: value.id,
+        node_kind: value.node_kind as KnowledgeGraphNodeKind,
+        entity_type: readText(value.entity_type, 'entity'),
+        name: value.name,
+        description: readText(value.description, 'entity'),
+        aliases: readTextList(value.aliases, 'entity'),
+        degree: value.degree,
+        cluster_ids: readTextList(value.cluster_ids, 'entity'),
+        source_document_ids: readTextList(value.source_document_ids, 'entity'),
+        source_refs: readSourceRefs(value.source_refs, 'entity'),
+        attributes: isRecord(value.attributes) ? value.attributes : {},
+    };
+}
+
+export function readKnowledgeGraphEdge(value: unknown): KnowledgeGraphEdge {
+    if (!isRecord(value) || !isIdentifier(value.id) || !isIdentifier(value.source_node_id)
+        || !isIdentifier(value.target_node_id) || !isIdentifier(value.relationship_type)) {
+        throw invalid('relationship');
+    }
+    return {
+        id: value.id,
+        source_node_id: value.source_node_id,
+        target_node_id: value.target_node_id,
+        relationship_type: value.relationship_type,
+        description: readText(value.description, 'relationship'),
+        weight: typeof value.weight === 'number' && Number.isFinite(value.weight) ? value.weight : 1,
+        source_document_ids: readTextList(value.source_document_ids, 'relationship'),
+        source_refs: readSourceRefs(value.source_refs, 'relationship'),
+    };
+}
+
+function readListedEdge(value: unknown): KnowledgeGraphListedEdge {
+    const edge = readKnowledgeGraphEdge(value);
+    if (!isRecord(value) || !isIdentifier(value.source_node_name) || !isIdentifier(value.target_node_name)) {
+        throw invalid('relationship');
+    }
+    return {
+        ...edge,
+        source_node_name: value.source_node_name,
+        source_entity_type: readText(value.source_entity_type, 'relationship'),
+        target_node_name: value.target_node_name,
+        target_entity_type: readText(value.target_entity_type, 'relationship'),
+    };
+}
+
+function readBuild(value: unknown): KnowledgeGraphBuild | null {
+    if (value === undefined || value === null) return null;
+    if (!isRecord(value) || !isCount(value.total_documents) || !isCount(value.completed_documents)
+        || !isCount(value.failed_documents)) throw invalid('build status');
+    return {
+        total_documents: value.total_documents,
+        completed_documents: value.completed_documents,
+        failed_documents: value.failed_documents,
+    };
+}
+
+export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
+    if (!isRecord(value) || typeof value.enabled !== 'boolean'
+        || !(value.published_version === null || isVersionNumber(value.published_version))
+        || !(value.building_version === null || isVersionNumber(value.building_version))
+        || !isCount(value.node_count) || !isCount(value.edge_count) || !isCount(value.size_bytes)) {
+        throw invalid('status');
+    }
+    return {
+        enabled: value.enabled,
+        published_version: value.published_version,
+        building_version: value.building_version,
+        node_count: value.node_count,
+        edge_count: value.edge_count,
+        size_bytes: value.size_bytes,
+        updated_at: readTimestamp(value.updated_at, 'status'),
+        build: readBuild(value.build),
+    };
+}
+
+function readTypes(value: unknown): KnowledgeGraphType[] {
+    if (!Array.isArray(value)) throw invalid('schema');
+    return value.map((item) => {
+        if (!isRecord(item) || !isIdentifier(item.name)
+            || !(item.count === undefined || item.count === null || isCount(item.count))) throw invalid('schema');
+        return {
+            name: item.name,
+            description: readText(item.description, 'schema'),
+            ...(isCount(item.count) ? { count: item.count } : {}),
+        };
+    });
+}
+
+export function readKnowledgeGraphSchema(value: unknown): KnowledgeGraphSchema {
+    if (!isRecord(value) || !isCount(value.revision)) throw invalid('schema');
+    const origin = value.origin === undefined ? null : value.origin;
+    if (origin !== null && origin !== 'proposed' && origin !== 'edited') throw invalid('schema');
+    return {
+        revision: value.revision,
+        entity_types: readTypes(value.entity_types),
+        relationship_types: readTypes(value.relationship_types),
+        origin,
+    };
+}
+
+function readPage<T>(value: unknown, readItem: (item: unknown) => T, what: string): KnowledgeGraphPage<T> {
+    if (!isRecord(value) || !Array.isArray(value.items) || !isVersionNumber(value.page)
+        || !isVersionNumber(value.page_size) || !isCount(value.total)) throw invalid(what);
+    return { items: value.items.map(readItem), page: value.page, page_size: value.page_size, total: value.total };
+}
+
+export function readKnowledgeGraphNodePage(value: unknown): KnowledgeGraphPage<KnowledgeGraphNode> {
+    return readPage(value, readKnowledgeGraphNode, 'entity list');
+}
+
+export function readKnowledgeGraphEdgePage(value: unknown): KnowledgeGraphPage<KnowledgeGraphListedEdge> {
+    return readPage(value, readListedEdge, 'relationship list');
+}
+
+export function readKnowledgeGraphNodeDetail(value: unknown, nodeId: string): KnowledgeGraphNodeDetail {
+    if (!isRecord(value) || !Array.isArray(value.source_documents)) throw invalid('entity');
+    const node = readKnowledgeGraphNode(value.node);
+    if (node.id !== nodeId) throw invalid('entity');
+    return {
+        node,
+        source_documents: value.source_documents.map((item) => {
+            if (!isRecord(item) || !isIdentifier(item.id)) throw invalid('source document');
+            return {
+                id: item.id,
+                file_name: readText(item.file_name, 'source document'),
+                title: readText(item.title, 'source document'),
+            };
+        }),
+    };
+}
+
+export function readKnowledgeGraphNeighborhood(value: unknown, nodeId: string): KnowledgeGraphNeighborhood {
+    if (!isRecord(value) || value.center_node_id !== nodeId || !Array.isArray(value.nodes)
+        || !Array.isArray(value.edges) || typeof value.truncated !== 'boolean') throw invalid('neighborhood');
+    const nodes = value.nodes.map(readKnowledgeGraphNode);
+    const edges = value.edges.map(readKnowledgeGraphEdge);
+    const ids = new Set(nodes.map((node) => node.id));
+    // The graph library refuses an edge with a missing end, so the contract's promise is checked here.
+    if (!ids.has(nodeId)
+        || edges.some((edge) => !ids.has(edge.source_node_id) || !ids.has(edge.target_node_id))) {
+        throw invalid('neighborhood');
+    }
+    return { center_node_id: nodeId, nodes, edges, truncated: value.truncated };
+}
+
+export function readKnowledgeGraphVersions(value: unknown): KnowledgeGraphVersion[] {
+    if (!isRecord(value) || !Array.isArray(value.items)) throw invalid('version list');
+    return value.items.map((item) => {
+        if (!isRecord(item) || !isIdentifier(item.id) || !isVersionNumber(item.version)
+            || !KNOWLEDGE_GRAPH_VERSION_STATUSES.some((status) => status === item.status)
+            || !isCount(item.node_count) || !isCount(item.edge_count) || !isCount(item.size_bytes)) {
+            throw invalid('version list');
+        }
+        return {
+            id: item.id,
+            version: item.version,
+            status: item.status as KnowledgeGraphVersionStatus,
+            node_count: item.node_count,
+            edge_count: item.edge_count,
+            size_bytes: item.size_bytes,
+            excluded_document_ids: readTextList(item.excluded_document_ids, 'version list'),
+            started_at: readTimestamp(item.started_at, 'version list'),
+            published_at: readTimestamp(item.published_at, 'version list'),
+        };
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Client
+// ---------------------------------------------------------------------------------------------
+
+export function knowledgeGraphBasePath(scope: KnowledgeGraphScope): string {
+    return `/api/knowledge-graph/${scope.type}/${encodeURIComponent(requireWorkspaceId(scope.id))}`;
+}
+
+function withQuery(path: string, values: Record<string, string | number | undefined>): string {
+    const params = new URLSearchParams();
+    Object.entries(values).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') params.set(key, String(value));
+    });
+    return params.size ? `${path}?${params}` : path;
+}
+
+function pageSize(value: number | undefined): number {
+    return Math.min(value ?? 50, KNOWLEDGE_GRAPH_MAX_PAGE_SIZE);
+}
+
+function nodePath(base: string, nodeId: string): string {
+    if (!nodeId) throw new Error('Choose an entity first.');
+    return `${base}/nodes/${encodeURIComponent(nodeId)}`;
+}
+
+export function createKnowledgeGraphClient(scope: KnowledgeGraphScope): KnowledgeGraphClient {
+    const base = knowledgeGraphBasePath(scope);
+    return {
+        scope,
+        status: async (signal) => readKnowledgeGraphStatus(await api.get<unknown>(`${base}/status`, signal)),
+        schema: async (signal) => readKnowledgeGraphSchema(await api.get<unknown>(`${base}/schema`, signal)),
+        nodes: async (query = {}, signal) => readKnowledgeGraphNodePage(await api.get<unknown>(withQuery(`${base}/nodes`, {
+            query: query.query?.trim(),
+            entity_type: query.entityType,
+            node_kind: query.nodeKind,
+            sort: query.sort,
+            page: query.page ?? 1,
+            page_size: pageSize(query.pageSize),
+        }), signal)),
+        node: async (nodeId, signal) => readKnowledgeGraphNodeDetail(
+            await api.get<unknown>(nodePath(base, nodeId), signal), nodeId,
+        ),
+        neighborhood: async (nodeId, options = {}, signal) => readKnowledgeGraphNeighborhood(
+            await api.get<unknown>(withQuery(`${nodePath(base, nodeId)}/neighborhood`, {
+                depth: options.depth ?? 1,
+                limit: Math.min(options.limit ?? 200, KNOWLEDGE_GRAPH_MAX_NEIGHBORHOOD),
+            }), signal), nodeId,
+        ),
+        edges: async (query = {}, signal) => readKnowledgeGraphEdgePage(await api.get<unknown>(withQuery(`${base}/edges`, {
+            query: query.query?.trim(),
+            relationship_type: query.relationshipType,
+            node_id: query.nodeId,
+            page: query.page ?? 1,
+            page_size: pageSize(query.pageSize),
+        }), signal)),
+        versions: async (signal) => readKnowledgeGraphVersions(await api.get<unknown>(`${base}/versions`, signal)),
+    };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vocabulary
+// ---------------------------------------------------------------------------------------------
+
+export const KNOWLEDGE_GRAPH_NODE_KIND_LABELS: Record<KnowledgeGraphNodeKind, string> = {
+    entity: 'Entity',
+    document: 'Document',
+    tag: 'Tag',
+    classification: 'Classification',
+    table: 'Table',
+    column: 'Column',
+    conversation: 'Conversation',
+};
+
+/** What a node is, in the words the lists and the graph share. */
+export function knowledgeGraphNodeType(node: Pick<KnowledgeGraphNode, 'node_kind' | 'entity_type'>): string {
+    return node.entity_type || KNOWLEDGE_GRAPH_NODE_KIND_LABELS[node.node_kind];
+}
+
+export interface DocumentGraphStatusView {
+    label: string;
+    tone: 'neutral' | 'ok' | 'warn' | 'danger' | 'accent';
+    busy: boolean;
+    /** The sentence the details pane shows and the badge carries as its title. */
+    detail: string;
+}
+
+const DOCUMENT_GRAPH_STATUS_VIEWS: Record<DocumentGraphStatus, DocumentGraphStatusView> = {
+    not_included: {
+        label: 'Not in graph', tone: 'neutral', busy: false,
+        detail: "This file isn't part of the workspace's knowledge graph.",
+    },
+    queued: {
+        label: 'Graph: queued', tone: 'neutral', busy: false,
+        detail: 'Waiting for its entities and relationships to be extracted.',
+    },
+    extracting: {
+        label: 'Graph: extracting', tone: 'warn', busy: true,
+        detail: 'Its entities and relationships are being extracted.',
+    },
+    extracted: {
+        label: 'Graph: extracted', tone: 'accent', busy: false,
+        detail: 'Extracted. It joins the graph when the next version is published.',
+    },
+    in_graph: {
+        label: 'In graph', tone: 'ok', busy: false,
+        detail: "Part of the workspace's published knowledge graph.",
+    },
+    failed: {
+        label: 'Graph: failed', tone: 'danger', busy: false,
+        detail: "Its entities and relationships couldn't be extracted.",
+    },
+};
+
+export const DOCUMENT_GRAPH_STATUSES = Object.keys(DOCUMENT_GRAPH_STATUS_VIEWS) as DocumentGraphStatus[];
+
+/**
+ * How one document's graph status reads, or null when it carries none.
+ *
+ * Null for an absent or unknown value alike: a workspace without a graph has nothing to say about
+ * its files, and a badge that guessed at a value this build does not know would say something untrue.
+ */
+export function documentGraphStatusView(document: {
+    graph_status?: unknown;
+    graph_version?: unknown;
+    graph_error?: unknown;
+}): DocumentGraphStatusView | null {
+    const status = document.graph_status;
+    if (typeof status !== 'string' || !Object.prototype.hasOwnProperty.call(DOCUMENT_GRAPH_STATUS_VIEWS, status)) {
+        return null;
+    }
+    const view = DOCUMENT_GRAPH_STATUS_VIEWS[status as DocumentGraphStatus];
+    if (status === 'failed' && typeof document.graph_error === 'string' && document.graph_error.trim()) {
+        return { ...view, detail: document.graph_error.trim() };
+    }
+    if (status === 'in_graph' && isVersionNumber(document.graph_version)) {
+        return { ...view, detail: `Part of the workspace's published knowledge graph, version ${document.graph_version}.` };
+    }
+    return view;
+}
