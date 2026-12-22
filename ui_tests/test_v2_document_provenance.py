@@ -8,6 +8,7 @@ One more list read, and no more, for a workflow the open list lacks: 0.261.199
 Open run in Open workflow's place, for an alert that names its run: 0.261.251
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Updated for the current run history, whose own status read of the list follows its runs read: 1.0.336
+The lists Open run is followed from hold no running workflow, whose polls would be counted as its reads: 1.0.336
 
 The real SPA runs against closed synthetic document, workflow and chat APIs, with no live data.
 A list row says only which kind of origin a document has (`origin_kind`). The details pane asks
@@ -527,6 +528,11 @@ def open_list_without_the_alerted_workflow(ui, scope):
     workflow_id, name, _, other, _ = ALERT_CASES[scope]
     workflows = ui.group_workflows[GROUP_ID] if scope == "group" else ui.personal_workflows
     record = workflows.pop(workflow_id)
+    # A running workflow makes the list poll every 2.5 seconds, and a poll landing while Open run
+    # is followed would be counted as one of its reads; these lists hold none.
+    for running in [key for key, item in workflows.items()
+                    if item.get("active_run_id") or item.get("status") in ("running", "queued")]:
+        workflows.pop(running)
     if scope == "group":
         ui.open("/groups")
         ui.select_group(GROUP_ID)

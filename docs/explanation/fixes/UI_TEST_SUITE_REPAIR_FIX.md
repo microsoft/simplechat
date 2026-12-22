@@ -305,6 +305,15 @@ the page to show the change. The rest were looked for before the next push.
   `test_workflow_alert_classic_acknowledgment.py` (Close after reopening from the banner) wait for it
   before closing. Five more tests close a modal the same way but run only against a deployment
   (`SIMPLECHAT_UI_BASE_URL`), so they are left unchanged.
+- `test_v2_document_provenance.py` (Open run to a workflow the list lacks): the list the tests open
+  held a running workflow, so the page polled the list every 2.5 seconds, and a poll landing while
+  Open run was followed was counted as one of its reads (1 run in 6 at four times slower). The lists
+  these tests open now hold no running workflow.
+- `ui_tests/fixtures/workflow_task_builder.py` (`drag_to`): the workflow canvas lays itself out
+  again once a drag starts, which moves the drop line by up to 270 pixels. The helper dropped where
+  the line had been before the drag and, when the shift was large, missed it, so the move was never
+  offered (`test_v2_workflow_loops.py`, 2 runs in 12 at four times slower). It now aims at the
+  line's current place until it stays put, then drops.
 - `test_v2_composer_picker_overlays.py`: `settle_panel` no longer has an empty `except`; a panel that
   never settles is left to the box checks that follow, which name the edge it crosses.
 - Only slower than its timeout under the throttle, so left unchanged: `test_model_endpoint_capacity_editor.py`
@@ -313,6 +322,8 @@ the page to show the change. The rest were looked for before the next push.
   `renderIconPickerOptions` in `agents_common.js` building the full Bootstrap icon list for each
   model's icon editor on every open: 1.3 to 2.8 seconds of DOM work per open unthrottled, past 5
   seconds at four times slower, and long enough at that speed to block the next click for 30 seconds.
+  `test_admin_shared_ai_connections_classic.py` failed once the same way at four times slower (its
+  endpoint editor's Save button never stable) and passed when run again.
 
 ### Files modified
 
