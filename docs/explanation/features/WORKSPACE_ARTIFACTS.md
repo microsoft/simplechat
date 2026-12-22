@@ -1,6 +1,6 @@
 # Workspace Artifacts: Maps in Documents
 
-Implemented in version: **@@V@@**. Needs shared map server **0.3.0**.
+Implemented in version: **1.0.367**. Needs shared map server **0.3.0**.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -131,11 +131,13 @@ conversations, and opening one from Documents says that an admin needs to update
 | Test | Covers |
 | --- | --- |
 | `functional_tests/test_workspace_artifact_records.py` | A map among files: names, versions, tags and protected fields. |
+| `functional_tests/test_artifact_document_owners.py` | Group tags, group delete and retention. |
 | `functional_tests/test_map_artifacts.py` | Access for each row of the table above, selection, rename, delete, duplicate and older maps. |
 | `functional_tests/test_artifact_summary_indexing.py` | The search text and when it is rebuilt. |
 | `functional_tests/test_artifact_consumer_inventory.py` | Every function that expects a file. |
 | `functional_tests/test_map_server_api.py` | The map server's side: `via`, archive and listing. |
 | `ui_tests/test_v2_map_artifacts.py` | View, Duplicate and the locked tag in V2. |
+| `ui_tests/test_classic_map_artifacts.py` | View in the classic lists. |
 
 ## Known limitations
 

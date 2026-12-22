@@ -414,9 +414,10 @@ function renderLegendAndList() {
 function renderHeader() {
     const snapshot = state.snapshot;
     element("shared-map-title").textContent = snapshot.title;
-    element("shared-map-subtitle").textContent = state.asOfVersion
-        ? `Version ${snapshot.asOfVersion} of ${snapshot.version} · ${snapshot.summary}`
-        : `Version ${snapshot.version} · ${snapshot.summary}`;
+    const version = state.asOfVersion
+        ? `Version ${snapshot.asOfVersion} of ${snapshot.version}`
+        : `Version ${snapshot.version}`;
+    element("shared-map-subtitle").textContent = snapshot.summary ? `${version} · ${snapshot.summary}` : version;
     element("shared-map-attribution").textContent = snapshot.attribution ? `Azure Maps · ${snapshot.attribution}` : "Azure Maps";
     const timeline = element("shared-map-timeline");
     timeline.max = String(snapshot.version);

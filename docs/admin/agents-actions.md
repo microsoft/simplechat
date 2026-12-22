@@ -375,7 +375,7 @@ the URL and token audience to enter here, and gives SimpleChat's managed
 identity the map server's `MapServer.ActOnBehalf` role. The map server reaches
 Azure Maps with its own identity, so actions that use it hold no Azure Maps key.
 
-From **@@V@@**, each map also appears in **Documents**, where people can view,
+From **1.0.367**, each map also appears in **Documents**, where people can view,
 share and duplicate it. That needs map server version 0.3.0, so run the deploy
 script again before you upgrade SimpleChat. Maps made earlier are listed
 automatically, and each group's Owner and Admins get one notification about

@@ -2,6 +2,20 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.367)**
+
+#### New Features
+
+*   **Shared Maps Are Listed in Documents**
+    *   Every map an agent makes with the shared map server now has an entry in Documents, tagged `map`. View opens the live map, and you can chat with it, select it as a source, share it, rename it and find it by search like any document.
+    *   People you share a map with can view it but not change it. **Duplicate** gives them a copy of their own. In a group, Owners, Admins and Document Managers can duplicate a map into the group.
+    *   A map made in a group conversation goes to the group's documents, and the group's Owner and Admins get a notification.
+    *   Deleting the entry stops the map, and conversations that used it keep showing it. If a map you selected in a conversation is deleted or no longer shared with you, the conversation keeps the version it last showed.
+    *   The `map` tag can't be removed from a map. Renaming or deleting that tag in a workspace changes files only.
+    *   In a shared personal conversation, the other participants now see the owner's map. They can view it but not change it.
+    *   This needs shared map server version 0.3.0. Deploy the map server again first, then upgrade SimpleChat. Maps made before this version are then listed automatically. Public workspaces have no maps, and retention policies skip them.
+    *   (Ref: `functions_workspace_artifacts.py`, `functions_map_artifacts.py`, `functions_map_artifact_jobs.py`, `route_backend_map_artifacts.py`, `route_backend_shared_maps.py`, `mapserver/engine.py`, `MapViewDialog.tsx`, `SharedMapPanel.tsx`, `workspace-artifacts.js`, `test_map_artifacts.py`, `test_artifact_consumer_inventory.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
 ### **(v1.0.364)**
 
 #### New Features

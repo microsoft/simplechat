@@ -34,7 +34,7 @@ access for tiles and lookups. The identity needs only **Azure Maps Data Reader**
 
 ## Upgrade it
 
-Run the deploy script again, and upgrade the map server before SimpleChat. Version 0.3.0 adds what SimpleChat @@V@@
+Run the deploy script again, and upgrade the map server before SimpleChat. Version 0.3.0 adds what SimpleChat 1.0.367
 needs to open maps from Documents. With an older map server, maps still work in conversations, and opening one from
 Documents says that the map server needs an update.
 

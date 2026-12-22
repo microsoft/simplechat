@@ -2,8 +2,8 @@
 # test_artifact_summary_indexing.py
 """
 Functional test for the search summary of a shared map in Documents.
-Version: 1.0.364
-Implemented in: 1.0.364
+Version: 1.0.367
+Implemented in: 1.0.367
 
 This test ensures that a map is searchable through one chunk of text that names its phases and places
 within a fixed size, that a burst of edits costs one rebuild, that the record follows the map's title

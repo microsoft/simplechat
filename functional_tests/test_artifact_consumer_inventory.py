@@ -2,8 +2,8 @@
 # test_artifact_consumer_inventory.py
 """
 Functional test for every place that assumes a document is an extracted file.
-Version: 1.0.364
-Implemented in: 1.0.364
+Version: 1.0.367
+Implemented in: 1.0.367
 
 This test ensures that each function that finds a document's stored file, or matches documents by file
 name, has a recorded answer for a workspace artifact, which has no file and whose title may repeat. A new function of that kind fails here until someone decides what
@@ -12,6 +12,7 @@ function itself, the check must be there.
 """
 
 import ast
+import functools
 import json
 import re
 import sys
@@ -41,6 +42,7 @@ def own_nodes(function):
         pending.extend(ast.iter_child_nodes(node))
 
 
+@functools.lru_cache(maxsize=None)
 def find_consumers():
     """Every function of either kind, as ``file::function``, with the kinds it is."""
     found = {}

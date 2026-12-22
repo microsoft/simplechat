@@ -8,7 +8,7 @@ doesn't change the version. Each build phase records the version it ships in.
 Status: **Phase 1 (map server core) built in 0.261.254**, scoped as a proof
 of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.75**, which also moved the
 map server to `application/external_apps/map_server/` and gave it a deployer. **Maps in Documents, sharing and archiving
-built in @@V@@** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). No GitHub issue for phases 1 to 3.
+built in 1.0.367** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). No GitHub issue for phases 1 to 3.
 
 Dependencies: the Azure Maps action (`semantic_kernel_plugins/azure_maps_openlayers_plugin.py`,
 `functions_azure_maps.py`), the Simple Chat action (`semantic_kernel_plugins/simplechat_plugin.py`,
@@ -51,9 +51,9 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
 6. **Only agents write.** Agents, including workflow runs, create maps, start phases, link conversations, and add,
    update or retract features. People view the map, and the panel has no editing.
-7. **Shared through its document.** Revised in @@V@@. A map stays in its owner's scope and links only to conversations
+7. **Shared through its document.** Revised in 1.0.367. A map stays in its owner's scope and links only to conversations
    in that scope. Sharing its entry in Documents lets other people and groups view it, never change it.
-8. **Archived, not deleted.** Revised in @@V@@. Deleting a map's document archives the map: it takes no more writes and
+8. **Archived, not deleted.** Revised in 1.0.367. Deleting a map's document archives the map: it takes no more writes and
    can still be read, so conversations that used it keep showing it. Retention is still out of scope.
 9. **Black background without Azure Maps.** When map tiles aren't available, the map draws its features on a plain
    black background. No other basemaps are offered.

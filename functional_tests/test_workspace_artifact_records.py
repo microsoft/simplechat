@@ -2,8 +2,8 @@
 # test_workspace_artifact_records.py
 """
 Functional test for workspace artifacts among ordinary documents.
-Version: 1.0.364
-Implemented in: 1.0.364
+Version: 1.0.367
+Implemented in: 1.0.367
 
 This test ensures that a record standing for a map is never treated as an extracted file: no blob is
 derived from its title, an upload with the same name starts its own document, its system tag survives

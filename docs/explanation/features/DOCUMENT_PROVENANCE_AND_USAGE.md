@@ -83,7 +83,7 @@ requested, so a renamed conversation shows its new name.
 | `selected` | A person sends a question with the document selected as a source. |
 | `attached` | A file is uploaded in the chat and saved to a workspace, or the chat picks up such a file for a question. |
 
-From **@@V@@**, a map in Documents has two more uses:
+From **1.0.367**, a map in Documents has two more uses:
 
 | Use | Recorded when |
 | --- | --- |

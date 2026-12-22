@@ -1,8 +1,8 @@
 # test_v2_map_artifacts.py
 """
 Production-SPA coverage for maps in Documents.
-Version: 1.0.364
-Implemented in: 1.0.364
+Version: 1.0.367
+Implemented in: 1.0.367
 
 The real SPA runs against closed synthetic document and shared map APIs, with no live data. This test
 ensures that a map in the documents list opens as a live map through its document, that it offers no
@@ -10,6 +10,7 @@ file-only action, that its tag can't be removed, that Duplicate starts one copy,
 person only has a share of, or that was deleted, says what they can do with it.
 """
 
+import base64
 import copy
 import re
 import sys
@@ -31,6 +32,9 @@ from ui_tests.test_v2_document_provenance import (  # noqa: E402
 pytestmark = pytest.mark.ui
 MAP_ID = "map-0123456789abcdef0123"
 TITLE = "Field survey map"
+TILE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+)
 
 
 def map_document(identifier="map-doc", title=TITLE, **overrides):
@@ -70,6 +74,8 @@ class MapDocumentsFixture(ProvenanceDocumentsFixture):
             self._json(route, copy.deepcopy(self.snapshot))
         elif method == "GET" and path == f"/api/shared-maps/{MAP_ID}/events":
             route.fulfill(status=200, content_type="text/event-stream", body="retry: 60000\n\n")
+        elif method == "GET" and re.fullmatch(r"/api/shared-maps/tiles/microsoft\.base\.road/\d+/\d+/\d+", path):
+            route.fulfill(status=200, content_type="image/png", body=TILE)
         elif method == "POST" and re.fullmatch(r"/api/documents/[^/]+/duplicate", path):
             source = self.workspace_documents[path.split("/")[3]]
             self.duplicates.append(source["id"])
@@ -104,6 +110,7 @@ def test_a_map_offers_view_and_no_file_actions(maps_ui):
     for name in ("Download", "Extract metadata"):
         expect(pane.get_by_role("button", name=name)).to_have_count(0)
     expect(pane.get_by_role("heading", name="Map", exact=True)).to_be_visible()
+    expect(pane.get_by_role("group", name="Origin", exact=True)).to_contain_text("Added")
     for heading in ("File", "Versions"):
         expect(pane.get_by_role("heading", name=heading, exact=True)).to_have_count(0)
     # A file keeps its own section and has nothing to view as a map.

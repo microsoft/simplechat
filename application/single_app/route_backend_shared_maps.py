@@ -127,7 +127,7 @@ def register_route_backend_shared_maps(bp):
                 note_map_shown(access, map_id, int(snapshot.get("version") or 1))
             else:
                 # What happened after the last version shown here isn't this person's to see.
-                snapshot.update({"title": access.frozen_title, "version": access.pinned_version})
+                snapshot.update({"title": access.frozen_title, "version": access.pinned_version, "summary": ""})
             snapshot["access"] = access.public_view()
             return jsonify(snapshot), 200
         except SharedMapError as exc:

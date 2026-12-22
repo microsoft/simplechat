@@ -2,8 +2,8 @@
 # test_map_artifacts.py
 """
 Functional test for shared maps as records in Documents.
-Version: 1.0.364
-Implemented in: 1.0.364
+Version: 1.0.367
+Implemented in: 1.0.367
 
 This test ensures that a shared map is listed in Documents when it is made, that only people who can
 read the record can open the map through it and only its owners can change it, that a group's Owner and

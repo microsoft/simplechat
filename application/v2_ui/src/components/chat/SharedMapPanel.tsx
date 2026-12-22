@@ -488,8 +488,8 @@ export function SharedMapView({
                     <p className="truncate text-[11px] text-text-3">
                         {snapshot
                             ? following
-                                ? `Version ${snapshot.version} · ${snapshot.summary}`
-                                : `Version ${snapshot.asOfVersion} of ${snapshot.version} · ${snapshot.summary}`
+                                ? `Version ${snapshot.version}${snapshot.summary ? ` · ${snapshot.summary}` : ''}`
+                                : `Version ${snapshot.asOfVersion} of ${snapshot.version}${snapshot.summary ? ` · ${snapshot.summary}` : ''}`
                             : 'Loading…'}
                     </p>
                 </div>

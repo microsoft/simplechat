@@ -104,7 +104,12 @@ class DocumentsContainer:
     def _store(self, body):
         self._etag += 1
         self.records[body["id"]] = {**copy.deepcopy(dict(body)), "_etag": f"etag-{self._etag}"}
-        return copy.deepcopy(self.records[body["id"]])
+        return self._answer(self.records[body["id"]])
+
+    @staticmethod
+    def _answer(record):
+        # The installed SDK's own response type for one item; query rows stay plain.
+        return CosmosDict(copy.deepcopy(record), response_headers={})
 
     def create_item(self, body):
         if body["id"] in self.records:
@@ -117,7 +122,7 @@ class DocumentsContainer:
     def read_item(self, item, partition_key):
         if item not in self.records:
             raise _cosmos_not_found()
-        return copy.deepcopy(self.records[item])
+        return self._answer(self.records[item])
 
     def patch_item(self, item, partition_key, patch_operations, filter_predicate="", **kwargs):
         if item not in self.records:
