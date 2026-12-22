@@ -101,6 +101,50 @@ export function releaseActionRecoveryContext(observer: symbol): void {
     clearActionRecovery();
 }
 
+/**
+ * One request's own action check, separate from the notice on screen.
+ *
+ * On screen, any change of chat, agent or account makes the check out of date. Once its chat has
+ * been left (`left`) the request carries on by itself with its own token, so what the person does
+ * next neither stops it nor hears from it, and only an account change still ends it.
+ */
+export interface ActionSend {
+    actorId?: string;
+    revision: number;
+    left: boolean;
+    /** An unavailable action needs a decision; the server keeps the request with its conversation. */
+    held: boolean;
+    csrfToken: string;
+}
+
+export function beginActionSend(): ActionSend {
+    return {
+        actorId: useBootstrapStore.getState().data?.user?.id,
+        revision: contextRevision, left: false, held: false, csrfToken: '',
+    };
+}
+
+export function actionSendIsStale(send: ActionSend): boolean {
+    return send.left
+        ? send.actorId !== useBootstrapStore.getState().data?.user?.id
+        : send.revision !== contextRevision;
+}
+
+export function leaveActionSend(send: ActionSend): void {
+    send.left = true;
+}
+
+export const actionSendHeaders = (send: ActionSend): Record<string, string> =>
+    send.csrfToken ? { 'X-CSRFToken': send.csrfToken } : currentActionRecoveryHeaders();
+
+/** Leave an unavailable action's decision with its own chat, which asks when it is next opened. */
+export function holdActionRecovery(value: unknown, send: ActionSend): void {
+    const recovery = readRecovery(value);
+    if (!recovery) return;
+    sessionStorage.setItem(storageKey(recovery.conversation_id), recovery.id);
+    send.held = true;
+}
+
 function readRecovery(value: unknown): ActionRecovery | null {
     if (!value || typeof value !== 'object' || !('type' in value)
         || value.type !== 'action_recovery_required') return null;
@@ -137,10 +181,12 @@ function readRecovery(value: unknown): ActionRecovery | null {
     };
 }
 
-async function recoveryApi(path: string, body?: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {
+async function recoveryApi(
+    path: string, body?: unknown, signal?: AbortSignal, token = csrfToken,
+): Promise<Record<string, unknown>> {
     const response = await v2ApiFetch(apiUrl(path), {
         method: body === undefined ? 'GET' : 'POST', credentials, signal,
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!response.ok) {
@@ -151,17 +197,19 @@ async function recoveryApi(path: string, body?: unknown, signal?: AbortSignal): 
     return await response.json() as Record<string, unknown>;
 }
 
-export async function actionRecoveryHeaders(signal?: AbortSignal): Promise<Record<string, string>> {
-    const revision = contextRevision;
+export async function actionRecoveryHeaders(
+    signal?: AbortSignal, send: ActionSend = beginActionSend(),
+): Promise<Record<string, string>> {
     const context = await recoveryApi('/api/action-recovery/context', undefined, signal);
-    if (signal?.aborted || revision !== contextRevision) {
+    if (signal?.aborted || actionSendIsStale(send)) {
         throw new Error('The selected chat context changed. Recheck before sending.');
     }
     if (typeof context.csrf_token !== 'string' || !context.csrf_token) {
         throw new Error('Action recovery could not be initialized.');
     }
-    csrfToken = context.csrf_token;
-    return { 'X-CSRFToken': csrfToken };
+    send.csrfToken = context.csrf_token;
+    if (!send.left) csrfToken = context.csrf_token;
+    return { 'X-CSRFToken': send.csrfToken };
 }
 
 export function chooseActionRecovery(choice: Decision): void {
@@ -194,45 +242,54 @@ function publishAvailabilityError(body: ChatStreamRequest): void {
 }
 
 export async function prepareActionRequest(
-    original: ChatStreamRequest, signal?: AbortSignal,
+    original: ChatStreamRequest, signal?: AbortSignal, send: ActionSend = beginActionSend(),
 ): Promise<ChatStreamRequest | null> {
     if (!original.agent_info || !original.conversation_id) return original;
     const conversationId = original.conversation_id;
-    const revision = contextRevision;
+    const onScreen = () => !signal?.aborted && !send.left && !actionSendIsStale(send);
     const body = { ...original };
     body.action_recovery_nonce ??= randomUuid();
     try {
-        await actionRecoveryHeaders(signal);
+        await actionRecoveryHeaders(signal, send);
     } catch (error) {
-        if (!signal?.aborted && revision === contextRevision) publishAvailabilityError(body);
+        if (onScreen()) publishAvailabilityError(body);
         throw error;
     }
-    if (signal?.aborted || revision !== contextRevision) return null;
+    if (signal?.aborted || actionSendIsStale(send)) return null;
     // A recovered, explicitly confirmed request is still checked and claimed by
     // the backend against fresh authorization and configuration fingerprints.
     if (body.action_recovery) return body;
     for (;;) {
         let value: Record<string, unknown>;
         try {
-            value = await recoveryApi('/api/chat/action-health', { request: body }, signal);
+            value = await recoveryApi('/api/chat/action-health', { request: body }, signal, send.csrfToken);
         } catch (error) {
-            if (!signal?.aborted && revision === contextRevision) publishAvailabilityError(body);
+            if (onScreen()) publishAvailabilityError(body);
             throw error;
         }
-        if (signal?.aborted || revision !== contextRevision) return null;
+        if (signal?.aborted || actionSendIsStale(send)) return null;
         const recovery = readRecovery(value);
         if (!recovery) {
             if (value.state !== 'ready' && value.state !== 'not_checked') {
                 throw new Error('Action availability could not be confirmed.');
             }
             sessionStorage.removeItem(storageKey(conversationId));
-            publish(null);
+            if (!send.left) publish(null);
             return body;
         }
         sessionStorage.setItem(storageKey(conversationId), recovery.id);
+        if (send.left) {
+            send.held = true;
+            return null;
+        }
         publish({ recovery, body, waiting: true, checking: false, error: null });
         const choice = await waitForDecision(signal);
-        if (revision !== contextRevision) return null;
+        // Leaving the chat closes the question; the decision waits with the conversation.
+        if (send.left) {
+            send.held = true;
+            return null;
+        }
+        if (actionSendIsStale(send)) return null;
         if (choice === 'cancel' || signal?.aborted) {
             publish({ recovery, body: { ...body, conversation_id: recovery.conversation_id },
                 waiting: false, checking: false, error: null });

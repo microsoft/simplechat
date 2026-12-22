@@ -1,8 +1,9 @@
 # test_chat_action_recovery.py
 """
 Explicit action recovery in both production chat transports and UI surfaces.
-Version: 0.261.356
+Version: 1.0.337
 Implemented in: 0.261.347
+Leaving the chat still delivers its first message: 1.0.337
 Updated for the current V2 composer: 1.0.336 (a late failed send recovers its text only into the
 draft it came from, not into the new chat's empty composer; see
 docs/explanation/fixes/V2_CONVERSATION_ATTACHMENT_ISOLATION_FIX.md).
@@ -286,7 +287,7 @@ def change_v2_context(recovery, change):
     page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
 
 
-@pytest.mark.parametrize("change", ["agent", "actor", "conversation", "new_chat", "stop", "unmount"])
+@pytest.mark.parametrize("change", ["agent", "actor", "stop", "unmount"])
 def test_v2_late_creation_cannot_start_preflight_after_leaving_its_context(page, change):
     recovery = RecoveryFixture(page, "v2")
     recovery.defer_creation = True
@@ -298,14 +299,14 @@ def test_v2_late_creation_cannot_start_preflight_after_leaving_its_context(page,
     recovery._json(recovery.pending_creation.pop(), {"conversation_id": "conversation-1"})
     page.wait_for_function("window.__settled === true")
     result = page.evaluate("window.__sending")
-    assert result is False
+    assert result["unsent"] is True
     active = page.evaluate("window.OrchHarness.stores.chat.useChatStore.getState().activeConversationId")
-    assert active == ("conversation-2" if change == "conversation" else None)
+    assert active is None
     assert not any(item["path"] in {"/api/chat/action-health", "/api/chat/stream"} for item in recovery.requests)
     recovery.assert_clean()
 
 
-@pytest.mark.parametrize("change", ["agent", "actor", "conversation", "new_chat", "stop", "unmount"])
+@pytest.mark.parametrize("change", ["agent", "actor", "stop", "unmount"])
 def test_v2_late_csrf_context_cannot_admit_a_stale_send(page, change):
     recovery = RecoveryFixture(page, "v2")
     recovery.health = "ready"
@@ -322,8 +323,30 @@ def test_v2_late_csrf_context_cannot_admit_a_stale_send(page, change):
 
 
 @pytest.mark.parametrize("stage", ["creation", "csrf"])
+@pytest.mark.parametrize("change", ["conversation", "new_chat"])
+def test_v2_leaving_the_chat_still_delivers_its_first_message(page, stage, change):
+    recovery = RecoveryFixture(page, "v2")
+    recovery.health = "ready"
+    recovery.defer_creation = stage == "creation"
+    recovery.defer_context = stage == "csrf"
+    recovery.open_new_chat()
+    page.get_by_role("button", name="Send fixture", exact=True).click()
+    page.wait_for_function("window.__sending !== undefined" if stage == "creation" else "window.__contextHeld === true")
+    change_v2_context(recovery, change)
+    held = recovery.pending_creation if stage == "creation" else recovery.pending_context
+    recovery._json(held.pop(), {"conversation_id": "conversation-1"} if stage == "creation"
+                   else {"csrf_token": "fixture-csrf"})
+    page.wait_for_function("window.__settled === true")
+    assert len(recovery.sends) == 1
+    active = page.evaluate("window.OrchHarness.stores.chat.useChatStore.getState().activeConversationId")
+    assert active == ("conversation-2" if change == "conversation" else None)
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    recovery.assert_clean()
+
+
+@pytest.mark.parametrize("stage", ["creation", "csrf"])
 @pytest.mark.parametrize("new_draft", [False, True])
-def test_v2_composer_preserves_unsent_text_without_overwriting_a_new_draft(page, stage, new_draft):
+def test_v2_new_chat_delivers_the_first_message_and_keeps_a_new_draft(page, stage, new_draft):
     recovery = RecoveryFixture(page, "v2")
     recovery.defer_creation = stage == "creation"
     recovery.defer_context = stage == "csrf"
@@ -353,8 +376,6 @@ def test_v2_composer_preserves_unsent_text_without_overwriting_a_new_draft(page,
     assert len(held) == 1
     recovery._json(held.pop(), {"conversation_id": "conversation-1"} if stage == "creation" else {"csrf_token": "fixture-csrf"})
     page.wait_for_function("window.__composerSendSettled === true")
-    # The stale send is refused. Its text is recovered only into the draft it was sent from, never
-    # into the fresh chat's composer, so a newer draft is kept and an empty new chat stays empty.
     expect(editor).to_have_text("A newer unsent question" if new_draft else "")
-    assert recovery.sends == []
+    assert len(recovery.sends) == 1
     recovery.assert_clean()
