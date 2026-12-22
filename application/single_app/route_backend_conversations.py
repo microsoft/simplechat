@@ -173,6 +173,7 @@ def _enroll_retained_orchestration_outputs(user_id, conversation_id, run_id):
 def _conversation_for_hold_check(conversation_id):
     """The conversation a message belongs to. One without a record is still checked by its id."""
     try:
+        # bac-check: ignore reviewed: read only after the route has checked who may delete the message, used only to refuse the delete, and never returned.
         return cosmos_conversations_container.read_item(item=conversation_id, partition_key=conversation_id)
     except CosmosResourceNotFoundError:
         return {'id': conversation_id}

@@ -220,7 +220,7 @@ administrator, put a group on hold. Conversations that used the group's document
 deleted, by people or by retention, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
 finish before relying on a hold for older conversations. Placing a hold is through the API in this
-version; see [Legal hold]({{ '/explanation/features/LEGAL_HOLD/' | relative_url }}).
+version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
