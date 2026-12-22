@@ -79,6 +79,7 @@ from functions_m365_runtime import (
     validate_m365_workflow_execution,
 )
 from functions_m365_workflow_access import load_current_workflow
+from functions_workspace_conversation_usage_backfill import run_usage_backfill_once
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
 from functions_workflow_runtime import queue_durable_workflow_run
@@ -1142,6 +1143,30 @@ def run_key_vault_secret_reminder_loop():
         time.sleep(max(int(sleep_seconds or 21600), 900))
 
 
+def run_conversation_usage_backfill_loop():
+    """Add past conversations to the workspace conversation usage index, then keep it accurate."""
+    while True:
+        lock_document = None
+        sleep_seconds = 300
+        try:
+            lock_document = acquire_distributed_task_lock('conversation_usage_backfill', lease_seconds=900)
+            if lock_document and run_usage_backfill_once():
+                # Leaves room for other work between batches.
+                sleep_seconds = 15
+        except Exception as exc:
+            log_event(
+                '[WORKSPACE_CONVERSATION_USAGE] Error in the backfill loop.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        finally:
+            if lock_document:
+                release_distributed_task_lock(lock_document)
+
+        time.sleep(sleep_seconds)
+
+
 def start_background_task_threads(app=None):
     """Start all background task loops for the current process."""
     task_specs = [
@@ -1161,6 +1186,7 @@ def start_background_task_threads(app=None):
         ('Content screening scheduler background task started.', lambda: run_content_screening_scheduler_loop(app=app)),
         ('App maintenance background task started.', run_app_maintenance_loop),
         ('Key Vault secret reminder background task started.', run_key_vault_secret_reminder_loop),
+        ('Conversation usage backfill background task started.', run_conversation_usage_backfill_loop),
     ]
 
     started_threads = []

@@ -8,15 +8,21 @@
   Control Center administrators and needs only the index setting.
 
 Both return metadata only: who, when, and which documents, never what was said.
+
+- ``GET`` and ``POST /api/v2/admin/conversation-usage/backfill`` show the progress of adding past
+  conversations and ask for all history to be read again. They need the Admin role.
 """
 
 import logging
 import re
 
-from flask import jsonify, request
+from flask import jsonify, request, session
 
+from functions_activity_logging import log_general_admin_action
 from functions_appinsights import log_event
-from functions_authentication import control_center_required, get_current_user_id, login_required, user_required
+from functions_authentication import (
+    admin_required, control_center_required, get_current_user_id, login_required, user_required,
+)
 from functions_group import assert_group_role
 from functions_public_workspaces import find_public_workspace_by_id, get_user_role_in_public_workspace
 from functions_settings import get_settings
@@ -27,6 +33,7 @@ from functions_workspace_conversation_usage import (
     USAGE_VISIBILITY_SETTINGS,
     list_workspace_conversation_usage,
 )
+from functions_workspace_conversation_usage_backfill import get_usage_backfill_status, request_usage_backfill
 from swagger_wrapper import swagger_route, get_auth_security
 
 
@@ -103,3 +110,44 @@ def register_route_backend_workspace_conversation_usage(bp):
         if scope_type not in USAGE_SCOPE_TYPES or get_settings().get(USAGE_INDEX_ENABLED_SETTING) is not True:
             return jsonify({'error': 'Not found.'}), 404
         return _usage_response(scope_type, scope_id)
+
+    def _backfill_response(action):
+        """Run one backfill call for administrators, without showing a storage error."""
+        if get_settings().get(USAGE_INDEX_ENABLED_SETTING) is not True:
+            return jsonify({'error': 'Not found.'}), 404
+        try:
+            action()
+            response = jsonify(get_usage_backfill_status())
+        except Exception as error:
+            log_event(
+                '[WORKSPACE_CONVERSATION_USAGE] The backfill could not be read or requested.',
+                extra={'error_type': type(error).__name__}, level=logging.ERROR, exceptionTraceback=True,
+            )
+            return jsonify({'error': 'The backfill status could not be read.'}), 500
+        response.headers['Cache-Control'] = 'no-store'
+        return response, 200
+
+    @bp.route('/api/v2/admin/conversation-usage/backfill', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def api_v2_admin_conversation_usage_backfill():
+        """Show how far adding past conversations has got."""
+        return _backfill_response(lambda: None)
+
+    @bp.route('/api/v2/admin/conversation-usage/backfill', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def api_v2_admin_request_conversation_usage_backfill():
+        """Ask for all history to be read again. The background task picks it up."""
+        def request_backfill():
+            request_usage_backfill()
+            user = session.get('user', {})
+            log_general_admin_action(
+                admin_user_id=get_current_user_id() or 'unknown',
+                admin_email=user.get('preferred_username', user.get('email', 'unknown')),
+                action='conversation_usage_backfill_requested',
+                description='Asked for past conversations to be added to the workspace conversation list.',
+            )
+        return _backfill_response(request_backfill)

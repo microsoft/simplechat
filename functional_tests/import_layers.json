@@ -716,6 +716,7 @@
     "functions_workspace_branding": "services",
     "functions_workspace_context": "services",
     "functions_workspace_conversation_usage": "services",
+    "functions_workspace_conversation_usage_backfill": "services",
     "functions_workspace_identities": "services",
     "functions_workspace_sections": "services",
     "functions_wsgi_websocket": "base",

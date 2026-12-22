@@ -7747,6 +7747,22 @@
         "functional_tests/test_workspace_chat_links.py::test_owner_and_control_center_revocation_are_object_checked"
       ]
     },
+    "functional_tests/test_workspace_conversation_usage_backfill.py::SourceContainer": {
+      "boundary": {
+        "sha256": "7ed0497c1ede1c20bdadd45a6750a774d9f92c389d1d65f7d499f5724e71f488",
+        "methods": [
+          "upsert_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "1f2e53e906c4d559134aa9d79b1aa74cc2de885fc6dd1587665b1a14790216b9"
+      },
+      "classification": "sdk-default",
+      "contract": "Point reads and upserts answer with the installed CosmosDict. Queries give plain JSON pages with a continuation token until the last page.",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_settings_items_come_back_as_sdk_responses"
+      ]
+    },
     "functional_tests/test_workspace_conversation_usage_index.py::Container": {
       "boundary": {
         "sha256": "b7f0affed9f97cb948b8a7ce4b63248aa8036ed2d1efcf93a4d9dd53d19c2232",
@@ -8455,10 +8471,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a95db4274ef90d0ed144d060a78947e01143b1bd91f705447b103d9697f2f787"
+        "module_sha256": "b766aa78cc4d4dbc1ef3e05f1777a197b8cef7c9072dc807296fffee3c776b02"
       },
       "classification": "sdk-compatible",
-      "contract": "Review 0.261.431 after combining catalog snapshots and support-export scheduler wiring: lock takeover storage AST is unchanged, field-reads the SDK mapping and builds a plain replacement with its original ETag; create/replace responses remain unused. Real-owner regressions were rerun for expired takeover and refusal of a live lease. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening).",
+      "contract": "Review 0.261.431 after combining catalog snapshots and support-export scheduler wiring: lock takeover storage AST is unchanged, field-reads the SDK mapping and builds a plain replacement with its original ETag; create/replace responses remain unused. Real-owner regressions were rerun for expired takeover and refusal of a live lease. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.354: the boundary's own AST is unchanged; the module gained the conversation usage backfill loop.",
       "tests": [
         "functional_tests/test_m365_workflow_continuation_boundary.py::test_scheduler_locks_consume_sdk_mappings_and_keep_conditional_ownership"
       ],
@@ -8481,10 +8497,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a95db4274ef90d0ed144d060a78947e01143b1bd91f705447b103d9697f2f787"
+        "module_sha256": "b766aa78cc4d4dbc1ef3e05f1777a197b8cef7c9072dc807296fffee3c776b02"
       },
       "classification": "sdk-compatible",
-      "contract": "Review 0.261.431 after combining catalog snapshots and support-export scheduler wiring: lock release storage AST is unchanged, compares current holder fields from the SDK mapping and conditionally deletes with its ETag. Real-owner regressions were rerun for holder isolation, partition routing and If-Match. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening).",
+      "contract": "Review 0.261.431 after combining catalog snapshots and support-export scheduler wiring: lock release storage AST is unchanged, compares current holder fields from the SDK mapping and conditionally deletes with its ETag. Real-owner regressions were rerun for holder isolation, partition routing and If-Match. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.354: the boundary's own AST is unchanged; the module gained the conversation usage backfill loop.",
       "tests": [
         "functional_tests/test_m365_workflow_continuation_boundary.py::test_scheduler_locks_consume_sdk_mappings_and_keep_conditional_ownership"
       ],
@@ -29160,34 +29176,13 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4519be651a3548ed27efd653e1ff775dca69d5b3181a83c2813a18415c4b937c"
+        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
       },
       "classification": "sdk-compatible",
-      "contract": "Titles and owner ids are copied out as text; no response mapping is kept. A missing conversation keeps the collected identity.",
+      "contract": "Titles and owner ids are copied out as text; no response mapping is kept. A missing conversation keeps the collected identity. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_shared_conversation_is_listed_instead_of_its_hidden_source",
-        "functional_tests/test_workspace_conversation_usage_index.py::test_one_item_and_one_turn_per_workspace"
-      ]
-    },
-    "application/single_app/functions_workspace_conversation_usage.py::_read_user_snapshot": {
-      "boundary": {
-        "sha256": "8b4de3bf75100c0c2869afb745f396d6c15fbf82277c68094a021eef015fd99c",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "cosmos_user_settings_container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "4519be651a3548ed27efd653e1ff775dca69d5b3181a83c2813a18415c4b937c"
-      },
-      "classification": "sdk-compatible",
-      "contract": "Display name and email are copied out as text. A missing profile gives empty values.",
-      "evidence_scope": "owner-runtime",
-      "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_one_item_and_one_turn_per_workspace"
       ]
     },
@@ -29203,10 +29198,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4519be651a3548ed27efd653e1ff775dca69d5b3181a83c2813a18415c4b937c"
+        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
       },
       "classification": "sdk-compatible",
-      "contract": "The document is read for shared_group_ids only. A missing document resolves to no group.",
+      "contract": "The document is read for shared_group_ids only. A missing document resolves to no group. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_shared_documents_are_listed_for_both_workspaces"
@@ -29214,7 +29209,7 @@
     },
     "application/single_app/functions_workspace_conversation_usage.py::_upsert_usage_item": {
       "boundary": {
-        "sha256": "2769c387bc905848f933f79c8ff9ec524c7aaeed24dde268dc9c4dc3bf44da3a",
+        "sha256": "d4578b342c76f1134d993d769e1d9c344383e05f8e3277398e2a7cb527da44df",
         "points": [
           {
             "method": "read_item",
@@ -29234,10 +29229,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4519be651a3548ed27efd653e1ff775dca69d5b3181a83c2813a18415c4b937c"
+        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
       },
       "classification": "sdk-compatible",
-      "contract": "The item is copied into a plain dict and merged, then created or replaced under its _etag. Conflicts are read again up to a fixed number of attempts; write responses are unused.",
+      "contract": "The item is copied into a plain dict and merged, then created or replaced under its _etag. Conflicts are read again up to a fixed number of attempts; write responses are unused. Re-review at 1.0.354: only the name of the profile helper it calls changed; the reads, writes and ETag guard are the same.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_parallel_writers_lose_nothing",
@@ -29261,10 +29256,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4519be651a3548ed27efd653e1ff775dca69d5b3181a83c2813a18415c4b937c"
+        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
       },
       "classification": "sdk-compatible",
-      "contract": "Both queries are parameterized and stay in one partition. Rows leave through public_usage_row, which copies named metadata fields only.",
+      "contract": "Both queries are parameterized and stay in one partition. Rows leave through public_usage_row, which copies named metadata fields only. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_listing_is_one_partition_and_metadata_only"
@@ -29288,13 +29283,174 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4519be651a3548ed27efd653e1ff775dca69d5b3181a83c2813a18415c4b937c"
+        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
       },
       "classification": "sdk-compatible",
-      "contract": "Only id and scope_key are projected. Items are patched, never deleted; patch responses are unused.",
+      "contract": "Only id and scope_key are projected. Items are patched, never deleted; patch responses are unused. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_conversation_usage_index.py::test_items_outlive_their_conversation"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage.py::read_usage_user_snapshot": {
+      "boundary": {
+        "sha256": "f6e1bdb0cbcc783f98ddb6ea0ce409c21973c8eb80a7344776c52167cc5c5cc6",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_user_settings_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "f3d1fd9d8cf5b624db06b9a860233bc10f1d534bb748cccedec43512a52842d1"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Display name and email are copied out as text. A missing profile gives empty values. Re-review at 1.0.354: the boundary's own AST is unchanged; the profile read became public for the backfill.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_index.py::test_one_item_and_one_turn_per_workspace",
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_saved_conversations_are_listed_for_each_workspace_they_used"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage_backfill.py::_name_shared_conversation": {
+      "boundary": {
+        "sha256": "995a37c359e282170cfa1dc5c252e97565952c2f6721bb844a171bfe61e3c48d",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_collaboration_conversations_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Title and creator are copied out as text. A missing shared conversation keeps the values of the hidden one.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_a_shared_conversation_is_listed_as_itself"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage_backfill.py::_read_page": {
+      "boundary": {
+        "sha256": "2c989636e879866c59f83e11c4cab23dae746e3b30002a6cc052b9d4ecfef983",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "getattr(config, container_name)",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One page of projected rows is turned into a list and the pager's continuation token is kept as text. The query has no ORDER BY, because a cross-partition query has a token only without one.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_a_stopped_pass_carries_on_from_its_saved_place",
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_the_daily_pass_reads_only_changes_and_finds_renames_and_missed_deletions"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage_backfill.py::_read_settings_item": {
+      "boundary": {
+        "sha256": "55d00e0ae7142a3cf4049e900a4561c45819cf97a0b04a81027a9f2a0bb58064",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_settings_container",
+            "response": "returned"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The mapping is returned for field reads; the pass changes its own fields on it and saves a plain copy. A missing item is None.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_settings_items_come_back_as_sdk_responses",
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_a_stopped_pass_carries_on_from_its_saved_place"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage_backfill.py::_save_state": {
+      "boundary": {
+        "sha256": "24806d2f6f4df372c180a52aae54980412ba974b53f1b4fd9d657b04f1f13080",
+        "points": [
+          {
+            "method": "upsert_item",
+            "receiver": "cosmos_settings_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "A plain copy of the pass state is upserted; the response is unused. One lock holder writes it.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_a_stopped_pass_carries_on_from_its_saved_place"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage_backfill.py::_write_past_use": {
+      "boundary": {
+        "sha256": "c09490a5096b0664bc840aabaf55284d7c48d990fa2162db0788a91a15aa89b4",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "consumed"
+          },
+          {
+            "method": "create_item",
+            "receiver": "container",
+            "response": "unused"
+          },
+          {
+            "method": "replace_item",
+            "receiver": "container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The item is copied into a plain dict and merged, then created or replaced under its _etag. Conflicts are read again up to a fixed number of attempts; write responses are unused.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_a_turn_that_writes_at_the_same_time_is_not_lost",
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_recorded_use_is_kept_and_only_missing_documents_are_added"
+      ]
+    },
+    "application/single_app/functions_workspace_conversation_usage_backfill.py::request_usage_backfill": {
+      "boundary": {
+        "sha256": "1a211f3a450d48f9216e3ae062d74f043f3c0e27a0fc70edd3614a39ee4174dd",
+        "points": [
+          {
+            "method": "upsert_item",
+            "receiver": "cosmos_settings_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "ed683897329400d3bb658ed9d5b6b8fb1c96b253a13007c285640c5e07d202f3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "A new plain item is upserted; the response is unused.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_workspace_conversation_usage_backfill.py::test_settings_items_come_back_as_sdk_responses"
       ]
     },
     "application/single_app/functions_workspace_identities.py::create_workspace_identity": {
