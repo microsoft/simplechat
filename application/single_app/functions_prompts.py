@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 # they are imported here rather than relied upon from ``config``'s star export.
 from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosHttpResponseError
+from functions_legal_hold import assert_group_data_deletable
 from functions_chat_bootstrap_cache import (
     bump_chat_bootstrap_global_cache_version,
     bump_chat_bootstrap_user_cache_version,
@@ -529,6 +530,7 @@ def delete_prompt_doc(user_id, prompt_id, group_id=None, public_workspace_id=Non
     )
     if not item:
         return False
+    assert_group_data_deletable(group_id)
 
     try:
         if expected_etag is not None:
