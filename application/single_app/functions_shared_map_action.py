@@ -94,7 +94,7 @@ def collect_feature_inputs(
     return features
 
 
-def _invocation_context() -> Tuple[str, str, str]:
+def invocation_context() -> Tuple[str, str, str]:
     """The person and conversation this call runs for, from the agent run or the chat request."""
     frame = current_agent_execution()
     if frame is not None:
@@ -130,7 +130,7 @@ class SharedMapActionFunctions:
         return factory(config)
 
     def _shared_map_actor(self, conversation_id: str = "") -> MapActor:
-        user_id, invocation_conversation_id, display_name = _invocation_context()
+        user_id, invocation_conversation_id, display_name = invocation_context()
         target = str(conversation_id or "").strip() or invocation_conversation_id
         return resolve_map_actor(
             user_id,

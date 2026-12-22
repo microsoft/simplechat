@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.346)**
+
+#### New Features
+
+*   **Azure Maps Actions Can Look Places Up**
+    *   An Azure Maps action can find a place or address, describe a point, find places nearby, get a route, get the area within a travel time or distance, and get a time zone. An agent maps the coordinates Azure Maps returns instead of ones it remembers.
+    *   When a name could mean more than one place, the agent gets every match and is told to show them and ask. Routes and areas draw on the map as they come back.
+    *   It works with both map sources. With the shared map server the action still needs no key; the map server needs version 0.2.0, so deploy it again to use lookups.
+    *   Lookups are off until an admin allows them under Admin Settings, Actions, **Azure Maps Location Lookups**, and an action turns them on, because Azure Maps bills each one. Limits per person and per conversation are set in the same place. Existing actions work as before.
+    *   What a person looks up is sent to Azure Maps and kept in the conversation. SimpleChat's logs leave out the address, place and coordinates.
+    *   (Ref: `functions_azure_maps_services.py`, `functions_azure_maps_lookup_action.py`, `functions_azure_maps_lookup_limits.py`, `plugin_invocation_logger.py`, `mapserver/lookups.py`, `test_azure_maps_location_services.py`, `AZURE_MAPS_LOCATION_SERVICES.md`)
+
 ### **(v1.0.335)**
 
 #### User Interface Enhancements

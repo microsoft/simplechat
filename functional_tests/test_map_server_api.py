@@ -2,7 +2,7 @@
 # test_map_server_api.py
 """
 Functional test for the shared map server API.
-Version: 0.261.254
+Version: 1.0.346
 Implemented in: 0.261.254
 
 This test ensures the map server only serves callers holding the map server role, keeps every map inside the
@@ -487,6 +487,41 @@ def test_store_failures_never_reach_the_caller():
     return True
 
 
+def test_lookups_need_the_role_hold_their_limits_and_report_a_missing_account():
+    print("Checking location lookups...")
+    valid = {
+        "geocode": {"query": "1 Main St"},
+        "reverse-geocode": {"longitude": 1, "latitude": 2},
+        "search": {"query": "clinic", "longitude": 1, "latitude": 2, "radius_m": 500},
+        "route": {"stops": [[1, 2], [3, 4]]},
+        "reachable-area": {"longitude": 1, "latitude": 2, "seconds": 600},
+        "timezone": {"longitude": 1, "latitude": 2},
+    }
+    beyond = [
+        ("geocode", {"query": "x" * 301}), ("geocode", {"query": "x", "limit": 21}), ("geocode", {"query": "x", "path": "/map/tile"}),
+        ("reverse-geocode", {"longitude": 181, "latitude": 2}), ("search", {**valid["search"], "radius_m": 50001}),
+        ("search", {**valid["search"], "limit": 26}), ("route", {"stops": [[1, 2]]}), ("route", {"stops": [[1, 2]] * 26}),
+        ("route", {**valid["route"], "mode": "bicycle"}), ("route", {**valid["route"], "avoid": ["anything"]}),
+        ("route", {**valid["route"], "depart_at": "tomorrow"}), ("reachable-area", {"longitude": 1, "latitude": 2}),
+        ("reachable-area", {**valid["reachable-area"], "meters": 5}), ("reachable-area", {"longitude": 1, "latitude": 2, "seconds": 7201}),
+    ]
+    # No actor: a lookup stores nothing and belongs to no map.
+    headers = {"Authorization": f"Bearer {make_token()}"}
+    with make_client() as client:
+        for name, body in valid.items():
+            assert client.post(f"/v1/{name}", json=body).status_code == 401, name
+            without_role = client.post(f"/v1/{name}", json=body, headers={"Authorization": f"Bearer {make_token(roles=())}"})
+            assert without_role.status_code == 403, name
+            # This server has no Azure Maps account, so its maps draw on black and lookups say so.
+            answer = client.post(f"/v1/{name}", json=body, headers=headers)
+            assert (answer.status_code, answer.json()["error"]) == (404, "lookups_unavailable"), answer.text
+        for name, body in beyond:
+            answer = client.post(f"/v1/{name}", json=body, headers=headers)
+            assert (answer.status_code, answer.json()["error"]) == (400, "invalid_request"), (name, body, answer.text)
+        assert client.get("/healthz").json()["version"] == "0.2.0"
+    return True
+
+
 def test_openapi_is_served_but_cdn_backed_docs_pages_are_not():
     print("Checking the API surface...")
     with make_client() as client:
@@ -552,6 +587,7 @@ if __name__ == "__main__":
         test_links_connect_a_map_to_conversations_in_its_scope,
         test_concurrent_writers_get_consecutive_versions,
         test_store_failures_never_reach_the_caller,
+        test_lookups_need_the_role_hold_their_limits_and_report_a_missing_account,
         test_openapi_is_served_but_cdn_backed_docs_pages_are_not,
         test_settings_and_the_local_developer_key,
     ]

@@ -5,6 +5,8 @@ The shared map server keeps the maps that the Azure Maps action draws when its *
 version, and the chat shows a change card for each update and a live map panel.
 
 It's a small FastAPI service with a Cosmos DB store, Entra ID app-role authentication and an Azure Maps tile proxy.
+It also answers location lookups (places, addresses, nearby places, routes, reachable areas and time zones) for
+actions that turn them on.
 SimpleChat is its only caller.
 
 The full design, API and configuration are in
@@ -21,14 +23,14 @@ resource group holds its container registry and Cosmos DB account.
     -AzureMapsMode new -AzureMapsAccountName <new maps account>
 ```
 
-- `-AzureMapsMode` is `none` (features on a black background), `existing` or `new`.
+- `-AzureMapsMode` is `none` (features on a black background, and no location lookups), `existing` or `new`.
 - `-PrivateEndpointSubnetId` and `-PrivateDnsZoneId` make it reachable only through a private endpoint.
 - The script can be run again safely. Run `Get-Help ./Deploy-MapServer.ps1 -Full` for every parameter.
 
 The script builds the image in your registry, registers the map server's API with the `MapServer.ActOnBehalf` app
 role for SimpleChat's managed identity, and deploys `deploy/mapServer.bicep`: a container web app on SimpleChat's
 App Service plan, its managed identity, the `mapserver` database in SimpleChat's Cosmos DB account, and Azure Maps
-access for tiles.
+access for tiles and lookups. The identity needs only **Azure Maps Data Reader**, which covers both.
 
 ## Turn it on in SimpleChat
 
@@ -55,3 +57,4 @@ accepted only with the in-memory store.
 - `functional_tests/test_map_server_api.py` and `functional_tests/test_map_server_storage_tiles_events.py` cover the
   server itself.
 - `functional_tests/test_shared_map_server_integration.py` runs the Azure Maps action against the server.
+- `functional_tests/test_azure_maps_location_services.py` runs the lookups through it.

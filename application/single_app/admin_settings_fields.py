@@ -6202,6 +6202,54 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
     ],
+    # Location lookups add functions to Azure Maps actions that turn them on. Azure Maps bills each one, so
+    # they are off until an admin allows them, and counted per person and per conversation.
+    "azure-maps-lookups-card": [
+        {
+            "key": "enable_azure_maps_lookups",
+            "type": "switch",
+            "label": "Allow Location Lookups",
+            "help": (
+                "Lets Azure Maps actions look up places, addresses, nearby places, routes, reachable areas and time "
+                "zones. Each action also chooses which ones it offers. What a person looks up is sent to Azure Maps, "
+                "and Azure Maps bills each lookup."
+            ),
+            "default": False,
+        },
+        {
+            "key": "azure_maps_lookup_limit_per_user",
+            "type": "number",
+            "group": "Limits",
+            "label": "Lookups per Person",
+            "help": "How many lookups one person can make in the time below, across all conversations.",
+            "default": 60,
+            "min": 1,
+            "max": 10000,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+        {
+            "key": "azure_maps_lookup_limit_per_conversation",
+            "type": "number",
+            "group": "Limits",
+            "label": "Lookups per Conversation",
+            "help": "How many lookups one conversation can make in the time below, by everyone in it.",
+            "default": 30,
+            "min": 1,
+            "max": 10000,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+        {
+            "key": "azure_maps_lookup_limit_window_seconds",
+            "type": "number",
+            "group": "Limits",
+            "label": "Limit Window (seconds)",
+            "help": "How long before the counts start again. 600 seconds is 10 minutes.",
+            "default": 600,
+            "min": 60,
+            "max": 86400,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+    ],
     # --- Inbound MCP ------------------------------------------------------
     #
     # The whole card is gated by ENABLE_MCP_UI, an App Service application

@@ -122,6 +122,7 @@ from functions_azure_maps import (
     AZURE_MAPS_PLUGIN_TYPE,
     AZURE_MAPS_SOURCE_SHARED_SERVER,
     get_azure_maps_source,
+    normalize_lookup_groups,
 )
 from functions_action_connection_tests import (
     test_azure_maps_connection,
@@ -345,6 +346,8 @@ def _apply_plugin_runtime_defaults(plugin_payload):
         if additional_fields['map_source'] == AZURE_MAPS_SOURCE_SHARED_SERVER:
             # The shared map server is reached with SimpleChat's identity, so the action keeps no key.
             auth['key'] = ''
+        if 'lookup_groups' in additional_fields:
+            additional_fields['lookup_groups'] = normalize_lookup_groups(additional_fields['lookup_groups'])
         plugin_payload['additionalFields'] = additional_fields
         plugin_payload['auth'] = auth
     elif plugin_type == BLOB_STORAGE_PLUGIN_TYPE:

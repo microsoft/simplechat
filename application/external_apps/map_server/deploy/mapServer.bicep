@@ -4,7 +4,7 @@
 // It runs as a Linux container on SimpleChat's App Service plan, with its own user-assigned
 // managed identity. That identity pulls the image from SimpleChat's registry, reads and writes
 // the map server's own Cosmos DB database ("mapserver") in SimpleChat's Cosmos DB account, and,
-// when an Azure Maps account is used, reads map tiles from it. Nothing here holds a key.
+// when an Azure Maps account is used, reads map tiles and answers location lookups from it. Nothing here holds a key.
 //
 // The Entra app registration that issues the map server's token audience and its
 // MapServer.ActOnBehalf app role can't be created by Bicep, so Deploy-MapServer.ps1 creates it
@@ -49,7 +49,7 @@ param apiAppId string
 @description('Object IDs of callers allowed without the app role. Use only when the role can\'t be assigned.')
 param allowedCallerIds array = []
 
-@description('Azure Maps for tiles: none (features draw on black), existing (use azureMapsAccountName) or new (create it).')
+@description('Azure Maps for tiles and location lookups: none (features draw on black, no lookups), existing (use azureMapsAccountName) or new (create it).')
 @allowed([
   'none'
   'existing'
@@ -330,5 +330,5 @@ output tokenAudience string = 'api://${apiAppId}'
 @description('The map server\'s managed identity.')
 output identityPrincipalId string = identity.properties.principalId
 
-@description('The Azure Maps account the map server reads tiles from, if any.')
+@description('The Azure Maps account the map server reads tiles and lookups from, if any.')
 output azureMapsAccountId string = mapsAccountId

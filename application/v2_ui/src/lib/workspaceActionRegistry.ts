@@ -17,6 +17,8 @@ const flag = (key: string, label: string, help?: string): ActionFieldDescriptor 
 /** The Azure Maps action's two map sources: Azure Maps directly, or SimpleChat's shared map server. */
 export const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
 export const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
+const AZURE_MAPS_LOOKUP_HELP = 'Sends what people look up to Azure Maps, which bills each lookup. '
+    + 'Works once an admin allows lookups under Admin Settings, Actions, Azure Maps Location Lookups.';
 
 /** An Azure Maps action that uses the shared map server needs no key: the server has its own access. */
 export function usesSharedMapServer(draft: Pick<ActionConfiguration, 'type' | 'additionalFields'>): boolean {
@@ -341,8 +343,14 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
                 required: true,
                 help: 'The shared map server keeps one map per conversation that the agent builds up over phases. An admin sets it up under Admin Settings, Actions, Shared Map Server.',
             }),
+            flag('lookup_groups/place_lookup', 'Look up places, addresses and time zones', AZURE_MAPS_LOOKUP_HELP),
+            flag('lookup_groups/routing', 'Get routes and reachable areas', AZURE_MAPS_LOOKUP_HELP),
+            flag('lookup_groups/nearby_search', 'Find places nearby', AZURE_MAPS_LOOKUP_HELP),
         ],
-        defaults: { endpoint: 'https://atlas.microsoft.com', auth: { type: 'key', key: '' }, additionalFields: { map_source: AZURE_MAPS_SOURCE_DIRECT } },
+        defaults: { endpoint: 'https://atlas.microsoft.com', auth: { type: 'key', key: '' }, additionalFields: {
+            map_source: AZURE_MAPS_SOURCE_DIRECT,
+            lookup_groups: { place_lookup: false, routing: false, nearby_search: false },
+        } },
         identityTypes: [],
         testPath: '/api/plugins/test-azure-maps-connection',
         help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action needs an Azure Maps key. With the shared map server, each conversation gets one live map the agent adds to over time.',

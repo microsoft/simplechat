@@ -83,6 +83,7 @@ const AZURE_MAPS_PLUGIN_TYPE = 'azure_maps_openlayers';
 const AZURE_MAPS_DEFAULT_ENDPOINT = 'https://atlas.microsoft.com';
 const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
 const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
+const AZURE_MAPS_LOOKUP_GROUPS = ['place_lookup', 'routing', 'nearby_search'];
 const ROCKSDB_PLUGIN_TYPE = 'rocksdb';
 const ROCKSDB_AUTH_SCHEME_NONE = 'none';
 const ROCKSDB_AUTH_SCHEME_BEARER = 'bearer';
@@ -6041,6 +6042,20 @@ export class PluginModalStepper {
     document.getElementById('azure-maps-shared-source-help')?.classList.toggle('d-none', !shared);
   }
 
+  getAzureMapsLookupGroups() {
+    return Object.fromEntries(AZURE_MAPS_LOOKUP_GROUPS.map(group =>
+      [group, Boolean(document.getElementById(`azure-maps-lookup-${group}`)?.checked)]));
+  }
+
+  setAzureMapsLookupGroups(groups) {
+    AZURE_MAPS_LOOKUP_GROUPS.forEach(group => {
+      const toggle = document.getElementById(`azure-maps-lookup-${group}`);
+      if (toggle) {
+        toggle.checked = groups?.[group] === true;
+      }
+    });
+  }
+
   getAzureMapsConfiguration() {
     const mapSource = this.getAzureMapsSource();
     const shared = mapSource === AZURE_MAPS_SOURCE_SHARED_SERVER;
@@ -6050,7 +6065,7 @@ export class PluginModalStepper {
         type: 'key',
         key: shared ? '' : (document.getElementById('azure-maps-key')?.value.trim() || '')
       },
-      additionalFields: { map_source: mapSource },
+      additionalFields: { map_source: mapSource, lookup_groups: this.getAzureMapsLookupGroups() },
       identityId: ''
     };
   }
@@ -7178,6 +7193,7 @@ export class PluginModalStepper {
           ? AZURE_MAPS_SOURCE_SHARED_SERVER
           : AZURE_MAPS_SOURCE_DIRECT;
       }
+      this.setAzureMapsLookupGroups(additionalFields.lookup_groups);
       this.toggleAzureMapsSourceFields();
     } else if (this.isLogAnalyticsType(plugin.type)) {
       this.populateLogAnalyticsConfiguration(plugin);
@@ -8681,7 +8697,7 @@ export class PluginModalStepper {
       } else if (isMsGraphType) {
         currentAdditionalFields = JSON.stringify(this.getMsGraphAdditionalFields(), null, 2);
       } else if (isAzureMapsType) {
-        currentAdditionalFields = '{}';
+        currentAdditionalFields = JSON.stringify(this.getAzureMapsConfiguration().additionalFields, null, 2);
       } else if (isLogAnalyticsType) {
         currentAdditionalFields = JSON.stringify(this.getLogAnalyticsConfiguration().additionalFields, null, 2);
       } else if (isChartType) {
@@ -8980,6 +8996,7 @@ export class PluginModalStepper {
       azureMapsSourceSelect.value = AZURE_MAPS_SOURCE_DIRECT;
       this.toggleAzureMapsSourceFields();
     }
+    this.setAzureMapsLookupGroups(null);
 
     // Step 3 fields - Log Analytics Plugin
     safeSetValue('log-analytics-workspace-id');
