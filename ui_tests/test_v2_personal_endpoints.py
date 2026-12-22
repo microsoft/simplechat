@@ -30,7 +30,9 @@ from test_support.group_endpoint_harness import foundry_endpoint
 # 1.0.232). This process is their entry, as app.py is, so it registers them before any route runs.
 if str(APP_ROOT) not in sys.path:
     sys.path.append(str(APP_ROOT))
-import platform_hook_registration  # noqa: E402,F401
+from platform_hook_registration import require_registered_platform_hooks  # noqa: E402
+
+require_registered_platform_hooks()
 
 
 pytestmark = pytest.mark.ui

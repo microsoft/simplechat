@@ -46,6 +46,80 @@ The UI tests fell behind the application because nothing ran them. The failures 
   `workspace/group_agents.js`.
 - The ids keep the UUID format, so the server's submission id and nonce checks are unchanged.
 
+### Application fixes found by the runs
+
+The first run on Linux failed three tests that were right, and the local runs that followed (one with
+the CPU slowed four times) and the Linux runs after them found four more. Each bug was reproduced locally, and each fix has a regression test that fails
+without it.
+
+- **A new identity's form opens with a method it offers.** A new draft started with the API key
+  method, and an effect in `IdentityEditorDialog.tsx` corrected it after the first render to a
+  method the workspace offers. A public workspace feeds only File Sync, so the correction always
+  ran, and a name typed before it committed was written from the earlier draft, putting API key
+  back. The method list then showed Username/password (its first option) while the form had no
+  username field. `withAllowedAuthType()` (new, `identityFields.ts`) picks a valid method, and
+  `IdentityWorkbenchSection.tsx` applies it when the editor opens and when a conflict refresh
+  rebases the draft. The dialog applies it in the same change when a capability is turned off.
+  A saved identity keeps its method whenever it is offered. The effect stays only as the fallback
+  for the offered methods changing while the dialog is open. Personal, group, public and global
+  identities all open this one editor. Test: `ui_tests/test_v2_identity_editor_auth_method.py`
+  types the name in the same task that renders the editor.
+- **An alert acknowledged elsewhere closes even while its window is opening.** Bootstrap ignores
+  `hide()` during a modal's show transition, so `retireWorkflowAlerts()` in `static/js/notifications.js`
+  lost the close when a poll or another tab acknowledged the alert in that window. The sound
+  stopped and the window stayed. The modal's own `show.bs.modal` and `shown.bs.modal` events now
+  track the transition. A close requested during it is held, and runs at `shown.bs.modal` only if
+  the window still shows that alert and the alert is not pending again. A held close is cleared once
+  used and when the window closes, so it never closes the next alert. Test:
+  `ui_tests/test_workflow_alert_classic_ack_during_show.py` slows the opening so the acknowledgment
+  lands inside it, by poll and by broadcast, and checks that a new alert shown next stays open.
+- **Try again returns the keyboard once the failed read has rendered.** `tryAgain` in
+  `NotificationsPage.tsx` waited one animation frame for the explanation and its **Try again** button
+  to come back. On a slow device React had not rendered them by then, so the keyboard stayed on the
+  list. The press now sets a flag, and an effect on the read's state returns focus once the failed
+  read has rendered. It does so only after **Try again**, and only while focus is still where the
+  press left it (the list, or the page when the browser dropped it). A successful read, a change of
+  view and leaving the page clear the flag. Test: `ui_tests/test_v2_notifications_try_again_focus.py`
+  runs it with the CPU slowed four times. A failed read that **Try again** did not start leaves
+  focus where it is, and so does focus moved elsewhere in the meantime.
+- **Mark read and Dismiss hand the keyboard on once the refreshed list has rendered.** The pressed
+  button is disabled while its change is sent, so the browser drops focus on the page, and
+  `recoverFocus` in `NotificationsPage.tsx` then waited one animation frame after the list was read
+  again. On a slow device that frame came before React rendered the answer, so focus went to the old
+  row's **Mark read** button, which the answer then removed, leaving focus on the page. The notice's
+  id is now kept in state once the read has answered, and an effect moves focus after the answer
+  has rendered: to the row's first control, or to the list when the row has gone, only if focus is
+  still on the page. Test: `ui_tests/test_v2_notifications_row_action_focus.py` holds the list read,
+  then answers it with React's scheduled renders held back 150 ms, so the frame always comes first.
+  It fails 3 of 3 without the fix, for Mark read and for Dismiss.
+- **Ask AI's reload steps focus their button once it has rendered.** `focusById` in
+  `WorkflowAskAiTab.tsx` focused on the next animation frame after a step change. On a slow device
+  **Keep editing** did not exist yet, or **Reload workflow** was still disabled from the reload in
+  progress, so the focus call did nothing. The target id is now kept in state and focused from an
+  effect after the step has rendered. Test: `test_reload_steps_hand_the_keyboard_on_when_a_slow_device_draws_late`
+  in `ui_tests/test_v2_workflow_ask_ai.py` holds React's renders back for both steps; it fails 3 of 3
+  without the fix.
+- **Choosing an instruction reference no longer takes the keyboard back a frame later.**
+  `insertMention` in `AgentInstructionsFields.tsx` refocused Instructions and placed the caret on the
+  next animation frame. A reader who moved to the next field within that frame had the keyboard taken
+  back, so what they typed went into Instructions: an unthrottled run of
+  `test_instruction_references_and_generation_never_overwrite_newer_draft` failed 2 of 5 this way, its
+  brief typed into Instructions. The caret is now placed from a layout effect in the commit that
+  writes the reference, and only while focus is on Instructions, its suggestions, or dropped with a
+  clicked suggestion. Test: `test_moving_on_right_after_choosing_a_reference_keeps_the_keyboard` in
+  `ui_tests/test_v2_workspace_authoring.py` delays animation frames and moves to the brief right after
+  Tab; it fails 3 of 3 without the fix.
+- **An alert that arrives while another is acknowledged is still shown.** Acknowledging an alert also
+  marks it read, so the server's unread count falls by one. When another alert arrived before the
+  count was read again, the count came back unchanged: `useWorkflowAlertRuntime.ts` only reads the
+  alerts when the count rises, so the new alert waited for the five-minute safety read. The same
+  happens after a read or dismissal made here. A count read that follows a change made in this tab now
+  reads the alerts whenever anything is unread. CI failed
+  `test_medium_and_large_sizes_open_directly_and_large_minimizes` this way. Test:
+  `test_an_alert_arriving_while_one_is_acknowledged_is_still_shown` in
+  `ui_tests/test_v2_workflow_alert_notices.py` holds the acknowledgment's answer until the next alert
+  is on the server; it fails 3 of 3 without the fix.
+
 ### Test repairs
 
 - `ui_tests/fixtures/v2_pending_action_stubs.py`: `ADMIN_BACKGROUND_READ_PAYLOADS` lists the Admin
@@ -113,15 +187,124 @@ Tests that were right and found an application bug were left failing and listed 
 - `.github/workflows/ui-test-suite.yml` (new): builds the V2 UI once, runs the suite in eight
   shards of three files at a time on pull requests into Development (when the application or the
   tests' shared code changed), Staging and main, and reports one `ui tests` check.
+- For a failed file, `run_tests.py` prints each failing test's summary line before the end of its
+  output, so a long failure message cannot hide which test failed.
+
+### Running on Linux
+
+The workflow's first full run was also the suite's first on Linux. Fixes for what differs there:
+
+- On Linux, `esbuild/bin/esbuild` is the native executable; on Windows it is a node script. The two
+  harness builders (`fixtures/orchestration/harness_build.py`, `fixtures/agent_delegation/harness_build.py`)
+  and two seam checks (`test_v2_group_actions.py`, `test_v2_group_file_sources.py`) started it
+  with `node`. They now use `esbuild_command()` from `functional_tests/test_support/node_tools.py`,
+  as the functional tests do.
+- `test_v2_followup_citations.py` named its functional test with a backslash path.
+- Two waits that a faster runner wins: the classic Content Screening toggle turns itself back off
+  when the change is refused, before `check()` can read it, so the test clicks it and checks that it
+  is off; and the dashboard's stacked-bar drill-through finds its chart again after going back, as
+  the charts mount a second time.
+- No file reference in `ui_tests` resolves only on a case-insensitive file system.
+- `run_tests.py ui` downloads tiktoken's encodings before the run, as the functional run does. UI
+  tests that drive the real orchestration routes count tokens, and with a cold cache the network
+  guard stopped the download, so their composing step failed (`test_v2_orchestration_recovery_backend.py`,
+  `test_v2_followup_citations.py`).
+- A faster runner also reached a page before it was ready, each reproduced locally with CDP CPU
+  throttling or an earlier action before the fix: the group agent editor sets itself back to step 1
+  about 100 ms after opening, so `test_shared_workspace_secret_editing.py` waits for its
+  "Step indicators initialized" message; the action editor's leave guard is registered after its
+  first render, so `test_v2_agent_action_ask_ai.py` presses Back once the editor can be edited; and
+  the notifications filter's read goes out after the summary clears, so
+  `test_v2_notifications_page.py` releases it once it is held.
+- The second Linux run found three more of the same kind, each reproduced locally before the fix:
+  - The group page learns a Call agent draft is unsaved one render after the editor shows it, so
+    `test_v2_group_workspace_shell.py` presses Back once the page's unsaved-changes notice shows.
+    Delaying React's scheduled work reproduced it.
+  - The workflow diagram fits itself a frame or more after its nodes render, and that fit undid an
+    earlier keyboard zoom, so `test_v2_workflow_flow_inspection.py` presses the arrow key after the
+    first fit. A key press before the fit reproduced it.
+  - After a run, the chat reads the conversation's messages again. The closed API of
+    `test_v2_orchestration_plan_editor_backend.py` now answers that read from its backend's store,
+    for the open conversation only, and the test waits for it. Keeping the page open past the
+    assertions reproduced it.
+- The orchestration harness's credential-requirements readout wraps anywhere, as its repository
+  readout does, so the 390 px overflow check measures the form with wider fonts.
+
+### Reads that ran ahead of the page
+
+Each CI round turned up a few races of one kind: a read straight after a change, with no wait for
+the page to show the change. The rest were looked for before the next push.
+
+- A search of `ui_tests` for one-shot reads (`inner_text`, `text_content`, `evaluate`,
+  `bounding_box`, `count`, `is_visible`, a recorded request) right after a store seed, a click, a
+  fill, a viewport change or a navigation. Unsafe ones now wait with `expect()` or a poll on the
+  same condition, never a fixed sleep, and check what they checked before. Among them:
+  - The orchestration harness mounts with a scheduled render, so the elicitation, composer, plan
+    card, plan editing, drawer, run hydration, approval resume and planning retry files wait for the
+    card they read. `test_v2_orchestration_elicitation.py` failed in CI this way; holding React's
+    scheduled work back reproduced the exact message.
+  - `test_v2_composer_picker_overlays.py` waits for the picker panel to fit the viewport after a
+    resize or scroll before measuring it. The panel repositions on the browser's resize event, which
+    fires on the frame after `set_viewport_size` returns; a trace of the box read straight after the
+    resize showed CI's numbers (height 319 in a 320 px viewport), then the fitted box (height 189).
+    The panel is not too tall; the test read it a frame early.
+  - Request checks wait for the request a change sends: the member lists' join-request read (sent
+    after the member list), Activity Logs' filter reads, the public Activity feed's limit, the
+    workflow list read, and the workspace authoring catalogue and agent list.
+  - The composer shows Documents, Chat tools or Manual controls by layout, and the chat picker
+    helpers chose between them before the composer rendered; they now wait for one of them first.
+- A run of every file with the CPU slowed four times (CDP `Emulation.setCPUThrottlingRate`, not
+  committed) found the two application bugs above and these test races, each reproduced under the
+  throttle before the fix and passing after:
+  - On a phone, the group's route renders after the address changes, and the workspace closes its
+    sections menu when the route renders. The two workflow files opened the menu in between; they
+    now open it once the group's section links exist.
+  - The members tests changed the server "after loading" before the page had loaded: Priya's request
+    was handled elsewhere before it was listed, and a lock, demotion or removal landed during the
+    access re-check the workspace makes after loading, which found the change first (a removal) or
+    reported it twice (a demotion). They now wait for the control they use next, and for that
+    re-check to finish, before the change.
+  - The Try again test pressed Refresh while the previous filter's read was still loading, when
+    Refresh ignores a press; it now waits for that read to settle.
+  - The saved-analysis API double did not answer `/api/v2/document-sources`, which the V2 Documents
+    picker reads when it opens; a fast run ended before the read.
+  - The Notifications page harness is shared with the Try again and row-focus files. Each test process
+    now builds it under its own name, as the bell and run card harnesses do, so one file's teardown
+    cannot delete the bundle another is serving.
+- `functional_tests/test_source_review_chromium_startup.py`: the stalled-driver test read the shared
+  Chromium probe without the lock its first caller holds while starting and storing it. When the
+  driver started before the probe was stored, the test found none, never waited for the driver to
+  finish, and the next call returned the timed-out answer. The app reads it only under that lock, so
+  this was the test's race; it now reads the probe under the lock and checks it found one.
+- Two orchestration recovery races CI found:
+  - `test_fresh_scoped_step_clears_disconnect_and_fences_delayed_running_poll` held the steps reads
+    before the page had finished its own check after the dropped stream. When the page's steps read
+    started in between, the hold kept that check open, and the test's reconcile joined it without a
+    read of its own. The test now waits for the page's check to finish first.
+  - `test_expired_publication_reports_uncertainty_instead_of_an_unsaved_claim` opened the running
+    activity just as the page's five-second status poll found the ended run and replaced that
+    activity with its outcome. Check saved status is only offered once the run has ended, so the test
+    now waits for that before checking. The recovery helper also clicks with short timeouts inside its
+    retry loop, so a disclosure replaced while being clicked is found again on the next attempt.
+- Only slower than its timeout under the throttle, so left unchanged: `test_model_endpoint_capacity_editor.py`
+  (`test_explicit_model_routing_round_trip[admin]` and `test_custom_api_key_header_and_prefix_round_trip`)
+  waits 5 seconds for the endpoint editor to finish opening again after a save. A profile shows
+  `renderIconPickerOptions` in `agents_common.js` building the full Bootstrap icon list for each
+  model's icon editor on every open: 1.3 to 2.8 seconds of DOM work per open unthrottled, past 5
+  seconds at four times slower, and long enough at that speed to block the next click for 30 seconds.
 
 ### Files modified
 
-- Application: `v2_ui/src/lib/randomUuid.ts` (new), `stores/chatStore.ts`, `lib/endpoints.ts`,
+- Application: `v2_ui/src/lib/randomUuid.ts` (new), `lib/identityFields.ts`,
+  `components/identities/IdentityWorkbenchSection.tsx`, `IdentityEditorDialog.tsx`,
+  `pages/NotificationsPage.tsx`, `components/workflows/WorkflowAskAiTab.tsx`,
+  `components/workspaceAgents/AgentInstructionsFields.tsx`, `lib/useWorkflowAlertRuntime.ts`, `static/js/notifications.js`, `stores/chatStore.ts`, `lib/endpoints.ts`,
   `lib/chatRetryAttempts.ts`, `lib/actionRecovery.ts`, `components/chat/UserInputCards.tsx`;
   `static/js/chat/chat-utils.js`, `chat-streaming.js`, `chat-retry.js`, `chat-action-recovery.js`,
   `agent_modal_stepper.js`, `workspace/group_agents.js`.
 - Tests: `ui_tests/conftest.py`, `ui_tests/known_failures.txt` (new),
-  `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
+  `ui_tests/test_v2_notifications_row_action_focus.py` (new),
+  `ui_tests/fixtures/v2_documents_ready.py` (new), the fixtures above, the two harness builders, the 119 test files repaired, `functional_tests/test_support/known_failures.py`,
   `functional_tests/test_m365_chat_action_cards.py`,
   `functional_tests/test_random_uuid_plain_http_fallback.py` (new).
 - CI and scripts: `.github/workflows/ui-test-suite.yml` (new), `scripts/run_tests.py`,
@@ -157,4 +340,6 @@ One more entry is not an application bug: `test_m365_pending_action_cards.py` ru
 - UI suite, file by file on Windows, on this branch before Development 1.0.324 was merged in: 486 of
   500 files passed or skipped. Nine of the other 14 hold the tests now listed as known failures. Four
   passed when rerun on their own, and `test_v2_orchestration_recovery.py` had races that are fixed here.
+- Every changed UI test file passes on its own, and again with the CPU slowed four times (except the
+  capacity editor case listed above, unchanged).
 - The UI test suite workflow runs every file on the pull request.

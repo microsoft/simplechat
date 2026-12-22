@@ -8,6 +8,7 @@ Updated for the current composer: 1.0.336 (the Documents toggle now needs the bo
 documents_available feature, so the seeded features include it; the public scope is the single
 'all' selection labelled "All public workspaces", and Documents opens the workspace source
 picker, which has no "Search in" select).
+Page checks wait for the render they read: 1.0.336
 
 Orchestration inverts the composer. The Orchestrate toggle appears only where the deployment ships
 the feature, is on by default wherever the deployment offers it, and -- while on -- folds the
@@ -34,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import harness_build as hb  # noqa: E402
+from playwright.sync_api import expect  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -114,6 +116,12 @@ def _has(page, selector):
     return page.query_selector(f"#mount-a {selector}") is not None
 
 
+def _wait_mounted(page):
+    # The attach control renders in every mode, so its arrival proves the seeded Composer has
+    # rendered (reset unmounts synchronously) before a check reads what is or is not there.
+    expect(page.locator('#mount-a [aria-label="Attach a file"]')).to_be_visible()
+
+
 def test_version_is_at_least_the_implementing_release():
     """The Composer's orchestration mode shipped in IMPLEMENTED_IN, so the app must be at least it."""
     print("Testing the app version is at least the implementing release...")
@@ -136,6 +144,7 @@ def test_toggle_hidden_unless_feature_and_switch_are_on():
             _SEED_COMPOSER,
             {"features": _features(enable_chat_orchestration=False), "orchestration": _orchestration()},
         )
+        _wait_mounted(page)
         assert _has(page, '[title="Orchestrate"]') is False, "the feature flag off must hide the toggle"
 
         # Bootstrap switch off: no toggle.
@@ -143,10 +152,12 @@ def test_toggle_hidden_unless_feature_and_switch_are_on():
             _SEED_COMPOSER,
             {"features": _features(), "orchestration": _orchestration(enabled=False)},
         )
+        _wait_mounted(page)
         assert _has(page, '[title="Orchestrate"]') is False, "the bootstrap switch off must hide the toggle"
 
         # Both on: the toggle appears.
         page.evaluate(_SEED_COMPOSER, {"features": _features(), "orchestration": _orchestration()})
+        _wait_mounted(page)
         assert _has(page, '[title="Orchestrate"]') is True, "with both on the toggle must appear"
         print("  ok  the toggle appears only when the feature and the switch are both on")
         return True
@@ -165,12 +176,11 @@ def test_toggle_is_on_by_default_with_controls_collapsed():
     try:
         page.evaluate(_SEED_COMPOSER, {"features": _features(), "orchestration": _orchestration()})
 
-        pressed = page.eval_on_selector('#mount-a [title="Orchestrate"]', "el => el.getAttribute('aria-pressed')")
-        assert pressed == "true", (
+        expect(page.locator('#mount-a [title="Orchestrate"]'), (
             "orchestration must be on by default where the administrator enabled it; "
             "defaulting it off leaves the capability row inviting exactly the decisions "
             "the planner exists to make"
-        )
+        )).to_have_attribute("aria-pressed", "true")
         # The capability toggles are folded away, replaced by the disclosure.
         assert _has(page, '[title="Documents"]') is False, "the capability toggles must be collapsed"
         assert _has(page, '[title="Manual controls"]') is True, "the disclosure replaces them"
@@ -195,7 +205,10 @@ def test_turning_off_restores_the_classic_composer():
         page.evaluate(_SEED_COMPOSER, {"features": _features(), "orchestration": _orchestration()})
 
         # Opens orchestrating, so only the Orchestrate toggle is pressable.
-        assert _count_pressed(page) == 1, "only the Orchestrate toggle should be shown while collapsed"
+        expect(
+            page.locator('#mount-a button[aria-pressed]'),
+            "only the Orchestrate toggle should be shown while collapsed",
+        ).to_have_count(1)
 
         # Turn orchestration off.
         page.click('#mount-a [title="Orchestrate"]')
@@ -229,6 +242,7 @@ def test_disclosure_restores_the_manual_controls():
     page = _PAGE
     try:
         page.evaluate(_SEED_COMPOSER, {"features": _features(), "orchestration": _orchestration()})
+        expect(page.locator('#mount-a [title="Manual controls"]')).to_be_visible()
 
         assert _has(page, '[title="Documents"]') is False, "the pickers start collapsed"
         assert _has(page, f'[title="{_ORCHESTRATION_MODEL_TITLE}"]') is False, (
@@ -277,16 +291,18 @@ def test_orchestration_image_control_requests_image_proposals():
         assert image.is_enabled(), "Image must stay usable in Orchestrate"
         assert image.get_attribute("aria-pressed") == "false"
         image.click()
-        assert image.get_attribute("aria-pressed") == "true"
+        expect(image).to_have_attribute("aria-pressed", "true")
         status = page.get_by_role("status").filter(
             has_text="Orchestrate will plan the images you ask for and generate them when the plan runs.",
         )
         status.wait_for(state="visible")
         assert page.get_by_title("Deep research", exact=True).is_enabled()
         page.get_by_title("Deep research", exact=True).click()
+        expect(page.get_by_title("Deep research", exact=True)).to_have_attribute("aria-pressed", "true")
         assert page.get_by_title("Web", exact=True).get_attribute("aria-pressed") == "false"
         page.get_by_title("Orchestrate", exact=True).click()
-        assert page.get_by_title("Image", exact=True).is_enabled()
+        expect(page.get_by_title("Orchestrate", exact=True)).to_have_attribute("aria-pressed", "false")
+        expect(page.get_by_title("Image", exact=True)).to_be_enabled()
         status.wait_for(state="detached")
         print("  ok  Image requests proposals in Orchestrate and leaves the other controls usable")
         return True
@@ -310,6 +326,7 @@ def test_public_scope_stays_behind_manual_controls():
     })
     # The aggregate public scope is a single 'all' selection ('visible' is read as 'all').
     page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().setPublicWorkspaceSelection('all')")
+    expect(page.locator('#mount-a [title="Manual controls"]')).to_be_visible()
     assert not _has(page, 'select'), "scope must not appear above the message editor"
     assert not _has(page, '[title^="Documents"]')
     page.get_by_title("Manual controls", exact=True).click()
@@ -328,13 +345,14 @@ def test_public_scope_stays_behind_manual_controls():
     page.get_by_role("button", name="Close document sources", exact=True).click()
     sources.wait_for(state="detached")
     page.get_by_title("Manual controls", exact=True).click()
-    assert not _has(page, '[title^="Documents"]')
+    expect(page.locator('#mount-a [title^="Documents"]')).to_have_count(0)
     selection = page.evaluate("() => window.OrchHarness.stores.chat.useChatStore.getState().publicWorkspaceSelection")
     assert selection == "all", "disclosure must never change the search mode"
     page.evaluate(_SEED_COMPOSER, {
         "features": _features(enable_public_workspaces=True),
         "orchestration": _orchestration(show_manual_controls=False),
     })
+    _wait_mounted(page)
     assert not _has(page, '[title="Manual controls"]')
     assert not _has(page, '[title^="Documents"]')
     assert not _has(page, 'select')
@@ -352,7 +370,7 @@ PAGE_TESTS = [
 
 # Under pytest these fixtures do what main() does: one harness page, reset before each page
 # check, set as _PAGE for its duration.
-_orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals())
+hb.script_page_fixtures(globals())
 
 
 def main():

@@ -126,6 +126,11 @@ def _run_python_files(label, directory, files, extra, jobs, file_timeout):
             failed.append(path)
             status = "TIMEOUT" if code == "timeout" else "FAILED"
             print(f"{status:6} {path.relative_to(REPO_ROOT)}", flush=True)
+            # The tail alone can lose which test failed when one message is long (a page
+            # snapshot), so each failing test's summary line comes first, cut short.
+            for line in lines:
+                if line.startswith(("FAILED ", "ERROR ")):
+                    print(f"  {line[:400]}", flush=True)
             print(output[-6000:], flush=True)
     print(f"{len(to_run) - len(failed)} of {len(to_run)} {label} test files passed, "
           f"{len(files) - len(to_run)} skipped as known failures, {len(failed)} failed.")
@@ -171,6 +176,9 @@ def run_ui(extra, shard=None, jobs=None, file_timeout=FILE_TIMEOUT_SECONDS, file
     if prepare and not prepare_ui_build():
         return 2
     files = _select(sorted(UI.glob("test_*.py")), shard, files_from)
+    # Some UI tests run the real orchestration routes, which count tokens with tiktoken; without
+    # a warm cache the network guard stops the download and their composing step fails.
+    _warm_tokenizer_cache()
     return _run_python_files("UI", UI, files, extra, jobs, file_timeout)
 
 

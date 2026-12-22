@@ -6,12 +6,14 @@ Implemented in: 0.261.127
 Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
 without which the SPA offers no Upload, upload explanation or Documents composer control), and a
 failed workflow read announces the workbench's own retry sentence.
+The workflow search test counts list reads once the list is on the page: 1.0.336
 Group workflow member run/cancel, status gates, delete, and search coverage: 0.261.178
 The workflow editor takes focus and hands it back to Edit on close: 0.261.188
 A failed workflow read offers a retry and never the empty state: 0.261.188
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: a
 workflow's actions belong to its selected detail, the editor is a page that returns focus to the
 edited workflow's heading, and a legacy workflow target selects the workflow: 0.261.271
+Back navigation waits until the page reports the group draft before pressing Back: 1.0.336
 """
 
 import copy
@@ -295,6 +297,8 @@ def test_group_workflow_search_filters_by_name_and_description(group_ui):
         "trigger_type": "manual",
     })
     ui.open("/groups/group-a/workflows")
+    # Count the list reads once the list they fill is on the page.
+    expect(workflow_row(ui.page, "Review group files")).to_be_visible()
     list_reads = [entry for entry in ui.requests if entry.method == "GET" and entry.path == "/api/group/workflows"]
     assert len(list_reads) == 1
 
@@ -439,6 +443,11 @@ def test_back_navigation_can_keep_or_discard_a_group_draft(group_ui):
     section(ui.page, "Actions")
     ui.page.get_by_role("button", name="New Call agent action", exact=True).click()
     ui.page.get_by_label("Action name", exact=True).fill("Back navigation draft")
+    # The editor shows before the page learns it is dirty: the Call agent editor reports its draft in
+    # an effect, and the page's leave guard reads that flag only after the page renders again. Back
+    # pressed in between leaves with no prompt. The page's own notice renders from the same flag in
+    # that render, so press Back once it shows.
+    expect(ui.page.get_by_text("Save or cancel your group changes before switching groups.", exact=True)).to_be_visible()
     ui.page.go_back()
     expect(ui.page.get_by_role("dialog", name="Discard unsaved changes?", exact=True)).to_be_visible()
     ui.page.get_by_role("button", name="Keep editing", exact=True).click()

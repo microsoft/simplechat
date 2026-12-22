@@ -9,6 +9,9 @@ Updated for the current agent and action editors: 1.0.336 (saved references no l
 ids, an action type is chosen after authoring permissions load, MCP edits are discovered before
 saving, MCP server templates share one select, and sending with an agent reads the
 action-recovery context and action health first and names the agent's catalog_key).
+Reset and discard checks wait for the restored text to render, and the stale-agent and action-type
+checks wait for the list and catalogue they read: 1.0.336
+Choosing an instruction reference no longer takes the keyboard back a frame later: 1.0.336
 
 Run against a fresh production V2 build with the existing pytest-playwright
 runner. The imported connect_options fixture supports an authenticated Azure
@@ -965,6 +968,7 @@ def test_agent_advanced_json_validation_nested_changes_false_zero_and_default_to
     settings_input.fill("[]")
     expect(page.get_by_role("alert").filter(has_text="JSON object")).to_be_visible()
     page.get_by_role("button", name="Reset JSON text to current settings", exact=True).click()
+    expect(settings_input).not_to_have_value("[]")
     assert json.loads(settings_input.input_value()) == before["other_settings"]
     edited_settings = copy.deepcopy(before["other_settings"])
     edited_settings["custom_policy"].update({"enabled": False, "limit": 0, "items": []})
@@ -1053,6 +1057,7 @@ def test_array_replacement_keeps_secrets_by_position_and_removes_omitted_fields(
     assert ui.agents[AGENT_ID] == before
     assert json.loads(field.input_value()) == settings
     page.get_by_role("button", name="Reset JSON text to current settings", exact=True).click()
+    expect(field).not_to_have_value(json.dumps(settings))
     assert json.loads(field.input_value()) == safe_settings
     expect(field).to_have_attribute("aria-invalid", "false")
     assert not ui.editor_writes
@@ -1135,6 +1140,37 @@ def test_new_array_mask_is_rejected_without_writing_or_dropping_the_draft(worksp
     assert ui.agents[AGENT_ID] == before
     assert ui.revision(AGENT_ID) == revision
     assert len(ui.editor_writes) == 0
+
+
+def test_moving_on_right_after_choosing_a_reference_keeps_the_keyboard(workspace_ui):
+    """A reference chosen with Tab places the caret in the same commit, never on a later frame
+    that would take the keyboard back from the field the reader moved to."""
+    ui, page = workspace_ui, workspace_ui.page
+    ui.open(f"/workspace/agents/{AGENT_ID}")
+    editor_section(page, "Instructions")
+    instructions = page.get_by_role("textbox", name="Instructions", exact=True)
+    brief = page.get_by_label("Instruction brief", exact=True)
+    instructions.fill("Use #action:Workspace")
+    expect(page.get_by_role("listbox", name="Instruction references", exact=True)).to_be_visible()
+    # Frames come late, as on a busy device, so anything left for a frame runs after the move.
+    page.evaluate("""() => {
+        const original = window.requestAnimationFrame.bind(window);
+        window.__releaseFrames = () => { window.requestAnimationFrame = original; };
+        window.requestAnimationFrame = (callback) => window.setTimeout(() => original(callback), 300);
+    }""")
+    try:
+        instructions.press("Tab")
+        expect(instructions).to_have_value('Use #action:"Workspace API" ')
+        expect(instructions).to_be_focused()
+        brief.focus()
+        page.wait_for_timeout(500)
+        expect(brief).to_be_focused()
+    finally:
+        page.evaluate("() => window.__releaseFrames()")
+    brief.press_sequentially("Review")
+    expect(brief).to_have_value("Review")
+    expect(instructions).to_have_value('Use #action:"Workspace API" ')
+    assert not ui.editor_writes
 
 
 def test_instruction_references_and_generation_never_overwrite_newer_draft(workspace_ui):
@@ -1398,9 +1434,12 @@ def test_use_in_chat_starts_fresh_with_exact_scoped_agent_and_no_model_override(
 def test_use_in_chat_refreshes_authorization_instead_of_using_stale_catalog(workspace_ui):
     ui, page = workspace_ui, workspace_ui.page
     ui.open("/workspace/agents")
+    use_in_chat = collection_item(page, AGENT_ID).get_by_role("link", name="Use in chat", exact=True)
+    # The agent is removed on the server only after the list showing it has been read.
+    expect(use_in_chat).to_be_visible()
     initial_bootstraps = len([request for request in ui.requests if request.path == "/api/v2/bootstrap"])
     del ui.agents[AGENT_ID]
-    collection_item(page, AGENT_ID).get_by_role("link", name="Use in chat", exact=True).click()
+    use_in_chat.click()
     expect(page.get_by_text("That agent is no longer available in this workspace.", exact=True)).to_be_visible()
     assert len([request for request in ui.requests if request.path == "/api/v2/bootstrap"]) > initial_bootstraps
     assert not any(request.path in ("/api/create_conversation", "/api/chat/stream") for request in ui.writes)
@@ -1707,6 +1746,7 @@ def test_failed_openapi_import_retains_processed_specification_and_pending_sourc
         "heading", name="Workspace API", exact=True
     )).to_be_visible()
     page.get_by_role("button", name="Discard unprocessed source changes", exact=True).click()
+    expect(source).not_to_have_value('{"openapi": "unfinished')
     assert json.loads(source.input_value()) == before["additionalFields"]["openapi_spec_content"]
     assert ui.actions[ACTION_ID] == before
     assert not ui.editor_writes
@@ -1935,6 +1975,8 @@ def test_action_type_picker_uses_complete_governed_catalog_including_custom_type
     ui, page = workspace_ui, workspace_ui.page
     ui.open("/workspace/actions/new")
     chooser = action_field(page, "Action type")
+    # The catalogue arrives in one read: once its custom type is listed, every type is.
+    expect(chooser.get_by_role("option", name="Custom governed connector", exact=True)).to_have_count(1)
     values = chooser.get_by_role("option").evaluate_all(
         "options => options.map(option => option.value).filter(Boolean)"
     )

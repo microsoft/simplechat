@@ -5,6 +5,7 @@ Version: 0.261.139
 Implemented in: 0.261.085
 Updated for the current run view: 1.0.336 (steps now list planned preparation and checks in a
 nested list, so the document-chip count excludes that list).
+Page checks wait for the render they read: 1.0.336
 
 A user may narrow a plan before it runs -- switch a step off, or drop a document from one -- but
 there is deliberately NO affordance to ADD a step, a capability or a document. Widening client-side
@@ -34,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import harness_build as hb  # noqa: E402
+from playwright.sync_api import expect  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -136,6 +138,7 @@ def test_steps_have_run_controls_and_no_terminal_lock():
     try:
         conv, turn = "c-edit", "t1"
         page.evaluate(_SEED_RUNVIEW, {"conv": conv, "turn": turn, "plan": _plan()})
+        expect(page.locator("#mount-a ol > li"), "expected two steps").to_have_count(2)
 
         shape = page.evaluate(
             r"""
@@ -217,6 +220,8 @@ def test_document_removes_and_restores_and_pinned_is_readonly():
     try:
         conv, turn = "c-edit", "t1"
         page.evaluate(_SEED_RUNVIEW, {"conv": conv, "turn": turn, "plan": _plan()})
+        # The removable document's control proves the step's documents have rendered.
+        page.wait_for_selector('#mount-a [aria-label="Remove document docA from this step"]')
 
         # docL is referenced via left_document_id: shown, but with no remove control.
         assert page.query_selector('#mount-a [aria-label="Remove document docL from this step"]') is None, (
@@ -257,6 +262,7 @@ def test_there_is_no_widening_affordance():
     try:
         conv, turn = "c-edit", "t1"
         page.evaluate(_SEED_RUNVIEW, {"conv": conv, "turn": turn, "plan": _plan()})
+        expect(page.locator("#mount-a ol > li")).to_have_count(2)
 
         dom = page.evaluate(
             r"""
@@ -335,7 +341,7 @@ PAGE_TESTS = [
 
 # Under pytest these fixtures do what main() does: one harness page, reset before each page
 # check, set as _PAGE for its duration.
-_orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals())
+hb.script_page_fixtures(globals())
 
 
 def main():

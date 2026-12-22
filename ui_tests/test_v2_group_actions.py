@@ -29,6 +29,9 @@ from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
+# The shared esbuild launcher (a node script on Windows, a native executable on Linux);
+# ui_tests/conftest.py puts functional_tests on the path.
+from test_support.node_tools import esbuild_command
 
 from ui_tests.fixtures.workspace_authoring import ORIGIN
 from ui_tests.fixtures.group_actions import (  # noqa: F401
@@ -514,7 +517,7 @@ def test_group_action_draft_scope_isolation_holds():
     try:
         subprocess.run(
             [
-                "node", str(esbuild), str(DRAFT_LOGIC_TS), "--bundle", "--platform=node",
+                *esbuild_command(esbuild), str(DRAFT_LOGIC_TS), "--bundle", "--platform=node",
                 "--format=esm", "--packages=external", "--define:import.meta.env={}",
                 f"--outfile={bundle}", "--log-level=error",
             ],

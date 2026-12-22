@@ -10,6 +10,7 @@ awaiting publication: 0.261.183
 The workspace Chat action starts a brand-new conversation instead of reusing the open one: 0.261.226
 Workspace chat deep-link launch and creation: 0.261.473
 Whole-workspace launch and reasoning roundtrip: 0.261.474
+The picker opener waits for the composer to render before choosing its path: 1.0.336
 Links are created in the workspaces' Links sections, not from the chat: 0.261.523
 Shared-editor upload lifecycle stabilization: 0.261.484
 Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.336
@@ -654,12 +655,16 @@ def test_chat_link_supports_whole_personal_workspace_and_reasoning(context_page)
 
 def open_picker(page: Page):
     toolbar = page.get_by_title(re.compile(r"^Documents(?: · .+)?$"))
+    mobile = page.get_by_role("button", name="Chat tools", exact=True)
+    manual = page.get_by_title("Manual controls", exact=True)
+    # Which of the three the composer shows depends on the layout; wait for it to render first.
+    expect(toolbar.or_(mobile).or_(manual).first).to_be_visible()
     if not toolbar.is_visible():
-        mobile = page.get_by_role("button", name="Chat tools", exact=True)
         if mobile.is_visible() and mobile.get_attribute("aria-expanded") == "false":
             mobile.click()
+            expect(toolbar.or_(manual).first).to_be_visible()
         if not toolbar.is_visible():
-            page.get_by_title("Manual controls", exact=True).click()
+            manual.click()
     toolbar.click()
     expect(page.get_by_role("searchbox", name="Search documents", exact=True)).to_be_visible()
 

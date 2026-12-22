@@ -5,6 +5,7 @@ Version: 0.261.258
 Implemented in: 0.261.093
 Presentation extended to every section, with derived emphasis: 0.261.258
 Updated for the current Agents settings: 1.0.336 (two Ask AI editor switches now depend on Enable Agents).
+Section overflow is measured once the opened groups have rendered expanded: 1.0.336
 
 Exercise the built application and real field schema with intercepted APIs. Check
 visual hierarchy, contrast, keyboard disclosure, responsiveness, dependency
@@ -248,6 +249,7 @@ def test_agent_cards_wrap_at_narrow_widths_and_large_text(agents_ui, theme, widt
     page = agents_ui.page
     for label in ("Hero", "Guidance", "Promoted agents"):
         _catalog_group(page, label).click()
+        expect(_catalog_group(page, label)).to_have_attribute("aria-expanded", "true")
     agents_ui.capture(f"responsive-{theme}-{width}-{font_size}")
     for section_id in (*AGENT_SECTION_IDS, "core-plugin-toggles"):
         section = page.locator(f"#{section_id}")

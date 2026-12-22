@@ -6,6 +6,7 @@ Implemented in: 0.261.120
 source_snapshot_changed stopped being authoritative in: 0.261.231
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Updated for the current mobile workspace, whose sections sit behind a Workspace sections button: 1.0.336
+The phone path opens the sections menu once the group's route has rendered: 1.0.336
 
 Exercises the actual built V2 SPA, strict guards, scoped API requests and production
 definition normalization. Fixtures intercept every request; no live workflow runs.
@@ -79,10 +80,14 @@ def select_group(ui, group_id):
         selector.select_option(group_id)
         expect(ui.page).to_have_url(re.compile(rf"/v2/groups/{re.escape(group_id)}(?:/[^?]+)?(?:\?.*)?$"))
         expect(selector).to_be_enabled()
+        # The closed menu is hidden, so find it by id rather than by its role.
+        sections = ui.page.locator("#workspace-section-navigation")
+        workflows = sections.get_by_role("link", name="Workflows", exact=True, include_hidden=True)
+        # The address changes before the router renders the group, and the menu closes when that
+        # render lands; the group's own section links mark it, so open the menu only after them.
+        expect(workflows).to_be_attached()
         opener.click()
-        ui.page.get_by_role("navigation", name="Workspace sections", exact=True).get_by_role(
-            "link", name="Workflows", exact=True,
-        ).click()
+        workflows.click()
     else:
         ui.select_group(group_id)
 

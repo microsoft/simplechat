@@ -19,11 +19,20 @@ tests keep.
 import os
 import socket
 import subprocess
+import sys
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+
+# esbuild/bin/esbuild is a node script on Windows and the native executable on Linux, so it is
+# started through functional_tests' shared launcher. conftest puts functional_tests on the path;
+# this does too, for the modules' script runners.
+_FUNCTIONAL_TESTS = str(Path(__file__).resolve().parents[3] / "functional_tests")
+if _FUNCTIONAL_TESTS not in sys.path:
+    sys.path.append(_FUNCTIONAL_TESTS)
+from test_support.node_tools import esbuild_command  # noqa: E402
 
 
 HERE = Path(__file__).resolve().parent
@@ -76,8 +85,7 @@ def ensure_bundle():
     env["NODE_PATH"] = str(NODE_MODULES)
 
     command = [
-        "node",
-        str(ESBUILD),
+        *esbuild_command(ESBUILD),
         str(ENTRY),
         "--bundle",
         "--format=iife",
@@ -179,9 +187,10 @@ def script_page_fixtures(namespace, *, required=False, fail_on_page_errors=False
     page, sets the module's ``_PAGE`` to it, resets the harness, and calls each test in
     ``PAGE_TESTS``. Under pytest nothing set ``_PAGE``, so every page check failed on ``None``.
     These fixtures do what the runner does: one harness page for the module, the harness reset
-    before each page check, and ``_PAGE`` set for its duration. A file binds them at module level::
+    before each page check, and ``_PAGE`` set for its duration. A file installs them in its own
+    namespace at module level, where pytest finds them by name::
 
-        _orchestration_script_page, _orchestration_page_check = hb.script_page_fixtures(globals())
+        hb.script_page_fixtures(globals())
 
     Without the v2_ui toolchain the page checks are skipped, as the runner skips them, unless
     ``required`` is set. ``fail_on_page_errors`` fails a page check that raised an uncaught page
@@ -219,4 +228,7 @@ def script_page_fixtures(namespace, *, required=False, fail_on_page_errors=False
         if fail_on_page_errors and len(errors) > seen:
             pytest.fail(f"Uncaught page errors: {errors[seen:]}")
 
-    return _orchestration_script_page, _orchestration_page_check
+    # Installed here rather than assigned by each file, so the module holds no names that only
+    # pytest's discovery reads.
+    namespace["_orchestration_script_page"] = _orchestration_script_page
+    namespace["_orchestration_page_check"] = _orchestration_page_check
