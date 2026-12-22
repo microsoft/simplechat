@@ -140,7 +140,8 @@ def test_layers_are_checked_limited_and_never_repeated():
         full = add(client, map_id, scene("S-3"))
         assert (full.status_code, full.json()["error"]) == (409, "too_many_layers")
         # Removing one makes room, and its ID is never used again.
-        assert remove(client, map_id, "L-0001").status_code == 200
+        made_room = remove(client, map_id, "L-0001")
+        assert made_room.status_code == 200
         assert add(client, map_id, scene("S-1")).json()["layer"]["id"] == "L-0003"
 
         assert change(client, map_id, "L-0002", {"opacity": 0.8}).json()["unchanged"] is True
@@ -150,8 +151,10 @@ def test_layers_are_checked_limited_and_never_repeated():
         assert (stale.status_code, stale.json()["error"]) == (412, "revision_mismatch")
         gone = change(client, map_id, "L-0001", {"opacity": 0.1})
         assert (gone.status_code, gone.json()["error"]) == (409, "layer_removed")
-        assert remove(client, map_id, "L-0001").json()["unchanged"] is True
-        assert remove(client, map_id, "L-0002", reason=" ").status_code == 400
+        removed_again = remove(client, map_id, "L-0001")
+        assert removed_again.json()["unchanged"] is True
+        no_reason = remove(client, map_id, "L-0002", reason=" ")
+        assert no_reason.status_code == 400
         for layer_id in ("L-0099", "F-0001", "L-1"):
             assert change(client, map_id, layer_id, {"opacity": 0.1}).status_code == 404, layer_id
 
