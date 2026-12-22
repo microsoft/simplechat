@@ -11,6 +11,7 @@ from functions_authentication import *
 from functions_group import require_active_group
 from functions_settings import *
 from functions_prompts import *
+from functions_legal_hold import LegalHoldRefusal
 from swagger_wrapper import swagger_route, get_auth_security
 
 
@@ -199,6 +200,8 @@ def register_route_backend_group_prompts(bp):
             if not success:
                 return jsonify({"error":"Prompt not found or access denied"}), 404
             return jsonify({"message":"Prompt deleted successfully"}), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_event("Unexpected error deleting group prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error":"An unexpected error occurred"}), 500

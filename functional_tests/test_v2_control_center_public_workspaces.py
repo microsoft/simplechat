@@ -151,6 +151,7 @@ def routes(monkeypatch):
         "TYPE_DELETE_USER_DOCUMENTS": "delete_user_documents", "TYPE_WARN_USER": "warn",
         "TYPE_SUSPEND_USER": "suspend", "TYPE_BLOCK_USER": "block", "is_m365_approval": lambda _: False,
         "mark_approval_executed": lambda **kw: executions.append(kw),
+        "assert_document_deletable": lambda _document: None,
         "delete_document_chunks": lambda **kw: docs.deleted.append(("chunks", kw)),
         "delete_document": lambda **kw: docs.deleted.append(("metadata", kw)),
     })

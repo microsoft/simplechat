@@ -118,6 +118,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_settings": ("login_required",),
     "backend_speech": ("login_required", "user_required"),
     "backend_thoughts": ("login_required", "user_required"),
+    "backend_follow_through": ("login_required", "user_required"),
     "backend_tts": ("login_required", "user_required"),
     "backend_user_agreement": ("login_required", "user_required"),
     "backend_users": ("login_required", "user_required"),
@@ -430,6 +431,10 @@ SENSITIVE_ROUTE_POLICIES = {
         "login_required", "user_required",
     ),
     ("route_backend_legal_hold.py", "api_group_legal_hold"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_group_legal_hold_release_request"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold_release_request"): (
+        "login_required", "control_center_required",
+    ),
     ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold"): (
         "login_required", "control_center_required",
     ),

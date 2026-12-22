@@ -2151,6 +2151,43 @@ def log_legal_hold_placed(
         )
 
 
+def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
+    """
+    Record that a group's legal hold was released. The group keeps the released hold too.
+
+    Args:
+        group_id (str): ID of the group
+        hold (Dict[str, Any]): The released hold, as functions_legal_hold.release_legal_hold returns it
+    """
+    try:
+        approver = hold['release_approved_by']
+        actor_id = coerce_activity_log_user_id(approver['user_id'])
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'legal_hold_released',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': approver['email']},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'legal_hold': {
+                'reason': hold['release_reason'],
+                'case_number': hold.get('case_number', ''),
+                'requested_by': hold['release_requested_by']['email'],
+                'approval_id': hold['release_request_id'],
+            },
+            'description': 'Released the legal hold on the group',
+        })
+    except Exception as error:
+        log_event(
+            message='A legal hold was released but its activity record could not be saved.',
+            extra={'group_id': group_id, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 CONVERSATION_ACCESS_ACTIVITIES = {
     'conversation_content_viewed': 'Read a conversation through approved access',
     'conversation_access_granted': 'Approved access to conversations',

@@ -136,6 +136,16 @@ from datetime import datetime, timedelta, timezone
 from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_legal_hold import (
+    LegalHoldRefusal,
+    assert_conversation_deletable,
+    assert_document_deletable,
+    assert_group_data_deletable,
+    assert_group_deletable,
+    release_legal_hold,
+)
+from functions_activity_logging import log_legal_hold_released
+from public_errors import PublicError
 from functions_route_errors import log_route_exception
 
 
@@ -3919,6 +3929,11 @@ def register_route_backend_control_center(bp):
             except Exception as ex:
                 return jsonify({'error': 'Group not found'}), 404
             
+            try:
+                assert_group_deletable(group_id)
+            except LegalHoldRefusal as error:
+                return jsonify({'error': str(error), 'code': error.code}), error.status_code
+
             # Create approval request
             approval = create_approval_request(
                 request_type=TYPE_DELETE_GROUP,
@@ -3984,6 +3999,11 @@ def register_route_backend_control_center(bp):
             except Exception as ex:
                 return jsonify({'error': 'Group not found'}), 404
             
+            try:
+                assert_group_data_deletable(group_id)
+            except LegalHoldRefusal as error:
+                return jsonify({'error': str(error), 'code': error.code}), error.status_code
+
             # Create approval request
             approval = create_approval_request(
                 request_type=TYPE_DELETE_DOCUMENTS,
@@ -4963,7 +4983,7 @@ def register_route_backend_control_center(bp):
                     if action == 'delete_documents':
                         # Delete all documents for this workspace
                         # Query all documents
-                        doc_query = "SELECT c.id FROM c WHERE c.public_workspace_id = @workspace_id"
+                        doc_query = "SELECT c.id, c.created_from_chat_upload, c.conversation_id FROM c WHERE c.public_workspace_id = @workspace_id"
                         doc_params = [{"name": "@workspace_id", "value": workspace_id}]
                         
                         docs_to_delete = list(cosmos_public_documents_container.query_items(
@@ -4975,6 +4995,7 @@ def register_route_backend_control_center(bp):
                         deleted_count = 0
                         for doc in docs_to_delete:
                             try:
+                                assert_document_deletable(doc)
                                 delete_document_chunks(
                                     document_id=doc['id'],
                                     public_workspace_id=workspace_id,
@@ -7026,12 +7047,9 @@ def register_route_backend_control_center(bp):
             # Execute the approved action
             execution_result = _execute_approved_action(approval, user_id, user_email, user_name)
             
-            return jsonify({
-                'success': True,
-                'message': 'Request approved and executed',
-                'approval': approval,
-                'execution_result': execution_result
-            }), 200
+            return _approval_outcome_response(approval, execution_result)
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7088,6 +7106,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Request denied',
                 'approval': approval
             }), 200
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7282,12 +7302,9 @@ def register_route_backend_control_center(bp):
             # Execute the approved action
             execution_result = _execute_approved_action(approval, user_id, user_email, user_name)
             
-            return jsonify({
-                'success': True,
-                'message': 'Request approved and executed',
-                'approval': approval,
-                'execution_result': execution_result
-            }), 200
+            return _approval_outcome_response(approval, execution_result)
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7343,6 +7360,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Request denied',
                 'approval': approval
             }), 200
+        except ApprovalDecisionConflict as error:
+            return jsonify({'error': error.public_message}), 409
         except LookupError:
             return jsonify({'error': 'Approval not found'}), 404
         except PermissionError:
@@ -7405,6 +7424,9 @@ def register_route_backend_control_center(bp):
                 # Execute delete user documents
                 result = _execute_delete_user_documents(approval, executor_id, executor_email, executor_name)
 
+            elif request_type == TYPE_RELEASE_LEGAL_HOLD:
+                result = _execute_release_legal_hold(approval)
+
             elif request_type in {TYPE_WARN_USER, TYPE_SUSPEND_USER, TYPE_BLOCK_USER}:
                 result = _execute_safety_violation_request(approval, executor_id, executor_email, executor_name)
             
@@ -7444,6 +7466,26 @@ def register_route_backend_control_center(bp):
                 result_message=f"Execution error: {str(e)}"
             )
             raise
+
+    def _execute_release_legal_hold(approval):
+        """Release the hold an approved request names. A hold placed since is left alone."""
+        try:
+            hold = release_legal_hold(approval)
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+        log_legal_hold_released(approval['group_id'], hold)
+        return {'success': True, 'message': 'The legal hold was released.'}
+
+    def _approval_outcome_response(approval, execution_result):
+        """Answer an approval. A release that changed nothing is reported as a failure."""
+        if approval.get('request_type') == TYPE_RELEASE_LEGAL_HOLD and not execution_result['success']:
+            return jsonify({'error': execution_result['message'], 'execution_result': execution_result}), 409
+        return jsonify({
+            'success': True,
+            'message': 'Request approved and executed',
+            'approval': approval,
+            'execution_result': execution_result
+        }), 200
 
     def _execute_safety_violation_request(approval, executor_id, executor_email, executor_name):
         """Execute an approved safety violation warning or user access restriction."""
@@ -8055,6 +8097,8 @@ def register_route_backend_control_center(bp):
         """Execute delete all documents action."""
         try:
             group_id = approval['group_id']
+            # The hold may have been placed after the request was approved.
+            assert_group_data_deletable(group_id)
             
             debug_print(f"🔍 [DELETE_GROUP_DOCS] Starting deletion for group_id: {group_id}")
             
@@ -8158,6 +8202,8 @@ def register_route_backend_control_center(bp):
                 'message': f'Deleted {deleted_count} documents'
             }
             
+        except LegalHoldRefusal as error:
+            return {'success': False, 'message': str(error)}
         except Exception as e:
             debug_print(f"[DELETE_GROUP_DOCS] Fatal error: {e}")
             log_route_exception('Failed to delete documents', e)
@@ -8171,7 +8217,7 @@ def register_route_backend_control_center(bp):
             debug_print(f"🔍 [DELETE_WORKSPACE_DOCS] Starting deletion for workspace_id: {workspace_id}")
             
             # Query all documents for this workspace
-            query = "SELECT c.id FROM c WHERE c.public_workspace_id = @workspace_id"
+            query = "SELECT c.id, c.created_from_chat_upload, c.conversation_id FROM c WHERE c.public_workspace_id = @workspace_id"
             parameters = [{"name": "@workspace_id", "value": workspace_id}]
             
             debug_print(f"🔍 [DELETE_WORKSPACE_DOCS] Query: {query}")
@@ -8191,6 +8237,7 @@ def register_route_backend_control_center(bp):
                     doc_id = doc['id']
                     debug_print(f"🗑️ [DELETE_WORKSPACE_DOCS] Deleting document {doc_id}")
                     
+                    assert_document_deletable(doc)
                     # Delete document chunks and metadata using proper APIs
                     delete_document_chunks(
                         document_id=doc_id,
@@ -8303,6 +8350,8 @@ def register_route_backend_control_center(bp):
         """Execute delete entire group action."""
         try:
             group_id = approval['group_id']
+            # The hold may have been placed after the request was approved.
+            assert_group_deletable(group_id)
 
             try:
                 query = "SELECT * FROM c WHERE c.group_id = @group_id"
@@ -8315,7 +8364,12 @@ def register_route_backend_control_center(bp):
                 for conversation in conversations:
                     if conversation.get('group_id') != group_id:
                         raise PermissionError('Conversation is outside the approved group.')
+                    # Another group's hold can cover it.
+                    assert_conversation_deletable(conversation)
+                for conversation in conversations:
                     cancel_m365_conversation_deliveries(conversation['id'])
+            except LegalHoldRefusal:
+                raise
             except Exception as error:
                 log_event(
                     "[CONTROL_CENTER] Unable to stop outgoing Microsoft 365 actions before group deletion.",
@@ -8329,6 +8383,9 @@ def register_route_backend_control_center(bp):
 
             # First delete all documents
             _execute_delete_documents(approval, executor_id, executor_email, executor_name)
+
+            # Deleting the documents can take a while. Check again before the rest.
+            group_etag = assert_group_deletable(group_id)
 
             # Delete group conversations (optional - could keep for audit)
             try:
@@ -8358,7 +8415,7 @@ def register_route_backend_control_center(bp):
             
             # Finally, delete the group itself using proper API
             debug_print(f"🗑️ [DELETE GROUP] Deleting group document using delete_group() API")
-            delete_group(group_id)
+            delete_group(group_id, expected_etag=group_etag)
             debug_print(f"✅ [DELETE GROUP] Group {group_id} successfully deleted")
             
             # Log to activity logs
@@ -8383,6 +8440,8 @@ def register_route_backend_control_center(bp):
                 'message': 'Group completely deleted'
             }
             
+        except LegalHoldRefusal as error:
+            return {'success': False, 'message': str(error)}
         except Exception as e:
             log_route_exception('Failed to delete group', e)
             return {'success': False, 'message': 'Failed to delete group. See the application log for details.'}

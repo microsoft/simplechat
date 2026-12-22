@@ -331,6 +331,7 @@ def test_approval_access_helper_enforces_visibility_and_eligibility():
         {
             "_can_user_view", "_can_user_approve", "_can_user_deny", "get_authorized_approval",
             "_normalize_user_roles", "_get_approval_metadata", "get_approval_roles_for_request_type",
+            "_is_group_admin_approval",
         },
         {
             "Dict": Dict,
@@ -342,6 +343,7 @@ def test_approval_access_helper_enforces_visibility_and_eligibility():
             # These are group approval requests; none is an M365 approval.
             "is_m365_approval": lambda approval: False,
             "is_m365_approval_subject": lambda approval, user_id: False,
+            "GROUP_ADMIN_APPROVAL_TYPES": frozenset({"release_legal_hold"}),
             "SAFETY_USER_APPROVAL_TYPES": {"warn_user", "suspend_user", "block_user"},
         },
     )

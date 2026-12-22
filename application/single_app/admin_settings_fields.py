@@ -4199,6 +4199,33 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": True,
         },
+        {
+            "key": "enable_memory_suggestions",
+            "type": "switch",
+            "label": "Suggest Memories",
+            "help": (
+                "After each answer, offers details and preferences from the chat to save "
+                "to memory, and offers to update a saved memory that a message contradicts. "
+                "Nothing is saved until the user chooses Save. When this is off, memories "
+                "are still saved when a user asks for it. Users can turn suggestions off "
+                "for themselves. Needs Fact Memory."
+            ),
+            "default": True,
+        },
+    ],
+    "follow-ups-section": [
+        {
+            "key": "enable_suggested_follow_ups",
+            "type": "switch",
+            "label": "Suggest Follow-up Questions",
+            "help": (
+                "Shows up to four suggested next questions under the latest answer, drawn "
+                "from the answer, the work an orchestrated plan did and the user's saved "
+                "memories. Clicking one sends it. This adds one short model call after "
+                "each answer. Users can turn it off for themselves."
+            ),
+            "default": True,
+        },
     ],
     "user-feedback-section": [
         {
@@ -7656,8 +7683,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Legal hold on group workspaces",
             "help": (
                 "A group's Owner or Admin, or a Control Center administrator, can put the group on "
-                "hold. Conversations that used its documents then can't be deleted, by people or "
-                "by retention."
+                "hold. The group, its documents and prompts, and the conversations that used its "
+                "documents then can't be deleted."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
