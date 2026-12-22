@@ -7656,8 +7656,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Legal hold on group workspaces",
             "help": (
                 "A group's Owner or Admin, or a Control Center administrator, can put the group on "
-                "hold. Conversations that used its documents then can't be deleted, by people or "
-                "by retention."
+                "hold. The group, its documents and prompts, and the conversations that used its "
+                "documents then can't be deleted."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},

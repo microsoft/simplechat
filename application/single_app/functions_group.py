@@ -417,11 +417,15 @@ def map_group_list_for_frontend(groups, current_user_id):
         })
     return response
 
-def delete_group(group_id):
+def delete_group(group_id, *, expected_etag):
     """
     Deletes a group from Cosmos DB. Typically only owner can do this.
+
+    ``expected_etag`` comes from ``functions_legal_hold.assert_group_deletable``, which every
+    caller must call first. None deletes without a condition.
     """
-    cosmos_groups_container.delete_item(item=group_id, partition_key=group_id)
+    condition = {"etag": expected_etag, "match_condition": MatchConditions.IfNotModified} if expected_etag else {}
+    cosmos_groups_container.delete_item(item=group_id, partition_key=group_id, **condition)
     bump_chat_bootstrap_global_cache_version(reason="group_deleted")
 
 def is_user_in_group(group_doc, user_id):

@@ -24,6 +24,7 @@ from functions_group_document_projection_fence import (
     GroupDocumentProjectionConflict,
     assert_no_public_document_projection_writer,
 )
+from functions_legal_hold import LegalHoldRefusal
 from functions_public_document_access import (
     PublicDocumentReadError,
     read_public_document_record,
@@ -54,6 +55,8 @@ def collaboration_error_response(error, *, public_workspace_id=None, document_id
         code, message, status = "collaboration_unavailable", error.description, error.code
     elif isinstance(error, GroupDocumentProjectionConflict):
         code, message, status = "projection_busy", "A document projection must finish or be reconciled before this decision.", 409
+    elif isinstance(error, LegalHoldRefusal):
+        code, message, status = error.code, str(error), error.status_code
     elif getattr(error, "status_code", None) in {409, 412}:
         code, message, status = "state_conflict", "The document state changed. Refresh before retrying.", 409
     elif getattr(error, "status_code", None) == 404 or isinstance(error, LookupError):

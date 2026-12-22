@@ -11,6 +11,8 @@ local test seams; the group is always taken from the path, so a stale active
 group can never redirect or widen a request. Network access is prohibited.
 """
 
+import sys
+
 import pytest
 
 from test_support.versioning import assert_app_version_at_least
@@ -244,6 +246,24 @@ def test_delete_stale_etag_is_409_and_prompt_survives(environment):
     response = environment.client.delete(f"{LIST_PATH}/p1", json={"expected_etag": '"stale"'})
     assert response.status_code == 409
     assert response.get_json()["error_code"] == "prompt_changed"
+    assert "p1" in environment.group_container.records
+
+
+def test_a_held_groups_prompt_is_kept_and_the_answer_says_so(environment):
+    # The class the route catches; its module is loaded under the harness.
+    refusal = sys.modules["route_backend_group_prompts_scoped"].LegalHoldRefusal
+
+    def held(group_id):
+        assert group_id == LIST_PATH.split("/")[3]
+        raise refusal("Kept.")
+
+    environment.hold_check = held
+    seed_prompt(environment.group_container, "p1")
+    as_user(environment, "owner")
+    etag = environment.group_container.records["p1"]["_etag"]
+    response = environment.client.delete(f"{LIST_PATH}/p1", json={"expected_etag": etag})
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Kept.", "error_code": "item_retained"}
     assert "p1" in environment.group_container.records
 
 
