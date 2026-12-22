@@ -46,6 +46,17 @@ Use Tabular Processing when users ask exact questions about spreadsheets or CSV 
 - "Find rows where RenewalDate is in the next 30 days and Status is not Closed."
 - "Compare the Account sheet to the Tickets sheet and count open tickets by account owner."
 
+## Questions about a whole table
+
+From version **1.0.422**, a question that asks for an analysis of a whole table is answered
+in the reply when the table is within the inline limits, 500 rows by default. For a larger
+table the application also starts a background job. The reply gives what was read in the
+turn, followed by the job's status, and the full analysis appears in the chat as a file when
+the job ends.
+
+A file you ask for with a result for every row, such as a CSV, is made by a background job
+at any size.
+
 ## Tables, ranges, and saved formulas
 
 Implemented in version: **0.261.408** (`application/single_app/config.py`).

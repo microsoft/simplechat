@@ -85,7 +85,7 @@ def _finalizer(run_status):
         "finalize_resumed_agent_reply", "_current_turn_outputs", "_build_assistant_file_output_handoff",
         "resolve_owed_file_outcome", "note_owed_file_not_made", "publish_owed_files", "owed_files_not_made",
         "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
-        "_build_active_tabular_background_handoff_content", "_build_tabular_background_handoff_content",
+        "note_tabular_background_work", "_build_active_tabular_background_handoff_content", "_build_tabular_background_handoff_content",
         "_is_active_tabular_background_handoff", "_tabular_background_handoff_has_preview",
         "_format_tabular_background_handoff_row_phrase", "_safe_int",
     }
@@ -146,6 +146,13 @@ def test_a_running_export_is_the_background_handoff():
     assert outcome["file_pending"] is True and outcome["file_created"] is False
     assert "background job" in finished["content"] and "3" in finished["content"]
     assert "no CSV file was made" not in finished["content"]
+    # A reply the agent wrote is kept, with the run's status after it (from 1.0.422).
+    finalize, _reads = _finalizer(running)
+    answered = finalize(
+        user_message=REQUEST, reply="Two of the readings are outside the limit.", conversation_id=CONVERSATION_ID,
+        user_id="owner", agent_citations=[], turn_outputs=[deepcopy(QUEUED_EXPORT)],
+    )
+    assert answered["content"] == "Two of the readings are outside the limit.\n\n" + finished["content"]
     print("Test passed!")
 
 
