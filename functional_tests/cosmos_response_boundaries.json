@@ -27205,10 +27205,10 @@
         "module_sha256": "e2394703dfa286e61f400069af20a769f9981bac7d2ac59acb0cee8929dcc0c3"
       },
       "classification": "sdk-compatible",
-      "contract": "create_workflow_definition_record_if_absent: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.421: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "create_workflow_definition_record_if_absent: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.421: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged. From 1.0.421 the owner itself runs on SDK response documents.",
+      "evidence_scope": "owner-runtime",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+        "functional_tests/test_workflow_next_look_field.py::test_creating_the_same_workflow_again_returns_the_one_there"
       ]
     },
     "application/single_app/functions_workflow_definition_store.py::refuse_save_of_deleted_workflow": {
@@ -27255,10 +27255,10 @@
         "module_sha256": "e2394703dfa286e61f400069af20a769f9981bac7d2ac59acb0cee8929dcc0c3"
       },
       "classification": "sdk-compatible",
-      "contract": "save_workflow_definition_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.421: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "save_workflow_definition_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.421: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged. From 1.0.421 the owner itself runs on SDK response documents.",
+      "evidence_scope": "owner-runtime",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+        "functional_tests/test_workflow_next_look_field.py::test_an_editors_save_neither_loses_nor_sets_the_next_look"
       ]
     },
     "application/single_app/functions_workflow_definition_store.py::update_workflow_runtime_record": {
@@ -27281,10 +27281,10 @@
         "module_sha256": "e2394703dfa286e61f400069af20a769f9981bac7d2ac59acb0cee8929dcc0c3"
       },
       "classification": "sdk-compatible",
-      "contract": "update_workflow_runtime_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.421: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "update_workflow_runtime_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.421: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged. From 1.0.421 the owner itself runs on SDK response documents.",
+      "evidence_scope": "owner-runtime",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+        "functional_tests/test_workflow_next_look_field.py::test_an_editors_save_neither_loses_nor_sets_the_next_look"
       ]
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_commit": {
@@ -36166,9 +36166,6 @@
     "application/single_app/functions_thoughts.py::get_thoughts_for_conversation": "17fdb138dd59ebe66492745f2d0f111655ee6e10714504ea137824a21d374288",
     "application/single_app/functions_thoughts.py::get_thoughts_for_message": "f9acf410e21f2b3b2b42ed6e597bf972e13419789241657db825e24df7523cfa",
     "application/single_app/functions_workflow_assist_limits.py::CosmosAssistLimitStore.read": "e38f530dd1bef4ba82fdc57f68096ad8426e4c7f992a80cf5b99eb75b8762b11",
-    "application/single_app/functions_workflow_definition_store.py::create_workflow_definition_record_if_absent": "52d7e92b83453a9caf96bbb108673810fd48caa03ab729dd1ad1fff085cd1339",
-    "application/single_app/functions_workflow_definition_store.py::save_workflow_definition_record": "78c26fbe4d26cdfa86bad30dcc59829d8d883a52749179906824d129451e9fa4",
-    "application/single_app/functions_workflow_definition_store.py::update_workflow_runtime_record": "f41b5161ec9f6f56e4990f3cc55d457d966ee9f2d08a8deae6dd88013acc2e57",
     "application/single_app/functions_workflow_result_followup.py::_latest_thread_id": "ea44dee9da36af806ab8631dd54058da14cdf0b8d80ebf3de4cf03af5c1068cb",
     "application/single_app/functions_workflow_result_reader.py::_point_read": "cbcaa56a4af6ef724617d4dd59279768d975e977a6e1d57f0ac3b19871c42a08",
     "application/single_app/functions_workflow_result_reader.py::_task_rows": "766963fe0385e5db9576cf3c8991728ee61658705ebc29dea76a6b5ca58976aa",

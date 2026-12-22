@@ -363,8 +363,9 @@ def test_a_step_that_acts_as_the_person_is_never_continued_by_the_workflow():
 # --- the tick that continues the chat run -------------------------------------------------
 
 
-def test_the_workflows_principal_continues_a_run_that_needs_roles(harness, monkeypatch):  # noqa: F811
-    """Fixture A on the real runtime: the chat scheduler still defers it, its workflow continues it."""
+@pytest.mark.parametrize("ends", ["calculation", "wait"])
+def test_the_workflows_principal_continues_a_run_that_needs_roles(harness, ends):  # noqa: F811
+    """Fixture A on the real runtime: the chat scheduler still defers it, its workflow completes it."""
     from test_orchestration_harness_scheduler import replace_record, resources, tick
 
     harness.settings.update({
@@ -372,7 +373,14 @@ def test_the_workflows_principal_continues_a_run_that_needs_roles(harness, monke
         "tabular_generated_output_inline_max_rows": 1,
     })
     scheduler = importlib.import_module("functions_orchestration_scheduler")
-    with harness.native_io():
+
+    def drive(**stop):
+        scheduler.continue_workflow_orchestration_once(
+            dict(harness.read()), resources=resources(harness)[0], authorize=lambda: None, **stop,
+        )
+        return harness.read()
+
+    with harness.native_io() as native:
         harness.create(
             [harness.helpers.native_step(), harness.helpers.compose_step(inputs={"rows": {
                 "binding": harness.helpers.input_binding("compute", "records"), "allow_partial": False,
@@ -383,27 +391,26 @@ def test_the_workflows_principal_continues_a_run_that_needs_roles(harness, monke
         )
         frames = harness.prepare().execute()
         assert harness.helpers.decoded_frames(frames)[-1]["status"] == "waiting"
+        job_id = harness.read()["pending_results"]["compute"]["handle"]["job_id"]
         replace_record(harness.runs, "run-1", "conversation-1", continuation_requires_session=True)
         deferred, _, _ = tick(harness, max_outputs=0)
         assert [(row["action"], row["state"]) for row in deferred["runs"]] == [("deferred", "session_required")]
         binding = {"workflow_id": "workflow-1", "workflow_run_id": RUN, "task_id": "task-1"}
         replace_record(harness.runs, "run-1", "conversation-1", workflow_execution=binding)
-        lease = harness.read()["recovery_version"]
-        scheduler.continue_workflow_orchestration_once(
-            dict(harness.read()), resources=resources(harness), authorize=lambda: None,
-        )
-        continued = dict(harness.read())
-        assert continued["recovery_version"] != lease
-        scheduler.continue_workflow_orchestration_once(
-            continued, resources=resources(harness), authorize=lambda: None, stop_code=waits.WAIT_LIMIT_CODE,
-        )
-        closed = dict(harness.read())
-        if continued["status"] == "waiting":
-            assert closed["status"] == "failed" and closed["failure"]["code"] == waits.WAIT_LIMIT_CODE
         with pytest.raises(ValueError):
-            scheduler.continue_workflow_orchestration_once(
-                closed, resources=resources(harness), authorize=lambda: None, stop_code="anything",
-            )
+            drive(stop_code="anything")
+        if ends == "calculation":
+            native.engine.process_tabular_generated_output_run(job_id, "owner")
+            finished = drive()
+            assert finished["status"] == "completed" and finished["pending_results"] == {}
+            assert harness.assistant_messages()[0]["content"] == "All 37 rows were prepared."
+            assert native.jobs.created == 1 and len(harness.model_calls) == 1
+            return
+        closed = drive(stop_code=waits.WAIT_LIMIT_CODE)
+        assert closed["status"] == "failed" and closed["failure"]["code"] == waits.WAIT_LIMIT_CODE
+        # Nothing reads the calculation of a run that ended, so it does not go on.
+        exports = importlib.import_module("functions_tabular_generated_exports")
+        assert exports._read_run("owner", job_id)["status"] == "canceled"
 
 
 # --- the reply's line about a run that already ended --------------------------------------
