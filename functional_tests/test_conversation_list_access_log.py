@@ -2,7 +2,7 @@
 # test_conversation_list_access_log.py
 """
 Functional test for the activity records of conversation list views and exports.
-Version: 1.0.356
+Version: 1.0.357
 Implemented in: 1.0.356
 
 This test ensures that reading or exporting the list of conversations that used a workspace writes
@@ -51,6 +51,7 @@ def world(monkeypatch):
     module("functions_debug", debug_print=lambda *args, **kwargs: None)
     monkeypatch.delitem(sys.modules, "functions_activity_logging", raising=False)
     state.log = importlib.import_module("functions_activity_logging").log_conversation_list_access
+    state.log_hold = sys.modules["functions_activity_logging"].log_legal_hold_placed
     yield state
     sys.modules.pop("functions_activity_logging", None)
 
@@ -84,6 +85,20 @@ def test_control_center_shows_who_read_what(world):
     )
     facts = {fact["label"]: fact["value"] for fact in shown["facts"]}
     assert facts["Read by"] == "adam@example.test" and facts["Filter: Search"] == "bank"
+
+
+def test_a_legal_hold_is_recorded_and_shown(world):
+    world.log_hold("g1", "olga", "olga@example.test", "Audit", "24-1")
+    record = world.container.items[0]
+    assert record["activity_type"] == "legal_hold_placed" and record["workspace_context"]["group_id"] == "g1"
+    shown = display.describe_activity(record)
+    facts = {fact["label"]: fact["value"] for fact in shown["facts"]}
+    assert (shown["label"], shown["detail"]) == ("Legal hold placed", "24-1")
+    assert (facts["Placed by"], facts["Reason"]) == ("olga@example.test", "Audit")
+    # The hold is already in place and names who placed it, so a failed record does not undo it.
+    world.container.error = RuntimeError("AccountKey=secret")
+    world.log_hold("g1", "olga", "olga@example.test", "Audit")
+    assert world.logs and "secret" not in repr(world.logs)
 
 
 @pytest.mark.parametrize("module_name, outsider", [

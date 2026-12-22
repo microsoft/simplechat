@@ -26,6 +26,7 @@ from functions_chat_message_blob_files import delete_blob_backed_chat_message_fi
 from functions_activity_logging import log_conversation_deletion, log_conversation_archival
 from functions_collaboration import delete_collaboration_conversation_for_retention
 from functions_orchestration_backing_deletion import delete_orchestration_backing
+from functions_legal_hold import ConversationHeldError, assert_conversation_deletable
 from functions_m365_pending_delivery import cancel_m365_conversation_deliveries
 from functions_conversation_cache import invalidate_conversation_cache_for_item
 from functions_notifications import create_notification, create_group_notification, create_public_workspace_notification
@@ -474,6 +475,7 @@ def _delete_standard_conversation_for_retention(
         return None
 
     conversation_item = live_conversation_item
+    assert_conversation_deletable(conversation_item)
     cancel_m365_conversation_deliveries(conversation_id)
     # A grounded chat names its workspace in its primary context, not at the top level.
     grounded_public_workspace_id = (
@@ -1096,6 +1098,9 @@ def delete_aged_conversations(
                     source['timestamp_field']: conversation_item.get(source['timestamp_field']),
                     'already_deleted': True,
                 })
+            except ConversationHeldError:
+                # Kept on purpose, so it is not a failure. A later run checks it again.
+                debug_print(f"[RETENTION_POLICY] Kept {conversation_id}: it is on legal hold")
             except Exception as deletion_error:
                 log_event(
                     "[RETENTION_POLICY] Conversation deletion failed",

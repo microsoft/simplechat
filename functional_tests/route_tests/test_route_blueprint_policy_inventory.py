@@ -126,6 +126,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_workflows": ("login_required", "user_required"),
     # Mixed: the workspace list is user_required, the Control Center list needs its admin role.
     # Both are pinned in SENSITIVE_ROUTE_POLICIES.
+    "backend_legal_hold": ("login_required",),
     "backend_workspace_conversation_usage": ("login_required",),
     "backend_workspace_identities": ("login_required",),
     "chat_links": ("login_required", "user_required"),
@@ -420,6 +421,10 @@ SENSITIVE_ROUTE_POLICIES = {
     # Which conversations used a workspace: its managers, and Control Center administrators.
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage"): (
         "login_required", "user_required",
+    ),
+    ("route_backend_legal_hold.py", "api_group_legal_hold"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold"): (
+        "login_required", "control_center_required",
     ),
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage_export"): (
         "login_required", "user_required",

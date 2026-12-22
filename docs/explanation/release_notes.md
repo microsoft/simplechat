@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.357)**
+
+#### New Features
+
+*   **Legal Hold Keeps a Group's Conversations**
+    *   A group's Owner or Admin, or a Control Center administrator, can put a group on legal hold with a reason and a case number. Conversations that used the group's documents, and the messages in them, then can't be deleted by people or by retention.
+    *   The person is told their organization is keeping the conversation. The message names no group, hold or case.
+    *   If the hold can't be checked, the delete is refused and can be tried again.
+    *   Legal hold needs conversation recording. Neither can be turned off while a group is on hold.
+    *   In this version a hold is placed through the API, covers conversations only, and can't be released yet. Everything is off by default.
+    *   (Ref: `functions_legal_hold.py`, `route_backend_legal_hold.py`, `functions_retention_policy.py`, `functions_collaboration.py`, `route_backend_conversations.py`, `LEGAL_HOLD.md`)
+
 ### **(v1.0.356)**
 
 #### New Features

@@ -373,6 +373,7 @@ class ConversionHarness:
             'log_event': lambda *args, **kwargs: self.logs.append((args, kwargs)),
             'log_conversation_archival': lambda **kwargs: None,
             'log_conversation_deletion': lambda **kwargs: None,
+            'assert_conversation_deletable': lambda conversation: None,
             'deleted_conversation_state': deleted_conversation_state,
             'mark_conversation_usage_state': lambda conversation_id, state: None,
             'sync_chat_upload_workspace_document_sharing_for_collaboration': lambda item: None,

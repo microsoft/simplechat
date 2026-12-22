@@ -213,7 +213,16 @@ can ask for all history to be read again.
 The lists are in the new interface: **Conversations** under **Manage** in a workspace, and the
 **Conversations** tab of a group or public workspace in Control Center. Every view and export is
 recorded in the activity log. While a list is on, people see a notice on the workspace's page and
-in chat that says who can list their conversations. See
+in chat that says who can list their conversations.
+
+**Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
+administrator, put a group on hold. Conversations that used the group's documents then can't be
+deleted, by people or by retention, whatever the retention periods say. It needs conversation
+recording, and neither can be turned off while a group is on hold. Let **Past conversations**
+finish before relying on a hold for older conversations. Placing a hold is through the API in this
+version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+
+For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 
 ## Common tasks
