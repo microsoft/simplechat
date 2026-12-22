@@ -6,6 +6,7 @@ Implemented in: 0.261.127
 Updated for the current documents readiness gate: 1.0.336 (the bootstrap reports documents_available,
 without which the SPA offers no Upload, upload explanation or Documents composer control), and a
 failed workflow read announces the workbench's own retry sentence.
+The workflow search test counts list reads once the list is on the page: 1.0.336
 Group workflow member run/cancel, status gates, delete, and search coverage: 0.261.178
 The workflow editor takes focus and hands it back to Edit on close: 0.261.188
 A failed workflow read offers a retry and never the empty state: 0.261.188
@@ -296,6 +297,8 @@ def test_group_workflow_search_filters_by_name_and_description(group_ui):
         "trigger_type": "manual",
     })
     ui.open("/groups/group-a/workflows")
+    # Count the list reads once the list they fill is on the page.
+    expect(workflow_row(ui.page, "Review group files")).to_be_visible()
     list_reads = [entry for entry in ui.requests if entry.method == "GET" and entry.path == "/api/group/workflows"]
     assert len(list_reads) == 1
 

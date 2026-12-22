@@ -146,6 +146,8 @@ def test_a_failure_not_started_by_try_again_leaves_the_keyboard_where_it_is(harn
     harness.list_failure = False
     harness.filter("all").dispatch_event("click")
     expect(harness.row("n-001")).to_be_visible()
+    # Refresh ignores a press while a read is loading, so the filter's read must have settled.
+    harness.settled()
     harness.list_failure = True
     harness.js("() => document.activeElement && document.activeElement.blur()")
     harness.refresh.dispatch_event("click")

@@ -5,6 +5,7 @@ Version: 0.261.395
 Implemented in: 0.261.327
 Searchable picker focus updated in: 0.261.395
 Updated for the current composer (Documents gated on documents_available; new chats follow the last mode; searchable model picker tab-out): 1.0.336
+The panel checks wait for the panel to settle after a resize or scroll before measuring it: 1.0.336
 
 Production Composer, Dropdown, stores and theme CSS; only HTTP is synthetic.
 Local Chromium by default, Azure Playwright through the shared connection fixture.
@@ -15,7 +16,7 @@ import re
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 from test_v2_sidebar_conversation_scroll import mount
 from test_v2_orchestration_approval_persistence import ApprovalApi, mount as mount_approval
@@ -87,10 +88,30 @@ def open_tools(page, width):
             tools.click()
 
 
+# The panel is placed from a resize, scroll or ResizeObserver callback, and React renders that new
+# place a frame or more later: a box read at once can still be the last layout's. Wait for the
+# panel to be closed or inside the viewport's 11 px margin before reading it.
+PANEL_SETTLED = """([width, height]) => {
+    const panel = document.querySelector('.composer-picker-panel');
+    if (!panel) return true;
+    const r = panel.getBoundingClientRect();
+    return r.left >= 11 && r.top >= 11 && r.right <= width - 11 && r.bottom <= height - 11;
+}"""
+
+
+def settle_panel(page, width, height):
+    """Wait until the panel is gone or placed inside the viewport; the checks then report the box."""
+    try:
+        page.wait_for_function(PANEL_SETTLED, arg=[width, height], timeout=5000)
+    except PlaywrightTimeoutError:
+        pass
+
+
 def check_panel(page, width, height):
     panel = page.locator(".composer-picker-panel")
     expect(panel).to_have_count(1)
     expect(panel).to_be_visible()
+    settle_panel(page, width, height)
     box = panel.bounding_box()
     assert box and box["x"] >= 11 and box["y"] >= 11, box
     assert box["x"] + box["width"] <= width - 11, box
@@ -262,6 +283,8 @@ def test_scroll_resize_and_modal_layers(open_page):
     if panel.count():
         check_panel(page, 320, 450)
     page.set_viewport_size({"width": 430, "height": 320})
+    # The resize may close the panel or move it: wait for either before deciding which to check.
+    settle_panel(page, 430, 320)
     if panel.count():
         check_panel(page, 430, 320)
     page.keyboard.press("Escape")

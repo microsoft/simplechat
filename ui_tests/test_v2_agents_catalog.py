@@ -5,6 +5,7 @@ Version: 0.261.305
 Implemented in: 0.261.305
 Updated for the current chat send path: 1.0.336 (an agent send first reads the
 action-recovery CSRF context and checks action health, so the fixture answers both).
+The Last 30 days order is waited for, not read once: 1.0.336
 
 Load the real production SPA and local assets using the shared Azure-capable
 workspace fixture. Only API responses are synthetic. Cover browsing, Popular
@@ -194,9 +195,9 @@ def test_catalogue_browsing_and_details_fit_both_themes(catalog_ui, theme, width
     ui.screenshots(f"catalogue-{theme}-{width}")
 
     page.get_by_role("button", name="Last 30 days", exact=True).click()
-    assert _rows(page).locator("h3").all_text_contents() == [
+    expect(_rows(page).locator("h3")).to_have_text([
         "Knowledge guide", "Research helper", "Operations helper", "Policy reviewer",
-    ]
+    ])
     _categories(page).get_by_role("button", name="Personal", exact=True).click()
     expect(_rows(page)).to_have_count(2)
     expect(page.get_by_role("link", name="New agent", exact=True)).to_have_attribute(

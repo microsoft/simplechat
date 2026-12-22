@@ -5,6 +5,7 @@ Version: 1.0.296
 Implemented in: 0.261.141
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Updated for the task builder, where a task's document action is edited, and the phone's sections button: 1.0.336
+The phone path opens the sections menu once the group's route has rendered: 1.0.336
 
 These tests use the real V2 SPA bundle with the closed workflow fixture. The fixture answers the
 group File Sync source list with the real `_serialize_workflow_file_sync_source`, and validates
@@ -149,10 +150,13 @@ def select_group(ui, group_id):
     selector.select_option(group_id)
     expect(ui.page).to_have_url(re.compile(rf"/v2/groups/{re.escape(group_id)}(?:/[^?]+)?(?:\?.*)?$"))
     expect(selector).to_be_enabled()
+    # The closed menu is hidden, so find it by id rather than by its role.
+    sections = ui.page.locator("#workspace-section-navigation")
+    workflows = sections.get_by_role("link", name="Workflows", exact=True, include_hidden=True)
+    # The menu closes when the group's route renders; its section links mark that render.
+    expect(workflows).to_be_attached()
     ui.page.get_by_role("button", name="Workspace sections", exact=True).click()
-    ui.page.get_by_role("navigation", name="Workspace sections", exact=True).get_by_role(
-        "link", name="Workflows", exact=True,
-    ).click()
+    workflows.click()
 
 
 def open_group_workflows(ui):

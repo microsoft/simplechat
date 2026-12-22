@@ -24,10 +24,10 @@
 // disabled and leaves it on the page, so the controls that can be unavailable -- the pager's end
 // stops, Refresh, Mark all read -- say so with aria-disabled and ignore the press instead. Where a
 // control goes away with the thing it acted on, as a row's button or Try again does, focus is
-// moved to the list, or back to the button if it returns. Try again's button is given focus back
-// from an effect that runs once the failure has been drawn, not after a guessed wait, so a slow
-// device that draws late still gets it; only Try again's own read does this, and only while the
-// keyboard is still parked in the list (or was dropped on the page).
+// moved to the row's first control or the list, or back to Try again if it returns. Both are done
+// from effects that run once the read has been drawn, not after a guessed wait, so a slow device
+// that draws late still gets them; only Try again's own read returns focus to Try again, and only
+// while the keyboard is still parked in the list (or was dropped on the page).
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -88,16 +88,6 @@ const STATUS_OPTIONS: { id: NotificationStatus; label: string }[] = [
     { id: 'read', label: 'Read' },
 ];
 
-/** Waits for the page to be drawn, but never for a hidden tab, which draws nothing. */
-function afterRender(): Promise<void> {
-    return new Promise((resolve) => {
-        const timer = window.setTimeout(resolve, 100);
-        window.requestAnimationFrame(() => {
-            window.clearTimeout(timer);
-            resolve();
-        });
-    });
-}
 
 /**
  * Change one notice on the server. A refusal is reported in the server's own words, as the
@@ -168,6 +158,8 @@ export function NotificationsPage() {
     const committedQuery = useRef(view.query);
     /** Try again was pressed and its read has not yet been drawn; the keyboard may go back to it. */
     const retryingRef = useRef(false);
+    // The notice whose row a pressed button acted on, until the list read after it has been drawn.
+    const [focusAfterRead, setFocusAfterRead] = useState<string | null>(null);
 
     const links = useMemo(() => {
         const origin = window.location.origin;
@@ -263,18 +255,24 @@ export function NotificationsPage() {
         scrollRef.current?.scrollTo({ top: 0 });
     };
 
-    /** Move focus to the row's first control, or the list, when the button pressed has gone. */
-    const recoverFocus = async (id: string) => {
-        await afterRender();
+    // Once the list read after a row's action has been drawn, focus moves to that row's first
+    // control, or to the list when the row has gone, if the button pressed took it away. This runs
+    // from an effect after the read's answer is on the page, not after a guessed wait, so a slow
+    // device that draws late does not have focus put on a control that is about to go.
+    useEffect(() => {
+        if (focusAfterRead === null || loading) {
+            return;
+        }
+        setFocusAfterRead(null);
         const active = document.activeElement;
         if (active && active !== document.body) {
             return;
         }
         const row = [...(resultsRef.current?.querySelectorAll<HTMLElement>('li[data-notification-id]') ?? [])]
-            .find((element) => element.dataset.notificationId === id);
+            .find((element) => element.dataset.notificationId === focusAfterRead);
         const control = row?.querySelector<HTMLElement>('[data-notification-action]:not(:disabled)');
         (control ?? resultsRef.current)?.focus({ preventScroll: true });
-    };
+    }, [focusAfterRead, loading, result]);
 
     /** Change one notice on the server, then show the list as the server now has it. */
     const act = async (notification: AppNotification, perform: () => Promise<unknown>) => {
@@ -292,8 +290,9 @@ export function NotificationsPage() {
                 return next;
             });
         }
+        // Set once the read has answered, so the effect above sees the answer drawn.
         await reload();
-        void recoverFocus(notification.id);
+        setFocusAfterRead(notification.id);
     };
 
     const markAllRead = async () => {

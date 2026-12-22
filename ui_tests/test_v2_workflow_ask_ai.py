@@ -6,6 +6,7 @@ The Workflows workbench and the routed editor page replace the list rows and the
 Implemented in: 0.261.213
 Refs: microsoft/simplechat#1548
 Updated for the current composer, which offers # documents only when documents_available is set: 1.0.336
+The reload steps hand the keyboard on once the step is drawn, even when a slow device draws late: 1.0.336
 
 Covers the "Done when" instruction end to end (highlights, Previously, Undo this change, a single
 field Revert and Confirm and save, with the Run as case), the three `#` placement outcomes and a
@@ -1156,6 +1157,52 @@ def test_a_failed_reload_unlocks_the_draft_it_kept(ask_ui):
     expect(author(changed(task_item(editor, "task-a"), "task:task-a:instructions"))).to_have_text("AI assist")
     steps.close_builder(ui.page)
     expect(panel.get_by_role("group", name="Quick actions", exact=True).get_by_role("button").first).to_be_enabled()
+    assert not ui.workflow_writes
+
+
+# React schedules its renders through a MessageChannel. Holding each message back this long puts
+# every render after the next frame, as on a device that draws late.
+RENDER_DELAY_MS = 150
+HOLD_RENDERS = """(delay) => {
+    const original = MessagePort.prototype.postMessage;
+    window.__releaseRenders = () => { MessagePort.prototype.postMessage = original; };
+    MessagePort.prototype.postMessage = function (...args) {
+        window.setTimeout(() => original.apply(this, args), delay);
+    };
+}"""
+
+
+def test_reload_steps_hand_the_keyboard_on_when_a_slow_device_draws_late(ask_ui):
+    """Keep editing, and Reload workflow after a failed reload, take the keyboard once drawn."""
+    ui, page = ask_ui, ask_ui.page
+    mine = "Quarterly review, my draft"
+    _, panel, _, _ = conflicted_editor(ui, mine)
+    group = panel.get_by_role("group", name="Reload workflow", exact=True)
+    reload_button = group.get_by_role("button", name="Reload workflow", exact=True)
+
+    # Reload workflow asks first, and the keyboard moves to Keep editing, which that step draws.
+    reload_button.focus()
+    page.evaluate(HOLD_RENDERS, RENDER_DELAY_MS)
+    try:
+        page.keyboard.press("Enter")
+        expect(group.get_by_role("button", name="Keep editing", exact=True)).to_be_focused()
+    finally:
+        page.evaluate("() => window.__releaseRenders()")
+
+    # A reload that fails gives the keyboard back to Reload workflow, which is disabled until the
+    # failure is drawn.
+    for path in RELOAD_READS:
+        ui.defer_next("GET", path)
+    group.get_by_role("button", name="Discard and reload", exact=True).click()
+    expect(group.get_by_role("button", name="Reloading…", exact=True)).to_be_disabled()
+    wait_until_held(ui, "GET", RELOAD_READS)
+    page.evaluate(HOLD_RENDERS, RENDER_DELAY_MS)
+    try:
+        ui.fail_held_responses()
+        expect(group.get_by_role("alert")).to_have_text("Couldn't reload the workflow. Try again.")
+        expect(reload_button).to_be_focused()
+    finally:
+        page.evaluate("() => window.__releaseRenders()")
     assert not ui.workflow_writes
 
 

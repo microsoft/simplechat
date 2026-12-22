@@ -4,6 +4,7 @@
 UI test for the V2 orchestration drawer: the Run and Map views and pinning from the map.
 Version: 0.261.139
 Implemented in: 0.261.085
+Page checks wait for the render they read: 1.0.336
 
 The drawer's plan mode shows one run in full (the Run view) or every run as a scannable column (the
 Map view). The discipline the panel keeps is that neither the user's browsing nor the system's work
@@ -28,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 import harness_build as hb  # noqa: E402
+from playwright.sync_api import expect  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -146,12 +148,10 @@ def test_run_is_default_and_map_toggles():
         _seed(page)
 
         # The tablist is labelled and Run is the opening view.
-        assert page.evaluate(
-            "() => document.querySelector(\"#mount-a [role='tablist']\").getAttribute('aria-label')"
-        ) == "Plan view"
+        expect(page.locator("#mount-a [role='tablist']")).to_have_attribute("aria-label", "Plan view")
         assert _tab_selected(page, "Run") == "true", "Run must be the default view"
         assert _tab_selected(page, "Map") == "false"
-        assert CURRENT_SUMMARY in page.inner_text("#mount-a"), "the Run view shows the current plan"
+        expect(page.locator("#mount-a"), "the Run view shows the current plan").to_contain_text(CURRENT_SUMMARY)
 
         # Switch to the Map: the older run's row appears.
         page.click("#mount-a button[role='tab']:has-text('Map')")
@@ -161,7 +161,7 @@ def test_run_is_default_and_map_toggles():
             timeout=5000,
         )
         assert _tab_selected(page, "Run") == "false"
-        assert OLDER_SUMMARY in page.inner_text("#mount-a"), "the Map lists the older run"
+        expect(page.locator("#mount-a"), "the Map lists the older run").to_contain_text(OLDER_SUMMARY)
 
         # Switch back to the Run view.
         page.click("#mount-a button[role='tab']:has-text('Run')")
@@ -170,7 +170,7 @@ def test_run_is_default_and_map_toggles():
             ".find(t => t.innerText.trim() === 'Run').getAttribute('aria-selected') === 'true'",
             timeout=5000,
         )
-        assert CURRENT_SUMMARY in page.inner_text("#mount-a")
+        expect(page.locator("#mount-a")).to_contain_text(CURRENT_SUMMARY)
         print("  ok  Run opens by default and the Map/Run toggle works")
         return True
     except Exception as exc:  # noqa: BLE001
@@ -187,6 +187,7 @@ def test_map_row_pins_the_run_view():
     page = _PAGE
     try:
         _seed(page)
+        expect(page.locator("#mount-a")).to_contain_text(CURRENT_SUMMARY)
 
         # Before pinning there is no "Back to current" affordance.
         assert page.evaluate(
@@ -206,6 +207,9 @@ def test_map_row_pins_the_run_view():
             timeout=5000,
         )
         assert _tab_selected(page, "Run") == "true", "selecting a run must return to the Run view"
+        expect(
+            page.locator("#mount-a"), "the Run view must now show the pinned older run",
+        ).to_contain_text(OLDER_SUMMARY)
         panel_text = page.inner_text("#mount-a")
         assert OLDER_SUMMARY in panel_text, "the Run view must now show the pinned older run"
         assert CURRENT_SUMMARY not in panel_text, "the current run must no longer be shown while pinned"

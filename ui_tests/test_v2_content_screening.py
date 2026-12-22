@@ -9,6 +9,7 @@ Updated for the current V2 UI: 1.0.336 (Documents gated on documents_available,
 picker sources read from /api/v2/document-sources, workspace screening controls
 drawn only while screening is on, the Enhanced
 Citations requirement follows the Screen workspace uploads switch).
+The held-source picker test waits for the composer before choosing its path: 1.0.336
 
 Runs the real SPA with the existing closed workspace fixture and its Azure
 Playwright/DefaultAzureCredential connection support or explicit local fallback.
@@ -551,8 +552,11 @@ def test_document_picker_explains_held_sources_without_selecting_them(screening_
     ui.open("/chat")
     page = ui.page
     toolbar = page.get_by_title(re.compile(r"^Documents(?: · \d+)?$"))
+    manual = page.get_by_title("Manual controls", exact=True)
+    # The composer shows one or the other; wait for it to render before choosing.
+    expect(toolbar.or_(manual).first).to_be_visible()
     if not toolbar.is_visible():
-        page.get_by_title("Manual controls", exact=True).click()
+        manual.click()
     toolbar.click()
     expect(page.get_by_role("searchbox", name="Search documents", exact=True)).to_be_visible()
     for identifier in ("held", "scanning", "failed", "incomplete"):

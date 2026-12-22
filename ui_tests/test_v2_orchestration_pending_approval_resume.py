@@ -4,6 +4,7 @@
 UI test for picking up an unanswered orchestration plan on another device.
 Version: 0.261.139
 Implemented in: 0.261.099
+The restored card is waited for before checking it shows no countdown: 1.0.336
 
 A plan that was proposed and never approved is stored as `awaiting_approval`, but until this change
 the only browser that could act on it was the one that closed the tab. Opening the conversation
@@ -298,6 +299,11 @@ def test_restored_timed_plan_waits_to_be_asked():
             {"conv": CONVERSATION_ID, "messages": _question_only()},
         )
         assert outcome["activeTurn"] == TURN_ID, "the timed plan must still be restored"
+        # The card's summary proves it has rendered before checking what it lacks.
+        page.wait_for_function(
+            f"() => document.getElementById('mount-a').innerText.includes({PENDING_SUMMARY!r})",
+            timeout=5000,
+        )
 
         # No countdown at all: the restored plan is an ordinary approval.
         assert page.query_selector('#mount-a [role="timer"]') is None, (

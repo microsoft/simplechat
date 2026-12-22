@@ -6,6 +6,7 @@ Version: 0.261.448
 Implemented in: 0.261.448
 Updated for the current page timing: Mark all read's rows are awaited after the read-back, and a page loaded afresh is booted once its bundle has run: 1.0.336
 The polite-summary check releases the filter's read only once it is held: 1.0.336
+Each test process builds its own harness bundle, so files run side by side keep theirs: 1.0.336
 
 Classic's `/notifications` page filters and searches only the page it has fetched, so its totals
 and page links describe the wrong list. The V2 page sends the read filter and the search to the
@@ -49,7 +50,9 @@ from ui_tests.fixtures.v2_notification_stubs import (  # noqa: E402
 pytestmark = pytest.mark.ui
 
 FIXTURE = ROOT / "ui_tests" / "fixtures" / "notifications_page"
-BUNDLE = FIXTURE / "harness.bundle.js"
+# One bundle per test process: test_v2_notifications_try_again_focus.py runs this harness too, and
+# a teardown that removes the bundle must not take it from a file still running beside it.
+BUNDLE = FIXTURE / f"harness.{os.getpid()}.bundle.js"
 V2_SOURCE = ROOT / "application" / "v2_ui" / "src"
 STATIC = ROOT / "application" / "single_app" / "static"
 # What draws the page, the entry points to it and the controls they share.
@@ -619,6 +622,8 @@ def harness_assets():
     ensure_bundle(entry=FIXTURE / "harness_entry.tsx", bundle=BUNDLE)
     yield stylesheets
     BUNDLE.unlink(missing_ok=True)
+    # esbuild writes the entry's imported styles beside the script; they are not used here.
+    BUNDLE.with_suffix(".css").unlink(missing_ok=True)
 
 
 @pytest.fixture

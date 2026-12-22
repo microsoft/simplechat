@@ -20,7 +20,6 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from ui_tests.fixtures.workspace_authoring import ORIGIN  # noqa: F401
 from ui_tests.fixtures.public_identities import public_identities_ui  # noqa: F401
 from ui_tests.fixtures.group_identities import group_identities_ui  # noqa: F401
 
