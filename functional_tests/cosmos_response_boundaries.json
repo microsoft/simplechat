@@ -19060,7 +19060,7 @@
         "module_sha256": "00886d32fd6e0d288f6b121c8461e7471575a2bb193c9f09cf008f69a55c7b0d"
       },
       "classification": "sdk-compatible",
-      "contract": "One parameterized cross-partition query; only whether it returned a row is used. A failure is raised, so the caller refuses the delete. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data.",
+      "contract": "One parameterized cross-partition query; only whether it returned a row is used. A failure is raised, so the caller refuses the delete.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_legal_hold.py::test_a_conversation_of_a_held_group_is_kept",
@@ -19083,7 +19083,7 @@
         "module_sha256": "00886d32fd6e0d288f6b121c8461e7471575a2bb193c9f09cf008f69a55c7b0d"
       },
       "classification": "sdk-compatible",
-      "contract": "One cross-partition query of plain id values, copied out as text. A failure is raised. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data.",
+      "contract": "One cross-partition query of plain id values, copied out as text. A failure is raised.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_legal_hold.py::test_nothing_is_read_while_legal_hold_is_off_or_no_group_is_held",
