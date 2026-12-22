@@ -1349,6 +1349,68 @@
         </div>
     </section>
 
+    {% set follow_ups_available = app_settings.enable_suggested_follow_ups %}
+    {% set memory_suggestions_available = app_settings.enable_fact_memory_plugin and app_settings.enable_memory_suggestions %}
+    {% if follow_ups_available or memory_suggestions_available %}
+    <div class="section-card" id="chat-suggestion-preferences">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">
+            <div class="d-flex gap-3 align-items-start">
+                <span class="preference-card-icon" aria-hidden="true">
+                    <i class="bi bi-lightbulb"></i>
+                </span>
+                <div>
+                    <h5 class="mb-2"><i class="bi bi-chat-square-dots me-2"></i>Chat Suggestions</h5>
+                    <p class="text-muted mb-2">After each answer, Chat can suggest {% if follow_ups_available and memory_suggestions_available %}follow-up questions and things worth remembering{% elif follow_ups_available %}follow-up questions{% else %}things worth remembering{% endif %}.</p>
+                    <p class="small text-muted mb-0">Suggestions are on by default and can be changed at any time.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 align-items-center mt-1">
+            <div class="col-lg-8">
+                {% if follow_ups_available %}
+                <div class="form-check form-switch mt-3">
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="suggested-follow-ups-toggle"
+                        {% if user_settings.get('settings', {}).get('suggestedFollowUpsEnabled', True) %}checked{% endif %}
+                    />
+                    <label class="form-check-label fw-semibold" for="suggested-follow-ups-toggle">
+                        Suggest follow-up questions
+                    </label>
+                </div>
+                {% endif %}
+                {% if memory_suggestions_available %}
+                <div class="form-check form-switch mt-2">
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="memory-suggestions-toggle"
+                        {% if user_settings.get('settings', {}).get('memorySuggestionsEnabled', True) %}checked{% endif %}
+                    />
+                    <label class="form-check-label fw-semibold" for="memory-suggestions-toggle">
+                        Suggest things to remember — nothing is saved until you choose Save
+                    </label>
+                </div>
+                {% endif %}
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <button type="button" class="btn btn-primary" id="save-chat-suggestion-preferences-btn">
+                    <i class="bi bi-save me-1"></i>Save Suggestion Preferences
+                </button>
+            </div>
+        </div>
+
+        <div
+            id="chat-suggestion-preference-status"
+            class="preference-status small mt-3 text-muted"
+            role="status"
+            aria-live="polite"
+        ></div>
+    </div>
+    {% endif %}
+
     <div class="section-card" id="fact-memory-settings">
         <div class="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">
             <div class="d-flex gap-3 align-items-start">
@@ -2811,6 +2873,7 @@ document.addEventListener('DOMContentLoaded', function() {
     loadTutorialPreferences();
     loadDesktopNotificationPreference();
     loadConversationContentsPreference();
+    loadChatSuggestionPreferences();
     initializeProfileStatsWindowControls();
     initializeFactMemoryModalInstances();
     loadFactMemory();
@@ -2868,6 +2931,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const saveConversationContentsPreferenceButton = document.getElementById('save-conversation-contents-preference-btn');
     if (saveConversationContentsPreferenceButton) {
         saveConversationContentsPreferenceButton.addEventListener('click', saveConversationContentsPreference);
+    }
+
+    const saveChatSuggestionPreferencesButton = document.getElementById('save-chat-suggestion-preferences-btn');
+    if (saveChatSuggestionPreferencesButton) {
+        saveChatSuggestionPreferencesButton.addEventListener('click', saveChatSuggestionPreferences);
     }
 
     const saveDesktopNotificationsButton = document.getElementById('save-desktop-notifications-btn');
@@ -3968,6 +4036,101 @@ function saveConversationContentsPreference() {
         .catch(error => {
             console.error('Error saving conversation contents preference:', error);
             updateConversationContentsPreferenceStatus('Failed to save the conversation navigation preference. Please try again.', 'danger');
+        })
+        .finally(() => {
+            button.disabled = false;
+            button.replaceChildren(...originalContent);
+        });
+}
+
+function updateChatSuggestionPreferenceStatus(message, type = 'muted') {
+    const statusElement = document.getElementById('chat-suggestion-preference-status');
+    if (!statusElement) {
+        return;
+    }
+
+    const classMap = {
+        muted: 'text-muted',
+        info: 'text-info',
+        success: 'text-success',
+        danger: 'text-danger'
+    };
+
+    statusElement.textContent = message || '';
+    statusElement.className = `preference-status small mt-3 ${classMap[type] || classMap.muted}`;
+}
+
+function loadChatSuggestionPreferences() {
+    const followUpsToggle = document.getElementById('suggested-follow-ups-toggle');
+    const memoryToggle = document.getElementById('memory-suggestions-toggle');
+    if (!followUpsToggle && !memoryToggle) {
+        return;
+    }
+
+    fetch('/api/user/settings')
+        .then(response => response.json())
+        .then(data => {
+            if (followUpsToggle) {
+                followUpsToggle.checked = data.settings?.suggestedFollowUpsEnabled !== false;
+            }
+            if (memoryToggle) {
+                memoryToggle.checked = data.settings?.memorySuggestionsEnabled !== false;
+            }
+            updateChatSuggestionPreferenceStatus('Suggestions are shown by default until you change these settings.');
+        })
+        .catch(error => {
+            console.error('Error loading chat suggestion preferences:', error);
+            updateChatSuggestionPreferenceStatus('Unable to refresh the chat suggestion preferences. The current page state is still shown.', 'danger');
+        });
+}
+
+function saveChatSuggestionPreferences() {
+    const followUpsToggle = document.getElementById('suggested-follow-ups-toggle');
+    const memoryToggle = document.getElementById('memory-suggestions-toggle');
+    const button = document.getElementById('save-chat-suggestion-preferences-btn');
+    if (!button || (!followUpsToggle && !memoryToggle)) {
+        return;
+    }
+
+    const settingsToSave = {};
+    if (followUpsToggle) {
+        settingsToSave.suggestedFollowUpsEnabled = followUpsToggle.checked;
+    }
+    if (memoryToggle) {
+        settingsToSave.memorySuggestionsEnabled = memoryToggle.checked;
+    }
+
+    const originalContent = Array.from(button.childNodes).map(node => node.cloneNode(true));
+    button.disabled = true;
+    const savingIcon = document.createElement('i');
+    savingIcon.className = 'bi bi-hourglass-split me-1';
+    savingIcon.setAttribute('aria-hidden', 'true');
+    button.replaceChildren(savingIcon, document.createTextNode('Saving...'));
+    updateChatSuggestionPreferenceStatus('Saving your chat suggestion preferences...', 'info');
+
+    fetch('/api/user/settings', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            settings: settingsToSave
+        })
+    })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to save chat suggestion preferences');
+            }
+
+            return response.json();
+        })
+        .then(() => {
+            updateChatSuggestionPreferenceStatus('Your chat suggestion preferences are saved.', 'success');
+            showToastMessage('Chat suggestion preferences saved successfully', 'success');
+        })
+        .catch(error => {
+            console.error('Error saving chat suggestion preferences:', error);
+            updateChatSuggestionPreferenceStatus('Failed to save the chat suggestion preferences. Please try again.', 'danger');
         })
         .finally(() => {
             button.disabled = false;
