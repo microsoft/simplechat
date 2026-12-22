@@ -259,8 +259,8 @@ from functions_workflow_context import (
 )
 from functions_workflow_result_store import WorkflowResultStorageUnavailableError, WorkflowResultTooLargeError
 from functions_workflow_policy_errors import (
-    WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError,
-    safe_workflow_failure_summary, workflow_policy_failure, workflow_run_error_text,
+    WORKFLOW_FAILURE_FIELDS, WorkflowStatedFailure, WorkflowTaskPolicyError,
+    safe_workflow_failure_summary, workflow_policy_failure, workflow_run_error_text, workflow_task_failure,
 )
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_workflow_bindings import (
@@ -13196,17 +13196,9 @@ def _execute_workflow_task_sequence(
                                              consumed_inputs=consumed_inputs)
                         try:
                             durable.wait_for_output(task_unit_key, pending_workflow_output_references(task_result))
-                        except WorkflowWaitEnded as exc:
+                        except WorkflowWaitEnded:
                             # The work never ended within the wait's own limit: the task failed.
                             durable.invalidate_task(task_unit_key)
-                            wait_failure = workflow_policy_failure(exc)
-                            _save_workflow_task_run_item(
-                                workflow, run_id, task, 'failed', attempt_count=attempt_count,
-                                error=wait_failure['error'], error_code=wait_failure['error_code'],
-                                failure_phase=wait_failure['failure_phase'], failure_summary=wait_failure,
-                                created_at=created_at, runner_audit=runner_audit,
-                                consumed_inputs=consumed_inputs, context_budget=context_budget,
-                            )
                             raise
                     task_result = refreshed
                     durable.replace_unit_result(task_unit_key, task_result)
@@ -13317,6 +13309,18 @@ def _execute_workflow_task_sequence(
                     consumed_inputs=consumed_inputs,
                 )
                 raise RuntimeError(message) from exc
+            except WorkflowStatedFailure as exc:
+                # The task failed for a cause it states, so nothing went wrong with saving its
+                # result. The cause goes on to the run and the chat as it is (from 1.0.421).
+                stated = workflow_task_failure(exc, task_effect='possible')
+                _save_workflow_task_run_item(
+                    workflow, run_id, task, 'failed', attempt_count=attempt_count,
+                    error=stated['error'], error_code=stated['error_code'],
+                    failure_phase=stated['failure_phase'], failure_summary=stated,
+                    created_at=created_at, runner_audit=runner_audit,
+                    consumed_inputs=consumed_inputs, context_budget=context_budget,
+                )
+                raise
             except (AzureError, WorkflowResultStorageUnavailableError, ValueError, TypeError) as exc:
                 message = (
                     'The full task result exceeds the configured artifact-size limit.'

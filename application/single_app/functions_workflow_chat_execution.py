@@ -336,7 +336,7 @@ def execute_workflow_chat_task(
             or record.get("workflow_execution") not in (binding, legacy_binding)
         ):
             raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
-        started = clock()
+        started, opened, waiting_for = clock(), None, None
         while True:
             runtime.authorize()
             check_cancelled()
@@ -352,8 +352,8 @@ def execute_workflow_chat_task(
             if verdict.state == STUCK:
                 record = _stop_chat_run(runtime, record, verdict.code)
                 continue
+            waits_on, awaited = child_run_wait(record)
             if execution is not None:
-                waits_on, awaited = child_run_wait(record)
                 try:
                     execution.wait_for_output(f"task:{task_id}", [{
                         "kind": "workflow_orchestration", "run_id": child_id,
@@ -363,12 +363,15 @@ def execute_workflow_chat_task(
                     record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
                     continue
             # A run without saved checkpoints holds its worker while it waits, so it waits less long.
-            waited = clock() - started
-            if waited >= UNSAVED_WAIT_SECONDS:
+            moment = clock()
+            if moment - started >= UNSAVED_WAIT_SECONDS:
                 record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
                 continue
+            if awaited != waiting_for:
+                # The looks start when the run starts to wait, not when it starts to work.
+                opened, waiting_for = moment, awaited
             now = datetime.now(timezone.utc)
-            sleep(look_seconds(now - timedelta(seconds=waited), now))
+            sleep(look_seconds(now - timedelta(seconds=moment - opened), now))
             record = runtime.read(child_id) or record
 
 

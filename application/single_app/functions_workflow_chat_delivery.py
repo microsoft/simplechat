@@ -25,7 +25,7 @@ from urllib.parse import urlencode
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_workflow_binding import M365_WAITING_STATES
-from functions_orchestration_failures import FAILURE_MESSAGES
+from functions_orchestration_failures import FAILURE_MESSAGES, failure_clause
 
 
 CHAT_DELIVERY_VERSION = 1
@@ -885,16 +885,13 @@ _FAILURE_REASONS = {
 # so a run says what it failed of and not only that it stopped.
 RUN_FAILURE_REASON_CODES = frozenset(_FAILURE_REASONS)
 FAILURE_REASON_CODES = RUN_FAILURE_REASON_CODES | frozenset(FAILURE_MESSAGES)
-# The words the table's sentences start with that are lowercase inside a sentence.
-_SENTENCE_OPENERS = ('A ', 'An ', 'One ', 'Saved ', 'The ', 'This ', 'You ', 'Your ')
 
 
 def failure_reason_text(code):
     """Why a run failed, as the end of a sentence: no first capital and no final period."""
     if code in _FAILURE_REASONS or code not in FAILURE_MESSAGES:
         return _FAILURE_REASONS.get(code, _FAILURE_REASONS['failed'])
-    text = FAILURE_MESSAGES[code].removesuffix('.')
-    return text[:1].lower() + text[1:] if text.startswith(_SENTENCE_OPENERS) else text
+    return failure_clause(code)
 
 
 def delivery_note_text(kind, workflow_name, *, reason_code=None):

@@ -36,7 +36,10 @@ once, for chat runs and workflows.
 - **Owner.** A wait belongs to the server (a calculation, a file, another run, a publication) or to
   the person (an approval, a decision, a sign-in, a question). Only the second kind raises a notice.
 - **Looks.** The server looks after 5, 10 and 20 seconds, then every 30 seconds. A look that finds
-  nothing new writes only when to look next.
+  nothing new writes only when to look next. A definition version 3 run that waits on its person is
+  looked at every 10 minutes, and at its deadline. The person's decision puts the run back to work
+  at once; the slow look is for a decision that was saved while the workflow's own record of it was
+  not.
 - **End.** The workflow's own wait ends at the limit of what it waits on, or after 24 hours when
   that states none. A definition version 3 run keeps its deadline. A wait on the person gets no new
   end.
@@ -51,8 +54,8 @@ What a run needs is compared with what the caller holds.
 | Roles, to read results from an external source | No | Yes | Yes |
 | The person: an action step left to run, or an open question | No | No | Yes |
 
-A workflow whose chat run needs the person cannot ask, so the task fails and says that. Each read is
-still authorized when it is made.
+A workflow whose chat run needs the person cannot ask, so the task fails and says that, as soon as
+the run first waits. Each read is still authorized when it is made.
 
 ### What a person sees
 
@@ -60,6 +63,8 @@ still authorized when it is made.
   No notice is sent.
 - When it fails: the cause, in the task, the run and the chat. For example: "failed: the run reached
   its total time limit before all work could finish."
+- A calculation stopped because its run ended says that in its own record, not that the person
+  cancelled it.
 - When a reply is written after the workflow it started has ended, the reply says it ended.
 
 ### Files modified
@@ -68,13 +73,13 @@ still authorized when it is made.
 |---|---|
 | `functions_orchestration_waits.py` | New: the wait record, its looks and end, who may continue, and the verdict on a workflow's chat run. |
 | `functions_orchestration_scheduler.py`, `functions_orchestration_field_requests.py` | The comparison replaces the check of the mark. A run past its deadline is closed even when its files need a session. |
-| `functions_orchestration_execution.py` | A calculation still running when its run ends is cancelled. A close by the scheduler is recorded in the run's ledger. |
+| `functions_orchestration_execution.py`, `functions_tabular_generated_exports.py` | A calculation still running when its run ends is cancelled, and its record says who stopped it (`canceled_by`). A close by the scheduler is recorded in the run's ledger. |
 | `functions_orchestration_recovery.py`, `functions_orchestration_continuation.py` | Both read the deadline with the time spent waiting on the person credited. |
 | `functions_workflow_readiness.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_runtime.py` | The look, the claim that lets one instance take it, and the scan. |
 | `functions_workflow_execution.py`, `functions_workflow_structured_execution.py`, `functions_workflow_runtime_contract.py` | The gate carries its wait and keeps its id while the wait is the same. |
 | `functions_workflow_chat_execution.py`, `functions_workflow_policy_errors.py`, `functions_orchestration_failures.py` | The chat run's code and sentence reach the task and the run. |
-| `functions_workflow_runner.py` | The runtime alone writes a durable run's state. |
-| `functions_person_wait.py`, `functions_workflow_chat_delivery*.py` | Only a publication awaiting approval is an output review. The failure sentence covers every code of the harness's table. |
+| `functions_workflow_runner.py` | The runtime alone writes a durable run's state. A cause that a task states passes the handler for results that could not be saved. |
+| `functions_person_wait.py`, `functions_workflow_chat_delivery*.py` | Only a publication awaiting approval is an output review. The failure sentence covers every code of the harness's table, which holds the wording for use inside a sentence. |
 | `functions_orchestration_workflow_runs.py` | The reply reads the runs it names when it is written. |
 | `application/v2_ui/src/lib/workflowRunStatus.ts`, `workflowHandoffs.ts`, `WorkflowProposalRunSummary.tsx` | The labels. |
 
@@ -109,13 +114,29 @@ A look takes one of the two workers, so one instance keeps the 30-second look fo
 runs. With 100, the longest gap between two looks at the same run is about 4 minutes; with 1,000,
 about 42 minutes. More instances shorten this. The total was limited in the same way before.
 
+A version 3 run that waits on its person was visited in every pass before, up to 720 times an hour
+for one run. It is now looked at 6 times an hour, with one write of the workflow record each time.
+These looks use the same two workers: 100 such runs take 600 of the 1,440 looks an hour, and with
+more than 240 of them the time between two looks grows past 10 minutes.
+
 ## Validation
 
 - `test_workflow_child_run_wait.py`: the saved control record and chat run of the failed workflow,
   with ids and names replaced. While the calculation runs, an hour of scans writes neither the
   control record nor the run record, and sends no notice. When it ends, the run continues. When it
-  never ends, the cause reaches the task and the chat. A step that acts as the person is never
-  continued by the workflow.
+  never ends, the cause reaches the task and the chat.
+- The same file runs the saved case through the workflow's own task: an agent step whose result is
+  kept, then a calculation. The runtime, the workflow's identity and the reader that checks each
+  result are the real ones; the agent's reply, the model and storage are stand-ins.
+
+  | The same paused run, its calculation finished | Result |
+  |---|---|
+  | With the earlier guard (before) | Three looks leave it waiting. At its deadline it fails with `run_timeout`. |
+  | With the comparison (after) | The next look continues it. The agent's result is read again and the run completes. |
+  | With an action step left to run | It is closed with `person_needed_in_workflow`, and the action does not run. |
+  | The kept result opened without the workflow's identity | Refused. |
+- Also there, a background output that never ends fails its task with the wait's own cause, through
+  the real runner.
 - `test_orchestration_waits.py`: the look times, the ends, and the comparison.
 
 ## Limitations
@@ -123,6 +144,9 @@ about 42 minutes. More instances shorten this. The total was limited in the same
 - A failed step inside a workflow's chat run still ends the task. The next attempts a chat run gets
   are not yet available to workflows.
 - A workflow without saved checkpoints waits up to ten minutes, as before, because it holds its worker.
+
+- A background output that can no longer be read pauses the workflow at once, with the reason and
+  the choice to cancel, as before. It carries no failure code.
 
 ## Related
 

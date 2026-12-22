@@ -1950,11 +1950,11 @@ class HarnessExecution:
         if not job_ids:
             return
         # The export runs' owner reaches the document stores; it is needed only here.
-        from functions_tabular_generated_exports import cancel_tabular_generated_output_run
+        from functions_tabular_generated_exports import CANCELED_BY_RUN_END, cancel_tabular_generated_output_run
 
         for job_id in job_ids:
             try:
-                cancel_tabular_generated_output_run(self.record["user_id"], job_id)
+                cancel_tabular_generated_output_run(self.record["user_id"], job_id, canceled_by=CANCELED_BY_RUN_END)
             except Exception as exc:
                 _log_failure("A calculation of a finished run could not be stopped.", self.record, exc)
 

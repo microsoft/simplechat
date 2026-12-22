@@ -42,7 +42,7 @@ def _report_running(services, workflow, run_id, store):
     """Show the run as running once it starts work. The next projection says it if this one fails."""
     try:
         _project_runtime_run(services, workflow, run_id, store.read())
-    except (AzureError, WorkflowRuntimeConflict) as exc:
+    except (AzureError, WorkflowRuntimeConflict, RuntimeUnavailable) as exc:
         log_event(
             "[WORKFLOW_RUNTIME] A run that started work was not shown as running.",
             extra={"run_id": run_id, "error_type": type(exc).__name__}, level=logging.WARNING,
@@ -79,18 +79,17 @@ def continue_durable_workflow_run(workflow, run_id):
     settings = services["settings"]()
     if control["state"] in RUNTIME_TERMINAL_STATES:
         return _project_runtime_run(services, current, run_id, control)
-    if control["state"] == "waiting_output":
+    if (
+        control["state"] in WAITING_STATES and current.get("status") == control["state"]
+        and int(current.get("active_runtime_version") or 0) >= control["version"]
+    ):
+        # The wait is already shown. A look that finds it still on writes only when to look next.
         now = datetime.now(timezone.utc)
-        if (
-            current.get("status") == control["state"]
-            and int(current.get("active_runtime_version") or 0) >= control["version"]
-        ):
-            # The wait is already shown. A look that finds it still on writes only when to look next.
-            if not claim_output_look(services, current, run_id, control, now) or not _output_ready(
-                services, current, run_id, control, now,
-            ):
-                return None
-            control = store.requeue_output(expected_version=control["version"], gate_id=control["gate"]["id"])
+        if not claim_output_look(services, current, run_id, control, now):
+            return None
+        if control["state"] != "waiting_output" or not _output_ready(services, current, run_id, control, now):
+            return None
+        control = store.requeue_output(expected_version=control["version"], gate_id=control["gate"]["id"])
     if control["state"] in WAITING_STATES:
         return _project_runtime_run(services, current, run_id, control)
     owner_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex}"

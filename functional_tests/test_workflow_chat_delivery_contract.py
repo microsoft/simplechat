@@ -301,6 +301,17 @@ def test_failure_reason_text_pins_all_known_codes_and_unknown_default():
         delivery.failure_reason_text("run_timeout")
         == "the run reached its total time limit before all work could finish", "a harness code states its cause",
     )
+    # The clause is the table's own. Only a name, or "I", keeps a capital inside a sentence.
+    capitals = {
+        code: delivery.failure_reason_text(code).split()[0]
+        for code in delivery.FAILURE_MESSAGES
+        if code not in expected and delivery.failure_reason_text(code)[0].isupper()
+    }
+    require(capitals == {
+        "m365_sign_in_required": "Microsoft", "m365_unavailable": "Microsoft",
+        "m365_evidence_unavailable": "SharePoint", "completeness_unavailable": "I",
+    }, f"a failure clause starts with a capital: {capitals}")
+    require(all(text[0].isupper() for text in delivery.FAILURE_MESSAGES.values()), "a sentence lost its capital")
     for code, text in expected.items():
         actual = delivery.failure_reason_text(code)
         require(actual == text, f"failure reason text changed for {code}")

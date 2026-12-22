@@ -64,6 +64,7 @@ from functions_workflow_validation import (
 from functions_saved_analysis import SavedAnalysisInput, explain_saved_analysis
 from functions_workflow_execution import (
     WorkflowSuspended,
+    WorkflowWaitEnded,
     assert_workflow_execution_owned,
     current_workflow_execution,
     workflow_checkpoint_scope_guard,
@@ -77,7 +78,8 @@ from functions_workflow_readiness import (
 )
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
-    WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError, safe_workflow_failure_summary, workflow_policy_failure,
+    WORKFLOW_FAILURE_FIELDS, WorkflowStatedFailure, WorkflowTaskPolicyError, safe_workflow_failure_summary,
+    workflow_policy_failure, workflow_task_failure,
     workflow_run_error_text,
 )
 from functions_task_completeness import (
@@ -127,6 +129,10 @@ def workflow_result_helpers():
         "WorkflowResultTooLargeError": WorkflowResultTooLargeError,
         "WorkflowContextBudgetError": WorkflowContextBudgetError,
         "WorkflowTaskPolicyError": WorkflowTaskPolicyError,
+        # A task's stated failure, an ended wait among them, passes the save handler (from 1.0.421).
+        "WorkflowStatedFailure": WorkflowStatedFailure,
+        "WorkflowWaitEnded": WorkflowWaitEnded,
+        "workflow_task_failure": workflow_task_failure,
         "workflow_policy_failure": workflow_policy_failure,
         "workflow_run_error_text": workflow_run_error_text,
         "WORKFLOW_FAILURE_FIELDS": WORKFLOW_FAILURE_FIELDS,

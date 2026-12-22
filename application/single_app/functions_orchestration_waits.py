@@ -98,6 +98,9 @@ SCHEDULED_WAIT_KINDS = MappingProxyType({
 
 # The first looks come quickly, because most calculations are short; then every 30 seconds.
 LOOK_SECONDS = (5, 10, 20, 30)
+# A wait on the person moves when they act, and that puts the run back to work at once. This look
+# is for the time that did not reach the workflow's record, so it can be slow.
+PERSON_LOOK_SECONDS = 600
 # The longest a workflow waits on its own work that states no limit.
 SERVER_WAIT_LIMIT_SECONDS = 24 * 60 * 60
 
@@ -220,6 +223,13 @@ def look_seconds(opened_at, now):
 def next_look_at(opened_at, now, *, ends_at=None):
     """When to look at the awaited thing next: never later than the wait's own end."""
     moment = _moment(now) + timedelta(seconds=look_seconds(opened_at, now))
+    end = _moment(ends_at)
+    return (min(moment, end) if end is not None and end > _moment(now) else moment).isoformat()
+
+
+def next_person_look_at(now, *, ends_at=None):
+    """When to look again at a run that waits on its person: never later than its deadline."""
+    moment = _moment(now) + timedelta(seconds=PERSON_LOOK_SECONDS)
     end = _moment(ends_at)
     return (min(moment, end) if end is not None and end > _moment(now) else moment).isoformat()
 

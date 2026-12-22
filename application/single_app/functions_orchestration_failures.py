@@ -46,95 +46,98 @@ LEGACY_PLAN_CODE = 'legacy_plan'
 FAILURE_CONTRACT_VERSION = 1
 # An answer held because its check says it states a gap in what was gathered (from 0.261.555).
 ANSWER_STATES_GAP_CODE = 'answer_states_gap'
-FAILURE_MESSAGES = {
-    'user_cancelled': 'You stopped this run. Already submitted external actions may still finish.',
+# What each code says, as the end of a sentence ("Briefing failed: this step timed out"), so the
+# words that keep their capital there are the ones written with it here (from 1.0.421).
+# ``FAILURE_MESSAGES`` is the same text as a sentence of its own.
+_FAILURE_CLAUSES = {
+    'user_cancelled': 'you stopped this run. Already submitted external actions may still finish.',
     'step_timeout': (
-        'This step did not finish before its time limit. An admin can raise the step timeout '
+        'this step did not finish before its time limit. An admin can raise the step timeout '
         'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
     ),
-    'run_timeout': 'The run reached its total time limit before all work could finish.',
+    'run_timeout': 'the run reached its total time limit before all work could finish.',
     # A file step whose file nothing was working on any more (from 1.0.19).
     'output_wait_limit': (
-        'This step waited for its file, and nothing was working on that file any more, so the '
+        'this step waited for its file, and nothing was working on that file any more, so the '
         'wait was ended.'
     ),
     # A workflow's wait on its own work that reached its end (from 1.0.421).
-    'wait_limit': 'The work this step waited for did not finish in time, so the wait was ended.',
+    'wait_limit': 'the work this step waited for did not finish in time, so the wait was ended.',
     # A workflow task that can only go on with its person, from 1.0.421: a workflow has no page
     # to ask on, so it is told now instead of at the time limit.
     'person_needed_in_workflow': (
-        'This step needs your answer or your sign-in to go on, and a workflow cannot ask for them '
+        'this step needs your answer or your sign-in to go on, and a workflow cannot ask for them '
         'while it runs. Ask for it in chat instead.'
     ),
-    'step_budget': 'The run reached its step limit before all work could finish.',
-    'delegation_timeout': 'The delegated agent did not finish before its time limit.',
-    'provider_timeout': 'The service used by this step timed out.',
-    'provider_http_error': 'The service used by this step returned an unsuccessful HTTP response.',
-    'provider_not_configured': 'The service used by this step is not configured for this deployment.',
-    'provider_failed': 'The service used by this step reported an error before returning results.',
-    'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
-    'provider_request_refused': 'The service used by this step would not run this request.',
-    'provider_quota_exceeded': 'The token quota for the service used by this step is used up for now.',
+    'step_budget': 'the run reached its step limit before all work could finish.',
+    'delegation_timeout': 'the delegated agent did not finish before its time limit.',
+    'provider_timeout': 'the service used by this step timed out.',
+    'provider_http_error': 'the service used by this step returned an unsuccessful HTTP response.',
+    'provider_not_configured': 'the service used by this step is not configured for this deployment.',
+    'provider_failed': 'the service used by this step reported an error before returning results.',
+    'provider_rate_limited': 'the service used by this step is over its request limit for the moment.',
+    'provider_request_refused': 'the service used by this step would not run this request.',
+    'provider_quota_exceeded': 'the token quota for the service used by this step is used up for now.',
     # One of the step's requests was never answered and whether it started is unknown, so
     # the step's other results were not used (from 1.0.23).
     'provider_outcome_unknown': (
-        'The service used by this step did not answer one of its requests, so whether that '
+        'the service used by this step did not answer one of its requests, so whether that '
         "request started is unknown and this step's results were not used."
     ),
-    'connection_failed': 'This step could not connect to the service it uses.',
+    'connection_failed': 'this step could not connect to the service it uses.',
     # A step could not confirm the current configuration or identity of a source a result it
     # reads came from: a read that changes nothing, retried in place (from 1.0.223). Before, the
     # service error ended the attempt as interrupted with its answer step left running.
     'source_verification_unavailable': (
-        'The service that confirms the current setup of a source this step reads did not answer.'
+        'the service that confirms the current setup of a source this step reads did not answer.'
     ),
-    'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
-    'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
-    'ownership_lost': 'This execution no longer owns the attempt and cannot publish further results.',
-    'context_unavailable': 'The original context or access changed. Review the request and create a new plan.',
-    'analysis_result_unavailable': 'The saved Analyze result is unavailable. No answer was generated from an incomplete preview.',
-    'analysis_result_not_saved': 'The analysis completed, but its final data could not be saved for reuse.',
-    'analysis_input_too_large': 'The complete saved analysis exceeds the selected model input budget. No data was truncated or re-analyzed. Select a larger model or use a supported complete-record reader.',
-    'result_unavailable': 'A required retained result is unavailable or changed. No preview was substituted.',
+    'execution_interrupted': 'this step stopped unexpectedly. The underlying cause was not recorded.',
+    'execution_expired': 'the execution lease expired before the worker recorded a final outcome.',
+    'ownership_lost': 'this execution no longer owns the attempt and cannot publish further results.',
+    'context_unavailable': 'the original context or access changed. Review the request and create a new plan.',
+    'analysis_result_unavailable': 'the saved Analyze result is unavailable. No answer was generated from an incomplete preview.',
+    'analysis_result_not_saved': 'the analysis completed, but its final data could not be saved for reuse.',
+    'analysis_input_too_large': 'the complete saved analysis exceeds the selected model input budget. No data was truncated or re-analyzed. Select a larger model or use a supported complete-record reader.',
+    'result_unavailable': 'a required retained result is unavailable or changed. No preview was substituted.',
     'integration_unavailable': (
-        "This step's agent or action isn't available to you right now, so it didn't run. Check "
+        "this step's agent or action isn't available to you right now, so it didn't run. Check "
         'that it still exists, is enabled and is shared with you, then retry.'
     ),
     'action_initialization_failed': (
-        "The action's tools or model could not be initialized. Ask an admin to check the "
+        "the action's tools or model could not be initialized. Ask an admin to check the "
         'action and model configuration, then retry.'
     ),
     'document_reader_identity_mismatch': (
-        "The document-reading tool did not match the application's expected tool. No "
+        "the document-reading tool did not match the application's expected tool. No "
         'document-reading function ran. Ask an admin to repair or update the application, then retry.'
     ),
     'document_action_read_failed': (
-        'The action could not complete the selected document read. Check the file availability '
+        'the action could not complete the selected document read. Check the file availability '
         'and requested inspection, then retry.'
     ),
     'document_action_read_unsupported': (
-        'The requested native inspection is not supported for the selected source or task. '
+        'the requested native inspection is not supported for the selected source or task. '
         "The file's content may still be readable."
     ),
     'action_results_missing': (
-        'The action returned no usable function results. No findings from this step were used. '
+        'the action returned no usable function results. No findings from this step were used. '
         'Ask an admin to check the action and model tool support if it keeps failing.'
     ),
     # A call of an action step that can make a change came back with the change not made (from
     # 1.0.259). ``build_failure`` adds what the step's other calls did, from typed counts.
     'action_write_not_done': (
-        'This step did not complete a change it was asked to make, so steps that need it did not run.'
+        'this step did not complete a change it was asked to make, so steps that need it did not run.'
     ),
     'operation_recovery_required': (
-        'An operation may already have run, or its material changed. Check its saved outgoing '
+        'an operation may already have run, or its material changed. Check its saved outgoing '
         'action and the external service before creating a new plan. It was not repeated.'
     ),
     'integration_input_unavailable': (
-        'The complete prepared input is unavailable, unauthorized, or exceeds the integration '
+        'the complete prepared input is unavailable, unauthorized, or exceeds the integration '
         'input budget. No shortened content was substituted. Review the input or choose a larger model.'
     ),
     'external_session_required': (
-        'This step continued in the background, where your sign-in is not available to confirm '
+        'this step continued in the background, where your sign-in is not available to confirm '
         'access to web search, web pages, deep research, agents or actions, or to start a saved '
         'workflow. Send the request again to use them.'
     ),
@@ -143,7 +146,7 @@ FAILURE_MESSAGES = {
         'Select Connect Microsoft 365, then Retry from failed step.'
     ),
     'm365_approval_required': (
-        'This step needs your approval before it can use Microsoft 365. Review it in Approvals, '
+        'this step needs your approval before it can use Microsoft 365. Review it in Approvals, '
         'then select Retry from failed step.'
     ),
     'm365_unavailable': (
@@ -151,15 +154,15 @@ FAILURE_MESSAGES = {
         "read. Check the action's settings and your access to it, then retry."
     ),
     'm365_shared_conversation': (
-        "Plans can't use Microsoft 365 in a shared conversation. Use Microsoft 365 actions and "
+        "plans can't use Microsoft 365 in a shared conversation. Use Microsoft 365 actions and "
         'agents from your own conversation.'
     ),
     'm365_read_only': (
-        "This step only gathers Microsoft 365 information, but the action only sends or changes "
+        "this step only gathers Microsoft 365 information, but the action only sends or changes "
         'data. Ask the planner for an explicit operation step if that is what you want.'
     ),
     'm365_model_limits_required': (
-        "This step's model has no verified token limits, so SharePoint and OneDrive file content "
+        "this step's model has no verified token limits, so SharePoint and OneDrive file content "
         "couldn't be used safely. Ask an admin to set this model's token limits in Model Endpoints, "
         'then ask again.'
     ),
@@ -169,205 +172,211 @@ FAILURE_MESSAGES = {
         "to check the app's chat storage."
     ),
     'workflow_runtime_unavailable': (
-        'Saved workflows were temporarily unavailable, so this workflow may not have started. '
+        'saved workflows were temporarily unavailable, so this workflow may not have started. '
         "Retrying is safe: a workflow this plan already started won't start again."
     ),
     'workflow_run_failed': (
-        "The workflow this plan waited for didn't finish successfully, so its result wasn't used. "
+        "the workflow this plan waited for didn't finish successfully, so its result wasn't used. "
         'Open its run in Workflows to see what happened.'
     ),
     'workflow_run_cancelled': (
-        'The workflow this plan waited for was cancelled before it finished, so its result '
+        'the workflow this plan waited for was cancelled before it finished, so its result '
         "wasn't used."
     ),
     'workflow_run_file_not_made': (
-        "This file wasn't made, because the saved workflow it is written from hadn't given its result to "
+        "this file wasn't made, because the saved workflow it is written from hadn't given its result to "
         "this answer. Its result is in its run in Workflows."
     ),
-    'workflow_results_unavailable': "Your workflow results couldn't be read right now. Try again in a moment.",
+    'workflow_results_unavailable': "your workflow results couldn't be read right now. Try again in a moment.",
     'workflow_result_changed': (
-        'A workflow result this answer used changed or is no longer available, so the answer was not '
+        'a workflow result this answer used changed or is no longer available, so the answer was not '
         'saved. Ask again to read the current result.'
     ),
-    'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
+    'result_invalid': 'the operation did not produce the complete named results declared by the plan.',
     # From 1.0.221: the engine that runs the step stopped and said so. Its record keeps the
     # engine's code, the stage it stopped in and the table, as an ``engine_fault`` observation.
     # Until 1.0.221 this was result_invalid, whose sentence describes a result the bridge
     # refused; in run 24 ten failures of one table were reported that way.
     'engine_fault': (
-        'The engine that runs this step stopped before it produced a result, so no result was '
+        'the engine that runs this step stopped before it produced a result, so no result was '
         'published.'
     ),
     # From 1.0.189: a step asked its table for a column, sheet or named table the table does
     # not hold. Run 23 (NASA-09) showed this as result_invalid on four attempts.
     'source_request_mismatch': (
-        'A table this step reads does not hold a column, sheet or table the step asked for, so no '
+        'a table this step reads does not hold a column, sheet or table the step asked for, so no '
         'result was published.'
     ),
     # From 1.0.86: an answer given two calculations of the same sources, such as this
     # request's and an earlier answer's, cannot tell which figures to answer from.
     'calculation_inputs_not_single': (
-        'The answer was given more than one calculation of the same sources, so it could not '
+        'the answer was given more than one calculation of the same sources, so it could not '
         'tell which figures to use.'
     ),
     # From 1.0.86, on a turn's last attempt: the answer used this request's own calculation
     # and left out an earlier answer's calculation of the same sources.
     'calculation_inputs_left_out': (
-        "This answer uses this request's own calculation. An earlier answer's calculation of "
+        "this answer uses this request's own calculation. An earlier answer's calculation of "
         'the same sources was also given to it and was left out.'
     ),
     'source_schema_mismatch': (
-        "The calculation's column assertion does not match the complete source header. "
+        "the calculation's column assertion does not match the complete source header. "
         'Review the source schema and calculation plan; no result was published.'
     ),
     # From 1.0.58: a step whose filters ask for values its columns do not hold, such as a
     # day the data does not reach. Its record keeps the observation with each column's range.
     'filter_outside_data_range': (
-        'The step selected values outside the range its data holds, so no row was kept. '
+        'the step selected values outside the range its data holds, so no row was kept. '
         'No empty result was published.'
     ),
     # From 1.0.208: a calculation's preparation passed its byte bound. Its record keeps the
     # bound, its limit, the measure and the parts of the largest tables, for the planner.
     'calculation_bound_passed': (
-        "The calculation's preparation is larger than one calculation can carry, so it was not "
+        "the calculation's preparation is larger than one calculation can carry, so it was not "
         'run. No shortened result was used.'
     ),
-    STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
-    'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
+    STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE[:1].lower() + STORAGE_FAILURE_MESSAGE[1:],
+    'completeness_incomplete': 'part of the response did not pass its final check and was held back.',
     'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",
     'search_result_too_large': (
-        'The full search response exceeds the retained-result storage budget. No shortened result was '
+        'the full search response exceeds the retained-result storage budget. No shortened result was '
         'accepted. Narrow the search or select fewer sources and create a new plan.'
     ),
     'search_result_incomplete': (
-        'This saved search contains only a bounded or incomplete result. Its discarded content cannot '
+        'this saved search contains only a bounded or incomplete result. Its discarded content cannot '
         'be recovered from the checkpoint. Review the source selection and create a new plan.'
     ),
-    'result_input_too_large': 'The complete named inputs exceed the selected model budget. No input was truncated. Use a larger model or revise the plan.',
-    'result_not_ready': 'Required computation is still pending. Its result is not ready to consume.',
-    'result_commit_unconfirmed': 'The producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
-    'result_partial': 'Required work produced only an explicitly limited partial result.',
+    'result_input_too_large': 'the complete named inputs exceed the selected model budget. No input was truncated. Use a larger model or revise the plan.',
+    'result_not_ready': 'required computation is still pending. Its result is not ready to consume.',
+    'result_commit_unconfirmed': 'the producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
+    'result_partial': 'required work produced only an explicitly limited partial result.',
     # A calculation of any kind, not only a financial one (from 1.0.88: run 18A showed
     # "financial" on a gate turnaround-time calculation).
     'calculation_program_invalid': (
-        'The complete calculation could not be expressed by a valid deterministic program, so no '
+        'the complete calculation could not be expressed by a valid deterministic program, so no '
         'calculated result was published.'
     ),
     'generation_incomplete': (
-        'The calculation program generation did not complete, so no unverified calculation was used.'
+        'the calculation program generation did not complete, so no unverified calculation was used.'
     ),
     # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply where they can
     # take it (from 1.0.88; from 1.0.190 written from who acts next).
     'calculation_rule_undefined': (
-        "The selected sources don't define a rule this calculation needs, such as how to value an "
+        "the selected sources don't define a rule this calculation needs, such as how to value an "
         'item or which threshold applies, so no result was published.'
     ),
     'relationship_grain_invalid': (
-        'The declared relationship did not match the complete source grains. Valid split or '
+        'the declared relationship did not match the complete source grains. Valid split or '
         'multi-line records were not treated as duplicate or fraudulent activity.'
     ),
     ANSWER_STATES_GAP_CODE: (
-        'The answer was prepared, and it says that part of what was asked is not in what was '
+        'the answer was prepared, and it says that part of what was asked is not in what was '
         'gathered. Another search or read may find it.'
     ),
     'narrative_sources_required': (
-        'This step reads documents as text, and some of the sources it was given are spreadsheets '
+        'this step reads documents as text, and some of the sources it was given are spreadsheets '
         'or files it cannot read as text, so it did not run. A calculation step reads spreadsheets.'
     ),
     'visual_not_delivered': (
-        'A chart or diagram you asked for could not be created or shown.'
+        'a chart or diagram you asked for could not be created or shown.'
     ),
     # An agent's question did not pass the content check a reply passes, after the agent was
     # told and asked again (from 1.0.195). The question was never shown.
     'display_text_withheld': (
-        'The agent asked a question that did not meet the application\'s content rules, so it was not shown.'
+        'the agent asked a question that did not meet the application\'s content rules, so it was not shown.'
     ),
     'input_partial_not_accepted': (
-        'An earlier step returned only a partial result, and this step requires complete results, so it did not run.'
+        'an earlier step returned only a partial result, and this step requires complete results, so it did not run.'
     ),
     'input_partial_not_recoverable': (
-        'The saved analysis has unresolved findings despite complete source coverage. Retrying the same '
+        'the saved analysis has unresolved findings despite complete source coverage. Retrying the same '
         'dependent steps cannot complete this request. Review the unresolved findings and revise the request or sources.'
     ),
-    'dependency_unavailable': 'A required dependency did not complete. This operation was not executed.',
-    'file_publication_not_allowed': 'Gathering and reasoning cannot create downloadable files.',
-    'checkpoint_unavailable': 'Progress could not be saved or verified. This attempt cannot safely resume.',
-    'checkpoint_storage_unavailable': 'Saved progress storage is temporarily unavailable. Verification can be retried without repeating completed work.',
-    'checkpoint_invalid': 'Saved progress could not be verified. Review the request and create a new plan.',
-    'recovery_changed': 'Saved step inputs changed. Previously completed work will not be repeated.',
-    'model_failed': 'The answering model could not complete the reply.',
-    'model_routing_changed': 'The approved model or its capabilities changed. Review a new plan before running.',
-    'image_content_refused': 'The image service declined this image prompt under its content policy.',
-    'image_generation_unavailable': 'Image generation is not available for this deployment right now.',
-    'image_request_invalid': 'The image model did not accept the planned image request.',
-    'retry_would_repeat': 'A retry would send the same request that was declined. Ask again with a different description instead.',
+    'dependency_unavailable': 'a required dependency did not complete. This operation was not executed.',
+    'file_publication_not_allowed': 'gathering and reasoning cannot create downloadable files.',
+    'checkpoint_unavailable': 'progress could not be saved or verified. This attempt cannot safely resume.',
+    'checkpoint_storage_unavailable': 'saved progress storage is temporarily unavailable. Verification can be retried without repeating completed work.',
+    'checkpoint_invalid': 'saved progress could not be verified. Review the request and create a new plan.',
+    'recovery_changed': 'saved step inputs changed. Previously completed work will not be repeated.',
+    'model_failed': 'the answering model could not complete the reply.',
+    'model_routing_changed': 'the approved model or its capabilities changed. Review a new plan before running.',
+    'image_content_refused': 'the image service declined this image prompt under its content policy.',
+    'image_generation_unavailable': 'image generation is not available for this deployment right now.',
+    'image_request_invalid': 'the image model did not accept the planned image request.',
+    'retry_would_repeat': 'a retry would send the same request that was declined. Ask again with a different description instead.',
     'merge_schema_mismatch': (
-        "The selected files don't all have the same columns, so nothing was merged. Ask to keep every "
+        "the selected files don't all have the same columns, so nothing was merged. Ask to keep every "
         'column, to line up columns that have different names, or to leave out the files that '
         "don't match."
     ),
     'merge_nothing_to_merge': (
-        'None of the selected files had a sheet with column headers that fit the merge, so nothing '
+        'none of the selected files had a sheet with column headers that fit the merge, so nothing '
         'was merged.'
     ),
     'merge_columns_invalid': (
-        'A selected file has duplicate or overly long column headers, no header row, or too many '
+        'a selected file has duplicate or overly long column headers, no header row, or too many '
         'columns, so nothing was merged.'
     ),
     'merge_columns_not_found': (
-        "A column named for removing duplicates or sorting isn't in the merged files, so nothing "
+        "a column named for removing duplicates or sorting isn't in the merged files, so nothing "
         'was merged.'
     ),
     'merge_rows_invalid': (
-        'A selected file has a row with more values than column headers, or a value longer than a '
+        'a selected file has a row with more values than column headers, or a value longer than a '
         'spreadsheet cell allows, so nothing was merged.'
     ),
     'merge_source_unreadable': (
-        "A selected file couldn't be read as a CSV or Excel file. It may be damaged or "
+        "a selected file couldn't be read as a CSV or Excel file. It may be damaged or "
         'password-protected.'
     ),
-    'merge_sheet_not_found': "A selected workbook doesn't have the requested sheet, so nothing was merged.",
-    'merge_sources_invalid': 'Merging needs at least two different CSV or Excel files (.csv, .xlsx, .xlsm or .xls).',
-    'merge_options_invalid': "This merge's settings can't be used together, so nothing was merged.",
-    'merge_mapping_invalid': "The column mapping prepared for this merge isn't valid, so nothing was merged.",
+    'merge_sheet_not_found': "a selected workbook doesn't have the requested sheet, so nothing was merged.",
+    'merge_sources_invalid': 'merging needs at least two different CSV or Excel files (.csv, .xlsx, .xlsm or .xls).',
+    'merge_options_invalid': "this merge's settings can't be used together, so nothing was merged.",
+    'merge_mapping_invalid': "the column mapping prepared for this merge isn't valid, so nothing was merged.",
     'merge_limit_exceeded': (
-        'The merge is larger than chat allows. Merge fewer or smaller files, or ask for a workflow '
+        'the merge is larger than chat allows. Merge fewer or smaller files, or ask for a workflow '
         'to merge them.'
     ),
-    'inspect_sources_invalid': 'Only CSV and Excel files (.csv, .xlsx, .xlsm or .xls) can be inspected.',
+    'inspect_sources_invalid': 'only CSV and Excel files (.csv, .xlsx, .xlsm or .xls) can be inspected.',
     'inspect_limit_exceeded': (
-        'The selected files have too many sheets or columns to inspect here. Inspect fewer files at '
+        'the selected files have too many sheets or columns to inspect here. Inspect fewer files at '
         'a time.'
     ),
     'document_merge_sources_invalid': (
-        'Merging needs at least two different files of the kind being merged: PDFs (.pdf), Word '
+        'merging needs at least two different files of the kind being merged: PDFs (.pdf), Word '
         'documents (.docx), PowerPoint decks (.pptx), or CSV and Excel files for a workbook.'
     ),
     'document_merge_source_unreadable': (
-        "A selected file couldn't be read. It may be damaged, password-protected or macro-enabled, so "
+        "a selected file couldn't be read. It may be damaged, password-protected or macro-enabled, so "
         'nothing was merged.'
     ),
     'document_merge_active_content': (
-        'A selected Word document has fields that start other programs (DDE), so nothing was merged.'
+        'a selected Word document has fields that start other programs (DDE), so nothing was merged.'
     ),
     'document_merge_limit_exceeded': (
-        'The merged file would be larger than chat allows. Merge fewer or smaller files, or ask for a '
+        'the merged file would be larger than chat allows. Merge fewer or smaller files, or ask for a '
         'workflow to merge them.'
     ),
-    'document_merge_failed': "The selected files couldn't be merged into one file.",
-    'document_transform_unsafe': 'This reference contains active content that cannot be safely reused.',
-    'document_transform_limit': 'The reference document exceeds the available transformation limits.',
-    'document_transform_invalid': 'The reference is not a readable, supported Word or PowerPoint document.',
-    'document_transform_unavailable': 'The reference document could not be inspected right now.',
-    'step_failed': 'This operation could not complete.',
+    'document_merge_failed': "the selected files couldn't be merged into one file.",
+    'document_transform_unsafe': 'this reference contains active content that cannot be safely reused.',
+    'document_transform_limit': 'the reference document exceeds the available transformation limits.',
+    'document_transform_invalid': 'the reference is not a readable, supported Word or PowerPoint document.',
+    'document_transform_unavailable': 'the reference document could not be inspected right now.',
+    'step_failed': 'this operation could not complete.',
     'file_sign_in_required': (
-        'A file could not be created because the results it uses can only be checked with your '
+        'a file could not be created because the results it uses can only be checked with your '
         "sign-in, which wasn't available where the file was prepared. Select Retry from failed step "
         'to create it again.'
     ),
-    'message_not_saved': 'The explanation could not be saved. Reload this run to check its durable status.',
-    LEGACY_PLAN_CODE: LEGACY_PLAN_MESSAGE,
+    'message_not_saved': 'the explanation could not be saved. Reload this run to check its durable status.',
+    LEGACY_PLAN_CODE: LEGACY_PLAN_MESSAGE[:1].lower() + LEGACY_PLAN_MESSAGE[1:],
 }
+FAILURE_MESSAGES = {code: clause[:1].upper() + clause[1:] for code, clause in _FAILURE_CLAUSES.items()}
+
+
+def failure_clause(code):
+    """What a code says as the end of a sentence: no first capital of its own and no final period."""
+    return _FAILURE_CLAUSES[code].removesuffix('.')
 
 # Microsoft 365 refusals of an action or agent step. Each names what the user does next.
 M365_STEP_FAILURE_CODES = frozenset({

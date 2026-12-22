@@ -11,7 +11,7 @@ from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExistsError, CosmosResourceNotFoundError
 
 from functions_appinsights import log_event
-from functions_orchestration_waits import next_look_at
+from functions_orchestration_waits import next_look_at, next_person_look_at
 from functions_person_wait import workflow_person_wait
 from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
 from functions_workflow_chat_delivery import (
@@ -320,8 +320,9 @@ def _sync_person_wait_alert(workflow, run_id, existing, body, control):
 def runtime_not_before(control, now):
     """When the worker next has something to do for this run, or None when it has now (from 1.0.421).
 
-    A run waiting on its own work is due at its next look, one waiting on its person at its
-    deadline, if it has one. Until then it takes no place in the worker's scan.
+    A run waiting on its own work is due at its next look. One waiting on its person is looked at
+    slowly, and at its deadline: the person's decision may be saved while this record of it was
+    not, and the look puts that right. Until then the run takes no place in the worker's scan.
     """
     if control["state"] == "waiting_output":
         wait = (control.get("gate") or {}).get("wait") or {}
@@ -330,7 +331,7 @@ def runtime_not_before(control, now):
             ends_at=wait.get("ends_at") or control.get("deadline_at"),
         )
     if control["state"] in WAITING_STATES:
-        return control.get("deadline_at")
+        return next_person_look_at(now, ends_at=control.get("deadline_at"))
     return None
 
 

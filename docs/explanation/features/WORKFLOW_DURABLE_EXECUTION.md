@@ -138,6 +138,8 @@ calculation**.
   code `wait_limit`.
 - A task whose chat run needs the person's answer or session fails with the code
   `person_needed_in_workflow`, because a workflow has no page to ask on.
+- A definition version 3 run that waits on its person is looked at every 10 minutes and at
+  its deadline, in case a saved decision did not reach the workflow record.
 - The worker's scan takes runs with work to do first, then waiting runs in the order
   their next look is due.
 
