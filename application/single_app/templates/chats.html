@@ -1601,6 +1601,13 @@
         display_name: {{ user_display_name|tojson }}
     };
 
+    // What the reader sees after each answer: the administrator's switches and their own
+    window.chatSuggestions = {
+        followUps: {{ (settings.enable_suggested_follow_ups and user_settings.get('settings', {}).get('suggestedFollowUpsEnabled', True))|default(false, true)|tojson }},
+        memoryChanges: {{ settings.enable_fact_memory_plugin|default(false, true)|tojson }},
+        memoryOffers: {{ (settings.enable_memory_suggestions and user_settings.get('settings', {}).get('memorySuggestionsEnabled', True))|default(false, true)|tojson }}
+    };
+
     // App settings for feature detection
     window.appSettings = {
         ...(window.appSettings || {}),

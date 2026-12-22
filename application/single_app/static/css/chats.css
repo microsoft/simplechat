@@ -123,24 +123,40 @@ body.chat-shell-page.sidebar-nav-enabled .chat-page-shell {
   white-space: nowrap;
 }
 
-#send-btn.follow-up-auto-send-active {
-  overflow: hidden;
+.assistant-memory-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
 }
 
-#send-btn .follow-up-send-progress {
-  background: rgba(var(--bs-info-rgb), 0.35);
-  bottom: 0;
-  left: 0;
-  pointer-events: none;
-  position: absolute;
-  top: 0;
-  width: var(--follow-up-send-progress, 0%);
-  z-index: 0;
+.assistant-memory-change {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
 }
 
-#send-btn.follow-up-auto-send-active i {
-  position: relative;
-  z-index: 1;
+.assistant-memory-change-actions {
+  white-space: nowrap;
+}
+
+.assistant-memory-change-action {
+  font-size: inherit;
+  text-decoration: none;
+}
+
+.assistant-memory-change-action:hover,
+.assistant-memory-change-action:focus-visible {
+  text-decoration: underline;
+}
+
+.assistant-memory-change-input {
+  display: inline-block;
+  flex: 1 1 16rem;
+  max-width: 32rem;
+  width: auto;
 }
 
 .chat-shell-classifications {

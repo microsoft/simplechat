@@ -311,6 +311,23 @@ def test_every_reply_path_keeps_the_reply():
     assert source.count("_build_active_tabular_background_handoff_content(") == 2
 
 
+def test_the_follow_through_pass_reads_the_agents_answer():
+    """It runs before the status is added, so it judges the reply and not the job's status."""
+    source = CHAT_ROUTE_FILE.read_text(encoding="utf-8")
+    calls = {}
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") in {
+            "run_chat_turn_follow_through", "note_tabular_background_work",
+        }:
+            names = {name.id for name in ast.walk(node) if isinstance(name, ast.Name)}
+            for reply in ("ai_message", "accumulated_content"):
+                if reply in names:
+                    calls.setdefault(reply, {})[node.func.id] = node.lineno
+    assert set(calls) == {"ai_message", "accumulated_content"}
+    for lines in calls.values():
+        assert lines["run_chat_turn_follow_through"] < lines["note_tabular_background_work"]
+
+
 def _read_table(direct_output=None):
     execute, runner_calls = _load_shared_tabular_executor()
     execute.__globals__.update({

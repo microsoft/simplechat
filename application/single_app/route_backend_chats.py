@@ -66,10 +66,12 @@ from functions_model_persona import (
 from functions_model_endpoint_validation import ModelEndpointValidationError
 from functions_agent_credential_recovery import model_configuration_error_payload
 from functions_model_catalog import apply_model_profile
-from functions_fact_memory_autosave import (
-    run_fact_memory_autosave,
-    should_run_fact_memory_autosave,
-    user_requested_memory_update,
+from functions_orchestration_memory import conversation_is_private
+from functions_turn_follow_through import (
+    FOLLOW_THROUGH_METADATA_KEY,
+    FOLLOW_THROUGH_TIMEOUT_SECONDS,
+    resolve_follow_through_options,
+    run_turn_follow_through,
 )
 from functions_fact_memory_context import (
     FACT_MEMORY_TYPE_FACT,
@@ -5208,6 +5210,34 @@ def _bound_chat_completion(gpt_client, timeout_seconds):
         return None
     return bind_callable_with_timeout(
         gpt_client, completions_create, timeout_seconds=timeout_seconds, max_retries=0,
+    )
+
+
+def run_chat_turn_follow_through(
+    *, user_message, answer, settings, user_settings, conversation_item, user_id, conversation_id,
+    scope_type, scope_id, selected_agent, gpt_client, gpt_model, conversation_history=None,
+):
+    """Follow-ups and memory changes for a normal chat turn (functions_turn_follow_through).
+
+    An agent turn already had the memory tool attached inline, so its memory is left alone; it
+    still gets follow-ups. Returns ``(metadata or None, thoughts, usage)``.
+    """
+    options = resolve_follow_through_options(
+        settings, user_settings,
+        private_conversation=conversation_is_private(conversation_item, user_id),
+        memory_scope_available=bool(scope_id) and selected_agent is None,
+    )
+    if not options.any:
+        return None, [], {}
+    recent_user_messages = [
+        message.get('content') for message in conversation_history or []
+        if isinstance(message, dict) and message.get('role') == 'user' and isinstance(message.get('content'), str)
+    ]
+    return run_turn_follow_through(
+        _bound_chat_completion(gpt_client, FOLLOW_THROUGH_TIMEOUT_SECONDS), gpt_model,
+        options=options, user_message=user_message, answer=answer, conversation_id=conversation_id,
+        scope_type=scope_type, scope_id=scope_id, recent_user_messages=recent_user_messages,
+        log_context={'execution_path': 'chat'},
     )
 
 
@@ -13474,24 +13504,16 @@ def register_route_backend_chats(bp):
                 token_usage_data = None
             ai_message = _append_inline_chart_blocks_to_message(ai_message, agent_citations_list)
 
-            if should_run_fact_memory_autosave(user_message, fact_memory_enabled, selected_agent):
-                fact_memory_autosave_payload = asyncio.run(run_fact_memory_autosave(
-                    user_message=user_message,
-                    assistant_message=ai_message,
-                    settings=settings,
-                    gpt_model=gpt_model,
-                    scope_id=scope_id,
-                    scope_type=scope_type,
-                    conversation_id=conversation_id,
-                    user_id=user_id,
-                    model_context=tabular_model_context,
-                ))
-                for thought in fact_memory_autosave_payload.get('thoughts', []):
-                    thought_tracker.add_thought(
-                        thought.get('step_type') or 'fact_memory',
-                        thought.get('content'),
-                        thought.get('detail'),
-                    )
+            # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
+            follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
+                user_message=user_message, answer=ai_message, settings=settings,
+                user_settings=get_user_settings(user_id).get('settings', {}),
+                conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                gpt_client=gpt_client, gpt_model=gpt_model, conversation_history=conversation_history_for_api,
+            )
+            for thought in follow_through_thoughts:
+                thought_tracker.add_thought(thought['step_type'], thought['content'], thought.get('detail'))
 
             # Emit responded thought for non-agent paths (agent paths emit their own inside callbacks)
             if not selected_agent:
@@ -13541,6 +13563,7 @@ def register_route_backend_chats(bp):
                 mixed_source_native_token_usage,
                 (selected_agent.last_usage or token_usage_data) if isinstance(selected_agent, AgentExecution) else token_usage_data,
                 delegation_usage(delegation_budget),
+                follow_through_usage,
             )
             if mixed_source_manifest:
                 emit_mixed_source_telemetry(
@@ -13748,6 +13771,7 @@ def register_route_backend_chats(bp):
                         'thread_attempt': assistant_thread_attempt
                     },
                     **({'requested_length': requested_length_record} if requested_length_record else {}),
+                    **({FOLLOW_THROUGH_METADATA_KEY: follow_through_metadata} if follow_through_metadata else {}),
                     'token_usage': token_usage_data  # Store token usage information
                 } # Used by SK and reasoning effort
             })
@@ -18383,24 +18407,18 @@ def register_route_backend_chats(bp):
                         if not suppress_streamed_file_payload:
                             yield f"data: {json.dumps({'content': appended_chart_content})}\n\n"
 
-                    if should_run_fact_memory_autosave(user_message, fact_memory_enabled, selected_agent):
-                        fact_memory_autosave_payload = asyncio.run(run_fact_memory_autosave(
-                            user_message=user_message,
-                            assistant_message=accumulated_content,
-                            settings=settings,
-                            gpt_model=gpt_model,
-                            scope_id=scope_id,
-                            scope_type=scope_type,
-                            conversation_id=conversation_id,
-                            user_id=user_id,
-                            model_context=tabular_model_context,
-                        ))
-                        for thought in fact_memory_autosave_payload.get('thoughts', []):
-                            yield emit_thought(
-                                thought.get('step_type') or 'fact_memory',
-                                thought.get('content'),
-                                thought.get('detail'),
-                            )
+                    # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
+                    follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
+                        user_message=user_message, answer=accumulated_content, settings=settings,
+                        user_settings=get_user_settings(user_id).get('settings', {}),
+                        conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                        scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                        gpt_client=gpt_client, gpt_model=gpt_model,
+                        conversation_history=conversation_history_for_api,
+                    )
+                    for thought in follow_through_thoughts:
+                        yield emit_thought(thought['step_type'], thought['content'], thought.get('detail'))
+                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
 
                     user_info_for_assistant = response_message_context.get('user_info')
                     user_thread_id = response_message_context.get('thread_id')
@@ -18583,6 +18601,7 @@ def register_route_backend_chats(bp):
                                 if owed_file_outcome.get('owed_file_format') else {}
                             ),
                             **({'requested_length': requested_length_record} if requested_length_record else {}),
+                            **({FOLLOW_THROUGH_METADATA_KEY: follow_through_metadata} if follow_through_metadata else {}),
                             'thread_info': {
                                 'thread_id': user_thread_id,
                                 'previous_thread_id': user_previous_thread_id,
