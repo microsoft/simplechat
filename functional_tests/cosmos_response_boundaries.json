@@ -10404,10 +10404,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10425,10 +10425,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10446,10 +10446,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10467,10 +10467,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10493,10 +10493,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10514,12 +10514,33 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "response-unused",
-      "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "source-review",
       "tests": []
+    },
+    "application/single_app/functions_artifact_publication.py::clear_settled_publication_notices": {
+      "boundary": {
+        "sha256": "6f6d6c6208588b91304705fbe661a3fa6dc216ca168e64f46c1d01de80e811ea",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Rows are projected to id and only tested for being present. The parameterized query names one workspace and one source conversation; it is cross-partition because documents are partitioned by id. A failure is logged and never changes the saved decision.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_generated_file_workspace_saves.py::test_files_of_one_conversation_share_one_notice_until_all_are_decided"
+      ]
     },
     "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": {
       "boundary": {
@@ -10533,10 +10554,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10554,10 +10575,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bb7153a9486a33399d07b9c2e9b6fbb54cabf710efdb3cf93d4bb468ce18355f"
+        "module_sha256": "6a6e05bd3d8cba466590614e4b55289a14f3f9e44b6a967fefb6750bb0c1b741"
       },
       "classification": "sdk-compatible",
-      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -18652,6 +18673,28 @@
       "evidence_scope": "source-review",
       "tests": []
     },
+    "application/single_app/functions_group_save_requests.py::list_group_save_requests": {
+      "boundary": {
+        "sha256": "d733ab9e22bc45526186e2f8bd7813ab6e7a3371eae5639d1bd6af0b95ff2609",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "cosmos_group_documents_container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "768bc61712db9d27b319cdfb539d1c42e6d354b414c54934c75acc766e169427"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Rows are projected to the listed fields and read as mappings into plain text values. The parameterized query names one group and, for a member who cannot decide, the member; it is cross-partition because documents are partitioned by id, and returns at most 200 rows.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_generated_file_workspace_saves.py::test_a_manager_sees_every_request_grouped_by_conversation",
+        "functional_tests/test_generated_file_workspace_saves.py::test_a_member_sees_only_their_own_requests"
+      ]
+    },
     "application/single_app/functions_group_workflows.py::_normalize_group_workflow_conversation_id": {
       "boundary": {
         "sha256": "d2f0ac990a4b66131a7967389f9b6007ff10c89a473f12d4c81b3dadc4209c74",
@@ -26034,10 +26077,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "response-unused",
-      "contract": "_cleanup_failed_fork: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.349: it also calls delete_usage_for_conversation; its Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "_cleanup_failed_fork: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.349: it also calls delete_usage_for_conversation; its Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26055,10 +26098,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "_get_latest_personal_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_get_latest_personal_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26076,10 +26119,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "response-unused",
-      "contract": "_log_group_member_addition: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_log_group_member_addition: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26102,10 +26145,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "response-unused",
-      "contract": "_persist_personal_conversation_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_persist_personal_conversation_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26113,7 +26156,7 @@
     },
     "application/single_app/functions_simplechat_operations.py::_upload_generated_chat_artifact_for_current_user": {
       "boundary": {
-        "sha256": "1ca84acf8db10b5af72b5ee2468d624748ff57458d53b02ffbd496d42f1bf62f",
+        "sha256": "af873b12975209fbf4af796b1eeefe3ed2fec4f494575700b2e05dad3154246c",
         "points": [
           {
             "method": "read_item",
@@ -26143,10 +26186,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "_upload_generated_chat_artifact_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Missing-container recovery retries only the replayable Blob stream after reauthorization; Cosmos point projections and immutable message identity remain SDK-compatible. Reviewed in 1.0.210: a workflow source's expected output format is read from its binding (a version 2 binding names its registry format; version 1 stays JSON). The check runs before any Cosmos write; no Cosmos read, write or response handling changed. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_upload_generated_chat_artifact_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Missing-container recovery retries only the replayable Blob stream after reauthorization; Cosmos point projections and immutable message identity remain SDK-compatible. Reviewed in 1.0.210: a workflow source's expected output format is read from its binding (a version 2 binding names its registry format; version 1 stays JSON). The check runs before any Cosmos write; no Cosmos read, write or response handling changed. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.372: after its last write the function announces that the file is ready, which starts a background save elsewhere; the Cosmos calls, their arguments and the use of each response are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_orchestration_output_lifecycle.py::test_missing_container_rewinds_the_same_export_without_rendering_twice",
@@ -26165,10 +26208,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "_upload_generated_chat_artifact_for_current_user.reauthorize_write: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "_upload_generated_chat_artifact_for_current_user.reauthorize_write: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26186,10 +26229,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "add_conversation_message_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "add_conversation_message_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26207,10 +26250,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "assert_generated_chat_artifact_is_published_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "assert_generated_chat_artifact_is_published_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26228,10 +26271,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "attach_generated_file_approval_state: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "attach_generated_file_approval_state: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26249,10 +26292,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "response-unused",
-      "contract": "auto_deny_expired_generated_file_approvals: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "auto_deny_expired_generated_file_approvals: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26260,7 +26303,7 @@
     },
     "application/single_app/functions_simplechat_operations.py::commit_generated_chat_artifact_publication_for_user": {
       "boundary": {
-        "sha256": "77e1f98c24fdbf37ac776f6e76c688b9ecced8242727cd866c60e867927cb68b",
+        "sha256": "a38ac9b21d25c6519df19cf4f46d5805992d568bd73b476d18c16137e0981bb7",
         "points": [
           {
             "method": "read_item",
@@ -26280,10 +26323,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "commit_generated_chat_artifact_publication_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "commit_generated_chat_artifact_publication_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.372: after its last write the function announces that the file is ready, which starts a background save elsewhere; the Cosmos calls, their arguments and the use of each response are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26316,10 +26359,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK conflict reads validate deterministic result ownership, group scope and provenance; normal creation ignores write responses and retains manual titles. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "SDK conflict reads validate deterministic result ownership, group scope and provenance; normal creation ignores write responses and retains manual titles. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26347,10 +26390,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "delete_generated_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "delete_generated_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26378,10 +26421,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "delete_staged_orchestration_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "delete_staged_orchestration_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26425,10 +26468,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "fork_personal_conversation_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-reviewed 1.0.349: the used-document rebuild now goes through rebuild_used_documents_and_reconcile_usage; its Cosmos calls, their arguments and the use of each response are unchanged.",
+      "contract": "fork_personal_conversation_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-reviewed 1.0.349: the used-document rebuild now goes through rebuild_used_documents_and_reconcile_usage; its Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26446,10 +26489,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "list_pending_generated_file_approvals_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "list_pending_generated_file_approvals_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -26457,7 +26500,7 @@
     },
     "application/single_app/functions_simplechat_operations.py::resolve_generated_file_approval_for_user": {
       "boundary": {
-        "sha256": "a59c86b69d7efcb29d154609b07abe30ce2d41b1fad6de020eb78647af99cc37",
+        "sha256": "9514d77f4b7e97dba6e1e514797d7e290fa96a1dae8ba0e681f47898ae335c61",
         "points": [
           {
             "method": "read_item",
@@ -26472,10 +26515,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "92462b4492df080363ce4e176e5195c51410f72c56494637bcd7864153a1f6cd"
+        "module_sha256": "fadb705303b96532aba3a0fcca5a0b5b94734f89a493ffb33df976b64d666d05"
       },
       "classification": "sdk-compatible",
-      "contract": "resolve_generated_file_approval_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "resolve_generated_file_approval_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.372: after its last write the function announces that the file is ready, which starts a background save elsewhere; the Cosmos calls, their arguments and the use of each response are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -29479,6 +29522,70 @@
       "tests": [
         "functional_tests/test_action_personal_credentials.py",
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+      ]
+    },
+    "application/single_app/functions_workspace_saves.py::_read_conversation": {
+      "boundary": {
+        "sha256": "f738addd75ca110bde987daee3e5b4e03e661a94c310fc5ab6bd5aafd0393253",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_conversations_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "216180f1b369da5855a7fdf94d2cc87414690fb18408cb5fb05c822164809623"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The conversation is read as a mapping after the participation check, and is never written. A missing conversation raises a public not-found error.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_generated_file_workspace_saves.py::test_a_conversation_the_person_cannot_open_answers_nothing",
+        "functional_tests/test_generated_file_workspace_saves.py::test_a_first_turn_waits_until_its_workspace_is_known"
+      ]
+    },
+    "application/single_app/functions_workspace_saves.py::_read_generated_file": {
+      "boundary": {
+        "sha256": "5952134da2af16d1ec960c61fabf50a00fff18d34b5f44b1e0b756262c3d9a50",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_messages_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "216180f1b369da5855a7fdf94d2cc87414690fb18408cb5fb05c822164809623"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The message is read as a mapping: its role, generated-file marker and saved receipts. It is never written here. A missing message answers None.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_generated_file_workspace_saves.py::test_the_state_names_no_storage_and_nobody_elses_personal_save"
+      ]
+    },
+    "application/single_app/functions_workspace_saves.py::_receipt_document": {
+      "boundary": {
+        "sha256": "7497e1d861617f8800187d7f1df030f053039d86e1152ac5a396ee316c585770",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "returned"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "216180f1b369da5855a7fdf94d2cc87414690fb18408cb5fb05c822164809623"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The document is returned to one caller that reads its approval status as a mapping field. A missing document answers None, which is how a deleted save is recognized.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_generated_file_workspace_saves.py::test_a_deleted_document_is_reported_and_saved_again_only_when_asked"
       ]
     },
     "application/single_app/model_catalog_updates.py::CatalogUpdates._read_revision": {
@@ -33779,10 +33886,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92477c0ca267cc84e3686df4bd281ef73e6f5f04c52c91f8d3890e773c0bd86f"
+        "module_sha256": "e912803ab3f96d34ee611afa993818b0013daed47e3f97166d883e4c93beeb72"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_group_documents.api_bulk_tag_group_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "register_route_backend_group_documents.api_bulk_tag_group_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -33800,10 +33907,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92477c0ca267cc84e3686df4bd281ef73e6f5f04c52c91f8d3890e773c0bd86f"
+        "module_sha256": "e912803ab3f96d34ee611afa993818b0013daed47e3f97166d883e4c93beeb72"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_group_documents.api_delete_group_document: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "register_route_backend_group_documents.api_delete_group_document: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C). Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -33821,10 +33928,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92477c0ca267cc84e3686df4bd281ef73e6f5f04c52c91f8d3890e773c0bd86f"
+        "module_sha256": "e912803ab3f96d34ee611afa993818b0013daed47e3f97166d883e4c93beeb72"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_group_documents.api_delete_group_tag: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the owner's only change is a function-local import that now names the module defining normalize_tag, sanitize_tags_for_filter or select_current_documents (import layering part C); its Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "register_route_backend_group_documents.api_delete_group_tag: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the owner's only change is a function-local import that now names the module defining normalize_tag, sanitize_tags_for_filter or select_current_documents (import layering part C); its Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -33847,10 +33954,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92477c0ca267cc84e3686df4bd281ef73e6f5f04c52c91f8d3890e773c0bd86f"
+        "module_sha256": "e912803ab3f96d34ee611afa993818b0013daed47e3f97166d883e4c93beeb72"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_group_documents.api_get_group_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the owner's only change is a function-local import that now names the module defining normalize_tag, sanitize_tags_for_filter or select_current_documents (import layering part C); its Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "register_route_backend_group_documents.api_get_group_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the owner's only change is a function-local import that now names the module defining normalize_tag, sanitize_tags_for_filter or select_current_documents (import layering part C); its Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -33868,10 +33975,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "92477c0ca267cc84e3686df4bd281ef73e6f5f04c52c91f8d3890e773c0bd86f"
+        "module_sha256": "e912803ab3f96d34ee611afa993818b0013daed47e3f97166d883e4c93beeb72"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_group_documents.api_update_group_tag: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the owner's only change is a function-local import that now names the module defining normalize_tag, sanitize_tags_for_filter or select_current_documents (import layering part C); its Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "register_route_backend_group_documents.api_update_group_tag: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.304: the owner's only change is a function-local import that now names the module defining normalize_tag, sanitize_tags_for_filter or select_current_documents (import layering part C); its Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the route boundary decorator passes a 413 through to the application handler, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -34940,10 +35047,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
       },
       "classification": "sdk-compatible",
-      "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
+      "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_collaboration_profile_relationship_consumes_sdk_member_point_response"
@@ -34962,10 +35069,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
       },
       "classification": "sdk-compatible",
-      "contract": "Query results are plain scalar document IDs, materialized only for an existence check. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
+      "contract": "Query results are plain scalar document IDs, materialized only for an existence check. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_shared_document_profile_relationship_consumes_scalar_query_projection"
@@ -34984,10 +35091,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
       },
       "classification": "sdk-compatible",
-      "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
+      "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_authorized_profile_point_response_preserves_sdk_fields_and_etag"
@@ -35006,10 +35113,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
       },
       "classification": "sdk-compatible",
-      "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
+      "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_collaboration_suggestions_consume_sdk_settings_and_plain_directory_rows"
@@ -35028,10 +35135,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "1de9bfae47e661ad2cb645b5e46adcc25d3ea8960dad7e24cdbbb0bd107527aa"
+        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
       },
       "classification": "sdk-compatible",
-      "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint.",
+      "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_user_info_route_consumes_sdk_point_response_without_graph_fallback"
@@ -35098,10 +35205,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "82a342e5792d09e47c41fefc714f8a698fdac3c9f38c0cdb7995c8ab8015ae07"
+        "module_sha256": "3587e3a3f05baf5d04e737aa420888b1a90469bb2008f3c3cca799805c58dba1"
       },
       "classification": "sdk-compatible",
-      "contract": "The SDK conversation owner check precedes file discovery. Partitioned file query rows remain plain dictionaries through approval/provenance checks and blob-field projection; the SDK conversation never enters strict JSON admission. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.343: the boundary's own AST is unchanged; the Visio preview reads its size limit through the shared helper, which changed only the module fingerprint.",
+      "contract": "The SDK conversation owner check precedes file discovery. Partitioned file query rows remain plain dictionaries through approval/provenance checks and blob-field projection; the SDK conversation never enters strict JSON admission. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.343: the boundary's own AST is unchanged; the Visio preview reads its size limit through the shared helper, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_enhanced_citation_owner_returns_sdk_artifact_and_uses_plain_upload_rows"
@@ -36091,13 +36198,13 @@
     "application/single_app/functions_approvals.py::mark_approval_executed": "6dce67a1f4ccbb76654497ca3be3e91db11a6a731dffc6cf92e1a34648822cd4",
     "application/single_app/functions_approvals.py::resolve_content_screening_approval": "dc82e7cf29a0f321791a03626eaa3b88c033cf347f84c1585ce300a06f428560",
     "application/single_app/functions_approvals.py::withdraw_approval_request": "e18fc11cf4ab3a607505892df8c27b63d596d02f55af0f5d6c7b624992e0c406",
-    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "41d898044cdab1a5cb9a7ac4309d177dd7827fd91ead74cf6c543140dcb604a0",
-    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "43f436282e118412379b4191feb6b5f3fc743df5ef9427257be0bd75ab0019d4",
-    "application/single_app/functions_artifact_publication.py::_destination_document": "6c485ac100e7448f7e1e506cdfe6ecd338c68a5ec14f33d33679699b4c5115c1",
-    "application/single_app/functions_artifact_publication.py::_notification_exists": "07970a237fcaef7bd5afec8a4fdb624a9c6b2dc973d1d60f9fa1994488c1d508",
-    "application/single_app/functions_artifact_publication.py::_receipt_change": "b1c126b082f57a0d47d50bae74df7c21ff71e5d63af6a113f67b3a9ff5a4e3cf",
-    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "36d574b86f6c921c6f6c87c32edb367bed6f4ecb9e096a32e77c968922a00b20",
-    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "d2de9ba8266d81f29803e83d1cc9717071850090be85aa8c22900515351c56f8",
+    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "df09976a5db6b663f4554719b4f710655785d82b5e42c6e208a905098760b158",
+    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "85a534bba6097631c591a55ee5eb8cd3ee4d514ae2124d18d914f7990eb0cc26",
+    "application/single_app/functions_artifact_publication.py::_destination_document": "69522f29ad703cec9cd58bf8df4bf3b727385761b35e6a8e845982c841b4e0f6",
+    "application/single_app/functions_artifact_publication.py::_notification_exists": "71245ecae4de766f53e9bb98b92994a8d427901a0ef83ce0ec5e704c71c07f14",
+    "application/single_app/functions_artifact_publication.py::_receipt_change": "2263f6b6ebfb660c5dedb00dffdb29026961d66342d139891d9986e0540c547e",
+    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "7a8f7216dd654475f855a985c9a89e1215842b40c099e5281ca926910084d38d",
+    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "c34b97aacd0e9d4d4be8c0876a9f8309a99e40372fa28a00e96bafebb3743647",
     "application/single_app/functions_artifact_publication_access.py::authorize_publication_status_read": "b1df2cbd2e95a2275d0058ee4786d047874d870f883405ed653a7eb73e588e00",
     "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "6fadbef69868e5f059edebeca88a5dac498cf9d49aef498c79ef28c955389992",
     "application/single_app/functions_chat_checked_history.py::refresh_checked_message": "11f7dda4a8b9c69c29e6c9b578062069a43d0c477186cd6bbe4d55d4845cba41",
@@ -36286,11 +36393,11 @@
     "application/single_app/route_backend_feedback.py::_delete_feedback": "296732b4658b87240010b79ce999e95bc4b6ddb33f37ab3c051604981883dc43",
     "application/single_app/route_backend_feedback.py::_query_feedback_items": "e098d09d7361c21961de821aaeb170f24495d00bf23f8d344c14b2809dc43246",
     "application/single_app/route_backend_feedback.py::register_route_backend_feedback.feedback_review_get_single": "b18810236c7c0768e1687048ce1631227902846ec957bf5874bf8714fb4140bb",
-    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_bulk_tag_group_documents": "b85619448c410be3866fcaf48560f5fb9d128bef656e297b177af360411775a6",
-    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_delete_group_document": "7d8e4acb906e4f1fecb5fbcbb580c6a51e0a07e5f9cedd9cf77e79ae05bc8b12",
-    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_delete_group_tag": "d1e94e70342fb54e52c18534ace0c639dcfb6e91ceea322e79338712f77e37f8",
-    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_get_group_documents": "52efd5de998a5b481a790b08cf0936624507461b6cfa4b4c51725205065705e1",
-    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_update_group_tag": "1fa436d67d942cbc6944e5f9e7ab6084e23978e29f851311a32b4061f4a6c166",
+    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_bulk_tag_group_documents": "e8f189dec4a4517ef7d9483f2bf29e1984adcb699328fbdb9e61b85530006e65",
+    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_delete_group_document": "cb3a7a409907b11181e441b105f1d2a1f21759c2a5db8761579631400fa48a36",
+    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_delete_group_tag": "3e65d7ebd15a80ee3cc0d8f316896c2cdac209c009c1280b9940b8da92063136",
+    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_get_group_documents": "214909eb31b92e5395d04c27bb2b6f9f0ced7c220b628e4da2e718ff9bdc401d",
+    "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_update_group_tag": "431e283ad3558ee479cd04342bd19548d0a70b3598b9630b849758cb9e99fa48",
     "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_activity": "c609c6953e28a5b265671314cec9d0039a930f641004ae9363479bc3ed47afeb",
     "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_stats": "8f5397174886fc074aa2faf697561b5adc43e163ee23b571369fa040d26608ac",
     "application/single_app/route_backend_safety.py::_count_other_user_violations": "94c46035a5817ba7bafc53865c8e5859728032688dd975b82e1035750192e06a",

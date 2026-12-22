@@ -70,6 +70,7 @@ from functions_group_document_publication import decide_group_document_publicati
 from functions_legacy_document_upgrade import upgrade_legacy_scope_documents
 from functions_appinsights import log_event
 from functions_artifact_publication import decide_artifact_publication
+from functions_group_save_requests import list_group_save_requests
 from functions_file_sync import (
     FILE_SYNC_SCOPE_GROUP,
     apply_synced_document_delete_action,
@@ -646,6 +647,23 @@ def register_route_backend_group_documents(bp):
             get_current_user_id(), group_id, document_id, "cancel_artifact", _group_document_collaboration_body(),
         )
         return jsonify(payload), status
+
+    @bp.route('/api/groups/<group_id>/documents/save-requests', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    def api_group_document_save_requests(group_id):
+        """List the generated files waiting for this group's approval, grouped by conversation."""
+        try:
+            return jsonify(list_group_save_requests(get_current_user_id(), group_id)), 200
+        except PermissionError:
+            return jsonify({'error': 'You cannot see requests for this group.'}), 403
+        except LookupError:
+            return jsonify({'error': 'Group not found.'}), 404
+        except Exception as e:
+            log_route_exception('api_group_document_save_requests', e)
+            return jsonify({'error': 'The waiting files could not be listed.'}), 500
 
     @bp.route('/api/groups/<group_id>/documents/upload', methods=['POST'])
     @swagger_route(security=get_auth_security())

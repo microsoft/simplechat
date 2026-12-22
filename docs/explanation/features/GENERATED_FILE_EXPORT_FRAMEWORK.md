@@ -549,7 +549,7 @@ The existing generated chat-artifact uploader remains the shared file transport.
 
 Generated artifacts retain their format, capability, summary, preview metadata, and source provenance. The existing authorized download and workspace-promotion routes work without a new browser transport or external runtime asset.
 
-Completed CSV, JSON, and XML file-export cards omit inline payloads and supporting diagnostics. They show the generated filename and row count when available, followed by format-specific Download and View actions plus Add to Workspace. View renders only bounded artifact preview metadata in a modal; the full file is read only by Download.
+Completed CSV, JSON, and XML file-export cards omit inline payloads and supporting diagnostics. They show the generated filename and row count when available, followed by format-specific Download and View actions plus Save to workspace. View renders only bounded artifact preview metadata in a modal; the full file is read only by Download.
 
 Saved-record files use existing `generated_tabular_outputs` cards with
 `capability="file_export"`, `source_kind="workflow_saved_output"` and

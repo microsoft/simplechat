@@ -53,6 +53,16 @@ def _wait_for_chatbox_or_skip(page):
         raise
 
 
+def _answer_saves(route):
+    """Nothing is saved yet, and the conversation saves to the person's own workspace."""
+    body = json.loads(route.request.post_data or "{}")
+    _fulfill_json(route, {
+        "mode": "ask", "personal_available": True,
+        "destination": {"workspace_scope": "personal", "name": "My workspace", "approval_required": False, "open": True},
+        "files": {message_id: {"state": "not_saved"} for message_id in body.get("message_ids", [])},
+    })
+
+
 @pytest.mark.ui
 def test_chat_generated_tabular_output_card(playwright):
     """Validate completed tabular cards stay concise and open bounded previews on demand."""
@@ -105,10 +115,12 @@ def test_chat_generated_tabular_output_card(playwright):
                     "id": "workspace-doc-123",
                     "file_name": "comments.json",
                 },
+                "publication": {"state": "queued", "document_id": "workspace-doc-123"},
             },
         )
 
     page.route("**/api/chat_artifacts/promote", handle_promote)
+    page.route("**/api/chat_artifacts/saves", _answer_saves)
 
     try:
         page.goto(f"{BASE_URL}/chats", wait_until="domcontentloaded")
@@ -220,13 +232,8 @@ def test_chat_generated_tabular_output_card(playwright):
             f'{BASE_URL}/api/chat_artifacts/download?conversation_id=generated-tabular-output-test&message_id=generated-export-123'
         ]
 
-        page.get_by_role('button', name='Add to Workspace').click()
-        promotion_modal = page.locator('#generated-artifact-workspace-modal')
-        expect(promotion_modal).to_be_visible()
-        expect(promotion_modal).to_contain_text('Add to Personal workspace?')
-        expect(promotion_modal).to_contain_text('comments<script>alert(1)</script>.json will be saved to Personal workspace.')
-        page.get_by_role('button', name='Add to Personal').click()
-        expect(page.get_by_role('button', name='Added to Workspace')).to_be_visible()
+        page.get_by_role('button', name='Save to workspace').click()
+        expect(page.get_by_role('link', name='Saved to workspace')).to_be_visible()
 
         assert len(promote_requests) == 1
         assert promote_requests[0]["conversation_id"] == "generated-tabular-output-test"
@@ -325,7 +332,7 @@ def test_chat_completed_xml_artifact_uses_view_modal(playwright):
         expect(card.get_by_role('button', name='Download XML')).to_be_visible()
         view_button = card.get_by_role('button', name='View generated XML preview', exact=True)
         expect(view_button).to_have_text('View XML')
-        expect(card.get_by_role('button', name='Add to Workspace')).to_be_visible()
+        expect(card.get_by_role('button', name='Save to workspace')).to_be_visible()
 
         view_button.click()
         preview_modal = page.locator('#generated-artifact-preview-modal')
@@ -341,7 +348,7 @@ def test_chat_completed_xml_artifact_uses_view_modal(playwright):
 
 @pytest.mark.ui
 def test_chat_generated_artifact_workspace_promotion_modal_target_selection(playwright):
-    """Validate ambiguous workspace promotion opens a chooser and submits the selected target."""
+    """Another workspace is chosen from the save control's menu and receives the request."""
     _require_ui_env()
 
     promote_requests = []
@@ -374,11 +381,13 @@ def test_chat_generated_artifact_workspace_promotion_modal_target_selection(play
                     "id": "workspace-doc-456",
                     "file_name": "research-ledger.md",
                 },
+                "publication": {"state": "pending_approval", "document_id": "workspace-doc-456"},
             },
             status=202,
         )
 
     page.route("**/api/chat_artifacts/promote", handle_promote)
+    page.route("**/api/chat_artifacts/saves", _answer_saves)
 
     try:
         page.goto(f"{BASE_URL}/chats", wait_until="domcontentloaded")
@@ -436,16 +445,9 @@ def test_chat_generated_artifact_workspace_promotion_modal_target_selection(play
             """
         )
 
-        page.get_by_role('button', name='Add to Workspace').click()
-        promotion_modal = page.locator('#generated-artifact-workspace-modal')
-        expect(promotion_modal).to_be_visible()
-        expect(promotion_modal).to_contain_text('Choose Workspace')
-        expect(promotion_modal).to_contain_text('Personal workspace')
-        expect(promotion_modal).to_contain_text('Research Team')
-
-        page.locator('input[name="generated-artifact-workspace-target"][value="group:research-team"]').check()
-        page.get_by_role('button', name='Add to Selected Workspace').click()
-        expect(page.get_by_role('button', name='Pending Approval')).to_be_visible()
+        page.get_by_role('button', name='Save options for research-ledger.md').click()
+        page.get_by_role('button', name='Save to Research Team').click()
+        expect(page.get_by_text('Waiting for approval')).to_be_visible()
 
         assert len(promote_requests) == 1
         assert promote_requests[0]["conversation_id"] == "generated-artifact-target-selection-test"

@@ -336,6 +336,7 @@ def test_agent_generated_uploads_create_unscreened_documents(intake, tmp_path, s
     namespace = {
         "Any": Any, "Dict": Dict, "os": os, "uuid": uuid,
         "require_generated_file_publication_allowed": lambda: None,
+        "announce_generated_file_ready": lambda *identity: None,
         "_write_temp_generated_file": write_temp,
         "_resolve_group_upload_target_for_current_user": lambda user_id, group_id="", default_group_id="": "group-1",
         "create_document": intake.create_document,

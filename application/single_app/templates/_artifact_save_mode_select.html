@@ -1,0 +1,8 @@
+{# _artifact_save_mode_select.html: the choice for files a conversation makes. Needs save_mode_select_id. #}
+<select class="form-select form-select-sm w-auto" id="{{ save_mode_select_id }}" data-artifact-save-mode
+        data-status-id="{{ save_mode_select_id }}-status">
+    <option value="ask">Ask every time</option>
+    <option value="always">Always save</option>
+    <option value="never">Never save</option>
+</select>
+<span class="small" id="{{ save_mode_select_id }}-status" role="status" aria-live="polite"></span>

@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.372)**
+
+#### New Features
+
+*   **Choose Whether Generated Files Are Saved to Your Workspace**
+    *   Each person chooses **Always save**, **Ask every time** or **Never save** for files a conversation makes, such as Word, Excel and PowerPoint files. It is **Ask every time** until changed, so nothing is saved by itself for existing users. The choice is in User Settings and in the header of My workspace documents, in both interfaces.
+    *   **Save to workspace** replaces **Add to workspace** and saves in one press, without a dialog. Orchestrated files have it too. A menu beside it reaches other workspaces.
+    *   The card says how far a file got, also after a reload: saved, with a link to the document; waiting for approval, with **Cancel request**; not approved, with **Save to my workspace**; or why it cannot be saved.
+    *   A public workspace conversation now saves to the person's own workspace. The public workspace is in the menu.
+    *   (Ref: `functions_artifact_save_mode.py`, `functions_workspace_saves.py`, `functions_generated_file_events.py`, `route_enhanced_citations.py`, `SaveToWorkspaceControl.tsx`, `chat-workspace-save.js`, `test_generated_file_workspace_saves.py`, `SAVE_GENERATED_FILES_TO_WORKSPACE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+#### User Interface Enhancements
+
+*   **Group Saves Follow Roles, and Requests Are Decided Together**
+    *   An Owner, Admin or Document Manager saves a generated file to their group directly. Before, their own files waited for approval too. Other members' files still wait.
+    *   The group's documents page lists waiting files grouped by conversation, with **Approve all** and **Reject all**. The group gets one unread notification per conversation, not one per file.
+    *   (Ref: `functions_artifact_publication.py`, `functions_group_save_requests.py`, `GroupSaveRequestsPanel.tsx`, `group-save-requests.js`)
+
 ### **(v1.0.366)**
 
 #### New Features

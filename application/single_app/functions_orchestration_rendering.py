@@ -51,6 +51,7 @@ from functions_generated_export_registry import (
     DOCUMENT_TRANSFORM_PROFILE,
     resolve_generated_file_export_format,
 )
+from functions_generated_file_events import announce_generated_file_ready
 from functions_generated_file_exports import build_generated_file_export
 from functions_orchestration_artifacts import (
     OUTPUT_SIGN_IN_REQUIRED,
@@ -1304,6 +1305,10 @@ class OrchestrationRenderingService:
             check=lambda current: self._authorize(current, "commit"),
         )
         self._authorize(committed, "read")
+        announce_generated_file_ready(
+            committed["user_id"], committed["conversation_id"],
+            committed["committed_intent"]["artifact"]["artifact_message_id"],
+        )
         return public_output(committed)
 
     def _verify_rendered(self, rendered, source, record, check):
