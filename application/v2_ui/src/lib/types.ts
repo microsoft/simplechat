@@ -235,6 +235,20 @@ export interface DocumentOriginSummary {
     run_started_at?: string;
 }
 
+/** How a document version came in. */
+export type DocumentArrival = 'upload' | 'file_sync' | 'chat' | 'generated' | 'workflow';
+
+/** Server-owned: written once, when a version arrives. Never client-set. */
+export interface DocumentVersionReceipt {
+    schema: 1;
+    arrival?: DocumentArrival;
+    received_at?: string;
+    received_by_display_name?: string;
+    /** Of the exact bytes received. Absent when they could not be read. */
+    sha256?: string;
+    size_bytes?: number;
+}
+
 export interface WorkspaceDocument {
     /** Fresh operation policy, never inferred from personal ownership or chat eligibility. */
     document_actions?: string[];
@@ -264,6 +278,8 @@ export interface WorkspaceDocument {
     last_updated?: string;
     revision_family_id?: string;
     is_current_version?: boolean;
+    /** Absent on versions added while recording was off, and on held versions. */
+    version_receipt?: DocumentVersionReceipt | null;
     /** Entries are `"<user id>,<approval status>"`, not bare ids. */
     shared_user_ids?: string[];
     shared_approval_status?: 'owner' | 'approved' | 'not_approved' | 'none' | string;

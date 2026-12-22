@@ -222,6 +222,14 @@ recording, and neither can be turned off while a group is on hold. Let **Past co
 finish before relying on a hold for older conversations. Placing a hold is through the API in this
 version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
+**Hash each document version and show every version** (`enable_document_version_hashes`, off by
+default) records the SHA-256 hash of each file as it arrives in a personal, group or public
+workspace, with who brought it in, when and how. In the new interface, people can then open the
+list of a document's versions from the documents list. Anyone who can see a document can see who
+added each version. Turn it on before the files you need hashes for are added: earlier versions
+show **Not recorded**. See
+[Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
+
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 

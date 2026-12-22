@@ -168,6 +168,7 @@ def test_no_update_path_can_set_or_change_the_exemption():
     namespace = load_functions("functions_documents.py", {"update_document"}, {
         "SCREENING_FIELD": SCREENING_FIELD, "ScreeningValidationError": ScreeningValidationError,
         "ORIGIN_FIELD_NAMES": document_origin.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
+        "VERSION_RECEIPT_FIELD": "version_receipt",
     })
     reached = []
 
@@ -242,6 +243,7 @@ def intake(screening_on):
         "apply_document_provenance": document_origin.apply_document_provenance,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": service.initial_document_marker,
+        "_new_version_receipt_fields": lambda *args, **kwargs: {},
         "add_file_task_to_file_processing_log": lambda *args, **kwargs: None,
         "log_event": lambda *args, **kwargs: None,
     }
@@ -339,6 +341,7 @@ def test_agent_generated_uploads_create_unscreened_documents(intake, tmp_path, s
         "_write_temp_generated_file": write_temp,
         "_resolve_group_upload_target_for_current_user": lambda user_id, group_id="", default_group_id="": "group-1",
         "create_document": intake.create_document,
+        "ARRIVAL_GENERATED": "generated",
         "update_document": lambda **kwargs: None,
         "process_document_upload_background": lambda **kwargs: processed.append(kwargs),
         "_queue_document_upload_background_task": lambda **kwargs: queued.append(kwargs),

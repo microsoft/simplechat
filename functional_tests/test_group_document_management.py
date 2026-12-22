@@ -321,6 +321,9 @@ def management(environment):
         "ORIGIN_FIELD_NAMES", "DocumentOriginError", "apply_document_provenance", "validate_origin",
         "ORIGIN_KIND_FIELD",
     )})
+    namespace.update(
+        VERSION_RECEIPT_FIELD="version_receipt", _new_version_receipt_fields=lambda *args, **kwargs: {},
+    )
     # Metadata edits apply directly; only the real source-format rule guards a screened rename.
     execute_functions("content_screening/service.py", {"validate_screened_metadata_update"}, namespace)
     execute_document_functions({

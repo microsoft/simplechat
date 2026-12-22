@@ -7664,6 +7664,20 @@ ADMIN_SETTINGS_FIELDS = {
             "notice": "This and conversation recording can't be turned off while a group is on hold.",
             "notice_level": "info",
         },
+        {
+            "key": "enable_document_version_hashes",
+            "type": "switch",
+            "role": "capability",
+            "label": "Hash each document version and show every version",
+            "help": (
+                "Records the SHA-256 hash of each file as it arrives, with who brought it in, "
+                "when, and how: upload, file sync, chat, generated file or workflow. People can "
+                "open the list of a document's versions from the documents list."
+            ),
+            "default": False,
+            "notice": "Versions added while this is off have no hash, and none is added later.",
+            "notice_level": "info",
+        },
     ],
     # ------------------------------------------------------------------
     # Scale / Redis & Caching
@@ -9728,6 +9742,9 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_document_version_hashes": (
+        "Added with the version list in the documents list, which the server-rendered pages do not have."
+    ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
     "enable_workspace_conversation_usage_index": (
         "Added with the workspace conversation list, which the server-rendered pages do not have."

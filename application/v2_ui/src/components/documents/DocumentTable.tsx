@@ -12,11 +12,13 @@
 // `MSA_v2_FINAL(3).docx`, so the extracted title leads and the file name sits under it. When
 // there is no title the file name is promoted rather than captioned with "Untitled".
 
-import { useContext, useEffect, useRef } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { MobileNavigationContext } from '../layout/MobileNavigation';
 import { clsx } from 'clsx';
-import { ArrowDown, ArrowUp, ChevronsUpDown, Users } from 'lucide-react';
-import { groupDocumentOrigin, type DocumentReadScope } from '../../lib/documentReadAdapter';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, Users } from 'lucide-react';
+import {
+    groupDocumentOrigin, type DocumentReadAdapter, type DocumentReadScope,
+} from '../../lib/documentReadAdapter';
 import type {
     DocumentQuery,
     DocumentSortField,
@@ -38,6 +40,7 @@ import {
     DocumentStatusBadge,
     TagChipList,
 } from './documentPresentation';
+import { DocumentVersionList } from './DocumentVersionList';
 
 export interface DocumentColumn {
     id: string;
@@ -106,6 +109,7 @@ export function DocumentTable({
     canDrag,
     canReview,
     onReview,
+    versionReader,
 }: {
     documents: WorkspaceDocument[];
     columns: string[];
@@ -124,7 +128,15 @@ export function DocumentTable({
     canDrag: (document: WorkspaceDocument) => boolean;
     canReview?: (document: WorkspaceDocument) => boolean;
     onReview?: (document: WorkspaceDocument) => void;
+    /** When given, each row can open the list of the document's versions under it. */
+    versionReader?: DocumentReadAdapter;
 }) {
+    const [openVersions, setOpenVersions] = useState<ReadonlySet<string>>(new Set());
+    const toggleVersions = (id: string) => setOpenVersions((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+    });
     const { mobile } = useContext(MobileNavigationContext);
     const activeColumns = DOCUMENT_COLUMNS.filter((column) => mobile ? column.id === 'name' : columns.includes(column.id));
     const selectedIds = new Set(selection.ids);
@@ -206,10 +218,12 @@ export function DocumentTable({
                     const { primary, secondary } = documentDisplayName(document);
                     const tags = normalizeTags(document.tags);
                     const classification = String(document.document_classification ?? '').trim();
+                    const versionsOpen = Boolean(versionReader) && openVersions.has(id);
+                    const versionsRowId = `document-versions-${id}`;
 
                     return (
+                        <Fragment key={id}>
                         <tr
-                            key={id}
                             draggable={available && Boolean(onDragStart) && canDrag(document)}
                             onDragStart={onDragStart ? (event) => onDragStart(event, id) : undefined}
                             onClick={(event) =>
@@ -264,6 +278,20 @@ export function DocumentTable({
                                         return (
                                             <td key={column.id} className="px-2 py-1.5">
                                                 <div className="flex min-w-0 items-center gap-2">
+                                                    {versionReader ? (
+                                                        <button
+                                                            type="button"
+                                                            aria-expanded={versionsOpen}
+                                                            aria-controls={versionsOpen ? versionsRowId : undefined}
+                                                            aria-label={`Versions of ${primary}`}
+                                                            title={versionsOpen ? 'Hide versions' : 'Show versions'}
+                                                            onClick={(event) => { event.stopPropagation(); toggleVersions(id); }}
+                                                            onDoubleClick={(event) => event.stopPropagation()}
+                                                            className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-text-3 hover:bg-surface-2 hover:text-text-1 max-md:min-h-11 max-md:min-w-11"
+                                                        >
+                                                            {versionsOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                                                        </button>
+                                                    ) : null}
                                                     <DocumentIcon document={document} />
                                                     <div className="min-w-0 flex-1">
                                                         <button
@@ -375,6 +403,15 @@ export function DocumentTable({
                                 }
                             })}
                         </tr>
+                        {versionReader && versionsOpen ? (
+                            <tr id={versionsRowId} className="border-b border-edge/60 bg-surface-2/40">
+                                <td />
+                                <td colSpan={Math.max(1, activeColumns.length)} className="px-2 pb-2">
+                                    <DocumentVersionList document={document} reader={versionReader} showReceipts />
+                                </td>
+                            </tr>
+                        ) : null}
+                        </Fragment>
                     );
                 })}
             </tbody>

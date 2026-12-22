@@ -69,7 +69,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.identity import get_bearer_token_provider
 from bs4 import BeautifulSoup
 from datetime import datetime, timedelta, timezone
-from flask import jsonify
+from flask import has_request_context, jsonify
 from langchain_text_splitters import (
     MarkdownHeaderTextSplitter,
     RecursiveCharacterTextSplitter,
@@ -114,6 +114,12 @@ from functions_document_origin import (
     DocumentOriginError,
     apply_document_provenance,
     validate_origin,
+)
+from functions_document_version_receipt import (
+    VERSION_RECEIPT_FIELD,
+    DocumentVersionReceiptError,
+    build_version_receipt,
+    version_hashes_enabled,
 )
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING,
@@ -1996,6 +2002,44 @@ def _build_carried_forward_metadata(document_item, is_group=False):
 
     return carried_forward
 
+
+def _document_receiver_name(user_id):
+    """Return the name of the person who brought a version in, or None when it isn't known."""
+    person = (get_current_user_info() or {}) if has_request_context() else {}
+    if person.get("userId") == user_id and person.get("displayName"):
+        return person["displayName"]
+    try:
+        stored = cosmos_user_settings_container.read_item(item=user_id, partition_key=user_id)
+    except CosmosResourceNotFoundError:
+        return None
+    except Exception as error:
+        log_event(
+            "[DOCUMENTS] The name on a document version's receipt could not be read.",
+            extra={"user_id": user_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return None
+    return stored.get("display_name")
+
+
+def _new_version_receipt_fields(document_id, user_id, received_at, **details):
+    """Return the receipt field of a new version, or nothing while the setting is off."""
+    if not version_hashes_enabled(get_settings()):
+        return {}
+    details["display_name"] = _document_receiver_name(user_id)
+    try:
+        receipt = build_version_receipt(user_id=user_id, received_at=received_at, **details)
+    except OSError as error:
+        log_event(
+            "[DOCUMENTS] A document version was saved without a hash because its file could not be read.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.ERROR,
+        )
+        details["source_file_path"] = None
+        receipt = build_version_receipt(user_id=user_id, received_at=received_at, **details)
+    return {VERSION_RECEIPT_FIELD: receipt}
+
+
 def create_document(
     file_name,
     user_id,
@@ -2011,12 +2055,18 @@ def create_document(
     origin=None,
     server_tags=None,
     screening_exemption=None,
+    arrival=None,
+    source_sha256=None,
+    source_size=None,
 ):
     """Create or version a document record.
 
     ``origin``, ``server_tags`` and ``screening_exemption`` are server-only: callers pass them only
     from server-held workflow, chat, or generated-content bindings, never from client input. Each
     version stores only its own origin and exemption.
+
+    ``arrival`` says how the version came in (``functions_document_version_receipt``). A caller with
+    no local file passes the ``source_sha256`` and ``source_size`` it already checked.
     """
     if origin is not None:
         # Validated before any earlier revision is archived, so a malformed origin can never
@@ -2138,6 +2188,16 @@ def create_document(
                 group_id=group_id,
                 public_workspace_id=public_workspace_id,
             )
+            # The exact file bytes were hashed just now, so they are not read again.
+            source_sha256 = staged_xsd_source["inspection"]["sha256"]
+            source_size = staged_xsd_source["inspection"].get("byte_size")
+
+        # Hashed before an earlier version is archived, from the file as it was received.
+        receipt_fields = _new_version_receipt_fields(
+            document_id, user_id, current_time,
+            arrival=arrival, origin=origin, source_file_path=source_file_path,
+            source_sha256=source_sha256, source_size=source_size,
+        )
 
         existing_documents = list(
             cosmos_container.query_items(
@@ -2333,6 +2393,7 @@ def create_document(
                     "xsd_blob_etag": staged_xsd_source.get("blob_etag"),
                 })
         apply_document_provenance(document_metadata, origin=origin, server_tags=server_tags)
+        document_metadata.update(receipt_fields)
         if screening_exemption is not None:
             # Stored before the marker is chosen, so a generated version is never enrolled.
             document_metadata[SCREENING_EXEMPTION_FIELD] = dict(screening_exemption)
@@ -3520,6 +3581,8 @@ def update_document(**kwargs):
     if any(field_name in kwargs for field_name in ORIGIN_FIELD_NAMES):
         # Origin is written only when a version is created; no update path may set or change it.
         raise DocumentOriginError()
+    if VERSION_RECEIPT_FIELD in kwargs:
+        raise DocumentVersionReceiptError()
     document_id = kwargs.get('document_id')
     user_id = kwargs.get('user_id')
     group_id = kwargs.get('group_id')
@@ -6791,8 +6854,13 @@ def get_document_versions(user_id, document_id, group_id=None, public_workspace_
             or current_document_id
             or document_id
         )
-        return [
-            {
+        versions = []
+        for doc in sorted_family:
+            # A held version's receipt and status follow the same rules as its other fields.
+            payload = public_document_payload(doc)
+            screening = {SCREENING_FIELD: payload[SCREENING_FIELD]} if SCREENING_FIELD in payload else {}
+            versions.append({
+                **screening,
                 'id': doc.get('id'),
                 'file_name': doc.get('file_name'),
                 'title': doc.get('title'),
@@ -6800,9 +6868,10 @@ def get_document_versions(user_id, document_id, group_id=None, public_workspace_
                 'upload_date': doc.get('upload_date'),
                 'revision_family_id': doc.get('revision_family_id') or revision_family_id,
                 'is_current_version': doc.get('id') == current_document_id,
-            }
-            for doc in sorted_family
-        ]
+                'status': payload.get('status'),
+                VERSION_RECEIPT_FIELD: payload.get(VERSION_RECEIPT_FIELD),
+            })
+        return versions
 
     except Exception as e:
         return []
