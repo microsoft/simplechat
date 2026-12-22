@@ -4,7 +4,7 @@ on:
   push:
     branches: [Development]
   pull_request:
-    branches: [Development]
+    branches: [Development, feature/content-governance]  # Temporary: remove when feature/content-governance merges into Development (#2177)
     paths:
       - 'application/**'
       - 'docs/**'

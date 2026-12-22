@@ -10,7 +10,7 @@ name: Functional test suite
 
 on:
   pull_request:
-    branches: [Development, Staging, main]
+    branches: [Development, Staging, main, feature/content-governance]  # Temporary: remove when feature/content-governance merges into Development (#2177)
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ concurrency:
 env:
   # Pull requests into Development run the selected Python test files; everything
   # else runs all of them.
-  SELECT_ARGS: ${{ (github.event_name == 'pull_request' && github.base_ref == 'Development') && format('--base origin/{0}', github.base_ref) || '--all' }}
+  SELECT_ARGS: ${{ (github.event_name == 'pull_request' && (github.base_ref == 'Development' || github.base_ref == 'feature/content-governance')) && format('--base origin/{0}', github.base_ref) || '--all' }}
 
 jobs:
   known-failures-shrink-only:

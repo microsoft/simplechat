@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - Development
+      - feature/content-governance  # Temporary: remove when feature/content-governance merges into Development (#2177)
     types:
       - opened
       - reopened

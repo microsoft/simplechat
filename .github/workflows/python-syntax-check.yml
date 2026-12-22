@@ -6,6 +6,7 @@ on:
       - main
       - Development
       - paullizer-react-v2-ui  # Temporary: remove when paullizer-react-v2-ui merges into Development (#1571)
+      - feature/content-governance  # Temporary: remove when feature/content-governance merges into Development (#2177)
     paths:
       - 'application/single_app/**.py'
       - 'scripts/**.py'
