@@ -170,7 +170,7 @@ default was set from the CSV results; no Excel file near that size was measured.
 
 `functional_tests/test_upload_size_limits.py` covers the defaults and fallback, each type's limit, the
 messages, admin field parity, the refusals on every upload route with a count of the bytes read, the 413
-body and the browser table. It also runs both browser checks (`test_upload_size_limits_logic.mjs`) and
+body and the browser table. It also runs both browser checks (`test_support/upload_size_limits_probe.mjs`) and
 compares their messages with the server's.
 
 ## Known limitations

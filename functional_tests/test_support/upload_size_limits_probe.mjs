@@ -1,4 +1,4 @@
-// test_upload_size_limits_logic.mjs
+// upload_size_limits_probe.mjs
 // Version: 1.0.343
 // Implemented in: 1.0.343
 // Runs the real classic (static/js/upload-size-limits.js) and V2 (lib/uploadSizeLimits.ts) picker
@@ -7,13 +7,13 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import './test_support/tsResolve.mjs';
+import './tsResolve.mjs';
 
 const { limits, cases } = JSON.parse(readFileSync(0, 'utf8'));
 
 globalThis.window = { uploadSizeLimits: limits };
-await import('../application/single_app/static/js/upload-size-limits.js');
-const { uploadSizeRefusal } = await import('../application/v2_ui/src/lib/uploadSizeLimits.ts');
+await import('../../application/single_app/static/js/upload-size-limits.js');
+const { uploadSizeRefusal } = await import('../../application/v2_ui/src/lib/uploadSizeLimits.ts');
 
 for (const { name, size, expected } of cases) {
     const file = { name, size };
@@ -22,6 +22,6 @@ for (const { name, size, expected } of cases) {
 }
 
 // An older server sends the general limit without the table.
-assert.match(uploadSizeRefusal({ name: 'a.png', size: 3 * 1024 * 1024 }, { max_file_size_mb: 2 }), /limit is 2 MB/);
+assert.match(uploadSizeRefusal({ name: 'a.png', size: 3 * 1024 * 1024 }, { settings: { max_file_size_mb: 2 } }), /limit is 2 MB/);
 assert.equal(uploadSizeRefusal({ name: 'a.png', size: 1 }, undefined), null);
 console.log(`ok ${cases.length} files refused or accepted as the server does`);

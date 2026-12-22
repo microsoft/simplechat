@@ -3,10 +3,15 @@
 /**
  * Refuses an oversized file before it is sent, with the message the server would give.
  * The table is the server's own (`build_upload_size_limits` in functions_upload_limits.py),
- * delivered in the bootstrap settings. The server applies the same limits to every upload.
+ * delivered in the bootstrap. The server applies the same limits to every upload.
  */
 
 const BYTES_PER_MB = 1024 * 1024;
+
+export interface UploadSizeLimits {
+    max_file_size_mb: number;
+    categories: UploadSizeCategory[];
+}
 
 interface UploadSizeCategory {
     id: string;
@@ -16,9 +21,10 @@ interface UploadSizeCategory {
     reason: string;
 }
 
-interface UploadLimitSettings {
-    max_file_size_mb?: number;
-    upload_size_limits?: { max_file_size_mb: number; categories: UploadSizeCategory[] };
+/** The part of the bootstrap this reads. An older server sends the general limit without the table. */
+export interface UploadLimitSource {
+    settings?: { max_file_size_mb?: unknown };
+    upload_size_limits?: UploadSizeLimits;
 }
 
 /** Rounded up so a file just over a limit never reads as equal to it. */
@@ -27,9 +33,12 @@ function formatMegabytes(sizeBytes: number): string {
     return tenths % 10 === 0 ? `${tenths / 10} MB` : `${(tenths / 10).toFixed(1)} MB`;
 }
 
-export function uploadSizeRefusal(file: { name: string; size: number }, settings: unknown): string | null {
-    const { max_file_size_mb: savedMb, upload_size_limits: limits } = (settings ?? {}) as UploadLimitSettings;
-    const generalMb = Number(limits?.max_file_size_mb ?? savedMb);
+export function uploadSizeRefusal(
+    file: { name: string; size: number },
+    bootstrap: UploadLimitSource | null | undefined,
+): string | null {
+    const limits = bootstrap?.upload_size_limits;
+    const generalMb = Number(limits?.max_file_size_mb ?? bootstrap?.settings?.max_file_size_mb);
     if (!(generalMb > 0)) {
         return null;
     }

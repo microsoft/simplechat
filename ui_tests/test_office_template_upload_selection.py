@@ -120,7 +120,7 @@ def test_react_upload_validation_accepts_templates_but_not_active_formats(page):
     page.goto("http://simplechat.test/")
     checks = page.evaluate("""() => ['dotx','potx','dotm','potm'].map(extension => ({
         extension,
-        result: UploadRules.chatUploadValidationError(new File(['template'], `reference.${extension}`), true, { max_file_size_mb: 16 })
+        result: UploadRules.chatUploadValidationError(new File(['template'], `reference.${extension}`), true, { settings: { max_file_size_mb: 16 } })
     }))""")
     assert [entry["result"] for entry in checks[:2]] == [None, None]
     assert all(entry["result"] == "This file type is not supported for chat uploads." for entry in checks[2:])

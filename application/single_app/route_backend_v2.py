@@ -1388,7 +1388,8 @@ def register_route_backend_v2(bp):
                 "workspace_uploads": workspace_uploads,
                 "safety_warnings": {"pending": pending_safety_warnings},
                 "session": session_block,
-                "settings": {**public_settings, "upload_size_limits": build_upload_size_limits(settings)},
+                "settings": public_settings,
+                "upload_size_limits": build_upload_size_limits(settings),
             }
 
             response = jsonify(payload)

@@ -7759,10 +7759,10 @@
         "inherited_bases": [
           "FakeCosmosContainer"
         ],
-        "imports_sha256": "b33aac7d8cb283a097c1feb2256ff82c9981bb1940cdeb364031e0fa913fd9d4"
+        "imports_sha256": "5f63987f901e2057f0420bcb3fa1f7d641f49733db935f201c5591811a2c3d09"
       },
       "classification": "sdk-default",
-      "contract": "Projection test container inherits partition routing, ETag checks, query filtering and injected failures from the existing model; read/upsert/replace responses are installed-SDK CosmosDict and query rows remain plain dictionaries.",
+      "contract": "Projection test container inherits partition routing, ETag checks, query filtering and injected failures from the existing model; read/upsert/replace responses are installed-SDK CosmosDict and query rows remain plain dictionaries. Re-review at 1.0.343: the double itself is unchanged; the test file imports load_upload_limits to supply the real upload limit helpers, which changed only the imports fingerprint.",
       "tests": [
         "functional_tests/test_workspace_metadata_outcomes.py::test_metadata_outcome_round_trips_through_sdk_access_projection",
         "functional_tests/test_workspace_metadata_outcomes.py::test_public_picker_route_uses_sdk_projection_and_filtered_paging"

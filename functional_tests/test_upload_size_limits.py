@@ -291,7 +291,7 @@ def test_app_applies_the_ceiling_and_request_class():
 
 
 def test_both_pickers_refuse_with_the_server_message():
-    logic = Path(__file__).with_name("test_upload_size_limits_logic.mjs")
+    logic = Path(__file__).parent / "test_support" / "upload_size_limits_probe.mjs"
     cases = [
         ("report.docx", 620 * MB), ("report.docx", 500 * MB), ("report.docx", 500 * MB + 1),
         ("data.json", 6000 * MB), ("photo.PNG", 65 * MB), ("noextension", 5001 * MB),

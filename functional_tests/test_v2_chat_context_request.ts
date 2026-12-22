@@ -452,11 +452,11 @@ check('upload states ignore filenames and stage details without relaxing real fa
 
 check('upload validation preserves chat format, account and size gates', () => {
     const text = new File(['source'], 'notes.txt');
-    assert.equal(chatUploadValidationError(text, true, { max_file_size_mb: 10 }), null);
-    assert.match(chatUploadValidationError(text, false, { max_file_size_mb: 10 })!, /account/);
-    assert.match(chatUploadValidationError(new File(['x'], 'code.exe'), true, { max_file_size_mb: 10 })!, /file type/);
-    assert.match(chatUploadValidationError(new File(['x'.repeat(1025)], 'brief.pdf'), true, { max_file_size_mb: 0.0009 })!, /limit/);
-    assert.equal(chatUploadValidationError(new File(['data'], 'REPORT.XLSX'), true, { max_file_size_mb: 10 }), null);
+    assert.equal(chatUploadValidationError(text, true, { settings: { max_file_size_mb: 10 } }), null);
+    assert.match(chatUploadValidationError(text, false, { settings: { max_file_size_mb: 10 } })!, /account/);
+    assert.match(chatUploadValidationError(new File(['x'], 'code.exe'), true, { settings: { max_file_size_mb: 10 } })!, /file type/);
+    assert.match(chatUploadValidationError(new File(['x'.repeat(1025)], 'brief.pdf'), true, { settings: { max_file_size_mb: 0.0009 } })!, /limit/);
+    assert.equal(chatUploadValidationError(new File(['data'], 'REPORT.XLSX'), true, { settings: { max_file_size_mb: 10 } }), null);
 });
 
 check('clipboard items preserve file order without duplicating the files fallback', () => {
@@ -505,7 +505,7 @@ check('nameless clipboard images receive distinct MIME-based names without chang
     assert.deepEqual(result.map((file) => file.lastModified), [1234, 1234, 5678]);
     assert.deepEqual(contents, ['PNG bytes', 'PNG bytes', 'JPEG bytes']);
     for (const file of result) {
-        const error = chatUploadValidationError(file, true, { max_file_size_mb: 25 });
+        const error = chatUploadValidationError(file, true, { settings: { max_file_size_mb: 25 } });
         assert.equal(error, null);
     }
 });
@@ -535,7 +535,7 @@ check('normalizing transfer names never broadens allowed formats or renames real
     const unknown = new File(['unknown'], '', { type: 'application/octet-stream' });
     const webp = new File(['unsupported image'], '', { type: 'image/webp' });
     const result = chatTransferFiles({ files: [unsupported, unknown, webp] }, 'paste');
-    const errors = result.map((file) => chatUploadValidationError(file, true, { max_file_size_mb: 25 }));
+    const errors = result.map((file) => chatUploadValidationError(file, true, { settings: { max_file_size_mb: 25 } }));
     assert.equal(result[0], unsupported);
     assert.match(result[1].name, /\.bin$/);
     assert.match(result[2].name, /\.bin$/);

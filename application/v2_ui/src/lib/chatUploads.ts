@@ -11,7 +11,7 @@ import {
 } from './endpoints';
 import { documentStatus } from './documentExplorer';
 import { isDocumentProcessingComplete } from './documentProcessingStatus';
-import { uploadSizeRefusal } from './uploadSizeLimits';
+import { uploadSizeRefusal, type UploadLimitSource } from './uploadSizeLimits';
 import type { ComposerDraft, ComposerReference, ComposerUpload } from './composerDraft';
 import type { ChatMessage, WorkspaceDocument } from './types';
 import type { Dispatch, SetStateAction } from 'react';
@@ -107,7 +107,7 @@ export function isBrowserRenderableImageFileName(fileName: string): boolean {
 export function chatUploadValidationError(
     file: File,
     enabled: boolean,
-    settings: unknown,
+    bootstrap: UploadLimitSource | null | undefined,
 ): string | null {
     if (!enabled) {
         return 'File uploads are not available for your account.';
@@ -116,7 +116,7 @@ export function chatUploadValidationError(
     if (!CHAT_UPLOAD_ACCEPT.split(',').includes(extension)) {
         return 'This file type is not supported for chat uploads.';
     }
-    return uploadSizeRefusal(file, settings);
+    return uploadSizeRefusal(file, bootstrap);
 }
 
 export async function ensureChatUploadFileReadable(file: File): Promise<void> {

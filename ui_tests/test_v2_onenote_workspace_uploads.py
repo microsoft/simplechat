@@ -169,7 +169,7 @@ def test_unsupported_and_oversized_notebooks_never_send_a_request(onenote_ui):
     ui.page.get_by_label("Upload workspace documents", exact=True).set_input_files({
         "name": "Too large.onepkg", "mimeType": "application/onenote", "buffer": b"x" * (1024 * 1024 + 1),
     })
-    expect(ui.page.get_by_text("Too large.onepkg exceeds the 1 MB limit.", exact=True)).to_be_visible()
+    expect(ui.page.get_by_text('"Too large.onepkg" is 1.1 MB. The upload limit is 1 MB.', exact=True)).to_be_visible()
     assert state["uploads"] == []
 
 

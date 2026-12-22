@@ -199,7 +199,8 @@ function ScopedDocumentExplorer({
 }: DocumentExplorerProps & { reader: DocumentReadAdapter; operations: DocumentOperationAdapter; scopeKey: string }) {
     const navigate = useNavigate();
     const features = useBootstrapStore((state) => state.data?.features);
-    const settings = useBootstrapStore((state) => state.data?.settings);
+    const bootstrap = useBootstrapStore((state) => state.data);
+    const settings = bootstrap?.settings;
     const uploadCategories = useBootstrapStore((state) => state.data?.workspace_uploads?.categories);
     const allowedExtensions = useMemo(
         () => uploadCategories
@@ -1046,7 +1047,7 @@ function ScopedDocumentExplorer({
             }
 
             const tooLarge = files.flatMap((file) => {
-                const refusal = uploadSizeRefusal(file, settings);
+                const refusal = uploadSizeRefusal(file, bootstrap);
                 return refusal ? [{ file, refusal }] : [];
             });
             if (tooLarge.length) {
@@ -1113,7 +1114,7 @@ function ScopedDocumentExplorer({
                 finishMutation();
             }
         },
-        [operationTargets, beginMutation, finishMutation, refreshAll, settings, allowedExtensions, agreementGate.confirm, scopeKey],
+        [operationTargets, beginMutation, finishMutation, refreshAll, bootstrap, allowedExtensions, agreementGate.confirm, scopeKey],
     );
 
     const onStopUpload = useCallback(() => {
