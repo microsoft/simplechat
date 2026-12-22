@@ -33,6 +33,21 @@ class FakeCosmosResourceNotFoundError(Exception):
     """Minimal Cosmos not-found exception for isolated behavior tests."""
 
 
+class ConversationHeldError(PermissionError):
+    """Stands in for functions_legal_hold.ConversationHeldError."""
+
+
+def hold_check(held_ids=()):
+    """What functions_legal_hold.assert_conversation_deletable does for the given held ids."""
+    def assert_conversation_deletable(conversation):
+        if conversation['id'] in held_ids:
+            raise ConversationHeldError(conversation['id'])
+    return {
+        'ConversationHeldError': ConversationHeldError,
+        'assert_conversation_deletable': assert_conversation_deletable,
+    }
+
+
 class FakeContainer:
     """In-memory Cosmos container with the operations used by cleanup helpers."""
 
@@ -455,6 +470,7 @@ def build_collaboration_cleanup_namespace(
                 copy.deepcopy(conversation)
             )
         ),
+        **hold_check(),
         'deleted_conversation_state': load_deleted_conversation_state(),
         'mark_conversation_usage_state': (
             lambda conversation_id, state: effects['usage_states'].append((conversation_id, state))
@@ -833,6 +849,7 @@ def test_public_grounded_deletion_logs_the_governing_workspace():
             )
         ),
         'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
+        **hold_check(),
         'deleted_conversation_state': load_deleted_conversation_state(),
         'mark_conversation_usage_state': lambda conversation_id, state: None,
         'invalidate_conversation_cache_for_item': lambda item, reason: None,
@@ -1064,7 +1081,7 @@ def test_personal_run_takes_back_chats_from_deleted_public_workspaces():
             ]
         return chat
 
-    def run_personal_retention(existing_public_workspace_ids):
+    def run_personal_retention(existing_public_workspace_ids, held_ids=()):
         conversations = FakeContainer([
             aged_chat('plain'),
             aged_chat('live-grounded', 'public-live'),
@@ -1088,6 +1105,7 @@ def test_personal_run_takes_back_chats_from_deleted_public_workspaces():
             ),
             'delete_blob_backed_chat_message_files': lambda *args, **kwargs: None,
             'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
+            **hold_check(held_ids),
             'deleted_conversation_state': load_deleted_conversation_state(),
             'mark_conversation_usage_state': lambda conversation_id, state: None,
             'invalidate_conversation_cache_for_item': lambda item, reason: None,
@@ -1143,6 +1161,12 @@ def test_personal_run_takes_back_chats_from_deleted_public_workspaces():
     result, conversations, _ = run_personal_retention(None)
     assert [detail['id'] for detail in result['details']] == ['plain']
     assert set(conversations.items) == {'live-grounded', 'orphaned'}
+
+    # A conversation on legal hold is kept, and the rest of the run carries on.
+    result, conversations, deletion_logs = run_personal_retention(frozenset({'public-live'}), {'orphaned'})
+    assert [detail['id'] for detail in result['details']] == ['plain']
+    assert set(conversations.items) == {'live-grounded', 'orphaned'}
+    assert [log['conversation_id'] for log in deletion_logs] == ['plain']
     return True
 
 

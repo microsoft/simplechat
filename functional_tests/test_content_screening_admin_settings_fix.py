@@ -75,6 +75,7 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         "EMBEDDING_VECTOR_PROFILE_KEY": embedding_profile.EMBEDDING_VECTOR_PROFILE_KEY,
         "preflight_embedding_settings": Mock(),
         "get_settings": Mock(side_effect=lambda **kwargs: deepcopy(settings)),
+        "legal_hold_setting_errors": lambda *_args: {},
         "normalize_admin_settings_updates": fields.normalize_admin_settings_updates,
         "get_admin_settings_api_secret_fields": set,
         "get_secret_field_keys": set,

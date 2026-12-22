@@ -2105,6 +2105,52 @@ def log_general_admin_action(
         return False
 
 
+def log_legal_hold_placed(
+    group_id: str,
+    user_id: str,
+    user_email: str,
+    reason: str,
+    case_number: str = '',
+    from_control_center: bool = False
+) -> None:
+    """
+    Record that a group was put on legal hold. The hold itself also names who placed it and why.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the person who placed the hold
+        user_email (str): Email of the person who placed the hold
+        reason (str): Why the hold was placed
+        case_number (str): The matter it belongs to, if one was given
+        from_control_center (bool): True when an administrator placed it in Control Center
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'legal_hold_placed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'legal_hold': {
+                'source': 'control_center' if from_control_center else 'workspace',
+                'reason': reason,
+                'case_number': case_number,
+            },
+            'description': 'Placed a legal hold on the group',
+        })
+    except Exception as error:
+        log_event(
+            message='A legal hold was placed but its activity record could not be saved.',
+            extra={'group_id': group_id, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_conversation_list_access(
     user_id: str,
     user_email: str,

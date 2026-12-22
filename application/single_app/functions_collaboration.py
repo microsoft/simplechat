@@ -73,6 +73,7 @@ from functions_group import (
     find_group_by_id,
     get_user_groups,
 )
+from functions_legal_hold import assert_conversation_deletable
 from functions_message_artifacts import filter_assistant_artifact_items
 from functions_message_deletion import exclude_soft_deleted_messages
 from functions_message_image_revisions import (
@@ -2153,6 +2154,7 @@ def delete_collaboration_message(conversation_id, message_id, current_user_id):
 
     if not can_delete_message:
         raise PublicPermissionError('You can only delete your own shared messages')
+    assert_conversation_deletable(conversation_doc)
 
     # Load Analyze cleanup only on deletion; a mirrored message never deletes its origin.
     from functions_chat_analysis_cleanup import cleanup_chat_analysis_messages
@@ -2672,6 +2674,7 @@ def _delete_collaboration_conversation_records(
             raise PublicPermissionError('The shared conversation changed before it could be deleted.')
         conversation_doc = live_conversation_doc
 
+    assert_conversation_deletable(conversation_doc)
     _cancel_collaboration_pending_deliveries(conversation_doc)
 
     # Orchestrate's backing record, stored under this shared conversation's id, goes with it.

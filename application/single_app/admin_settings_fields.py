@@ -7649,6 +7649,21 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
         },
+        {
+            "key": "enable_legal_hold",
+            "type": "switch",
+            "role": "capability",
+            "label": "Legal hold on group workspaces",
+            "help": (
+                "A group's Owner or Admin, or a Control Center administrator, can put the group on "
+                "hold. Conversations that used its documents then can't be deleted, by people or "
+                "by retention."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+            "notice": "This and conversation recording can't be turned off while a group is on hold.",
+            "notice_level": "info",
+        },
     ],
     # ------------------------------------------------------------------
     # Scale / Redis & Caching
@@ -9713,6 +9728,7 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
     "enable_workspace_conversation_usage_index": (
         "Added with the workspace conversation list, which the server-rendered pages do not have."
     ),

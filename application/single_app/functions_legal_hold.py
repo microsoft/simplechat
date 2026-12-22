@@ -1,0 +1,193 @@
+# functions_legal_hold.py
+"""Legal hold on a group workspace: what is held, and whether a conversation may be deleted.
+
+A hold is stored on the group as ``lifecycle.hold``. While it is active, conversations that used
+the group's documents can't be deleted by a person or by retention. A conversation is held when
+either is true:
+
+- the usage index lists it for the held group, or
+- the conversation itself names the group. This covers one the index has not reached yet. It can
+  hold a conversation that never read a document, which is the safe side to be wrong on.
+
+Nothing here runs unless legal hold is turned on in Admin Settings, and neither it nor the usage
+index can be turned off while a hold is active. When it is on and the check can't be completed, the
+delete is refused: a delete can be tried again, and destroyed evidence can't be brought back.
+
+The application removing its own unfinished work, such as an answer that was canceled while it was
+being written, is not a deletion by a person or by retention and is not checked.
+
+``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``.
+"""
+
+import logging
+from datetime import datetime, timezone
+
+from functions_appinsights import log_event
+from functions_group import update_group_document_with_etag_guard
+from functions_settings import get_settings
+from functions_workspace_conversation_usage import USAGE_INDEX_ENABLED_SETTING, usage_scope_key
+from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
+
+
+LEGAL_HOLD_ENABLED_SETTING = 'enable_legal_hold'
+HOLD_REASON_MAX_LENGTH = 1000
+HOLD_CASE_NUMBER_MAX_LENGTH = 100
+_CONVERSATION_LINKS = (
+    'id', 'collaboration_conversation_id', 'source_conversation_id', 'legacy_source_conversation_id',
+)
+
+
+class ConversationHeldError(PublicPermissionError):
+    """The conversation is held. The message does not say by whom or for which matter."""
+
+    status_code = 409
+    code = 'conversation_retained'
+
+    def __init__(self):
+        super().__init__('Your organization is keeping this conversation, so it can\'t be deleted.')
+
+
+class LegalHoldUnavailableError(PublicPermissionError):
+    """The check could not be completed, so nothing may be deleted."""
+
+    status_code = 503
+    code = 'conversation_retention_unavailable'
+
+    def __init__(self):
+        super().__init__('This can\'t be deleted right now. Try again later.')
+
+
+class LegalHoldConflictError(PublicError):
+    """The group is already on hold."""
+
+
+def _text(value):
+    return str(value or '').strip()
+
+
+def legal_hold_enabled(settings):
+    return (settings or {}).get(LEGAL_HOLD_ENABLED_SETTING) is True
+
+
+def active_hold(group):
+    """The group's active hold, or None."""
+    lifecycle = (group or {}).get('lifecycle')
+    hold = lifecycle.get('hold') if isinstance(lifecycle, dict) else None
+    return hold if isinstance(hold, dict) and hold.get('active') is True else None
+
+
+def list_held_group_ids():
+    """The ids of every group with an active hold. Raises when they can't be read."""
+    from config import cosmos_groups_container
+    return {
+        _text(group_id) for group_id in cosmos_groups_container.query_items(
+            query='SELECT VALUE c.id FROM c WHERE c.lifecycle.hold.active = true',
+            enable_cross_partition_query=True,
+        )
+    }
+
+
+def _groups_named_by(conversation):
+    """Every group the conversation itself names."""
+    scope = conversation.get('scope')
+    named = {_text(conversation.get('group_id')), _text(scope.get('group_id')) if isinstance(scope, dict) else ''}
+    for entry in conversation.get('context') or []:
+        if isinstance(entry, dict) and entry.get('scope') == 'group':
+            named.add(_text(entry.get('id')))
+    return named - {''}
+
+
+def conversation_is_held(conversation, held_group_ids):
+    """Whether one of ``held_group_ids`` holds the conversation. Raises when the index can't be read."""
+    if not held_group_ids:
+        return False
+    if _groups_named_by(conversation) & held_group_ids:
+        return True
+    from config import cosmos_workspace_conversation_usage_container
+    # A shared conversation and its hidden source are one conversation, listed under the shared id.
+    conversation_ids = sorted({_text(conversation.get(name)) for name in _CONVERSATION_LINKS} - {''})
+    return any(True for _ in cosmos_workspace_conversation_usage_container.query_items(
+        query=(
+            'SELECT TOP 1 VALUE c.id FROM c WHERE ARRAY_CONTAINS(@conversation_ids, c.conversation_id) '
+            'AND ARRAY_CONTAINS(@scope_keys, c.scope_key)'
+        ),
+        parameters=[
+            {'name': '@conversation_ids', 'value': conversation_ids},
+            {'name': '@scope_keys', 'value': [usage_scope_key('group', group_id) for group_id in sorted(held_group_ids)]},
+        ],
+        enable_cross_partition_query=True,
+    ))
+
+
+def assert_conversation_deletable(conversation):
+    """Refuse to delete a held conversation or anything in it. Call before changing anything."""
+    if not legal_hold_enabled(get_settings()):
+        return
+    conversation = conversation or {}
+    try:
+        held = conversation_is_held(conversation, list_held_group_ids())
+    except Exception as error:
+        log_event(
+            '[LEGAL_HOLD] A delete was refused because the hold could not be checked.',
+            extra={'conversation_id': _text(conversation.get('id')), 'error_type': type(error).__name__},
+            level=logging.ERROR, exceptionTraceback=True,
+        )
+        raise LegalHoldUnavailableError() from error
+    if held:
+        raise ConversationHeldError()
+
+
+def place_legal_hold(group_id, *, user_id, user_email, user_name, reason, case_number=''):
+    """Put a group on hold and return the hold."""
+    settings = get_settings()
+    if not legal_hold_enabled(settings):
+        raise PublicPermissionError('Legal hold is not turned on.')
+    if settings.get(USAGE_INDEX_ENABLED_SETTING) is not True:
+        raise PublicPermissionError('Turn on recording of which conversations use workspace documents first.')
+    reason, case_number = _text(reason), _text(case_number)
+    if not reason:
+        raise PublicValueError('Enter a reason for the hold.')
+    if len(reason) > HOLD_REASON_MAX_LENGTH or len(case_number) > HOLD_CASE_NUMBER_MAX_LENGTH:
+        raise PublicValueError('The reason or case number is too long.')
+    hold = {
+        'active': True, 'reason': reason, 'case_number': case_number,
+        'placed_at': datetime.now(timezone.utc).isoformat(),
+        'placed_by': {'user_id': user_id, 'email': _text(user_email), 'display_name': _text(user_name)},
+    }
+
+    def apply_changes(group):
+        if active_hold(group):
+            raise LegalHoldConflictError('This group is already on legal hold.')
+        lifecycle = group.get('lifecycle')
+        group['lifecycle'] = {**(lifecycle if isinstance(lifecycle, dict) else {}), 'hold': hold}
+        return group
+
+    if update_group_document_with_etag_guard(group_id, apply_changes, cache_reason=None) is None:
+        raise PublicLookupError('Group not found.')
+    return hold
+
+
+def legal_hold_setting_errors(updates, current_settings):
+    """Field errors for a settings save that would leave an active hold without its protection."""
+    needed = (LEGAL_HOLD_ENABLED_SETTING, USAGE_INDEX_ENABLED_SETTING)
+    after = {**(current_settings or {}), **updates}
+    errors = {}
+    if after.get(LEGAL_HOLD_ENABLED_SETTING) is True and after.get(USAGE_INDEX_ENABLED_SETTING) is not True:
+        errors[LEGAL_HOLD_ENABLED_SETTING] = 'Legal hold needs recording of which conversations use workspace documents.'
+    turned_off = [
+        name for name in needed
+        if name in updates and updates[name] is not True and (current_settings or {}).get(name) is True
+    ]
+    if turned_off and legal_hold_enabled(current_settings):
+        try:
+            held = bool(list_held_group_ids())
+        except Exception as error:
+            log_event(
+                '[LEGAL_HOLD] Active holds could not be read for a settings change.',
+                extra={'error_type': type(error).__name__}, level=logging.ERROR, exceptionTraceback=True,
+            )
+            errors.update({name: 'Active legal holds could not be checked. Try again.' for name in turned_off})
+        else:
+            if held:
+                errors.update({name: 'This can\'t be turned off while a group is on legal hold.' for name in turned_off})
+    return errors
