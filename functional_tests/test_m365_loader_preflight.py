@@ -37,6 +37,7 @@ REAL_MODULES = {
     "functions_m365_execution",
     "functions_m365_operations",
     "functions_m365_approvals",
+    "planetary_computer_settings",
     "functions_msgraph_operations",
     "functions_action_manifest",
     "action_runtime_contracts",

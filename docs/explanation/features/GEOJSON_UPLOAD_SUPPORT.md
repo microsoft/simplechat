@@ -21,7 +21,7 @@ Azure Maps action's `create_map_visualization` (`locations_json`, `paths_json`, 
 and the shared map server's `add_to_map`. So a chat or orchestration turn can retrieve the
 shapes from an uploaded file and draw them on a map with no new map tool.
 
-From version **1.0.359** KML, KMZ, GPX, GeoPackage and shapefile uploads take the same path, and a GeoJSON file
+From version **1.0.366** KML, KMZ, GPX, GeoPackage and shapefile uploads take the same path, and a GeoJSON file
 that names another coordinate system is converted. See
 [Geospatial vector formats](GEOSPATIAL_VECTOR_FORMATS.md).
 

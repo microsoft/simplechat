@@ -2,8 +2,8 @@
 # test_geospatial_reprojection.py
 """
 Functional test for coordinate systems of uploaded map files (#2272).
-Version: 1.0.359
-Implemented in: 1.0.359
+Version: 1.0.366
+Implemented in: 1.0.366
 
 This test ensures that coordinates in another system land in the right place in WGS 84, that the
 conversion is recorded, that PROJ stays off the network, and that a system is never guessed.

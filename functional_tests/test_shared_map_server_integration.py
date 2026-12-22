@@ -2,7 +2,7 @@
 # test_shared_map_server_integration.py
 """
 Functional test for SimpleChat's shared map source on the Azure Maps action.
-Version: 1.0.75
+Version: 1.0.346
 Implemented in: 1.0.75
 
 This test ensures that the Azure Maps action's shared map source works end to end against the real
@@ -358,7 +358,7 @@ def test_routes_are_secured_and_registered():
 def test_action_settings_hide_the_key_for_the_shared_source():
     print("Testing the action editors' map source...")
     stepper = (APP_DIR / "static" / "js" / "plugin_modal_stepper.js").read_text(encoding="utf-8")
-    assert "additionalFields: { map_source: mapSource }" in stepper
+    assert "map_source: mapSource,\n        lookup_groups: this.getAzureMapsLookupGroups()," in stepper
     assert "key: shared ? '' :" in stepper
     template = (APP_DIR / "templates" / "_plugin_modal.html").read_text(encoding="utf-8")
     assert 'id="azure-maps-source"' in template and 'value="shared_map_server"' in template

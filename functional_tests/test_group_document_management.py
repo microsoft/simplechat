@@ -300,6 +300,7 @@ def management(environment):
         "get_all_chunks": lambda document_id, user_id, group_id=None, public_workspace_id=None: [{"id": f"{document_id}-chunk"}],
         "sync_document_access_index_for_document_fail_open": env.index_updates,
         "delete_document_access_index_for_document_fail_open": env.index_deletes,
+        "delete_usage_for_document": Mock(),
         "delete_document_chunks": lambda document_id, **kwargs: env.deleted_chunks.append((document_id, kwargs)),
         "set_document_chunk_visibility": lambda item, active: env.visibility.append((item["id"], active)),
         "_promote_document_blob_to_current_alias": Mock(),

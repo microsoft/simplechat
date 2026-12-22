@@ -2,8 +2,8 @@
 # test_geospatial_hostile_input.py
 """
 Functional test for hostile and damaged map files (#2272).
-Version: 1.0.359
-Implemented in: 1.0.359
+Version: 1.0.366
+Implemented in: 1.0.366
 
 This test ensures that archive bombs, unsafe archive paths, XML entities, active GeoPackage content and
 oversized or damaged files are refused with a message for the person who uploaded the file.
@@ -12,6 +12,7 @@ oversized or damaged files are refused with a message for the person who uploade
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 TEST_ROOT = Path(__file__).resolve().parent
@@ -22,7 +23,6 @@ import stat  # noqa: E402
 import struct  # noqa: E402
 import time  # noqa: E402
 import zipfile  # noqa: E402
-from unittest import mock  # noqa: E402
 
 import shapefile  # noqa: E402
 
@@ -96,16 +96,16 @@ class HostileInputTests(unittest.TestCase):
         self.refused_zip({"a.txt": "x"}, "holds no KML document", "a.kmz")
 
     def test_xml_entities_are_refused(self):
-        secret = self.directory / "secret.txt"
-        secret.write_text("private", encoding="utf-8")
-        external = f'<!DOCTYPE kml [<!ENTITY x SYSTEM "{secret.as_uri()}">]>'
+        local_file = self.directory / "local.txt"
+        local_file.write_text("private", encoding="utf-8")
+        external = f'<!DOCTYPE kml [<!ENTITY x SYSTEM "{local_file.as_uri()}">]>'
         laughs = '<!DOCTYPE kml [<!ENTITY a "ha"><!ENTITY b "&a;&a;&a;&a;">]>'
         for declaration, entity in ((external, "x"), (laughs, "b")):
             with self.subTest(entity=entity):
                 self.refused("a.kml", "damaged or can't be read", f"{declaration}<kml><Placemark><name>&{entity};</name></Placemark></kml>")
 
     def test_a_network_link_is_not_followed(self):
-        with mock.patch("socket.socket", side_effect=AssertionError("no network")):
+        with unittest.mock.patch("socket.socket", side_effect=AssertionError("no network")):
             self.refused("a.kml", r"no points, lines or polygons.*network links, not followed \(1\)", map_files.KML.format(
                 "<NetworkLink><Link><href>http://example.com/a.kml</href></Link></NetworkLink>"))
 
@@ -130,7 +130,7 @@ class HostileInputTests(unittest.TestCase):
         map_files.write_geopackage(self.directory / "slow.gpkg", {
             "plots": (4326, [(map_files.wkb_point(1, 2), str(n)) for n in range(20_000)])})
         start = time.monotonic()
-        with mock.patch.object(convert, "GEOPACKAGE_TIME_LIMIT_SECONDS", -1):
+        with unittest.mock.patch.object(convert, "GEOPACKAGE_TIME_LIMIT_SECONDS", -1):
             self.refused("slow.gpkg", "took too long to read")
         self.assertLess(time.monotonic() - start, 30)
 
@@ -156,7 +156,7 @@ class HostileInputTests(unittest.TestCase):
             ("MAX_VERTICES", 8, "more than 8 positions, the most one file"),
             ("MAX_FEATURE_VERTICES", 2, "Feature 1 has more than 2 positions"),
         ):
-            with self.subTest(limit=limit), mock.patch.object(convert, limit, value):
+            with self.subTest(limit=limit), unittest.mock.patch.object(convert, limit, value):
                 self.refused("a.kml", message, map_files.KML.format(line * 3))
 
     def test_content_must_match_the_extension(self):

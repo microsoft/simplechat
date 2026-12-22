@@ -2,7 +2,7 @@
 # test_geojson_upload_support.py
 """
 Functional test for GeoJSON upload support.
-Version: 1.0.359
+Version: 1.0.366
 Implemented in: 1.0.338
 
 This test ensures that .geojson files are accepted by the workspace and chat upload

@@ -61,9 +61,11 @@ class AzureMapsConnectionTests(unittest.TestCase):
         for key in ("x", "y"):
             self.assertGreaterEqual(second_params[key], 0)
             self.assertLess(second_params[key], 2 ** second_params["zoom"])
-        for key in ("api-version", "tilesetId", "tileSize", "language", "view", "subscription-key"):
+        for key in ("api-version", "tilesetId", "tileSize", "language", "view"):
             self.assertEqual(second_params[key], first_params[key])
-        self.assertEqual(second_params["subscription-key"], self.manifest["auth"]["key"])
+        self.assertNotIn("subscription-key", first_params, "the key goes in a header, never in the URL")
+        for call in (first, second):
+            self.assertEqual(call.kwargs["headers"], {"subscription-key": self.manifest["auth"]["key"]})
         self.assertEqual(first.kwargs["max_bytes"], 0)
         self.assertEqual(second.kwargs["max_bytes"], 0)
 

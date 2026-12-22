@@ -190,7 +190,11 @@ class McpAuthorizationContextTests(unittest.TestCase):
             AZURE_MAPS_TILE_API_VERSION="test",
             AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server",
             get_azure_maps_source=lambda _manifest: "azure_maps",
+            build_sign_in_headers=lambda _sign_in: {},
+            get_azure_maps_sign_in=lambda _manifest: {},
         )
+        # Its real module loads azure.identity, whose import calls platform.platform(): on Linux that runs uname.
+        self._stub("functions_planetary_computer", CatalogClient=object, CatalogError=RuntimeError)
         self.tester = importlib.import_module("functions_action_connection_tests")
 
     def _stub(self, name, **attributes):

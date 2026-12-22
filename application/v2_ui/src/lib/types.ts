@@ -236,6 +236,24 @@ export interface DocumentOriginSummary {
     run_started_at?: string;
 }
 
+/** How a conversation used a document. */
+export type DocumentUseKind = 'cited' | 'selected' | 'attached';
+
+/** One conversation that used a document and that this reader can open. */
+export interface DocumentUsageEntry {
+    title: string;
+    href: string;
+    use_kinds: DocumentUseKind[];
+    last_used_at?: string;
+}
+
+export interface DocumentUsageResponse {
+    document_id?: string;
+    group_id?: string;
+    public_workspace_id?: string;
+    usage?: unknown;
+}
+
 export interface WorkspaceDocument {
     /** Fresh operation policy, never inferred from personal ownership or chat eligibility. */
     document_actions?: string[];

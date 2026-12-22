@@ -14,6 +14,7 @@ from functions_appinsights import log_event
 from functions_chat_content_checks import strip_private_chat_checks
 from functions_chat_content_review import refresh_checked_message
 from functions_azure_maps import (
+    build_sign_in_headers,
     AZURE_MAPS_DEFAULT_ENDPOINT,
     AZURE_MAPS_DEFAULT_LANGUAGE,
     AZURE_MAPS_DEFAULT_TILESET_ID,
@@ -315,10 +316,6 @@ def register_route_frontend_conversations(bp):
         if not token_payload:
             return jsonify({'error': 'Invalid or expired Azure Maps tile token.'}), 400
 
-        subscription_key = str(token_payload.get('subscription_key') or '').strip()
-        if not subscription_key:
-            return jsonify({'error': 'Azure Maps tile token is missing a subscription key.'}), 400
-
         try:
             zoom = int(str(request.args.get('zoom') or '').strip())
             tile_x = int(str(request.args.get('x') or '').strip())
@@ -349,15 +346,19 @@ def register_route_frontend_conversations(bp):
             'tileSize': raw_tile_size,
             'language': raw_language or AZURE_MAPS_DEFAULT_LANGUAGE,
             'view': raw_view or AZURE_MAPS_DEFAULT_VIEW,
-            'subscription-key': subscription_key,
         }
 
         try:
             upstream_response = requests.get(
-                f'{AZURE_MAPS_DEFAULT_ENDPOINT}/map/tile',
+                # The token holds an endpoint only when it is another of Azure Maps' own hosts.
+                f"{token_payload.get('endpoint') or AZURE_MAPS_DEFAULT_ENDPOINT}/map/tile",
                 params=upstream_params,
+                headers=build_sign_in_headers(token_payload),
                 timeout=20,
+                allow_redirects=False,
             )
+        except ValueError:
+            return jsonify({'error': 'SimpleChat could not sign in to Azure Maps.'}), 502
         except requests.RequestException as exc:
             log_event(
                 f"[AZURE_MAPS] Tile proxy request failed: {exc}",

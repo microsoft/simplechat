@@ -88,6 +88,7 @@ from functions_document_access_index import (
 from functions_simplechat_operations import download_blob_content, queue_generated_document_processing
 from functions_document_provenance import (
     DocumentOriginFilterError,
+    list_document_usage,
     origin_filter_requested,
     origin_list_filter,
     summary_requested,
@@ -1390,6 +1391,27 @@ def register_route_backend_group_documents(bp):
         group_id = explicit_group_document_read_id(request.args, required=True)
         g.group_document_read_ids = [group_id]
         return jsonify(get_group_document_read_versions(user_id, group_id, document_id)), 200
+
+    @bp.route('/api/group_documents/<document_id>/usage', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_document_read_boundary
+    def api_get_group_document_usage(document_id):
+        """Return the conversations that used this group document and that the caller can open."""
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+
+        group_id = explicit_group_document_read_id(request.args, required=True)
+        g.group_document_read_ids = [group_id]
+        versions = get_group_document_read_versions(user_id, group_id, document_id)['versions']
+        return jsonify({
+            'document_id': document_id,
+            'group_id': group_id,
+            'usage': list_document_usage(user_id, [document_id, *(version['id'] for version in versions)]),
+        }), 200
 
     def _authorize_group_document_download(user_id, document_id):
         try:

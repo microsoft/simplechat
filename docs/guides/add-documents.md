@@ -87,7 +87,7 @@ deployment requirements, processing limits, and failure guidance.
 ## Upload map data
 
 Personal, group and public workspaces and chat accept `.geojson` files from version **1.0.338**, and KML,
-KMZ, GPX, GeoPackage and zipped shapefiles from version **1.0.359**.
+KMZ, GPX, GeoPackage and zipped shapefiles from version **1.0.366**.
 Each point, line and polygon is indexed with its properties and exact coordinates, so you can ask
 about the features and, where an agent has the Azure Maps action, have them drawn on a map.
 

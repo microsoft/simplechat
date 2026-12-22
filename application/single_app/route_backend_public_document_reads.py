@@ -39,7 +39,12 @@ from functions_public_document_reads import (
     refresh_public_document_read_payloads,
     validate_public_read_query,
 )
-from functions_document_provenance import DocumentOriginFilterError, origin_list_filter, summary_requested
+from functions_document_provenance import (
+    DocumentOriginFilterError,
+    list_document_usage,
+    origin_list_filter,
+    summary_requested,
+)
 from swagger_wrapper import swagger_route, get_auth_security
 
 
@@ -99,6 +104,7 @@ def register_route_backend_public_document_reads(bp):
     - GET /api/public-workspaces/<workspace_id>/documents/tags      (tags)
     - GET /api/public-workspaces/<workspace_id>/documents/<document_id>          (metadata)
     - GET /api/public-workspaces/<workspace_id>/documents/<document_id>/versions (versions)
+    - GET /api/public-workspaces/<workspace_id>/documents/<document_id>/usage    (used in)
     """
     register_document_api_guards(bp, document_projector=_project_public_document_read_response)
 
@@ -195,3 +201,24 @@ def register_route_backend_public_document_reads(bp):
         validate_public_read_query(request.args, PUBLIC_DOCUMENT_NO_QUERY_PARAMS)
         g.public_document_read_ids = [workspace_id]
         return jsonify(get_public_document_read_versions(user_id, workspace_id, document_id)), 200
+
+    @bp.route('/api/public-workspaces/<workspace_id>/documents/<document_id>/usage', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_public_workspaces")
+    @_public_document_read_boundary
+    def api_get_public_workspace_document_usage(workspace_id, document_id):
+        """Return the conversations that used this public document and that the caller can open."""
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+        _reject_public_read_body()
+        validate_public_read_query(request.args, PUBLIC_DOCUMENT_NO_QUERY_PARAMS)
+        g.public_document_read_ids = [workspace_id]
+        versions = get_public_document_read_versions(user_id, workspace_id, document_id)['versions']
+        return jsonify({
+            'document_id': document_id,
+            'public_workspace_id': workspace_id,
+            'usage': list_document_usage(user_id, [document_id, *(version['id'] for version in versions)]),
+        }), 200

@@ -25,6 +25,7 @@ V2 no-auth credential intent and preparation diagnostics fixed in version:
 | --- | --- | --- |
 | OpenAPI | `openapi` | `POST /api/plugins/test-openapi-connection` |
 | Azure Maps (OpenLayers) | `azure_maps_openlayers` | `POST /api/plugins/test-azure-maps-connection` |
+| Planetary Computer | `planetary_computer` | `POST /api/plugins/test-planetary-computer-connection` |
 | Blob Storage | `blob_storage` | `POST /api/plugins/test-blob-storage-connection` |
 | Databricks | `databricks` | `POST /api/plugins/test-databricks-connection` |
 | Log Analytics | `log_analytics` | `POST /api/plugins/test-log-analytics-connection` |
@@ -80,6 +81,7 @@ Routes stay thin: they only prepare and validate the transient manifest, then de
 | --- | --- |
 | OpenAPI | Loads the stored specification through `OpenApiPluginFactory`, reports the operation count, then issues an authenticated `GET` to the base URL. HTTP 401/403 is reported as an authentication problem; any other response confirms reachability. |
 | Azure Maps | Requests tile `0/0/0` of `microsoft.base.road` from `{endpoint}/map/tile` with the subscription key and confirms an image response. |
+| Planetary Computer | Reads the catalog's STAC collection list, with SimpleChat's managed identity for a GeoCatalog, and reports the number of collections. |
 | Blob Storage | Builds the `BlobServiceClient`, reads container properties, then lists one blob under the configured prefix to prove list permission. |
 | Databricks | Calls `GET {workspace_url}/api/2.0/sql/warehouses/{warehouse_id}` with the resolved token and reports the warehouse name and state. |
 | Log Analytics | Runs `print TestConnection = 1` against the workspace through `LogsQueryClient.query_workspace`. |

@@ -28,7 +28,7 @@ SECRET = "synthetic-value-that-must-not-appear"
 ROUTES = {
     "azure_maps_openlayers": "test_azure_maps", "blob_storage": "test_blob_storage", "databricks": "test_databricks",
     "log_analytics": "test_log_analytics", "microsoft_decision": "test_microsoft_decision",
-    "snowflake": "test_snowflake", "tableau": "test_tableau",
+    "snowflake": "test_snowflake", "tableau": "test_tableau", "planetary_computer": "test_planetary_computer",
 }
 
 
@@ -41,11 +41,13 @@ def routes(environment):  # noqa: F811
         "AZURE_MAPS_PLUGIN_TYPE": "azure_maps_openlayers", "BLOB_STORAGE_PLUGIN_TYPE": "blob_storage",
         "DATABRICKS_PLUGIN_TYPE": "databricks", "MICROSOFT_DECISION_PLUGIN_TYPE": "microsoft_decision",
         "SNOWFLAKE_PLUGIN_TYPE": "snowflake", "TABLEAU_PLUGIN_TYPE": "tableau",
+        "PLANETARY_COMPUTER_PLUGIN_TYPE": "planetary_computer",
+        "PLANETARY_COMPUTER_DISPLAY_NAME": "Planetary Computer",
         **{f"{name}_connection": tester for name in ROUTES.values()},
     })
     execute_functions(
         "route_backend_plugins.py",
-        {"_run_action_connection_test", *(f"{name}_action_connection" for name in ROUTES.values())},
+        {"_run_action_connection_test", "_require_planetary_computer_test", *(f"{name}_action_connection" for name in ROUTES.values())},
         namespace,
     )
     environment.app.register_blueprint(namespace["bpap"])
@@ -109,6 +111,9 @@ def test_snowflake_names_the_settings(routes, payload, settings):
     ("tableau", {"endpoint": f"http://{SECRET}.example.test",
                  "auth": {"type": "key", "identity": "", "key": SECRET},
                  "additionalFields": {}}, ["endpoint", "additionalFields.pat_name"]),
+    ("planetary_computer", {"endpoint": f"https://{SECRET}.example.test",
+                            "additionalFields": {"catalog_source": "geocatalog", "max_scenes_per_search": 500}},
+     ["endpoint", "additionalFields.max_scenes_per_search"]),
 ])
 def test_every_tested_type_names_its_settings(routes, plugin_type, payload, settings):
     body, logged = _refused(routes, plugin_type, payload)

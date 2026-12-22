@@ -80,7 +80,7 @@ def test_cited_documents_reach_the_conversation_cache():
     touch = _function(source, '_touch_conversation')
     assert touch is not None
     body = ast.dump(touch)
-    assert 'merge_cited_documents_into_conversation' in body
+    assert 'merge_cited_documents_and_record_usage' in body
     assert 'replace_item' in body and 'IfNotModified' in body
     assert 'invalidate_conversation_cache_for_item' in body
 

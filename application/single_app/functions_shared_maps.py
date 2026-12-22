@@ -46,6 +46,8 @@ ACTOR_HEADER = "X-Map-Actor"
 GROUP_WRITE_ROLES = ("Owner", "Admin", "DocumentManager")
 REQUEST_TIMEOUT_SECONDS = (5, 30)
 EVENT_STREAM_TIMEOUT_SECONDS = (5, 60)
+# The map server's location lookups, each a POST to /v1/<name>.
+LOOKUP_OPERATIONS = frozenset({"geocode", "reverse-geocode", "search", "route", "reachable-area", "timezone"})
 TOKEN_REFRESH_MARGIN_SECONDS = 300
 DISPLAY_NAME_MAX_LENGTH = 120
 # The map server's own ID formats. Only values in these forms go into a map server URL path.
@@ -369,6 +371,14 @@ class MapServerClient:
             "GET", f"/v1/maps/{self._map(map_id)}/snapshot", actor,
             params={"as_of_version": as_of_version, "phases": phases},
         )
+
+    # --- Location lookups -------------------------------------------------------------------------
+
+    def lookup(self, operation: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        """Azure Maps' answer to a lookup, asked with the map server's identity. It acts for no one, so no actor goes."""
+        if operation not in LOOKUP_OPERATIONS:
+            raise ValueError(f"Unknown lookup operation: {operation}")
+        return self.request("POST", f"/v1/{operation}", None, body=body)
 
     # --- Streams and tiles ------------------------------------------------------------------------
 

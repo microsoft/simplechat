@@ -62,7 +62,6 @@ from functions_conversation_reference_runtime import (
     resolve_conversation_references,
     search_conversation_references,
 )
-from functions_citation_tracking import rebuild_conversation_used_documents
 from functions_m365_citations import used_m365_items_for_viewer
 from functions_conversation_unread import clear_conversation_unread, normalize_conversation_unread_state
 from functions_conversation_cache import (
@@ -87,6 +86,7 @@ from functions_collaboration_generated_documents import (
     can_download_generated_document,
     collect_generated_documents,
 )
+from functions_document_usage import delete_usage_for_conversation, rebuild_used_documents_and_reconcile_usage
 from functions_documents import (
     build_document_download_response,
     delete_chat_upload_workspace_documents_for_conversation,
@@ -1338,7 +1338,7 @@ def _rebuild_authorized_personal_conversation_used_documents(
             ],
             partition_key=conversation_id,
         ))
-        rebuild_conversation_used_documents(conversation_item, messages)
+        rebuild_used_documents_and_reconcile_usage(conversation_item, messages)
         conversation_item.pop('used_documents_rebuild_required', None)
         conversation_item['last_updated'] = datetime.utcnow().isoformat()
         cosmos_conversations_container.upsert_item(conversation_item)
@@ -2267,6 +2267,7 @@ def register_route_backend_conversations(bp):
                 item=conversation_id,
                 partition_key=conversation_id
             )
+            delete_usage_for_conversation(conversation_id)
             bump_conversation_cache_version(user_id, reason="conversation_deleted")
             # TODO: Delete any facts that were stored with this conversation.
         except Exception as error:
@@ -2403,6 +2404,7 @@ def register_route_backend_conversations(bp):
                     item=conversation_id,
                     partition_key=conversation_id
                 )
+                delete_usage_for_conversation(conversation_id)
                 
                 success_count += 1
                 

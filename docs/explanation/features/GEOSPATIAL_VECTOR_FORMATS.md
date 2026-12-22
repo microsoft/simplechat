@@ -1,6 +1,6 @@
 # Geospatial Vector Formats and Coordinate Systems
 
-Implemented in version: **1.0.359**
+Implemented in version: **1.0.366**
 
 Tracking issues: [#2272](https://github.com/microsoft/simplechat/issues/2272), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)

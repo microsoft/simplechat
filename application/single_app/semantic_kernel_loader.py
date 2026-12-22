@@ -158,6 +158,7 @@ from functions_m365_operations import (
     get_m365_enabled_function_names,
 )
 from functions_m365_approvals import M365PolicyError
+from planetary_computer_settings import planetary_computer_run_refusal
 import functions_m365_execution as m365_execution
 from functions_simplechat_operations import (
     SIMPLECHAT_PLUGIN_TYPE,
@@ -1787,6 +1788,9 @@ def prepare_action_plugin_manifest(manifest, settings):
     """Prepare one already-authorized action without loading agents or core plugins."""
     if manifest.get('type') == 'agent':
         raise PermissionError('Call agent actions require agent delegation.')
+    refusal = planetary_computer_run_refusal(manifest, settings)
+    if refusal:
+        raise PermissionError(refusal)
     prepared_manifests = _apply_agent_plugin_runtime_overlays(
         [deepcopy(manifest)], group_id=manifest.get('group_id'),
     )
@@ -2970,6 +2974,9 @@ def _prepare_plugin_manifests_for_runtime(plugin_manifests, settings):
             prepared = copy_action_manifest(manifest)
             prepared["type"] = resolve_action_type(prepared)
             mcp_action = is_mcp_action(prepared)
+            refusal = planetary_computer_run_refusal(prepared, settings)
+            if refusal:
+                raise PermissionError(refusal)
             if mcp_action and get_action_origin(prepared) is None:
                 raise McpDestinationPolicyError("MCP execution requires a trusted action origin.")
             if settings.get("enable_key_vault_secret_storage", False) and settings.get("key_vault_name"):

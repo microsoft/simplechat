@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Planetary Computer Plugin Additional Settings",
+  "type": "object",
+  "properties": {
+    "catalog_source": {
+      "type": "string",
+      "enum": ["public_catalog", "geocatalog"],
+      "default": "public_catalog",
+      "description": "The catalog the action reads: Microsoft's public Planetary Computer data catalog, or an organization's own GeoCatalog."
+    },
+    "allowed_collections": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "default": [],
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+      "description": "The collection ids the action may read. Empty means every collection in the catalog."
+    },
+    "allowed_presets": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "default": [],
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$"},
+      "description": "The render presets the action offers. Empty means every preset."
+    },
+    "max_scenes_per_search": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 50,
+      "description": "The most scenes one search may return. A search returns 10 unless the agent asks for more."
+    }
+  },
+  "additionalProperties": false
+}

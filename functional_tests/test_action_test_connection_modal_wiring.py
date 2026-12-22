@@ -41,6 +41,7 @@ TEST_CONNECTION_PREFIXES = [
     "tableau",
     # Added with the Microsoft Decision action (a3f9df384).
     "microsoft-decision",
+    "planetary-computer",
 ]
 
 LOG_ANALYTICS_FIELD_IDS = [

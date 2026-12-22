@@ -1,0 +1,1088 @@
+{
+ "recorded": "2026-12-21, planetarycomputer.microsoft.com, trimmed",
+ "collections": [
+  {
+   "id": "sentinel-2-l2a",
+   "type": "Collection",
+   "links": [
+    {
+     "rel": "items",
+     "type": "application/geo+json",
+     "href": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items"
+    },
+    {
+     "rel": "parent",
+     "type": "application/json",
+     "href": "https://planetarycomputer.microsoft.com/api/stac/v1/"
+    }
+   ],
+   "title": "Sentinel-2 Level-2A",
+   "assets": {
+    "thumbnail": {
+     "href": "https://ai4edatasetspublicassets.blob.core.windows.net/assets/pc_thumbnails/sentinel-2.png",
+     "type": "image/png",
+     "roles": [
+      "thumbnail"
+     ],
+     "title": "Sentinel 2 L2A"
+    }
+   },
+   "extent": {
+    "spatial": {
+     "bbox": [
+      [
+       -180,
+       -90,
+       180,
+       90
+      ]
+     ]
+    },
+    "temporal": {
+     "interval": [
+      [
+       "2015-06-27T10:25:31Z",
+       null
+      ]
+     ]
+    }
+   },
+   "license": "proprietary",
+   "keywords": [
+    "Sentinel",
+    "Copernicus",
+    "ESA",
+    "Satellite",
+    "Global",
+    "Imagery",
+    "Reflectance"
+   ],
+   "providers": [
+    {
+     "url": "https://sentinel.esa.int/web/sentinel/missions/sentinel-2",
+     "name": "ESA",
+     "roles": [
+      "producer",
+      "licensor"
+     ]
+    },
+    {
+     "url": "https://www.esri.com/",
+     "name": "Esri",
+     "roles": [
+      "processor"
+     ]
+    },
+    {
+     "url": "https://planetarycomputer.microsoft.com",
+     "name": "Microsoft",
+     "roles": [
+      "host",
+      "processor"
+     ]
+    }
+   ],
+   "summaries": {
+    "gsd": [
+     10,
+     20,
+     60
+    ],
+    "eo:bands": [
+     {
+      "name": "AOT",
+      "description": "aerosol optical thickness"
+     },
+     {
+      "gsd": 60,
+      "name": "B01",
+      "common_name": "coastal",
+      "description": "coastal aerosol",
+      "center_wavelength": 0.443,
+      "full_width_half_max": 0.027
+     },
+     {
+      "gsd": 10,
+      "name": "B02",
+      "common_name": "blue",
+      "description": "visible blue",
+      "center_wavelength": 0.49,
+      "full_width_half_max": 0.098
+     }
+    ],
+    "platform": [
+     "Sentinel-2A",
+     "Sentinel-2B"
+    ],
+    "instruments": [
+     "msi"
+    ]
+   },
+   "description": "The [Sentinel-2](https://sentinel.esa.int/web/sentinel/missions/sentinel-2) program provides global imagery in thirteen spectral bands at 10m-60m resolution and a revisit time of approximately five days.  This dataset represents the global Sentinel-2 archive, from 2016 to the present, processed to L2A (bottom-of-atmosphere) using [Sen2Cor](https://step.esa.int/main/snap-supported-plugins/sen2cor/) and converted to [cloud-optimized GeoTIFF](https://www.cogeo.org/) format.",
+   "item_assets": {
+    "B04": {
+     "gsd": 10,
+     "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+     "roles": [
+      "data"
+     ],
+     "title": "Band 4 - Red - 10m",
+     "eo:bands": [
+      {
+       "name": "B04",
+       "common_name": "red",
+       "description": "Band 4 - Red",
+       "center_wavelength": 0.665,
+       "full_width_half_max": 0.038
+      }
+     ]
+    },
+    "visual": {
+     "gsd": 10,
+     "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+     "roles": [
+      "data"
+     ],
+     "title": "True color image",
+     "eo:bands": [
+      {
+       "name": "B04",
+       "common_name": "red",
+       "description": "Band 4 - Red",
+       "center_wavelength": 0.665,
+       "full_width_half_max": 0.038
+      },
+      {
+       "name": "B03",
+       "common_name": "green",
+       "description": "Band 3 - Green",
+       "center_wavelength": 0.56,
+       "full_width_half_max": 0.045
+      },
+      {
+       "name": "B02",
+       "common_name": "blue",
+       "description": "Band 2 - Blue",
+       "center_wavelength": 0.49,
+       "full_width_half_max": 0.098
+      }
+     ]
+    }
+   },
+   "msft:region": "westeurope",
+   "stac_version": "1.0.0",
+   "msft:_created": "2026-10-12T16:22:56.7041135Z",
+   "msft:_updated": "2026-11-17T21:30:32.1210959Z",
+   "msft:container": "sentinel2-l2",
+   "stac_extensions": [
+    "https://stac-extensions.github.io/storage/v2.0.0/schema.json"
+   ],
+   "storage:schemes": {
+    "azure": {
+     "type": "ms-azure",
+     "region": "westeurope",
+     "account": "sentinel2l2a01",
+     "platform": "https://{account}.blob.core.windows.net",
+     "container": "sentinel2-l2"
+    }
+   },
+   "msft:storage_account": "sentinel2l2a01",
+   "msft:short_description": "The Sentinel-2 program provides global imagery in thirteen spectral bands at 10m-60m resolution and a revisit time of approximately five days.  This dataset contains the global Sentinel-2 archive, from 2016 to the present, processed to L2A (bottom-of-atmosphere)."
+  },
+  {
+   "id": "io-lulc-annual-v02",
+   "type": "Collection",
+   "links": [
+    {
+     "rel": "items",
+     "type": "application/geo+json",
+     "href": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/io-lulc-annual-v02/items"
+    },
+    {
+     "rel": "parent",
+     "type": "application/json",
+     "href": "https://planetarycomputer.microsoft.com/api/stac/v1/"
+    }
+   ],
+   "title": "10m Annual Land Use Land Cover (9-class) V2",
+   "assets": {
+    "thumbnail": {
+     "href": "https://ai4edatasetspublicassets.blob.core.windows.net/assets/pc_thumbnails/io-lulc-annual-v02.png",
+     "title": "10m Annual Land Use Land Cover (9-class)",
+     "media_type": "image/png"
+    }
+   },
+   "extent": {
+    "spatial": {
+     "bbox": [
+      [
+       -180,
+       -90,
+       180,
+       90
+      ]
+     ]
+    },
+    "temporal": {
+     "interval": [
+      [
+       "2017-01-01T00:00:00Z",
+       "2024-01-01T00:00:00Z"
+      ]
+     ]
+    }
+   },
+   "license": "CC-BY-4.0",
+   "keywords": [
+    "Global",
+    "Land Cover",
+    "Land Use",
+    "Sentinel"
+   ],
+   "providers": [
+    {
+     "url": "https://www.esri.com/",
+     "name": "Esri",
+     "roles": [
+      "licensor"
+     ]
+    },
+    {
+     "url": "https://www.impactobservatory.com/",
+     "name": "Impact Observatory",
+     "roles": [
+      "processor",
+      "producer",
+      "licensor"
+     ]
+    },
+    {
+     "url": "https://planetarycomputer.microsoft.com",
+     "name": "Microsoft",
+     "roles": [
+      "host"
+     ]
+    }
+   ],
+   "summaries": {
+    "raster:bands": [
+     {
+      "nodata": 0,
+      "spatial_resolution": 10
+     }
+    ]
+   },
+   "description": "Time series of annual global maps of land use and land cover (LULC). It currently has data from 2017-2023. The maps are derived from ESA Sentinel-2 imagery at 10m resolution. Each map is a composite of LULC predictions for 9 classes throughout the year in order to generate a representative snapshot of each year.\n\nThis dataset, produced by [Impact Observatory](http://impactobservatory.com/), Microsoft, and Esri, displays a global map of land use and land cover (LULC) derived from ESA Sentinel-2 imagery at 10 meter resolution for the years 2017 - 2023. Each map is a composite of LULC predictions for 9 classes throughout the year in order to generate a representative snapshot of each year. This dataset was generated by Impact Observatory, which used billions of human-labeled pixels (curated by the National Geographic Society) to train a deep learning model for land classification. Each global map was produced by applying this model to the Sentinel-2 annual scene collections from the Mircosoft Planetary Computer. Each of the maps has an assessed average accuracy of over 75%.\n\nThese maps have been improved from Impact Observatory’s [previous release](https://planetarycomputer.microsoft.com/dataset/io-lulc-9-class) and provide a relative reduction in the amount of anomalous change between classes, particularly between “Bare” and any of the vegetative classes “Trees,” “Crops,” “Flooded Vegetation,” and “Rangeland”. This updated time series of annual global maps is also re-aligned to match the ESA UTM tiling grid for Sentinel-2 imagery.\n\nAll years are available under a Creative Commons BY-4.0.",
+   "item_assets": {
+    "data": {
+     "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+     "roles": [
+      "data"
+     ],
+     "title": "Global land cover data",
+     "file:values": [
+      {
+       "values": [
+        0
+       ],
+       "summary": "No Data"
+      },
+      {
+       "values": [
+        1
+       ],
+       "summary": "Water"
+      },
+      {
+       "values": [
+        2
+       ],
+       "summary": "Trees"
+      },
+      {
+       "values": [
+        4
+       ],
+       "summary": "Flooded vegetation"
+      },
+      {
+       "values": [
+        5
+       ],
+       "summary": "Crops"
+      },
+      {
+       "values": [
+        7
+       ],
+       "summary": "Built area"
+      },
+      {
+       "values": [
+        8
+       ],
+       "summary": "Bare ground"
+      },
+      {
+       "values": [
+        9
+       ],
+       "summary": "Snow/ice"
+      },
+      {
+       "values": [
+        10
+       ],
+       "summary": "Clouds"
+      },
+      {
+       "values": [
+        11
+       ],
+       "summary": "Rangeland"
+      }
+     ]
+    }
+   },
+   "msft:region": "westeurope",
+   "stac_version": "1.0.0",
+   "msft:_created": "2026-10-12T16:23:26.93821Z",
+   "msft:_updated": "2026-11-17T21:28:18.8138428Z",
+   "msft:group_id": "io-land-cover",
+   "msft:container": "io-lulc",
+   "stac_extensions": [
+    "https://stac-extensions.github.io/storage/v2.0.0/schema.json"
+   ],
+   "storage:schemes": {
+    "azure": {
+     "type": "ms-azure",
+     "region": "westeurope",
+     "account": "ai4edataeuwest",
+     "platform": "https://{account}.blob.core.windows.net",
+     "container": "io-lulc"
+    }
+   },
+   "msft:storage_account": "ai4edataeuwest",
+   "msft:short_description": "Global land cover information with 9 classes for 2017-2023 at 10m resolution"
+  },
+  {
+   "id": "landsat-c2-l2",
+   "type": "Collection",
+   "links": [
+    {
+     "rel": "items",
+     "type": "application/geo+json",
+     "href": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/landsat-c2-l2/items"
+    },
+    {
+     "rel": "parent",
+     "type": "application/json",
+     "href": "https://planetarycomputer.microsoft.com/api/stac/v1/"
+    }
+   ],
+   "title": "Landsat Collection 2 Level-2",
+   "assets": {
+    "thumbnail": {
+     "href": "https://ai4edatasetspublicassets.blob.core.windows.net/assets/pc_thumbnails/landsat-c2-l2-thumb.png",
+     "type": "image/png",
+     "roles": [
+      "thumbnail"
+     ],
+     "title": "Landsat Collection 2 Level-2 thumbnail"
+    }
+   },
+   "extent": {
+    "spatial": {
+     "bbox": [
+      [
+       -180,
+       -90,
+       180,
+       90
+      ]
+     ]
+    },
+    "temporal": {
+     "interval": [
+      [
+       "1982-08-22T00:00:00Z",
+       null
+      ]
+     ]
+    }
+   },
+   "license": "proprietary",
+   "keywords": [
+    "Landsat",
+    "USGS",
+    "NASA",
+    "Satellite",
+    "Global",
+    "Imagery",
+    "Reflectance",
+    "Temperature"
+   ],
+   "providers": [
+    {
+     "url": "https://landsat.gsfc.nasa.gov/",
+     "name": "NASA",
+     "roles": [
+      "producer",
+      "licensor"
+     ]
+    },
+    {
+     "url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
+     "name": "USGS",
+     "roles": [
+      "producer",
+      "processor",
+      "licensor"
+     ]
+    },
+    {
+     "url": "https://planetarycomputer.microsoft.com",
+     "name": "Microsoft",
+     "roles": [
+      "host"
+     ]
+    }
+   ],
+   "summaries": {
+    "gsd": [
+     30,
+     60,
+     100
+    ],
+    "sci:doi": [
+     "10.5066/P9IAXOVV",
+     "10.5066/P9C7I13B",
+     "10.5066/P9OGBGM6"
+    ],
+    "eo:bands": [
+     {
+      "name": "TM_B1",
+      "common_name": "blue",
+      "description": "Visible blue (Thematic Mapper)",
+      "center_wavelength": 0.49,
+      "full_width_half_max": 0.07
+     },
+     {
+      "name": "TM_B2",
+      "common_name": "green",
+      "description": "Visible green (Thematic Mapper)",
+      "center_wavelength": 0.56,
+      "full_width_half_max": 0.08
+     },
+     {
+      "name": "TM_B3",
+      "common_name": "red",
+      "description": "Visible red (Thematic Mapper)",
+      "center_wavelength": 0.66,
+      "full_width_half_max": 0.06
+     }
+    ],
+    "platform": [
+     "landsat-4",
+     "landsat-5",
+     "landsat-7"
+    ]
+   },
+   "description": "Landsat Collection 2 Level-2 [Science Products](https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products), consisting of atmospherically corrected [surface reflectance](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-reflectance) and [surface temperature](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature) image data. Collection 2 Level-2 Science Products are available from August 22, 1982 to present.\n\nThis dataset represents the global archive of Level-2 data from [Landsat Collection 2](https://www.usgs.gov/core-science-systems/nli/landsat/landsat-collection-2) acquired by the [Thematic Mapper](https://landsat.gsfc.nasa.gov/thematic-mapper/) onboard Landsat 4 and 5, the [Enhanced Thematic Mapper](https://landsat.gsfc.nasa.gov/the-enhanced-thematic-mapper-plus-etm/) onboard Landsat 7, and the [Operatational Land Imager](https://landsat.gsfc.nasa.gov/satellites/landsat-8/spacecraft-instruments/operational-land-imager/) and [Thermal Infrared Sensor](https://landsat.gsfc.nasa.gov/satellites/landsat-8/spacecraft-instruments/thermal-infrared-sensor/) onboard Landsat 8 and 9. Images are stored in [cloud-optimized GeoTIFF](https://www.cogeo.org/) format.\n",
+   "item_assets": {
+    "red": {
+     "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+     "roles": [
+      "data",
+      "reflectance"
+     ],
+     "title": "Red Band",
+     "eo:bands": [
+      {
+       "common_name": "red",
+       "description": "Visible red"
+      }
+     ],
+     "raster:bands": [
+      {
+       "scale": 2.75e-05,
+       "nodata": 0,
+       "offset": -0.2,
+       "data_type": "uint16",
+       "spatial_resolution": 30
+      }
+     ]
+    }
+   },
+   "msft:region": "westeurope",
+   "stac_version": "1.0.0",
+   "msft:_created": "2026-10-12T16:21:55.9468626Z",
+   "msft:_updated": "2026-11-17T21:28:30.9303628Z",
+   "msft:group_id": "landsat",
+   "msft:container": "landsat-c2",
+   "stac_extensions": [
+    "https://stac-extensions.github.io/storage/v2.0.0/schema.json"
+   ],
+   "storage:schemes": {
+    "azure": {
+     "type": "ms-azure",
+     "region": "westeurope",
+     "account": "landsateuwest",
+     "platform": "https://{account}.blob.core.windows.net",
+     "container": "landsat-c2"
+    }
+   },
+   "msft:storage_account": "landsateuwest",
+   "msft:short_description": "Landsat Collection 2 Level-2 data from the Thematic Mapper (TM) onboard Landsat 4 and 5, the Enhanced Thematic Mapper Plus (ETM+) onboard Landsat 7, and the Operational Land Imager (OLI) and Thermal Infrared Sensor (TIRS) onboard Landsat 8 and 9."
+  }
+ ],
+ "mosaic_info": {
+  "sentinel-2-l2a": {
+   "renderOptions": [
+    {
+     "id": "natural-color",
+     "name": "Natural color",
+     "description": "True color composite of visible bands (B04, B03, B02)",
+     "type": "raster-tile",
+     "options": "assets=B04&assets=B03&assets=B02&nodata=0&color_formula=Gamma RGB 3.2 Saturation 0.8 Sigmoidal RGB 25 0.35",
+     "infoOptions": null,
+     "vectorOptions": null,
+     "minZoom": 9,
+     "legend": null,
+     "conditions": null
+    },
+    {
+     "id": "natural-color-pre-feb-2022",
+     "name": "Natural color (pre Feb, 2022)",
+     "description": "Pre-Feb 2022 true color composite of visible bands (B04, B03, B02)",
+     "type": "raster-tile",
+     "options": "assets=B04&assets=B03&assets=B02&nodata=0&color_formula=Gamma RGB 3.7 Saturation 1.5 Sigmoidal RGB 15 0.35",
+     "infoOptions": null,
+     "vectorOptions": null,
+     "minZoom": 9,
+     "legend": null,
+     "conditions": null
+    }
+   ]
+  },
+  "cop-dem-glo-30": {
+   "renderOptions": [
+    {
+     "id": "hillshade",
+     "name": "Hillshade",
+     "description": "",
+     "type": "raster-tile",
+     "options": "assets=data&colormap_name=gray&algorithm=hillshade&buffer=3&algorithm_params=%7B%22azimuth%22%3A%20315%2C%20%22angle_altitude%22%3A%2045%7D",
+     "infoOptions": null,
+     "vectorOptions": null,
+     "minZoom": 8,
+     "legend": null,
+     "conditions": null
+    },
+    {
+     "id": "contours",
+     "name": "Contours",
+     "description": "",
+     "type": "raster-tile",
+     "options": "assets=data&algorithm=contours&buffer=3&algorithm_params=%7B%22minz%22%3A-1000%2C%22maxz%22%3A4000%2C%22thickness%22%3A8%7D",
+     "infoOptions": null,
+     "vectorOptions": null,
+     "minZoom": 8,
+     "legend": null,
+     "conditions": null
+    }
+   ]
+  },
+  "io-lulc-annual-v02": {
+   "renderOptions": [
+    {
+     "id": "default",
+     "name": "Default",
+     "description": "Land cover classification using 9 class custom colormap",
+     "type": "raster-tile",
+     "options": "assets=data&exitwhenfull=False&skipcovered=False&colormap_name=io-lulc-9-class",
+     "infoOptions": null,
+     "vectorOptions": null,
+     "minZoom": 4,
+     "legend": null,
+     "conditions": null
+    }
+   ]
+  }
+ },
+ "search": {
+  "type": "FeatureCollection",
+  "links": [
+   {
+    "rel": "next",
+    "type": "application/geo+json",
+    "method": "POST",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/search?collections=sentinel-2-l2a",
+    "body": {
+     "collections": [
+      "sentinel-2-l2a"
+     ],
+     "bbox": [
+      -122.5,
+      47.5,
+      -122.2,
+      47.7
+     ],
+     "datetime": "2026-08-01T00:00:00Z/2026-08-31T23:59:59Z",
+     "query": {
+      "eo:cloud_cover": {
+       "lte": 20
+      }
+     },
+     "sortby": [
+      {
+       "field": "properties.datetime",
+       "direction": "desc"
+      }
+     ],
+     "limit": 2,
+     "fields": {
+      "exclude": [
+       "assets",
+       "links",
+       "geometry"
+      ]
+     },
+     "token": "next:73656e74696e656c2d322d6c3261:5332435f4d53494c32415f3230323630383137543139303931315f523035365f5431305445545f323032363038313754323334313232"
+    }
+   },
+   {
+    "rel": "root",
+    "type": "application/json",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/"
+   },
+   {
+    "rel": "self",
+    "type": "application/json",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/search?collections=sentinel-2-l2a"
+   }
+  ],
+  "features": [
+   {
+    "id": "S2C_MSIL2A_20260824T185911_R013_T10TET_20260824T234716",
+    "bbox": [
+     -123.0002647,
+     46.8566399,
+     -121.5327226,
+     47.8524464
+    ],
+    "type": "Feature",
+    "_msft:ts": "2026-11-26T08:31:07.742899Z",
+    "_msft:etag": "2653da6c-bf9a-4590-b8cb-29839d1e7481",
+    "collection": "sentinel-2-l2a",
+    "properties": {
+     "datetime": "2026-08-24T18:59:11.025000Z",
+     "platform": "Sentinel-2C",
+     "proj:epsg": 32610,
+     "instruments": [
+      "msi"
+     ],
+     "s2:mgrs_tile": "10TET",
+     "constellation": "Sentinel 2",
+     "s2:granule_id": "S2C_OPER_MSI_L2A_TL_2CPS_20260824T234716_A010279_T10TET_N05.12",
+     "eo:cloud_cover": 5.867748,
+     "s2:datatake_id": "GS2C_20260824T185911_010279_N05.12",
+     "s2:product_uri": "S2C_MSIL2A_20260824T185911_N0512_R013_T10TET_20260824T234716.SAFE",
+     "s2:datastrip_id": "S2C_OPER_MSI_L2A_DS_2CPS_20260824T234716_S20260824T191056_N05.12",
+     "s2:product_type": "S2MSI2A",
+     "sat:orbit_state": "descending",
+     "s2:datatake_type": "INS-NOBS",
+     "s2:generation_time": "2026-08-24T23:47:16.000000Z",
+     "sat:relative_orbit": 13,
+     "s2:water_percentage": 11.538451,
+     "s2:mean_solar_zenith": 38.6015857247558,
+     "s2:mean_solar_azimuth": 155.964407876541,
+     "s2:processing_baseline": "05.12",
+     "s2:snow_ice_percentage": 0.116731,
+     "s2:vegetation_percentage": 68.415892,
+     "s2:thin_cirrus_percentage": 5.816844,
+     "s2:cloud_shadow_percentage": 1e-05,
+     "s2:nodata_pixel_percentage": 3.887558,
+     "s2:unclassified_percentage": 0.384171,
+     "s2:not_vegetated_percentage": 12.555905,
+     "s2:degraded_msi_data_percentage": 0.0174,
+     "s2:high_proba_clouds_percentage": 0.017101,
+     "s2:reflectance_conversion_factor": 0.977176185140578,
+     "s2:medium_proba_clouds_percentage": 0.033802,
+     "s2:saturated_defective_pixel_percentage": 0.0
+    },
+    "stac_extensions": [
+     "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+     "https://stac-extensions.github.io/sat/v1.0.0/schema.json",
+     "https://stac-extensions.github.io/projection/v1.0.0/schema.json"
+    ],
+    "stac_version": "1.0.0"
+   },
+   {
+    "id": "S2C_MSIL2A_20260817T190911_R056_T10TET_20260817T234122",
+    "bbox": [
+     -123.0002674,
+     46.8573575,
+     -121.5327226,
+     47.8537018
+    ],
+    "type": "Feature",
+    "_msft:ts": "2026-11-25T19:02:27.481870Z",
+    "_msft:etag": "59095066-a2d9-4d1d-a7fa-dee407441b10",
+    "collection": "sentinel-2-l2a",
+    "properties": {
+     "datetime": "2026-08-17T19:09:11.025000Z",
+     "platform": "Sentinel-2C",
+     "proj:epsg": 32610,
+     "instruments": [
+      "msi"
+     ],
+     "s2:mgrs_tile": "10TET",
+     "constellation": "Sentinel 2",
+     "s2:granule_id": "S2C_OPER_MSI_L2A_TL_2CPS_20260817T234122_A010179_T10TET_N05.12",
+     "eo:cloud_cover": 10.961952,
+     "s2:datatake_id": "GS2C_20260817T190911_010179_N05.12",
+     "s2:product_uri": "S2C_MSIL2A_20260817T190911_N0512_R056_T10TET_20260817T234122.SAFE",
+     "s2:datastrip_id": "S2C_OPER_MSI_L2A_DS_2CPS_20260817T234122_S20260817T191923_N05.12",
+     "s2:product_type": "S2MSI2A",
+     "sat:orbit_state": "descending",
+     "s2:datatake_type": "INS-NOBS",
+     "s2:generation_time": "2026-08-17T23:41:22.000000Z",
+     "sat:relative_orbit": 56,
+     "s2:water_percentage": 12.567353,
+     "s2:mean_solar_zenith": 35.8151004475296,
+     "s2:mean_solar_azimuth": 158.134055233602,
+     "s2:processing_baseline": "05.12",
+     "s2:snow_ice_percentage": 0.122709,
+     "s2:vegetation_percentage": 59.709513,
+     "s2:thin_cirrus_percentage": 0.000238,
+     "s2:cloud_shadow_percentage": 0.285155,
+     "s2:nodata_pixel_percentage": 1.150819,
+     "s2:unclassified_percentage": 1.552986,
+     "s2:not_vegetated_percentage": 13.787569,
+     "s2:degraded_msi_data_percentage": 0.0221,
+     "s2:high_proba_clouds_percentage": 7.71866,
+     "s2:reflectance_conversion_factor": 0.974551423242922,
+     "s2:medium_proba_clouds_percentage": 3.243054,
+     "s2:saturated_defective_pixel_percentage": 0.0
+    },
+    "stac_extensions": [
+     "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+     "https://stac-extensions.github.io/sat/v1.0.0/schema.json",
+     "https://stac-extensions.github.io/projection/v1.0.0/schema.json"
+    ],
+    "stac_version": "1.0.0"
+   }
+  ],
+  "numberReturned": 2
+ },
+ "item": {
+  "id": "S2C_MSIL2A_20260824T185911_R013_T10TET_20260824T234716",
+  "bbox": [
+   -123.0002647,
+   46.8566399,
+   -121.5327226,
+   47.8524464
+  ],
+  "type": "Feature",
+  "links": [
+   {
+    "rel": "collection",
+    "type": "application/json",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a"
+   },
+   {
+    "rel": "parent",
+    "type": "application/json",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a"
+   },
+   {
+    "rel": "root",
+    "type": "application/json",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/"
+   },
+   {
+    "rel": "self",
+    "type": "application/geo+json",
+    "href": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2C_MSIL2A_20260824T185911_R013_T10TET_20260824T234716"
+   },
+   {
+    "rel": "preview",
+    "href": "https://planetarycomputer.microsoft.com/api/data/v1/item/map?collection=sentinel-2-l2a&item=S2C_MSIL2A_20260824T185911_R013_T10TET_20260824T234716",
+    "type": "text/html",
+    "title": "Map of item"
+   }
+  ],
+  "assets": {
+   "B04": {
+    "href": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/10/T/ET/2026/08/24/S2C_MSIL2A_20260824T185911_N0512_R013_T10TET_20260824T234716.SAFE/GRANULE/L2A_T10TET_A010279_20260824T191056/IMG_DATA/R10m/T10TET_20260824T185911_B04_10m.tif",
+    "proj:bbox": [
+     499980.0,
+     5190240.0,
+     609780.0,
+     5300040.0
+    ],
+    "proj:shape": [
+     10980,
+     10980
+    ],
+    "proj:transform": [
+     10.0,
+     0.0,
+     499980.0,
+     0.0,
+     -10.0,
+     5300040.0
+    ],
+    "gsd": 10,
+    "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+    "roles": [
+     "data"
+    ],
+    "title": "Band 4 - Red - 10m",
+    "eo:bands": [
+     {
+      "name": "B04",
+      "common_name": "red",
+      "description": "Band 4 - Red",
+      "center_wavelength": 0.665,
+      "full_width_half_max": 0.038
+     }
+    ]
+   },
+   "visual": {
+    "href": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/10/T/ET/2026/08/24/S2C_MSIL2A_20260824T185911_N0512_R013_T10TET_20260824T234716.SAFE/GRANULE/L2A_T10TET_A010279_20260824T191056/IMG_DATA/R10m/T10TET_20260824T185911_TCI_10m.tif",
+    "proj:bbox": [
+     499980.0,
+     5190240.0,
+     609780.0,
+     5300040.0
+    ],
+    "proj:shape": [
+     10980,
+     10980
+    ],
+    "proj:transform": [
+     10.0,
+     0.0,
+     499980.0,
+     0.0,
+     -10.0,
+     5300040.0
+    ],
+    "gsd": 10,
+    "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+    "roles": [
+     "data"
+    ],
+    "title": "True color image",
+    "eo:bands": [
+     {
+      "name": "B04",
+      "common_name": "red",
+      "description": "Band 4 - Red",
+      "center_wavelength": 0.665,
+      "full_width_half_max": 0.038
+     },
+     {
+      "name": "B03",
+      "common_name": "green",
+      "description": "Band 3 - Green",
+      "center_wavelength": 0.56,
+      "full_width_half_max": 0.045
+     },
+     {
+      "name": "B02",
+      "common_name": "blue",
+      "description": "Band 2 - Blue",
+      "center_wavelength": 0.49,
+      "full_width_half_max": 0.098
+     }
+    ]
+   },
+   "tilejson": {
+    "href": "https://planetarycomputer.microsoft.com/api/data/v1/item/tilejson.json?collection=sentinel-2-l2a&item=S2C_MSIL2A_20260824T185911_R013_T10TET_20260824T234716&assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0",
+    "type": "application/json",
+    "roles": [
+     "tiles"
+    ],
+    "title": "TileJSON with default rendering"
+   },
+   "rendered_preview": {
+    "rel": "preview",
+    "href": "https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=sentinel-2-l2a&item=S2C_MSIL2A_20260824T185911_R013_T10TET_20260824T234716&assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0",
+    "type": "image/png",
+    "roles": [
+     "overview"
+    ],
+    "title": "Rendered preview"
+   }
+  },
+  "_msft:ts": "2026-11-26T08:31:07.742899Z",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -123.0002647,
+      47.3135746
+     ],
+     [
+      -122.9950661,
+      47.3279575
+     ],
+     [
+      -122.9421407,
+      47.4743817
+     ],
+     [
+      -122.8888184,
+      47.6208159
+     ],
+     [
+      -122.8354001,
+      47.7672919
+     ],
+     [
+      -122.8037832,
+      47.8524464
+     ],
+     [
+      -121.5327226,
+      47.844325
+     ],
+     [
+      -121.5598502,
+      46.8566399
+     ],
+     [
+      -123.0002624,
+      46.8656999
+     ],
+     [
+      -123.0002647,
+      47.3135746
+     ]
+    ]
+   ]
+  },
+  "_msft:etag": "2653da6c-bf9a-4590-b8cb-29839d1e7481",
+  "collection": "sentinel-2-l2a",
+  "properties": {
+   "datetime": "2026-08-24T18:59:11.025000Z",
+   "platform": "Sentinel-2C",
+   "proj:epsg": 32610,
+   "instruments": [
+    "msi"
+   ],
+   "s2:mgrs_tile": "10TET",
+   "constellation": "Sentinel 2",
+   "s2:granule_id": "S2C_OPER_MSI_L2A_TL_2CPS_20260824T234716_A010279_T10TET_N05.12",
+   "eo:cloud_cover": 5.867748,
+   "s2:datatake_id": "GS2C_20260824T185911_010279_N05.12",
+   "s2:product_uri": "S2C_MSIL2A_20260824T185911_N0512_R013_T10TET_20260824T234716.SAFE",
+   "s2:datastrip_id": "S2C_OPER_MSI_L2A_DS_2CPS_20260824T234716_S20260824T191056_N05.12",
+   "s2:product_type": "S2MSI2A",
+   "sat:orbit_state": "descending",
+   "s2:datatake_type": "INS-NOBS",
+   "s2:generation_time": "2026-08-24T23:47:16.000000Z",
+   "sat:relative_orbit": 13,
+   "s2:water_percentage": 11.538451,
+   "s2:mean_solar_zenith": 38.6015857247558,
+   "s2:mean_solar_azimuth": 155.964407876541,
+   "s2:processing_baseline": "05.12",
+   "s2:snow_ice_percentage": 0.116731,
+   "s2:vegetation_percentage": 68.415892,
+   "s2:thin_cirrus_percentage": 5.816844,
+   "s2:cloud_shadow_percentage": 1e-05,
+   "s2:nodata_pixel_percentage": 3.887558,
+   "s2:unclassified_percentage": 0.384171,
+   "s2:not_vegetated_percentage": 12.555905,
+   "s2:degraded_msi_data_percentage": 0.0174,
+   "s2:high_proba_clouds_percentage": 0.017101,
+   "s2:reflectance_conversion_factor": 0.977176185140578,
+   "s2:medium_proba_clouds_percentage": 0.033802,
+   "s2:saturated_defective_pixel_percentage": 0.0
+  },
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+   "https://stac-extensions.github.io/sat/v1.0.0/schema.json",
+   "https://stac-extensions.github.io/projection/v1.0.0/schema.json"
+  ],
+  "stac_version": "1.0.0"
+ },
+ "classmap_io_lulc_9_class": {
+  "0": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "1": [
+   65,
+   155,
+   223,
+   255
+  ],
+  "2": [
+   57,
+   125,
+   73,
+   255
+  ],
+  "3": [
+   136,
+   176,
+   83,
+   0
+  ],
+  "4": [
+   122,
+   135,
+   198,
+   255
+  ],
+  "5": [
+   228,
+   150,
+   53,
+   255
+  ],
+  "6": [
+   223,
+   195,
+   90,
+   0
+  ],
+  "7": [
+   196,
+   40,
+   27,
+   255
+  ],
+  "8": [
+   165,
+   155,
+   143,
+   255
+  ],
+  "9": [
+   168,
+   235,
+   255,
+   255
+  ],
+  "10": [
+   97,
+   97,
+   97,
+   255
+  ],
+  "11": [
+   227,
+   226,
+   195,
+   255
+  ]
+ }
+}

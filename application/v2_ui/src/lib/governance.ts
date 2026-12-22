@@ -745,6 +745,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
     azure_maps: 'Azure Maps',
     blob_storage: 'Blob Storage',
     document_search: 'Document Search',
+    planetary_computer: 'Planetary Computer',
     control_center: 'Control Center',
 };
 

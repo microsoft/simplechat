@@ -196,6 +196,9 @@ class PersonalDocumentFixture(WorkspaceAuthoringFixture):
             assert entry.body == {"user_id": self.share_recipient["id"]}
             self.shared_users.pop(self.share_recipient["id"])
             self._json(route, {"message": "Personal share removed."})
+        elif entry.method == "GET" and (usage := re.fullmatch(r"/api/documents/([^/]+)/usage", entry.path)):
+            assert usage[1] in self.documents
+            self._json(route, {"document_id": usage[1], "usage": []})
         elif entry.path.startswith("/api/documents/") and entry.path.rsplit("/", 1)[-1] in self.documents:
             assert "group_id" not in entry.query and "group_ids" not in entry.query
             identifier = entry.path.rsplit("/", 1)[-1]

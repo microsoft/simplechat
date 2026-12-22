@@ -34,6 +34,7 @@ from functions_call_outcomes import call_outcome, is_failed_result, is_refused_r
 
 
 REDACTED_INVOCATION_VALUE = "***REDACTED***"
+CONTENT_NOT_LOGGED = "[not logged]"
 MAX_SAFE_INVOCATION_STRING_LENGTH = 20000
 SENSITIVE_KEY_NAMES = {
     "apikey",
@@ -305,10 +306,16 @@ class PluginInvocation:
     # What the call came to: returned, not_found or failed (functions_call_outcomes). Set once,
     # by log_plugin_invocation, and copied by every record of the call (from 1.0.330).
     outcome: Optional[str] = None
+    # False when what the call was given and returned stays out of the logs, because it can be
+    # personal, such as an address someone looks up. Citations and callbacks still have it.
+    log_content: bool = True
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
-        return asdict(self)
+        payload = asdict(self)
+        # How this server logs the call, not part of the call's record.
+        payload.pop("log_content", None)
+        return payload
 
     def to_safe_dict(self) -> Dict[str, Any]:
         """Convert to dictionary with secret-bearing values redacted for browser/model use."""
@@ -442,6 +449,13 @@ def _build_plugin_result_logging_payload(plugin_name: str, function_name: str, r
     return result_preview, result_summary
 
 
+def _logged_error_message(invocation: PluginInvocation, max_string_length: Optional[int] = None) -> Any:
+    """The error a log record may carry: an exception's text can repeat what the call was given."""
+    if invocation.error_message is not None and not invocation.log_content:
+        return CONTENT_NOT_LOGGED
+    return sanitize_plugin_invocation_value(invocation.error_message, max_string_length=max_string_length)
+
+
 class PluginInvocationLogger:
     """Centralized logger for all Semantic Kernel plugin invocations."""
     
@@ -501,6 +515,7 @@ class PluginInvocationLogger:
             
             if invocation.parameters:
                 log_data["parameter_count"] = len(invocation.parameters)
+            if invocation.parameters and invocation.log_content:
                 safe_parameters = sanitize_plugin_invocation_value(
                     invocation.parameters,
                     max_string_length=100,
@@ -533,7 +548,7 @@ class PluginInvocationLogger:
                          extra=log_data, 
                          level=logging.INFO)
             else:
-                log_data["error_message"] = sanitize_plugin_invocation_value(invocation.error_message)
+                log_data["error_message"] = _logged_error_message(invocation)
                 log_event(f"Plugin function execution failed", 
                          extra=log_data, 
                          level=logging.ERROR)
@@ -556,11 +571,11 @@ class PluginInvocationLogger:
                 "timestamp": invocation.timestamp,
                 "parameter_count": len(invocation.parameters) if invocation.parameters else 0,
                 "result_type": type(invocation.result).__name__ if invocation.result is not None else "None",
-                "error_message": sanitize_plugin_invocation_value(invocation.error_message)
+                "error_message": _logged_error_message(invocation)
             }
             
             # Add sanitized parameters (truncate large values)
-            if invocation.parameters:
+            if invocation.parameters and invocation.log_content:
                 safe_parameters = sanitize_plugin_invocation_value(
                     invocation.parameters,
                     max_string_length=200,
@@ -608,10 +623,7 @@ class PluginInvocationLogger:
             if invocation.success:
                 log_event("[PLUGIN] Plugin function executed successfully", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2)})
             else:
-                safe_error_message = sanitize_plugin_invocation_value(
-                    invocation.error_message,
-                    max_string_length=500,
-                )
+                safe_error_message = _logged_error_message(invocation, max_string_length=500)
                 log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.WARNING if is_refused_result(invocation.result) else logging.ERROR)
         except Exception as e:
             self.logger.error(f"Failed to log plugin invocation to standard logging: {e}")
@@ -845,7 +857,8 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
                          success: bool = True, error_message: Optional[str] = None,
                          conversation_id: Optional[str] = None,
                          invocation_id: Optional[str] = None,
-                         provenance: Optional[Dict[str, Any]] = None):
+                         provenance: Optional[Dict[str, Any]] = None,
+                         log_content: bool = True):
     """Convenience function to log a plugin invocation."""
     user_id, resolved_conversation_id = _resolve_invocation_context(conversation_id)
     
@@ -867,6 +880,7 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         m365_items=_capture_m365_items(result) if success else None,
         called_plugin_name=called_plugin_name(function_name),
         outcome=call_outcome(result, reported_failure=not success),
+        log_content=log_content,
     )
     
     _plugin_logger.log_invocation(invocation)
@@ -883,8 +897,12 @@ def _execution_provenance():
     }
 
 
-def plugin_function_logger(plugin_name: str):
-    """Decorator to automatically log plugin function invocations."""
+def plugin_function_logger(plugin_name: str, *, log_content: bool = True):
+    """Decorator to automatically log plugin function invocations.
+
+    With ``log_content=False`` the logs keep the function, duration and success, and leave out what
+    the call was given and any error text. The call's citation is unchanged.
+    """
     def decorator(func: Callable) -> Callable:
         log_event(f"[PLUGIN_FUNCTION_LOGGER] Decorating function for plugin",
                  extra={"function_name": func.__name__, "plugin_name": plugin_name}, 
@@ -976,7 +994,10 @@ def plugin_function_logger(plugin_name: str):
                     "plugin_name": plugin_name,
                     "function_name": function_name,
                     "duration_ms": duration_ms,
-                    "error_message": sanitize_plugin_invocation_value(str(error), max_string_length=500),
+                    "error_message": (
+                        sanitize_plugin_invocation_value(str(error), max_string_length=500)
+                        if log_content else CONTENT_NOT_LOGGED
+                    ),
                     "full_function_name": f"{plugin_name}.{function_name}"
                 },
                 # A call refused for what it asked did nothing and may be asked again.
@@ -1017,6 +1038,7 @@ def plugin_function_logger(plugin_name: str):
                 success=error_message is None,
                 error_message=error_message,
                 invocation_id=invocation_id,
+                log_content=log_content,
             )
 
         if is_async_callable:
@@ -1057,6 +1079,7 @@ def plugin_function_logger(plugin_name: str):
                         success=False,
                         error_message="Agent execution was cancelled." if isinstance(e, asyncio.CancelledError) else str(e),
                         invocation_id=invocation_id,
+                        log_content=log_content,
                     )
 
                     raise
@@ -1112,6 +1135,7 @@ def plugin_function_logger(plugin_name: str):
                                     success=False,
                                     error_message="Agent execution was cancelled." if isinstance(await_error, asyncio.CancelledError) else str(await_error),
                                     invocation_id=invocation_id,
+                                    log_content=log_content,
                                 )
                                 raise
 
@@ -1136,6 +1160,7 @@ def plugin_function_logger(plugin_name: str):
                         success=False,
                         error_message=str(e),
                         invocation_id=invocation_id,
+                        log_content=log_content,
                     )
 
                     raise

@@ -86,6 +86,7 @@ from functions_chat_retry import (
     prepare_retry_attempt, reconcile_prepared_retry, retry_history_prefix, set_retry_attempt_state,
 )
 from functions_chat_stream_events import build_user_message_persisted_stream_payload
+from functions_document_usage import USE_KIND_SELECTED, record_document_usage
 from functions_message_deletion import is_soft_deleted_message
 from functions_saved_analysis import (
     analysis_result_contexts,
@@ -2431,6 +2432,22 @@ def _with_source_scope(workspace_search, record):
     return workspace_search
 
 
+def _record_turn_sources(conversation, scope_record, message_id):
+    """Index the documents this question named as its sources, once they are saved on it."""
+    scope_record = scope_record if isinstance(scope_record, dict) else {}
+    if scope_record.get('state') != 'stated':
+        return
+    selection = (scope_record.get('request') or {}).get('document_source_selection') or {}
+    record_document_usage(
+        conversation,
+        [
+            source.get('id') for source in selection.get('sources') or []
+            if isinstance(source, dict) and source.get('kind') == 'document'
+        ],
+        USE_KIND_SELECTED, message_id=message_id,
+    )
+
+
 def _save_turn_message(
     conversation_id, user_id, turn_id, message, previous=None, prompt_selection=None,
     content_check=None, image_references=None, planning=None, source_scope=None,
@@ -2441,7 +2458,7 @@ def _save_turn_message(
     question saved before records). ``source_scope`` is written on a new question, and replaces
     the record of an existing one when a form answer stated its sources.
     """
-    _authorize_context_conversation(conversation_id, user_id)
+    conversation = _authorize_context_conversation(conversation_id, user_id)
     message_id = (previous or {}).get('user_message_id') or (
         planning_question_id(conversation_id, turn_id)
     )
@@ -2483,6 +2500,8 @@ def _save_turn_message(
                 cosmos_messages_container, stored,
                 fields=(CHECK_METADATA, 'image_references', 'workspace_search'),
             )
+            if replace_scope:
+                _record_turn_sources(conversation, saved_scope, message_id)
         return message_id, normalized['fingerprint'], saved_scope
     # The flat turn id is what ties a reloaded thread back to its run: the live card stamps
     # the same field on its optimistic bubble, and a message fetched from the server has
@@ -2520,7 +2539,9 @@ def _save_turn_message(
     if not saved:
         raise ConversationContextError('The user message could not be saved.')
     stored = cosmos_messages_container.read_item(item=saved, partition_key=conversation_id)
-    return saved, validate(stored)['fingerprint'], message_source_scope(stored)
+    saved_scope = message_source_scope(stored)
+    _record_turn_sources(conversation, saved_scope, saved)
+    return saved, validate(stored)['fingerprint'], saved_scope
 
 
 def _sum_token_usage(*usages):

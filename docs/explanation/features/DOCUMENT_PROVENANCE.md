@@ -4,6 +4,9 @@ Implemented in version: **0.261.194**.
 
 Provenance described as record-keeping only, never access, in version: **0.261.232**.
 
+Origin shown inside the V2 **Provenance** section, next to **Used in**, in version: **1.0.349**. See
+[Document provenance and usage](DOCUMENT_PROVENANCE_AND_USAGE.md).
+
 Application version tracking: `application\single_app\config.py`.
 
 Tracking: issue #1555, Track P of the
@@ -296,8 +299,10 @@ directly, because the document access index holds no origin fields.
 
 ### V2 UI
 
-The document details pane shows an **Origin** section for any document with an
-`origin_kind`, in personal, group, and public workspaces.
+The document details pane shows **Origin** in the **Provenance** section for
+every document, in personal, group, and public workspaces. **Used in**, in the
+same section, is described in
+[Document provenance and usage](DOCUMENT_PROVENANCE_AND_USAGE.md).
 
 - It shows the plain-text fallback while it asks the detail read for the
   summary, then shows the summary's label. For a workflow run it adds the run
@@ -305,8 +310,9 @@ The document details pane shows an **Origin** section for any document with an
 - It shows a link only when the `href` matches one of the three routes above.
   Anything else stays plain text.
 - If the read fails, an alert offers **Retry origin**.
-- The older "Uploaded through chat" line is hidden for documents with an
-  origin. It still shows for chat uploads saved before this version.
+- A document with no `origin_kind` shows "Uploaded" and its date, or "Uploaded
+  through chat" for a chat upload saved before origins were recorded. That line
+  doesn't name the conversation.
 
 A workflow link with a `run_id` opens the Workflows section, expands that
 workflow's run history, and scrolls to and highlights the run. If the run isn't

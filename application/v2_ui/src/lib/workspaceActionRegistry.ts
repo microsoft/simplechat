@@ -17,12 +17,31 @@ const flag = (key: string, label: string, help?: string): ActionFieldDescriptor 
 /** The Azure Maps action's two map sources: Azure Maps directly, or SimpleChat's shared map server. */
 export const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
 export const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
+/** Azure Maps' own hosts. The server signs in with managed identity only to these. */
+const AZURE_MAPS_ENDPOINT_OPTIONS: [string, string][] = [
+    ['https://atlas.microsoft.com', 'Global'],
+    ['https://us.atlas.microsoft.com', 'United States data residency'],
+    ['https://eu.atlas.microsoft.com', 'Europe data residency'],
+    ['https://atlas.azure.us', 'Azure Government'],
+];
+const AZURE_MAPS_LOOKUP_HELP = 'Sends what people look up to Azure Maps, which bills each lookup. '
+    + 'Works once an admin allows lookups under Admin Settings, Actions, Azure Maps Location Lookups.';
 
 /** An Azure Maps action that uses the shared map server needs no key: the server has its own access. */
 export function usesSharedMapServer(draft: Pick<ActionConfiguration, 'type' | 'additionalFields'>): boolean {
     return draft.type === 'azure_maps_openlayers'
         && (draft.additionalFields ?? {}).map_source === AZURE_MAPS_SOURCE_SHARED_SERVER;
 }
+
+/** The Planetary Computer action's two catalogs: Microsoft's public one, or an organization's own GeoCatalog. */
+export const PLANETARY_COMPUTER_PUBLIC = 'public_catalog';
+export const PLANETARY_COMPUTER_GEOCATALOG = 'geocatalog';
+
+export function readsGeoCatalog(draft: Pick<ActionConfiguration, 'type' | 'additionalFields'>): boolean {
+    return draft.type === 'planetary_computer'
+        && (draft.additionalFields ?? {}).catalog_source === PLANETARY_COMPUTER_GEOCATALOG;
+}
+
 const choice = (key: string, label: string, values: (string | [string, string])[], extra: Partial<ActionFieldDescriptor> = {}) =>
     field(key, label, { kind: 'select', options: options(values), ...extra });
 
@@ -341,11 +360,46 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
                 required: true,
                 help: 'The shared map server keeps one map per conversation that the agent builds up over phases. An admin sets it up under Admin Settings, Actions, Shared Map Server.',
             }),
+            {
+                path: '/endpoint', label: 'Azure Maps service', kind: 'select', options: options(AZURE_MAPS_ENDPOINT_OPTIONS),
+                help: 'Where the Azure Maps account is. Azure Government accounts have their own address.',
+                // An action saved with another address keeps it untouched.
+                visible: (draft) => !usesSharedMapServer(draft)
+                    && (!draft.endpoint || AZURE_MAPS_ENDPOINT_OPTIONS.some(([value]) => value === draft.endpoint)),
+            },
+            flag('lookup_groups/place_lookup', 'Look up places, addresses and time zones', AZURE_MAPS_LOOKUP_HELP),
+            flag('lookup_groups/routing', 'Get routes and reachable areas', AZURE_MAPS_LOOKUP_HELP),
+            flag('lookup_groups/nearby_search', 'Find places nearby', AZURE_MAPS_LOOKUP_HELP),
         ],
-        defaults: { endpoint: 'https://atlas.microsoft.com', auth: { type: 'key', key: '' }, additionalFields: { map_source: AZURE_MAPS_SOURCE_DIRECT } },
+        defaults: { endpoint: 'https://atlas.microsoft.com', auth: { type: 'key', key: '' }, additionalFields: {
+            map_source: AZURE_MAPS_SOURCE_DIRECT,
+            lookup_groups: { place_lookup: false, routing: false, nearby_search: false },
+        } },
         identityTypes: [],
         testPath: '/api/plugins/test-azure-maps-connection',
-        help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action needs an Azure Maps key. With the shared map server, each conversation gets one live map the agent adds to over time.',
+        help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action signs in with an Azure Maps key or managed identity. With the shared map server, each conversation gets one live map the agent adds to over time.',
+    },
+    planetary_computer: {
+        fields: [
+            choice('catalog_source', 'Catalog source', [
+                [PLANETARY_COMPUTER_PUBLIC, 'Planetary Computer data catalog (public)'],
+                [PLANETARY_COMPUTER_GEOCATALOG, 'GeoCatalog (Planetary Computer Pro)'],
+            ], {
+                required: true,
+                help: 'The public data catalog needs no sign-in. A GeoCatalog is your organization’s own; only a global action, which an admin adds, can read one.',
+            }),
+            {
+                ...endpoint('GeoCatalog URI', 'Copy it from the GeoCatalog resource in the Azure portal, such as https://name.id.region.geocatalog.spatio.azure.com.'),
+                visible: readsGeoCatalog,
+            },
+            field('allowed_collections', 'Allowed collections', { kind: 'lines', help: 'One collection id per line, such as sentinel-2-l2a. Leave empty to allow every collection.' }),
+            field('allowed_presets', 'Allowed render presets', { kind: 'lines', help: 'One preset name per line, such as natural_colour. Leave empty to offer every preset a collection has.' }),
+            number('max_scenes_per_search', 'Most scenes per search', 1, 50),
+        ],
+        defaults: { endpoint: '', auth: { type: 'NoAuth' }, additionalFields: { catalog_source: PLANETARY_COMPUTER_PUBLIC, max_scenes_per_search: 50 } },
+        identityTypes: [],
+        testPath: '/api/plugins/test-planetary-computer-connection',
+        help: 'Search satellite imagery, elevation, land cover and other Earth-observation data by place and date, and describe what was found. The place and dates of a search are sent to the catalog.',
     },
     document_search: {
         fields: documentSearchFields,

@@ -340,6 +340,27 @@ than as separate settings.
 
 Values outside the range are clamped on save rather than rejected.
 
+### Planetary Computer {#planetary-computer-card}
+
+Since **1.0.364**, agents can search satellite imagery, elevation, land cover and
+other Earth-observation data by place and date. An action reads Microsoft's
+public Planetary Computer data catalog, which needs no account, or your
+organization's own GeoCatalog. A GeoCatalog is read with SimpleChat's managed
+identity, so only a global action can use one.
+
+The place, dates and filters of a search are sent to the catalog. See
+[Set up imagery search]({{ '/guides/set-up-imagery-search/' | relative_url }})
+for the steps and the
+[action reference]({{ '/reference/actions/planetary-computer/' | relative_url }})
+for what agents can do.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Planetary Computer Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created or tested, and existing actions stay saved but don't run. | Off | `enable_planetary_computer_action` |
+| Most scenes per search | The most scenes any action can return from one search. | 50 | `planetary_computer_max_scenes_per_search`; 1–50. An action can set a lower limit. |
+
 ### Shared Map Server {#shared-map-server-card}
 
 Since **1.0.75**, the Azure Maps action can use SimpleChat's shared map server
@@ -367,6 +388,26 @@ for how it's built.
 | Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. | Off | `enable_shared_map_server` |
 | Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
 | Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
+
+### Azure Maps Location Lookups {#azure-maps-lookups-card}
+
+Since **1.0.346**, Azure Maps actions can look up places, addresses, nearby places, routes, reachable areas and time
+zones. Each action chooses which of them it offers; this section allows them for the deployment and limits how many
+are made. What a person looks up is sent to Azure Maps, and Azure Maps bills each lookup, so they start off.
+
+The limits count every lookup a person makes across conversations, and every lookup made in one conversation. A lookup
+over either limit is refused with the time to wait. Lookups are also refused while the count can't be checked.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Allow Location Lookups | Lets Azure Maps actions offer the lookups they turn on. | Off | `enable_azure_maps_lookups` |
+| Lookups per Person | Lookups one person can make in the limit window. | 60 | `azure_maps_lookup_limit_per_user`; 1 to 10,000 |
+| Lookups per Conversation | Lookups one conversation can make in the limit window. | 30 | `azure_maps_lookup_limit_per_conversation`; 1 to 10,000 |
+| Limit Window (seconds) | How long before the counts start again. | 600 | `azure_maps_lookup_limit_window_seconds`; 60 to 86,400 |
+
+See [Azure Maps OpenLayers](../../reference/actions/azure-maps-openlayers/#location-lookups) for the functions.
 
 ### Workspace Action Permissions {#plugin-feature-toggles}
 

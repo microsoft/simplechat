@@ -58,6 +58,8 @@ from functions_content_safety import (
 from functions_chat_content_checks import chat_content_form_updates
 from functions_rate_limit import normalize_rate_limit_message
 from functions_review_assist import normalize_admin_review_guidance
+from functions_azure_maps_lookup_limits import LOOKUP_LIMIT_DEFAULTS, normalize_lookup_limit
+from planetary_computer_settings import normalize_scene_limit
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from functions_mcp_server_config import (
     check_inbound_mcp_easy_auth_exclusions,
@@ -2105,6 +2107,13 @@ def register_route_frontend_admin_settings(bp):
             except ValueError as exc:
                 flash(f"Shared map server: {exc}", 'danger')
                 return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
+            try:
+                planetary_computer_max_scenes = normalize_scene_limit(
+                    form_data.get('planetary_computer_max_scenes_per_search'),
+                )
+            except ValueError as exc:
+                flash(f"Planetary Computer: {exc}", 'danger')
+                return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
 
             agents_page_title = normalize_agents_page_text(
                 form_data.get('agents_page_title'),
@@ -2667,9 +2676,17 @@ def register_route_frontend_admin_settings(bp):
                 'governance_user_actions': form_data.get('governance_user_actions') == 'on' and form_data.get('allow_user_plugins') == 'on',
                 'governance_group_actions': form_data.get('governance_group_actions') == 'on' and form_data.get('allow_group_plugins') == 'on',
                 'governance_global_actions_usage': form_data.get('governance_global_actions_usage') == 'on' and form_data.get('enable_semantic_kernel') == 'on',
+                'enable_planetary_computer_action': form_data.get('enable_planetary_computer_action') == 'on',
+                'planetary_computer_max_scenes_per_search': planetary_computer_max_scenes,
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
                 'shared_map_server_url': shared_map_server_url,
                 'shared_map_server_audience': shared_map_server_audience,
+                'enable_azure_maps_lookups': form_data.get('enable_azure_maps_lookups') == 'on',
+                **{
+                    # A page from before these fields existed doesn't send them, so the saved values stay.
+                    key: normalize_lookup_limit(key, form_data.get(key, settings.get(key)))
+                    for key in LOOKUP_LIMIT_DEFAULTS
+                },
                 'enable_mcp_destination_governance': form_data.get('enable_mcp_destination_governance') == 'on',
                 'mcp_block_unsafe_destinations': form_data.get('mcp_block_unsafe_destinations') == 'on',
 

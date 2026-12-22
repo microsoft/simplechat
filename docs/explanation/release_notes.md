@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.359)**
+### **(v1.0.366)**
 
 #### New Features
 
@@ -14,6 +14,52 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every file picker, and File Sync, now accepts `.zip`. A `.zip` that is not a shapefile fails with a message that says so.
     *   New dependencies: `pyproj` 3.8.0 and `pyshp` 3.1.9. PROJ is not allowed to use the network.
     *   (Ref: `functions_geospatial_convert.py`, `functions_geojson.py`, `functions_documents.py`, `route_frontend_chats.py`, `config.py`, `functions_upload_limits.py`, `DocumentDetailsPane.tsx`, `GEOSPATIAL_VECTOR_FORMATS.md`, `test_geospatial_vector_formats.py`, `test_geospatial_reprojection.py`, `test_geospatial_hostile_input.py`)
+
+### **(v1.0.364)**
+
+#### New Features
+
+*   **Agents Can Search Satellite Imagery and Other Earth-Observation Data**
+    *   A new action type, **Planetary Computer**, lets an agent search imagery, elevation, land cover and more by place and date, and describe what it finds. A search lists its scenes under the reply with date, cloud cover and extent, in both chats.
+    *   An action reads Microsoft's public Planetary Computer data catalog, which needs no account, or your organization's own GeoCatalog with SimpleChat's managed identity. Only a global action can read a GeoCatalog.
+    *   It is off by default. An admin turns it on under Admin Settings, Actions, **Planetary Computer**. While it is off, the type cannot be created and saved actions of the type do not run.
+    *   Each collection lists named render presets, such as natural colour, a vegetation index and land cover classes, with what each shows and its legend. Drawing a scene on a map comes later.
+    *   The searched area and filters are not written to the logs.
+    *   (Ref: `functions_planetary_computer.py`, `planetary_computer_settings.py`, `planetary_computer_plugin.py`, `route_backend_plugins.py`, `SceneResultsCard.tsx`, `chat-scene-results.js`, `test_planetary_computer_plugin.py`, `PLANETARY_COMPUTER_ACTION.md`)
+
+### **(v1.0.349)**
+
+#### New Features
+
+*   **See Which Conversations Use a Document**
+    *   The document details pane in V2 has a **Provenance** section for personal, group and public documents. **Origin** shows where the document came from, **Used in** lists the conversations that cited it, selected it as a source or had it attached, and **Use in a new chat** starts a chat with it.
+    *   Each entry in **Used in** opens its conversation. You see only conversations you can open: people a document is shared with are not shown your conversations, a count, or a sign that there are others.
+    *   Deleting a conversation or a document removes its entries. Conversations from before this version appear after they next use the document.
+    *   The details of an older chat upload no longer name the conversation it was uploaded in.
+    *   A new Cosmos DB container, `document_usage`, holds ids, kinds of use and times, never titles or text. The application creates it at startup, the deployers include it, and backups and migrations carry it. Deployers are now version 1.0.49.
+    *   (Ref: `functions_document_usage.py`, `functions_document_provenance.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_document_reads.py`, `DocumentDetailsPane.tsx`, `documentProvenance.ts`, `cosmosDb.bicep`, `test_document_usage_index.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+### **(v1.0.347)**
+
+#### New Features
+
+*   **Azure Maps Actions Can Sign In With Managed Identity**
+    *   An action that uses Azure Maps directly can sign in with SimpleChat's own identity instead of a stored subscription key. Tiles, location lookups and Test connection all use it. Give the identity the Azure Maps Data Reader role and enter the account's client ID.
+    *   The action now chooses its Azure Maps service: Global, United States or Europe data residency, or Azure Government. Before, tiles always came from the global service.
+    *   The subscription key is sent to Azure Maps in a header instead of the address. Existing actions and maps in older replies keep working.
+    *   (Ref: `functions_azure_maps.py`, `route_frontend_conversations.py`, `functions_action_connection_tests.py`, `plugin_health_checker.py`, `workspaceActionRegistry.ts`, `plugin_modal_stepper.js`, `test_azure_maps_managed_identity.py`, `AZURE_MAPS_LOCATION_SERVICES.md`)
+
+### **(v1.0.346)**
+
+#### New Features
+
+*   **Azure Maps Actions Can Look Places Up**
+    *   An Azure Maps action can find a place or address, describe a point, find places nearby, get a route, get the area within a travel time or distance, and get a time zone. An agent maps the coordinates Azure Maps returns instead of ones it remembers.
+    *   When a name could mean more than one place, the agent gets every match and is told to show them and ask. Routes and areas draw on the map as they come back.
+    *   It works with both map sources. With the shared map server the action still needs no key; the map server needs version 0.2.0, so deploy it again to use lookups.
+    *   Lookups are off until an admin allows them under Admin Settings, Actions, **Azure Maps Location Lookups**, and an action turns them on, because Azure Maps bills each one. Limits per person and per conversation are set in the same place. Existing actions work as before.
+    *   What a person looks up is sent to Azure Maps and kept in the conversation. SimpleChat's logs leave out the address, place and coordinates.
+    *   (Ref: `functions_azure_maps_services.py`, `functions_azure_maps_lookup_action.py`, `functions_azure_maps_lookup_limits.py`, `plugin_invocation_logger.py`, `mapserver/lookups.py`, `test_azure_maps_location_services.py`, `AZURE_MAPS_LOCATION_SERVICES.md`)
 
 ### **(v1.0.343)**
 

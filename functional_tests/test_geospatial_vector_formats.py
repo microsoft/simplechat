@@ -2,8 +2,8 @@
 # test_geospatial_vector_formats.py
 """
 Functional test for KML, KMZ, GPX, shapefile and GeoPackage upload (#2272).
-Version: 1.0.359
-Implemented in: 1.0.359
+Version: 1.0.366
+Implemented in: 1.0.366
 
 This test ensures that each format is read with its geometry, attributes and layers, passes the
 GeoJSON validation, and reaches the index text and the document record.

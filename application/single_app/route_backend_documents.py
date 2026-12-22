@@ -61,6 +61,7 @@ from functions_document_queries import (
 )
 from functions_document_provenance import (
     DocumentOriginFilterError,
+    list_document_usage,
     origin_list_filter,
     remember_document_origin_summary,
     summary_requested,
@@ -1237,6 +1238,29 @@ def register_route_backend_documents(bp):
             'document_id': document_id,
             'revision_family_id': versions[0].get('revision_family_id'),
             'versions': versions,
+        }), 200
+
+    @bp.route('/api/documents/<document_id>/usage', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_user_workspace")
+    def api_get_user_document_usage(document_id):
+        """Return the conversations that used this document and that the caller can open."""
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+
+        if get_document_record(user_id, document_id) is None:
+            return jsonify({'error': 'Document not found'}), 404
+        # Older versions of a shared document may not be shared with this reader.
+        document_ids = [document_id, *(
+            version['id'] for version in get_document_versions(user_id=user_id, document_id=document_id)
+            if version['id'] != document_id and get_document_record(user_id, version['id']) is not None
+        )]
+        return jsonify({
+            'document_id': document_id,
+            'usage': list_document_usage(user_id, document_ids),
         }), 200
 
     @bp.route('/api/documents/<document_id>/download', methods=['GET'])

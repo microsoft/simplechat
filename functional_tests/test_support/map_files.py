@@ -1,8 +1,8 @@
 # map_files.py
 """Small map files built in a test: shapefile bundles, KMZ archives and GeoPackages.
 
-Version: 1.0.359
-Implemented in: 1.0.359
+Version: 1.0.366
+Implemented in: 1.0.366
 """
 
 import io

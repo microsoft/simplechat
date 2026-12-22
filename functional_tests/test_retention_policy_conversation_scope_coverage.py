@@ -420,6 +420,7 @@ def build_collaboration_cleanup_namespace(
         'cosmos_archived_conversations_container': archived_conversations,
         'cosmos_archived_messages_container': archived_messages,
         'log_event': lambda *args, **kwargs: None,
+        'delete_usage_for_conversation': lambda conversation_id: None,
         'cancel_m365_conversation_deliveries': effects['cancelled_delivery_conversations'].append,
         'log_conversation_archival': (
             lambda **kwargs: effects['archival_logs'].append(copy.deepcopy(kwargs))
@@ -807,6 +808,7 @@ def test_public_grounded_deletion_logs_the_governing_workspace():
         'cosmos_collaboration_conversations_container': FakeContainer(),
         'cosmos_archived_conversations_container': archived_conversations,
         'cosmos_archived_messages_container': archived_messages,
+        'delete_usage_for_conversation': lambda conversation_id: None,
         'cancel_m365_conversation_deliveries': lambda conversation_id: None,
         'log_conversation_archival': (
             lambda **kwargs: effects['archival_logs'].append(copy.deepcopy(kwargs))
@@ -939,6 +941,7 @@ def test_public_workspace_run_keeps_chat_titles_with_their_owners():
             lambda **kwargs: calls['user_notifications'].append(copy.deepcopy(kwargs))
         ),
         'log_event': lambda *args, **kwargs: None,
+        'delete_usage_for_conversation': lambda conversation_id: None,
         'debug_print': lambda *args, **kwargs: None,
     }
     loaded = load_source_members(
@@ -1007,6 +1010,7 @@ def test_public_workspace_listing_never_reads_a_failure_as_no_workspaces():
                 'cosmos_public_workspaces_container': container,
                 'logging': __import__('logging'),
                 'log_event': lambda *args, **kwargs: None,
+                'delete_usage_for_conversation': lambda conversation_id: None,
                 'debug_print': lambda *args, **kwargs: None,
             },
         )
@@ -1076,6 +1080,7 @@ def test_personal_run_takes_back_chats_from_deleted_public_workspaces():
             'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
             'invalidate_conversation_cache_for_item': lambda item, reason: None,
             'log_event': lambda *args, **kwargs: None,
+            'delete_usage_for_conversation': lambda conversation_id: None,
             'debug_print': lambda *args, **kwargs: None,
         }
         loaded = load_source_members(
@@ -1160,6 +1165,7 @@ def test_personal_run_lists_public_workspaces_once_for_every_user():
         '_get_existing_public_workspace_ids': list_public_workspaces,
         'delete_aged_conversations': fake_delete_aged_conversations,
         'log_event': lambda *args, **kwargs: None,
+        'delete_usage_for_conversation': lambda conversation_id: None,
         'debug_print': lambda *args, **kwargs: None,
     }
     loaded = load_source_members(

@@ -6285,6 +6285,78 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
     ],
+    # Location lookups add functions to Azure Maps actions that turn them on. Azure Maps bills each one, so
+    # they are off until an admin allows them, and counted per person and per conversation.
+    "azure-maps-lookups-card": [
+        {
+            "key": "enable_azure_maps_lookups",
+            "type": "switch",
+            "label": "Allow Location Lookups",
+            "help": (
+                "Lets Azure Maps actions look up places, addresses, nearby places, routes, reachable areas and time "
+                "zones. Each action also chooses which ones it offers. What a person looks up is sent to Azure Maps, "
+                "and Azure Maps bills each lookup."
+            ),
+            "default": False,
+        },
+        {
+            "key": "azure_maps_lookup_limit_per_user",
+            "type": "number",
+            "group": "Limits",
+            "label": "Lookups per Person",
+            "help": "How many lookups one person can make in the time below, across all conversations.",
+            "default": 60,
+            "min": 1,
+            "max": 10000,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+        {
+            "key": "azure_maps_lookup_limit_per_conversation",
+            "type": "number",
+            "group": "Limits",
+            "label": "Lookups per Conversation",
+            "help": "How many lookups one conversation can make in the time below, by everyone in it.",
+            "default": 30,
+            "min": 1,
+            "max": 10000,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+        {
+            "key": "azure_maps_lookup_limit_window_seconds",
+            "type": "number",
+            "group": "Limits",
+            "label": "Limit Window (seconds)",
+            "help": "How long before the counts start again. 600 seconds is 10 minutes.",
+            "default": 600,
+            "min": 60,
+            "max": 86400,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+    ],
+    "planetary-computer-card": [
+        {
+            "key": "enable_planetary_computer_action",
+            "type": "switch",
+            "label": "Enable Planetary Computer Actions",
+            "help": (
+                "Lets agents search satellite imagery, elevation, land cover and other Earth-observation data by place "
+                "and date. An action reads Microsoft's public Planetary Computer data catalog, or, as a global action, "
+                "your organization's own GeoCatalog. The place and dates of a search are sent to the catalog. While "
+                "this is off, the action type cannot be created and saved actions of the type do not run."
+            ),
+            "default": False,
+        },
+        {
+            "key": "planetary_computer_max_scenes_per_search",
+            "type": "number",
+            "label": "Most Scenes per Search",
+            "help": "The most scenes any action can return from one search, from 1 to 50. An action can set a lower limit.",
+            "default": 50,
+            "min": 1,
+            "max": 50,
+            "depends_on": {"key": "enable_planetary_computer_action", "equals": True},
+        },
+    ],
     # --- Inbound MCP ------------------------------------------------------
     #
     # The whole card is gated by ENABLE_MCP_UI, an App Service application

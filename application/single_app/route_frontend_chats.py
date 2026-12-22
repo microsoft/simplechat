@@ -83,6 +83,7 @@ from functions_public_workspaces import (
 from functions_chat_image_uploads import upload_chat_image_bytes_for_user
 from functions_appinsights import log_event
 from functions_document_provenance import chat_upload_origin
+from functions_document_usage import USE_KIND_ATTACHED, record_document_usage
 from functions_chat_bootstrap_cache import (
     build_chat_bootstrap_cache_key,
     get_cached_chat_bootstrap_payload,
@@ -1298,6 +1299,10 @@ def register_route_frontend_chats(bp):
                 }), 500
 
         if workspace_document_info:
+            record_document_usage(
+                conversation_item, [workspace_document_info.get('document_id')],
+                USE_KIND_ATTACHED, message_id=file_message_id,
+            )
             try:
                 workspace_file_name = workspace_document_info.get('file_name') or filename
                 workspace_scope = workspace_document_info.get('scope') or workspace_upload_scope

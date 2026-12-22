@@ -251,6 +251,8 @@ def environment(monkeypatch):
                 # These tests save Azure Maps actions only with the direct source.
                 AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server",
                 get_azure_maps_source=lambda _manifest: "azure_maps",
+                is_azure_maps_endpoint=lambda _endpoint: True,
+                normalize_azure_maps_client_id=str,
             ),
         }
         stack.enter_context(patch.dict(sys.modules, stubs))
@@ -259,7 +261,7 @@ def environment(monkeypatch):
             "functions_mcp_operations", "functions_mcp_tool_pinning", "functions_snowflake_operations", "functions_yamcs_operations",
             "functions_databricks_operations", "functions_tableau_operations", "functions_blob_storage_operations",
             "functions_chart_operations", "functions_microsoft_decision_operations", "functions_msgraph_operations",
-            "functions_azure_endpoint_validation", "functions_icon_utils",
+            "functions_azure_endpoint_validation", "functions_icon_utils", "planetary_computer_settings",
         ):
             modules.append(_load_module(stack, name))
         rocks = _load_module(stack, "semantic_kernel_plugins.rocksdb_plugin", "semantic_kernel_plugins/rocksdb_plugin.py")
@@ -385,7 +387,7 @@ def environment(monkeypatch):
         }, namespace, blueprint="bpa")
         execute_functions("route_backend_plugins.py", {
             "_apply_plugin_runtime_defaults", "_validate_action_identity_for_scope",
-            "_prepare_personal_action_for_editor", "_prepare_personal_action_payload",
+            "_prepare_personal_action_for_editor", "_prepare_personal_action_payload", "_planetary_computer_save_error",
             "get_user_plugins", "set_user_plugins", "get_user_plugin", "update_user_plugin", "delete_user_plugin",
             "get_user_plugin_types", "_rehydrate_action_test_secret", "_hydrate_mcp_custom_headers_for_test",
             "_resolve_secret_value_for_action_test", "_load_existing_plugin_for_test",
@@ -545,6 +547,7 @@ def test_agent_types_create_edit_and_redact(environment, kind, vault_enabled):
 def test_every_action_type_create_edit_reload_delete(environment, kind):
     env = environment
     env.services.add_agent()
+    env.services.settings["enable_planetary_computer_action"] = True
     draft = configured_action_payload(env, kind)
     resource = create(env, "plugins", draft)
     saved_type = "databricks" if kind == "databricks_table" else kind

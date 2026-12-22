@@ -1,8 +1,8 @@
 # test_v2_map_document_details.py
 """
 Production-SPA coverage for the Map data section of the V2 document details pane.
-Version: 1.0.359
-Implemented in: 1.0.359
+Version: 1.0.366
+Implemented in: 1.0.366
 
 The section shows a map file's source format, coordinate system, conversion and layers. A
 document that is not a map file has no such section. Closed synthetic APIs, no live data.
@@ -17,11 +17,12 @@ from playwright.sync_api import expect
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "ui_tests"), str(ROOT / "ui_tests" / "fixtures")]
 
-from ui_tests.fixtures.workspace_authoring import connect_options  # noqa: E402,F401
+from ui_tests.fixtures.workspace_authoring import connect_options  # noqa: E402
 from ui_tests.test_v2_document_provenance import (  # noqa: E402
     details_pane, open_documents, personal_document, provenance_ui, show_details,  # noqa: F401
 )
 
+__all__ = ["connect_options"]  # A pytest fixture, found by name.
 pytestmark = pytest.mark.ui
 
 

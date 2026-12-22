@@ -1940,6 +1940,14 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_shared_map_server': False,
         'shared_map_server_url': '',
         'shared_map_server_audience': '',
+        # Azure Maps location lookups (functions_azure_maps_lookup_action.py). Each one is billed, so they start off.
+        'enable_azure_maps_lookups': False,
+        'azure_maps_lookup_limit_per_user': 60,
+        'azure_maps_lookup_limit_per_conversation': 30,
+        'azure_maps_lookup_limit_window_seconds': 600,
+        # The Planetary Computer action type (functions_planetary_computer.py).
+        'enable_planetary_computer_action': False,
+        'planetary_computer_max_scenes_per_search': 50,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,
