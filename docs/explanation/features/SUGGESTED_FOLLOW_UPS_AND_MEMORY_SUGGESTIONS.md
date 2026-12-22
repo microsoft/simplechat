@@ -1,6 +1,6 @@
 # Suggested Follow-ups and Memory Suggestions
 
-Implemented in version: **1.0.337** (`application/single_app/config.py`).
+Implemented in version: **1.0.344** (`application/single_app/config.py`).
 
 ## Overview
 

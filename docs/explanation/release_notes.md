@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.337)**
+### **(v1.0.344)**
 
 #### New Features
 
@@ -14,6 +14,28 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The fixed phrase list that triggered memory saves and the classic follow-up text parsing with its countdown are removed.
     *   (Ref: `functions_turn_follow_through.py`, `route_backend_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `chat-messages.js`, `test_turn_follow_through.py`, `SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md`)
 
+### **(v1.0.335)**
+
+#### User Interface Enhancements
+
+*   **Latest Features Brought Up to Date Through 1.0.334**
+    *   The 1.0 list has three new cards for people: See a Workflow Run, Step by Step; Emails and Invites Ask for the Details Only You Can Give; and Dictate Live and Listen Along. The new cards are shown by default, and saved visibility choices are kept.
+    *   Admins have two new cards: per-person token limits with API Management, and the voice settings. Enterprise Connections for Microsoft 365 now has a screenshot.
+    *   Cards already on the list describe what they do today, including Ask AI building decisions and loops in the task builder and the app roles that narrow Orchestrate and Microsoft 365. The context card now covers the context ring only, because voice has its own card.
+    *   Cards also name what came in 1.0.313 to 1.0.334: changing a workflow from the chat that created it, run-now results shown as they are or worked on, files made from a run, every file a request asks for, Nothing found on tool calls, alerts on a calculated number and choosing group members for an invite.
+    *   The Latest Release pages on the documentation site match the app.
+    *   (Ref: `support_menu_config.py`, `static/images/features/`, `docs/latest-release/`, `latest_release_features.yml`, `media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
+
+### **(v1.0.334)**
+
+#### Bug Fixes
+
+*   **Context Ring Shows Again on Orchestrated Replies**
+    *   The context ring and the Context tab did not appear in conversations whose replies came from plans when Auto model routing chose the answer step's model. The size of the request that wrote the answer was kept on a model connection that was discarded when the step ended.
+    *   A reply delivered by a later attempt (a held answer, a retry, a run continued after a restart) also had no size, because that attempt did not write the answer again.
+    *   The size is now saved on the answer step's record, carried to an attempt that reuses the step, and read from the record when the reply is saved.
+    *   A reply that writes no answer, such as a clarifying question or a failed turn, still has no size; the ring then shows the last reply that has one. Replies saved before this version are not changed.
+    *   (Ref: `functions_orchestration_usage.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_recovery.py`, `test_orchestration_answer_context_fill_record.py`, `PLAN_REPLY_CONTEXT_FILL_RECORD_FIX.md`)
 ### **(v1.0.333)**
 
 #### New Features
@@ -252,7 +274,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The planner is told that a plan starting a saved workflow never also does that workflow's work, and its catalog flags a workflow saved earlier in the same conversation, so "run it now" right after saving starts that workflow instead of a one-off agent call.
     *   (Ref: `functions_workflow_result_reader.py`, `functions_orchestration_workflow_results.py`, `functions_orchestration_workflow_runs.py`, `functions_orchestration_workflow_run_wait.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `test_orchestration_workflow_run_reads_saved_analysis.py`, `test_orchestration_workflow_run_answer_facts.py`, `RUN_NOW_ANSWER_REFLECTS_RUN_FIX.md`)
 
-### **(v1.0.337)**
+### **(v1.0.344)**
 
 #### Bug Fixes
 

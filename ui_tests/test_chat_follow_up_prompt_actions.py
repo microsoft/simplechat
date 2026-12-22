@@ -1,9 +1,9 @@
 # test_chat_follow_up_prompt_actions.py
 """
 UI test for chat follow-up prompt actions.
-Version: 1.0.337
+Version: 1.0.344
 Implemented in: 0.241.050
-Updated in 1.0.337: follow-ups come from the server's follow-through pass
+Updated in 1.0.344: follow-ups come from the server's follow-through pass
 
 This test ensures follow-up pills render from metadata.follow_through.follow_ups
 under the last assistant message only, that the answer text is shown as written,

@@ -2,8 +2,8 @@
 # test_turn_follow_through.py
 """
 Functional test for suggested follow-up questions and memory suggestions.
-Version: 1.0.337
-Implemented in: 1.0.337
+Version: 1.0.344
+Implemented in: 1.0.344
 
 This test ensures that one model pass after each answer (functions_turn_follow_through) returns
 follow-up questions and memory changes, that every reply is checked against a closed set of typed
@@ -94,7 +94,7 @@ SAVED = [{"id": "old1", "scope_type": "user", "scope_id": "u1", "value": "Prefer
 
 
 def test_version():
-    assert_app_version_at_least("1.0.337")
+    assert_app_version_at_least("1.0.344")
 
 
 def test_options_follow_admin_person_and_conversation():
