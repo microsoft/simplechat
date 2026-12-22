@@ -3,7 +3,7 @@
 """
 Functional test for the knowledge graph storage layer.
 Version: 1.0.352
-Implemented in: 1.0.337
+Implemented in: 1.0.350
 
 This test ensures that graph extractions, elements and versions are stored as the contract in
 docs/explanation/features/KNOWLEDGE_GRAPH.md describes: scope keys, splitting of large

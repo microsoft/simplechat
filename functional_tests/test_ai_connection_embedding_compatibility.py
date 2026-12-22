@@ -1,10 +1,10 @@
 # test_ai_connection_embedding_compatibility.py
 """
 Functional coverage for embedding vector-space activation and persistence guards.
-Version: 1.0.337
+Version: 1.0.350
 Implemented in: 0.261.106
 Idempotent admin schema observations and conditional revisions: 0.261.125
-Knowledge graph index inspected with the document indexes: 1.0.337
+Knowledge graph index inspected with the document indexes: 1.0.350
 
 Use isolated stores to prove that populated vectors, unavailable inspections, and
 stale work cannot silently cross embedding profiles or bypass a cleared default.

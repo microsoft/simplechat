@@ -12,6 +12,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Nodes and edges that come only from documents the reader can't open are left out, from the totals too. That covers documents that were deleted, are held for approval or screening, or are no longer shared.
     *   (Ref: microsoft/simplechat#2240, microsoft/simplechat#2242, `route_backend_knowledge_graph.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_store.py`, `test_knowledge_graph_read_api.py`, `KNOWLEDGE_GRAPH.md`)
 
+### **(v1.0.350)**
+
+#### New Features
+
+*   **Knowledge Graph Storage (Not Yet in Use)**
+    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
+    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
+    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
+    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.341)**
 
 #### New Features
@@ -25,14 +35,6 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_settings.py`, `functions_settings.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`, `WorkspaceSettingsSection.tsx`, `ModelPicker.tsx`, `test_knowledge_graph_settings_resolver.py`, `test_knowledge_graph_settings_apis.py`, `test_knowledge_graph_admin_settings.py`, `KNOWLEDGE_GRAPH.md`)
 
 ### **(v1.0.337)**
-
-#### New Features
-
-*   **Knowledge Graph Storage (Not Yet in Use)**
-    *   The storage for the coming optional knowledge graph of a workspace: three Cosmos DB containers (`graph_extractions`, `graph_elements`, `graph_versions`) and the module that reads and writes them. Nothing uses them yet, and nothing changes for users.
-    *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
-    *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
-    *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
 
 #### Bug Fixes
 
