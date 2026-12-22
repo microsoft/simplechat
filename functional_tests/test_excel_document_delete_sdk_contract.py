@@ -49,6 +49,7 @@ def load_delete(container, calls):
         "delete_from_blob_storage": lambda document, **kwargs: calls.append(("source_cleanup", document, kwargs)),
         "delete_document_access_index_for_document_fail_open": lambda document, **kwargs: {"success": True},
         "assert_group_document_source_writable": lambda document: None,
+        "notify_document_deleted": lambda *args, **kwargs: None,
     }
     exec(compile(ast.Module(body=[node], type_ignores=[]), "functions_documents.py", "exec"), namespace)
     return namespace["delete_document"]

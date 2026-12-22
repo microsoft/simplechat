@@ -228,6 +228,7 @@ class Harness:
                 lambda workspace_id: harness.cache_invalidations.append(("public", workspace_id))
             ),
             "log_event": lambda message, extra=None, **kwargs: harness.logs.append((message, extra, kwargs)),
+            "notify_document_metadata_changed": lambda *args, **kwargs: None,
         }
         nodes.extend(
             node for node in tree.body

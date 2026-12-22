@@ -347,6 +347,7 @@ class PublicSettingsEnvironment:
         self.file_count = 0
         self.file_count_calls = []
         self.activity = Recorder("functions_activity_logging")
+        self.graph_queue = Recorder("functions_knowledge_graph_queue")
 
     # --- seams ------------------------------------------------------------
 
@@ -390,6 +391,7 @@ class PublicSettingsEnvironment:
         self.file_count = 0
         self.file_count_calls.clear()
         self.activity.calls.clear()
+        self.graph_queue.calls.clear()
         self.as_user("outsider-1")
 
     def clients(self):
@@ -537,6 +539,7 @@ def public_settings_environment():
             "functions_settings": settings_module,
             "functions_authentication": authentication,
             "functions_activity_logging": env.activity,
+            "functions_knowledge_graph_queue": env.graph_queue,
             "functions_chat_bootstrap_cache": module_stub(
                 "functions_chat_bootstrap_cache",
                 bump_chat_bootstrap_global_cache_version=lambda reason=None, **kwargs: env.bumps.append(reason),

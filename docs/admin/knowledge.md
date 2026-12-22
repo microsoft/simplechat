@@ -582,8 +582,10 @@ A knowledge graph maps the people, organizations, topics and other things a work
 documents mention, and how they are connected. A model reads the documents to build it,
 which uses tokens. It is off by default.
 
-These settings decide which workspaces may have one. This version saves the choices; no
-graph is built yet.
+These settings decide which workspaces may have one. Once a workspace's owner turns it on,
+its documents are read in the background and the graph is published, then kept up to date
+as documents change. Nothing in the app shows or uses the graph yet. Spreadsheets, CSV
+files, images, audio, video and XSD files are not read.
 
 Three choices have to agree before a workspace has a graph:
 

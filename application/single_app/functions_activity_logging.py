@@ -2224,6 +2224,52 @@ def log_knowledge_graph_settings_change(
         )
 
 
+def log_knowledge_graph_activity(
+    activity_type: str,
+    user_id: Optional[str],
+    scope_type: str,
+    scope_id: str,
+    status: str,
+    details: dict
+) -> None:
+    """Log one finished step of building a knowledge graph.
+
+    ``activity_type`` is ``knowledge_graph_extraction``, ``knowledge_graph_version_build`` or
+    ``knowledge_graph_version_publish``. ``details`` holds counts, identifiers and token usage,
+    never content read from a document.
+    """
+    now = datetime.utcnow().isoformat()
+    try:
+        activity_record = {
+            'id': str(uuid.uuid4()),
+            'user_id': coerce_activity_log_user_id(user_id),
+            'activity_type': activity_type,
+            'timestamp': now,
+            'created_at': now,
+            'status': status,
+            'workspace_type': scope_type,
+            'workspace_context': {
+                'scope_type': scope_type,
+                'group_id': scope_id if scope_type == 'group' else None,
+                'public_workspace_id': scope_id if scope_type == 'public' else None
+            },
+            'knowledge_graph': dict(details)
+        }
+        cosmos_activity_logs_container.create_item(body=activity_record)
+        log_event(
+            message="[KNOWLEDGE_GRAPH] Activity recorded.",
+            extra=activity_record,
+            level=logging.INFO
+        )
+    except Exception as e:
+        # The step itself is done, so a failed activity write is reported, not raised.
+        log_event(
+            message="[KNOWLEDGE_GRAPH] Activity could not be recorded.",
+            extra={'activity_type': activity_type, 'scope_type': scope_type, 'error_type': type(e).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_governance_change(
     admin_user_id: str,
     admin_email: str,

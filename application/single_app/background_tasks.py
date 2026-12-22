@@ -42,6 +42,7 @@ from functions_data_management import check_due_data_management_jobs_once
 from functions_documents import process_due_document_search_metadata_syncs
 from functions_file_sync import check_due_file_sync_sources_once
 from functions_logging_timers import LOGGING_TIMERS, is_logging_turnoff_due
+from functions_knowledge_graph_jobs import KnowledgeGraphWorker
 from functions_keyvault_reminders import (
     KEY_VAULT_SECRET_REMINDER_LOCK_NAME,
     check_due_key_vault_secret_reminders_once,
@@ -1024,6 +1025,28 @@ def run_document_search_metadata_sync_loop():
         time.sleep(60)
 
 
+def run_knowledge_graph_job_loop(app=None):
+    """Read documents for, build and publish the knowledge graphs of workspaces that have one.
+
+    The lock covers only finding and claiming jobs. Each job then has a lease of its own.
+    """
+    worker = KnowledgeGraphWorker(
+        acquire_lock=acquire_distributed_task_lock, release_lock=release_distributed_task_lock, app=app,
+    )
+    while True:
+        started = 0
+        try:
+            started = worker.tick()
+        except Exception as exc:
+            log_event(
+                '[KNOWLEDGE_GRAPH] The job loop could not look for work.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        time.sleep(2 if started else 15)
+
+
 def run_content_screening_release_cleanup_loop(app=None, *, sleep=time.sleep):
     """Run the one-time release cleanup until the settings record it, then stop.
 
@@ -1158,6 +1181,7 @@ def start_background_task_threads(app=None):
         ('Data Management scheduler background task started.', lambda: run_data_management_scheduler_loop(app=app)),
         ('Support export scheduler background task started.', lambda: run_support_export_scheduler_loop(app=app)),
         ('Document search metadata sync background task started.', run_document_search_metadata_sync_loop),
+        ('Knowledge graph background task started.', lambda: run_knowledge_graph_job_loop(app=app)),
         ('Content screening scheduler background task started.', lambda: run_content_screening_scheduler_loop(app=app)),
         ('App maintenance background task started.', run_app_maintenance_loop),
         ('Key Vault secret reminder background task started.', run_key_vault_secret_reminder_loop),

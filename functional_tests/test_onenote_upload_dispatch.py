@@ -84,6 +84,7 @@ class OneNoteUploadDispatchTests(unittest.TestCase):
             "process_onenote": processor,
             "_run_final_metadata_extraction": lambda *args, **kwargs: "disabled",
             "sync_chat_upload_workspace_attachment_status": lambda value: None,
+            "notify_document_ready": lambda *args, **kwargs: None,
             "cosmos_user_documents_container": container,
             "cosmos_group_documents_container": container,
             "cosmos_public_documents_container": container,

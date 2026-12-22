@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.362)**
+
+#### New Features
+
+*   **Knowledge Graphs Are Built in the Background (Off by Default)**
+    *   When an admin allows a workspace and its owner turns the graph on, the documents it already holds are read by the chosen model and merged into a graph, which is then published as a version. New, changed and deleted documents, and changed tags and metadata, lead to a new version. The Knowledge graph section of the V2 interface shows it; chat does not use it yet.
+    *   Only new or changed text is sent to the model. Entities with different names are merged only when the model says they are the same thing.
+    *   A document that cannot be read is left out of the version and marked with the reason. The work survives a restart of the app.
+    *   Spreadsheets, CSV files, images, audio, video and XSD files are not included yet.
+    *   An admin must create the `simplechat-graph-index` search index once; see the feature page. Until then, versions are published without it.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_queue.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_files.py`, `functions_knowledge_graph_store.py`, `background_tasks.py`, `functions_documents.py`, `test_knowledge_graph_job_queue.py`, `test_knowledge_graph_worker.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.360)**
 
 #### New Features

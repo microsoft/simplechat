@@ -16,7 +16,7 @@ import hashlib
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from azure.core import MatchConditions
 from azure.core.exceptions import AzureError, ResourceNotFoundError
@@ -953,3 +953,264 @@ def delete_graph_index_entries(graph_key):
             )
         except ResourceNotFoundError:
             return
+
+
+# --- Jobs -------------------------------------------------------------------------------
+# A job's id follows from what it works on, so asking twice for the same work is one job. A
+# worker owns a job only while its lease lasts; a job whose worker died becomes due again.
+
+
+JOB_EXTRACT_SOURCE = 'extract_source'
+JOB_BUILD_VERSION = 'build_version'
+JOB_BACKFILL_SCOPE = 'backfill_scope'
+JOB_TYPES = frozenset({JOB_EXTRACT_SOURCE, JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE})
+# Jobs that feed a build. A build waits until its workspace has none of them left.
+SOURCE_JOB_TYPES = (JOB_EXTRACT_SOURCE, JOB_BACKFILL_SCOPE)
+
+JOB_QUEUED = 'queued'
+JOB_RUNNING = 'running'
+JOB_SUCCEEDED = 'succeeded'
+JOB_FAILED = 'failed'
+
+SYSTEM_PARTITION = 'system'
+RECONCILE_STATE_ID = 'system:reconcile'
+
+
+class KnowledgeGraphJobLostError(KnowledgeGraphStoreError):
+    """The job was deleted, or another worker holds it now."""
+
+
+def _later_iso(seconds):
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+
+
+def _job_id(scope_key, job_type, source_id=None):
+    if job_type not in JOB_TYPES:
+        raise ValueError('Unknown knowledge graph job type.')
+    if job_type == JOB_EXTRACT_SOURCE:
+        if not source_id:
+            raise ValueError('An extraction job needs a source id.')
+        return f'{scope_key}:job:{job_type}:{source_id}'
+    return f'{scope_key}:job:{job_type}'
+
+
+def queue_graph_job(scope_key, job_type, *, source_id=None, source_type=None, requested_by=None, delay_seconds=0):
+    """Ask for one piece of work and return its job.
+
+    A job that is already queued stays queued and is not pushed back. One that is running is
+    run once more when it finishes, because what it read may have changed since.
+    """
+    _require_scope_key(scope_key)
+    job_id, due_at = _job_id(scope_key, job_type, source_id), _later_iso(delay_seconds)
+
+    def change(job):
+        if requested_by:
+            job['requested_by'] = requested_by
+        job['updated_at'] = _now_iso()
+        if job['status'] == JOB_RUNNING:
+            job['rerun'] = True
+            return
+        if job['status'] == JOB_QUEUED and job.get('not_before'):
+            job['not_before'] = min(job['not_before'], due_at)
+        else:
+            job['not_before'] = due_at
+        job.update(status=JOB_QUEUED, attempts=0, error=None, rerun=False)
+
+    now = _now_iso()
+    return _update_item(cosmos_graph_versions_container, job_id, scope_key, change, default={
+        'id': job_id, 'scope_key': scope_key, 'item_type': 'job', 'job_type': job_type,
+        'status': None, 'source_type': source_type, 'source_id': source_id, 'source_revision': None,
+        'version': None, 'outcome': None, 'attempts': 0, 'lease_owner': None, 'lease_expires_at': None,
+        'not_before': None, 'rerun': False, 'requested_by': None, 'error': None,
+        'created_at': now, 'updated_at': now,
+    })
+
+
+def _is_due(job, now):
+    if job.get('status') == JOB_QUEUED:
+        return (job.get('not_before') or '') <= now
+    return job.get('status') == JOB_RUNNING and (job.get('lease_expires_at') or '') <= now
+
+
+def list_due_graph_jobs(job_type, limit):
+    """Return jobs of one type, of every workspace, that a worker may take now, oldest first."""
+    return [_clean(item) for item in cosmos_graph_versions_container.query_items(
+        query=(
+            "SELECT * FROM c WHERE c.item_type = 'job' AND c.job_type = @job_type AND "
+            "((c.status = 'queued' AND c.not_before <= @now) OR "
+            "(c.status = 'running' AND c.lease_expires_at <= @now)) "
+            'ORDER BY c.created_at OFFSET 0 LIMIT @limit'
+        ),
+        parameters=[
+            {'name': '@job_type', 'value': job_type},
+            {'name': '@now', 'value': _now_iso()},
+            {'name': '@limit', 'value': int(limit)},
+        ],
+        enable_cross_partition_query=True,
+    )]
+
+
+def has_unfinished_source_jobs(scope_key):
+    """Whether the workspace still has extraction or backfill work a build should wait for."""
+    return bool(next(iter(_query(
+        cosmos_graph_versions_container, _require_scope_key(scope_key),
+        "SELECT VALUE COUNT(1) FROM c WHERE c.item_type = 'job' AND "
+        'ARRAY_CONTAINS(@job_types, c.job_type) AND ARRAY_CONTAINS(@statuses, c.status)',
+        (('@job_types', list(SOURCE_JOB_TYPES)), ('@statuses', [JOB_QUEUED, JOB_RUNNING])),
+    )), 0))
+
+
+def list_source_jobs(scope_key):
+    """Return the workspace's extraction jobs, which record the outcome of every source."""
+    return [_clean(item) for item in _query(
+        cosmos_graph_versions_container, _require_scope_key(scope_key),
+        "SELECT * FROM c WHERE c.item_type = 'job' AND c.job_type = @job_type",
+        (('@job_type', JOB_EXTRACT_SOURCE),),
+    )]
+
+
+def claim_graph_job(job, lease_seconds):
+    """Take a due job, or return None when another worker took it first."""
+    owner = uuid.uuid4().hex
+
+    def change(current):
+        if not _is_due(current, _now_iso()):
+            raise KnowledgeGraphJobLostError('Another worker took this job.')
+        current.update(
+            status=JOB_RUNNING, lease_owner=owner, lease_expires_at=_later_iso(lease_seconds),
+            attempts=int(current.get('attempts') or 0) + 1, updated_at=_now_iso(),
+        )
+
+    try:
+        return _update_item(cosmos_graph_versions_container, job['id'], job['scope_key'], change)
+    except KnowledgeGraphJobLostError:
+        return None
+
+
+def _update_owned_job(job, change):
+    def apply(current):
+        if current.get('status') != JOB_RUNNING or current.get('lease_owner') != job['lease_owner']:
+            raise KnowledgeGraphJobLostError('Another worker holds this job now.')
+        change(current)
+        current['updated_at'] = _now_iso()
+
+    saved = _update_item(cosmos_graph_versions_container, job['id'], job['scope_key'], apply)
+    if saved is None:
+        raise KnowledgeGraphJobLostError('This job was deleted.')
+    return saved
+
+
+def renew_graph_job(job, lease_seconds):
+    """Extend the lease of a running job; raises when it no longer belongs to this worker."""
+    return _update_owned_job(job, lambda current: current.update(lease_expires_at=_later_iso(lease_seconds)))
+
+
+def finish_graph_job(job, *, status, error=None, retry_in_seconds=None, **results):
+    """Record how a running job ended.
+
+    With ``retry_in_seconds`` it is queued again and keeps its attempts. A job that was asked
+    for again while it ran is queued as new work, whatever its result.
+    """
+    if status not in (JOB_SUCCEEDED, JOB_FAILED):
+        raise ValueError('A job finishes as "succeeded" or "failed".')
+
+    def change(current):
+        current.update(results, status=status, error=error, lease_owner=None, lease_expires_at=None)
+        if current.get('rerun'):
+            current.update(status=JOB_QUEUED, attempts=0, error=None, rerun=False, not_before=_now_iso())
+        elif retry_in_seconds is not None:
+            current.update(status=JOB_QUEUED, not_before=_later_iso(retry_in_seconds))
+
+    return _update_owned_job(job, change)
+
+
+def delete_graph_job(scope_key, job_type, source_id=None):
+    """Remove a job, running or not; its worker stops at the next lease renewal."""
+    job_id = _job_id(_require_scope_key(scope_key), job_type, source_id)
+    if _read_item(cosmos_graph_versions_container, job_id, scope_key) is not None:
+        _delete_ids(cosmos_graph_versions_container, scope_key, [job_id])
+
+
+def get_reconciled_settings_fingerprint():
+    """Return the fingerprint of the settings that workspaces were last reconciled with."""
+    state = _read_item(cosmos_graph_versions_container, RECONCILE_STATE_ID, SYSTEM_PARTITION)
+    return state.get('settings_fingerprint') if state is not None else None
+
+
+def save_reconciled_settings_fingerprint(fingerprint):
+    def change(state):
+        state.update(settings_fingerprint=fingerprint, updated_at=_now_iso())
+
+    _update_item(cosmos_graph_versions_container, RECONCILE_STATE_ID, SYSTEM_PARTITION, change, default={
+        'id': RECONCILE_STATE_ID, 'scope_key': SYSTEM_PARTITION, 'item_type': 'reconcile_state',
+    })
+
+
+# --- Writes that only the job system needs ----------------------------------------------
+
+
+def delete_source_extractions(source_id, *, keep_revision=None):
+    """Delete a source's cached extractions, except those of ``keep_revision`` when given."""
+    source_id = str(source_id or '').strip()
+    if not source_id:
+        raise ValueError('A source id is required.')
+    if keep_revision is None:
+        item_ids = _query(cosmos_graph_extractions_container, source_id, 'SELECT VALUE c.id FROM c')
+    else:
+        item_ids = _query(
+            cosmos_graph_extractions_container, source_id,
+            'SELECT VALUE c.id FROM c WHERE c.source_revision != @revision', (('@revision', str(keep_revision)),),
+        )
+    _delete_ids(cosmos_graph_extractions_container, source_id, item_ids)
+
+
+def create_proposed_ontology(scope_key, ontology):
+    """Save a workspace's first ontology and return the stored one.
+
+    When another worker saved one first, that one is returned and this proposal is dropped, so
+    every source of a workspace is extracted with the same types.
+    """
+    _require_scope_key(scope_key)
+    body = {
+        'id': f'{scope_key}:ontology', 'scope_key': scope_key, 'item_type': 'ontology', 'revision': 1,
+        **{field: _ontology_types(ontology, field) for field in ('entity_types', 'relationship_types')},
+        'origin': 'proposed', 'updated_at': _now_iso(),
+    }
+    try:
+        saved = _clean(cosmos_graph_versions_container.create_item(body=body))
+    except exceptions.CosmosResourceExistsError:
+        saved = get_ontology(scope_key)
+
+    def record_revision(state):
+        state['ontology_revision'] = max(saved['revision'], state.get('ontology_revision') or 0)
+
+    _update_workspace_state(scope_key, record_revision)
+    return saved
+
+
+def list_entity_nodes(graph_key):
+    """Return id, name, type, aliases and attributes of a version's entity nodes, for the next build."""
+    if not graph_key:
+        return []
+    return [_clean(item) for item in _query(
+        cosmos_graph_elements_container, graph_key,
+        "SELECT c.id, c.name, c.entity_type, c.aliases, c.attributes FROM c "
+        "WHERE c.item_type = 'node' AND c.node_kind = 'entity'",
+    )]
+
+
+def set_build_progress(scope_key, progress):
+    """Record ``{total_documents, completed_documents, failed_documents}``, or None when no build runs."""
+    def change(state):
+        state['build'] = progress
+
+    _update_workspace_state(_require_scope_key(scope_key), change)
+
+
+def record_version_details(graph_key, **details):
+    """Add fields to a version record, such as where its snapshot is."""
+    scope_key, _ = _parse_graph_key(graph_key)
+    if _update_item(
+        cosmos_graph_versions_container, graph_key, scope_key, lambda item: item.update(details),
+    ) is None:
+        raise KnowledgeGraphVersionError('This graph version does not exist.')

@@ -2,7 +2,7 @@
 # test_knowledge_graph_read_api.py
 """
 Functional test for the knowledge graph read API.
-Version: 1.0.360
+Version: 1.0.362
 Implemented in: 1.0.360
 
 This test ensures that the routes under /api/knowledge-graph/<scope_type>/<scope_id> return the
@@ -39,6 +39,7 @@ import functions_public_document_access as public_access
 import route_backend_knowledge_graph as routes
 from test_knowledge_graph_store import GraphContainer, SearchIndex, edge, node
 from test_support.knowledge_graph_fixture import V2_DIR, build_graph, run_typescript
+from test_support.knowledge_graph_world import World
 
 
 OWNER, MEMBER, OUTSIDER = "u-owner", "u-member", "u-outsider"
@@ -240,11 +241,10 @@ def test_every_route_returns_the_contract_shape(world):
     assert set(version) == set(reads.VERSION_FIELDS) and version["status"] == "published"
 
 
-def test_the_v2_client_accepts_every_real_response(world):
+def read_with_v2_client(world, calls):
     """Feed the routes' own answers to the V2 interface's typed client, which refuses a malformed one."""
-    publish(world)
     base = "/api/knowledge-graph/group/g-1/"
-    answers = {base + path: world.get(f"group/g-1/{path}") for path in CLIENT_CALLS.values()}
+    answers = {base + path: world.get(f"group/g-1/{path}") for path in calls.values()}
     client = (V2_DIR / "src" / "lib" / "knowledgeGraph.ts").as_posix()
     source = f"""
 import {{ createKnowledgeGraphClient }} from {json.dumps(client)};
@@ -255,7 +255,7 @@ globalThis.fetch = async (input) => {{
     return new Response(JSON.stringify(answers[url]), {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }});
 }};
 const client = createKnowledgeGraphClient({{ type: 'group', id: 'g-1' }});
-const read = [{", ".join(f"await client.{call}" for call in CLIENT_CALLS)}];
+const read = [{", ".join(f"await client.{call}" for call in calls)}];
 process.stdout.write(JSON.stringify(read));
 """
     with tempfile.TemporaryDirectory() as folder:
@@ -263,7 +263,71 @@ process.stdout.write(JSON.stringify(read));
         entry.write_text(source, encoding="utf-8")
         result = run_typescript(entry)
     assert result.returncode == 0, result.stderr
-    assert len(json.loads(result.stdout)) == len(CLIENT_CALLS)
+    return json.loads(result.stdout)
+
+
+def test_the_v2_client_accepts_every_real_response(world):
+    publish(world)
+    assert len(read_with_v2_client(world, CLIENT_CALLS)) == len(CLIENT_CALLS)
+
+
+def test_the_v2_client_accepts_a_graph_the_jobs_built(world, monkeypatch):
+    """Upload, extract, build and publish with the real job system, then read it as the V2 interface does."""
+    built = World(monkeypatch)
+    built.upload("d1", "Ada | Person | An engineer\nContoso | Company | A maker\nAda > works_for > Contoso",
+                 tags=["Finance", " "], document_classification="Secret")
+    built.upload("d2", "Ada | Person | A founder\nFabrikam | Company | A bank\nAda > owns > Fabrikam",
+                 title=" ", tags=["Finance"])
+    built.upload("d3", "Broken file")
+    built.model.failures["Broken file"] = 99
+    progress = []
+
+    def look(name, _content):
+        if name == "knowledge_graph_merges" and not progress:
+            progress.extend(read_with_v2_client(world, {"status()": "status"}))
+
+    built.model.before_reply = look
+    built.run()
+    world.documents["group"].documents = list(built.documents["group"].items.values())
+
+    (status,) = progress
+    assert status["published_version"] is None and status["building_version"] == 1
+    assert status["build"] == {"total_documents": 3, "completed_documents": 2, "failed_documents": 1}
+
+    ada = next(item for item in world.get("group/g-1/nodes?query=ada")["items"] if item["node_kind"] == "entity")
+    status, schema, (version,), nodes, detail, around, edges = read_with_v2_client(world, {
+        "status()": "status", "schema()": "schema", "versions()": "versions",
+        "nodes()": "nodes?page=1&page_size=50",
+        f"node('{ada['id']}')": f"nodes/{ada['id']}",
+        f"neighborhood('{ada['id']}', {{ depth: 2, limit: 500 }})":
+            f"nodes/{ada['id']}/neighborhood?depth=2&limit=500",
+        "edges()": "edges?page=1&page_size=50",
+    })
+    assert status["published_version"] == 1 and status["build"] is None
+    assert (status["node_count"], status["edge_count"]) == (nodes["total"], edges["total"])
+    assert {(item["node_kind"], item["name"]) for item in nodes["items"]} == {
+        ("entity", "Ada"), ("entity", "Contoso"), ("entity", "Fabrikam"), ("document", "Title d1"),
+        ("document", "d2.pdf"), ("tag", "Finance"), ("classification", "Secret"),
+    }
+    assert schema["origin"] == "proposed"
+    assert {entry["name"]: entry["count"] for entry in schema["entity_types"]} == {"Person": 1, "Company": 2}
+    assert {entry["name"]: entry["count"] for entry in schema["relationship_types"]} == {"works_for": 1, "owns": 1}
+    assert version["excluded_document_ids"] == ["d3"]
+    assert {entry["id"] for entry in detail["source_documents"]} == {"d1", "d2"}
+    assert len(around["nodes"]) == nodes["total"], "Everything is within two steps of Ada."
+    ends = {
+        (edge["source_node_name"], edge["source_entity_type"], edge["relationship_type"],
+         edge["target_node_name"], edge["target_entity_type"]) for edge in edges["items"]
+    }
+    assert {
+        ("Ada", "Person", "works_for", "Contoso", "Company"), ("Ada", "Person", "mentioned_in", "d2.pdf", ""),
+        ("Title d1", "", "tagged", "Finance", ""),
+    } <= ends
+
+    # A document that is gone takes along what came only from it.
+    world.documents["group"].documents = [built.documents["group"].items["d1"]]
+    names = {item["name"] for item in world.get("group/g-1/nodes")["items"]}
+    assert "Fabrikam" not in names and {"Ada", "Contoso"} <= names
 
 
 def test_the_browser_tests_data_has_the_fields_of_the_real_responses(world):
