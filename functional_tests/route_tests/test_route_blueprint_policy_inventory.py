@@ -124,6 +124,9 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_v2_admin": ("login_required", "admin_required"),
     "backend_v2_admin_agents_actions": ("login_required", "admin_required"),
     "backend_workflows": ("login_required", "user_required"),
+    # Mixed: the workspace list is user_required, the Control Center list needs its admin role.
+    # Both are pinned in SENSITIVE_ROUTE_POLICIES.
+    "backend_workspace_conversation_usage": ("login_required",),
     "backend_workspace_identities": ("login_required",),
     "chat_links": ("login_required", "user_required"),
     "custom_pages": ("login_required",),
@@ -414,6 +417,13 @@ SENSITIVE_ROUTE_POLICIES = {
     ),
     # The Approvals dashboard: any signed-in user, counting only the requests GET /api/approvals shows them.
     ("route_backend_control_center.py", "api_get_approval_stats"): ("login_required",),
+    # Which conversations used a workspace: its managers, and Control Center administrators.
+    ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage"): (
+        "login_required", "user_required",
+    ),
+    ("route_backend_workspace_conversation_usage.py", "api_v2_control_center_workspace_conversation_usage"): (
+        "login_required", "control_center_required",
+    ),
     # The Access restricted screen: login-only, see REGISTERED_BLUEPRINT_POLICIES.
     ("route_access_restriction.py", "v2_access_restricted"): ("login_required",),
     ("route_access_restriction.py", "v2_access_restriction"): ("login_required",),

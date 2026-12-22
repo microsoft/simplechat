@@ -89,6 +89,7 @@ from functions_thoughts import (
     get_thoughts_for_message,
 )
 from functions_workflow_result_masking import message_uses_workflow_result, withhold_workflow_result_message
+from functions_workspace_conversation_usage import deleted_conversation_state, mark_conversation_usage_state
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
@@ -2817,6 +2818,9 @@ def _delete_collaboration_conversation_records(
         cosmos_collaboration_conversations_container,
         conversation_id,
         conversation_id,
+    )
+    mark_conversation_usage_state(
+        conversation_id, deleted_conversation_state(archiving_enabled, by_retention=retention_deletion),
     )
     invalidate_conversation_cache_for_item(
         conversation_doc,

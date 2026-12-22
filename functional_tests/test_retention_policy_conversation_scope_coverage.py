@@ -366,6 +366,12 @@ def test_policy_matrix_and_retention_values():
     return True
 
 
+def load_deleted_conversation_state():
+    """Return the real rule for what the usage index says about a deleted conversation."""
+    from functions_workspace_conversation_usage import deleted_conversation_state
+    return deleted_conversation_state
+
+
 def build_collaboration_cleanup_namespace(
     collaboration_item,
     collaboration_messages,
@@ -400,6 +406,7 @@ def build_collaboration_cleanup_namespace(
         'cache_invalidations': [],
         'archival_logs': [],
         'deletion_logs': [],
+        'usage_states': [],
         'cancelled_delivery_conversations': [],
     }
 
@@ -447,6 +454,10 @@ def build_collaboration_cleanup_namespace(
             lambda conversation: effects['sharing_syncs'].append(
                 copy.deepcopy(conversation)
             )
+        ),
+        'deleted_conversation_state': load_deleted_conversation_state(),
+        'mark_conversation_usage_state': (
+            lambda conversation_id, state: effects['usage_states'].append((conversation_id, state))
         ),
         'invalidate_conversation_cache_for_item': (
             lambda item, reason: effects['cache_invalidations'].append(
@@ -583,6 +594,7 @@ def test_destructive_collaboration_cleanup_and_race_handling():
         source_id,
     }
     assert effects['deletion_logs'][0]['is_bulk_operation'] is True
+    assert effects['usage_states'] == [(conversation_id, 'retention_deleted')]
 
     race_detail = namespace['delete_collaboration_conversation_for_retention'](
         collaboration_item,
@@ -821,6 +833,8 @@ def test_public_grounded_deletion_logs_the_governing_workspace():
             )
         ),
         'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
+        'deleted_conversation_state': load_deleted_conversation_state(),
+        'mark_conversation_usage_state': lambda conversation_id, state: None,
         'invalidate_conversation_cache_for_item': lambda item, reason: None,
         'debug_print': lambda *args, **kwargs: None,
     }
@@ -1074,6 +1088,8 @@ def test_personal_run_takes_back_chats_from_deleted_public_workspaces():
             ),
             'delete_blob_backed_chat_message_files': lambda *args, **kwargs: None,
             'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
+            'deleted_conversation_state': load_deleted_conversation_state(),
+            'mark_conversation_usage_state': lambda conversation_id, state: None,
             'invalidate_conversation_cache_for_item': lambda item, reason: None,
             'log_event': lambda *args, **kwargs: None,
             'debug_print': lambda *args, **kwargs: None,

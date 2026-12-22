@@ -48,6 +48,7 @@ import functions_m365_history  # noqa: E402
 from functions_orchestration_backing_deletion import delete_orchestration_backing  # noqa: E402
 from functions_m365_action_cards import strip_pending_action_references  # noqa: E402
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError, material_fingerprint  # noqa: E402
+from functions_workspace_conversation_usage import deleted_conversation_state  # noqa: E402
 from functions_workflow_result_masking import (  # noqa: E402
     message_uses_workflow_result,
     withhold_workflow_result_message,
@@ -372,6 +373,8 @@ class ConversionHarness:
             'log_event': lambda *args, **kwargs: self.logs.append((args, kwargs)),
             'log_conversation_archival': lambda **kwargs: None,
             'log_conversation_deletion': lambda **kwargs: None,
+            'deleted_conversation_state': deleted_conversation_state,
+            'mark_conversation_usage_state': lambda conversation_id, state: None,
             'sync_chat_upload_workspace_document_sharing_for_collaboration': lambda item: None,
             'strip_pending_action_references': strip_pending_action_references,
             'message_uses_workflow_result': message_uses_workflow_result,

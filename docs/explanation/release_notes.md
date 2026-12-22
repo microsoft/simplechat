@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.339)**
+
+#### New Features
+
+*   **Record Which Conversations Use a Workspace's Documents**
+    *   Admins can turn on an index that lists, for each workspace, the conversations that used its documents: who, when, the conversation title and which documents. It never holds what was said.
+    *   It covers chat, document actions, agents, orchestrated runs and workflow runs. A document shared between workspaces is listed for the workspace that owns it and the one it was reached through.
+    *   An entry stays after its conversation is deleted, archived or removed by retention, and shows which of those happened.
+    *   Separate settings let people list conversations for their personal workspace, and let Owners and Admins list them for group and public workspaces. Everything is off by default. This version provides the settings and APIs; the page that shows the list follows.
+    *   Recording starts when the index is turned on. Earlier conversations are not listed.
+    *   (Ref: `functions_workspace_conversation_usage.py`, `route_backend_workspace_conversation_usage.py`, `functions_search.py`, `functions_search_service.py`, `functions_orchestration_executor.py`, `functions_workflow_runner.py`, `admin_settings_fields.py`, `WORKSPACE_CONVERSATION_USAGE_INDEX.md`)
+
 ### **(v1.0.337)**
 
 #### Bug Fixes

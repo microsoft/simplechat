@@ -442,6 +442,7 @@ locals {
     orchestration_runs                 = { partition_key_path = "/conversation_id", default_ttl = null }
     orchestration_run_steps            = { partition_key_path = "/run_id", default_ttl = null }
     document_access_index              = { partition_key_path = "/scope_key", default_ttl = null }
+    workspace_conversation_usage       = { partition_key_path = "/scope_key", default_ttl = null }
     content_screening                  = { partition_key_path = "/partition_key", default_ttl = null }
     key_vault_secret_reminders         = { partition_key_path = "/scope_key", default_ttl = null }
     bitbucket_connections              = { partition_key_path = "/user_id", default_ttl = -1 }

@@ -130,6 +130,7 @@ class PromptHarness:
             "_get_workflow_group_id": lambda workflow: str(workflow.get("group_id") or ""),
             "_get_workflow_scope": lambda workflow: "group" if workflow.get("group_id") else "personal",
             "create_workflow_run_id": lambda: "run-1",
+            "set_workspace_usage_conversation": lambda conversation_id: None,
             "_utc_now_iso": lambda: self.started_at,
             "get_settings": lambda: {},
             "current_workflow_execution": lambda: None,
