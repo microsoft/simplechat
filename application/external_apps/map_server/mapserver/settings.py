@@ -2,6 +2,7 @@
 """Map server configuration, read once from environment variables and checked at startup."""
 
 import os
+import re
 from dataclasses import dataclass
 from typing import FrozenSet, Mapping, Optional, Tuple
 
@@ -9,11 +10,16 @@ DEFAULT_REQUIRED_ROLE = "MapServer.ActOnBehalf"
 DEFAULT_AUTHORITY_HOST = "login.microsoftonline.com"
 DEFAULT_AZURE_MAPS_ENDPOINT = "https://atlas.microsoft.com"
 DEFAULT_BASEMAP = "microsoft.base.road"
+DEFAULT_ALLOWED_BASEMAPS = (DEFAULT_BASEMAP, "microsoft.imagery")
+# A map can also have no basemap, which draws its features and imagery on black.
+NO_BASEMAP = "none"
 STORE_COSMOS = "cosmos"
 STORE_MEMORY = "memory"
 LOCAL_DEV_KEY_MIN_LENGTH = 32
 # A transactional batch holds 100 operations; an update costs two (revision + replace) plus the map and change.
 MAX_FEATURES_PER_CALL_LIMIT = 49
+MAX_LAYERS_LIMIT = 32
+TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class SettingsError(ValueError):
@@ -57,12 +63,20 @@ class Settings:
     azure_maps_key: str = ""
     azure_maps_client_id: str = ""
     default_basemap: str = DEFAULT_BASEMAP
+    allowed_basemaps: Tuple[str, ...] = DEFAULT_ALLOWED_BASEMAPS
     tile_cache_entries: int = 1024
     events_poll_seconds: float = 2.0
     events_keepalive_seconds: float = 15.0
     events_max_seconds: float = 600.0
     max_features_per_call: int = 40
     max_active_features: int = 10000
+    max_layers: int = 8
+
+    @property
+    def basemaps(self) -> Tuple[str, ...]:
+        """The tilesets this server draws, the default first. The default is always one of them."""
+        offered = (self.default_basemap, *self.allowed_basemaps)
+        return tuple(dict.fromkeys(name for name in offered if name != NO_BASEMAP))
 
     @classmethod
     def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Settings":
@@ -96,6 +110,7 @@ class Settings:
             azure_maps_key=str(env.get("AZURE_MAPS_KEY") or "").strip(),
             azure_maps_client_id=str(env.get("AZURE_MAPS_CLIENT_ID") or "").strip(),
             default_basemap=str(env.get("MAP_SERVER_DEFAULT_BASEMAP") or DEFAULT_BASEMAP).strip(),
+            allowed_basemaps=_split_list(env.get("MAP_SERVER_ALLOWED_BASEMAPS")) or DEFAULT_ALLOWED_BASEMAPS,
             tile_cache_entries=int(_read_number(env, "MAP_SERVER_TILE_CACHE_ENTRIES", 1024, 0, 100000)),
             events_poll_seconds=_read_number(env, "MAP_SERVER_EVENTS_POLL_SECONDS", 2.0, 0.05, 60),
             events_keepalive_seconds=_read_number(env, "MAP_SERVER_EVENTS_KEEPALIVE_SECONDS", 15.0, 1, 300),
@@ -104,6 +119,7 @@ class Settings:
                 env, "MAP_SERVER_MAX_FEATURES_PER_CALL", 40, 1, MAX_FEATURES_PER_CALL_LIMIT,
             )),
             max_active_features=int(_read_number(env, "MAP_SERVER_MAX_ACTIVE_FEATURES", 10000, 1, 100000)),
+            max_layers=int(_read_number(env, "MAP_SERVER_MAX_LAYERS", 8, 1, MAX_LAYERS_LIMIT)),
         )
         settings.validate()
         return settings
@@ -122,5 +138,7 @@ class Settings:
             raise SettingsError("Set MAP_SERVER_REQUIRED_ROLE or MAP_SERVER_ALLOWED_CALLER_IDS.")
         if self.store == STORE_COSMOS and not self.cosmos_endpoint:
             raise SettingsError("MAP_SERVER_COSMOS_ENDPOINT is required with the Cosmos store.")
+        if not all(TILESET_PATTERN.fullmatch(name) for name in (self.default_basemap, *self.allowed_basemaps)):
+            raise SettingsError("MAP_SERVER_DEFAULT_BASEMAP and MAP_SERVER_ALLOWED_BASEMAPS must be Azure Maps tileset IDs.")
         if not 1 <= self.max_features_per_call <= MAX_FEATURES_PER_CALL_LIMIT:
             raise SettingsError(f"max_features_per_call must be between 1 and {MAX_FEATURES_PER_CALL_LIMIT}.")

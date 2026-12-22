@@ -34,6 +34,14 @@ class MapStore(Protocol):
     ) -> List[Dict[str, Any]]:
         """Earlier states of the given features that were current at as_of_version."""
 
+    async def query_layers(self, map_id: str) -> List[Dict[str, Any]]:
+        """Every imagery layer, removed ones included."""
+
+    async def query_layer_revisions(
+        self, map_id: str, layer_ids: Sequence[str], as_of_version: int
+    ) -> List[Dict[str, Any]]:
+        """Earlier states of the given layers that were current at as_of_version."""
+
     async def query_changes(self, map_id: str, since_version: int, limit: int) -> List[Dict[str, Any]]:
         """Changes after since_version, oldest first."""
 
@@ -91,18 +99,31 @@ class InMemoryMapStore:
             features = [item for item in features if item.get("status") == "active" and item.get("dup_key") in wanted]
         return copy.deepcopy(features)
 
-    async def query_feature_revisions(
-        self, map_id: str, feature_ids: Sequence[str], as_of_version: int
-    ) -> List[Dict[str, Any]]:
-        wanted = set(feature_ids)
+    def _revisions(self, map_id: str, item_type: str, id_field: str, ids: Sequence[str], version: int) -> List[Dict[str, Any]]:
+        wanted = set(ids)
         with self._lock:
             items = list(self._partitions.get(map_id, {}).values())
         return copy.deepcopy([
             item for item in items
-            if item.get("type") == "feature_rev"
-            and item.get("feature_id") in wanted
-            and item.get("valid_from_version", 0) <= as_of_version <= item.get("valid_to_version", -1)
+            if item.get("type") == item_type
+            and item.get(id_field) in wanted
+            and item.get("valid_from_version", 0) <= version <= item.get("valid_to_version", -1)
         ])
+
+    async def query_feature_revisions(
+        self, map_id: str, feature_ids: Sequence[str], as_of_version: int
+    ) -> List[Dict[str, Any]]:
+        return self._revisions(map_id, "feature_rev", "feature_id", feature_ids, as_of_version)
+
+    async def query_layers(self, map_id: str) -> List[Dict[str, Any]]:
+        with self._lock:
+            items = list(self._partitions.get(map_id, {}).values())
+        return copy.deepcopy([item for item in items if item.get("type") == "layer"])
+
+    async def query_layer_revisions(
+        self, map_id: str, layer_ids: Sequence[str], as_of_version: int
+    ) -> List[Dict[str, Any]]:
+        return self._revisions(map_id, "layer_rev", "layer_id", layer_ids, as_of_version)
 
     async def query_changes(self, map_id: str, since_version: int, limit: int) -> List[Dict[str, Any]]:
         with self._lock:

@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
 from .errors import invalid, not_found
+from .map_layer_contract import LAYER_ID_PATTERN
+from .settings import NO_BASEMAP, TILESET_PATTERN
 
 TITLE_MAX = 160
 MAP_DESCRIPTION_MAX = 1000
@@ -40,7 +42,6 @@ COLOR_PATTERN = re.compile(
     r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
     r"|^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$"
 )
-TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")
 FEATURE_ID_PATTERN = re.compile(r"^F-\d{4,7}$")
 PHASE_ID_PATTERN = re.compile(r"^P\d{1,3}$")
@@ -73,6 +74,12 @@ def require_feature_id(feature_id: str) -> str:
     return feature_id
 
 
+def require_layer_id(layer_id: str) -> str:
+    if not LAYER_ID_PATTERN.fullmatch(str(layer_id or "")):
+        raise not_found("layer_not_found", "Layer not found.")
+    return layer_id
+
+
 def require_phase_id(phase_id: str) -> str:
     if not PHASE_ID_PATTERN.fullmatch(str(phase_id or "")):
         raise not_found("phase_not_found", "Phase not found.")
@@ -86,10 +93,13 @@ def normalize_conversation_id(value: Any) -> str:
     return conversation_id
 
 
-def normalize_tileset(value: Any) -> str:
+def normalize_basemap(value: Any, basemaps: Sequence[str]) -> str:
+    """A basemap this server offers, or ``none`` for a black background."""
     tileset = str(value or "").strip()
     if not TILESET_PATTERN.fullmatch(tileset):
         raise invalid("The basemap must be an Azure Maps tileset ID such as microsoft.base.road.")
+    if tileset != NO_BASEMAP and tileset not in basemaps:
+        raise invalid(f"The basemap must be {', '.join(basemaps)} or {NO_BASEMAP}.", code="basemap_unavailable")
     return tileset
 
 

@@ -2,7 +2,7 @@
 # test_shared_map_server_integration.py
 """
 Functional test for SimpleChat's shared map source on the Azure Maps action.
-Version: 1.0.346
+Version: 1.0.367
 Implemented in: 1.0.75
 
 This test ensures that the Azure Maps action's shared map source works end to end against the real
@@ -136,7 +136,7 @@ def _shared_map_modules():
             "semantic_kernel_plugins.plugin_invocation_logger", plugin_function_logger=_passthrough_decorator,
         ),
     }
-    loaded = ("shared_map_settings", "functions_shared_maps", "functions_shared_map_action")
+    loaded = ("map_layer_contract", "shared_map_settings", "functions_shared_maps", "functions_shared_map_action")
     saved = {name: sys.modules.get(name) for name in (*stubs, *loaded)}
     try:
         sys.modules.update(stubs)
@@ -312,6 +312,28 @@ def test_action_builds_a_shared_map_against_the_map_server():
         with pytest.raises(errors):
             client.tile("../../v1/maps", 0, 0, 0)
         assert session.requests == requests_before
+        for call in (
+            lambda: client.update_layer(actor, map_id, "../changes", {"opacity": 0.5}),
+            lambda: client.remove_layer(actor, map_id, "F-0001", "x"),
+            lambda: client.add_layer(actor, map_id, {"title": "x", "url": "https://evil.example/{z}/{x}/{y}"}),
+            lambda: client.update_layer(actor, map_id, "L-0001", {"source": {}}),
+        ):
+            with pytest.raises(errors) as refused:
+                call()
+            assert refused.value.code in ("invalid_layer_id", "invalid_layer")
+        assert session.requests == requests_before
+
+        # A layer goes to the map server and comes back in the snapshot in the contract's form.
+        cases = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
+        layer = cases["accepted"][0]["layer"]
+        layer_id = client.add_layer(actor, map_id, layer)["layer"]["id"]
+        client.update_layer(actor, map_id, layer_id, {"opacity": 0.5})
+        assert [(item["id"], item["opacity"]) for item in client.list_layers(actor, map_id)["items"]] == [(layer_id, 0.5)]
+        shown_layer = client.snapshot(actor, map_id)["layers"][0]
+        assert {name: shown_layer[name] for name in layer} == {**layer, "opacity": 0.5}
+        client.remove_layer(actor, map_id, layer_id, "Cloudy")
+        assert client.snapshot(actor, map_id)["layers"] == []
+
         retracted = action.retract_map_feature(feature_id="../../admin", reason="x")
         assert (retracted["success"], retracted["error_type"]) == (False, "invalid_feature_id"), retracted
     print("Shared map functions passed!")

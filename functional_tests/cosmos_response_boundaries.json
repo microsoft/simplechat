@@ -8099,7 +8099,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+        "module_sha256": "487aee8613b0983e67879d714b11ccc60398c8736c04b17cf590b4ddc77040c5"
       },
       "classification": "normalized-strict",
       "evidence_scope": "owner-runtime",
@@ -8120,7 +8120,7 @@
             "response": "consumed"
           }
         ],
-        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+        "module_sha256": "487aee8613b0983e67879d714b11ccc60398c8736c04b17cf590b4ddc77040c5"
       },
       "classification": "sdk-compatible",
       "evidence_scope": "owner-runtime",
@@ -8141,7 +8141,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+        "module_sha256": "487aee8613b0983e67879d714b11ccc60398c8736c04b17cf590b4ddc77040c5"
       },
       "classification": "response-unused",
       "evidence_scope": "source-review",
@@ -8160,7 +8160,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+        "module_sha256": "487aee8613b0983e67879d714b11ccc60398c8736c04b17cf590b4ddc77040c5"
       },
       "classification": "normalized-strict",
       "evidence_scope": "owner-runtime",
@@ -8181,7 +8181,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+        "module_sha256": "487aee8613b0983e67879d714b11ccc60398c8736c04b17cf590b4ddc77040c5"
       },
       "classification": "normalized-strict",
       "evidence_scope": "owner-runtime",
@@ -8202,7 +8202,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+        "module_sha256": "487aee8613b0983e67879d714b11ccc60398c8736c04b17cf590b4ddc77040c5"
       },
       "classification": "response-unused",
       "evidence_scope": "source-review",
@@ -8221,7 +8221,25 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "db50b5f93f4f1974f762eb8e49df2341b660f689017d084214441ef3490623f7"
+        "module_sha256": "bc250f8d4eeefc657dc274983bd1f605096a07666cfb81b5354495d27a1da1ec"
+      },
+      "classification": "not-cosmos",
+      "tests": [],
+      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine."
+    },
+    "application/external_apps/map_server/mapserver/engine.py::MapEngine._read_layer": {
+      "boundary": {
+        "sha256": "6529470327c7095f0e19f2948b690081cffd03d3006283f9bf5f26653dec7755",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self._store",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "bc250f8d4eeefc657dc274983bd1f605096a07666cfb81b5354495d27a1da1ec"
       },
       "classification": "not-cosmos",
       "tests": [],
@@ -26006,7 +26024,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "da898aa40ecdd8fc82d6d8b37d20f936ba1003e52181b46146a81c829c1bdd6b"
+        "module_sha256": "93a156b5e81fd37986884142514610b2f967f3e1f1fd4cc5ea438e27893bad63"
       },
       "classification": "sdk-compatible",
       "evidence_scope": "owner-runtime",

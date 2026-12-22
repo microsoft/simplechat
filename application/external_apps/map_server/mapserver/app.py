@@ -31,17 +31,20 @@ from .lookups import (
 )
 from .models import (
     AddFeaturesRequest,
+    AddLayerRequest,
     CreateMapRequest,
     GeocodeRequest,
     LinkConversationRequest,
     PointRequest,
     ReachableAreaRequest,
+    RemoveLayerRequest,
     RetractFeatureRequest,
     RouteRequest,
     SearchRequest,
     StartPhaseRequest,
     TimezoneRequest,
     UpdateFeatureRequest,
+    UpdateLayerRequest,
     UpdateMapRequest,
     UpdatePhaseRequest,
 )
@@ -327,6 +330,36 @@ def create_app(
             actor, map_id, phase_id=phase_id, category=category, kind=kind, status=status,
             since_version=since_version, bbox=bbox, limit=limit, cursor=cursor,
         )
+
+    @app.post("/v1/maps/{map_id}/layers", status_code=201)
+    async def add_layer(
+        map_id: str, body: AddLayerRequest, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.add_layer(actor, map_id, body)
+
+    @app.get("/v1/maps/{map_id}/layers")
+    async def list_layers(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
+        return await engine.list_layers(actor, map_id)
+
+    @app.patch("/v1/maps/{map_id}/layers/{layer_id}")
+    async def update_layer(
+        map_id: str,
+        layer_id: str,
+        body: UpdateLayerRequest,
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.update_layer(actor, map_id, layer_id, body)
+
+    @app.post("/v1/maps/{map_id}/layers/{layer_id}:remove")
+    async def remove_layer(
+        map_id: str,
+        layer_id: str,
+        body: RemoveLayerRequest,
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.remove_layer(actor, map_id, layer_id, body)
 
     @app.get("/v1/maps/{map_id}/snapshot")
     async def snapshot(

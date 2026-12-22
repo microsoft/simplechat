@@ -4,6 +4,7 @@
 import asyncio
 import copy
 import logging
+import math
 import random
 import secrets
 from dataclasses import dataclass, field
@@ -13,16 +14,26 @@ from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Seq
 from . import validation
 from .auth import Actor
 from .errors import conflict, forbidden, invalid, not_found, precondition_failed, store_unavailable
+from .map_layer_contract import (
+    LAYER_FIELDS,
+    MAX_LAYER_ORDER,
+    LayerContractError,
+    normalize_layer,
+    normalize_layer_changes,
+)
 from .models import (
     AddFeaturesRequest,
+    AddLayerRequest,
     CreateMapRequest,
+    RemoveLayerRequest,
     RetractFeatureRequest,
     StartPhaseRequest,
     UpdateFeatureRequest,
+    UpdateLayerRequest,
     UpdateMapRequest,
     UpdatePhaseRequest,
 )
-from .settings import Settings
+from .settings import NO_BASEMAP, Settings
 from .store import MAX_BATCH_OPERATIONS, ConflictError, MapStore, StoreError
 
 LOGGER = logging.getLogger("mapserver.engine")
@@ -33,6 +44,7 @@ MAX_PHASES = 50
 MAX_LINKS = 50
 MAX_LISTED_MAPS = 200
 MAX_CHANGE_LABELS = 5
+MAX_BASEMAP_HISTORY = 500
 DEFAULT_PAGE_SIZE = 200
 MAX_PAGE_SIZE = 500
 MAX_CHANGES_PAGE = 500
@@ -54,6 +66,11 @@ FEATURE_OUTPUT_FIELDS = (
 CHANGE_OUTPUT_FIELDS = (
     "id", "version", "action", "phase_id", "added", "updated", "retracted", "skipped", "labels", "note", "actor", "at",
 )
+CHANGE_LAYER_FIELDS = ("layers_added", "layers_updated", "layers_removed")
+LAYER_OUTPUT_FIELDS = (
+    "status", "revision", "created_version", "removed_version", "remove_reason",
+    "created_by", "created_at", "updated_by", "updated_at",
+)
 
 
 def utc_now() -> str:
@@ -70,6 +87,9 @@ class WritePlan:
     added: List[str] = field(default_factory=list)
     updated: List[str] = field(default_factory=list)
     retracted: List[str] = field(default_factory=list)
+    layers_added: List[str] = field(default_factory=list)
+    layers_updated: List[str] = field(default_factory=list)
+    layers_removed: List[str] = field(default_factory=list)
     skipped: int = 0
     labels: List[str] = field(default_factory=list)
     note: str = ""
@@ -92,6 +112,14 @@ def _translucent(color: str) -> str:
         red, green, blue = (int(hex_digits[index:index + 2], 16) for index in (0, 2, 4))
         return f"rgba({red}, {green}, {blue}, 0.20)"
     return "rgba(13, 110, 253, 0.20)"
+
+
+def _checked(normalize: Callable[[Any], Dict[str, Any]], raw: Any) -> Dict[str, Any]:
+    """A layer or its changes in the contract's form, or the caller's mistake as a 400."""
+    try:
+        return normalize(raw)
+    except LayerContractError as exc:
+        raise invalid(str(exc), code="invalid_layer") from exc
 
 
 def _who(summary: Optional[Dict[str, Any]]) -> str:
@@ -177,6 +205,7 @@ class MapEngine:
             "added": plan.added,
             "updated": plan.updated,
             "retracted": plan.retracted,
+            **{name: getattr(plan, name) for name in CHANGE_LAYER_FIELDS},
             "skipped": plan.skipped,
             "labels": plan.labels[:MAX_CHANGE_LABELS],
             "note": plan.note,
@@ -210,7 +239,9 @@ class MapEngine:
             "title": map_doc["title"],
             "description": map_doc.get("description", ""),
             "owner_scope": map_doc["owner_scope"],
-            "basemap": map_doc["basemap"],
+            "basemap": self._basemap_at(map_doc, map_doc["version"]),
+            "basemaps": list(self._settings.basemaps),
+            "layer_count": int(map_doc.get("layer_count") or 0),
             "version": map_doc["version"],
             "current_phase_id": map_doc["current_phase_id"],
             "phases": [self._public_phase(phase) for phase in map_doc.get("phases", [])],
@@ -243,7 +274,31 @@ class MapEngine:
 
     @staticmethod
     def _public_change(change: Dict[str, Any]) -> Dict[str, Any]:
-        return {name: copy.deepcopy(change.get(name)) for name in CHANGE_OUTPUT_FIELDS}
+        output = {name: copy.deepcopy(change.get(name)) for name in CHANGE_OUTPUT_FIELDS}
+        # Changes written before the map server had layers don't carry these lists.
+        output.update({name: list(change.get(name) or []) for name in CHANGE_LAYER_FIELDS})
+        return output
+
+    @staticmethod
+    def _layer_view(layer: Dict[str, Any]) -> Dict[str, Any]:
+        """The contract's own fields and the ID. A layer without a date has no date key."""
+        return {"id": layer["id"], **{name: copy.deepcopy(layer[name]) for name in LAYER_FIELDS if name in layer}}
+
+    @classmethod
+    def _public_layer(cls, layer: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            **cls._layer_view(layer),
+            **{name: copy.deepcopy(layer.get(name)) for name in LAYER_OUTPUT_FIELDS},
+            "updated_version": layer["version_start"],
+        }
+
+    def _basemap_at(self, map_doc: Dict[str, Any], version: int) -> str:
+        """The basemap a map had at a version. One this server no longer offers is shown as the default."""
+        basemap = map_doc["basemap"]
+        history = map_doc.get("basemap_history") or []
+        if history:
+            basemap = next((entry["basemap"] for entry in reversed(history) if entry["version"] <= version), history[0]["basemap"])
+        return basemap if basemap == NO_BASEMAP or basemap in self._settings.basemaps else self._settings.default_basemap
 
     @staticmethod
     def _brief(feature: Dict[str, Any]) -> Dict[str, Any]:
@@ -281,13 +336,14 @@ class MapEngine:
         return phase
 
     @staticmethod
-    def _revision_doc(feature: Dict[str, Any], version: int) -> Dict[str, Any]:
-        revision = copy.deepcopy(feature)
+    def _revision_doc(item: Dict[str, Any], version: int) -> Dict[str, Any]:
+        """An item's state up to this version, kept so the map can be shown as it was."""
+        revision = copy.deepcopy(item)
         revision.update({
-            "id": f"{feature['id']}@r{feature['revision']}",
-            "type": "feature_rev",
-            "feature_id": feature["id"],
-            "valid_from_version": feature["version_start"],
+            "id": f"{item['id']}@r{item['revision']}",
+            "type": f"{item['type']}_rev",
+            f"{item['type']}_id": item["id"],
+            "valid_from_version": item["version_start"],
             "valid_to_version": version - 1,
         })
         revision.pop("dup_key", None)
@@ -308,7 +364,9 @@ class MapEngine:
             raise forbidden("read_only", "This request can only read maps.")
         title = validation.require_text(request.title, validation.TITLE_MAX, "A map needs a title.")
         description = validation.normalize_text(request.description, validation.MAP_DESCRIPTION_MAX, multiline=True)
-        basemap = validation.normalize_tileset(request.basemap or self._settings.default_basemap)
+        basemap = validation.normalize_basemap(
+            request.basemap or self._settings.default_basemap, self._settings.basemaps,
+        )
         phase_name = validation.normalize_text(request.first_phase_name, validation.PHASE_NAME_MAX) or "Phase 1"
         phase_description = validation.normalize_text(
             request.first_phase_description, validation.PHASE_DESCRIPTION_MAX, multiline=True,
@@ -328,6 +386,9 @@ class MapEngine:
             "description": description,
             "owner_scope": actor.scope,
             "basemap": basemap,
+            "basemap_history": [{"version": 1, "basemap": basemap}],
+            "layer_seq": 0,
+            "layer_count": 0,
             "version": 1,
             "phases": [phase],
             "current_phase_id": phase["id"],
@@ -381,7 +442,7 @@ class MapEngine:
                 request.description, validation.MAP_DESCRIPTION_MAX, multiline=True,
             )
         if request.basemap is not None:
-            changes["basemap"] = validation.normalize_tileset(request.basemap)
+            changes["basemap"] = validation.normalize_basemap(request.basemap, self._settings.basemaps)
         if not changes:
             raise invalid("Send a title, description or basemap to change.")
 
@@ -390,6 +451,11 @@ class MapEngine:
                 raise precondition_failed("map_changed", "The map changed since you read it.")
             if all(map_doc.get(name) == value for name, value in changes.items()):
                 return WritePlan(no_op=True)
+            if changes.get("basemap", map_doc["basemap"]) != map_doc["basemap"]:
+                # A map made before the history was kept is taken to have had one basemap until now.
+                history = map_doc.get("basemap_history") or [{"version": 1, "basemap": map_doc["basemap"]}]
+                history = [*history, {"version": version, "basemap": changes["basemap"]}]
+                map_doc["basemap_history"] = history[-MAX_BASEMAP_HISTORY:]
             map_doc.update(changes)
             return WritePlan(note=", ".join(sorted(changes)))
 
@@ -687,6 +753,143 @@ class MapEngine:
         return await self._write(actor, map_id, "retract_feature", build)
 
     # ------------------------------------------------------------------------------------------
+    # Imagery layers. The map server keeps the record and never fetches the imagery.
+    # ------------------------------------------------------------------------------------------
+
+    async def _active_layers(self, map_id: str) -> List[Dict[str, Any]]:
+        return [layer for layer in await self._guard(self._store.query_layers(map_id)) if layer["status"] == "active"]
+
+    async def _read_layer(self, map_id: str, layer_id: str) -> Dict[str, Any]:
+        item = await self._guard(self._store.read_item(map_id, layer_id))
+        if not item or item.get("type") != "layer":
+            raise not_found("layer_not_found", "Layer not found.")
+        return item
+
+    async def add_layer(self, actor: Actor, map_id: str, request: AddLayerRequest) -> Dict[str, Any]:
+        content = _checked(normalize_layer, request.layer)
+
+        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
+            active = await self._active_layers(map_id)
+            existing = next((layer for layer in active if layer["source"] == content["source"]), None)
+            if existing:
+                return WritePlan(no_op=True, result={"layer": self._public_layer(existing)})
+            if len(active) >= self._settings.max_layers:
+                raise conflict(
+                    "too_many_layers",
+                    f"A map holds up to {self._settings.max_layers} imagery layers. Remove one that no longer matters.",
+                )
+            sequence = int(map_doc.get("layer_seq") or 0) + 1
+            top = max((layer["order"] for layer in active), default=0)
+            layer = {
+                "id": f"L-{sequence:04d}",
+                "map_id": map_id,
+                "type": "layer",
+                "schema_version": SCHEMA_VERSION,
+                **content,
+                "order": min(top + 1, MAX_LAYER_ORDER) if content["order"] is None else content["order"],
+                "status": "active",
+                "revision": 1,
+                "created_version": version,
+                "version_start": version,
+                "removed_version": None,
+                "remove_reason": None,
+                "created_by": actor.summary(),
+                "created_at": now,
+                "updated_by": actor.summary(),
+                "updated_at": now,
+            }
+            map_doc["layer_seq"] = sequence
+            map_doc["layer_count"] = len(active) + 1
+            return WritePlan(
+                creates=[layer], layers_added=[layer["id"]], labels=[layer["title"]],
+                result={"layer": self._public_layer(layer)},
+            )
+
+        return await self._write(actor, map_id, "add_layer", build)
+
+    async def update_layer(self, actor: Actor, map_id: str, layer_id: str, request: UpdateLayerRequest) -> Dict[str, Any]:
+        validation.require_layer_id(layer_id)
+        changes = _checked(normalize_layer_changes, request.changes)
+
+        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
+            current = await self._read_layer(map_id, layer_id)
+            if current["status"] != "active":
+                raise conflict("layer_removed", "This layer was removed and can't be changed.")
+            if request.expected_revision is not None and request.expected_revision != current["revision"]:
+                raise precondition_failed("revision_mismatch", "The layer changed since you read it.")
+            if all(current[name] == value for name, value in changes.items()):
+                return WritePlan(no_op=True, result={"layer": self._public_layer(current)})
+            updated = {
+                **current,
+                **changes,
+                "revision": current["revision"] + 1,
+                "version_start": version,
+                "updated_by": actor.summary(),
+                "updated_at": now,
+            }
+            return WritePlan(
+                creates=[self._revision_doc(current, version)],
+                replaces=[updated],
+                layers_updated=[layer_id],
+                labels=[updated["title"]],
+                note=", ".join(sorted(changes)),
+                result={"layer": self._public_layer(updated)},
+            )
+
+        return await self._write(actor, map_id, "update_layer", build)
+
+    async def remove_layer(self, actor: Actor, map_id: str, layer_id: str, request: RemoveLayerRequest) -> Dict[str, Any]:
+        """Take a layer off the map from this version on. Earlier versions still show it."""
+        validation.require_layer_id(layer_id)
+        reason = validation.require_text(request.reason, validation.REASON_MAX, "Say why the layer is being removed.")
+
+        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
+            current = await self._read_layer(map_id, layer_id)
+            if current["status"] != "active":
+                return WritePlan(no_op=True, result={"layer": self._public_layer(current)})
+            updated = {
+                **current,
+                "status": "removed",
+                "removed_version": version,
+                "remove_reason": reason,
+                "updated_by": actor.summary(),
+                "updated_at": now,
+            }
+            map_doc["layer_count"] = max(0, int(map_doc.get("layer_count") or 0) - 1)
+            return WritePlan(
+                replaces=[updated],
+                layers_removed=[layer_id],
+                labels=[current["title"]],
+                note=reason,
+                result={"layer": self._public_layer(updated)},
+            )
+
+        return await self._write(actor, map_id, "remove_layer", build)
+
+    async def list_layers(self, actor: Actor, map_id: str) -> Dict[str, Any]:
+        """The layers on the map now, from the bottom one up."""
+        map_doc, _ = await self._load(actor, map_id)
+        layers = sorted(await self._active_layers(map_id), key=lambda layer: (layer["order"], layer["id"]))
+        return {"items": [self._public_layer(layer) for layer in layers], "version": map_doc["version"]}
+
+    async def _layers_at(self, map_id: str, version: int) -> List[Dict[str, Any]]:
+        """The layers on the map at a version, each in the state it had then, from the bottom one up."""
+        layers = [
+            layer for layer in await self._guard(self._store.query_layers(map_id))
+            if layer["created_version"] <= version
+            and (layer.get("removed_version") is None or layer["removed_version"] > version)
+        ]
+        stale_ids = [layer["id"] for layer in layers if layer["version_start"] > version]
+        if stale_ids:
+            revisions = await self._guard(self._store.query_layer_revisions(map_id, stale_ids, version))
+            earlier = {
+                revision["layer_id"]: {**revision, "id": revision["layer_id"], "version_start": revision["valid_from_version"]}
+                for revision in revisions
+            }
+            layers = [earlier.get(layer["id"], layer) for layer in layers]
+        return sorted(layers, key=lambda layer: (layer["order"], layer["id"]))
+
+    # ------------------------------------------------------------------------------------------
     # Reads
     # ------------------------------------------------------------------------------------------
 
@@ -814,10 +1017,22 @@ class MapEngine:
         return "areas", entry
 
     @staticmethod
-    def _view(markers: List[Dict[str, Any]], paths: List[Dict[str, Any]], areas: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def _view(
+        markers: List[Dict[str, Any]], paths: List[Dict[str, Any]], areas: List[Dict[str, Any]], layers: Sequence[Dict[str, Any]] = ()
+    ) -> Dict[str, Any]:
         points: List[Tuple[float, float]] = [(marker["longitude"], marker["latitude"]) for marker in markers]
         for shape in [*paths, *areas]:
             points.extend((point[0], point[1]) for point in shape["coordinates"])
+        shown = [layer["bounds"] for layer in layers if layer["visible"]]
+        if not points and shown:
+            # Only imagery: center on it, at the zoom where its whole width or height fits a 512-pixel map.
+            west, south = min(box[0] for box in shown), min(box[1] for box in shown)
+            east, north = max(box[2] for box in shown), max(box[3] for box in shown)
+            zoom = int(math.log2(720 / max(east - west, 2 * (north - south))))
+            return {
+                "center": [round((west + east) / 2, 6), round((south + north) / 2, 6)],
+                "zoom": max(1, min(15, zoom)), "max_zoom": 15, "fit_to_features": False,
+            }
         if not points:
             return {"center": [0.0, 20.0], "zoom": 2, "max_zoom": 15, "fit_to_features": False}
         center = [round(sum(point[0] for point in points) / len(points), 6), round(sum(point[1] for point in points) / len(points), 6)]
@@ -825,7 +1040,10 @@ class MapEngine:
         return {"center": center, "zoom": zoom, "max_zoom": 15, "fit_to_features": True}
 
     @staticmethod
-    def _summary_text(markers: Sequence[Any], paths: Sequence[Any], areas: Sequence[Any], phase_count: int, target: int, current: int) -> str:
+    def _summary_text(
+        markers: Sequence[Any], paths: Sequence[Any], areas: Sequence[Any], layers: Sequence[Any],
+        phase_count: int, target: int, current: int,
+    ) -> str:
         parts = [
             _plural(len(items), noun)
             for items, noun in ((markers, "place"), (paths, "route"), (areas, "area"))
@@ -838,6 +1056,8 @@ class MapEngine:
         else:
             text = f"{', '.join(parts[:-1])} and {parts[-1]}"
         text = f"{text} in {_plural(phase_count, 'phase')}"
+        if layers:
+            text = f"{text}, with {_plural(len(layers), 'imagery layer')}"
         if target != current:
             text = f"{text}, as of version {target}"
         return f"{text}."
@@ -880,6 +1100,17 @@ class MapEngine:
             shapes[bucket].append(entry)
             phase_counts[feature["phase_id"]] = phase_counts.get(feature["phase_id"], 0) + 1
 
+        layers = await self._layers_at(map_id, target)
+        layer_views = [
+            {
+                **self._layer_view(layer),
+                "created_version": layer["created_version"],
+                "updated_version": layer["version_start"],
+                "added_by": _who(layer.get("created_by")),
+            }
+            for layer in layers
+        ]
+
         public_phases = []
         for phase in phases:
             public = self._public_phase(phase)
@@ -892,17 +1123,19 @@ class MapEngine:
             "map_id": map_id,
             "title": map_doc["title"],
             "summary": self._summary_text(
-                shapes["markers"], shapes["paths"], shapes["areas"], len(phases), target, current_version,
+                shapes["markers"], shapes["paths"], shapes["areas"], layers, len(phases), target, current_version,
             ),
             "map_provider": "azure_maps",
             "map_library": "openlayers",
-            "tileset_id": map_doc["basemap"],
+            "tileset_id": self._basemap_at(map_doc, target),
+            "basemaps": list(self._settings.basemaps),
             "tile_attribution": TILE_ATTRIBUTION,
             "background_color": BACKGROUND_COLOR,
-            "view": self._view(shapes["markers"], shapes["paths"], shapes["areas"]),
+            "view": self._view(shapes["markers"], shapes["paths"], shapes["areas"], layers),
             "markers": shapes["markers"],
             "paths": shapes["paths"],
             "areas": shapes["areas"],
+            "layers": layer_views,
             "phases": public_phases,
             "version": current_version,
             "as_of_version": target,

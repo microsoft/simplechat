@@ -2,7 +2,7 @@
 # test_map_server_api.py
 """
 Functional test for the shared map server API.
-Version: 1.0.346
+Version: 1.0.367
 Implemented in: 0.261.254
 
 This test ensures the map server only serves callers holding the map server role, keeps every map inside the
@@ -307,12 +307,12 @@ def test_snapshot_matches_the_inline_map_payload_the_chat_already_renders():
     print("Checking the snapshot shape...")
     with make_client() as client:
         headers = actor_headers()
-        map_id = create_map(client, headers, basemap="microsoft.base.darkgrey")
+        map_id = create_map(client, headers, basemap="microsoft.imagery")
         add(client, map_id, headers, [POINT, PATH, AREA])
         snapshot = client.get(f"/v1/maps/{map_id}/snapshot", headers=headers).json()
         for key in ("title", "summary", "tile_attribution", "markers", "paths", "areas", "view", "tileset_id"):
             assert key in snapshot, key
-        assert snapshot["tileset_id"] == "microsoft.base.darkgrey" and snapshot["background_color"] == "#000000"
+        assert snapshot["tileset_id"] == "microsoft.imagery" and snapshot["background_color"] == "#000000"
         marker = snapshot["markers"][0]
         for key in ("latitude", "longitude", "label", "description", "color", "image_url", "image_caption", "fields"):
             assert key in marker, key
@@ -518,7 +518,7 @@ def test_lookups_need_the_role_hold_their_limits_and_report_a_missing_account():
         for name, body in beyond:
             answer = client.post(f"/v1/{name}", json=body, headers=headers)
             assert (answer.status_code, answer.json()["error"]) == (400, "invalid_request"), (name, body, answer.text)
-        assert client.get("/healthz").json()["version"] == "0.2.0"
+        assert client.get("/healthz").json()["version"] == "0.4.0"
     return True
 
 

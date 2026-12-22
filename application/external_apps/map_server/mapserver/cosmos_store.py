@@ -82,6 +82,22 @@ class CosmosMapStore:
             map_id,
         )
 
+    async def query_layers(self, map_id: str) -> List[Dict[str, Any]]:
+        return await self._query(self._maps, "SELECT * FROM c WHERE c.type = 'layer'", [], map_id)
+
+    async def query_layer_revisions(
+        self, map_id: str, layer_ids: Sequence[str], as_of_version: int
+    ) -> List[Dict[str, Any]]:
+        if not layer_ids:
+            return []
+        return await self._query(
+            self._maps,
+            "SELECT * FROM c WHERE c.type = 'layer_rev' AND ARRAY_CONTAINS(@ids, c.layer_id) "
+            "AND c.valid_from_version <= @version AND c.valid_to_version >= @version",
+            [{"name": "@ids", "value": list(layer_ids)}, {"name": "@version", "value": int(as_of_version)}],
+            map_id,
+        )
+
     async def query_changes(self, map_id: str, since_version: int, limit: int) -> List[Dict[str, Any]]:
         # Cosmos needs TOP as a literal; limit is an int the engine already bounded.
         top = max(1, min(1000, int(limit)))
