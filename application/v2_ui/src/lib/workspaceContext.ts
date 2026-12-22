@@ -19,7 +19,7 @@ export const GROUP_WORKSPACE_SECTION_IDS = [
  * from GROUP_WORKSPACE_SECTION_IDS, which the public workspace context shares, so a public
  * workspace is never expected to report them. M7C adds settings, activity and statistics.
  */
-export const GROUP_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics'] as const;
+export const GROUP_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics', 'conversations'] as const;
 
 /**
  * The sections a public workspace reports. Deliberately its own list rather than a slice of
@@ -38,7 +38,7 @@ export const PUBLIC_WORKSPACE_SECTION_IDS = [
  * a content section or a manage section cannot silently move the other. M10A adds `members`; M10C
  * adds settings, activity and statistics.
  */
-export const PUBLIC_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics'] as const;
+export const PUBLIC_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics', 'conversations'] as const;
 
 /**
  * The sections every group and public workspace reports in its `sharing` group: the chat links the

@@ -53,5 +53,6 @@ export function OverviewSection({ resolved }: {
 }) {
     const counts = useSectionCounts(resolved.filter((entry) => entry.enabled).map((entry) => entry.section.id));
     return <WorkspaceOverview resolved={resolved} counts={counts} basePath="/workspace"
+        groupBlurbs={{ manage: 'How your documents are being used.' }}
         description="Everything here is yours alone. The sections build on each other, so most people start with documents and add the rest only when they need them." />;
 }

@@ -53,6 +53,7 @@ import { CosmosContainerMetrics } from '../components/admin/CosmosContainerMetri
 import { CosmosMaintenancePanel } from '../components/admin/CosmosMaintenancePanel';
 import { CosmosThroughputConsole } from '../components/admin/CosmosThroughputConsole';
 import { CustomPagesTable } from '../components/admin/CustomPagesTable';
+import { ConversationUsageBackfillPanel } from '../components/admin/ConversationUsageBackfillPanel';
 import { DocumentAccessIndexPanel } from '../components/admin/DocumentAccessIndexPanel';
 import { DocumentReadinessCard, type DocumentReadiness } from '../components/admin/DocumentReadinessCard';
 import { EndpointLinks } from '../components/admin/EndpointLinks';
@@ -1574,6 +1575,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             diagnostics={asBoolean(readSettingValue('enable_dai_debug', settings, draft, fieldsByKey))}
                         />
                     );
+                case 'conversation-usage-backfill':
+                    return <ConversationUsageBackfillPanel key={key} field={field} />;
                 case 'cosmos-maintenance-status':
                     return <CosmosMaintenancePanel key={key} field={field} />;
                 case 'cosmos-throughput-console':

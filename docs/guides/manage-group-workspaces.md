@@ -365,6 +365,23 @@ the reason shown.
   30 or 90 days or a custom range. **Export** downloads the same CSV as the
   classic page.
 
+### See which conversations used the group's documents
+
+From version **1.0.356**, **Conversations** sits under **Manage** when an
+administrator has turned the list on. It's for the group's owner and admins.
+
+- Each entry shows the title, who had the conversation, when it used the
+  group's documents and which ones. It never shows what was said.
+- A conversation stays listed after it's archived or deleted, marked with what
+  happened to it. **From history** marks one from before the list was turned on;
+  its dates are approximate and its turns weren't counted.
+- Filter by title, state or date, then choose **Apply**. **Export CSV** downloads
+  everything that matches.
+- Viewing and exporting are recorded in the activity log, and appear in
+  **Activity**.
+
+Everyone who opens the group sees a notice that its conversations can be listed.
+
 ## Use the classic workspace
 
 1. Open **Profile** and choose **Groups** when you need to create or find a group.

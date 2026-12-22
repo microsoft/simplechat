@@ -55,6 +55,7 @@ USAGE_WRITE_ATTEMPTS = 6
 
 USAGE_DEFAULT_PAGE_SIZE = 25
 USAGE_MAX_PAGE_SIZE = 100
+USAGE_EXPORT_MAX_ROWS = 10000
 
 _USAGE_COLLECTOR = ContextVar('workspace_usage_collector', default=None)
 _USAGE_SUPPRESSED = ContextVar('workspace_usage_suppressed', default=False)
@@ -533,14 +534,18 @@ def _bounded_int(value, default, maximum):
         return default
 
 
-def list_workspace_conversation_usage(scope_type, scope_id, filters=None):
-    """Return one page of the conversations that used a workspace, newest use first."""
-    from config import cosmos_workspace_conversation_usage_container as container
+def workspace_conversation_list_enabled(settings, scope_type):
+    """Whether an administrator lets this kind of workspace list its conversations."""
+    settings = settings or {}
+    return (
+        scope_type in USAGE_VISIBILITY_SETTINGS
+        and settings.get(USAGE_INDEX_ENABLED_SETTING) is True
+        and settings.get(USAGE_VISIBILITY_SETTINGS[scope_type]) is True
+    )
 
-    filters = filters or {}
-    scope_key = usage_scope_key(scope_type, scope_id)
-    page = _bounded_int(filters.get('page'), 1, 100000)
-    page_size = _bounded_int(filters.get('page_size'), USAGE_DEFAULT_PAGE_SIZE, USAGE_MAX_PAGE_SIZE)
+
+def _usage_filter(scope_key, filters):
+    """Return the WHERE clause and its parameters. Values are always parameters."""
     clauses = ['c.scope_key = @scope_key']
     parameters = [{'name': '@scope_key', 'value': scope_key}]
 
@@ -565,7 +570,18 @@ def list_workspace_conversation_usage(scope_type, scope_id, filters=None):
     if _text(filters.get('date_to')):
         add('c.first_used_at < @date_to', '@date_to', f"{_text(filters['date_to'])}T24")
 
-    where = ' AND '.join(clauses)
+    return ' AND '.join(clauses), parameters
+
+
+def list_workspace_conversation_usage(scope_type, scope_id, filters=None):
+    """Return one page of the conversations that used a workspace, newest use first."""
+    from config import cosmos_workspace_conversation_usage_container as container
+
+    filters = filters or {}
+    scope_key = usage_scope_key(scope_type, scope_id)
+    page = _bounded_int(filters.get('page'), 1, 100000)
+    page_size = _bounded_int(filters.get('page_size'), USAGE_DEFAULT_PAGE_SIZE, USAGE_MAX_PAGE_SIZE)
+    where, parameters = _usage_filter(scope_key, filters)
     total = next(iter(container.query_items(
         query=f'SELECT VALUE COUNT(1) FROM c WHERE {where}',
         parameters=parameters, partition_key=scope_key,
@@ -583,6 +599,24 @@ def list_workspace_conversation_usage(scope_type, scope_id, filters=None):
         'conversations': [public_usage_row(item) for item in items],
         'page': page, 'page_size': page_size, 'total': int(total or 0),
     }
+
+
+def iter_workspace_conversation_usage(scope_type, scope_id, filters=None):
+    """Yield every matching conversation, newest use first, for an export.
+
+    Yields one row more than the export limit when there are more, so the caller can say so.
+    """
+    from config import cosmos_workspace_conversation_usage_container as container
+
+    scope_key = usage_scope_key(scope_type, scope_id)
+    where, parameters = _usage_filter(scope_key, filters or {})
+    items = container.query_items(
+        query=f'SELECT * FROM c WHERE {where} ORDER BY c.last_used_at DESC OFFSET 0 LIMIT @limit',
+        parameters=[*parameters, {'name': '@limit', 'value': USAGE_EXPORT_MAX_ROWS + 1}],
+        partition_key=scope_key, max_item_count=USAGE_MAX_PAGE_SIZE,
+    )
+    for item in items:
+        yield public_usage_row(item)
 
 
 def public_usage_row(item):

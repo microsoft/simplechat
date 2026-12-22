@@ -1,12 +1,12 @@
 # Workspace Conversation Usage Index
 
-**Version implemented:** 1.0.339. Past conversations added in 1.0.354
+**Version implemented:** 1.0.339. Past conversations added in 1.0.354. Conversations section, export and notices added in 1.0.356
 
 ## Overview
 
-Records, for each workspace, which conversations used its documents: who, when, the conversation title and which documents. It never stores message text. Teams that use a group workspace as a case or investigation repository need this list for audit and retention, and later features (a Conversations tab, legal hold, workspace archive) read it.
+Records, for each workspace, which conversations used its documents: who, when, the conversation title and which documents. It never stores message text. Teams that use a group workspace as a case or investigation repository need this list for audit and retention, and later features (legal hold, workspace archive) read it.
 
-The index has settings and read APIs. There is no page for it yet.
+The new interface shows the list in a **Conversations** section. The classic interface does not have it.
 
 **Dependencies:** Azure Cosmos DB, workspace search.
 
@@ -63,7 +63,32 @@ When the index is turned on, a background task adds conversations from before th
 | `GET /api/v2/admin/conversation-usage/backfill` | Admins: progress and counts per source |
 | `POST /api/v2/admin/conversation-usage/backfill` | Admins: read all history again |
 
+Both lists have an `/export.csv` beside them with the same access and filters, without the paging.
+
 `scope_type` is `personal`, `group` or `public`. Filters: `page`, `page_size` (up to 100), `user_id`, `document_id`, `state`, `search` (title), `date_from` and `date_to` (`YYYY-MM-DD`, UTC). If a conversation also used other workspaces, only their number is returned.
+
+### Conversations section
+
+| Where | Who sees it |
+| --- | --- |
+| Personal workspace > Manage > Conversations | That person |
+| Group workspace > Manage > Conversations | Owner and Admins, in every group status |
+| Public workspace > Manage > Conversations | Owner and Admins, in every workspace status |
+| Control Center > Groups or Public Workspaces > details > Conversations | Control Center administrators, once the index is on |
+
+The server reports the section only while its list is turned on, so nothing about it shows until then. Filters apply when they are submitted, so one search is one activity record.
+
+### Export
+
+One row per conversation, newest use first, up to 10,000. The last row says so when the export stopped at that limit or could not finish. Cells that a spreadsheet would run as a formula are written as text.
+
+### Access records
+
+Every view and export is written to the activity log as `conversation_list_viewed` or `conversation_list_exported`, with the reader, the workspace, the filters and whether it was opened from Control Center. The record is written first. If it can't be saved, the request is refused with a 503. The workspace's own Activity section shows these too; one made by an administrator from outside the workspace is shown as **System**.
+
+### Notices
+
+While a list is on, the shared workspace's overview says that its owner and admins can list conversations. In chat, a notice above the message box names who can list the conversation when documents are in scope. It can be dismissed for the browser session.
 
 ### Configuration
 
@@ -82,22 +107,26 @@ Admin Settings > Data Lifecycle > Archiving > Conversation Archiving in the new 
 - `functions_workspace_conversation_usage_backfill.py`: past conversations and the daily pass
 - `background_tasks.py`: runs the backfill
 - `route_backend_workspace_conversation_usage.py`: the routes
+- `v2_ui/src/components/workspace/ConversationUsageList.tsx`, `ConversationUsageNotice.tsx`: the list and the notices
+- `v2_ui/src/components/admin/ConversationUsageBackfillPanel.tsx`: progress of adding past conversations
 - `functions_search.py`, `functions_search_service.py`: report the documents they return
 - `functions_orchestration_executor.py`, `functions_workflow_runner.py`: open a scope for each run
 - `route_backend_conversations.py`, `functions_retention_policy.py`, `functions_collaboration.py`: change the state when a conversation is deleted
 
 ## Usage
 
-1. Tell people that workspace owners will be able to see that their conversations used a workspace.
-2. Turn on **Record which conversations use workspace documents**.
-3. Turn on the list for the kinds of workspace that need it.
+1. Turn on **Record which conversations use workspace documents**.
+2. Follow **Past conversations** below it until its status is completed.
+3. Turn on the list for the kinds of workspace that need it. People see the notices from then on.
 
 ## Testing and validation
 
 - `functional_tests/test_workspace_conversation_usage_index.py`: collecting, sharing, nested runs, concurrent writers, failures, deletion and listing
 - `functional_tests/test_workspace_conversation_usage_call_sites.py`: fails when a new search, read or delete path is added without a decision about the index
 - `functional_tests/test_workspace_conversation_usage_backfill.py`: sources, evidence, restarts, repeats and the daily pass
-- `functional_tests/test_workspace_conversation_usage_routes.py`: roles, settings and filters
+- `functional_tests/test_workspace_conversation_usage_routes.py`: roles, settings, filters, exports and access records
+- `functional_tests/test_v2_conversation_usage_logic.mjs`: routes, links and notices in the interface
+- `ui_tests/test_v2_conversation_usage.py`: the section, Control Center tab and notices in a browser
 
 ### Known limitations
 

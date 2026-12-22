@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+# test_conversation_list_access_log.py
+"""
+Functional test for the activity records of conversation list views and exports.
+Version: 1.0.356
+Implemented in: 1.0.356
+
+This test ensures that reading or exporting the list of conversations that used a workspace writes
+a complete activity record, that a failed write is reported to the caller so it can refuse the
+read, that Control Center shows the record readably, and that a workspace's own feed names its
+people but shows an administrator from outside the workspace as the system.
+"""
+
+import importlib
+import sys
+import types
+from pathlib import Path
+
+import pytest
+from azure.cosmos._cosmos_responses import CosmosDict
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "application" / "single_app"))
+
+import functions_control_center_activity_display as display  # noqa: E402
+
+
+class ActivityContainer:
+    def __init__(self):
+        self.items = []
+        self.error = None
+
+    def create_item(self, body):
+        if self.error:
+            raise self.error
+        self.items.append(body)
+        return CosmosDict(dict(body), response_headers={})
+
+
+@pytest.fixture
+def world(monkeypatch):
+    state = types.SimpleNamespace(container=ActivityContainer(), logs=[])
+
+    def module(name, **values):
+        stub = types.ModuleType(name)
+        vars(stub).update(values)
+        monkeypatch.setitem(sys.modules, name, stub)
+
+    module("config", cosmos_activity_logs_container=state.container)
+    module("functions_appinsights", log_event=lambda *args, **kwargs: state.logs.append((args, kwargs)))
+    module("functions_debug", debug_print=lambda *args, **kwargs: None)
+    monkeypatch.delitem(sys.modules, "functions_activity_logging", raising=False)
+    state.log = importlib.import_module("functions_activity_logging").log_conversation_list_access
+    yield state
+    sys.modules.pop("functions_activity_logging", None)
+
+
+@pytest.mark.parametrize("scope_type, key", [
+    ("group", "group_id"), ("public", "public_workspace_id"), ("personal", "personal_workspace_id"),
+])
+def test_a_read_leaves_a_complete_record(world, scope_type, key):
+    assert world.log("olga", "olga@example.test", scope_type, "w1", filters={"search": "bank", "state": ""}) is True
+    record = world.container.items[0]
+    assert (record["activity_type"], record["user_id"], record["workspace_type"]) == (
+        "conversation_list_viewed", "olga", scope_type,
+    )
+    assert record["workspace_context"] == {"scope_type": scope_type, key: "w1"}
+    assert record["conversation_list"] == {"source": "workspace", "filters": {"search": "bank"}}
+    assert record["id"] and record["timestamp"]
+
+
+def test_a_record_that_cannot_be_saved_is_reported(world):
+    world.container.error = RuntimeError("AccountKey=secret")
+    assert world.log("olga", "olga@example.test", "group", "w1", exported=True) is False
+    assert world.logs and "secret" not in repr(world.logs)
+
+
+def test_control_center_shows_who_read_what(world):
+    world.log("adam", "adam@example.test", "group", "w1", exported=True, from_control_center=True,
+              filters={"search": "bank"})
+    shown = display.describe_activity(world.container.items[0])
+    assert (shown["label"], shown["category"], shown["detail"]) == (
+        "Conversation list exported", "chat", "Control Center",
+    )
+    facts = {fact["label"]: fact["value"] for fact in shown["facts"]}
+    assert facts["Read by"] == "adam@example.test" and facts["Filter: Search"] == "bank"
+
+
+@pytest.mark.parametrize("module_name, outsider", [
+    ("functions_group_insights", "former_member"), ("functions_public_insights", "non_member"),
+])
+def test_a_workspace_feed_does_not_call_an_administrator_a_former_member(monkeypatch, module_name, outsider):
+    """The feed functions are pure, so they run from source without the module's storage imports."""
+    source = (ROOT / "application" / "single_app" / f"{module_name}.py").read_text(encoding="utf-8-sig")
+    start = source.index("ACTIVITY_SUMMARIES = {")
+    actor = source.index("def activity_actor(")
+    namespace = {}
+    exec(compile(source[start:source.index("\n\n\ndef ", start)], module_name, "exec"), namespace)
+    exec(compile(source[actor:source.index("\n\n\ndef ", actor)], module_name, "exec"), namespace)
+    workspace, names = {"id": "w1"}, {"olga": "Olga Owner"}
+    for activity_type in ("conversation_list_viewed", "conversation_list_exported"):
+        assert namespace["ACTIVITY_SUMMARIES"][activity_type].endswith("the list of conversations")
+        assert activity_type in namespace["ACTIVITY_TYPES"]
+        read = {"activity_type": activity_type, "user_id": "olga"}
+        assert namespace["activity_actor"](read, workspace, names) == {"kind": "member", "display_name": "Olga Owner"}
+        assert namespace["activity_actor"]({**read, "user_id": "admin"}, workspace, names) == {"kind": "system"}
+    other = {"activity_type": "conversation_creation", "user_id": "gone"}
+    assert namespace["activity_actor"](other, workspace, names) == {"kind": outsider}
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

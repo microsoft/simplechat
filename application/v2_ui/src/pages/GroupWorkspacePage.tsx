@@ -9,6 +9,7 @@ import { EmptyState, GlassButton, Skeleton } from '../components/ui/primitives';
 import { GroupWorkspacePicker } from '../components/workspace/GroupWorkspacePicker';
 import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFrame';
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
+import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
@@ -16,7 +17,7 @@ import {
     groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
-import { resolveWorkspaceSections } from '../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -32,6 +33,7 @@ import { GroupMembersSection } from './workspace/GroupMembersSection';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
+import { ConversationsSection } from './workspace/ConversationsSection';
 import { GROUP_MANAGE_SECTIONS } from './workspace/groupManageSections';
 import { GROUP_SHARING_SECTIONS } from './workspace/sharingSections';
 import { LinksSection } from './workspace/LinksSection';
@@ -182,7 +184,7 @@ export function GroupWorkspacePage() {
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
     const resolved = useMemo(() => resolveWorkspaceSections(
-        [...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context ? groupWorkspaceNavigationAvailability(context) : null,
+        withoutUnreportedConversations([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
@@ -443,6 +445,7 @@ export function GroupWorkspacePage() {
                                 <div><dt className="text-xs text-text-3">About this group</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
+                            <WorkspaceConversationNotice scopeType="group" />
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
                                 description="Shared documents, prompts and automation for this group. A locked section shows why it's unavailable to you." />
                         </>
@@ -534,6 +537,8 @@ export function GroupWorkspacePage() {
                                     <GroupActivitySection adapter={groupSettingsAdapter} />
                                 ) : section === 'statistics' && !resourceId && groupSettingsAdapter ? (
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
+                                ) : section === 'conversations' && !resourceId ? (
+                                    <ConversationsSection scopeType="group" scopeId={context.scope.id} />
                                 ) : section === 'links' && !resourceId ? (
                                     <LinksSection owner={{ kind: 'group', id: context.scope.id }} />
                                 ) : (

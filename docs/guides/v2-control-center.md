@@ -106,6 +106,8 @@ Changing member roles, removing members and saving retention still require group
 
 Requesting group deletion, deleting all group documents, taking ownership, or transferring ownership to a member requires a reason and creates an approval request. Nothing is deleted and ownership remains unchanged at submission. Follow **View approval requests** in the result notice to the approvals page.
 
+When conversation recording is on, the **Conversations** tab of a group or public workspace lists the conversations that used its documents: who, when and which documents, never what was said. Filter it or export it as CSV. Every view and export is recorded in Activity Logs. See [Data Lifecycle]({{ '/admin/data-lifecycle/' | relative_url }}) to turn recording on.
+
 ## Investigate activity
 
 Activity Logs was implemented in **0.261.284** and redesigned in **0.261.296**. Open it from a dashboard chart, a user/workspace activity link, or the section rail. It answers who did what, where and when, with people and workspaces shown by name rather than by ID.

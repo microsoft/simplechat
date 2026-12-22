@@ -56,7 +56,7 @@ function run(name, check) {
 
 try {
     run('a valid public context, with or without the membership hint, passes', () => {
-        assert.deepEqual([...PUBLIC_MANAGE_SECTION_IDS], ['members', 'settings', 'activity', 'statistics']);
+        assert.deepEqual([...PUBLIC_MANAGE_SECTION_IDS], ['members', 'settings', 'activity', 'statistics', 'conversations']);
         const valid = context('ws-a');
         assert.equal(isPublicWorkspaceContext(valid, 'viewer', 'ws-a'), true);
         const withoutHint = structuredClone(valid);

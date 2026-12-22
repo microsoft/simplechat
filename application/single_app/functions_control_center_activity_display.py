@@ -46,6 +46,8 @@ ACTIVITY_TYPES = {
     "conversation_creation": ("Conversation created", "chat"),
     "conversation_deletion": ("Conversation deleted", "chat"),
     "conversation_archival": ("Conversation archived", "chat"),
+    "conversation_list_viewed": ("Conversation list viewed", "chat"),
+    "conversation_list_exported": ("Conversation list exported", "chat"),
     "document_creation": ("Document created", "documents"),
     "document_deletion": ("Document deleted", "documents"),
     "document_metadata_update": ("Document metadata updated", "documents"),
@@ -479,6 +481,17 @@ def _describe_agents(record, facts, activity_type):
     return name, detail
 
 
+def _describe_conversation_list(record, facts):
+    access = record.get("conversation_list") if isinstance(record.get("conversation_list"), dict) else {}
+    filters = access.get("filters") if isinstance(access.get("filters"), dict) else {}
+    source = "Control Center" if access.get("source") == "control_center" else "Workspace"
+    facts.add("Opened from", source)
+    facts.add("Read by", _value(record, "actor", "email"))
+    for key in ("search", "user_id", "document_id", "state", "date_from", "date_to", "page"):
+        facts.add(f"Filter: {humanize(key)}", filters.get(key))
+    return "", source
+
+
 def _describe_governance(record, facts):
     context = record.get("workspace_context") if isinstance(record.get("workspace_context"), dict) else {}
     action = humanize(record.get("action")) or "Governance change"
@@ -540,6 +553,8 @@ def describe_activity(record):
         summary, detail = _describe_file_sync(record, facts)
     elif activity_type == "data_management":
         summary, detail = _describe_data_management(record, facts)
+    elif activity_type in ("conversation_list_viewed", "conversation_list_exported"):
+        summary, detail = _describe_conversation_list(record, facts)
     elif activity_type == "governance":
         summary, detail = _describe_governance(record, facts)
     elif activity_category(activity_type) == "agents":

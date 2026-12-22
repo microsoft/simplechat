@@ -95,6 +95,19 @@ export function resolveWorkspaceSections<T extends WorkspaceSectionDescriptor>(
 }
 
 /**
+ * Drop the Conversations section unless the server reports it.
+ *
+ * The server reports it only while an administrator has turned the conversation list on. Every
+ * other section stays on the overview with its reason; this one is not mentioned until then.
+ */
+export function withoutUnreportedConversations<T extends WorkspaceSectionDescriptor>(
+    descriptors: readonly T[],
+    availability: WorkspaceAvailability | null | undefined,
+): T[] {
+    return descriptors.filter((section) => section.id !== 'conversations' || availability?.sections?.conversations);
+}
+
+/**
  * The sections that belong in the navigation rail.
  *
  * Only enabled ones. A disabled section is still described on the overview, where there is
