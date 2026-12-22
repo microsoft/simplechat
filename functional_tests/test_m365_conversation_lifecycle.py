@@ -1,9 +1,10 @@
 # test_m365_conversation_lifecycle.py
 """
 Functional regressions for Microsoft 365 conversation deletion and copying.
-Version: 0.261.039
+Version: 1.0.365
 Implemented in: 0.261.038
 Updated in: 0.261.039 (approved group document cleanup regression)
+Updated in: 1.0.365 (delete_document returns nothing; partial cleanup is reported)
 Date: 2026-09-20
 
 Real cancellation, fork/copy, Flask deletion, and retention code run against
@@ -431,7 +432,8 @@ def run_lifecycle_scenarios(runtime):
         "conversation_id": "admin-group-conversation",
     })
     cleanup = Mock()
-    cleanup.delete_document.return_value = {"success": True}
+    # The real delete_document returns nothing and raises when it fails.
+    cleanup.delete_document.return_value = None
     with patch.dict(delete_group.__globals__, {
         "delete_document": cleanup.delete_document,
         "delete_document_chunks": cleanup.delete_document_chunks,
@@ -468,9 +470,9 @@ def run_lifecycle_scenarios(runtime):
             result = delete_group(approval, "admin", "admin@example.test", "Admin")
         document_query.assert_called_once()
         require(
-            result == {"success": True, "message": "Group completely deleted"}
+            result["success"] is False and "some of its data remains" in result["message"]
             and cleanup.mock_calls == [call.delete_group("admin-group")],
-            "Approved group deletion changed its existing handling of a failed document cleanup result.",
+            "Approved group deletion did not report a failed document cleanup.",
         )
     require(len(runtime.graph_calls) == calls_before_cleanup, "Copying, cancellation, archival, or retention called Graph.")
 
