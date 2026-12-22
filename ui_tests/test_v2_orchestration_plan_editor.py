@@ -6,6 +6,8 @@ Implemented in: 0.261.102
 Shared assist thread covered in: 0.261.200
 Document references covered in: 0.261.201
 Focus flow reviewed submission covered in: 0.261.411
+Updated for the current plan editor: 1.0.336 (Add context needs the documents_available feature;
+the discard check waits for the request, since the question closes as it is sent).
 
 Only HTTP boundaries are mocked. The real store, shared SSE reader, controller,
 MessageList, Review drawer, editor, and elicitation inputs run in Chromium with
@@ -810,6 +812,11 @@ def test_editor_question_answer_retry_close_and_discard_keep_live_plan(editor_ui
     dialog.get_by_role("button", name="Cancel edit request and keep current plan").click()
     expect(dialog.get_by_role("region", name="Planner edit questions")).to_have_count(0)
     assert state(page)["plan"]["revision"] == 1
+    # The question closes as the discard is sent, so wait for the request to reach the stub.
+    for _ in range(50):
+        if api.calls("/revisions")[-1]["body"]["action"] == "discard":
+            break
+        page.wait_for_timeout(100)
     assert api.calls("/revisions")[-1]["body"]["action"] == "discard"
     expect(dialog.get_by_role("button", name="Run saved revision")).to_be_enabled()
     assert len(state(page)["messages"]) == 1
@@ -1296,6 +1303,12 @@ def test_cancel_from_the_pending_turn_discards_the_change_and_returns_the_text(e
 def test_enter_sends_shift_enter_adds_a_line_and_overlong_requests_are_refused(editor_ui):
     page, api = editor_ui
     mount(page, api)
+    # Add context is offered only where workspace documents are available to this deployment.
+    page.evaluate("""() => {
+        const store = window.OrchHarness.stores.bootstrap.useBootstrapStore;
+        const data = store.getState().data;
+        store.setState({ data: { ...data, features: { ...data.features, documents_available: true } } });
+    }""")
     dialog = open_editor(page)
     dialog.get_by_role("tab", name="Ask planner", exact=True).click()
     textbox = dialog.get_by_role("textbox", name="Ask planner", exact=True)

@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.337 (contract and storage layer; nothing uses them yet)
+Version: 1.0.350 (contract and storage layer; nothing uses them yet)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
