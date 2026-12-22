@@ -108,7 +108,7 @@ def test_workflow_runs_selected_tests_into_development_and_all_into_staging():
     """Development PRs run the selected Python files; Staging and main PRs run them all."""
     print("Testing the functional test suite workflow...")
     text = WORKFLOW.read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert "pull_request:\n    branches: [Development, Staging, main]" in text
+    assert "pull_request:\n    branches: [Development, Staging, main, feature/geospatial]" in text
     assert "push:" not in text  # the full suite runs before merging into Staging, not on every merge
     assert "github.base_ref == 'Development'" in text and "'--all'" in text
     assert "select_tests.py $SELECT_ARGS --output selected.txt --github-output" in text
