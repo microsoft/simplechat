@@ -170,6 +170,7 @@ from route_backend_enterprise_connections import register_route_backend_enterpri
 from route_backend_user_agreement import register_route_backend_user_agreement
 from route_backend_conversation_export import register_route_backend_conversation_export
 from route_backend_thoughts import register_route_backend_thoughts
+from route_backend_follow_through import register_route_backend_follow_through
 from route_backend_speech import register_route_backend_speech
 from route_backend_tts import register_route_backend_tts
 from route_backend_collaboration import register_route_backend_collaboration
@@ -1791,6 +1792,9 @@ register_route_blueprint('backend_user_agreement', register_route_backend_user_a
 
 # ------------------- API Thoughts Routes ----------------
 register_route_blueprint('backend_thoughts', register_route_backend_thoughts, user_required_blueprint)
+
+# ------------------- API Follow-Through Routes ----------
+register_route_blueprint('backend_follow_through', register_route_backend_follow_through, user_required_blueprint)
 
 # ------------------- Inbound MCP Routes -----------------
 register_route_blueprint('inbound_mcp', register_route_inbound_mcp, inbound_mcp_required_blueprint)

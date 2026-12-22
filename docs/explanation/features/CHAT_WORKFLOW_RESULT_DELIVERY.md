@@ -538,6 +538,7 @@ not vanish when an administrator changes the setting mid-run.
       "completed_at": null,
       "elapsed_seconds": 416,
       "waiting": null,
+      "waiting_on": null,
       "delivery": {
         "status": "pending",
         "generation": 3,

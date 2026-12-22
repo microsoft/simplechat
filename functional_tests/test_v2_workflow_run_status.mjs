@@ -430,6 +430,7 @@ test('a good row keeps exactly the route projection, and nothing else it was sen
         elapsed_seconds: 95,
         // A row from before 1.0.194 sends no choices and offers none.
         waiting: { reason: 'approval', action: 'approve', gate_id: 'gate-1', choices: [] },
+        waiting_on: null,
         delivery: { status: 'pending', generation: null, message_id: null, delivered_at: null, reason: null },
         error: null,
         error_code: null,
@@ -973,7 +974,7 @@ test('a refused read raises the server\'s own error, and an unreadable one the f
 });
 
 test('a running row says which work of its own it waits on', () => {
-    const row = (fields) => parseWorkflowRunStatusResponse(statusResponse([statusRow({ status: 'running', phase: 'running', ...fields })])).runs[0];
+    const row = (fields) => parseWorkflowRunStatusResponse(statusResponse([statusRow('run-1', fields)])).runs[0];
     assert.equal(workflowRunStatusLabel(row({ waiting_on: 'calculation' })), 'Running: waiting on a calculation');
     assert.equal(workflowRunStatusLabel(row({ waiting_on: 'file' })), 'Running: waiting on a file');
     // A server before 1.0.421 sends no such field.

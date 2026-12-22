@@ -390,14 +390,14 @@ def test_the_workflows_principal_continues_a_run_that_needs_roles(harness, monke
         replace_record(harness.runs, "run-1", "conversation-1", workflow_execution=binding)
         lease = harness.read()["recovery_version"]
         scheduler.continue_workflow_orchestration_once(
-            harness.read(), resources=resources(harness), authorize=lambda: None,
+            dict(harness.read()), resources=resources(harness), authorize=lambda: None,
         )
-        continued = harness.read()
+        continued = dict(harness.read())
         assert continued["recovery_version"] != lease
         scheduler.continue_workflow_orchestration_once(
             continued, resources=resources(harness), authorize=lambda: None, stop_code=waits.WAIT_LIMIT_CODE,
         )
-        closed = harness.read()
+        closed = dict(harness.read())
         if continued["status"] == "waiting":
             assert closed["status"] == "failed" and closed["failure"]["code"] == waits.WAIT_LIMIT_CODE
         with pytest.raises(ValueError):
