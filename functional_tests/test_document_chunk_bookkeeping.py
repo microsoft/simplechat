@@ -619,6 +619,7 @@ def test_reprocess_replaces_old_count_without_recounting_deleted_keys(runtime, t
         "get_document_intelligence_auto_sample_pages": lambda settings: 3,
         "_download_document_source_to_temp_file": lambda *args, **kwargs: str(source),
         "process_di_document": process,
+        "notify_document_ready": lambda *args, **kwargs: None,
         "IMAGE_EXTENSIONS": set(), "TABULAR_EXTENSIONS": set(), "TEMPLATE_EXTENSIONS": (),
     })
     run_definitions("functions_documents.py", {"_process_document_reprocess_extraction_background_impl"}, namespace)
