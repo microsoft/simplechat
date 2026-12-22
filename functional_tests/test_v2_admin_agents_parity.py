@@ -57,6 +57,7 @@ DECLARED_PANES = {
         "plugin-feature-toggles",
         "core-plugin-toggles",
         "actions-config",
+        "planetary-computer-card",
         "shared-map-server-card",
         "azure-maps-lookups-card",
     ),

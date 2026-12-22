@@ -531,7 +531,7 @@ check('stored credentials use keep replace and explicit clear intent with opaque
 });
 
 check('connector test payloads use explicit owned contexts and resolve masks without changing drafts', () => {
-    for (const type of ['sql_query', 'cosmos_query', 'rocksdb', 'yamcs', 'databricks', 'snowflake', 'tableau', 'blob_storage', 'log_analytics', 'azure_maps_openlayers']) {
+    for (const type of ['sql_query', 'cosmos_query', 'rocksdb', 'yamcs', 'databricks', 'snowflake', 'tableau', 'blob_storage', 'log_analytics', 'azure_maps_openlayers', 'planetary_computer']) {
         const draft = action(type);
         draft.auth.key = EDITOR_SECRET_MASK;
         if (['NoAuth', 'identity'].includes(draft.auth.type)) draft.auth.type = 'key';

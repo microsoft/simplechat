@@ -835,6 +835,7 @@ def test_selected_action_preparation_reuses_overlays_and_secret_identity_resolut
 
     namespace = {
         'deepcopy': deepcopy,
+        'planetary_computer_run_refusal': lambda _manifest, _settings: None,
         '_apply_agent_plugin_runtime_overlays': lambda manifests, group_id: (
             stages.append(('overlays', group_id)) or [dict(manifests[0], enabled_functions=['lookup'])]
         ),

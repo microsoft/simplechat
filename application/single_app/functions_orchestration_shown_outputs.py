@@ -58,6 +58,10 @@ SHOWN_OUTPUT_KINDS = (
 RENDER_TYPE_KINDS = {
     'azure_maps_openlayers': OUTPUT_KIND_MAP,
     'shared_map_change': OUTPUT_KIND_SHARED_MAP,
+    # A list of scenes is shown but is not an output a later turn changes in place. With a kind, the
+    # next search, however unrelated, would be held to the list before it
+    # (functions_planetary_computer.PLANETARY_COMPUTER_SCENES_RENDER_TYPE).
+    'imagery_search_results': None,
 }
 
 # How a later turn that uses the same maker is held to an earlier output.

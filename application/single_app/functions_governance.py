@@ -114,6 +114,7 @@ ACTION_TYPE_ALIASES = {
     "blob_storage": "blob_storage",
     "document_search": "document_search",
     "search": "document_search",
+    "planetary_computer": "planetary_computer",
     CONTROL_CENTER_ACTION_TYPE: CONTROL_CENTER_ACTION_TYPE,
 }
 
@@ -137,6 +138,7 @@ ACTION_TYPE_LABELS = {
     "azure_maps": "Azure Maps",
     "blob_storage": "Blob Storage",
     "document_search": "Document Search",
+    "planetary_computer": "Planetary Computer",
     CONTROL_CENTER_ACTION_TYPE: "Control Center",
 }
 

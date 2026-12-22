@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.364)**
+
+#### New Features
+
+*   **Agents Can Search Satellite Imagery and Other Earth-Observation Data**
+    *   A new action type, **Planetary Computer**, lets an agent search imagery, elevation, land cover and more by place and date, and describe what it finds. A search lists its scenes under the reply with date, cloud cover and extent, in both chats.
+    *   An action reads Microsoft's public Planetary Computer data catalog, which needs no account, or your organization's own GeoCatalog with SimpleChat's managed identity. Only a global action can read a GeoCatalog.
+    *   It is off by default. An admin turns it on under Admin Settings, Actions, **Planetary Computer**. While it is off, the type cannot be created and saved actions of the type do not run.
+    *   Each collection lists named render presets, such as natural colour, a vegetation index and land cover classes, with what each shows and its legend. Drawing a scene on a map comes later.
+    *   The searched area and filters are not written to the logs.
+    *   (Ref: `functions_planetary_computer.py`, `planetary_computer_settings.py`, `planetary_computer_plugin.py`, `route_backend_plugins.py`, `SceneResultsCard.tsx`, `chat-scene-results.js`, `test_planetary_computer_plugin.py`, `PLANETARY_COMPUTER_ACTION.md`)
+
 ### **(v1.0.349)**
 
 #### New Features

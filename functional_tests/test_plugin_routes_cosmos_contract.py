@@ -138,6 +138,7 @@ def test_global_legacy_update_consumes_sdk_point_response(plugin_routes, stored_
         "cosmos_global_actions_container": container,
         "get_global_actions": lambda **kwargs: [deepcopy(action)],
         "_apply_plugin_runtime_defaults": lambda action: None,
+        "_planetary_computer_save_error": lambda *_args: None,
         "apply_plugin_validation_defaults": lambda action: action,
         "discover_plugin_types": lambda **kwargs: ["msgraph"],
         "validate_plugin": lambda action: None,

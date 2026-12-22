@@ -1325,6 +1325,68 @@
             </div>
           </div>
 
+          <div id="planetary-computer-config-section" class="d-none">
+            <div class="alert alert-info mb-3">
+              <strong>Planetary Computer action:</strong> Lets agents search satellite imagery, elevation, land cover and
+              other Earth-observation data by place and date, and describe what they find.
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+              <div class="card-body p-3">
+                <div class="config-section-label">
+                  <i class="bi bi-globe-americas me-2"></i>Catalog
+                </div>
+                <div class="mb-3">
+                  <label for="planetary-computer-source" class="form-label">Catalog source</label>
+                  <select class="form-select" id="planetary-computer-source" aria-describedby="planetary-computer-source-help">
+                    <option value="public_catalog" selected>Planetary Computer data catalog (public)</option>
+                    <option value="geocatalog">GeoCatalog (Planetary Computer Pro)</option>
+                  </select>
+                  <div class="form-text" id="planetary-computer-source-help">The public data catalog needs no sign-in. A GeoCatalog is your organization's own; only a global action can read one.</div>
+                </div>
+                <div class="mb-0 d-none" id="planetary-computer-geocatalog-group">
+                  <label for="planetary-computer-endpoint" class="form-label">GeoCatalog URI <span class="text-danger">*</span></label>
+                  <input type="url" class="form-control" id="planetary-computer-endpoint" placeholder="https://name.id.region.geocatalog.spatio.azure.com" autocomplete="off" aria-describedby="planetary-computer-endpoint-help" />
+                  <div class="form-text" id="planetary-computer-endpoint-help">Copy it from the GeoCatalog resource in the Azure portal. SimpleChat signs in with its managed identity, which needs the GeoCatalog Reader role on that resource. Everyone who can use this action can read whatever that identity can read there.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-0">
+              <div class="card-body p-3">
+                <div class="config-section-label">
+                  <i class="bi bi-funnel me-2"></i>Limits
+                </div>
+                <div class="mb-3">
+                  <label for="planetary-computer-collections" class="form-label">Allowed collections</label>
+                  <textarea class="form-control font-monospace" id="planetary-computer-collections" rows="3" placeholder="sentinel-2-l2a" aria-describedby="planetary-computer-collections-help"></textarea>
+                  <div class="form-text" id="planetary-computer-collections-help">One collection id per line. Leave empty to allow every collection in the catalog.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="planetary-computer-presets" class="form-label">Allowed render presets</label>
+                  <textarea class="form-control font-monospace" id="planetary-computer-presets" rows="2" placeholder="natural_colour" aria-describedby="planetary-computer-presets-help"></textarea>
+                  <div class="form-text" id="planetary-computer-presets-help">One preset name per line. Leave empty to offer every preset a collection has.</div>
+                </div>
+                <div class="mb-0">
+                  <label for="planetary-computer-max-scenes" class="form-label">Most scenes per search</label>
+                  <input type="number" class="form-control" id="planetary-computer-max-scenes" min="1" max="50" step="1" value="50" aria-describedby="planetary-computer-max-scenes-help" />
+                  <div class="form-text" id="planetary-computer-max-scenes-help">From 1 to 50. A search returns 10 unless the agent asks for more.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-3 border-top" id="planetary-computer-test-connection-section">
+              <div class="d-flex align-items-center gap-3">
+                <button type="button" class="btn btn-outline-primary" id="planetary-computer-test-connection-btn">
+                  <i class="bi bi-plug me-2"></i>Test Connection
+                </button>
+              </div>
+              <div id="planetary-computer-test-connection-result" class="mt-2 d-none">
+                <div class="alert mb-0 py-2 px-3 small" id="planetary-computer-test-connection-alert" role="alert"></div>
+              </div>
+            </div>
+          </div>
+
           <div id="chart-config-section" class="d-none">
             <div class="alert alert-warning mb-0">
               <strong>Built-in action:</strong> Charts are rendered with SimpleChat's internal Chart.js bundle and the current user's chat session.

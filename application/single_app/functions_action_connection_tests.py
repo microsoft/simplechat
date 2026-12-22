@@ -23,6 +23,12 @@ import requests
 from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError
 from functions_outbound_http import guarded_probe_request
+from functions_planetary_computer import CatalogClient, CatalogError
+from planetary_computer_settings import (
+    CATALOG_SOURCE_GEOCATALOG,
+    PLANETARY_COMPUTER_PLUGIN_TYPE,
+    get_catalog_source,
+)
 from functions_azure_maps import (
     AZURE_MAPS_DEFAULT_LANGUAGE,
     AZURE_MAPS_DEFAULT_TILESET_ID,
@@ -809,3 +815,26 @@ def test_microsoft_decision_connection(manifest: Dict[str, Any]) -> Dict[str, An
     )
     _log_connection_test("microsoft_decision", success_result, {"stage": "decision_request"})
     return success_result
+
+
+def test_planetary_computer_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
+    """Read the catalog's collection list with the action's sign-in."""
+    source = get_catalog_source(manifest)
+    context = {"source": source}
+    try:
+        count = CatalogClient(manifest).probe()
+    except CatalogError as exc:
+        status = {"authorization": 403, "not_found": 404, "timeout": 504, "unreachable": 502}.get(exc.error_type, 400)
+        result = build_failure_result(exc.message, status=status, error_type=exc.error_type, http_status=exc.status)
+        _log_connection_test(PLANETARY_COMPUTER_PLUGIN_TYPE, result, context)
+        return result
+    signed_in = source == CATALOG_SOURCE_GEOCATALOG
+    catalog = "GeoCatalog with SimpleChat's managed identity" if signed_in else "public catalog"
+    result = build_success_result(
+        f"Read the {catalog}: "
+        f"{count} collection{'s' if count != 1 else ''}.",
+        collection_count=count,
+        sign_in="managed identity" if signed_in else "none needed",
+    )
+    _log_connection_test(PLANETARY_COMPUTER_PLUGIN_TYPE, result, context)
+    return result

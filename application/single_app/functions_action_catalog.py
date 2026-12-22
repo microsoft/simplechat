@@ -24,6 +24,7 @@ from functions_m365_operations import (
 )
 from functions_orchestration_approval_items import ITEM_OF_FUNCTION
 from functions_orchestration_person_fields import planner_fields
+from planetary_computer_settings import planetary_computer_run_refusal
 
 
 _SCOPES = frozenset({"personal", "group", "global"})
@@ -357,7 +358,7 @@ def build_accessible_action_catalog(user_id, *, settings=None, user_groups=None,
     for scope_type, scope_id, scope_label in scopes:
         actions = [
             action for action in _stored_actions(scope_type, scope_id)
-            if _eligible_record(action, scope_type, scope_id)
+            if _eligible_record(action, scope_type, scope_id) and not planetary_computer_run_refusal(action, settings)
         ]
         if scope_type == "global":
             actions = governance.filter_governed_global_actions_for_user(user_id, actions)
@@ -461,7 +462,7 @@ def resolve_action_manifest(user_id, action_ref, *, settings=None, user_groups=N
         raise LookupError(_UNAVAILABLE) from None
     if not isinstance(action, dict) or action.get("id") != action_id:
         raise LookupError(_UNAVAILABLE)
-    if not _eligible_record(action, scope_type, scope_id):
+    if not _eligible_record(action, scope_type, scope_id) or planetary_computer_run_refusal(action, settings):
         raise PermissionError(_UNAVAILABLE)
     if _is_control_center_action(action) and (
         scope_type != "global" or not _control_center_access(settings, user_roles)
