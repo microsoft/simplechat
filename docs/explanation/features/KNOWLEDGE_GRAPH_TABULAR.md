@@ -274,7 +274,7 @@ Passes read through a streamed source. CSV needs a reader that does not hold the
 
 ## Decisions
 
-On 2026-12-21 the owner accepted the recommendations on decisions 1, 3, 4, 6 and 10. The limits in 3 are starting values and the row threshold in 6 is an estimate; both are confirmed by the measurement run. Decision 10 still has to be agreed with the extraction work. The other rows stand as recommendations.
+The owner accepted the recommendations on decisions 1, 3, 4, 6 and 10 on 2026-12-21, and on the other seven on 2026-12-22. The limits in 3 are starting values and the row threshold in 6 is an estimate; both are confirmed by the measurement run. Decision 10 still has to be agreed with the extraction work.
 
 | # | Decision | Recommendation |
 |---|---|---|
