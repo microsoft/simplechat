@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.344)**
+
+#### New Features
+
+*   **Suggested Follow-up Questions and Memory Suggestions**
+    *   After each answer in a private conversation, up to four suggested next questions appear under the latest answer, in V2 and classic. Selecting one sends it at once. Questions drawn from saved memories carry a bookmark, and orchestrated answers also use the plan and the steps that ran.
+    *   The same after-answer step handles memory, in chat and in orchestration. Asking to remember, change or forget something saves the change at once and shows it under the answer with **Undo**. Details the assistant notices without being asked are offered with **Save**, **Edit** and **Not now**, and are saved only on **Save**. The step sees the saved memories, so a repeat or a contradiction updates the existing entry instead of adding another.
+    *   Orchestrated answers now save memories, once per run, and a turn writes memory changes to the scope it read from. Workflow runs and plan replays get neither, because nobody typed their request. Shared conversations get neither suggestions nor memory changes.
+    *   Admins control both features under Chat Experience (`enable_suggested_follow_ups`, `enable_memory_suggestions`), and users can turn either off for themselves, in their preferences or straight from the chat with **Turn off suggestions** and **Don't suggest memories**. Turning one off also hides suggestions left under earlier answers. The step adds one model call per answered turn, counted in the turn's token usage.
+    *   The fixed phrase list that triggered memory saves and the classic follow-up text parsing with its countdown are removed.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `chat-messages.js`, `test_turn_follow_through.py`, `SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md`)
+
 ### **(v1.0.337)**
 
 #### Bug Fixes
