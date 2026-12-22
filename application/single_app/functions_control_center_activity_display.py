@@ -49,6 +49,7 @@ ACTIVITY_TYPES = {
     "conversation_list_viewed": ("Conversation list viewed", "chat"),
     "conversation_list_exported": ("Conversation list exported", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
+    "legal_workspace_created": ("Legal workspace created", "groups"),
     "document_creation": ("Document created", "documents"),
     "document_deletion": ("Document deleted", "documents"),
     "document_metadata_update": ("Document metadata updated", "documents"),

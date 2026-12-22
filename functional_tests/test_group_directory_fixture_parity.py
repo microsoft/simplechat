@@ -50,7 +50,7 @@ DIRECTORY_PATH = "/api/groups/directory"
 # The keys the directory page reads off every row; a member row adds userRole.
 ROW_KEYS = {"id", "name", "description", "owner", "member_count", "heroColor", "hasLogo", "logoVersion", "membership"}
 LIST_KEYS = {"groups", "page", "page_size", "total_count", "group_directory"}
-HINT_KEYS = {"schema_version", "can_create", "can_request_to_join"}
+HINT_KEYS = {"schema_version", "can_create", "can_create_legal_workspace", "can_request_to_join"}
 
 
 # --------------------------------------------------------------------------

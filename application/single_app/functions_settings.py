@@ -2455,6 +2455,10 @@ def get_settings(use_cosmos=False, include_source=False):
         # Legal hold on group workspaces. Needs the index above to know what is held.
         'enable_legal_hold': False,
 
+        # Legal workspaces: groups for a case, on legal hold from creation. Needs legal hold.
+        'enable_legal_workspaces': False,
+        'require_member_of_create_legal_workspace': False,
+
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.
         'enable_admin_review_ai_assistant': False,

@@ -333,6 +333,50 @@ def test_create_navigates_to_the_new_group_by_id(group_directory_ui):
     expect(page).to_have_url(re.compile(r"/v2/groups/dir-created-1(?:[/?#]|$)"))
 
 
+def test_a_legal_workspace_is_offered_only_when_the_hint_allows(group_directory_ui):
+    ui, page = group_directory_ui, group_directory_ui.page
+    open_directory(ui)
+    page.get_by_role("button", name="Create group", exact=True).click()
+    expect(page.get_by_role("dialog").get_by_label("Group name", exact=True)).to_be_visible()
+    expect(page.get_by_role("dialog").get_by_role("radio")).to_have_count(0)
+
+
+def test_creating_a_legal_workspace_sends_the_type_and_tells_the_owner(group_directory_ui):
+    ui, page = group_directory_ui, group_directory_ui.page
+    ui.can_create_legal_workspace = True
+    open_directory(ui)
+    page.get_by_role("button", name="Create group", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_role("radio", name=re.compile("^Standard"))).to_be_checked()
+    dialog.get_by_label("Group name", exact=True).fill("Case 12")
+    dialog.get_by_role("radio", name=re.compile("^Legal")).check()
+    expect(dialog.get_by_text("on legal hold from the start")).to_be_visible()
+    dialog.get_by_role("button", name="Create legal workspace", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/v2/groups/dir-created-1(?:[/?#]|$)"))
+    sent = [entry.body for entry in ui.requests
+            if entry.path == "/api/groups/directory" and entry.method == "POST"]
+    assert sent == [{"name": "Case 12", "description": "", "workspace_type": "legal"}]
+    expect(page.get_by_text("Legal workspace", exact=True)).to_be_visible()
+    expect(page.get_by_role("note").filter(has_text="it is on legal hold")).to_be_visible()
+
+
+def test_a_refused_legal_workspace_keeps_the_draft_and_the_choice(group_directory_ui):
+    """The switch went off after the page loaded: nothing is created, least of all a standard group."""
+    ui, page = group_directory_ui, group_directory_ui.page
+    ui.can_create_legal_workspace = True
+    open_directory(ui)
+    page.get_by_role("button", name="Create group", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Group name", exact=True).fill("Case 12")
+    dialog.get_by_role("radio", name=re.compile("^Legal")).check()
+    ui.can_create_legal_workspace = False
+    dialog.get_by_role("button", name="Create legal workspace", exact=True).click()
+    expect(dialog.get_by_role("alert")).to_have_text("Legal workspaces are not turned on.")
+    expect(dialog.get_by_label("Group name", exact=True)).to_have_value("Case 12")
+    expect(dialog.get_by_role("radio", name=re.compile("^Legal"))).to_be_checked()
+    assert ui.created_group_counter == 0
+
+
 # The document's focus is inside the open dialog, never on the page behind it.
 FOCUS_IN_DIALOG = "() => Boolean(document.activeElement && document.activeElement.closest('[role=\"dialog\"]'))"
 

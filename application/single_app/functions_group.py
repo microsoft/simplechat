@@ -60,8 +60,12 @@ GROUP_WRITE_CONFLICT_CODE = "group_write_conflict"
 GROUP_WRITE_CONFLICT_MESSAGE = "The group changed while your request was being saved. Try again."
 
 
-def create_group(name, description):
-    """Creates a new group. The creator is the Owner by default."""
+def create_group(name, description, workspace_fields=None):
+    """Creates a new group. The creator is the Owner by default.
+
+    ``workspace_fields`` are the extra fields of a workspace type, saved in the same write. They
+    never replace a field every group has.
+    """
     user_info = functions_authentication.get_current_user_info()
     if not user_info:
         raise Exception("No user in session")
@@ -70,6 +74,7 @@ def create_group(name, description):
     now_str = datetime.utcnow().isoformat()
 
     group_doc = {
+        **(workspace_fields or {}),
         "id": new_group_id,
         "name": name,
         "description": description,

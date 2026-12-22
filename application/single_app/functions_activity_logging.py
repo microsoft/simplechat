@@ -2151,6 +2151,43 @@ def log_legal_hold_placed(
         )
 
 
+def log_legal_workspace_created(
+    group_id: str,
+    group_name: str,
+    user_id: str,
+    user_email: str
+) -> None:
+    """
+    Record that a legal workspace was created, which also placed it on legal hold.
+
+    Args:
+        group_id (str): ID of the group
+        group_name (str): Name of the group
+        user_id (str): User ID of the person who created it, who owns it
+        user_email (str): Email of the person who created it
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'legal_workspace_created',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id, 'group_name': group_name},
+            'description': 'Created a legal workspace, on legal hold',
+        })
+    except Exception as error:
+        log_event(
+            message='A legal workspace was created but its activity record could not be saved.',
+            extra={'group_id': group_id, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_conversation_list_access(
     user_id: str,
     user_email: str,

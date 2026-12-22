@@ -7664,6 +7664,32 @@ ADMIN_SETTINGS_FIELDS = {
             "notice": "This and conversation recording can't be turned off while a group is on hold.",
             "notice_level": "info",
         },
+        {
+            "key": "enable_legal_workspaces",
+            "type": "switch",
+            "role": "capability",
+            "label": "Legal workspaces",
+            "help": (
+                "People can create a group workspace for an investigation or a case. It is on legal "
+                "hold from the start. Turning this off stops new ones; existing ones stay legal and "
+                "on hold."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_hold", "equals": True},
+        },
+        {
+            "key": "require_member_of_create_legal_workspace",
+            "type": "switch",
+            "label": "Require CreateLegalWorkspaces App Role",
+            "help": (
+                "Narrows creating legal workspaces to users holding the CreateLegalWorkspaces app "
+                "role. Assign the role in the Enterprise App before switching this on, or nobody "
+                "will be able to create one. Left off, anyone who can create a group can create a "
+                "legal workspace."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
     ],
     # ------------------------------------------------------------------
     # Scale / Redis & Caching
@@ -9729,6 +9755,10 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
+    "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "require_member_of_create_legal_workspace": (
+        "Added with legal workspaces, which the server-rendered pages do not have."
+    ),
     "enable_workspace_conversation_usage_index": (
         "Added with the workspace conversation list, which the server-rendered pages do not have."
     ),

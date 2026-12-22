@@ -22,6 +22,8 @@ import { requireWorkspaceId } from './workspaceContext';
 
 export type DirectoryView = 'all' | 'mine' | 'discover';
 export type DirectoryMembership = 'member' | 'pending' | 'none';
+/** A `legal` workspace is a group for an investigation or a case, on legal hold from the start. */
+export type WorkspaceType = 'standard' | 'legal';
 
 export interface DirectoryGroup {
     id: string;
@@ -35,10 +37,13 @@ export interface DirectoryGroup {
     membership: DirectoryMembership;
     /** Present only for a member row; the caller's role in that group. */
     userRole?: string;
+    /** Present only for a member row: the server tells nobody else that a group is a case. */
+    workspaceType?: WorkspaceType;
 }
 
 export interface DirectoryHints {
     canCreate: boolean;
+    canCreateLegalWorkspace: boolean;
     canRequestToJoin: boolean;
 }
 
@@ -54,7 +59,7 @@ export interface DirectoryPage {
 export interface DirectoryAdapter {
     scope: 'group' | 'public';
     list: (view: DirectoryView, search: string, page: number, pageSize: number, signal?: AbortSignal) => Promise<DirectoryPage>;
-    create: (name: string, description: string) => Promise<DirectoryGroup>;
+    create: (name: string, description: string, workspaceType?: WorkspaceType) => Promise<DirectoryGroup>;
     join: (id: string) => Promise<DirectoryGroup>;
     cancel: (id: string) => Promise<DirectoryGroup>;
     /** The logo URL for a row, or null when it carries no loadable logo. */
@@ -114,7 +119,10 @@ function readRow(value: unknown): DirectoryGroup {
         logoVersion: value.logoVersion,
         membership: value.membership,
     };
-    if (value.membership === 'member') group.userRole = value.userRole as string;
+    if (value.membership === 'member') {
+        group.userRole = value.userRole as string;
+        group.workspaceType = value.workspace_type === 'legal' ? 'legal' : 'standard';
+    }
     return group;
 }
 
@@ -123,7 +131,11 @@ function readHints(value: unknown): DirectoryHints {
         || typeof value.can_create !== 'boolean' || typeof value.can_request_to_join !== 'boolean') {
         throw new Error('The group directory returned invalid data. Please retry.');
     }
-    return { canCreate: value.can_create, canRequestToJoin: value.can_request_to_join };
+    return {
+        canCreate: value.can_create,
+        canCreateLegalWorkspace: value.can_create === true && value.can_create_legal_workspace === true,
+        canRequestToJoin: value.can_request_to_join,
+    };
 }
 
 export function readDirectoryPage(response: unknown, page: number, pageSize: number): DirectoryPage {
@@ -170,15 +182,22 @@ function listQuery(view: DirectoryView, search: string, page: number, pageSize: 
     return params.toString();
 }
 
+/** The create refusals that mean what the caller may create has changed, so the hints are out of date. */
+export const CREATION_REFUSED_CODES: ReadonlySet<string> = new Set([
+    'group_creation_disabled', 'create_groups_role_required',
+    'legal_workspaces_disabled', 'legal_hold_required', 'create_legal_workspaces_role_required',
+]);
+
 export const GROUP_DIRECTORY: DirectoryAdapter = {
     scope: 'group',
     list: async (view, search, page, pageSize, signal) => {
         const response = await api.get<unknown>(`/api/groups/directory?${listQuery(view, search, page, pageSize)}`, signal);
         return readDirectoryPage(response, page, pageSize);
     },
-    create: async (name, description) => {
-        // 201 on success; 403 group_creation_disabled/create_groups_role_required, 400 invalid_request.
-        const { data } = await requestWithStatus<unknown>('/api/groups/directory', { method: 'POST', body: { name, description } });
+    create: async (name, description, workspaceType = 'standard') => {
+        // 201 on success; 403 with one of CREATION_REFUSED_CODES, 400 invalid_request.
+        const body = workspaceType === 'legal' ? { name, description, workspace_type: workspaceType } : { name, description };
+        const { data } = await requestWithStatus<unknown>('/api/groups/directory', { method: 'POST', body });
         return readDirectoryGroup(data);
     },
     join: async (id) => {
