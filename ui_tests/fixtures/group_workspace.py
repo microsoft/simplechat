@@ -1166,6 +1166,9 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
     # Admins in a status that can be viewed, as build_group_workspace_context builds it.
     links_manager = role in CHAT_LINK_WORKSPACE_MANAGER_ROLES
     sections["links"] = section("sharing", links_manager, links_manager, CHAT_LINKS_MANAGER_REASON)
+    # The knowledge graph section is left out, not closed, until administrators allow the group.
+    if enable_knowledge_graph:
+        sections["graph"] = section("knowledge", True, manage_manager, None)
     return {
         "schema_version": 1, "enabled": True, "viewer_id": viewer,
         "scope": {"kind": "group", "id": identifier},

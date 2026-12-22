@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.357)**
+
+#### New Features
+
+*   **Knowledge Graph Section in the V2 Interface (Hidden Until Enabled)**
+    *   Groundwork for the optional workspace knowledge graph. Personal, group and public workspaces gain a Knowledge graph section with a visual graph, the schema, entities, relationships, and versions with build progress. Nothing changes for anyone yet: the section appears only where an administrator allows the knowledge graph, and the services that build a graph are still to come.
+    *   The graph view loads one neighborhood at a time. Search for an entity, click a node to see its description, type, source files and connections, and show or hide types. Everything the drawing does is also available from the keyboard.
+    *   The workspace overview says whether the graph is on, and documents show their graph status in the table, the tiles and the details pane once they have one.
+    *   Adds Cytoscape.js 3.35.1 (MIT), which loads only when the graph view opens.
+    *   (Ref: `KnowledgeGraphSection.tsx`, `GraphCanvas.tsx`, `knowledgeGraph.ts`, `functions_workspace_sections.py`, `functions_workspace_context.py`, `documentPresentation.tsx`, `test_v2_knowledge_graph_section.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.355)**
 
 #### New Features

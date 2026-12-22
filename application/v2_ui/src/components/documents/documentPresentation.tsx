@@ -17,10 +17,12 @@ import {
     FileType,
     FileVideo,
     Loader2,
+    Network,
     type LucideIcon,
 } from 'lucide-react';
 import type { WorkspaceDocument } from '../../lib/types';
 import { documentStatus } from '../../lib/documentExplorer';
+import { documentGraphStatusView } from '../../lib/knowledgeGraph';
 import { relativeLuminance } from '../../lib/visualPalettes';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 
@@ -295,6 +297,41 @@ export function DocumentStatusBadge({
                     />
                 </span>
             ) : null}
+        </span>
+    );
+}
+
+const GRAPH_STATUS_TONES = {
+    neutral: 'bg-surface-2 text-text-2',
+    ok: 'bg-ok-soft text-ok',
+    warn: 'bg-warn-soft text-warn',
+    danger: 'bg-danger-soft text-danger',
+    accent: 'bg-accent-soft text-accent',
+} as const;
+
+/**
+ * Where a document stands with the workspace's knowledge graph.
+ *
+ * Separate from the processing badge beside it, because the two move independently: a file is ready
+ * to search and quote long before, and whether or not, it reaches the graph. Renders nothing for a
+ * document that carries no graph status, which is every document of a workspace without a graph.
+ */
+export function GraphStatusBadge({ document }: { document: WorkspaceDocument }) {
+    const view = documentGraphStatusView(document);
+    if (!view) return null;
+    return (
+        <span
+            data-graph-status={document.graph_status}
+            title={view.detail}
+            className={clsx(
+                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap',
+                GRAPH_STATUS_TONES[view.tone],
+            )}
+        >
+            {view.busy
+                ? <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+                : <Network size={10} aria-hidden="true" />}
+            {view.label}
         </span>
     );
 }

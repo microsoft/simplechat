@@ -24,6 +24,7 @@ import {
     ClassificationBadge,
     DocumentIcon,
     DocumentStatusBadge,
+    GraphStatusBadge,
     TagChipList,
 } from './documentPresentation';
 
@@ -146,6 +147,7 @@ export function DocumentTiles({
 
                             <div className="flex flex-wrap items-center gap-1.5">
                                 <DocumentStatusBadge document={document} showProgressBar />
+                                <GraphStatusBadge document={document} />
                                 {classification ? (
                                     <ClassificationBadge
                                         classification={classification}

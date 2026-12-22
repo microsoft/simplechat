@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CircleX, Lock } from 'lucide-react';
 import { GlassPanel } from '../ui/primitives';
-import { SectionIntro } from './primitives';
+import { Pill, SectionIntro } from './primitives';
 import type { WorkspaceNavigationSection } from './WorkspaceShell';
 import { groupWorkspaceSections, type ResolvedWorkspaceSection } from '../../lib/workspaceSections';
 import type { WorkspaceSectionGroup } from '../../lib/types';
@@ -13,14 +13,21 @@ export interface WorkspaceOverviewSection extends WorkspaceNavigationSection {
     availabilityLabel?: string;
 }
 
+export interface WorkspaceOverviewBadge {
+    label: string;
+    tone: 'neutral' | 'ok' | 'warn' | 'danger' | 'accent';
+}
+
 export function WorkspaceOverview({
-    resolved, basePath, description, counts = {}, failedCounts, showRelationships = true, groupBlurbs = {},
+    resolved, basePath, description, counts = {}, failedCounts, badges = {}, showRelationships = true, groupBlurbs = {},
 }: {
     resolved: ResolvedWorkspaceSection<WorkspaceOverviewSection>[];
     basePath: string;
     description: string;
     counts?: Record<string, number | undefined>;
     failedCounts?: ReadonlySet<string>;
+    /** A section's own state in a word or two, such as whether the knowledge graph is on. */
+    badges?: Partial<Record<string, WorkspaceOverviewBadge>>;
     showRelationships?: boolean;
     /** A scope's own wording for a group's blurb; a group not named here keeps the shared one. */
     groupBlurbs?: Partial<Record<WorkspaceSectionGroup, string>>;
@@ -54,6 +61,7 @@ export function WorkspaceOverview({
                                 </GlassPanel>
                             );
                             const count = counts[section.id];
+                            const badge = badges[section.id];
                             return (
                                 // xss-check: ignore reviewed: basePath comes from the fixed workspace router and section.id from its local section catalog.
                                 <Link key={section.id} to={`${basePath}/${section.id}`} className="block">
@@ -68,6 +76,7 @@ export function WorkspaceOverview({
                                                         <CircleX size={13} className="text-danger" aria-hidden="true" />
                                                     </span>
                                                 ) : null}
+                                                {badge ? <Pill tone={badge.tone}>{badge.label}</Pill> : null}
                                                 {section.availabilityLabel ? <span className="text-xs font-normal text-text-3">{section.availabilityLabel}</span> : null}
                                             </p>
                                             <p className="mt-0.5 text-xs text-text-3">{section.blurb}</p>
