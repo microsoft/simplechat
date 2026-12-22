@@ -155,9 +155,9 @@ Nodes and edges whose `source_document_ids` are all unreadable by the caller are
 
 `knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. Model calls also log token usage.
 
-### Tabular sources (proposed by #2244)
+### Tabular sources (#2244)
 
-Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). Everything in this subsection is proposed by the tabular design and is not agreed until that design is accepted. It adds to the shapes above and changes none of them.
+Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). The owner accepted the main decisions of that design on 2026-12-21. Nothing in this subsection is built yet. It adds to the shapes above and changes none of them.
 
 A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included`. Text extraction skips tabular documents in both cases: their chunks are a schema summary or raw rows, not prose.
 

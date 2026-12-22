@@ -6,7 +6,7 @@ Tracking issue: microsoft/simplechat#2244, part of microsoft/simplechat#2238. Sh
 
 ## Overview
 
-This document is the investigation half of #2244: how CSV, XLSX, XLS and XLSM files enter the workspace knowledge graph, and how the graph then makes tabular answers better. It reports what the code offers today, what local experiments showed, the recommended design, the decisions still open, a build plan and what has to be measured through the deployed application.
+This document is the investigation half of #2244: how CSV, XLSX, XLS and XLSM files enter the workspace knowledge graph, and how the graph then makes tabular answers better. It reports what the code offers today, what local experiments showed, the recommended design, the decisions, a build plan and what has to be measured through the deployed application.
 
 Dependencies: the foundation in #2240 (store, jobs, extraction interface), the existing tabular readers, Azure Blob Storage (enhanced citations), the admin-selected graph extraction model.
 
@@ -91,7 +91,7 @@ The probe below used seven of these roles and no `relationships` list. The `alia
 
 - Classify from the profile. Classification is cached per document revision in `graph_extractions`, so a role does not change between builds unless the file, the model or the ontology changes. Run-to-run variation then matters once per file, not once per build.
 - No confidence score from the model and no threshold on one. The server validates structure only and returns closed codes for one correction round: a column missing from the answer, a column that is not in the table, a role outside the list, `identifies` or `describes` naming a column that does not exist, a relationship naming a column that is not an entity column.
-- The boundary cases (`region`: entity or attribute) change how many nodes a file produces, not whether an answer is right. They are the reason an owner override per column is listed under open decisions.
+- The boundary cases (`region`: entity or attribute) change how many nodes a file produces, not whether an answer is right. They are the reason an owner override per column is listed under decisions.
 
 ### 3. From rows to graph
 
@@ -221,7 +221,7 @@ A fourth gain needs no entity at all: column nodes for `measure` and `time` colu
 
 ### 7. Changes to the shared contract
 
-Made in [KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md) under "Tabular sources" and marked as proposed by #2244:
+Made in [KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md) under "Tabular sources":
 
 1. Edges, and entities and relationships in `graph_extractions`, gain `attributes: {}`. Entities there also gain `aliases: []`: a node has aliases, but nothing in the extraction shape can supply them today.
 2. `source_refs` items may carry `locator` (the tabular locator above). `chunk_id` is the file's schema-summary chunk, so citations keep working.
@@ -272,7 +272,9 @@ Passes read through a streamed source. CSV needs a reader that does not hold the
 - The orchestration planner receives them with the search results, so a `tabular_analyze` step can be written with the right `document_ids`, dataset selectors, filter values and join columns. A join the graph measured is still declared in the program, with the cardinality the graph found.
 - The chat plugin gets the same locators in its preloaded file context. Its word-list relationship hints can then be retired for workspaces with a published graph; that removal is a follow-up, not part of #2244.
 
-## Open decisions
+## Decisions
+
+On 2026-12-21 the owner accepted the recommendations on decisions 1, 3, 4, 6 and 10. The limits in 3 are starting values and the row threshold in 6 is an estimate; both are confirmed by the measurement run. Decision 10 still has to be agreed with the extraction work. The other rows stand as recommendations.
 
 | # | Decision | Recommendation |
 |---|---|---|
@@ -308,7 +310,7 @@ Each step is one pull request against `Development`. Steps 1 and 2 have no depen
 2. **Classification with the admin-selected model**: agreement of roles over two builds of the same files with the cache cleared, and the share of tables that needed the correction round.
 3. **Cost per file**: tokens for classification per table and per column, from the token usage the extraction activity logs.
 4. **Job time and memory** for a 100,000-row and a 1,000,000-row CSV and workbook in the deployed plan, in the main app and in the worker.
-5. **Request latency while a large workbook job runs** in the main app. This decides open decision 6.
+5. **Request latency while a large workbook job runs** in the main app. This confirms or changes decision 6.
 6. **Graph size per file** against the limits: nodes, edges, bytes in `graph_elements`, and how many columns and relationships went over a limit in a real workspace.
 7. **Planner behaviour**: how often a `tabular_analyze` step used a locator's file, sheet and filter value, and how many inspection steps were saved.
 
