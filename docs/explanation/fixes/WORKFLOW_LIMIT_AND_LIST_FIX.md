@@ -57,7 +57,7 @@ done, or that nothing existed, when neither was so.
 | `functions_orchestration_deliverables.py` | The finding on an unavailable workflow, in the note and in the report |
 | `functions_orchestration_workflow_schedule.py`, `elicitation_typed_choices.py` | No question about a workflow that can't be created |
 | `functions_workflow_drafts.py`, `functions_workflow_plan_replay.py` | The count and the limit in a refused save |
-| `functions_orchestration_workflow_proposals.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts` | The card shows the server's sentence |
+| `functions_orchestration_workflow_proposals.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts`, `workflowPlanReplay.ts` | The proposal card and the repeat-a-plan card show the server's sentence |
 
 ## Validation
 
