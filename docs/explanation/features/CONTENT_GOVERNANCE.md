@@ -88,7 +88,10 @@ Admins create **policies**. One policy engine serves every checkpoint, so a rule
 | **Rule type** | **Keyword or phrase** · **Regex** · **AI analysis** |
 | **Applies to** | Document uploads (all workspaces, or personal / group / public, or chosen workspaces) · chat messages · outbound web search · model answers (later phase) |
 | **Action** | See Section 2.4. The actions available depend on where the policy applies. |
+| **Mode** | **Report only** (the default for a new policy) · **Enforce** |
 | **Label and message** | The reason shown to users and reviewers |
+
+**Report only is the default.** A new policy records what it would have caught and takes no action. Nothing is blocked, redacted or quarantined. The admin reviews the findings, then switches the policy to Enforce. This keeps a badly written rule from stopping uploads or chat across the environment.
 
 **AI analysis rules.** Regex and keywords match patterns. An AI analysis rule judges content as a whole against logic the admin writes in plain language, for example "contains unreleased financial results" or "discusses a named customer's contract terms". The admin picks which configured model runs it. The model returns a constrained result: pass or fail, the reason, and the offending passages. An AI analysis rule can be applied to workspaces, document uploads or chat, like any other rule.
 
@@ -116,9 +119,20 @@ When more than one policy matches the same content, the strictest action wins.
 
 Embeddings are built from the redacted text, so the original cannot be found by search or inferred from vectors. See Open questions for where originals are stored.
 
+**The original file.** Enhanced citations show the original PDF page or image from blob storage, where a redacted or withheld passage would still be visible. For a page that holds a redacted or withheld passage, the original page view is withheld from users without the unredact permission. They see the redacted text only. A redacted copy of the file is not produced.
+
+**Answers made from unredacted content.** When the original passage is put back for a user with the unredact permission, the answer built from it is marked as containing unredacted content. A marked answer cannot be saved to a group or public workspace. How a marked answer behaves when the conversation is shared or exported is still to be settled (Section 9).
+
 **Release by approval.** A reviewer can release a withheld page, chunk or passage back into the document. A release needs an approval, which is recorded with the reviewer, the reason and the policy version. The released content then behaves like any clean chunk. A release holds until the content changes.
 
 **On a chat message, web search query or model answer**, the actions are block, redact before sending, or allow with flag.
+
+**A blocked chat message is stored redacted.** The conversation keeps the message with the offending passage replaced by the redaction marker, so the sensitive text is never written to Cosmos. The user sees that the message was blocked and why.
+
+**When the check cannot run.** If the model or service is down or times out:
+
+- **Upload:** the document waits. It is not searchable until the check completes, and the check is retried.
+- **Chat message, web search query, model answer:** the existing `chat_content_scan_failure_action` setting decides whether the message goes through or is blocked. No new setting is added.
 
 ### 2.5 What is checked in chat, orchestration and workflows
 
@@ -132,7 +146,14 @@ Embeddings are built from the redacted text, so the original cannot be found by 
 | Workflow or orchestration step reading workspace documents | No | Those documents passed at upload |
 | File attached in chat | Yes | It is an upload, so it takes the upload path |
 
-**Content that enters by another door** was never checked at upload: web search results, pages read by URL, agent and action results, and live Microsoft 365 files. Whether these need a check is an open question (Section 9).
+**Content that enters by another door is not sent through content screening.** This covers web search results, pages read by URL, agent and action results, and live Microsoft 365 files. None of it passes through upload, so no policy runs on it, and the admin page says so. Screening covers what is uploaded to a workspace and what people type.
+
+| Not screened | Why |
+|---|---|
+| Web search results | Fetched live from outside. Only the outbound query is screened. |
+| Pages read by URL | Fetched live from outside |
+| Agent and action results | Returned by a tool at run time. Not screened at the start. A later candidate, because an agent or action can reach into another system (Section 8). |
+| Live Microsoft 365 files | Read in place under the user's own Microsoft 365 permissions, never uploaded |
 
 ### 2.6 Performance budget
 
@@ -356,6 +377,7 @@ Signing needs an organization certificate, which could be held in Key Vault. Who
 - User reports on a document or answer
 - Blocking re-uploads of a revoked document's hash
 - AI-text detection on uploads
+- Screening agent and action results, which can bring in content from another system
 - Durable watermarks (Digimarc, SynthID) for generated images
 
 ## 9. Open questions for review
@@ -371,21 +393,27 @@ Signing needs an organization certificate, which could be held in Key Vault. Who
 9. Should a group-scoped revoke be able to reach copies of the same document in *other* workspaces, or only its own?
 10. Are 50th/95th percentile turn times with a 10% overhead the right acceptance bar?
 
-**Screening gaps found while writing the policy design:**
+**Screening questions still open:**
 
-11. **The original file.** Enhanced citations show the original PDF page or image from blob storage. A redacted or blocked passage is still visible there. Do we withhold the page view for users without the unredact permission, or produce a redacted copy of the file?
-12. **Answers made from unredacted content.** A user with the unredact permission gets an answer containing the original passage. They can then share the conversation, export it or save it to a group workspace. Does that answer carry a marker that limits sharing and saving, or is it the user's responsibility?
-13. **A blocked chat message.** Is the offending message stored in the conversation, stored redacted, or not stored at all? Storing it keeps the sensitive text in Cosmos.
-14. **When the check cannot run.** If the AI model or service is down or times out, does an upload wait, and does a chat message go through or get blocked? The existing `chat_content_scan_failure_action` setting covers chat today.
-15. **Content from other doors.** Web results, pages read by URL, agent and action results and live Microsoft 365 files were never checked at upload. Check them on the way in, or accept them unchecked?
-16. **Images and scans.** Policies run on extracted text. Do images, scanned pages (OCR text) and audio or video transcripts need their own handling?
-17. **Who owns policies.** Admins only, or can group and public workspace owners add stricter policies for their own workspace? Can a policy exempt users or groups ([#1048](https://github.com/microsoft/simplechat/issues/1048))?
-18. **Monitor mode.** Should a new policy be able to run in "report only" first, so admins see what it would catch before it blocks anything?
-19. **What the uploader sees.** Are they told which policy matched and where? Can they ask for a review?
-20. **Reviewers see the sensitive content.** Who may review, and is opening the evidence itself audited?
-21. **AI analysis on large documents.** One call per document, per page or per chunk? This sets the cost and the accuracy.
-22. **Existing saved text.** Saved memories, saved prompts, agent instructions and old conversations predate any policy. Are they in scope for a rescan?
-23. **Documents held by the old feature.** Release them, rescan them under the new policies, or leave them held?
+11. **Marked answers in shared or exported conversations.** An answer built from unredacted content cannot be saved to a group or public workspace (Section 2.4). What happens when its conversation is shared or exported?
+12. **Images and scans.** Policies run on extracted text. Do images, scanned pages (OCR text) and audio or video transcripts need their own handling?
+13. **Who owns policies.** Admins only, or can group and public workspace owners add stricter policies for their own workspace? Can a policy exempt users or groups ([#1048](https://github.com/microsoft/simplechat/issues/1048))?
+14. **What the uploader sees.** Are they told which policy matched and where? Can they ask for a review?
+15. **Reviewers see the sensitive content.** Who may review, and is opening the evidence itself audited?
+16. **AI analysis on large documents.** One call per document, per page or per chunk? This sets the cost and the accuracy.
+17. **Existing saved text.** Saved memories, saved prompts, agent instructions and old conversations predate any policy. Are they in scope for a rescan?
+18. **Documents held by the old feature.** Release them, rescan them under the new policies, or leave them held?
+
+**Decided on 2026-12-22** (these were open questions 11 to 15 and 18):
+
+| Question | Decision | Where |
+|---|---|---|
+| The original file | Withhold the original page view from users without the unredact permission. No redacted copy of the file. | 2.4 |
+| Answers made from unredacted content | Mark the answer. A marked answer cannot be saved to a group or public workspace. | 2.4 |
+| A blocked chat message | Stored redacted | 2.4 |
+| When the check cannot run | Uploads wait and retry. Chat follows the existing `chat_content_scan_failure_action` setting. | 2.4 |
+| Content from other doors | Not sent through content screening. Agent and action results may be added later. | 2.5, 8 |
+| Report-only mode | The default for every new policy | 2.3 |
 
 ## 10. Testing and validation
 
