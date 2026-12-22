@@ -9,7 +9,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **GeoTIFF Files Are Read as Map Data**
     *   A TIFF that carries map coordinates is indexed in a workspace by its coordinate system, extent, resolution, bands and data type, so it can be found by asking for it. The file's bytes decide; a TIFF without map coordinates is a picture, as before.
     *   Only the header is read, so memory does not grow with the file. A GeoTIFF may be up to 5000 MB in a workspace and is no longer held to the 64 MB picture limit. A TIFF attached to a chat keeps the picture limit.
-    *   Text extraction and vision analysis are skipped for a GeoTIFF. A preview and map display come later.
+    *   Text extraction and vision analysis are skipped for a GeoTIFF. One over 64 MB has no preview yet; that and map display come later.
     *   The V2 details pane shows the raster's size, pixel size, bands and extent under **Map data**.
     *   Admins can turn it off with **Read GeoTIFF Files as Map Data**, or lower **GeoTIFF Limit (MB)**, under Document Extraction.
     *   New dependencies: `rasterio` 1.5.2 and `affine` 3.0.1. The container image grows by about 119 MB.

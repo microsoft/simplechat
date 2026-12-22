@@ -10276,7 +10276,8 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
     else:
         retain_pdf_image_source_without_enhanced_citations(**source_args)
 
-    update_callback(status="Reading map raster...", number_of_pages=1, **geotiff_document_metadata(details))
+    size_bytes = os.path.getsize(temp_file_path)
+    update_callback(status="Reading map raster...", number_of_pages=1, **geotiff_document_metadata(details, size_bytes))
     log_event(
         "[GEOSPATIAL_INGESTION] Read GeoTIFF header",
         extra={
@@ -10294,7 +10295,7 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
 
     update_callback(current_file_chunk=1, status="Saving chunk 1/1...")
     token_usage = save_chunks(
-        page_text_content=build_geotiff_summary(details, original_filename, os.path.getsize(temp_file_path)),
+        page_text_content=build_geotiff_summary(details, original_filename, size_bytes),
         page_number=1,
         file_name=original_filename,
         user_id=user_id,

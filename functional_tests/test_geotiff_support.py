@@ -150,7 +150,7 @@ def test_the_layout_of_the_file(tmp_path):
 def test_a_nan_nodata_value_can_be_stored(tmp_path):
     details = geotiff.read_geotiff(raster_files.write_geotiff(tmp_path / "nan.tif", nodata=float("nan")))
     assert details["nodata"] == "nan"
-    json.dumps(geotiff.geotiff_document_metadata(details), allow_nan=False)
+    json.dumps(geotiff.geotiff_document_metadata(details, 10), allow_nan=False)
 
 
 def test_a_rotated_raster_keeps_its_pixel_size_and_whole_extent(tmp_path):
@@ -273,6 +273,7 @@ def test_process_geotiff_indexes_one_record_and_keeps_the_source(tmp_path, scope
     assert len(calls["chunks"]) == 1 and "GeoTIFF raster file: dem.tif" in calls["chunks"][0]["page_text_content"]
     fields = next(update for update in calls["updates"] if "geo_bbox" in update)
     assert fields["geo_source_format"] == "GeoTIFF" and fields["raster_width"] == 60
+    assert fields["raster_file_size"] == path.stat().st_size
     # Where private data lies is not written to the logs.
     logged = json.dumps(calls["log"], default=str)
     assert not any(str(value) in logged for value in details["bbox"])
@@ -292,6 +293,31 @@ def test_text_extraction_cannot_be_changed_on_map_data():
     load_functions(["validate_document_reprocess_source"], namespace)
     allowed, message = namespace["validate_document_reprocess_source"]({"file_name": "dem.tif", "geo_source_format": "GeoTIFF"})
     assert not allowed and "no text extraction" in message
+
+
+@pytest.mark.parametrize("purpose", ["preview", "image_preview", "citation", "model", "native", "download", "chat_file"])
+def test_a_large_raster_is_never_loaded_whole_to_be_shown(monkeypatch, purpose):
+    from content_screening import access
+    from functions_image_formats import ImageFormatError
+    document = {"id": "document-1", "file_name": "dem.tif", "geo_source_format": "GeoTIFF", "raster_file_size": 65 * MB}
+    loaded = []
+
+    def read(size):
+        document["raster_file_size"] = size
+        return access.read_available_document_bytes(
+            "document-1", "user-1", purpose=purpose, blob_reader=lambda *args: loaded.append(args) or b"bytes")
+
+    monkeypatch.setattr(access, "get_available_blob_reference", lambda *args, **kwargs: (document, "container", "path"))
+    monkeypatch.setattr(access, "_screened", lambda document: False)
+    monkeypatch.setattr(access, "document_provenance", lambda document: {})
+    monkeypatch.setattr(access, "assert_document_available", lambda *args, **kwargs: None)
+    if purpose in ("download", "chat_file"):
+        assert read(65 * MB)[1] == b"bytes"
+    else:
+        with pytest.raises(ImageFormatError) as refused:
+            read(65 * MB)
+        assert refused.value.status_code == 413 and not loaded
+        assert read(64 * MB)[1] == b"bytes"  # A small one is previewed as a picture, as before.
 
 
 # --- Limits ------------------------------------------------------------------------------------

@@ -14,7 +14,7 @@ is and how fine it is. A TIFF without map coordinates is a picture, as before.
 Only the header is read. A raster of any size takes the same small amount of memory, and it is not held to
 the 64 MB picture limit.
 
-**Not in this version:** a preview of the raster, showing it as a map layer, and reading values from it.
+**Not in this version:** a preview scaled to the raster's values, or any preview over 64 MB, showing it as a map layer, and reading values from it.
 Uploads over 5000 MB are [#2270](https://github.com/microsoft/simplechat/issues/2270).
 
 **Dependencies:** `rasterio` 1.5.2, whose wheel carries GDAL and PROJ, and `affine` 3.0.1. `pyproj`, already
@@ -43,7 +43,9 @@ flowchart LR
 - **The bytes decide, never the name.** The tags needed are the GeoTIFF key directory and a pixel scale, tie
   points or a transformation. A TIFF without them never reaches the native library.
 - Text extraction and vision analysis are skipped for a GeoTIFF. **Change extraction** is refused for one.
-- The original is kept under the same rule as any picture.
+- The original is kept under the same rule as any picture. One up to 64 MB is still previewed as a picture. A
+  larger one is not: `read_available_document_bytes()` refuses to load it for anything but a download, before any
+  byte is read.
 
 ### Coordinates
 
@@ -63,6 +65,7 @@ A GeoTIFF adds:
 
 | Field | Meaning |
 |---|---|
+| `raster_file_size` | Bytes |
 | `raster_width`, `raster_height` | Pixels |
 | `raster_band_count`, `raster_bands` | Band count, and the first 50 bands with description, colour meaning and stored minimum and maximum |
 | `raster_dtype`, `raster_nodata` | Data type and no-data value |

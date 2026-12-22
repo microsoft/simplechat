@@ -258,7 +258,7 @@ def _unit(crs):
     return crs.axis_info[0].unit_name
 
 
-def geotiff_document_metadata(details):
+def geotiff_document_metadata(details, size_bytes):
     """The document-record fields for a georeferenced raster.
 
     geo_bbox, geo_crs, geo_source_format and geo_source_crs are the fields every map file has.
@@ -268,6 +268,7 @@ def geotiff_document_metadata(details):
         "geo_source_crs": details["crs"],
         "geo_crs": "EPSG:4326",
         "geo_bbox": details["bbox"],
+        "raster_file_size": size_bytes,
         "raster_width": details["width"],
         "raster_height": details["height"],
         "raster_band_count": details["band_count"],
