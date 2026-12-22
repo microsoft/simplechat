@@ -1,10 +1,11 @@
 # test_admin_settings_diagnostics_routes.py
 """
 Real-module regression coverage for administrator diagnostics and save revisions.
-Version: 0.261.401
+Version: 1.0.337
 Implemented in: 0.261.125
 Image result contracts and Key Vault cleanup reporting added in: 0.261.400
 Cold-process timeout evidence preserved in: 0.261.401
+Knowledge graph index type added in: 1.0.337
 
 Fresh processes retain the real configuration, route registration, dispatcher,
 settings store, embedding maintenance fence, and Key Vault credential factory.
@@ -97,7 +98,7 @@ with offline_app_imports(), ExitStack() as stack:
     store = AppSettingsStore(cosmos)
     search = Mock()
     indexes = {}
-    for scope in ("user", "group", "public"):
+    for scope in ("user", "group", "public", "graph"):
         schema_path = app_root / "static" / "json" / f"ai_search-index-{scope}.json"
         definition = json.loads(schema_path.read_text(encoding="utf-8"))
         definition = compatibility.build_embedding_index_schema(definition, settings)
@@ -133,7 +134,7 @@ with offline_app_imports(), ExitStack() as stack:
 
     phase("index diagnostics")
     revision = "1"
-    for scope in ("user", "group", "public"):
+    for scope in ("user", "group", "public", "graph"):
         response = client.post("/api/admin/settings/check_index_fields", json={
             "indexType": scope, "settings_etag": revision,
         })
@@ -141,15 +142,15 @@ with offline_app_imports(), ExitStack() as stack:
         check(response.status_code == 200, str(body))
         check(body["settings_etag"] != revision, "First observation did not record its metadata")
         revision = body["settings_etag"]
-    check(cosmos.writes == 3, "Initial checks did not serialize three metadata writes")
+    check(cosmos.writes == 4, "Initial checks did not serialize four metadata writes")
 
-    for scope in ("user", "group", "public"):
+    for scope in ("user", "group", "public", "graph"):
         response = client.post("/api/admin/settings/check_index_fields", json={
             "indexType": scope, "settings_etag": revision,
         })
         body = response.get_json()
         check(response.status_code == 200 and body["settings_etag"] == revision, str(body))
-    check(cosmos.writes == 3, "Repeated checks invalidated the form")
+    check(cosmos.writes == 4, "Repeated checks invalidated the form")
     saved = store.write(lambda current: {**current, "app_title": "Saved after checks"}, expected_etag=revision)
     check(saved["app_title"] == "Saved after checks", "The originating form cannot save")
 

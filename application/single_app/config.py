@@ -974,6 +974,26 @@ cosmos_document_access_index_container = cosmos_database.create_container_if_not
     partition_key=PartitionKey(path="/scope_key")
 )
 
+# Knowledge graph storage, shared by personal, group and public workspaces.
+# Only functions_knowledge_graph_store.py reads or writes these containers.
+cosmos_graph_extractions_container_name = "graph_extractions"
+cosmos_graph_extractions_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_graph_extractions_container_name,
+    partition_key=PartitionKey(path="/source_id")
+)
+
+cosmos_graph_elements_container_name = "graph_elements"
+cosmos_graph_elements_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_graph_elements_container_name,
+    partition_key=PartitionKey(path="/graph_key")
+)
+
+cosmos_graph_versions_container_name = "graph_versions"
+cosmos_graph_versions_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_graph_versions_container_name,
+    partition_key=PartitionKey(path="/scope_key")
+)
+
 cosmos_content_screening_container_name = "content_screening"
 # Content Screening is withheld from 1.0: its container is neither created nor
 # opened. The one-time release cleanup reaches an existing one by name.
@@ -1439,6 +1459,11 @@ def initialize_clients(settings):
                     index_name="simplechat-public-index",
                     credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
                 )
+                search_client_graph = SearchClient(
+                    endpoint=azure_apim_ai_search_endpoint,
+                    index_name="simplechat-graph-index",
+                    credential=AzureKeyCredential(azure_apim_ai_search_subscription_key)
+                )
             else:
                 if settings.get("azure_ai_search_authentication_type") == "managed_identity":
                     if AZURE_ENVIRONMENT in ("usgovernment", "custom"):
@@ -1460,6 +1485,12 @@ def initialize_clients(settings):
                             credential=DefaultAzureCredential(),
                             audience=search_resource_manager
                         )
+                        search_client_graph = SearchClient(
+                            endpoint=azure_ai_search_endpoint,
+                            index_name="simplechat-graph-index",
+                            credential=DefaultAzureCredential(),
+                            audience=search_resource_manager
+                        )
                     else:
                         search_client_user = SearchClient(
                             endpoint=azure_ai_search_endpoint,
@@ -1474,6 +1505,11 @@ def initialize_clients(settings):
                         search_client_public = SearchClient(
                             endpoint=azure_ai_search_endpoint,
                             index_name="simplechat-public-index",
+                            credential=DefaultAzureCredential()
+                        )
+                        search_client_graph = SearchClient(
+                            endpoint=azure_ai_search_endpoint,
+                            index_name="simplechat-graph-index",
                             credential=DefaultAzureCredential()
                         )
                 else:
@@ -1492,9 +1528,15 @@ def initialize_clients(settings):
                         index_name="simplechat-public-index",
                         credential=AzureKeyCredential(azure_ai_search_key)
                     )
+                    search_client_graph = SearchClient(
+                        endpoint=azure_ai_search_endpoint,
+                        index_name="simplechat-graph-index",
+                        credential=AzureKeyCredential(azure_ai_search_key)
+                    )
             CLIENTS["search_client_user"] = search_client_user
             CLIENTS["search_client_group"] = search_client_group
             CLIENTS["search_client_public"] = search_client_public
+            CLIENTS["search_client_graph"] = search_client_graph
         except Exception as e:
             print(f"Failed to initialize Search clients: {e}")
 
