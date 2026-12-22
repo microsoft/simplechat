@@ -327,14 +327,26 @@ function uploadFilesInSequence(files) {
 
 function beginChatFileUpload(filesLike, options = {}) {
   const { fallbackPrefix = "clipboard_upload" } = options;
-  const uploadFiles = buildUploadFileList(filesLike, fallbackPrefix);
+  const chosenFiles = buildUploadFileList(filesLike, fallbackPrefix);
 
-  if (uploadFiles.length === 0) {
+  if (chosenFiles.length === 0) {
     return Promise.resolve(false);
   }
 
   if (!isChatFileUploadEnabled()) {
     showChatFileUploadDisabledToast();
+    resetFileButton();
+    return Promise.resolve(false);
+  }
+
+  const uploadFiles = chosenFiles.filter((file) => {
+    const refusal = window.uploadSizeRefusal(file);
+    if (refusal) {
+      showToast(refusal, "warning");
+    }
+    return !refusal;
+  });
+  if (uploadFiles.length === 0) {
     resetFileButton();
     return Promise.resolve(false);
   }

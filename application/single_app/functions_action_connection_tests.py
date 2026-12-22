@@ -24,12 +24,13 @@ from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError
 from functions_outbound_http import guarded_probe_request
 from functions_azure_maps import (
-    AZURE_MAPS_DEFAULT_ENDPOINT,
     AZURE_MAPS_DEFAULT_LANGUAGE,
     AZURE_MAPS_DEFAULT_TILESET_ID,
     AZURE_MAPS_DEFAULT_VIEW,
     AZURE_MAPS_SOURCE_SHARED_SERVER,
     AZURE_MAPS_TILE_API_VERSION,
+    build_sign_in_headers,
+    get_azure_maps_sign_in,
     get_azure_maps_source,
 )
 from functions_mcp_operations import MCP_CUSTOM_HEADERS_FIELD
@@ -310,12 +311,12 @@ def test_azure_maps_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
     """
     if get_azure_maps_source(manifest) == AZURE_MAPS_SOURCE_SHARED_SERVER:
         return test_shared_map_server_connection()
-    auth = manifest.get("auth") if isinstance(manifest.get("auth"), dict) else {}
-    subscription_key = str(auth.get("key") or "").strip()
-    endpoint = str(manifest.get("endpoint") or AZURE_MAPS_DEFAULT_ENDPOINT).strip().rstrip("/")
-
-    if not subscription_key:
-        return build_failure_result("An Azure Maps subscription key is required before testing this action.")
+    try:
+        sign_in = get_azure_maps_sign_in(manifest)
+        headers = build_sign_in_headers(sign_in)
+    except ValueError as exc:
+        return build_failure_result(str(exc))
+    endpoint, uses_identity = sign_in["endpoint"], bool(sign_in.get("client_id"))
 
     try:
         deadline = monotonic() + ACTION_CONNECTION_TEST_DEFAULT_TIMEOUT_SECONDS
@@ -336,8 +337,8 @@ def test_azure_maps_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
                     "tileSize": "256",
                     "language": AZURE_MAPS_DEFAULT_LANGUAGE,
                     "view": AZURE_MAPS_DEFAULT_VIEW,
-                    "subscription-key": subscription_key,
                 },
+                headers=headers,
                 timeout=remaining_timeout,
             )
             if response.status_code != 204:
@@ -364,7 +365,7 @@ def test_azure_maps_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
             return result
 
         result = build_success_result(
-            f"Successfully retrieved an Azure Maps {AZURE_MAPS_DEFAULT_TILESET_ID} tile with the configured subscription key.",
+            f"Successfully retrieved an Azure Maps {AZURE_MAPS_DEFAULT_TILESET_ID} tile with {'managed identity' if uses_identity else 'the configured subscription key'}.",
             tileset_id=AZURE_MAPS_DEFAULT_TILESET_ID,
             http_status=response.status_code,
         )
@@ -374,7 +375,7 @@ def test_azure_maps_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
     if response.status_code == 204:
         result = build_failure_result(
             "Azure Maps was reached but returned no tile content (HTTP 204) for both test tiles. "
-            "Map image retrieval could not be verified. This is not a subscription-key rejection; "
+            "Map image retrieval could not be verified. This is not a sign-in rejection; "
             "try again and check Azure Maps service availability if it persists.",
             http_status=204,
         )
@@ -383,7 +384,12 @@ def test_azure_maps_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
 
     result = _http_status_failure(
         response.status_code,
-        "Azure Maps rejected the subscription key. Verify the key and confirm it belongs to the target Azure Maps account.",
+        (
+            "Azure Maps refused SimpleChat's managed identity. Give it the Azure Maps Data Reader role on the account, and "
+            "check the account's client ID. A new role can take a few minutes to work."
+            if uses_identity else
+            "Azure Maps rejected the subscription key. Verify the key and confirm it belongs to the target Azure Maps account."
+        ),
         "Azure Maps could not find the tile endpoint. Verify the configured Azure Maps endpoint URL.",
         "The Azure Maps tile request failed",
     )

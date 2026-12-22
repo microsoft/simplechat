@@ -572,7 +572,7 @@ def load_get_settings(store):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id not in namespace:
             if node.id.startswith("get_default_"):
                 namespace[node.id] = lambda: {}
-            elif node.id == "INBOUND_MCP_SETTINGS_DEFAULTS":
+            elif node.id in {"INBOUND_MCP_SETTINGS_DEFAULTS", "UPLOAD_CATEGORY_LIMIT_DEFAULTS"}:
                 namespace[node.id] = {}
             else:
                 namespace[node.id] = 1 if "MAX" in node.id or "MIN" in node.id or "SIZE" in node.id or "PAGES" in node.id else ""

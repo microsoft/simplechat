@@ -12,7 +12,7 @@
     3. Registers the map server API in Entra ID with the MapServer.ActOnBehalf app role and assigns that role to
        SimpleChat's managed identity. If the role can't be assigned, SimpleChat's identity is allowlisted instead.
     4. Deploys mapServer.bicep: the map server web app on SimpleChat's plan, its managed identity, the "mapserver"
-       Cosmos DB database, and optionally an Azure Maps account for tiles.
+       Cosmos DB database, and optionally an Azure Maps account for tiles and location lookups.
     5. Prints the URL and token audience to enter in SimpleChat's Admin Settings.
 
     Everything is deployed into SimpleChat's resource group, which must also hold its registry and Cosmos DB account.

@@ -1,10 +1,12 @@
 # azure_maps_openlayers_plugin.py
 """Semantic Kernel plugin for Azure Maps visualizations rendered with OpenLayers.
 
-One action type, two map sources. With ``azure_maps`` the action calls Azure Maps with its own key and
-draws one self-contained map per message (``create_map_visualization``). With ``shared_map_server`` it
+One action type, two map sources. With ``azure_maps`` the action calls Azure Maps with its own key, or
+SimpleChat's managed identity, and draws one self-contained map per message (``create_map_visualization``). With ``shared_map_server`` it
 keeps one persistent map per piece of work on SimpleChat's shared map server and exposes the shared map
-functions instead (functions_shared_map_action.py).
+functions instead (functions_shared_map_action.py). With either source, an action can also turn on
+location lookups: places, addresses, nearby places, routes, reachable areas and time zones
+(functions_azure_maps_lookup_action.py).
 """
 
 import json
@@ -29,8 +31,10 @@ from functions_azure_maps import (
     AZURE_MAPS_TILE_ATTRIBUTION,
     build_tile_proxy_url_template,
     create_tile_proxy_token,
+    get_azure_maps_sign_in,
     get_azure_maps_source,
 )
+from functions_azure_maps_lookup_action import AzureMapsLookupFunctions
 from functions_shared_map_action import SHARED_MAP_FUNCTION_NAMES, SharedMapActionFunctions
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
@@ -47,11 +51,12 @@ UNSAFE_URL_CHARACTERS = re.compile(r"[\s\"'<>\\]")
 DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
 
 
-class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
-    # A map is drawn in the reply from the places given. The other functions change the
-    # conversation's shared map, which is saved.
+class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctions, BasePlugin):
+    # A map is drawn in the reply from the places given, and a lookup only reads. The other
+    # functions change the conversation's shared map, which is saved.
     READ_ONLY_FUNCTIONS = frozenset({
         "create_map_visualization", "get_map_summary", "show_map",
+        "find_place", "describe_location", "search_nearby", "get_route", "get_reachable_area", "get_timezone",
     })
 
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
@@ -64,8 +69,9 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
         return self.map_source == AZURE_MAPS_SOURCE_SHARED_SERVER
 
     def get_functions(self) -> List[str]:
-        """Only the chosen map source's functions reach the model."""
-        return list(SHARED_MAP_FUNCTION_NAMES if self.uses_shared_map_server else DIRECT_FUNCTION_NAMES)
+        """Only the chosen map source's functions and the lookups the action turned on reach the model."""
+        source_functions = SHARED_MAP_FUNCTION_NAMES if self.uses_shared_map_server else DIRECT_FUNCTION_NAMES
+        return [*source_functions, *self.enabled_lookup_functions()]
 
     def get_kernel_plugin(self, plugin_name: str = AZURE_MAPS_PLUGIN_TYPE) -> KernelPlugin:
         functions = {
@@ -81,6 +87,25 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
 
     @property
     def metadata(self) -> Dict[str, Any]:
+        metadata = self._map_source_metadata()
+        lookups = self.enabled_lookup_functions()
+        if lookups:
+            metadata["description"] += (
+                " Look up places, addresses, routes or areas with this action's lookup functions first, and map the "
+                "coordinates they return."
+            )
+            metadata["methods"].extend(
+                {
+                    "name": function_name,
+                    "description": str(getattr(getattr(self, function_name), "__kernel_function_description__", "") or ""),
+                    "parameters": [],
+                    "returns": {"type": "dict", "description": "What Azure Maps found, ready to map."},
+                }
+                for function_name in lookups
+            )
+        return metadata
+
+    def _map_source_metadata(self) -> Dict[str, Any]:
         if self.uses_shared_map_server:
             return {
                 "name": self.manifest.get("name", AZURE_MAPS_PLUGIN_TYPE),
@@ -463,9 +488,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
         tileset_id: str = AZURE_MAPS_DEFAULT_TILESET_ID,
     ) -> dict:
         try:
-            azure_maps_key = str((self.manifest.get("auth") or {}).get("key") or "").strip()
-            if not azure_maps_key:
-                raise ValueError("This action is missing its Azure Maps subscription key.")
+            sign_in = get_azure_maps_sign_in(self.manifest)
 
             raw_locations = self._parse_json(locations_json, "locations_json", list, [])
             raw_areas = self._parse_json(areas_json, "areas_json", list, [])
@@ -482,7 +505,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
             normalized_summary = str(summary or "").strip()
             normalized_tileset_id = self._normalize_tileset_id(tileset_id)
             view = self._normalize_view(raw_view, markers, areas, paths)
-            tile_proxy_token = create_tile_proxy_token(azure_maps_key)
+            tile_proxy_token = create_tile_proxy_token(sign_in)
 
             map_payload = {
                 "title": normalized_title,

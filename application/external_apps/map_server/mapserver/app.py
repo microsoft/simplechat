@@ -20,12 +20,27 @@ from .auth import ACTOR_HEADER, Actor, Caller, TokenValidator, parse_actor
 from .cosmos_store import CosmosMapStore
 from .engine import MapEngine
 from .errors import MapServerError
+from .lookups import (
+    LookupService,
+    geocode_call,
+    reachable_area_call,
+    reverse_geocode_call,
+    route_call,
+    search_call,
+    timezone_call,
+)
 from .models import (
     AddFeaturesRequest,
     CreateMapRequest,
+    GeocodeRequest,
     LinkConversationRequest,
+    PointRequest,
+    ReachableAreaRequest,
     RetractFeatureRequest,
+    RouteRequest,
+    SearchRequest,
     StartPhaseRequest,
+    TimezoneRequest,
     UpdateFeatureRequest,
     UpdateMapRequest,
     UpdatePhaseRequest,
@@ -49,6 +64,8 @@ def _configure_logging() -> None:
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
         logger.propagate = False
+    # The HTTP client logs each request's whole URL, which for a lookup holds what someone looked up.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class RequestGuard:
@@ -123,6 +140,7 @@ def create_app(
     store: Optional[Any] = None,
     token_validator: Optional[TokenValidator] = None,
     tile_service: Optional[TileService] = None,
+    lookup_service: Optional[LookupService] = None,
     credential: Optional[Any] = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
@@ -146,6 +164,10 @@ def create_app(
         app.state.settings = settings
         app.state.engine = MapEngine(map_store, settings)
         app.state.tiles = tiles
+        lookups = lookup_service or LookupService(
+            settings, auth_headers=tiles.auth_headers, configured=lambda: tiles.configured,
+        )
+        app.state.lookups = lookups
         app.state.validator = token_validator or TokenValidator(settings)
         if settings.local_dev_key:
             LOGGER.warning("[MAP_SERVER] Running with the local developer key and the in-memory store. Don't expose this server.")
@@ -155,6 +177,8 @@ def create_app(
         finally:
             if store is None:
                 await map_store.close()
+            if lookup_service is None:
+                await lookups.close()
             if tile_service is None:
                 await tiles.close()
             if owned_credential is not None:
@@ -351,5 +375,33 @@ def create_app(
     async def tile(tileset: str, z: int, x: int, y: int, request: Request, caller: Caller = Depends(get_caller)):
         content, media_type = await request.app.state.tiles.get_tile(tileset, z, x, y)
         return Response(content=content, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
+
+    # Lookups store nothing and belong to no map, so like tiles they need the caller's role and no actor.
+    async def lookup(request: Request, operation: str, call: Dict[str, Any]) -> Response:
+        return Response(content=await request.app.state.lookups.send(operation, call), media_type="application/json")
+
+    @app.post("/v1/geocode")
+    async def geocode(body: GeocodeRequest, request: Request, caller: Caller = Depends(get_caller)):
+        return await lookup(request, "geocode", geocode_call(body))
+
+    @app.post("/v1/reverse-geocode")
+    async def reverse_geocode(body: PointRequest, request: Request, caller: Caller = Depends(get_caller)):
+        return await lookup(request, "reverse-geocode", reverse_geocode_call(body))
+
+    @app.post("/v1/search")
+    async def search(body: SearchRequest, request: Request, caller: Caller = Depends(get_caller)):
+        return await lookup(request, "search", search_call(body))
+
+    @app.post("/v1/route")
+    async def route(body: RouteRequest, request: Request, caller: Caller = Depends(get_caller)):
+        return await lookup(request, "route", route_call(body))
+
+    @app.post("/v1/reachable-area")
+    async def reachable_area(body: ReachableAreaRequest, request: Request, caller: Caller = Depends(get_caller)):
+        return await lookup(request, "reachable-area", reachable_area_call(body))
+
+    @app.post("/v1/timezone")
+    async def timezone(body: TimezoneRequest, request: Request, caller: Caller = Depends(get_caller)):
+        return await lookup(request, "timezone", timezone_call(body))
 
     return app

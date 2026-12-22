@@ -368,6 +368,26 @@ for how it's built.
 | Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
 | Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
 
+### Azure Maps Location Lookups {#azure-maps-lookups-card}
+
+Since **1.0.346**, Azure Maps actions can look up places, addresses, nearby places, routes, reachable areas and time
+zones. Each action chooses which of them it offers; this section allows them for the deployment and limits how many
+are made. What a person looks up is sent to Azure Maps, and Azure Maps bills each lookup, so they start off.
+
+The limits count every lookup a person makes across conversations, and every lookup made in one conversation. A lookup
+over either limit is refused with the time to wait. Lookups are also refused while the count can't be checked.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Allow Location Lookups | Lets Azure Maps actions offer the lookups they turn on. | Off | `enable_azure_maps_lookups` |
+| Lookups per Person | Lookups one person can make in the limit window. | 60 | `azure_maps_lookup_limit_per_user`; 1 to 10,000 |
+| Lookups per Conversation | Lookups one conversation can make in the limit window. | 30 | `azure_maps_lookup_limit_per_conversation`; 1 to 10,000 |
+| Limit Window (seconds) | How long before the counts start again. | 600 | `azure_maps_lookup_limit_window_seconds`; 60 to 86,400 |
+
+See [Azure Maps OpenLayers](../../reference/actions/azure-maps-openlayers/#location-lookups) for the functions.
+
 ### Workspace Action Permissions {#plugin-feature-toggles}
 
 Shown only in Workspace Mode.

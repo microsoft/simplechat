@@ -11,6 +11,7 @@ import type { ReasoningResolution } from './reasoning';
 import type { ContentScreeningSummary } from './contentScreening';
 import type { ImageReferenceRequest } from './imageReferences';
 import type { PublicWorkspaceSelection } from './publicChatScope';
+import type { UploadSizeLimits } from './uploadSizeLimits';
 import type { CredentialRequest } from './actionCredentialTypes';
 
 export type Json = Record<string, unknown>;
@@ -1357,6 +1358,8 @@ export interface BootstrapPayload {
     };
     /** Sanitized settings. Never contains keys, secrets or connection strings. */
     settings: Json;
+    /** Upload limits by file type; an older server sends only `settings.max_file_size_mb`. */
+    upload_size_limits?: UploadSizeLimits;
 }
 
 /**

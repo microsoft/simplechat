@@ -180,6 +180,7 @@ ADMIN_NAV = [
                     {"id": "core-plugin-toggles", "label": "Built-in Actions", "icon": "bi-tools"},
                     {"id": "actions-config", "label": "Global Actions", "icon": "bi-plugin"},
                     {"id": "shared-map-server-card", "label": "Shared Map Server", "icon": "bi-map"},
+                    {"id": "azure-maps-lookups-card", "label": "Azure Maps Location Lookups", "icon": "bi-geo-alt"},
                 ],
             },
             {

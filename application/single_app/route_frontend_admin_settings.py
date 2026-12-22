@@ -58,6 +58,7 @@ from functions_content_safety import (
 from functions_chat_content_checks import chat_content_form_updates
 from functions_rate_limit import normalize_rate_limit_message
 from functions_review_assist import normalize_admin_review_guidance
+from functions_azure_maps_lookup_limits import LOOKUP_LIMIT_DEFAULTS, normalize_lookup_limit
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from functions_mcp_server_config import (
     check_inbound_mcp_easy_auth_exclusions,
@@ -116,6 +117,7 @@ from functions_terms_of_use import (
     normalize_terms_of_use_text,
 )
 from functions_terms_of_use_config import format_terms_of_use_version, get_terms_of_use_config
+from functions_upload_limits import normalize_upload_limit_settings
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
 from admin_settings_int_utils import safe_int_with_source
@@ -1332,7 +1334,6 @@ def register_route_frontend_admin_settings(bp):
                     )
                 )
             )
-            max_file_size_mb = int(form_data.get('max_file_size_mb', 16))
             conversation_history_limit = max(1, parse_admin_int(
                 form_data.get('conversation_history_limit'),
                 settings.get('conversation_history_limit', 10),
@@ -2670,6 +2671,12 @@ def register_route_frontend_admin_settings(bp):
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
                 'shared_map_server_url': shared_map_server_url,
                 'shared_map_server_audience': shared_map_server_audience,
+                'enable_azure_maps_lookups': form_data.get('enable_azure_maps_lookups') == 'on',
+                **{
+                    # A page from before these fields existed doesn't send them, so the saved values stay.
+                    key: normalize_lookup_limit(key, form_data.get(key, settings.get(key)))
+                    for key in LOOKUP_LIMIT_DEFAULTS
+                },
                 'enable_mcp_destination_governance': form_data.get('enable_mcp_destination_governance') == 'on',
                 'mcp_block_unsafe_destinations': form_data.get('mcp_block_unsafe_destinations') == 'on',
 
@@ -3089,7 +3096,7 @@ def register_route_frontend_admin_settings(bp):
                 'front_door_url': front_door_url,
 
                 # Other
-                'max_file_size_mb': max_file_size_mb,
+                **normalize_upload_limit_settings(form_data, settings),
                 'conversation_history_limit': conversation_history_limit,
                 'enable_idle_timeout': enable_idle_timeout,
                 'idle_timeout_minutes': idle_timeout_minutes,

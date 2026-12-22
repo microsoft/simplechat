@@ -865,7 +865,7 @@
 {% block scripts %}
 <script>
   // Pass settings to JavaScript
-  window.max_file_size_mb = {{ settings.max_file_size_mb | default(16) }};
+  window.uploadSizeLimits = {{ upload_size_limits | tojson }};
   window.classification_categories = {{ settings.document_classification_categories|default([], true)|tojson(indent=None)|safe }};
   if (!Array.isArray(window.classification_categories)) {
     window.classification_categories = [];
@@ -874,6 +874,7 @@
   window.enable_extract_meta_data = "{{ enable_extract_meta_data | tojson }}";
 </script>
 <script src="/static/js/simplemde/simplemde.min.js"></script>
+<script src="{{ url_for('static', filename='js/upload-size-limits.js') }}?v={{ config['VERSION'] }}"></script>
 <script src="/static/js/public/public_workspace_utility.js"></script>
 <script src="/static/js/public/public_workspace.js"></script>
 <script>

@@ -383,7 +383,7 @@ def test_transfer_cannot_bypass_upload_eligibility(clipboard_ui, editor_options,
 
 @pytest.mark.parametrize("name,mime,limit,error", [
     ("program.exe", "image/png", 25, "This file type is not supported"),
-    ("large.pdf", "application/pdf", 0.00001, "MB upload limit"),
+    ("large.pdf", "application/pdf", 0.00001, "The upload limit is"),
 ])
 def test_invalid_pasted_file_has_a_visible_error_without_uploading(
     clipboard_ui, name, mime, limit, error,

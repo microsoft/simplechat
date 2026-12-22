@@ -4451,13 +4451,96 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "number",
             "label": "Maximum File Size (MB)",
             "help": (
-                "Rejects an upload larger than this before any extraction runs. It "
-                "applies to workspace documents and to files attached to a chat "
-                "message, so lowering it narrows both paths at once. Raise it only as "
-                "far as your extraction and storage tiers can actually handle."
+                "The largest file that may be uploaded to a workspace or attached to a chat "
+                "message. 5000 is the most the application accepts in one request. Lower it if "
+                "the host's temporary disk cannot hold a few uploads of this size at once. The "
+                "limits below apply first to the file types that need a lower one."
             ),
-            "default": 150,
+            "default": 5000,
             "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+        },
+        {
+            "key": "upload_limit_extraction_mb",
+            "type": "number",
+            "label": "Office and PDF Limit (MB)",
+            "help": (
+                "Refuses Office files, and PDFs when Enhanced Citations is off, that text "
+                "extraction cannot read. Document Intelligence accepts 500 MB on the S0 tier and "
+                "4 MB on the free F0 tier, so set 4 if you use F0. With Enhanced Citations on, a "
+                "larger PDF is split into parts and only the general limit applies to it."
+            ),
+            "default": 500,
+            "min": 1,
+            "max": 500,
+            "suffix": " MB",
+        },
+        {
+            "key": "upload_limit_picture_mb",
+            "type": "number",
+            "label": "Picture Limit (MB)",
+            "help": (
+                "Refuses pictures too large to preview or send to image analysis, which stop at "
+                "64 MB. Raise it only if you want larger pictures read for text alone."
+            ),
+            "default": 64,
+            "min": 1,
+            "max": 500,
+            "suffix": " MB",
+        },
+        {
+            "key": "upload_limit_tabular_mb",
+            "type": "number",
+            "label": "Spreadsheet and CSV Limit (MB)",
+            "help": (
+                "Refuses CSV and Excel files too large to load for analysis. Loading a CSV takes "
+                "about three times its size in memory, and an Excel file takes far longer and more "
+                "memory for its size. Raise it only on a host with memory to spare."
+            ),
+            "default": 250,
+            "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+        },
+        {
+            "key": "upload_limit_geospatial_mb",
+            "type": "number",
+            "label": "GeoJSON Limit (MB)",
+            "help": (
+                "Refuses GeoJSON files too large to load for indexing. Loading one takes about "
+                "eight to ten times its size in memory. Raise it only on a host with memory to "
+                "spare."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+        },
+        {
+            "key": "upload_limit_audio_mb",
+            "type": "number",
+            "label": "Audio Limit (MB)",
+            "help": (
+                "Refuses audio files too large to transcribe. The Speech service's fast "
+                "transcription accepts files under 500 MB."
+            ),
+            "default": 300,
+            "min": 1,
+            "max": 500,
+            "suffix": " MB",
+        },
+        {
+            "key": "upload_limit_video_mb",
+            "type": "number",
+            "label": "Video Limit (MB)",
+            "help": (
+                "Refuses video files too large to send to Azure AI Video Indexer, which accepts "
+                "up to 2 GB for an uploaded file."
+            ),
+            "default": 2000,
+            "min": 1,
+            "max": 2000,
             "suffix": " MB",
         },
     ],
@@ -6200,6 +6283,54 @@ ADMIN_SETTINGS_FIELDS = {
             "max_length": 300,
             "placeholder": "api://00000000-0000-0000-0000-000000000000",
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
+    ],
+    # Location lookups add functions to Azure Maps actions that turn them on. Azure Maps bills each one, so
+    # they are off until an admin allows them, and counted per person and per conversation.
+    "azure-maps-lookups-card": [
+        {
+            "key": "enable_azure_maps_lookups",
+            "type": "switch",
+            "label": "Allow Location Lookups",
+            "help": (
+                "Lets Azure Maps actions look up places, addresses, nearby places, routes, reachable areas and time "
+                "zones. Each action also chooses which ones it offers. What a person looks up is sent to Azure Maps, "
+                "and Azure Maps bills each lookup."
+            ),
+            "default": False,
+        },
+        {
+            "key": "azure_maps_lookup_limit_per_user",
+            "type": "number",
+            "group": "Limits",
+            "label": "Lookups per Person",
+            "help": "How many lookups one person can make in the time below, across all conversations.",
+            "default": 60,
+            "min": 1,
+            "max": 10000,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+        {
+            "key": "azure_maps_lookup_limit_per_conversation",
+            "type": "number",
+            "group": "Limits",
+            "label": "Lookups per Conversation",
+            "help": "How many lookups one conversation can make in the time below, by everyone in it.",
+            "default": 30,
+            "min": 1,
+            "max": 10000,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+        {
+            "key": "azure_maps_lookup_limit_window_seconds",
+            "type": "number",
+            "group": "Limits",
+            "label": "Limit Window (seconds)",
+            "help": "How long before the counts start again. 600 seconds is 10 minutes.",
+            "default": 600,
+            "min": 60,
+            "max": 86400,
+            "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
         },
     ],
     # --- Inbound MCP ------------------------------------------------------

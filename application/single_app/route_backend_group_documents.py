@@ -24,6 +24,7 @@ from functions_document_revisions import DocumentMutationPropagationError, selec
 from config import *
 import uuid
 from flask import jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 from functions_authentication import *
 from functions_settings import *
@@ -187,6 +188,8 @@ def _group_document_management_boundary(function):
     def guarded(group_id, *args, **kwargs):
         try:
             return function(group_id, *args, **kwargs)
+        except RequestEntityTooLarge:
+            raise
         except Exception as error:
             payload, status = group_operation_error(
                 error, function.__name__, group_id=group_id, document_id=kwargs.get("document_id"),

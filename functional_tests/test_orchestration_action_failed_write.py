@@ -313,14 +313,24 @@ def test_every_plugin_names_functions_it_has_and_none_that_is_known_to_write():
         "sql_query_plugin.py": {"execute_query", "execute_scalar", "query_database"},
         "databricks_plugin.py": {"execute_sql_query"}, "snowflake_plugin.py": {"execute_sql_query"},
     }
-    stated = {}
-    for path in sorted((Path(APP_ROOT) / "semantic_kernel_plugins").glob("*_plugin.py")):
-        functions, reads = set(), None
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    def kernel_functions(tree):
+        return {
+            node.name for node in ast.walk(tree)
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
                 "kernel_function" in ast.dump(decorator) for decorator in node.decorator_list
-            ):
-                functions.add(node.name)
+            )
+        }
+
+    # The Azure Maps action's lookups are mixed in from their own module, and all of them only read.
+    lookups = kernel_functions(ast.parse(
+        (Path(APP_ROOT) / "functions_azure_maps_lookup_action.py").read_text(encoding="utf-8")
+    ))
+    assert "find_place" in lookups
+    stated = {}
+    for path in sorted((Path(APP_ROOT) / "semantic_kernel_plugins").glob("*_plugin.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        functions, reads = kernel_functions(tree), None
+        for node in ast.walk(tree):
             if isinstance(node, ast.Assign) and any(
                 getattr(target, "id", None) == "READ_ONLY_FUNCTIONS" for target in node.targets
             ):
@@ -330,7 +340,7 @@ def test_every_plugin_names_functions_it_has_and_none_that_is_known_to_write():
                 }
         if reads:
             stated[path.name] = reads
-            inherited = {"get_map_summary", "show_map"} if path.name.startswith("azure_maps") else set()
+            inherited = {"get_map_summary", "show_map"} | lookups if path.name.startswith("azure_maps") else set()
             assert reads <= functions | inherited, path.name
             assert not reads & writes.get(path.name, set()), path.name
             if path.name in writes:
