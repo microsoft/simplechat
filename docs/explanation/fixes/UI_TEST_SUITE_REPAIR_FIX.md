@@ -131,6 +131,19 @@ The workflow's first full run was also the suite's first on Linux. Fixes for wha
   is off; and the dashboard's stacked-bar drill-through finds its chart again after going back, as
   the charts mount a second time.
 - No file reference in `ui_tests` resolves only on a case-insensitive file system.
+- `run_tests.py ui` downloads tiktoken's encodings before the run, as the functional run does. UI
+  tests that drive the real orchestration routes count tokens, and with a cold cache the network
+  guard stopped the download, so their composing step failed (`test_v2_orchestration_recovery_backend.py`,
+  `test_v2_followup_citations.py`).
+- A faster runner also reached a page before it was ready, each reproduced locally with CDP CPU
+  throttling or an earlier action before the fix: the group agent editor sets itself back to step 1
+  about 100 ms after opening, so `test_shared_workspace_secret_editing.py` waits for its
+  "Step indicators initialized" message; the action editor's leave guard is registered after its
+  first render, so `test_v2_agent_action_ask_ai.py` presses Back once the editor can be edited; and
+  the notifications filter's read goes out after the summary clears, so
+  `test_v2_notifications_page.py` releases it once it is held.
+- The orchestration harness's credential-requirements readout wraps anywhere, as its repository
+  readout does, so the 390 px overflow check measures the form with wider fonts.
 
 ### Files modified
 
@@ -161,6 +174,15 @@ each fix removes its lines.
 | `test_v2_group_documents.py` | A legacy group document link into an existing conversation loses its document. |
 | `test_v2_workflow_run_wait.py` (2) | A plan waiting for a workflow says only "Waiting for results", not which workflow or for how long. |
 | `test_v2_workspace_authoring.py` (3) | Returning from **New action** to an unedited agent makes its next save conflict, and a failed **Process specification** shows no error. |
+
+The first Linux run found three more, each reproduced locally. They are not on the list, so the
+UI test check fails on them until each is fixed:
+
+| Test | What the application does |
+|---|---|
+| `test_v2_public_identities.py::test_reviewed_validation_message_renders_verbatim` | A new identity's form starts with an authentication method the workspace does not offer and corrects it in an effect. A name typed before that effect commits restores the old method, so the method list shows **Username/password** while the form shows no username field. |
+| `test_workflow_alert_classic_acknowledgment.py::test_acknowledged_elsewhere_by_poll_or_broadcast_retires_alert_and_sound` | An alert acknowledged elsewhere while its modal is still opening stays on screen: Bootstrap ignores `hide()` during the show transition, and the request is not repeated. |
+| `test_v2_notifications_page.py::test_try_again_keeps_the_keyboard_in_the_results_and_returns_to_the_button_if_the_read_fails_again` | On a slow device, **Try again** waits one animation frame for a failed read to show its button again; when the page has not rendered by then, the keyboard is left on the list instead of the button. |
 
 One more entry is not an application bug: `test_m365_pending_action_cards.py` runs the functional test
 `test_m365_chat_action_cards.py` for its transcript, and that test is itself a functional known failure.

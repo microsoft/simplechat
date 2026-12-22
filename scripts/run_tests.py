@@ -176,6 +176,9 @@ def run_ui(extra, shard=None, jobs=None, file_timeout=FILE_TIMEOUT_SECONDS, file
     if prepare and not prepare_ui_build():
         return 2
     files = _select(sorted(UI.glob("test_*.py")), shard, files_from)
+    # Some UI tests run the real orchestration routes, which count tokens with tiktoken; without
+    # a warm cache the network guard stops the download and their composing step fails.
+    _warm_tokenizer_cache()
     return _run_python_files("UI", UI, files, extra, jobs, file_timeout)
 
 
