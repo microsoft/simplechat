@@ -7,6 +7,7 @@ import socket
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 
 from azure.core.exceptions import AzureError
 
@@ -17,11 +18,14 @@ from functions_workflow_execution import DurableWorkflowExecution, WorkflowSuspe
 from functions_workflow_execution_access import _authorize_execution
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_identity import workflow_definition_scope
+from functions_orchestration_waits import wait_ended
 from functions_workflow_readiness import WorkflowOutputUnavailable, workflow_outputs_ready
 from functions_workflow_result_store import (
     load_workflow_task_result, save_workflow_runtime_result, save_workflow_task_result,
 )
-from functions_workflow_runtime import RUNTIME_TERMINAL_STATES, _project_runtime_run, _services
+from functions_workflow_runtime import (
+    RUNTIME_TERMINAL_STATES, _project_runtime_run, _services, claim_output_look,
+)
 from functions_workflow_runtime_store import (
     WAITING_STATES, RuntimeUnavailable, WorkflowRuntimeConflict, WorkflowRuntimeLease, workflow_runtime_store,
 )
@@ -32,6 +36,33 @@ from public_source_policy import LEGACY_VISIBLE, public_source_policy_context
 _workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="workflow-runtime")
 _worker_lock = threading.Lock()
 _active_workers = {}
+
+
+def _report_running(services, workflow, run_id, store):
+    """Show the run as running once it starts work. The next projection says it if this one fails."""
+    try:
+        _project_runtime_run(services, workflow, run_id, store.read())
+    except (AzureError, WorkflowRuntimeConflict) as exc:
+        log_event(
+            "[WORKFLOW_RUNTIME] A run that started work was not shown as running.",
+            extra={"run_id": run_id, "error_type": type(exc).__name__}, level=logging.WARNING,
+        )
+
+
+def _output_ready(services, workflow, run_id, control, now):
+    """Whether the work this run waits on ended, needs its worker, or has used up its time."""
+    gate = control.get("gate") or {}
+    if wait_ended(gate.get("wait"), now):
+        return True
+    run = services["runs"].read_item(item=run_id, partition_key=services["partition"])
+    try:
+        return workflow_outputs_ready(
+            {**workflow, "conversation_id": run.get("conversation_id") or workflow.get("conversation_id")},
+            gate.get("references") or [], now=now,
+        )
+    except WorkflowOutputUnavailable:
+        # The task that waits on it states what is missing.
+        return True
 
 
 def continue_durable_workflow_run(workflow, run_id):
@@ -49,11 +80,16 @@ def continue_durable_workflow_run(workflow, run_id):
     if control["state"] in RUNTIME_TERMINAL_STATES:
         return _project_runtime_run(services, current, run_id, control)
     if control["state"] == "waiting_output":
-        try:
-            ready = workflow_outputs_ready(current, (control.get("gate") or {}).get("references") or [])
-        except WorkflowOutputUnavailable:
-            ready = True
-        if ready:
+        now = datetime.now(timezone.utc)
+        if (
+            current.get("status") == control["state"]
+            and int(current.get("active_runtime_version") or 0) >= control["version"]
+        ):
+            # The wait is already shown. A look that finds it still on writes only when to look next.
+            if not claim_output_look(services, current, run_id, control, now) or not _output_ready(
+                services, current, run_id, control, now,
+            ):
+                return None
             control = store.requeue_output(expected_version=control["version"], gate_id=control["gate"]["id"])
     if control["state"] in WAITING_STATES:
         return _project_runtime_run(services, current, run_id, control)
@@ -84,6 +120,7 @@ def continue_durable_workflow_run(workflow, run_id):
             }]
         controller = StructuredWorkflowExecution if snapshot.get("definition_version") == 3 else DurableWorkflowExecution
         execution = controller(store, lease, snapshot, run_id, settings=settings)
+        execution.on_running = lambda: _report_running(services, current, run_id, store)
         result = None
         run_record = services["runs"].read_item(item=run_id, partition_key=services["partition"])
         source_policy = run_record.get(
@@ -145,6 +182,25 @@ def resume_m365_durable_workflow_run(workflow, job):
     }
 
 
+_SCAN = (
+    "SELECT TOP @limit * FROM c WHERE c.durable_execution = true "
+    "AND IS_DEFINED(c.active_run_id) AND c.active_run_id != '' "
+)
+_SCAN_WAITING = (
+    "(c.status = 'waiting_output' OR (c.definition_version = 3 "
+    "AND c.status IN ('waiting_approval','waiting_recovery')))"
+)
+# Runs with work to do come before runs that wait, so waiting runs never hold one back, however many
+# there are (from 1.0.421). A waiting run without a next look, from before 1.0.421, gets one from
+# the first pass. The others are taken in the order they are due: a look only moves that time.
+_SCANS = (
+    f"{_SCAN}AND (c.status IN ('queued','running','cancelling') "
+    f"OR ({_SCAN_WAITING} AND NOT IS_STRING(c.runtime_not_before))) ORDER BY c.updated_at ASC",
+    f"{_SCAN}AND {_SCAN_WAITING} AND IS_STRING(c.runtime_not_before) "
+    "AND c.runtime_not_before <= @now ORDER BY c.runtime_not_before ASC",
+)
+
+
 def check_durable_workflows_once(limit=20):
     """Discover active checkpoints, including manual runs orphaned by worker restart."""
     import config
@@ -161,15 +217,14 @@ def check_durable_workflows_once(limit=20):
                         "[WORKFLOW_SCHEDULER] Durable worker stopped",
                         extra={"run_id": run_id, "error_type": type(exc).__name__}, level=logging.ERROR,
                     )
-    for container in (config.cosmos_personal_workflows_container, config.cosmos_group_workflows_container):
+    containers = (config.cosmos_personal_workflows_container, config.cosmos_group_workflows_container)
+    for query, container in ((query, container) for query in _SCANS for container in containers):
         candidates = container.query_items(
-            query=(
-                "SELECT TOP @limit * FROM c WHERE c.durable_execution = true "
-                "AND IS_DEFINED(c.active_run_id) AND c.active_run_id != '' "
-                "AND (c.status IN ('queued','running','cancelling','waiting_output') "
-                "OR (c.definition_version = 3 AND c.status IN ('waiting_approval','waiting_recovery'))) ORDER BY c.updated_at ASC"
-            ),
-            parameters=[{"name": "@limit", "value": limit}],
+            query=query,
+            parameters=[
+                {"name": "@limit", "value": limit},
+                {"name": "@now", "value": datetime.now(timezone.utc).isoformat()},
+            ],
             enable_cross_partition_query=True,
         )
         for workflow in candidates:

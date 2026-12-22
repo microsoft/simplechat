@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **1.0.282**.
+Updated in version: **1.0.421**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -114,12 +114,32 @@ provider response or make an arbitrary external tool transactional.
 From 1.0.194 every state that waits on a person's decision is reported as one typed
 wait ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)): `waiting_approval` and the
 Microsoft 365 approval states are `approval`, `waiting_recovery` is
-`recovery_decision` (choices `retry` and `cancel`), `waiting_output` is
-`output_review`, `paused` is `paused` and `awaiting_sign_in` is `sign_in`. The
+`recovery_decision` (choices `retry` and `cancel`), `paused` is `paused` and
+`awaiting_sign_in` is `sign_in`. `waiting_output` is `output_review` only when a
+publication awaits its destination's approval (from 1.0.421). The
 chat status row reports each as waiting on the person, and the run card offers
 **Review and decide** for a recovery gate. When a run reaches a new gate, its owner
 gets one `waiting_on_you` notification that links to the run; it is removed when
 the gate changes or the run stops waiting.
+
+### Waiting on the run's own work
+
+From 1.0.421 a `waiting_output` gate carries a `wait`: what the run waits on
+(a calculation, a file, another run or a publication), when the wait opened and
+when it ends ([fix](../fixes/WORKFLOW_CHAT_RUN_WAIT_FIX.md)). Nobody has to act, so
+it raises no notification, and the chat shows, for example, **Running: waiting on a
+calculation**.
+
+- The worker looks after 5, 10 and 20 seconds, then every 30. A look that finds
+  nothing new writes only the time of the next one, `runtime_not_before`, on the
+  workflow record.
+- The wait ends at the limit of what it waits on, or after 24 hours when that states
+  none. A definition version 3 run keeps its deadline. The task then fails with the
+  code `wait_limit`.
+- A task whose chat run needs the person's answer or session fails with the code
+  `person_needed_in_workflow`, because a workflow has no page to ask on.
+- The worker's scan takes runs with work to do first, then waiting runs in the order
+  their next look is due.
 
 ### Human approval
 

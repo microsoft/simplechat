@@ -1,9 +1,10 @@
 // test_v2_workflow_run_status.mjs
-// Version: 1.0.211
+// Version: 1.0.421
 // Implemented in: 0.261.251
 // A failed task's recovery gate is a decision ("Needs your decision", Review and decide), and every
 // waiting row carries its wait's choices, from: 1.0.194
 // A finished row carries how many of its files were made ("3 of 4 files made"), from: 1.0.211
+// A running row says which work of its own it waits on, from: 1.0.421
 // Executes the V2 client's reading of 6b-1's chat-started workflow run status route
 // (GET /api/v2/orchestration/workflow-runs/status): the response envelope, the rows dropped for ids
 // that can't be used, the rows that fail closed to "Status unavailable" for any value outside the
@@ -969,4 +970,13 @@ test('a refused read raises the server\'s own error, and an unreadable one the f
         headers: { 'content-type': 'text/html' },
     });
     await assert.rejects(fetchWorkflowRunStatus(null), { message: WORKFLOW_RUN_STATUS_INVALID_RESPONSE });
+});
+
+test('a running row says which work of its own it waits on', () => {
+    const row = (fields) => parseWorkflowRunStatusResponse(statusResponse([statusRow({ status: 'running', phase: 'running', ...fields })])).runs[0];
+    assert.equal(workflowRunStatusLabel(row({ waiting_on: 'calculation' })), 'Running: waiting on a calculation');
+    assert.equal(workflowRunStatusLabel(row({ waiting_on: 'file' })), 'Running: waiting on a file');
+    // A server before 1.0.421 sends no such field.
+    assert.equal(workflowRunStatusLabel(row({})), 'Running');
+    assert.equal(row({ waiting_on: 'luck' }).kind, 'unavailable');
 });

@@ -58,6 +58,14 @@ FAILURE_MESSAGES = {
         'This step waited for its file, and nothing was working on that file any more, so the '
         'wait was ended.'
     ),
+    # A workflow's wait on its own work that reached its end (from 1.0.421).
+    'wait_limit': 'The work this step waited for did not finish in time, so the wait was ended.',
+    # A workflow task that can only go on with its person, from 1.0.421: a workflow has no page
+    # to ask on, so it is told now instead of at the time limit.
+    'person_needed_in_workflow': (
+        'This step needs your answer or your sign-in to go on, and a workflow cannot ask for them '
+        'while it runs. Ask for it in chat instead.'
+    ),
     'step_budget': 'The run reached its step limit before all work could finish.',
     'delegation_timeout': 'The delegated agent did not finish before its time limit.',
     'provider_timeout': 'The service used by this step timed out.',

@@ -82,6 +82,19 @@ def workflow_result_availability(record, *, legacy=False):
     return {"available": False, "reason": "not_committed"}
 
 
+class WorkflowStatedFailure(ValueError):
+    """A task failure whose cause is known by a closed code and its application-owned sentence.
+
+    From 1.0.421. The code goes with the failure to the task, the run and the chat. It says
+    nothing of what the task did before it failed, and nothing against trying the task again.
+    """
+
+    def __init__(self, public_message, *, code=None):
+        self.code = code if isinstance(code, str) and _CLOSED_CODE_RE.fullmatch(code) else None
+        self.public_message = public_message
+        super().__init__(public_message)
+
+
 class WorkflowPolicyError(ValueError):
     """An application refusal that must finish the attempt, not replay its operations."""
 
@@ -148,6 +161,13 @@ def _workflow_policy_failure(error):
         if isinstance(error, WorkflowTaskPolicyError):
             failure.update(safe_workflow_failure_summary(error.details))
         return failure
+    if isinstance(error, WorkflowStatedFailure) and error.code:
+        return {
+            "error_code": error.code,
+            "error": error.public_message,
+            "failure_phase": "execution",
+            "terminal_failure": False,
+        }
     if isinstance(error, ModelTokenBudgetError):
         code = error.code if error.code in _MODEL_BUDGET_MESSAGES else "model_context_invalid"
         return {

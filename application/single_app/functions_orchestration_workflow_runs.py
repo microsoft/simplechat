@@ -1662,6 +1662,39 @@ def _wait_line(sidecar, *, composed, as_written=False):
     return _step_line(sidecar), 1, 1 if sidecar.get('chat_delivery') is True else 0
 
 
+def ended_workflow_runs(user_id, execution_steps):
+    """The runs these steps started that have ended by now, as ``{run_id: state}`` (from 1.0.421).
+
+    Read when the reply is written, because the steps keep only what the run was when they last saw
+    it. A run that can't be read now is left out, so its line says what its step knows.
+    """
+    ended = {}
+    for record in execution_steps if isinstance(execution_steps, list) else ():
+        sidecar = record.get('workflow_run') if isinstance(record, dict) else None
+        if not isinstance(sidecar, dict) or sidecar.get('status') not in WORKFLOW_RUN_STARTED_STATUSES:
+            continue
+        run_id, workflow_id = sidecar.get('run_id'), sidecar.get('workflow_id')
+        if not isinstance(run_id, str) or not isinstance(workflow_id, str) or run_id in ended:
+            continue
+        state = (read_run_control_summary(user_id, workflow_id, run_id) or {}).get('state')
+        if state in RUNTIME_TERMINAL_STATES:
+            ended[run_id] = state
+    return ended
+
+
+def _ended_line(sidecar, state):
+    """The line of a run that ended without its results being read into this answer."""
+    name = _quoted_name(sidecar.get('name')) or f'`{_DEFAULT_WORKFLOW_NAME}`'
+    if state in _CANCELLED_RUN_STATES:
+        return f'- {name} was cancelled before it finished.'
+    if state in FAILED_RUN_STATES:
+        return f'- {name} failed. Its run in Workflows says why.'
+    wait = sidecar.get('wait') if isinstance(sidecar.get('wait'), dict) else {}
+    if sidecar.get('chat_delivery') is True or wait.get('posts_to_chat') is True:
+        return f'- Ran {name}. It has finished, and its results are posted to this chat separately.'
+    return f'- Ran {name}. It has finished. Its results are in its run in Workflows.'
+
+
 def _fact_result(sidecar):
     """Where a started run's result is, from the step's sidecar alone."""
     wait = sidecar.get('wait') if isinstance(sidecar.get('wait'), dict) else None
@@ -1737,7 +1770,7 @@ def workflow_run_answer_fact(step, status, result, workflow_planning=None):
     return fact
 
 
-def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
+def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False, ended=None):
     """What the reply says about the saved workflows a plan started, or ''. Never raises.
 
     Application-owned text: each completed workflow_run step the plan enables gets a line, in plan
@@ -1748,6 +1781,7 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
     names are inline code, so a name cannot add links, formatting or lines, and no id or handle
     is shown. A step the server let wait for its run says how the wait ended instead, including
     when it failed or was stopped; ``composed`` says the answer was written from the plan's steps.
+    A run in ``ended`` (``ended_workflow_runs``) is stated as ended, not as started.
     """
     plan = plan if isinstance(plan, dict) else {}
     steps = plan.get('steps') if isinstance(plan.get('steps'), list) else []
@@ -1756,6 +1790,7 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
         if isinstance(record, dict) and isinstance(record.get('step_id'), str)
     }
     as_written = any(record.get('delivered_as_written') is True for record in records.values())
+    ended = ended if isinstance(ended, dict) else {}
     lines, started, delivered = [], 0, 0
     for step in steps:
         if not isinstance(step, dict) or step.get('capability_id') != CAPABILITY_WORKFLOW_RUN:
@@ -1775,11 +1810,16 @@ def workflow_run_note(plan, execution_steps, *, stopped=False, composed=False):
             continue
         if waited:
             line, run_started, run_delivered = _wait_line(sidecar, composed=composed, as_written=as_written)
+            if run_started and sidecar.get('run_id') in ended:
+                line, run_started, run_delivered = _ended_line(sidecar, ended[sidecar['run_id']]), 0, 0
             started += run_started
             delivered += run_delivered
             lines.append(line)
             continue
         if sidecar['status'] in WORKFLOW_RUN_STARTED_STATUSES:
+            if sidecar.get('run_id') in ended:
+                lines.append(_ended_line(sidecar, ended[sidecar['run_id']]))
+                continue
             started += 1
             if sidecar.get('chat_delivery') is True:
                 delivered += 1
@@ -1829,6 +1869,7 @@ __all__ = [
     'chat_delivery_seed_for',
     'consume_chat_delivery',
     'drop_workflow_runs',
+    'ended_workflow_runs',
     'hold_chat_delivery',
     'prepare_workflow_run_arguments',
     'read_run_control_summary',

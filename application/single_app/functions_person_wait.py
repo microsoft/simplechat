@@ -235,12 +235,24 @@ def carries_person_wait(payload):
     return isinstance(payload, dict) and is_person_wait(payload.get('waiting'))
 
 
+def output_needs_review(gate):
+    """Whether a workflow's output gate waits on a person, and not on the run's own work.
+
+    Only a publication that awaits its destination's approval does (from 1.0.421). Before, a run
+    waiting on a calculation told its person that an output was waiting for their review.
+    """
+    publication = gate.get('publication') if isinstance(gate, dict) else None
+    return isinstance(publication, dict) and publication.get('state') == 'waiting_approval'
+
+
 def workflow_person_wait(state, *, run_id, gate=None):
     """The wait a workflow runtime state stands for, or None when the run is not waiting on the person."""
     kind = WORKFLOW_STATE_KINDS.get(state)
     if kind is None:
         return None
     gate = gate if isinstance(gate, dict) else {}
+    if state == 'waiting_output' and not output_needs_review(gate):
+        return None
     gate_choices = gate.get('choices')
     choices = None
     if isinstance(gate_choices, (list, tuple, set, frozenset)) and gate_choices:

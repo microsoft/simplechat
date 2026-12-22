@@ -1,8 +1,14 @@
 # functions_workflow_chat_cancellation.py
 """Cancelling the chat orchestration runs a workflow run started."""
 
-class WorkflowChatExecutionError(ValueError):
-    """A safe workflow failure; never replace required tools with a plain answer."""
+from functions_workflow_policy_errors import WorkflowStatedFailure
+
+
+class WorkflowChatExecutionError(WorkflowStatedFailure):
+    """A safe workflow failure; never replace required tools with a plain answer.
+
+    ``code`` is the closed code the task's own chat run ended with (from 1.0.421).
+    """
 
 
 def cancel_workflow_chat_executions(workflow, run_id, conversation_id):

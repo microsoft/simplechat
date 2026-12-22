@@ -8,10 +8,12 @@ from functions_analysis_access import AnalysisResultUnavailable
 from functions_workflow_execution import (
     DurableWorkflowExecution,
     WorkflowSuspended,
+    continued_wait,
     execution_fingerprint,
     log_workflow_unit_failure,
 )
 from functions_m365_approvals import M365ApprovalRequired
+from functions_orchestration_waits import KIND_BACKGROUND_OUTPUT, KIND_PUBLICATION
 from m365_interaction import M365SignInRequired
 from functions_workflow_identity import workflow_execution_id
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
@@ -271,6 +273,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         unit = {
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe), "selectors": selectors, "execution_id": self.execution_id(),
+            **({"wait": unit["wait"]} if unit.get("wait") and unit.get("state") == "waiting_output" else {}),
         }
         if task_operation:
             admitted_by_condition = attempt == 1 and self.store.journal_read(
@@ -287,6 +290,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
                                   consumed_inputs=inputs.get("consumed_inputs") or [])
             self._attempt(attempt, state="running")
         self.store.journal_commit(self.lease.token, "unit", self._key(key), unit)
+        self.report_running()
         self.authorize_iteration()
         try:
             result = self.invoke_unit_operation(self._key(key), operation, replay_safe=replay_safe)
@@ -305,6 +309,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
             # ``none`` unless the journal recorded an effect; any other task's is ``possible``.
             # A unit that started work the run does not own is no longer replay-safe, whatever its
             # task's class (``note_workflow_effect``).
+            unit.pop("wait", None)
             recorded = self.unit(key)
             replay_safe = bool(recorded.get("replay_safe", replay_safe))
             resolved_failure = workflow_task_failure(
@@ -343,6 +348,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
                 )
             raise
         self.check()
+        unit.pop("wait", None)
         reference = self._save_payload(key, {
             "unit_id": key, "input_digest": digest, "attempt": attempt, "value": result,
         })
@@ -416,7 +422,10 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         state = "waiting_output" if waiting else "paused"
         self.record_execution(state=state, reason_code=(publication or {}).get("reason_code") or "publication_unavailable")
         gate = {
-            "id": execution_fingerprint([self.execution_id(), unit.get("attempt"), key, state, publication, control["version"]]),
+            # One wait on the same publication is one gate, so its notice is raised once (from 1.0.421).
+            "id": execution_fingerprint([
+                self.execution_id(), unit.get("attempt"), key, state, publication, None if waiting else control["version"],
+            ]),
             "kind": "output" if waiting else "pause", "unit_id": key,
             "input_digest": unit.get("input_digest") or "", **self.selectors(),
             "definition_revision": self.workflow.get("definition_revision"),
@@ -426,20 +435,33 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
             gate["references"] = [deepcopy(reference)]
         if publication is not None:
             gate["publication"] = deepcopy(publication)
+        if waiting and reference is not None:
+            gate["wait"] = continued_wait(
+                KIND_PUBLICATION, [reference], previous=unit.get("wait"), now=self.store._now(),
+                limit_at=control.get("deadline_at"),
+            )
+            unit["wait"] = gate["wait"]
+            self.store.journal_commit(self.lease.token, "unit", self._key(key), unit)
         self.store.wait(self.lease.token, state=state, gate=gate)
         raise WorkflowSuspended(state)
 
-    def wait_for_output(self, key, references):
+    def wait_for_output(self, key, references, *, kind=KIND_BACKGROUND_OUTPUT, waits_on=None, awaited=None):
+        """As DurableWorkflowExecution's. The run's own deadline is the end of every wait."""
         unit = self.unit(key)
+        wait = continued_wait(
+            kind, references, previous=unit.get("wait"), now=self.store._now(), waits_on=waits_on, awaited=awaited,
+            limit_at=self.check().get("deadline_at"),
+        )
+        unit["wait"] = wait
         if unit.get("state") == "running":
             unit["state"] = "waiting_output"
-            self.store.journal_commit(self.lease.token, "unit", self._key(key), unit)
+        self.store.journal_commit(self.lease.token, "unit", self._key(key), unit)
         self.record_execution(state="waiting_output", attempt=int(unit.get("attempt") or 1))
         self.store.wait(self.lease.token, state="waiting_output", gate={
             "id": execution_fingerprint([self.execution_id(), key, unit.get("attempt"), "output"]),
             "kind": "output", "unit_id": key, "input_digest": unit.get("input_digest", ""),
             **self.selectors(), "reason": "Waiting for the submitted output to finish.",
-            "choices": [], "references": references,
+            "choices": [], "references": references, "wait": wait,
         })
         raise WorkflowSuspended("waiting_output")
 

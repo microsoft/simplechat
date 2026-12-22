@@ -597,10 +597,14 @@ Waiting mapping:
 | `waiting_approval` | `approval` | `approve` | Runtime gate id or null |
 | `awaiting_sign_in` | `microsoft_365_reconnect` | `reconnect` | Runtime gate id or null |
 | Other Microsoft 365 waiting states | `microsoft_365_approval` | `open_run` | Runtime gate id or null |
-| `waiting_output` | `output_review` | `open_run` | Runtime gate id or null |
+| `waiting_output`, for a publication that awaits approval | `output_review` | `open_run` | Runtime gate id or null |
 | `waiting_recovery` | `recovery` | `decide` | Runtime gate id or null |
 | `paused` with `deadline_exceeded` | `deadline_exceeded` | `open_run` | Runtime gate id or null |
 | Other `paused` | `paused` | `open_run` | Runtime gate id or null |
+
+From 1.0.421 any other `waiting_output` run is `running`: it waits on its own work, and
+`waiting_on` says on what (`calculation`, `file`, `run` or `publication`). `waiting_on` is null
+for every other row.
 
 `waiting` is null for every other state. Every waiting row also carries
 `waiting.choices`: what the person can do about the wait. A live read takes them

@@ -35,7 +35,9 @@ from datetime import datetime, timezone
 from azure.core.exceptions import AzureError
 
 from action_credential_contracts import ActionCredentialError
-from action_credential_deadline import OUTCOME_PENDING, execution_timeout_at, person_waits, run_form_waits
+from action_credential_deadline import (
+    OUTCOME_PENDING, execution_timeout_at, form_waits_over, person_waits, run_form_waits,
+)
 from agent_interaction_contracts import UserInputError
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_completed_results import public_completed_results
@@ -43,6 +45,7 @@ from functions_orchestration_person_fields import (
     ASKED_BEFORE, EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, asked_points,
     form_question, form_values, makes_only_asked, step_digest, step_functions,
 )
+from functions_orchestration_waits import NEEDS_NOTHING, NEEDS_PERSON_SESSION, NEEDS_ROLES
 from functions_user_input import (
     STEP_FIELDS_CHOICES, close_field_form, read_field_form, request_step_fields, safe_request,
 )
@@ -62,8 +65,11 @@ RAISED_AT_CALL = 'raised_at_call'
 LEDGER_SETTLED = 'step_fields_answered'
 LEDGER_NOT_ASKED = 'step_fields_not_asked'
 
-# A run that waits for its person's own page is never a run the scheduler can advance.
+# What a run with an expired form has left that only the person's own page can do.
 _SESSION_CAPABILITIES = ('action_invoke', 'agent_invoke')
+# The one capability whose step acts as the signed-in person, whoever continues the run.
+_PERSON_CAPABILITIES = ('action_invoke',)
+_UNFINISHED = ('pending', 'running', 'waiting')
 NO_SCHEDULED_TIME = '9999-12-31T00:00:00+00:00'
 
 _STORE_ERRORS = (AzureError, ActionCredentialError, UserInputError, LookupError, PermissionError)
@@ -131,6 +137,30 @@ def session_needed_after_forms(record):
         and states.get(step['step_id'], 'pending') in ('pending', 'running', 'waiting') and not makes_only_asked(step)
         for step in (record.get('plan') or {}).get('steps') or ()
     )
+
+
+def run_needs(record):
+    """What this paused run needs from whoever continues it (from 1.0.421).
+
+    From the saved facts alone. ``continuation_requires_session`` says a kept result names an
+    external source, whose reader needs the caller's roles. A workflow's own principal has
+    them. A step left that acts as the person, or a question still open, needs their session.
+    """
+    if record.get('continuation_requires_session') is not True:
+        return NEEDS_NOTHING
+    states = {row.get('step_id'): row.get('status') for row in record.get('execution_steps') or ()}
+    if person_wait_open(record) or any(
+        step.get('enabled', True) and step.get('capability_id') in _PERSON_CAPABILITIES
+        and states.get(step.get('step_id'), 'pending') in _UNFINISHED
+        for step in (record.get('plan') or {}).get('steps') or ()
+    ):
+        return NEEDS_PERSON_SESSION
+    return NEEDS_ROLES
+
+
+def person_wait_open(record):
+    """Whether the run still waits on its person: a form that is over no longer does."""
+    return person_waits(record) and not form_waits_over(record)
 
 
 def scheduler_not_before(record, requires_session):

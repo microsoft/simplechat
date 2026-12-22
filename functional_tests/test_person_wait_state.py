@@ -2,7 +2,7 @@
 # test_person_wait_state.py
 """
 Functional test for waiting on the person as one typed state.
-Version: 1.0.194
+Version: 1.0.421
 Implemented in: 1.0.194
 
 This test ensures that every wait only the person can end is one typed record built by
@@ -139,7 +139,7 @@ def test_a_workflow_state_is_the_wait_its_gate_stands_for():
     )
     assert paused["choices"] == ["resume", "cancel"]
     for state, kind in (
-        ("waiting_approval", "approval"), ("waiting_output", "output_review"),
+        ("waiting_approval", "approval"),
         ("awaiting_sign_in", "sign_in"), ("awaiting_approval", "approval"),
     ):
         assert person_wait.workflow_person_wait(state, run_id="r")["kind"] == kind

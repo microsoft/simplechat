@@ -530,7 +530,8 @@ const RUN_STATUS_LABELS: Readonly<Record<string, string>> = {
     waiting_recovery: 'Needs your decision',
     cancelling: 'Running',
     waiting_approval: 'Needs you',
-    waiting_output: 'Needs you',
+    // The run waits on its own work; the tracked row says when a person has to act (from 1.0.421).
+    waiting_output: 'Running',
     paused: 'Needs you',
     awaiting_approval: 'Needs you',
     awaiting_sharing_approval: 'Needs you',

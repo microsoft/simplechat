@@ -25,6 +25,10 @@ from datetime import datetime, timezone
 from itertools import islice
 from typing import TYPE_CHECKING
 
+from functions_orchestration_waits import (
+    HOLDS_NOTHING, HOLDS_WORKFLOW_PRINCIPAL, WAIT_END_CODES, can_continue,
+)
+
 if TYPE_CHECKING:
     from functions_orchestration_artifacts import OrchestrationOutputCleanupService
     from functions_orchestration_services import OrchestrationServices
@@ -222,9 +226,14 @@ def _error_facts(error):
 
 
 class _Tick:
-    def __init__(self, resources, *, workflow_owned=False):
+    def __init__(self, resources, *, workflow_owned=False, stop_code=None):
         self.resources = resources
         self.workflow_owned = workflow_owned
+        # What this tick holds for a run it continues: a workflow's worker runs under that
+        # workflow's own principal, the chat scheduler under none (from 1.0.421).
+        self.holder = HOLDS_WORKFLOW_PRINCIPAL if workflow_owned else HOLDS_NOTHING
+        # The code a workflow ends its own run with, when its wait is over unmet.
+        self.stop_code = stop_code
         self.now = _aware_time(resources.clock())
         self.result = {
             "ok": True, "runs": [], "outputs": [], "cleanup_enrollments": [], "errors": [],
@@ -359,6 +368,8 @@ class _Tick:
             return "user_cancelled"
         if record.get("status") in {"completed", "failed"}:
             return None
+        if self.stop_code is not None:
+            return self.stop_code
         # Tick callers have initialized the application-owned checkpoint boundary.
         from functions_orchestration_checkpoint_errors import CheckpointError
 
@@ -378,6 +389,13 @@ class _Tick:
         ):
             return "run_timeout"
         return None
+
+    def may_continue(self, record):
+        """Whether this tick holds what the paused run needs (functions_orchestration_waits)."""
+        # The form owner reaches the question store; tick callers have initialized it.
+        from functions_orchestration_field_requests import run_needs
+
+        return can_continue(self.holder, run_needs(record))
 
     def refresh(self, record, lease, services):
         from functions_orchestration_execution import finalize_harness_failure, refresh_harness_delivery
@@ -464,10 +482,14 @@ class _Tick:
                     self.failure("output_read", exc, selected)
             if not active:
                 return False
-            if current_run.get("continuation_requires_session") is True:
-                # These files are built from results that are authorized against the user's
-                # session, which this scheduler does not have: an attempt made here could only
-                # fail the file for want of a sign-in. The run that owns them makes the attempt.
+            if not self.may_continue(current_run):
+                if self.terminal_condition(current_run) is not None:
+                    # Nobody came for it before its time was over: the run itself is closed
+                    # below, and its files with it (from 1.0.421).
+                    return False
+                # These files are built from results that are authorized against roles or a
+                # session this tick does not have: an attempt made here could only fail the
+                # file for want of them. The run that owns them makes the attempt.
                 self.deferred(selector, "session_required")
                 return True
             owned = self.claim(selector, "outputs")
@@ -542,12 +564,12 @@ class _Tick:
                 return
             if (
                 record["status"] == "waiting" and terminal is None
-                and record.get("continuation_requires_session") is True
+                and not self.may_continue(record)
             ):
-                # Its retained results are authorized against the user's session, which this
-                # scheduler does not have: claiming it could only fail it, and that holds for
-                # a run with only files left as much as for one with steps left. The request
-                # that started it continues it. Its deadline is still enforced here (terminal).
+                # It needs roles or a session this tick does not hold: claiming it could only
+                # fail it, and that holds for a run with only files left as much as for one
+                # with steps left. The request that started it continues it. Its deadline is
+                # still enforced here (terminal).
                 self.deferred(selector, "session_required")
                 return
             publication_only = record["status"] in {"completed", "failed", "cancelled"}
@@ -591,12 +613,16 @@ class _Tick:
             self.close(lease, selector)
 
 
-def continue_workflow_orchestration_once(record, *, resources, authorize):
+def continue_workflow_orchestration_once(record, *, resources, authorize, stop_code=None):
     """Drive one workflow-owned child with the existing continuation/output runtime.
 
     The workflow worker supplies its current lease/actor authorization. General
     chat scheduler scans cannot execute these children without that boundary.
+    ``stop_code`` closes the child with that code instead of continuing it: a wait of its
+    workflow that ended unmet (from 1.0.421).
     """
+    if stop_code is not None and stop_code not in WAIT_END_CODES:
+        raise ValueError("The code of an ended wait is required.")
     if (
         not isinstance(resources, OrchestrationSchedulerResources) or not callable(authorize)
         or type(record) is not dict or not isinstance(record.get("workflow_execution"), dict)
@@ -604,13 +630,13 @@ def continue_workflow_orchestration_once(record, *, resources, authorize):
         raise ValueError("An authorized workflow orchestration is required.")
     authorize()
     selector = _selector(record)
-    tick = _Tick(resources, workflow_owned=True)
+    tick = _Tick(resources, workflow_owned=True, stop_code=stop_code)
     outputs = [
         {**selector, "output_id": output["output_id"]}
         for output in record.get("outputs") or []
         if output.get("state") not in {"completed", "failed", "cancelled"}
     ]
-    handled = tick.process_outputs(outputs) if outputs else False
+    handled = tick.process_outputs(outputs) if outputs and stop_code is None else False
     authorize()
     if not handled:
         tick.process_run(selector)

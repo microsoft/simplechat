@@ -278,6 +278,7 @@ from functions_workflow_validation import (
 )
 from functions_workflow_execution import (
     WorkflowSuspended,
+    WorkflowWaitEnded,
     assert_workflow_execution_owned,
     current_workflow_execution,
     note_workflow_effect,
@@ -445,9 +446,29 @@ def _is_authorized_workflow_conversation(conversation, workflow):
     return str((conversation or {}).get('user_id') or '').strip() == str((workflow or {}).get('user_id') or '').strip()
 
 
+# What a durable run's record says of its state. The runtime alone writes these, from the run's
+# control record (functions_workflow_runtime), so a reader never sees the two disagree.
+_RUNTIME_OWNED_RUN_FIELDS = ('status', 'success', 'completed_at', 'runtime', 'runtime_version')
+
+
+def _keep_runtime_run_state(workflow, run_record):
+    """The record to save for a durable run: the runner's work, the runtime's state (from 1.0.421).
+
+    Until then every pass of the runner wrote ``running`` over the wait the runtime had just
+    written, so the record went back and forth and the runtime could not see which wait it had
+    shown before.
+    """
+    if current_workflow_execution() is None:
+        return run_record
+    saved = _get_workflow_run_record(workflow, run_record.get('id')) or {}
+    return {**run_record, **{field: saved[field] for field in _RUNTIME_OWNED_RUN_FIELDS if field in saved}}
+
+
 def _save_workflow_run_record(workflow, run_record):
     assert_workflow_execution_owned()
-    run_record = _preserve_workflow_run_cancellation_request(workflow, run_record)
+    run_record = _keep_runtime_run_state(
+        workflow, _preserve_workflow_run_cancellation_request(workflow, run_record),
+    )
     workflow_checkpoint_scope_guard(run_record)
     if _get_workflow_scope(workflow) == 'group':
         return save_group_workflow_run(_get_workflow_group_id(workflow), run_record)
@@ -13173,7 +13194,20 @@ def _execute_workflow_task_sequence(
                                                      workflow_result=pending_summary, consumed_inputs=consumed_inputs)
                             durable._attempt(attempt_count, state='waiting_output', workflow_result=pending_summary,
                                              consumed_inputs=consumed_inputs)
-                        durable.wait_for_output(task_unit_key, pending_workflow_output_references(task_result))
+                        try:
+                            durable.wait_for_output(task_unit_key, pending_workflow_output_references(task_result))
+                        except WorkflowWaitEnded as exc:
+                            # The work never ended within the wait's own limit: the task failed.
+                            durable.invalidate_task(task_unit_key)
+                            wait_failure = workflow_policy_failure(exc)
+                            _save_workflow_task_run_item(
+                                workflow, run_id, task, 'failed', attempt_count=attempt_count,
+                                error=wait_failure['error'], error_code=wait_failure['error_code'],
+                                failure_phase=wait_failure['failure_phase'], failure_summary=wait_failure,
+                                created_at=created_at, runner_audit=runner_audit,
+                                consumed_inputs=consumed_inputs, context_budget=context_budget,
+                            )
+                            raise
                     task_result = refreshed
                     durable.replace_unit_result(task_unit_key, task_result)
                     envelope = build_workflow_task_result(

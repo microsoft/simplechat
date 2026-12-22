@@ -2,7 +2,7 @@
 # test_orchestration_run14_findings.py
 """
 Functional test for the findings of the tenth orchestration test run.
-Version: 1.0.324
+Version: 1.0.421
 Implemented in: 0.261.554
 
 This test ensures that a file render reads its run and conversation a bounded number of
@@ -89,7 +89,8 @@ def test_the_scheduler_leaves_files_that_need_the_session_to_their_run():
     with open(os.path.join(root, "functions_orchestration_scheduler.py"), encoding="utf-8") as source_file:
         scheduler = source_file.read()
     outputs = scheduler[scheduler.index("            if not active:"):scheduler.index('owned = self.claim(selector, "outputs")')]
-    assert 'current_run.get("continuation_requires_session") is True' in outputs
+    # What the tick holds is compared with what the run needs (from 1.0.421).
+    assert 'if not self.may_continue(current_run):' in outputs
     assert 'self.deferred(selector, "session_required")' in outputs
     # A paused run with only files left is deferred like one with steps left.
     assert 'record["status"] == "waiting" and terminal is None' in scheduler

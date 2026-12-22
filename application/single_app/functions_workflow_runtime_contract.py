@@ -11,6 +11,7 @@ from copy import deepcopy
 
 from functions_artifact_publication_status import public_publication_status
 from functions_m365_workflow_binding import M365_WAITING_STATES
+from functions_orchestration_waits import is_wait
 from functions_workflow_limit_policy import WORKFLOW_REPEAT_ITERATIONS_MAX
 
 
@@ -46,6 +47,8 @@ GATE_ALLOWED_KEYS = frozenset({
     "publication",
     "reason_code",
     "repeat",
+    # What a wait on the run's own work is on, and its end, from 1.0.421 (functions_orchestration_waits).
+    "wait",
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
@@ -194,6 +197,8 @@ def _validate_gate(gate, state):
         raise RuntimeConflict("invalid_gate", "Workflow runtime gate choices are required.")
     if kind == "output" and choices:
         raise RuntimeConflict("invalid_gate", "Output gates cannot declare human approval choices.")
+    if "wait" in gate and not is_wait(gate["wait"]):
+        raise RuntimeConflict("invalid_gate", "The wait of a workflow runtime gate is invalid.")
     normalized = _bounded_json_copy({**gate, "id": gate_id, "kind": kind, "choices": choices}, max_bytes=MAX_GATE_BYTES)
     if "publication" in normalized:
         normalized["publication"] = public_publication_status(normalized["publication"])

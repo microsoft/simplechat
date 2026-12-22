@@ -222,6 +222,7 @@ from functions_orchestration_collaboration import (
 from collaboration_models import normalize_collaboration_user
 from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
 from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
+from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
 from functions_orchestration_workflow_context import (
     build_workflow_planning_context,
     refresh_workflow_planning_privacy,
@@ -2646,10 +2647,6 @@ def _hide_removed_step_summaries(steps):
     ]
 
 
-# The waits only the person can end: their answers to a form, or their action credentials.
-_PERSON_WAIT_KINDS = frozenset({'user_input', 'action_credentials'})
-
-
 def _run_waiting_on(record, row):
     """Who a waiting run waits on (from 1.0.82): ``person`` or ``work``; None when it is not waiting.
 
@@ -2663,7 +2660,7 @@ def _run_waiting_on(record, row):
         if not isinstance(step, dict) or step.get('status') != 'waiting':
             continue
         wait = step.get('wait')
-        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+        if isinstance(wait, dict) and wait.get('kind') in RUN_PERSON_WAIT_KINDS:
             return 'person'
     return 'work'
 
@@ -2672,7 +2669,7 @@ def _run_person_wait(record):
     """The typed wait of the run's first step waiting on the person (from 1.0.194)."""
     for step in record.get('execution_steps') or ():
         wait = step.get('wait') if isinstance(step, dict) and step.get('status') == 'waiting' else None
-        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+        if isinstance(wait, dict) and wait.get('kind') in RUN_PERSON_WAIT_KINDS:
             return build_person_wait(
                 wait['kind'], subject_type='orchestration_run', subject_id=record.get('id'),
                 request_id=wait.get('request_id'), choices=form_choices(record, wait.get('request_id')),
@@ -3640,7 +3637,7 @@ def _session_continuation_due(record):
     ):
         return False
     if any(
-        row.get('status') == 'waiting' and (row.get('wait') or {}).get('kind') in ('action_credentials', 'user_input')
+        row.get('status') == 'waiting' and (row.get('wait') or {}).get('kind') in RUN_PERSON_WAIT_KINDS
         for row in record.get('execution_steps') or [] if isinstance(row, dict)
     ) and not form_waits_over(record):
         # The user's answer continues that wait, through its own signed-in request. The server's
