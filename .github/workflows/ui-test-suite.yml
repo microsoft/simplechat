@@ -14,7 +14,7 @@ name: UI test suite
 
 on:
   pull_request:
-    branches: [Development, Staging, main]
+    branches: [Development, Staging, main, feature/geospatial]  # Temporary: remove when feature/geospatial merges into Development (#2264)
   workflow_dispatch:
 
 permissions:
