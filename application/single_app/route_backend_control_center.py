@@ -141,9 +141,6 @@ from functions_control_center_metrics import (
 )
 from functions_knowledge_graph_reads import KnowledgeGraphReadError
 from functions_knowledge_graph_rebuild import rebuild_graph_as_administrator
-from functions_knowledge_graph_storage import (
-    read_knowledge_graph_overview,
-)
 from functions_knowledge_graph_storage import read_knowledge_graph_overview
 from functions_debug import debug_print
 from functions_appinsights import log_event
