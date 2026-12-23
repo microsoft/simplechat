@@ -2,7 +2,7 @@
 # test_geotiff_support.py
 """
 Functional test for GeoTIFF upload (#2269).
-Version: 1.0.400
+Version: 1.0.453
 Implemented in: 1.0.393
 
 This test ensures that a TIFF is told apart as map data by its bytes and never its name, that its

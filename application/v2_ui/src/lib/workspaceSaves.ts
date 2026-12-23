@@ -24,6 +24,8 @@ export interface WorkspaceSave {
     group_id?: string;
     public_workspace_id?: string;
     document_id?: string;
+    /** On a chart or diagram that is itself the saved item now. */
+    live_item_id?: string;
 }
 
 /** Where this conversation's files go. Null when the person has no workspace for them. */

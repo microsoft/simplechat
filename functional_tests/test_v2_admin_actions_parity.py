@@ -51,6 +51,7 @@ ACTIONS_SECTIONS = (
     "actions-config",
     "geospatial-card",
     "planetary-computer-card",
+    "map-imagery-card",
     "shared-map-server-card",
     "azure-maps-lookups-card",
 )

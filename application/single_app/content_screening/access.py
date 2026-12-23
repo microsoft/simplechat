@@ -96,6 +96,7 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     "blob_content_hash", "blob_url", "download_url", "sas_url", "source_ref",
     "canonical_ref", "units_ref", "result_ref", "original_blob_path",
     "original_blob_container", "active_manifest_id", "active_content_manifest",
+    "geo_features_blob_path", "geo_features_index_path", "geo_features_version",
     PROVENANCE_FIELD,
     "generated_artifact_publication_binding", "generated_artifact_publication_processing",
     "group_document_projection_writer",

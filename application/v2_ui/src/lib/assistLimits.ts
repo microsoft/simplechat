@@ -11,6 +11,7 @@ export const ASSIST_INSTRUCTION_LIMITS = {
     block: 2000,
     image: 2000,
     plan: 2000,
+    map: 2000,
 } as const;
 
 export type AssistInstructionKind = keyof typeof ASSIST_INSTRUCTION_LIMITS;

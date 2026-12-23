@@ -139,7 +139,7 @@ def test_an_automatic_and_a_manual_save_are_the_same_save(saves):
 def test_a_first_turn_waits_until_its_workspace_is_known(saves):
     in_personal(saves, chat_type="new")
     always(saves)
-    with pytest.raises(saves.saves._NotSettledYet):
+    with pytest.raises(saves.saves.NotSettledYet):
         automatic(saves)
     assert not documents(saves)
     in_group(saves)

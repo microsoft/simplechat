@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 from urllib.parse import quote
 
 import requests
@@ -36,6 +36,7 @@ from functions_collaboration import (
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
 from map_layer_contract import LAYER_ID_PATTERN, LayerContractError, normalize_layer, normalize_layer_changes
+from map_operations import normalize_operations
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 
 
@@ -50,12 +51,24 @@ VIA_SYSTEM = "system"
 # The first map server that knows ``via``, archives a map and can list every map. An older one refuses
 # an actor field it doesn't know, so anything but the conversation path is held back from it.
 ARTIFACT_SERVER_VERSION = (0, 3, 0)
+# The first map server that applies a list of operations as one change.
+OPERATIONS_SERVER_VERSION = (0, 5, 0)
+# The first map server that can restore a version and undo a change.
+RESTORE_SERVER_VERSION = (0, 6, 0)
+# The first map server that knows a request sent again, and reads features by id.
+ASK_AI_SERVER_VERSION = (0, 8, 0)
+# The first map server that writes a map as a file.
+EXPORT_SERVER_VERSION = (0, 9, 0)
+EXPORT_MEDIA_TYPES = {"geojson": "application/geo+json", "kml": "application/vnd.google-earth.kml+xml"}
+EXPORT_FILE_NAME_PATTERN = re.compile(r'filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"')
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
 ACTOR_HEADER = "X-Map-Actor"
 # The roles that can add content to a group workspace can also add to the group's maps.
 GROUP_WRITE_ROLES = ("Owner", "Admin", "DocumentManager")
+# Fewer roles can put a group's map back to an earlier version or undo a change to it.
+GROUP_RESTORE_ROLES = ("Owner", "Admin")
 REQUEST_TIMEOUT_SECONDS = (5, 30)
 EVENT_STREAM_TIMEOUT_SECONDS = (5, 60)
 # The map server's location lookups, each a POST to /v1/<name>.
@@ -65,17 +78,20 @@ DISPLAY_NAME_MAX_LENGTH = 120
 # The map server's own ID formats. Only values in these forms go into a map server URL path.
 MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")
 FEATURE_ID_PATTERN = re.compile(r"^F-\d{4,7}$")
+CHANGE_ID_PATTERN = re.compile(r"^C-\d{6,8}$")
 TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class SharedMapError(Exception):
     """A shared map call failed. ``message`` is safe to show to people and to the model."""
 
-    def __init__(self, status: int, code: str, message: str):
+    def __init__(self, status: int, code: str, message: str, findings: Optional[List[Dict[str, Any]]] = None):
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        # Why each refused operation was refused (map_operations.finding). Empty for every other failure.
+        self.findings = findings or []
 
 
 def get_shared_map_server_config(settings: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, str]]:
@@ -117,10 +133,12 @@ class MapActor:
     run_id: str = ""
     agent_name: str = ""
     via: str = VIA_CONVERSATION
+    # Whether the person may restore a version and undo a change: a group's Owner and Admins, or a map's own owner.
+    can_restore: bool = False
     # The conversation the actor was resolved from, so callers don't read it again. Never sent.
     conversation: Optional[Dict[str, Any]] = field(default=None, repr=False, compare=False)
 
-    def header_payload(self, *, write: bool) -> Dict[str, Any]:
+    def header_payload(self, *, write: bool, restore: bool = False) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
             "user_id": self.user_id,
             "scope": self.scope,
@@ -136,6 +154,9 @@ class MapActor:
             payload["via"] = self.via
         if self.agent_name:
             payload["agent"] = {"name": self.agent_name[:DISPLAY_NAME_MAX_LENGTH]}
+        if restore and self.can_restore:
+            # Sent with a restore or an undo only, because an older map server refuses a field it doesn't know.
+            payload["can_restore"] = True
         return payload
 
 
@@ -195,19 +216,21 @@ def resolve_map_actor(
         if not role:
             raise SharedMapError(404, "conversation_not_found", "Conversation not found.")
         scope, can_write = f"group:{group_id}", role in GROUP_WRITE_ROLES
+        can_restore = role in GROUP_RESTORE_ROLES
     elif access.get("is_owner", True):
-        scope, can_write = f"user:{user_id}", True
+        scope, can_write, can_restore = f"user:{user_id}", True, True
     else:
         # A shared personal conversation shows its owner's maps. The other people in it read them.
         owner_user_id = str(access.get("owner_user_id") or "").strip()
         if not owner_user_id:
             raise SharedMapError(404, "conversation_not_found", "Conversation not found.")
-        scope, can_write = f"user:{owner_user_id}", False
+        scope, can_write, can_restore = f"user:{owner_user_id}", False, False
 
     return MapActor(
         user_id=user_id,
         scope=scope,
         can_write=can_write,
+        can_restore=can_restore,
         conversation_id=conversation_id,
         display_name=str(display_name or "").strip(),
         message_id=str(message_id or "").strip(),
@@ -253,7 +276,7 @@ class _ServerVersions:
         return known[0] if known and known[1] > time.time() else None
 
     def put(self, base_url: str, version: Tuple[int, ...]) -> None:
-        keep = SERVER_VERSION_CACHE_SECONDS if version >= ARTIFACT_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= ASK_AI_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
         with self._lock:
             self._versions[base_url] = (version, time.time() + keep)
 
@@ -299,7 +322,14 @@ class MapServerClient:
                 "Maps can't be opened from Documents until an admin updates the shared map server.",
             )
 
-    def _headers(self, actor: Optional[MapActor], *, write: bool) -> Dict[str, str]:
+    def require_export_support(self) -> None:
+        """Refuse an export that an older map server has no route for."""
+        if self.server_version() < EXPORT_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated", "Maps can't be downloaded until an admin updates the shared map server.",
+            )
+
+    def _headers(self, actor: Optional[MapActor], *, write: bool, restore: bool = False) -> Dict[str, str]:
         if actor is not None and actor.via != VIA_CONVERSATION:
             self.require_artifact_support()
         try:
@@ -313,7 +343,7 @@ class MapServerClient:
             raise SharedMapError(502, "map_server_auth", "SimpleChat couldn't sign in to the shared map server.") from exc
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
         if actor is not None:
-            headers[ACTOR_HEADER] = encode_actor(actor.header_payload(write=write))
+            headers[ACTOR_HEADER] = encode_actor(actor.header_payload(write=write, restore=restore))
         return headers
 
     def _url(self, path: str) -> str:
@@ -360,7 +390,8 @@ class MapServerClient:
             return SharedMapError(502, code, "The shared map server couldn't complete the request. Try again.")
         # The map server writes its 4xx messages for people, and never includes stored data or exception text.
         message = str((body or {}).get("message") or "The shared map server refused the request.")[:500]
-        return SharedMapError(status, code, message)
+        findings = (body or {}).get("details") if code == "operations_refused" else None
+        return SharedMapError(status, code, message, findings)
 
     def request(
         self,
@@ -371,12 +402,17 @@ class MapServerClient:
         write: bool = False,
         body: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
+        if_match: str = "",
+        restore: bool = False,
     ) -> Dict[str, Any]:
+        headers = self._headers(actor, write=write, restore=restore)
+        if if_match:
+            headers["If-Match"] = if_match
         try:
             response = self._session.request(
                 method,
                 self._url(path),
-                headers=self._headers(actor, write=write),
+                headers=headers,
                 json=body,
                 params={key: value for key, value in (params or {}).items() if value not in (None, "")},
                 timeout=REQUEST_TIMEOUT_SECONDS,
@@ -422,10 +458,14 @@ class MapServerClient:
 
     def list_features(
         self, actor: MapActor, map_id: str, *, cursor: str = "", limit: int = 200, status: str = "active",
+        ids: Iterable[str] = (), phase_id: str = "", category: str = "", kind: str = "",
     ) -> Dict[str, Any]:
         return self.request(
             "GET", f"/v1/maps/{self._map(map_id)}/features", actor,
-            params={"cursor": cursor, "limit": limit, "status": status},
+            params={
+                "cursor": cursor, "limit": limit, "status": status, "ids": ",".join(ids), "phase_id": phase_id,
+                "category": category, "kind": kind,
+            },
         )
 
     def link_conversation(self, actor: MapActor, map_id: str, conversation_id: str) -> Dict[str, Any]:
@@ -450,6 +490,55 @@ class MapServerClient:
         return self.request(
             "POST", f"/v1/maps/{self._map(map_id)}/features/{self._feature(feature_id)}:retract", actor,
             write=True, body=body,
+        )
+
+    def apply_operations(
+        self, actor: MapActor, map_id: str, operations: List[Dict[str, Any]], *,
+        note: str = "", origin: str = "", if_match: str = "", request_id: str = "",
+    ) -> Dict[str, Any]:
+        """Apply typed operations as one version of the map, or none of them.
+
+        A refusal is a SharedMapError with code ``operations_refused`` and a finding for each operation at fault,
+        whether it was refused here, before anything is sent, or by the map server.
+        """
+        checked, findings = normalize_operations(operations)
+        if findings:
+            raise SharedMapError(422, "operations_refused", "Nothing was changed, because some of it can't be done.", findings)
+        if self.server_version() < OPERATIONS_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated", "This map can't be changed here until an admin updates the shared map server.",
+            )
+        return self.request(
+            "POST", f"/v1/maps/{self._map(map_id)}:apply", actor, write=True, if_match=if_match,
+            body={"operations": checked, "note": note, "origin": origin, **({"request_id": request_id} if request_id else {})},
+        )
+
+    # A large restore or undo answers status "in_progress". The same call again carries on with it.
+
+    def supports_ask_ai(self) -> bool:
+        return self.server_version() >= ASK_AI_SERVER_VERSION
+
+    def supports_restore(self) -> bool:
+        return self.server_version() >= RESTORE_SERVER_VERSION
+
+    def _require_restore_support(self) -> None:
+        if not self.supports_restore():
+            raise SharedMapError(
+                503, "map_server_outdated", "Maps can't be restored until an admin updates the shared map server.",
+            )
+
+    def restore_map(self, actor: MapActor, map_id: str, to_version: int, *, if_match: str = "") -> Dict[str, Any]:
+        self._require_restore_support()
+        return self.request(
+            "POST", f"/v1/maps/{self._map(map_id)}:restore", actor, write=True, restore=True, if_match=if_match,
+            body={"to_version": int(to_version)},
+        )
+
+    def undo_change(self, actor: MapActor, map_id: str, change_id: str) -> Dict[str, Any]:
+        self._require_restore_support()
+        change = self._segment(change_id, CHANGE_ID_PATTERN, "invalid_change_id", "Change IDs look like C-000001.")
+        return self.request(
+            "POST", f"/v1/maps/{self._map(map_id)}/changes/{change}:undo", actor, write=True, restore=True,
         )
 
     # Imagery layers need map server 0.4.0. The layer is checked here as well, so one that breaks the contract is
@@ -493,6 +582,32 @@ class MapServerClient:
             "GET", f"/v1/maps/{self._map(map_id)}/snapshot", actor,
             params={"as_of_version": as_of_version, "phases": phases},
         )
+
+    def export(
+        self, actor: MapActor, map_id: str, file_format: str, *, as_of_version: Optional[int] = None, phases: str = "",
+        include_retracted: bool = False, title: str = "",
+    ) -> Tuple[str, bytes]:
+        """The map as a file in one of ``EXPORT_MEDIA_TYPES``, with the name the map server gives it."""
+        if file_format not in EXPORT_MEDIA_TYPES:
+            raise SharedMapError(400, "invalid_request", "format must be geojson or kml.")
+        self.require_export_support()
+        params = {
+            "format": file_format, "as_of_version": as_of_version, "phases": phases, "title": title,
+            "include_retracted": "true" if include_retracted else "",
+        }
+        try:
+            response = self._session.request(
+                "GET", self._url(f"/v1/maps/{self._map(map_id)}/export"),
+                headers=self._headers(actor, write=False),
+                params={key: value for key, value in params.items() if value not in (None, "")},
+                timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            raise SharedMapError(502, "map_server_unreachable", "The shared map server couldn't be reached.") from exc
+        if response.status_code >= 400:
+            raise self._error_from(response)
+        named = EXPORT_FILE_NAME_PATTERN.search(str(response.headers.get("Content-Disposition") or ""))
+        return (named[1] if named else "map") + f".{file_format}", response.content
 
     # --- Location lookups -------------------------------------------------------------------------
 

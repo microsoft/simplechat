@@ -181,6 +181,7 @@ ADMIN_NAV = [
                     {"id": "actions-config", "label": "Global Actions", "icon": "bi-plugin"},
                     {"id": "geospatial-card", "label": "Geospatial", "icon": "bi-rulers"},
                     {"id": "planetary-computer-card", "label": "Planetary Computer", "icon": "bi-globe-americas"},
+                    {"id": "map-imagery-card", "label": "Imagery Layers on Maps", "icon": "bi-layers"},
                     {"id": "shared-map-server-card", "label": "Shared Map Server", "icon": "bi-map"},
                     {"id": "azure-maps-lookups-card", "label": "Azure Maps Location Lookups", "icon": "bi-geo-alt"},
                 ],

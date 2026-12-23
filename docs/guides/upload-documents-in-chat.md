@@ -165,7 +165,7 @@ thread later can see what was asked about. Select the image to open it full size
 - While the workspace is still processing the upload, the card shows **Processing image…** and
   draws the picture once it is ready.
 - TIFF images are shown as their first page. A GeoTIFF is shown as a preview scaled to its values, and its
-  text says where it is, from version **1.0.400**.
+  text says where it is, from version **1.0.453**.
 - HEIC and HEIF photos (the iPhone default) are shown only in Safari. Other browsers show the file
   card with a hint to convert the photo to JPG or PNG.
 - Shared conversations keep showing the file card.

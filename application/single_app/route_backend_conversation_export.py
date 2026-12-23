@@ -52,6 +52,7 @@ from functions_markdown_task_lists import (
 )
 from functions_mermaid_export import extract_mermaid_sources
 from functions_message_block_revisions import resolve_block_sources_in_content
+from functions_saved_blocks import hydrate_saved_blocks
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
 from functions_mermaid_server_render import (
     is_mermaid_server_rendering_available,
@@ -660,7 +661,7 @@ def _load_exportable_conversation_for_user(
             parameters=[{'name': '@conversation_id', 'value': conversation_id}],
             partition_key=conversation_id
         ))
-        return conversation, messages
+        return conversation, hydrate_saved_blocks(messages, user_id, conversation)
     except Exception:
         pass  # Not a personal conversation; try it as a collaboration conversation below.
 
@@ -675,7 +676,9 @@ def _load_exportable_conversation_for_user(
         conversation = dict(conversation)
         conversation['is_pinned'] = bool(user_state.get('is_pinned', False))
         conversation['is_hidden'] = bool(user_state.get('is_hidden', False))
-        return conversation, list_collaboration_messages(conversation_id)
+        return conversation, hydrate_saved_blocks(
+            list_collaboration_messages(conversation_id), user_id, conversation,
+        )
     except Exception:
         debug_print(f"Export: conversation {conversation_id} not found or access denied")
         return None
@@ -2553,6 +2556,7 @@ def _load_export_message_for_user(user_id: str, conversation_id: str, message_id
             message = hydrated_messages[0]
 
     message = public_history_messages([message], user_id)[0]
+    message = hydrate_saved_blocks([message], user_id, conversation)[0]
     if message.get("content_unavailable"):
         raise DocumentHeldError()
 

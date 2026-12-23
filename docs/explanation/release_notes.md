@@ -2,18 +2,122 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.400)**
+### **(v1.0.453)**
 
 #### New Features
 
 *   **GeoTIFF Previews**
     *   A GeoTIFF of any size gets a preview, scaled from its own values: an elevation raster shows relief, land cover keeps its class colours, and pixels with no data are transparent. It is drawn from a sample of the pixels, so memory does not grow with the file.
-    *   The preview is in the document details in V2 and in the classic personal, group and public pages, which now show a map file's coordinate system, extent, resolution and bands too. It needs Enhanced Citations, and it is deleted with the document.
+    *   The preview is in the document details of the React V2 workspaces, under **Map data**. It needs Enhanced Citations, and it is deleted with the document.
     *   When image analysis is on, it describes the preview. The range of most values is added to the indexed text.
     *   A GeoTIFF attached to a chat shows the same preview, and its text says where it is instead of what text extraction found.
     *   Viewing a GeoTIFF from a citation shows the preview; a download is still the original file.
-    *   GeoTIFFs have their own icon, and **Change extraction** is no longer offered for them.
-    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `content_screening/access.py`, `route_frontend_chats.py`, `DocumentDetailsPane.tsx`, `map-data-details.js`, `GEOTIFF_SUPPORT.md`, `test_geotiff_preview.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+    *   In React V2, GeoTIFFs have their own icon, and **Change extraction** is no longer offered for them.
+    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `content_screening/access.py`, `route_frontend_chats.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_preview.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
+### **(v1.0.449)**
+
+#### New Features
+
+*   **Download a Map as GeoJSON or KML**
+    *   A shared map has a **Download** menu in both interfaces. It saves the places, routes and areas at the version and with the phases on screen, as GeoJSON for GIS tools or KML for Google Earth.
+    *   A map in a reply has **Download GeoJSON** below it.
+    *   A file leaves out imagery, photos and the names of the people who added places, and says what it left out.
+    *   Someone whose access to a map ended downloads only the last version they could see.
+    *   Shared map downloads need map server 0.9.0. Update it before SimpleChat. With an older one, the menu says so and everything else keeps working.
+    *   (Ref: `mapserver/export.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `route_backend_shared_maps.py`, `MapDownloadMenu.tsx`, `mapDownload.ts`, `shared-map-viewer.js`, `chat-inline-maps.js`, `test_shared_map_export.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
+### **(v1.0.439)**
+
+#### New Features
+
+*   **Edit a Map Inside an Answer**
+    *   A map an agent drew in an answer now has an **Edit** button. Describe a change, such as renaming a place, drawing a line between two of them or switching to satellite imagery, and that map changes. No new message and no second map.
+    *   **History** in the editor lists each version, with who asked for it and what they asked. **Restore** goes back to any of them, including the map the answer was made with.
+    *   The version you keep is the one the chat shows in both interfaces, the one the model uses as context later, and the one an export carries. In a shared conversation, everyone who takes part can edit, and the others see the map change.
+    *   It uses the same switch as Ask AI on shared maps, **Allow Ask AI on Maps**, which is off by default. It doesn't need the shared map server, except to find places by name.
+    *   (Ref: `inline_map_payload.py`, `functions_inline_map_history.py`, `route_backend_inline_maps.py`, `functions_message_artifacts.py`, `InlineMapEditor.tsx`, `InlineMapCard.tsx`, `test_inline_map_editor.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.438)**
+
+#### New Features
+
+*   **Ask AI on Shared Maps**
+    *   A shared map's side panel can have an **Ask AI** tab. Describe a change, such as "add the ferry terminal at 801 Alaskan Way" or "draw a line from the pier to the lighthouse", and it is made on the map for everyone. Or ask a question, such as how far apart two places are. A feature's popup has **Ask AI about this**.
+    *   A place is never put on the map from what the model remembers. Its position comes from a place lookup, something already on the map, or a longitude and latitude you type. If more than one place could be meant, it lists them and asks.
+    *   Each instruction is one change in the map's **History**, with your name and what you asked, and can be undone there. Nothing is added to the conversation.
+    *   People who can view a map but not change it can ask questions about it.
+    *   It is off by default. An admin turns on **Allow Ask AI on Maps** in **Admin Settings > Actions > Shared Map Server**. Finding places by name also needs **Allow Location Lookups**.
+    *   This needs shared map server version 0.8.0. Until you deploy the map server again, the tab isn't shown.
+    *   (Ref: `functions_map_assist.py`, `map_assist_geometry.py`, `route_backend_shared_maps.py`, `MapAssistPanel.tsx`, `mapPopup.ts`, `mapserver/engine.py`, `test_map_assist.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.434)**
+
+#### New Features
+
+*   **Shared Maps Have a History You Can Go Back Through**
+    *   A shared map's side panel has a new **History** tab that lists every change: what it did, who made it, when, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as it was after any change on screen. The classic map viewer has the same list.
+    *   **Undo this change** takes back one change, and leaves alone anything a later change also touched. **Restore this version** puts the map's places, routes, areas, imagery layers and basemap back exactly as they were. Both ask first, are recorded as new changes, and can be undone.
+    *   A personal map's owner, and the Owner and Admins of a group, can undo and restore. Document Managers can still change a group's map through an agent but can't roll it back. Everyone who can open a map sees its history.
+    *   Phases, their names, and the map's title stay as they are, because the map keeps no earlier versions of them.
+    *   An admin can turn undo and restore off with **Allow Restoring Map Versions** in **Admin Settings > Actions > Shared Map Server**. It is on by default.
+    *   This needs shared map server version 0.6.0. Until you deploy the map server again, the list works and undo and restore aren't offered.
+    *   (Ref: `mapserver/history.py`, `mapserver/engine.py`, `functions_map_history.py`, `route_backend_shared_maps.py`, `MapHistoryPanel.tsx`, `shared-map-history.js`, `test_map_restore_and_undo.py`, `test_map_history_access.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.431)**
+
+#### New Features
+
+*   **The Shared Map Server Can Apply Several Changes as One**
+    *   The map server accepts a list of typed changes, such as adding a place, moving it, hiding an imagery layer or starting a phase, and applies them as one version of the map with one entry in its change log. If any of them can't be done, none is, and the answer says what is wrong with each.
+    *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
+    *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
+    *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.417)**
+
+#### New Features
+
+*   **SimpleChat Can Serve Imagery Tiles for Maps**
+    *   SimpleChat can now fetch the pictures for a map's imagery layers, from Microsoft's public Planetary Computer catalog or your own GeoCatalog. People's browsers never contact a catalog.
+    *   This is more groundwork. Agents can't add layers yet and maps don't draw them; both come in later versions.
+    *   A new section in Admin Settings, **Actions**, **Imagery Layers on Maps**, turns it on and limits how many tiles one person can load. It is off by default.
+    *   (Ref: `functions_map_layers.py`, `route_backend_map_layers.py`, `functions_planetary_computer.py`, `test_map_layer_tiles.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
+### **(v1.0.408)**
+
+#### New Features
+
+*   **Save a Chart or Diagram Once and Use It in Many Conversations**
+    *   Charts and diagrams in a reply now have **Save to workspace**, in both interfaces, and follow each person's choice to save always, when asked or never. A saved one is listed in Documents with its own icon and a `chart` or `diagram` tag.
+    *   Every conversation that shows it shows the same current version, and an edit in one shows in the others. All earlier versions move with it, and History says who made each one and where. A conversation the reader can't open is not named.
+    *   If two people change it at once, the second one is told who changed it and keeps their draft. They can look at the other version, then save theirs as the newest or use the other.
+    *   It can be selected as a source or opened with **Chat**, shared, duplicated, renamed, and found by search. A chart the model revises is offered as a new version of the saved one and is never added by itself.
+    *   A group member's save waits for approval, and the approval is for the version the approver saw. Owners, Admins and Document Managers save directly.
+    *   Deleting it, or losing access to it, leaves each conversation the version it last showed.
+    *   New admin setting **Versions Kept Per Saved Item**, from 20 to 50, 30 by default. A new Cosmos DB container, `workspace_artifact_content`, is created at start-up. Existing charts and diagrams stay as they are until someone saves them.
+    *   Charts and diagrams can't be saved to a public workspace. Editing one from the classic interface opens the modern one.
+    *   (Ref: `functions_saved_blocks.py`, `functions_artifact_content.py`, `functions_saved_block_jobs.py`, `route_backend_saved_blocks.py`, `SaveBlockControl.tsx`, `SavedBlockView.tsx`, `chat-workspace-save.js`, `test_saved_block_artifacts.py`, `test_artifact_content_store.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+### **(v1.0.401)**
+
+#### Bug Fixes
+
+*   **Document Responses No Longer Name Where Map Features Are Stored**
+    *   For an uploaded map file, the personal, group and public document APIs returned the internal storage paths of its kept features. They now leave them out, as they do every other storage path. The paths gave no access to the files.
+    *   A test now fails if a document gains a stored file whose path is not kept out of responses.
+    *   (Ref: `content_screening/access.py`, `functions_documents.py`, `test_public_document_payload_redaction.py`, `test_group_document_read_apis.py`, `test_public_document_read_apis.py`, `test_document_provenance_versions_and_guards.py`)
+
+### **(v1.0.399)**
+
+#### New Features
+
+*   **Choose the Coordinate System of a Map File That Doesn't Name One**
+    *   A shapefile without its `.prj`, a GeoPackage layer with no system or a GeoJSON file with a linked `crs` is now kept in the workspace with the status **Coordinate system needed**, where before the upload was refused. Nothing is guessed.
+    *   Search for the system by name, area or EPSG code, see where it would put the file, then select **Use this system**. The stored file is read again and indexed. A system that doesn't fit the coordinates returns the file to waiting, with the reason.
+    *   It works in personal, group and public workspaces, in the V2 and classic interfaces. Owners, Admins and Document Managers choose in a shared workspace. The choice can be changed later for a file that names no system itself.
+    *   These files are listed with the errors in document filters. A chat attachment with no workspace copy, and an installation without Blob Storage, still need a file that names its system.
+    *   (Ref: `functions_coordinate_systems.py`, `functions_document_coordinate_system.py`, `route_backend_coordinate_systems.py`, `functions_geospatial_convert.py`, `CoordinateSystemSection.tsx`, `document-coordinate-system.js`, `GEOSPATIAL_VECTOR_FORMATS.md`, `test_geospatial_coordinate_system_choice.py`, [#2272](https://github.com/microsoft/simplechat/issues/2272))
 
 ### **(v1.0.393)**
 

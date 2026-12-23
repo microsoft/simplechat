@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.393**
 
-Previews and image analysis: version **1.0.400**
+Previews and image analysis: version **1.0.453**
 
 Tracking issues: [#2269](https://github.com/microsoft/simplechat/issues/2269), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -126,8 +126,8 @@ Admin Settings, Document Extraction, **Maximum File Size**:
 ## Usage
 
 Upload the `.tif` to a personal, group or public workspace. In the V2 interface, select the document and look
-under **Map data** for its preview and facts. In the classic pages, expand the document's row. In chat, ask for example "Where is the north block elevation raster, and what resolution is
-it?"
+under **Map data** for its preview and facts. In chat, ask for example "Where is the north block elevation raster, and what
+resolution is it?"
 
 ## Testing and validation
 
@@ -136,7 +136,7 @@ it?"
   record, all three workspace scopes, and the limits on every upload route.
 - `functional_tests/test_geotiff_preview.py`: scaling, missing data, band choice, class colours, storage in all
   three scopes, who gets the preview and who the original, deletion, image analysis, failures and chat.
-- `ui_tests/test_v2_map_document_details.py` and `ui_tests/test_classic_map_data_details.py`: the document details.
+- `ui_tests/test_v2_map_document_details.py`: the document details.
 - Memory: reading the header of a 200,000 by 200,000 float raster (160 GB of values) grows the process by less
   than 40 MB. The test runs it in a process of its own.
 - Preview memory: a 40,000 by 40,000 raster (6.4 GB of values) grows the process by less than 300 MB.
