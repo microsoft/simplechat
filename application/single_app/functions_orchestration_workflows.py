@@ -48,6 +48,7 @@ from functions_orchestration_deliverables import (
     workflow_limit_entry,
 )
 from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_PROPOSE
+from functions_orchestration_registry import WORKFLOW_WEB_TASK_KINDS
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -73,7 +74,6 @@ from functions_orchestration_workflow_proposal_decisions import (
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     WORKFLOW_DEFAULT_TIME_ZONE,
-    WORKFLOW_WEB_TASK_KINDS,
     clean_catalog_text,
     request_urls,
     workflow_draft_handles,
