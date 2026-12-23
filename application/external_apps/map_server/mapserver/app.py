@@ -39,6 +39,7 @@ from .models import (
     PointRequest,
     ReachableAreaRequest,
     RemoveLayerRequest,
+    RestoreMapRequest,
     RetractFeatureRequest,
     RouteRequest,
     SearchRequest,
@@ -268,6 +269,23 @@ def create_app(
         engine: MapEngine = Depends(get_engine),
     ):
         return await engine.apply_operations(actor, map_id, body, if_match)
+
+    # A large restore or undo answers status "in_progress". The same call again carries on with it.
+    @app.post("/v1/maps/{map_id}:restore")
+    async def restore_map(
+        map_id: str,
+        body: RestoreMapRequest,
+        if_match: str = Header(default="", alias="If-Match", max_length=128),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.restore_map(actor, map_id, body.to_version, if_match)
+
+    @app.post("/v1/maps/{map_id}/changes/{change_id}:undo")
+    async def undo_change(
+        map_id: str, change_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.undo_change(actor, map_id, change_id)
 
     @app.get("/v1/maps/{map_id}")
     async def get_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):

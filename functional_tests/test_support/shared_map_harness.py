@@ -28,7 +28,7 @@ PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
     "map_layer_contract", "map_operations", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
-    "functions_map_artifact_jobs", "functions_shared_map_action",
+    "functions_map_history", "functions_map_artifact_jobs", "functions_shared_map_action",
 )
 
 # What the stubbed SimpleChat modules answer. Each test sets what it needs.

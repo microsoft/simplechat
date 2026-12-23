@@ -391,6 +391,11 @@
                             <div class="form-text">The map server's application ID URI. SimpleChat's identity needs its MapServer.ActOnBehalf role.</div>
                         </div>
                     </div>
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_restore" name="enable_map_restore" aria-describedby="enable_map_restore_help" {% if settings.enable_map_restore is not defined or settings.enable_map_restore %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_restore">Allow Restoring Map Versions</label>
+                        <div class="form-text" id="enable_map_restore_help">Lets a map's owner, or an Owner or Admin of its group, put a shared map back to an earlier version or undo one change. Everyone who can open the map sees its history either way.</div>
+                    </div>
                 </div>
 
                 <!-- Location lookups: billed Azure Maps calls that Azure Maps actions can turn on -->

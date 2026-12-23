@@ -7,6 +7,7 @@ import logging
 import math
 import random
 import secrets
+import time
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -22,6 +23,17 @@ from .draft import (
     new_phase,
 )
 from .errors import MapServerError, conflict, forbidden, invalid, not_found, precondition_failed, store_unavailable
+from .history import (
+    Rewind,
+    Step,
+    in_batches,
+    last_touched,
+    present_at,
+    refusal,
+    refuse_what_no_longer_fits,
+    shown_since,
+    steps_to,
+)
 from .map_layer_contract import (
     LAYER_FIELDS,
     LayerContractError,
@@ -80,7 +92,14 @@ FEATURE_OUTPUT_FIELDS = (
 CHANGE_OUTPUT_FIELDS = (
     "id", "version", "action", "phase_id", "added", "updated", "retracted", "skipped", "labels", "note", "actor", "at",
 )
-CHANGE_LAYER_FIELDS = ("layers_added", "layers_updated", "layers_removed")
+CHANGE_LAYER_FIELDS = ("layers_added", "layers_updated", "layers_removed", "layers_reactivated")
+CHANGE_ITEM_FIELDS = ("added", "updated", "retracted", "reactivated", *CHANGE_LAYER_FIELDS)
+# On a restore or an undo: the call it belongs to, the version the map was at, the one it goes back to, the change
+# undone, its place among the parts of a large one, and how many items an undo left alone.
+CHANGE_REWIND_FIELDS = ("operation_id", "from_version", "to_version", "undoes", "part", "parts", "refused")
+REWIND_ACTIONS = ("restore", "undo")
+# How long one call works on a large restore before it answers "in_progress".
+REWIND_SECONDS = 20.0
 LAYER_OUTPUT_FIELDS = (
     "status", "revision", "created_version", "removed_version", "remove_reason",
     "created_by", "created_at", "updated_by", "updated_at",
@@ -135,8 +154,15 @@ def _who(summary: Optional[Dict[str, Any]]) -> str:
     return str((summary.get("agent") or {}).get("name") or summary.get("display_name") or "")
 
 
+class _MapMoved(Exception):
+    """Another change landed after a restore or undo was worked out, so it has to be worked out again."""
+
+
 class MapEngine:
-    def __init__(self, store: MapStore, settings: Settings, *, clock: Callable[[], str] = utc_now):
+    def __init__(
+        self, store: MapStore, settings: Settings, *, clock: Callable[[], str] = utc_now, rewind_seconds: float = REWIND_SECONDS,
+    ):
+        self._rewind_seconds = rewind_seconds
         self._store = store
         self._settings = settings
         self._clock = clock
@@ -191,6 +217,8 @@ class MapEngine:
             map_doc, etag = await self._load(actor, map_id, write=True)
             if action != "archive_map":
                 self._require_open(map_doc)
+                if action not in REWIND_ACTIONS and map_doc.get("restoring"):
+                    raise conflict("map_restoring", "The map is being put back to an earlier version. Try again shortly.")
             version = int(map_doc.get("version") or 0) + 1
             now = self._clock()
             draft = MapDraft(self._store, self._settings, actor, map_doc, version, now)
@@ -225,7 +253,9 @@ class MapEngine:
             "added": plan.added,
             "updated": plan.updated,
             "retracted": plan.retracted,
+            "reactivated": plan.reactivated,
             **{name: getattr(plan, name) for name in CHANGE_LAYER_FIELDS},
+            **plan.rewind,
             "skipped": plan.skipped,
             "labels": plan.labels[:MAX_CHANGE_LABELS],
             "note": plan.note,
@@ -266,6 +296,7 @@ class MapEngine:
             "links": self._linked_ids(map_doc),
             "archived": self._is_archived(map_doc),
             "archived_at": map_doc.get("archived_at"),
+            "restoring": self._public_progress(map_doc),
             "created_at": map_doc.get("created_at"),
             "created_by": map_doc.get("created_by"),
             "updated_at": map_doc.get("updated_at"),
@@ -296,7 +327,8 @@ class MapEngine:
     def _public_change(change: Dict[str, Any]) -> Dict[str, Any]:
         output = {name: copy.deepcopy(change.get(name)) for name in CHANGE_OUTPUT_FIELDS}
         # Changes written by an earlier map server don't carry these.
-        output.update({name: list(change.get(name) or []) for name in CHANGE_LAYER_FIELDS})
+        output.update({name: list(change.get(name) or []) for name in ("reactivated", *CHANGE_LAYER_FIELDS)})
+        output.update({name: change[name] for name in CHANGE_REWIND_FIELDS if name in change})
         output["origin"] = change.get("origin") or ""
         return output
 
@@ -313,12 +345,21 @@ class MapEngine:
             "updated_version": layer["version_start"],
         }
 
+    @staticmethod
+    def _public_progress(map_doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        progress = map_doc.get("restoring")
+        return {name: progress[name] for name in ("action", "to_version", "undoes", "part", "at")} if progress else None
+
+    @staticmethod
+    def _stored_basemap_at(map_doc: Dict[str, Any], version: int) -> str:
+        history = map_doc.get("basemap_history") or []
+        if not history:
+            return map_doc["basemap"]
+        return next((entry["basemap"] for entry in reversed(history) if entry["version"] <= version), history[0]["basemap"])
+
     def _basemap_at(self, map_doc: Dict[str, Any], version: int) -> str:
         """The basemap a map had at a version. One this server no longer offers is shown as the default."""
-        basemap = map_doc["basemap"]
-        history = map_doc.get("basemap_history") or []
-        if history:
-            basemap = next((entry["basemap"] for entry in reversed(history) if entry["version"] <= version), history[0]["basemap"])
+        basemap = self._stored_basemap_at(map_doc, version)
         return basemap if basemap == NO_BASEMAP or basemap in self._settings.basemaps else self._settings.default_basemap
 
     @staticmethod
@@ -436,6 +477,7 @@ class MapEngine:
         async def build(draft: MapDraft, etag: str) -> WritePlan:
             if self._is_archived(draft.map_doc):
                 return WritePlan(no_op=True)
+            draft.map_doc.pop("restoring", None)
             draft.map_doc.update({"status": STATUS_ARCHIVED, "archived_at": draft.now, "archived_by": actor.summary()})
             return WritePlan()
 
@@ -711,13 +753,19 @@ class MapEngine:
         layers = sorted(await self._active_layers(map_id), key=lambda layer: (layer["order"], layer["id"]))
         return {"items": [self._public_layer(layer) for layer in layers], "version": map_doc["version"]}
 
+    async def _features_at(self, map_id: str, version: int, features: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """The ones of these features that were on the map at a version, each in the state it had then."""
+        present = [feature for feature in features if present_at(feature, version)]
+        stale_ids = [feature["id"] for feature in present if feature["version_start"] > version]
+        if stale_ids:
+            revisions = await self._guard(self._store.query_feature_revisions(map_id, stale_ids, version))
+            by_feature = {revision["feature_id"]: revision for revision in revisions}
+            present = [self._as_of(feature, by_feature.get(feature["id"])) for feature in present]
+        return present
+
     async def _layers_at(self, map_id: str, version: int) -> List[Dict[str, Any]]:
         """The layers on the map at a version, each in the state it had then, from the bottom one up."""
-        layers = [
-            layer for layer in await self._guard(self._store.query_layers(map_id))
-            if layer["created_version"] <= version
-            and (layer.get("removed_version") is None or layer["removed_version"] > version)
-        ]
+        layers = [layer for layer in await self._guard(self._store.query_layers(map_id)) if present_at(layer, version)]
         stale_ids = [layer["id"] for layer in layers if layer["version_start"] > version]
         if stale_ids:
             revisions = await self._guard(self._store.query_layer_revisions(map_id, stale_ids, version))
@@ -811,6 +859,190 @@ class MapEngine:
         return MapServerError(422, "operations_refused", "Nothing was changed, because some of it can't be done.", findings)
 
     # ------------------------------------------------------------------------------------------
+    # Going back: restore a version, or undo a change. Both are new changes; nothing in the log is rewritten.
+    # ------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _basemap_changed_in(map_doc: Dict[str, Any], first: int, last: int) -> bool:
+        return any(first <= entry["version"] <= last for entry in (map_doc.get("basemap_history") or [])[1:])
+
+    @classmethod
+    def _is_undoable(cls, map_doc: Dict[str, Any], change: Dict[str, Any]) -> bool:
+        """Whether a change did anything that is kept per version. Phases, titles and links are not."""
+        if any(change.get(name) for name in CHANGE_ITEM_FIELDS):
+            return True
+        return cls._basemap_changed_in(map_doc, change["version"], change["version"])
+
+    async def restore_map(self, actor: Actor, map_id: str, to_version: int, if_match: str = "") -> Dict[str, Any]:
+        """Make the map's features, layers and basemap what they were at a version."""
+
+        async def survey(map_doc: Dict[str, Any], from_version: int) -> Rewind:
+            if to_version > from_version:
+                raise invalid(f"to_version must be between 1 and {from_version}.")
+            features = await self._guard(self._store.query_features(map_id))
+            layers = await self._guard(self._store.query_layers(map_id))
+            states = [*await self._features_at(map_id, to_version, features), *await self._layers_at(map_id, to_version)]
+            basemap = self._stored_basemap_at(map_doc, to_version)
+            return Rewind(steps_to([*features, *layers], states), basemap if basemap != map_doc["basemap"] else None)
+
+        target = {"action": "restore", "to_version": to_version, "undoes": None}
+        return await self._rewind(actor, map_id, target, f"Restored to version {to_version}", survey, if_match)
+
+    async def _operation_span(self, map_id: str, change: Dict[str, Any]) -> Tuple[int, int, List[Dict[str, Any]]]:
+        """The first and last version of what a change belongs to, and its changes: one, or every part of a restore."""
+        if not change.get("operation_id"):
+            return change["version"], change["version"], [change]
+        parts = []
+        for item in await self._guard(self._store.query_changes(map_id, change["from_version"], 1000)):
+            if item.get("operation_id") != change["operation_id"]:
+                break
+            parts.append(item)
+        return parts[0]["version"], parts[-1]["version"], parts
+
+    async def undo_change(self, actor: Actor, map_id: str, change_id: str) -> Dict[str, Any]:
+        """Take back what one change did, except where a later change has touched the same item."""
+        validation.require_change_id(change_id)
+        await self._load(actor, map_id)
+        change = await self._guard(self._store.read_item(map_id, change_id))
+        if not change or change.get("type") != "change":
+            raise not_found("change_not_found", "Change not found.")
+        first, last, parts = await self._operation_span(map_id, change)
+        ids = {item_id for part in parts for name in CHANGE_ITEM_FIELDS for item_id in part.get(name) or []}
+
+        async def survey(map_doc: Dict[str, Any], from_version: int) -> Rewind:
+            changed_basemap = self._basemap_changed_in(map_doc, first, last)
+            if not ids and not changed_basemap:
+                raise conflict("not_undoable", "This change can't be undone. Phases and titles have no earlier versions to go back to.")
+            features = await self._guard(self._store.query_features(map_id))
+            layers = await self._guard(self._store.query_layers(map_id))
+            touched = {item["id"]: last_touched(item) for item in [*features, *layers] if item["id"] in ids}
+            # Past from_version is this undo's own work, when it carries on after stopping part way.
+            mine = {item_id for item_id, version in touched.items() if version <= last}
+            states = [*await self._features_at(map_id, first - 1, features), *await self._layers_at(map_id, first - 1)]
+            rewind = refuse_what_no_longer_fits(
+                steps_to([item for item in [*features, *layers] if item["id"] in mine], states),
+                features, sum(layer["status"] == "active" for layer in layers),
+                max_features=self._settings.max_active_features, max_layers=self._settings.max_layers,
+            )
+            rewind.refused.extend(
+                refusal(item, "changed_since", "A later change touched this, so it was left as it is.")
+                for item in [*features, *layers] if last < touched.get(item["id"], 0) <= from_version
+            )
+            if changed_basemap and self._basemap_changed_in(map_doc, last + 1, from_version):
+                rewind.refused.append({
+                    "id": "", "kind": "basemap", "label": "Basemap", "code": "changed_since",
+                    "message": "A later change set another basemap, so it was left as it is.",
+                })
+            elif changed_basemap and self._stored_basemap_at(map_doc, first - 1) != map_doc["basemap"]:
+                rewind.basemap = self._stored_basemap_at(map_doc, first - 1)
+            return rewind
+
+        target = {"action": "undo", "to_version": first - 1, "undoes": change_id}
+        return await self._rewind(actor, map_id, target, f"Undid change {change_id}", survey)
+
+    async def _rewind(
+        self, actor: Actor, map_id: str, target: Dict[str, Any], reason: str,
+        survey: Callable[[Dict[str, Any], int], Awaitable[Rewind]], if_match: str = "",
+    ) -> Dict[str, Any]:
+        """Work out what has to go back and do it, as one change when it fits a batch and as several when it doesn't.
+
+        While it takes several, the map says it is restoring and refuses every other change, so nobody takes a half
+        way state for the result. What is left is always worked out from the map itself, so the same call again
+        carries on after a stop.
+        """
+        for attempt in range(MAX_WRITE_ATTEMPTS):
+            map_doc, etag = await self._load(actor, map_id, write=True)
+            if not actor.can_restore:
+                raise forbidden("restore_not_allowed", "This person can't restore the map or undo a change.")
+            self._require_open(map_doc)
+            running = map_doc.get("restoring")
+            if running and any(running[name] != value for name, value in target.items()):
+                raise conflict("map_restoring", "The map is already being put back to an earlier version.")
+            if if_match and not running and if_match != etag:
+                raise precondition_failed("map_changed", "The map changed since you read it.")
+            rewind = await survey(map_doc, running["from_version"] if running else map_doc["version"])
+            if not (rewind.steps or rewind.basemap or running):
+                return self._rewound(map_id, map_doc["version"], target, "complete", rewind, {}, unchanged=True)
+            try:
+                return await self._rewind_batches(actor, map_id, map_doc, target, reason, rewind)
+            except _MapMoved:
+                await asyncio.sleep(random.uniform(0.005, 0.02) * (attempt + 1))
+        raise conflict("map_busy", "The map kept changing while saving. Try again.")
+
+    async def _rewind_batches(
+        self, actor: Actor, map_id: str, map_doc: Dict[str, Any], target: Dict[str, Any], reason: str, rewind: Rewind,
+    ) -> Dict[str, Any]:
+        running = map_doc.get("restoring") or {}
+        version = map_doc["version"]
+        operation = {
+            "operation_id": running.get("operation_id") or f"R-{version + 1:06d}",
+            "from_version": running.get("from_version") or version,
+        }
+        groups = in_batches(rewind.steps)
+        parts = int(running.get("part") or 0) + len(groups)
+        stop_at = time.monotonic() + self._rewind_seconds
+        counts = {name: 0 for name in CHANGE_ITEM_FIELDS}
+        for left, group in zip(range(len(groups) - 1, -1, -1), groups):
+
+            async def build(draft: MapDraft, etag: str, group=group, left=left, expected=version) -> WritePlan:
+                if draft.version != expected + 1:
+                    raise _MapMoved()
+                for step in group:
+                    self._put_back(draft, step, reason)
+                if not left and rewind.basemap:
+                    draft.set_map_values({"basemap": rewind.basemap})
+                if left or draft.map_doc.get("restoring"):
+                    draft.set_restoring(
+                        {**target, **operation, "part": parts - left, "by": actor.summary(), "at": draft.now} if left else None
+                    )
+                return draft.plan(note=reason, rewind={
+                    **operation, "to_version": target["to_version"], "undoes": target["undoes"],
+                    "part": parts - left, "parts": parts, "refused": len(rewind.refused),
+                })
+
+            written = await self._write(actor, map_id, target["action"], build)
+            version = written["version"]
+            for step in group:
+                counts[self._step_name(step)] += 1
+            if left and time.monotonic() >= stop_at:
+                return self._rewound(map_id, version, target, "in_progress", rewind, counts)
+        return self._rewound(map_id, version, target, "complete", rewind, counts)
+
+    @staticmethod
+    def _step_name(step: Step) -> str:
+        """The list of a change that a step's item goes in."""
+        outcome = "removed" if step.content is None else "reactivated" if step.comes_back else "updated"
+        if step.item["type"] == "layer":
+            return f"layers_{outcome}"
+        return "retracted" if outcome == "removed" else outcome
+
+    @staticmethod
+    def _put_back(draft: MapDraft, step: Step, reason: str) -> None:
+        item = draft.keep(step.item)
+        is_feature = item["type"] == "feature"
+        if step.content is None:
+            if is_feature:
+                draft.retract_feature(item, reason, draft.phase())
+            else:
+                draft.remove_layer(item, reason)
+            return
+        if step.comes_back:
+            draft.bring_back(item)
+        if is_feature:
+            draft.change_feature(item, step.content, draft.phase())
+        else:
+            draft.change_layer(item, step.content)
+
+    @staticmethod
+    def _rewound(
+        map_id: str, version: int, target: Dict[str, Any], status: str, rewind: Rewind, counts: Dict[str, int], *, unchanged: bool = False,
+    ) -> Dict[str, Any]:
+        return {
+            "map_id": map_id, "version": version, "status": status, "unchanged": unchanged, **target,
+            "counts": {name: count for name, count in counts.items() if count}, "refused": rewind.refused,
+        }
+
+    # ------------------------------------------------------------------------------------------
     # Reads
     # ------------------------------------------------------------------------------------------
 
@@ -868,7 +1100,7 @@ class MapEngine:
                 continue
             if kind and feature["kind"] != kind:
                 continue
-            if since_version is not None and max(feature["version_start"], feature.get("retracted_version") or 0) <= since_version:
+            if since_version is not None and last_touched(feature) <= since_version:
                 continue
             if box and not self._intersects(feature["geometry"], box):
                 continue
@@ -998,16 +1230,7 @@ class MapEngine:
                 raise invalid("phases must be phase IDs such as P1,P2.")
 
         features = await self._guard(self._store.query_features(map_id))
-        visible = [
-            feature for feature in features
-            if feature["created_version"] <= target
-            and (feature.get("retracted_version") is None or feature["retracted_version"] > target)
-        ]
-        stale_ids = [feature["id"] for feature in visible if feature["version_start"] > target]
-        if stale_ids:
-            revisions = await self._guard(self._store.query_feature_revisions(map_id, stale_ids, target))
-            by_feature = {revision["feature_id"]: revision for revision in revisions}
-            visible = [self._as_of(feature, by_feature.get(feature["id"])) for feature in visible]
+        visible = await self._features_at(map_id, target, features)
         if wanted:
             visible = [feature for feature in visible if feature["phase_id"] in wanted]
         visible.sort(key=lambda feature: (feature["created_version"], feature["id"]))
@@ -1018,6 +1241,7 @@ class MapEngine:
         phase_counts: Dict[str, int] = {}
         for feature in visible:
             bucket, entry = self._render_entry(feature, phases_by_id.get(feature["phase_id"]) or {})
+            entry["updated_version"] = shown_since(feature, target, feature["version_start"])
             shapes[bucket].append(entry)
             phase_counts[feature["phase_id"]] = phase_counts.get(feature["phase_id"], 0) + 1
 
@@ -1026,7 +1250,7 @@ class MapEngine:
             {
                 **self._layer_view(layer),
                 "created_version": layer["created_version"],
-                "updated_version": layer["version_start"],
+                "updated_version": shown_since(layer, target, layer["version_start"]),
                 "added_by": _who(layer.get("created_by")),
             }
             for layer in layers
@@ -1059,6 +1283,7 @@ class MapEngine:
             "layers": layer_views,
             "phases": public_phases,
             "archived": self._is_archived(map_doc),
+            "restoring": self._public_progress(map_doc),
             "version": current_version,
             "as_of_version": target,
         }
@@ -1071,7 +1296,7 @@ class MapEngine:
         more = len(changes) > page_size
         changes = changes[:page_size]
         return {
-            "items": [self._public_change(change) for change in changes],
+            "items": [{**self._public_change(change), "undoable": self._is_undoable(map_doc, change)} for change in changes],
             "version": map_doc["version"],
             "next_since_version": changes[-1]["version"] if more else None,
         }

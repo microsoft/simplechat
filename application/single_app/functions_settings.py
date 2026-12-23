@@ -1950,6 +1950,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_shared_map_server': False,
         'shared_map_server_url': '',
         'shared_map_server_audience': '',
+        # Restoring a version of a shared map and undoing a change to it (functions_map_history.py).
+        'enable_map_restore': True,
         # Azure Maps location lookups (functions_azure_maps_lookup_action.py). Each one is billed, so they start off.
         'enable_azure_maps_lookups': False,
         'azure_maps_lookup_limit_per_user': 60,

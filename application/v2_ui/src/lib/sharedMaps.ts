@@ -269,6 +269,8 @@ export interface SharedMapViewerAccess {
     /** False when the reader sees the last version shown to them and will get no more. */
     live: boolean;
     canWrite: boolean;
+    /** Whether to offer restoring a version and undoing a change. */
+    canRestore: boolean;
     /** Why the map stopped, in words, or empty while it is live. */
     notice: string;
 }
@@ -286,10 +288,22 @@ function readViewerAccess(raw: UnknownRecord): SharedMapViewerAccess {
     return {
         live: live && !archived,
         canWrite: live && !archived && access.can_write === true,
+        canRestore: live && !archived && access.can_restore === true,
         notice: !live
             ? FROZEN_NOTICES[text(access.frozen_reason)] ?? FROZEN_NOTICES.deleted
             : archived ? ARCHIVED_NOTICE : '',
     };
+}
+
+/** A restore or an undo that hasn't finished. The map can't be changed until it has. */
+export interface SharedMapRestoring {
+    toVersion: number;
+    /** The change being undone, or empty for a restore. */
+    undoes: string;
+}
+
+function readRestoring(raw: unknown): SharedMapRestoring | null {
+    return isRecord(raw) ? { toVersion: count(raw.to_version), undoes: text(raw.undoes) } : null;
 }
 
 export interface SharedMapSnapshot {
@@ -307,6 +321,7 @@ export interface SharedMapSnapshot {
     features: SharedMapFeature[];
     view: MapView;
     access: SharedMapViewerAccess;
+    restoring: SharedMapRestoring | null;
 }
 
 function featureMeta(raw: UnknownRecord): FeatureMeta | null {
@@ -388,6 +403,7 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
         features,
         view: readView(raw.view, markers, paths, areas),
         access: readViewerAccess(raw),
+        restoring: readRestoring(raw.restoring),
     };
 }
 
@@ -435,7 +451,7 @@ export const conversationSharedMapsPath = (conversationId: string) =>
  */
 export type MapAccessRef = { conversationId: string } | { documentId: string; workspace?: string };
 
-function mapAccessQuery(access: MapAccessRef): URLSearchParams {
+export function mapAccessQuery(access: MapAccessRef): URLSearchParams {
     if ('conversationId' in access) {
         return new URLSearchParams({ conversation_id: access.conversationId });
     }

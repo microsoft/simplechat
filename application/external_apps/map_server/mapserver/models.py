@@ -79,6 +79,10 @@ class ApplyOperationsRequest(_Request):
     origin: Literal["", "ask_ai"] = ""
 
 
+class RestoreMapRequest(_Request):
+    to_version: int = Field(ge=1, le=10_000_000)
+
+
 # --- Lookups. These limits hold whatever SimpleChat sends. ---
 
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]

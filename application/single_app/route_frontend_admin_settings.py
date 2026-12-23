@@ -2698,6 +2698,7 @@ def register_route_frontend_admin_settings(bp):
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
                 'shared_map_server_url': shared_map_server_url,
                 'shared_map_server_audience': shared_map_server_audience,
+                'enable_map_restore': form_data.get('enable_map_restore') == 'on',
                 'enable_azure_maps_lookups': form_data.get('enable_azure_maps_lookups') == 'on',
                 **{
                     # A page from before these fields existed doesn't send them, so the saved values stay.

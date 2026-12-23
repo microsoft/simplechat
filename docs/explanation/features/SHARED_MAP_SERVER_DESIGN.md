@@ -49,8 +49,9 @@ Made 2026-10-04:
 Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
-6. **Only agents write.** Agents, including workflow runs, create maps, start phases, link conversations, and add,
-   update or retract features. People view the map, and the panel has no editing.
+6. **The server makes every change.** Revised in 1.0.434. Agents, including workflow runs, create maps, start phases, link
+   conversations, and add, update or retract features. A person can put back what the map already held, by undoing a
+   change or restoring a version. Every change is logged, and nobody draws or drags features by hand.
 7. **Shared through its document.** Revised in 1.0.367. A map stays in its owner's scope and links only to conversations
    in that scope. Sharing its entry in Documents lets other people and groups view it, never change it.
 8. **Archived, not deleted.** Revised in 1.0.367. Deleting a map's document archives the map: it takes no more writes and
@@ -148,6 +149,8 @@ structured change card can't be returned reliably.
   that can add content, can also change it through an agent. See [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
 - **`via`.** From map server `0.3.0` the actor says how the person reached the map: `conversation` (the default),
   `document`, `share` or `system`. The server refuses every write from `share` and `system`.
+- **Undo and restore.** Only a personal map's owner, or an Owner or Admin of the map's group. From map server `0.6.0` the
+  actor carries `can_restore` with those two calls. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 - **Scope follows the conversation.** A map opened for a group conversation is a group map, and one opened for a
   personal conversation is a personal map.
 - **Workflow runs.** A run acts as the workflow's Run-as user. A run that creates a group conversation opens the map for
@@ -229,7 +232,7 @@ times, so versions never skip or repeat. Linking or unlinking a conversation als
 doesn't add a version, because the map's content doesn't change.
 
 Showing the map **as of version N** means: features with `created_version <= N` that weren't retracted at N, each in
-the state it had at N. A feature updated after N is shown from the `feature_rev` that was current at N. Layers follow the
+the state it had at N. A feature that was retracted and came back keeps the versions it was away for in `absent_spans`. A feature updated after N is shown from the `feature_rev` that was current at N. Layers follow the
 same rule, and the basemap is the one the map had at N.
 
 ### Duplicates
@@ -260,6 +263,7 @@ These are checked on the server:
 | `GET /v1/maps/{id}` | Map, phases, counts and current version. |
 | `PATCH /v1/maps/{id}` | Title, description or basemap, with `If-Match`. |
 | `POST /v1/maps/{id}:apply` | Apply a list of typed operations as one version, or none of them, with a finding for each problem. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md). |
+| `POST /v1/maps/{id}:restore`, `POST /v1/maps/{id}/changes/{change_id}:undo` | Put the map back to a version, or take back one change, as new versions. |
 | `POST /v1/maps/{id}:archive` | Stop the map. Later writes answer 409 `map_archived`; reads still work. Safe to repeat. |
 | `GET /v1/maps:all` | Every map's id, owner and version, for a `system` actor only. Paged. |
 | `POST /v1/maps/{id}/links`, `DELETE /v1/maps/{id}/links/{conversation_id}` | Link or unlink a conversation. |
@@ -329,7 +333,9 @@ access, and is added to the route policy tests.
 Each map route works in the scope of the conversation named in the query, or of the document named by `document_id` and
 `workspace`, so a map ID alone opens nothing.
 
-The routes are read-only. Agents link maps to conversations through the action.
+- `POST /api/shared-maps/<map_id>/restore` and `POST /api/shared-maps/<map_id>/changes/<change_id>/undo` put the map back.
+
+Nothing else a browser can call changes a map. Agents link maps to conversations through the action.
 
 ### V2 UI
 
@@ -348,7 +354,8 @@ The routes are read-only. Agents link maps to conversations through the action.
   - Live updates arrive as server-sent events, the same way `collaborationEvents.ts` follows collaboration conversations.
 - **Conversation header.** A map button, with a badge when the map changes.
 
-The panel is view-only. All feature text is rendered as text, never as HTML.
+The panel has no drawing or editing. Its **History** tab lists the changes and lets people who may do so undo one or restore
+a version ([Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md)). All feature text is rendered as text, never as HTML.
 
 ### Classic UI
 
@@ -412,7 +419,7 @@ Each phase is its own change and PR, and records the version it ships in.
 Out of scope for the proof of concept:
 
 - An MCP endpoint (Streamable HTTP at `/mcp`) for clients outside SimpleChat, with tools that mirror the REST API.
-- Editing the map from the panel.
+- Drawing or editing features by hand.
 - Retention.
 - Rate limiting per caller and per person.
 - Basemaps for clouds without Azure Maps.
@@ -542,7 +549,7 @@ Built in **1.0.75**, integrating the map server from microsoft/simplechat PR 163
 | `functions_shared_maps.py` | The admin configuration, who a call acts for (`resolve_map_actor`), SimpleChat's token for the map server, and `MapServerClient`. |
 | `functions_shared_map_action.py` | The shared map functions, mixed into the Azure Maps action, and their change card results. |
 | `semantic_kernel_plugins/azure_maps_openlayers_plugin.py` | Offers the shared map functions or `create_map_visualization`, by the action's map source. |
-| `route_backend_shared_maps.py` | The read-only browser routes listed above. |
+| `route_backend_shared_maps.py` | The browser routes listed above. |
 | `route_frontend_shared_maps.py`, `templates/shared_map_viewer.html`, `static/js/shared-map-viewer.js` | The classic full-page viewer at `/maps/<map_id>`. |
 | `static/js/chat/chat-inline-maps.js` | The classic change card. |
 | `v2_ui/src/lib/sharedMaps.ts`, `v2_ui/src/stores/sharedMapStore.ts` | Reading change cards and snapshots, and the panel's state. |

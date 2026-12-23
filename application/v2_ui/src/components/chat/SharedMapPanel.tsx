@@ -15,7 +15,7 @@
 // and the map's popup is the same text-only popup inline maps use (mapPopup.ts). Tiles come only
 // from SimpleChat's own tile route, and the map is drawn on black where a tile is missing.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Eye, EyeOff, Layers, Map as MapIcon, Maximize2, Minimize2, Radio, X } from 'lucide-react';
@@ -40,6 +40,7 @@ import type { OlFeature, OlMap, OlVectorSource, OlView, OpenLayersStatic } from 
 import { useChatStore } from '../../stores/chatStore';
 import { useSharedMapStore } from '../../stores/sharedMapStore';
 import { ImageLightbox } from './ImageLightbox';
+import { MapHistoryPanel, MapRestoringNotice } from './MapHistoryPanel';
 import { createPopup, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { SharedMapPhaseChip } from './SharedMapChangeCard';
 
@@ -294,6 +295,45 @@ function FeatureList({ features, snapshot }: { features: SharedMapFeature[]; sna
     );
 }
 
+type SideTab = 'map' | 'history';
+const SIDE_TABS: ReadonlyArray<{ id: SideTab; label: string }> = [
+    { id: 'map', label: 'Map' },
+    { id: 'history', label: 'History' },
+];
+
+function SideTabs({ tab, onTab, panelId }: { tab: SideTab; onTab: (tab: SideTab) => void; panelId: string }) {
+    const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const next = SIDE_TABS[(SIDE_TABS.findIndex((item) => item.id === tab) + step + SIDE_TABS.length) % SIDE_TABS.length];
+        onTab(next.id);
+        event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)?.focus();
+    };
+    return (
+        <div role="tablist" aria-label="Shared map" onKeyDown={move} className="flex shrink-0 gap-1 border-b border-edge px-2 py-1">
+            {SIDE_TABS.map((item) => (
+                <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    data-tab={item.id}
+                    aria-selected={tab === item.id}
+                    aria-controls={panelId}
+                    tabIndex={tab === item.id ? 0 : -1}
+                    onClick={() => onTab(item.id)}
+                    className={clsx(
+                        'rounded-md px-2.5 py-1 text-xs font-medium',
+                        tab === item.id ? 'bg-accent-soft text-accent' : 'text-text-3 hover:bg-surface-2 hover:text-text-1',
+                    )}
+                >
+                    {item.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 export interface SharedMapViewProps {
     mapId: string;
     access: MapAccessRef;
@@ -327,6 +367,7 @@ export function SharedMapView({
     const [reloadToken, setReloadToken] = useState(0);
     const [draftVersion, setDraftVersion] = useState<number | null>(null);
     const [opened, setOpened] = useState<OpenedImage | null>(null);
+    const [tab, setTab] = useState<SideTab>('map');
     const snapshotRef = useRef<SharedMapSnapshot | null>(null);
     const notice = snapshot?.access.notice ?? '';
     const live = asOfVersion === null;
@@ -470,6 +511,13 @@ export function SharedMapView({
             return next;
         });
 
+    const reload = useCallback(() => setReloadToken((token) => token + 1), []);
+    const sideColumn = clsx('flex flex-col overflow-y-auto', fullScreen
+        ? 'w-80 border-l border-edge'
+        : layout === 'dialog'
+            ? 'max-h-[45%] border-t border-edge lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l'
+            : 'max-h-[45%] border-t border-edge');
+
     return (
         <aside
             aria-label="Shared map"
@@ -527,6 +575,8 @@ export function SharedMapView({
                 <p role="status" className="border-b border-edge bg-surface-2 px-3 py-1.5 text-xs text-text-2">{notice}</p>
             )}
 
+            {snapshot && <MapRestoringNotice snapshot={snapshot} />}
+
             {otherMaps.length > 0 && onSelectMap && (
                 <div className="flex items-center gap-2 border-b border-edge px-3 py-1.5 text-xs text-text-2">
                     <label htmlFor={`${fieldId}-map`} className="shrink-0 text-text-3">Map</label>
@@ -564,82 +614,94 @@ export function SharedMapView({
                 </div>
 
                 {snapshot && (
-                    <div className={clsx('flex flex-col overflow-y-auto', fullScreen
-                        ? 'w-80 border-l border-edge'
-                        : layout === 'dialog'
-                            ? 'max-h-[45%] border-t border-edge lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l'
-                            : 'max-h-[45%] border-t border-edge')}>
-                        <section className="px-3 py-2" aria-label="Timeline">
-                            <div className="flex items-center justify-between text-[11px] text-text-3">
-                                <label htmlFor={`${fieldId}-timeline`}>Timeline</label>
-                                {live ? (
-                                    <span>{notice ? 'Latest version you can see' : 'Following the latest version'}</span>
-                                ) : (
-                                    <button type="button" onClick={() => onShowVersion(null)} className="font-medium text-accent hover:underline">
-                                        {notice ? 'Back to the latest' : 'Back to live'}
-                                    </button>
-                                )}
+                    <div className={sideColumn}>
+                        <SideTabs tab={tab} onTab={setTab} panelId={`${fieldId}-side`} />
+                        {tab === 'history' ? (
+                            <div role="tabpanel" id={`${fieldId}-side`} aria-label="History">
+                                <MapHistoryPanel
+                                    mapId={mapId}
+                                    access={access}
+                                    snapshot={snapshot}
+                                    shownVersion={asOfVersion}
+                                    onShowVersion={onShowVersion}
+                                    onChanged={reload}
+                                />
                             </div>
-                            <input
-                                id={`${fieldId}-timeline`}
-                                type="range"
-                                min={1}
-                                max={snapshot.version}
-                                value={timelineValue}
-                                onChange={(event) => setDraftVersion(Number(event.target.value))}
-                                aria-valuetext={`Version ${timelineValue} of ${snapshot.version}`}
-                                className="mt-1 w-full"
-                                disabled={snapshot.version < 2}
-                            />
-                        </section>
-
-                        <section className="border-t border-edge px-3 py-2" aria-label="Phases">
-                            <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-text-3 uppercase">
-                                <Layers size={12} aria-hidden="true" /> Phases
-                            </h3>
-                            <ul className="space-y-1">
-                                {snapshot.phases.map((phase) => {
-                                    const hidden = hiddenPhases.has(phase.id);
-                                    return (
-                                        <li key={phase.id} className="flex items-center gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => togglePhase(phase.id)}
-                                                aria-pressed={!hidden}
-                                                aria-label={`${hidden ? 'Show' : 'Hide'} phase ${phase.id}: ${phase.name}`}
-                                                className="rounded p-1 text-text-3 hover:bg-surface-2 hover:text-text-1"
-                                            >
-                                                {hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                        ) : (
+                            <div role="tabpanel" id={`${fieldId}-side`} aria-label="Map">
+                                <section className="px-3 py-2" aria-label="Timeline">
+                                    <div className="flex items-center justify-between text-[11px] text-text-3">
+                                        <label htmlFor={`${fieldId}-timeline`}>Timeline</label>
+                                        {live ? (
+                                            <span>{notice ? 'Latest version you can see' : 'Following the latest version'}</span>
+                                        ) : (
+                                            <button type="button" onClick={() => onShowVersion(null)} className="font-medium text-accent hover:underline">
+                                                {notice ? 'Back to the latest' : 'Back to live'}
                                             </button>
-                                            <span className={clsx('min-w-0 flex-1', hidden && 'opacity-50')}>
-                                                <SharedMapPhaseChip phase={phase} />
-                                            </span>
-                                            <span className="shrink-0 text-[11px] text-text-3">
-                                                {phase.featureCount} {phase.status === 'open' ? '· open' : ''}
-                                            </span>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </section>
+                                        )}
+                                    </div>
+                                    <input
+                                        id={`${fieldId}-timeline`}
+                                        type="range"
+                                        min={1}
+                                        max={snapshot.version}
+                                        value={timelineValue}
+                                        onChange={(event) => setDraftVersion(Number(event.target.value))}
+                                        aria-valuetext={`Version ${timelineValue} of ${snapshot.version}`}
+                                        className="mt-1 w-full"
+                                        disabled={snapshot.version < 2}
+                                    />
+                                </section>
 
-                        {categories.length > 0 && (
-                            <section className="border-t border-edge px-3 py-2" aria-label="Legend">
-                                <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-text-3 uppercase">Legend</h3>
-                                <ul className="flex flex-wrap gap-1.5">
-                                    {categories.map(({ category, count }) => (
-                                        <li key={category} className="rounded-full border border-edge bg-surface-2 px-2 py-0.5 text-[11px] text-text-2">
-                                            {category} <span className="text-text-3">{count}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
+                                <section className="border-t border-edge px-3 py-2" aria-label="Phases">
+                                    <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-text-3 uppercase">
+                                        <Layers size={12} aria-hidden="true" /> Phases
+                                    </h3>
+                                    <ul className="space-y-1">
+                                        {snapshot.phases.map((phase) => {
+                                            const hidden = hiddenPhases.has(phase.id);
+                                            return (
+                                                <li key={phase.id} className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => togglePhase(phase.id)}
+                                                        aria-pressed={!hidden}
+                                                        aria-label={`${hidden ? 'Show' : 'Hide'} phase ${phase.id}: ${phase.name}`}
+                                                        className="rounded p-1 text-text-3 hover:bg-surface-2 hover:text-text-1"
+                                                    >
+                                                        {hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                                                    </button>
+                                                    <span className={clsx('min-w-0 flex-1', hidden && 'opacity-50')}>
+                                                        <SharedMapPhaseChip phase={phase} />
+                                                    </span>
+                                                    <span className="shrink-0 text-[11px] text-text-3">
+                                                        {phase.featureCount} {phase.status === 'open' ? '· open' : ''}
+                                                    </span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+
+                                {categories.length > 0 && (
+                                    <section className="border-t border-edge px-3 py-2" aria-label="Legend">
+                                        <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-text-3 uppercase">Legend</h3>
+                                        <ul className="flex flex-wrap gap-1.5">
+                                            {categories.map(({ category, count }) => (
+                                                <li key={category} className="rounded-full border border-edge bg-surface-2 px-2 py-0.5 text-[11px] text-text-2">
+                                                    {category} <span className="text-text-3">{count}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </section>
+                                )}
+
+                                <FeatureList features={visible} snapshot={snapshot} />
+                                <p className="border-t border-edge px-3 py-1.5 text-[11px] text-text-3">
+                                    Azure Maps{snapshot.attribution ? ` · ${snapshot.attribution}` : ''}
+                                </p>
+                            </div>
                         )}
-
-                        <FeatureList features={visible} snapshot={snapshot} />
-                        <p className="border-t border-edge px-3 py-1.5 text-[11px] text-text-3">
-                            Azure Maps{snapshot.attribution ? ` · ${snapshot.attribution}` : ''}
-                        </p>
                     </div>
                 )}
             </div>

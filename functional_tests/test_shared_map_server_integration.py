@@ -199,11 +199,13 @@ def test_routes_are_secured_and_registered():
     print("Testing the shared map routes...")
     source = (APP_DIR / "route_backend_shared_maps.py").read_text(encoding="utf-8")
     routes = re.findall(r"@bp\.route\(([^)]*)\)\n(\s*@[^\n]+\n){3}", source)
-    assert len(routes) == 5, routes
+    assert len(routes) == 7, routes
     for block in re.finditer(r"@bp\.route\([^)]*\)\n((?:\s*@[^\n]+\n){3})", source):
         decorators = [line.strip() for line in block.group(1).strip().splitlines()]
         assert decorators == ["@swagger_route(security=get_auth_security())", "@login_required", "@user_required"], decorators
-    assert 'methods=["GET"]' in source and "POST" not in source, "nothing in the shared map routes writes to a map"
+    # Going back to an earlier version is all a browser can do to a map through these routes.
+    writes = re.findall(r'@bp\.route\("([^"]+)", methods=\["(?!GET)[A-Z]+"\]\)', source)
+    assert writes == ["/api/shared-maps/<map_id>/restore", "/api/shared-maps/<map_id>/changes/<change_id>/undo"], writes
     # The routes check IDs with the same patterns the map server client enforces on every URL it builds.
     for pattern in ("MAP_ID_PATTERN.fullmatch", "TILESET_PATTERN.fullmatch", "PHASES_PATTERN"):
         assert pattern in source, pattern

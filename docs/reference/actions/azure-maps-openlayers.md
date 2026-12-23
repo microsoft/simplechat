@@ -114,6 +114,10 @@ the new chat the map opens in a panel beside the conversation, or full screen, w
 a legend by category, a timeline to replay earlier versions, and changes outlined as they arrive. The map button in the
 conversation header opens it too. The classic chat opens the map on a page of its own.
 
+From **1.0.434**, the map's **History** tab lists every change. Its owner, or an Owner or Admin of the map's group, can undo
+one change or restore an earlier version there. Agents can't do either; ask them to correct a feature instead. Each undo and
+restore is itself a change in the history.
+
 ## Location lookups
 
 From version **1.0.346**, an action can look places up in Azure Maps, with either map source. Without lookups, an agent
