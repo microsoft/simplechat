@@ -87,7 +87,10 @@ from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, InputBinding, ResultContractError, output_name,
 )
 from functions_orchestration_visuals import collect_run_charts, place_chart_blocks
-from functions_orchestration_workflow_availability import stored_workflow_finding, workflow_finding_text
+from functions_orchestration_run_record import step_outcome
+from functions_orchestration_workflow_availability import (
+    stored_workflow_finding, workflow_create_finding, workflow_finding_text,
+)
 
 
 KIND_ANSWER = 'answer'
@@ -1529,6 +1532,50 @@ def proposed_workflow_reports(step, workflow_proposals):
                 report['missing_actions'] = list(outcome['missing_actions'])
         reports.append(report)
     return reports
+
+
+def workflow_proposal_step_outcome(outcome):
+    """What came of a workflow_propose step, for the run's record (from 1.0.424).
+
+    ``outcome`` is ``functions_orchestration_workflows.workflow_proposal_outcome``. The step ends
+    ``completed`` whether its proposal waits for approval or cannot be created, so the state alone
+    says neither; in run 27 "nothing is created until you approve" was reported as different from
+    a record that showed the step completed.
+    """
+    if outcome['status'] == PROPOSAL_OUTCOME_READY:
+        statement = (
+            'a workflow is proposed on a card for approval; nothing is created or scheduled until it is '
+            'approved there'
+        )
+    elif outcome['status'] == PROPOSAL_OUTCOME_UNAVAILABLE:
+        statement = f"the proposed workflow cannot be created as planned: {outcome['reason_text']}"
+    else:
+        statement = 'no workflow proposal was prepared'
+    return step_outcome(
+        statement, status=outcome['status'], reason=outcome.get('reason'),
+        reason_text=outcome.get('reason_text'), finding=deepcopy(outcome.get('finding')),
+        missing_actions=list(outcome.get('missing_actions') or ()) or None,
+    )
+
+
+def refused_requests(step, workflow_planning=None):
+    """What the run was refused before it had a step, each with its closed code (from 1.0.424).
+
+    The deliverables the plan marks unavailable, as the answer step was told them, and the limit on
+    workflows created from chat when it is reached, by the finding stored with the turn. No step of the
+    plan stands for either, so the record cannot hold them, and a true statement of the limit could
+    not be confirmed (run 27).
+    """
+    refused = [
+        {'what': entry['description'], 'code': entry['reason'], 'reason': entry['message']}
+        for entry in step.get('deliverable_context') or ()
+        if isinstance(entry, dict) and entry.get('relation') == 'unavailable'
+    ]
+    finding = workflow_create_finding(workflow_planning)
+    if finding is not None:
+        refused = [entry for entry in refused if entry['code'] != finding['code']]
+        refused.append({**finding, 'reason': workflow_finding_text(finding)})
+    return refused
 
 
 def _workflow_proposal_guidance(entry, outcome):

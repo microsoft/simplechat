@@ -479,6 +479,7 @@
     "functions_orchestration_result_contracts": "base",
     "functions_orchestration_result_runtime": "services",
     "functions_orchestration_results": "services",
+    "functions_orchestration_run_record": "base",
     "functions_orchestration_runs": "services",
     "functions_orchestration_scheduler": "services",
     "functions_orchestration_schema": "services",
