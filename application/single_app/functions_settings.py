@@ -1948,6 +1948,9 @@ def get_settings(use_cosmos=False, include_source=False):
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
+        # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
+        'enable_geospatial_action': True,
+        'geospatial_max_vertices': 20000,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,

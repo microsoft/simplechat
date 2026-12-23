@@ -212,6 +212,12 @@ from functions_msgraph_operations import (
 )
 from functions_m365_operations import M365_PLUGIN_TYPES, get_m365_action_definition, get_m365_default_config
 from functions_m365_enterprise import get_m365_source_policy
+from geospatial_settings import (
+    GEOSPATIAL_PLUGIN_TYPE,
+    GEOSPATIAL_SWITCHED_OFF_MESSAGE,
+    apply_geospatial_defaults,
+    is_geospatial_enabled,
+)
 from planetary_computer_settings import (
     PLANETARY_COMPUTER_DISPLAY_NAME,
     PLANETARY_COMPUTER_PLUGIN_TYPE,
@@ -484,18 +490,24 @@ def _apply_plugin_runtime_defaults(plugin_payload):
     elif plugin_type == PLANETARY_COMPUTER_PLUGIN_TYPE:
         apply_planetary_computer_defaults(plugin_payload)
 
+    elif plugin_type == GEOSPATIAL_PLUGIN_TYPE:
+        apply_geospatial_defaults(plugin_payload)
+
     return plugin_payload
 
 
-def _planetary_computer_save_error(plugin_to_save, scope, existing=None):
-    """Why a Planetary Computer action may not be saved in this scope, or None.
+def _action_type_save_error(plugin_to_save, scope, existing=None):
+    """Why an action of a type that an admin can turn off may not be saved in this scope, or None.
 
     Turned off, the type cannot be created. A saved action may still be kept, because a personal save
     sends every action back and would otherwise fail on this one; it does not run while turned off.
     """
-    if plugin_to_save.get('type') != PLANETARY_COMPUTER_PLUGIN_TYPE:
+    action_type = plugin_to_save.get('type')
+    kept = isinstance(existing, dict) and existing.get('type') == action_type
+    if action_type == GEOSPATIAL_PLUGIN_TYPE:
+        return None if kept or is_geospatial_enabled(get_settings()) else GEOSPATIAL_SWITCHED_OFF_MESSAGE
+    if action_type != PLANETARY_COMPUTER_PLUGIN_TYPE:
         return None
-    kept = isinstance(existing, dict) and existing.get('type') == PLANETARY_COMPUTER_PLUGIN_TYPE
     if not kept and not is_planetary_computer_enabled(get_settings()):
         return SWITCHED_OFF_MESSAGE
     return planetary_computer_scope_error(plugin_to_save, scope)
@@ -868,6 +880,8 @@ def get_plugin_types(allowed_type_filter=None, m365_scope=None):
     types = list(type_entries.values())
     if callable(allowed_type_filter):
         types = [plugin_type for plugin_type in types if allowed_type_filter(plugin_type.get('type'))]
+    if not is_geospatial_enabled(get_settings()):
+        types = [plugin_type for plugin_type in types if plugin_type.get('type') != GEOSPATIAL_PLUGIN_TYPE]
     if not is_planetary_computer_enabled(get_settings()):
         types = [plugin_type for plugin_type in types if plugin_type.get('type') != PLANETARY_COMPUTER_PLUGIN_TYPE]
     if m365_scope == 'global':
@@ -1632,12 +1646,12 @@ def _prepare_personal_action_payload(user_id, plugin, *, editor=False, existing=
     plugin_to_save.setdefault('endpoint', '')
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
-    planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_PERSONAL, existing)
-    if planetary_computer_error and editor:
+    action_type_error = _action_type_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_PERSONAL, existing)
+    if action_type_error and editor:
         # The editor shows a returned error as a general one; this one says what to do.
-        raise WorkspaceAuthoringValidation(planetary_computer_error)
-    if planetary_computer_error:
-        return None, (jsonify({'error': planetary_computer_error}), 400)
+        raise WorkspaceAuthoringValidation(action_type_error)
+    if action_type_error:
+        return None, (jsonify({'error': action_type_error}), 400)
     try:
         validate_action_connection_update(existing, plugin_to_save, plugin if submitted is None else submitted)
     except WorkspaceAuthoringValidation as exc:
@@ -1719,9 +1733,9 @@ def _prepare_group_action_payload(user_id, group_id, plugin, settings, existing)
     plugin_to_save.setdefault('endpoint', '')
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
-    planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GROUP, existing)
-    if planetary_computer_error:
-        raise WorkspaceAuthoringValidation(planetary_computer_error)
+    action_type_error = _action_type_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GROUP, existing)
+    if action_type_error:
+        raise WorkspaceAuthoringValidation(action_type_error)
     try:
         _validate_action_identity_for_scope(
             plugin_to_save,
@@ -1800,9 +1814,9 @@ def _prepare_global_action_payload(user_id, plugin, settings, existing):
     plugin_to_save.setdefault('endpoint', '')
     _apply_plugin_runtime_defaults(plugin_to_save)
     plugin_type = plugin_to_save['type']
-    planetary_computer_error = _planetary_computer_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GLOBAL, existing)
-    if planetary_computer_error:
-        raise WorkspaceAuthoringValidation(planetary_computer_error)
+    action_type_error = _action_type_save_error(plugin_to_save, WORKSPACE_IDENTITY_SCOPE_GLOBAL, existing)
+    if action_type_error:
+        raise WorkspaceAuthoringValidation(action_type_error)
     allowed_types = discover_plugin_types(include_legacy=existing is not None)
     if allowed_types is not None and plugin_type not in allowed_types:
         return None, (jsonify({'error': 'This action type is not available.'}), 400)
@@ -2663,9 +2677,9 @@ def add_plugin():
             return jsonify({'error': LEGACY_ACTION_CREATION_MESSAGE}), 400
         governance_policy_payload = new_plugin.pop('governance_policy', None) if isinstance(new_plugin, dict) else None
         _apply_plugin_runtime_defaults(new_plugin)
-        planetary_computer_error = _planetary_computer_save_error(new_plugin, WORKSPACE_IDENTITY_SCOPE_GLOBAL)
-        if planetary_computer_error:
-            return jsonify({'error': planetary_computer_error}), 400
+        action_type_error = _action_type_save_error(new_plugin, WORKSPACE_IDENTITY_SCOPE_GLOBAL)
+        if action_type_error:
+            return jsonify({'error': action_type_error}), 400
         new_plugin = apply_plugin_validation_defaults(new_plugin)
         
         # Strict validation with dynamic allowed types
@@ -2784,11 +2798,11 @@ def edit_plugin(plugin_name):
                 return jsonify({'error': 'Action not found.'}), 404
         governance_policy_payload = updated_plugin.pop('governance_policy', None) if isinstance(updated_plugin, dict) else None
         _apply_plugin_runtime_defaults(updated_plugin)
-        planetary_computer_error = _planetary_computer_save_error(
+        action_type_error = _action_type_save_error(
             updated_plugin, WORKSPACE_IDENTITY_SCOPE_GLOBAL, existing,
         )
-        if planetary_computer_error:
-            return jsonify({'error': planetary_computer_error}), 400
+        if action_type_error:
+            return jsonify({'error': action_type_error}), 400
         updated_plugin = apply_plugin_validation_defaults(updated_plugin)
         
         # Strict validation with dynamic allowed types

@@ -6333,6 +6333,29 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
         },
     ],
+    "geospatial-card": [
+        {
+            "key": "enable_geospatial_action",
+            "type": "switch",
+            "label": "Enable Geospatial Actions",
+            "help": (
+                "Lets agents compute distances, areas, buffers and overlaps, and convert coordinates between systems. "
+                "The work is done inside SimpleChat and nothing is sent to another service. While this is off, the "
+                "action type cannot be created and saved actions of the type do not run."
+            ),
+            "default": True,
+        },
+        {
+            "key": "geospatial_max_vertices",
+            "type": "number",
+            "label": "Most Vertices per Geometry",
+            "help": "The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.",
+            "default": 20000,
+            "min": 100,
+            "max": 100000,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
+        },
+    ],
     "planetary-computer-card": [
         {
             "key": "enable_planetary_computer_action",
