@@ -387,10 +387,10 @@ change. A personal map's owner, or an Owner or Admin of the map's group, can und
 one change or restore an earlier version. That needs map server version 0.6.0.
 Turn it off for everyone with **Allow Restoring Map Versions**.
 
-From **1.0.386**, **Allow Ask AI on Maps** adds an **Ask AI** tab, where people ask
+From **1.0.389**, **Allow Ask AI on Maps** adds an **Ask AI** tab, where people ask
 about a map or describe a change to it. It is off until you turn it on, because
 what is on the map goes to the person's chat model. It needs map server version
-0.7.0. To let it find places by name, turn on **Allow Location Lookups** as well. See
+0.8.0. To let it find places by name, turn on **Allow Location Lookups** as well. See
 [Map Ask AI and history](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/MAP_ASK_AI_AND_HISTORY.md).
 
 SimpleChat checks that a person can open the conversation or the document before

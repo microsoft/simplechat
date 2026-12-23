@@ -100,7 +100,7 @@ An action can sign in with SimpleChat's own identity. `auth.type` is `identity` 
   success, without parameters or error text.
 - Automatic dependency tracking is off for the calls, because it records whole URLs.
 - The subscription key goes in a header, never in the URL.
-- From 1.0.386, a place looked up in a shared map's Ask AI tab counts against the same limits.
+- From 1.0.389, a place looked up in a shared map's Ask AI tab counts against the same limits.
 - A limit counter holds a SHA-256 of the person's or conversation's ID and a count.
 
 ## Usage

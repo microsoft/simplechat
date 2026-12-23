@@ -1,6 +1,6 @@
 // test_v2_shared_map_assist_logic.mjs
-// Version: 1.0.386
-// Implemented in: 1.0.386
+// Version: 1.0.389
+// Implemented in: 1.0.389
 // Executes the real V2 helpers behind Ask AI on a shared map: how an answer becomes the words in the thread,
 // that a view moves the map only to a real place, which earlier turns a follow-up sends, and that the tab is
 // offered only when SimpleChat says so and the map is live.

@@ -2,8 +2,8 @@
 # test_map_assist.py
 """
 Functional test for Ask AI on shared maps.
-Version: 1.0.386
-Implemented in: 1.0.386
+Version: 1.0.389
+Implemented in: 1.0.389
 
 This test ensures that an instruction becomes one change made as the person who asked, that a position only ever comes
 from a lookup, something on the map or numbers the person typed, that what the model gets wrong goes back to it and
@@ -400,7 +400,7 @@ def test_the_switch_an_older_map_server_and_strangers():
         assert here.snapshot()["access"]["can_ask"] is False
         assert here.ask("What is here?").status_code == 404
         STATE["settings"]["enable_map_ask_ai"] = True
-        here.modules.functions_shared_maps._SERVER_VERSIONS.put(STATE["settings"]["shared_map_server_url"], (0, 6, 0))
+        here.modules.functions_shared_maps._SERVER_VERSIONS.put(STATE["settings"]["shared_map_server_url"], (0, 7, 0))
         assert here.snapshot()["access"]["can_ask"] is False
         assert here.ask("What is here?").status_code == 503
         assert here.assistant.asked == []

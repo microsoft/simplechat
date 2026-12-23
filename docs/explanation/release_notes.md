@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.386)**
+### **(v1.0.389)**
 
 #### New Features
 
@@ -12,7 +12,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Each instruction is one change in the map's **History**, with your name and what you asked, and can be undone there. Nothing is added to the conversation.
     *   People who can view a map but not change it can ask questions about it.
     *   It is off by default. An admin turns on **Allow Ask AI on Maps** in **Admin Settings > Actions > Shared Map Server**. Finding places by name also needs **Allow Location Lookups**.
-    *   This needs shared map server version 0.7.0. Until you deploy the map server again, the tab isn't shown.
+    *   This needs shared map server version 0.8.0. Until you deploy the map server again, the tab isn't shown.
     *   (Ref: `functions_map_assist.py`, `map_assist_geometry.py`, `route_backend_shared_maps.py`, `MapAssistPanel.tsx`, `mapPopup.ts`, `mapserver/engine.py`, `test_map_assist.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
 
 ### **(v1.0.384)**

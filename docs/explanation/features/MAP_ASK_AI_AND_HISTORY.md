@@ -1,12 +1,12 @@
 # Map Ask AI and history
 
 Implemented in version: **1.0.383** (the typed operations and the shared map server's part), **1.0.384** (history, undo and
-restore) and **1.0.386** (Ask AI on shared maps).
+restore) and **1.0.389** (Ask AI on shared maps).
 
 GitHub issues: [#2276](https://github.com/microsoft/simplechat/issues/2276), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
 
-Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.7.0` or later (`0.6.0` for
+Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.8.0` or later (`0.6.0` for
 history without Ask AI), and
 [imagery layers](MAP_RASTER_LAYERS.md), which some of the operations change.
 
@@ -20,7 +20,7 @@ feature is built in steps:
 |---|---|
 | The typed operations, and applying a list of them as one change | Built in 1.0.383 |
 | Undoing a change and restoring a version, with the History tab | Built in 1.0.384 |
-| Ask AI on shared maps | Built in 1.0.386 |
+| Ask AI on shared maps | Built in 1.0.389 |
 | Ask AI and history on maps inside an answer | Not built yet |
 
 ## Ask AI

@@ -56,7 +56,7 @@ OPERATIONS_SERVER_VERSION = (0, 5, 0)
 # The first map server that can restore a version and undo a change.
 RESTORE_SERVER_VERSION = (0, 6, 0)
 # The first map server that knows a request sent again, and reads features by id.
-ASK_AI_SERVER_VERSION = (0, 7, 0)
+ASK_AI_SERVER_VERSION = (0, 8, 0)
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
