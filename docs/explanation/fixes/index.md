@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [The Answer Check Reads What Each Step Did Fix](ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md)
 - [Control Center Group Delete Cleanup Fix](CONTROL_CENTER_GROUP_DELETE_CLEANUP_FIX.md)
 - [Agent Table Answer Kept Fix](AGENT_TABLE_ANSWER_KEPT_FIX.md)
 - [V2 New Chat First Message Fix](V2_NEW_CHAT_FIRST_MESSAGE_FIX.md)
