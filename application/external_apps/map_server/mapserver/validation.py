@@ -45,6 +45,7 @@ COLOR_PATTERN = re.compile(
 MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")
 FEATURE_ID_PATTERN = re.compile(r"^F-\d{4,7}$")
 PHASE_ID_PATTERN = re.compile(r"^P\d{1,3}$")
+CHANGE_ID_PATTERN = re.compile(r"^C-\d{6,8}$")
 CONVERSATION_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:@-]{1,128}$")
 
 
@@ -84,6 +85,12 @@ def require_phase_id(phase_id: str) -> str:
     if not PHASE_ID_PATTERN.fullmatch(str(phase_id or "")):
         raise not_found("phase_not_found", "Phase not found.")
     return phase_id
+
+
+def require_change_id(change_id: str) -> str:
+    if not CHANGE_ID_PATTERN.fullmatch(str(change_id or "")):
+        raise not_found("change_not_found", "Change not found.")
+    return change_id
 
 
 def normalize_conversation_id(value: Any) -> str:

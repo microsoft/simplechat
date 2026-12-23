@@ -6,6 +6,9 @@ Document and tag references in the plan editor added in version: **0.261.201**.
 
 Options for the workflow editor's **Ask AI** tab added in version: **0.261.213**.
 
+Used by **Ask AI** on shared maps from version **1.0.389** ([Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md)). A map's
+thread is kept in the page only, like the image editor's.
+
 Application version tracking: `application\single_app\config.py`.
 
 Related issues: #1552 (the shared thread), #1556 (`#` document references) and #1548 (the

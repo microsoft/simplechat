@@ -165,6 +165,7 @@ import { readConversationParam } from '../lib/conversationUrl';
 import { refreshNotificationCount } from './notificationStore';
 import { useBootstrapStore } from './bootstrapStore';
 import { useContextUsageStore } from './contextUsageStore';
+import { useInlineMapStore } from './inlineMapStore';
 import { currentConnection, useTokenAllowanceStore } from './tokenAllowanceStore';
 import { adoptConversationModeDraft, conversationModes, forgetConversationMode, type DraftModeChoice } from '../lib/conversationMode';
 import { composerAttachmentDrafts, composerAttachmentOwner } from '../lib/composerAttachmentDrafts';
@@ -884,7 +885,7 @@ function describeBlockRevisionError(error: unknown, fallback: string): string {
  * Empty while an agent is selected or no model is, and the server then uses the default model,
  * as it would for a chat request that names none.
  */
-function composerModelIdentity(): ModelIdentity {
+export function composerModelIdentity(): ModelIdentity {
     const selectionKey = useContextUsageStore.getState().selectedModel?.selectionKey;
     if (!selectionKey) {
         return {};
@@ -2379,6 +2380,16 @@ function attachCollaborationEvents(conversationId: string): void {
             }));
             if (updatedByUserId && updatedByUserId !== currentUserId()) {
                 toast.info('An image in this conversation was changed.');
+            }
+        },
+
+        onMapRevised: (artifactId, updatedByUserId) => {
+            if (!stillOpen()) {
+                return;
+            }
+            useInlineMapStore.getState().noteChange(artifactId);
+            if (updatedByUserId && updatedByUserId !== currentUserId()) {
+                toast.info('A map in this conversation was edited.');
             }
         },
 

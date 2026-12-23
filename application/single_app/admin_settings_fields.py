@@ -6284,6 +6284,28 @@ ADMIN_SETTINGS_FIELDS = {
             "placeholder": "api://00000000-0000-0000-0000-000000000000",
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
+        {
+            "key": "enable_map_ask_ai",
+            "type": "switch",
+            "label": "Allow Ask AI on Maps",
+            "help": (
+                "Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map "
+                "in an answer in its editor. What is on the map goes to the person's chat model. Finding places by name also "
+                "needs the shared map server and Allow Location Lookups."
+            ),
+            "default": False,
+        },
+        {
+            "key": "enable_map_restore",
+            "type": "switch",
+            "label": "Allow Restoring Map Versions",
+            "help": (
+                "Lets a map's owner, or an Owner or Admin of its group, put a shared map back to an earlier version or "
+                "undo one change. Everyone who can open the map sees its history either way."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
     ],
     # Location lookups add functions to Azure Maps actions that turn them on. Azure Maps bills each one, so
     # they are off until an admin allows them, and counted per person and per conversation.

@@ -32,12 +32,14 @@ from .lookups import (
 from .models import (
     AddFeaturesRequest,
     AddLayerRequest,
+    ApplyOperationsRequest,
     CreateMapRequest,
     GeocodeRequest,
     LinkConversationRequest,
     PointRequest,
     ReachableAreaRequest,
     RemoveLayerRequest,
+    RestoreMapRequest,
     RetractFeatureRequest,
     RouteRequest,
     SearchRequest,
@@ -258,6 +260,33 @@ def create_app(
     async def archive_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
         return await engine.archive_map(actor, map_id)
 
+    @app.post("/v1/maps/{map_id}:apply")
+    async def apply_operations(
+        map_id: str,
+        body: ApplyOperationsRequest,
+        if_match: str = Header(default="", alias="If-Match", max_length=128),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.apply_operations(actor, map_id, body, if_match)
+
+    # A large restore or undo answers status "in_progress". The same call again carries on with it.
+    @app.post("/v1/maps/{map_id}:restore")
+    async def restore_map(
+        map_id: str,
+        body: RestoreMapRequest,
+        if_match: str = Header(default="", alias="If-Match", max_length=128),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.restore_map(actor, map_id, body.to_version, if_match)
+
+    @app.post("/v1/maps/{map_id}/changes/{change_id}:undo")
+    async def undo_change(
+        map_id: str, change_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.undo_change(actor, map_id, change_id)
+
     @app.get("/v1/maps/{map_id}")
     async def get_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
         return await engine.get_map(actor, map_id)
@@ -329,6 +358,7 @@ def create_app(
     @app.get("/v1/maps/{map_id}/features")
     async def list_features(
         map_id: str,
+        ids: str = Query(default="", max_length=1000),
         phase_id: str = Query(default="", max_length=8),
         category: str = Query(default="", max_length=40),
         kind: str = Query(default="", max_length=8),
@@ -341,7 +371,7 @@ def create_app(
         engine: MapEngine = Depends(get_engine),
     ):
         return await engine.list_features(
-            actor, map_id, phase_id=phase_id, category=category, kind=kind, status=status,
+            actor, map_id, ids=[item.strip() for item in ids.split(",") if item.strip()], phase_id=phase_id, category=category, kind=kind, status=status,
             since_version=since_version, bbox=bbox, limit=limit, cursor=cursor,
         )
 

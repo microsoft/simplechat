@@ -2,6 +2,30 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.390)**
+
+#### New Features
+
+*   **Edit a Map Inside an Answer**
+    *   A map an agent drew in an answer now has an **Edit** button. Describe a change, such as renaming a place, drawing a line between two of them or switching to satellite imagery, and that map changes. No new message and no second map.
+    *   **History** in the editor lists each version, with who asked for it and what they asked. **Restore** goes back to any of them, including the map the answer was made with.
+    *   The version you keep is the one the chat shows in both interfaces, the one the model uses as context later, and the one an export carries. In a shared conversation, everyone who takes part can edit, and the others see the map change.
+    *   It uses the same switch as Ask AI on shared maps, **Allow Ask AI on Maps**, which is off by default. It doesn't need the shared map server, except to find places by name.
+    *   (Ref: `inline_map_payload.py`, `functions_inline_map_history.py`, `route_backend_inline_maps.py`, `functions_message_artifacts.py`, `InlineMapEditor.tsx`, `InlineMapCard.tsx`, `test_inline_map_editor.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.389)**
+
+#### New Features
+
+*   **Ask AI on Shared Maps**
+    *   A shared map's side panel can have an **Ask AI** tab. Describe a change, such as "add the ferry terminal at 801 Alaskan Way" or "draw a line from the pier to the lighthouse", and it is made on the map for everyone. Or ask a question, such as how far apart two places are. A feature's popup has **Ask AI about this**.
+    *   A place is never put on the map from what the model remembers. Its position comes from a place lookup, something already on the map, or a longitude and latitude you type. If more than one place could be meant, it lists them and asks.
+    *   Each instruction is one change in the map's **History**, with your name and what you asked, and can be undone there. Nothing is added to the conversation.
+    *   People who can view a map but not change it can ask questions about it.
+    *   It is off by default. An admin turns on **Allow Ask AI on Maps** in **Admin Settings > Actions > Shared Map Server**. Finding places by name also needs **Allow Location Lookups**.
+    *   This needs shared map server version 0.8.0. Until you deploy the map server again, the tab isn't shown.
+    *   (Ref: `functions_map_assist.py`, `map_assist_geometry.py`, `route_backend_shared_maps.py`, `MapAssistPanel.tsx`, `mapPopup.ts`, `mapserver/engine.py`, `test_map_assist.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
 ### **(v1.0.385)**
 
 #### New Features
@@ -13,6 +37,28 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Maps don't draw imagery layers yet, so leave **Imagery Layers on Maps** off for now. That comes in the next version of this work.
     *   (Ref: `functions_map_layer_builder.py`, `functions_shared_map_action.py`, `planetary_computer_plugin.py`, `test_map_layer_functions.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
 
+### **(v1.0.384)**
+
+#### New Features
+
+*   **Shared Maps Have a History You Can Go Back Through**
+    *   A shared map's side panel has a new **History** tab that lists every change: what it did, who made it, when, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as it was after any change on screen. The classic map viewer has the same list.
+    *   **Undo this change** takes back one change, and leaves alone anything a later change also touched. **Restore this version** puts the map's places, routes, areas, imagery layers and basemap back exactly as they were. Both ask first, are recorded as new changes, and can be undone.
+    *   A personal map's owner, and the Owner and Admins of a group, can undo and restore. Document Managers can still change a group's map through an agent but can't roll it back. Everyone who can open a map sees its history.
+    *   Phases, their names, and the map's title stay as they are, because the map keeps no earlier versions of them.
+    *   An admin can turn undo and restore off with **Allow Restoring Map Versions** in **Admin Settings > Actions > Shared Map Server**. It is on by default.
+    *   This needs shared map server version 0.6.0. Until you deploy the map server again, the list works and undo and restore aren't offered.
+    *   (Ref: `mapserver/history.py`, `mapserver/engine.py`, `functions_map_history.py`, `route_backend_shared_maps.py`, `MapHistoryPanel.tsx`, `shared-map-history.js`, `test_map_restore_and_undo.py`, `test_map_history_access.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.383)**
+
+#### New Features
+
+*   **The Shared Map Server Can Apply Several Changes as One**
+    *   The map server accepts a list of typed changes, such as adding a place, moving it, hiding an imagery layer or starting a phase, and applies them as one version of the map with one entry in its change log. If any of them can't be done, none is, and the answer says what is wrong with each.
+    *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
+    *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
+    *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
 ### **(v1.0.378)**
 
 #### New Features

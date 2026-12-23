@@ -44,6 +44,7 @@ from functions_group_document_access import (
 from functions_notifications import create_notification
 from functions_settings import get_settings
 from functions_shared_maps import (
+    GROUP_RESTORE_ROLES,
     GROUP_WRITE_ROLES,
     MAP_ID_PATTERN,
     VIA_CONVERSATION,
@@ -103,6 +104,10 @@ class MapAccess:
     @property
     def can_write(self) -> bool:
         return self.live and self.actor.can_write
+
+    @property
+    def can_restore(self) -> bool:
+        return self.can_write and self.actor.can_restore
 
     def version_to_show(self, requested: Optional[int]) -> Optional[int]:
         if self.live or self.pinned_version is None:
@@ -347,7 +352,7 @@ def _refuse(answer=NOT_FOUND):
 
 def _personal_access(user_id: str, document: Mapping) -> Optional[Dict[str, Any]]:
     if document.get("user_id") == user_id:
-        return {"via": VIA_DOCUMENT, "can_write": True}
+        return {"via": VIA_DOCUMENT, "can_write": True, "can_restore": True}
     if any(entry in (user_id, f"{user_id},approved") for entry in document.get("shared_user_ids") or []):
         return {"via": VIA_SHARE, "can_write": False}
     return None
@@ -361,7 +366,7 @@ def _group_access(user_id: str, document: Mapping, group_id: str) -> Optional[Di
     status = _group_document_share_status(document, group_id)
     if status == "owner":
         can_write = role in GROUP_WRITE_ROLES and group.get("status", "active") == "active"
-        return {"via": VIA_DOCUMENT, "can_write": can_write}
+        return {"via": VIA_DOCUMENT, "can_write": can_write, "can_restore": can_write and role in GROUP_RESTORE_ROLES}
     return {"via": VIA_SHARE, "can_write": False} if status == "approved" else None
 
 
@@ -424,7 +429,7 @@ def _attached_access(actor: MapActor, attachment: Mapping) -> MapAccess:
     longer shared with them, they keep the version this conversation last showed.
     """
     scope = attachment["owner_scope"]
-    reader = replace(actor, scope=scope, can_write=False)
+    reader = replace(actor, scope=scope, can_write=False, can_restore=False)
     record = read_map_record(attachment["map_id"], scope)
     if record is not None and document_map_access(actor.user_id, record):
         return MapAccess(actor=reader, via=VIA_CONVERSATION, owner_scope=scope)
@@ -472,6 +477,7 @@ def resolve_map_access(
     return MapAccess(
         actor=MapActor(
             user_id=user_id, scope=scope, can_write=access["can_write"], display_name=display_name, via=access["via"],
+            can_restore=access.get("can_restore", False),
         ),
         via=access["via"], owner_scope=scope,
     )
