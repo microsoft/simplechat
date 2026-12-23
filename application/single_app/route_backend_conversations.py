@@ -1620,7 +1620,7 @@ def register_route_backend_conversations(bp):
 
             all_items = sanitize_saved_analysis_messages(all_items, user_id)
             all_items = hydrate_agent_citations_from_artifacts(all_items, artifact_payload_map)
-            all_items = refresh_azure_maps_message_citations(all_items)
+            all_items = refresh_azure_maps_message_citations(all_items, user_id)
             try:
                 all_items = public_history_messages(all_items, user_id)
             except (

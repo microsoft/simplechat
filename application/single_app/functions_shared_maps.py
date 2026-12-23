@@ -50,6 +50,7 @@ VIA_SYSTEM = "system"
 # The first map server that knows ``via``, archives a map and can list every map. An older one refuses
 # an actor field it doesn't know, so anything but the conversation path is held back from it.
 ARTIFACT_SERVER_VERSION = (0, 3, 0)
+LAYER_SERVER_VERSION = (0, 4, 0)
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
@@ -253,7 +254,7 @@ class _ServerVersions:
         return known[0] if known and known[1] > time.time() else None
 
     def put(self, base_url: str, version: Tuple[int, ...]) -> None:
-        keep = SERVER_VERSION_CACHE_SECONDS if version >= ARTIFACT_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= LAYER_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
         with self._lock:
             self._versions[base_url] = (version, time.time() + keep)
 
@@ -297,6 +298,16 @@ class MapServerClient:
                 503,
                 "map_server_outdated",
                 "Maps can't be opened from Documents until an admin updates the shared map server.",
+            )
+
+    def supports_layers(self) -> bool:
+        return self.server_version() >= LAYER_SERVER_VERSION
+
+    def require_layer_support(self) -> None:
+        if not self.supports_layers():
+            raise SharedMapError(
+                503, "map_server_outdated",
+                "Imagery can't be added to maps until an admin updates the shared map server.",
             )
 
     def _headers(self, actor: Optional[MapActor], *, write: bool) -> Dict[str, str]:

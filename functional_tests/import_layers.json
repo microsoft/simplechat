@@ -361,6 +361,8 @@
     "functions_m365_workflow_checkpoints": "services",
     "functions_map_artifact_jobs": "services",
     "functions_map_artifacts": "services",
+    "functions_map_layer_builder": "services",
+    "functions_map_layer_tokens": "services",
     "functions_map_layers": "services",
     "functions_markdown_task_lists": "base",
     "functions_mcp_catalog_implementations": "base",

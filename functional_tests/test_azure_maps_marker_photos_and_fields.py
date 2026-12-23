@@ -82,9 +82,11 @@ def _load_plugin():
         "semantic_kernel.functions": _module("semantic_kernel.functions", kernel_function=passthrough_decorator),
         # The action also carries the shared map functions; these tests cover the direct Azure Maps source.
         "semantic_kernel.functions.kernel_plugin": _module("semantic_kernel.functions.kernel_plugin", KernelPlugin=type("KernelPlugin", (), {})),
+        "functions_settings": _module("functions_settings", get_settings=lambda: {}),
         "functions_shared_map_action": _module(
             "functions_shared_map_action",
-            SHARED_MAP_FUNCTION_NAMES=(),
+            shared_map_functions=lambda: (),
+            invocation_context=lambda: ("user-1", "conversation-1", ""),
             SharedMapActionFunctions=type("SharedMapActionFunctions", (), {}),
         ),
         # This action turned no location lookups on (test_azure_maps_location_services.py covers those).

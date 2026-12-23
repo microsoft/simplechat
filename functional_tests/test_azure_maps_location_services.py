@@ -479,6 +479,7 @@ def test_nothing_a_person_looks_up_reaches_a_log():
 def test_switches_decide_which_functions_an_action_has():
     shared_names = [
         "open_map", "start_phase", "add_to_map", "update_map_feature", "retract_map_feature", "get_map_summary", "show_map",
+        "set_basemap",
     ]
     with app_modules() as state:
         def names(**options):

@@ -35,7 +35,11 @@ from functions_azure_maps import (
     get_azure_maps_source,
 )
 from functions_azure_maps_lookup_action import AzureMapsLookupFunctions
-from functions_shared_map_action import SHARED_MAP_FUNCTION_NAMES, SharedMapActionFunctions
+from functions_map_layer_builder import layers_from_references
+from functions_map_layer_tokens import create_layer_tile_token
+from functions_planetary_computer import CatalogError
+from functions_settings import get_settings
+from functions_shared_map_action import SharedMapActionFunctions, invocation_context, shared_map_functions
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
@@ -49,6 +53,7 @@ UNSAFE_URL_CHARACTERS = re.compile(r"[\s\"'<>\\]")
 
 
 DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
+MAX_INLINE_LAYERS = 8
 
 
 class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctions, BasePlugin):
@@ -70,7 +75,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
 
     def get_functions(self) -> List[str]:
         """Only the chosen map source's functions and the lookups the action turned on reach the model."""
-        source_functions = SHARED_MAP_FUNCTION_NAMES if self.uses_shared_map_server else DIRECT_FUNCTION_NAMES
+        source_functions = shared_map_functions() if self.uses_shared_map_server else DIRECT_FUNCTION_NAMES
         return [*source_functions, *self.enabled_lookup_functions()]
 
     def get_kernel_plugin(self, plugin_name: str = AZURE_MAPS_PLUGIN_TYPE) -> KernelPlugin:
@@ -121,7 +126,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                         "parameters": [],
                         "returns": {"type": "dict", "description": "The change, or what the map holds."},
                     }
-                    for function_name in SHARED_MAP_FUNCTION_NAMES
+                    for function_name in shared_map_functions()
                 ],
             }
         return {
@@ -180,6 +185,15 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                             "name": "tileset_id",
                             "type": "str",
                             "description": "Optional Azure Maps raster tileset ID such as microsoft.base.road or microsoft.imagery.",
+                            "required": False,
+                        },
+                        {
+                            "name": "layers_json",
+                            "type": "str",
+                            "description": (
+                                "JSON array of imagery layers to draw under the features, from the bottom one up. Each is the "
+                                "layer that an imagery action's prepare_map_layer returned, unchanged."
+                            ),
                             "required": False,
                         },
                     ],
@@ -400,6 +414,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         markers: List[Dict[str, Any]],
         areas: List[Dict[str, Any]],
         paths: List[Dict[str, Any]],
+        layers: Sequence[Dict[str, Any]] = (),
     ) -> List[Tuple[float, float]]:
         points = [
             (marker["longitude"], marker["latitude"])
@@ -414,6 +429,12 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             for longitude, latitude in path.get("coordinates", []):
                 points.append((float(longitude), float(latitude)))
 
+        if not points:
+            # A map with imagery and no features opens on the imagery.
+            for layer in layers:
+                west, south, east, north = layer["bounds"]
+                points.extend([(west, south), (east, north)])
+
         return points
 
     def _normalize_view(
@@ -422,8 +443,9 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         markers: List[Dict[str, Any]],
         areas: List[Dict[str, Any]],
         paths: List[Dict[str, Any]],
+        layers: Sequence[Dict[str, Any]] = (),
     ) -> Dict[str, Any]:
-        reference_points = self._collect_reference_points(markers, areas, paths)
+        reference_points = self._collect_reference_points(markers, areas, paths, layers)
         provided_center = raw_view.get("center")
 
         if isinstance(provided_center, Sequence) and len(provided_center) >= 2:
@@ -441,6 +463,8 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         raw_zoom = raw_view.get("zoom")
         if raw_zoom in (None, ""):
             zoom = 14 if len(markers) == 1 and not areas and not paths else 10
+            if layers and not markers and not areas and not paths:
+                zoom = max(layers[0]["min_zoom"], 8)
         else:
             zoom = int(self._coerce_float(raw_zoom, "view_json.zoom"))
 
@@ -467,6 +491,14 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             raise ValueError("tileset_id contains unsupported characters.")
         return normalized_tileset_id
 
+    def _imagery_layers(self, layers_json: Any) -> List[Dict[str, Any]]:
+        """The map's imagery, each layer with a token that loads its tiles for the person asking."""
+        if layers_json in (None, "", "[]", []):
+            return []
+        user_id, _conversation_id, _display_name = invocation_context()
+        layers = layers_from_references(user_id, layers_json, get_settings(), maximum=MAX_INLINE_LAYERS)
+        return [{**layer, "tile_token": create_layer_tile_token(layer, user_id)} for layer in layers]
+
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
     @kernel_function(
         description=(
@@ -474,7 +506,9 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             "Provide locations_json as a JSON array with longitude and latitude for each point, "
             "and optionally provide polygon areas_json or ordered paths_json using longitude/latitude coordinate pairs. "
             "A point can also carry image_url (an https link to a photo of the place), image_caption, and fields, "
-            "a list of {label, value} pairs such as a reading's time or a transponder ID, which the chat shows with the marker."
+            "a list of {label, value} pairs such as a reading's time or a transponder ID, which the chat shows with the marker. "
+            "layers_json draws imagery under the features: a JSON array of layers that an imagery action's "
+            "prepare_map_layer returned, unchanged, from the bottom one up."
         )
     )
     def create_map_visualization(
@@ -486,6 +520,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         paths_json: str = "[]",
         view_json: str = "{}",
         tileset_id: str = AZURE_MAPS_DEFAULT_TILESET_ID,
+        layers_json: str = "[]",
     ) -> dict:
         try:
             sign_in = get_azure_maps_sign_in(self.manifest)
@@ -498,13 +533,14 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             markers = [self._normalize_marker(marker, index) for index, marker in enumerate(raw_locations)]
             areas = [self._normalize_area(area, index) for index, area in enumerate(raw_areas)]
             paths = [self._normalize_path(path, index) for index, path in enumerate(raw_paths)]
-            if not markers and not areas and not paths:
-                raise ValueError("Provide at least one marker in locations_json, one path in paths_json, or one polygon in areas_json.")
+            layers = self._imagery_layers(layers_json)
+            if not markers and not areas and not paths and not layers:
+                raise ValueError("Provide at least one marker in locations_json, one path in paths_json, one polygon in areas_json, or one layer in layers_json.")
 
             normalized_title = str(title or "").strip() or "Interactive Map"
             normalized_summary = str(summary or "").strip()
             normalized_tileset_id = self._normalize_tileset_id(tileset_id)
-            view = self._normalize_view(raw_view, markers, areas, paths)
+            view = self._normalize_view(raw_view, markers, areas, paths, layers)
             tile_proxy_token = create_tile_proxy_token(sign_in)
 
             map_payload = {
@@ -526,6 +562,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                 "paths": paths,
                 "areas": areas,
                 "source_action_name": str(self.manifest.get("name") or AZURE_MAPS_PLUGIN_TYPE),
+                **({"layers": layers} if layers else {}),
             }
 
             marker_count = len(markers)
@@ -538,6 +575,8 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                 feature_counts.append(f"{path_count} path{'s' if path_count != 1 else ''}")
             if area_count:
                 feature_counts.append(f"{area_count} area{'s' if area_count != 1 else ''}")
+            if layers:
+                feature_counts.append(f"{len(layers)} imagery layer{'s' if len(layers) != 1 else ''}")
             feature_summary = ', '.join(feature_counts) if feature_counts else '0 features'
             summary_text = f"Prepared an interactive Azure Maps view with {feature_summary}."
             ignored_images = sum(
@@ -562,6 +601,8 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                 "error": str(exc),
                 "error_type": "validation",
             })
+        except CatalogError as exc:
+            return failed_result({"success": False, "error": exc.message, "error_type": exc.error_type})
         except Exception as exc:
             log_event(
                 f"[AZURE_MAPS_PLUGIN] Failed to build Azure Maps visualization: {exc}",

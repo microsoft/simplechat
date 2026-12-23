@@ -406,5 +406,26 @@ def test_index_presets_divide_a_difference_by_its_sum():
         assert preset["parameters"]["rescale"] == f"{preset['legend']['min']},{preset['legend']['max']}"
 
 
+# --- Imagery for a map --------------------------------------------------------------------------
+
+def test_a_layer_is_prepared_for_a_map_and_changes_none(world):
+    plugin = world.action()
+    assert "prepare_map_layer" not in plugin.get_functions()
+    refused = plugin.prepare_map_layer(S2, json.dumps([SCENE_ID]), "ndvi")
+    assert refused["success"] is False and world.server.calls == []
+    world.settings["enable_map_raster_layers"] = True
+    assert plugin.get_functions()[-1] == "prepare_map_layer" and "prepare_map_layer" in plugin.READ_ONLY_FUNCTIONS
+    plugin.manifest["id"] = "imagery-1"
+    result = plugin.prepare_map_layer(S2, json.dumps([SCENE_ID]), "ndvi")
+    assert result["success"] is True, result
+    assert (result["layer"]["item_ids"], result["layer"]["render"], result["on_a_map"]) == ([SCENE_ID], "ndvi", False)
+    assert result["acquired_at"].startswith("2026-08-24") and result["legend"]["type"] == "ramp"
+    asked = world.server.calls[-1]
+    assert (asked.method, asked.json["ids"], asked.json["limit"]) == ("POST", [SCENE_ID], 1)
+    _assert_no_address(result)
+    missing = plugin.prepare_map_layer(S2, '["S2C_GONE"]', "ndvi")
+    assert "layer" not in missing and "no scene S2C_GONE" in json.dumps(missing)
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
