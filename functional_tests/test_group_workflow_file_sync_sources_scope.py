@@ -160,22 +160,23 @@ class SourcesHarness:
             "Iterable": tuple,
             "find_group_by_id": lambda group_id: self.groups.get(group_id),
             "functions_settings": functions_settings,
+            "require_workspace_agreement": lambda *args: None,
         }
         _compile_into(GROUP_FILE, ("get_user_role_in_group", "assert_group_role", "require_active_group"), group_namespace)
         real_assert_group_role = group_namespace["assert_group_role"]
         real_require_active_group = group_namespace["require_active_group"]
 
-        def assert_group_role(user_id, group_id, allowed_roles=("Owner", "Admin")):
+        def assert_group_role(user_id, group_id, allowed_roles=("Owner", "Admin"), agreement=None):
             self.role_checks.append((user_id, group_id, tuple(allowed_roles)))
-            return real_assert_group_role(user_id, group_id, allowed_roles=allowed_roles)
+            return real_assert_group_role(user_id, group_id, allowed_roles=allowed_roles, agreement=agreement)
 
         # The real require_active_group resolves assert_group_role from its own globals, so the
         # recording wrapper sees the legacy path's role check as well as the explicit one.
         group_namespace["assert_group_role"] = assert_group_role
 
-        def require_active_group(user_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES):
+        def require_active_group(user_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES, agreement=None):
             self.active_group_reads.append((user_id, tuple(allowed_roles)))
-            return real_require_active_group(user_id, allowed_roles=allowed_roles)
+            return real_require_active_group(user_id, allowed_roles=allowed_roles, agreement=agreement)
 
         assignment_ids = _load_pure_module("functions_group_assignment_ids", ASSIGNMENT_IDS_FILE)
         settings_namespace = {
