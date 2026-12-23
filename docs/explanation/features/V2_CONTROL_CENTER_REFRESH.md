@@ -22,11 +22,11 @@ it covered, and reloads the section on screen.
 
 ### Routes
 
-Both routes already existed and are unchanged.
+Both routes already existed. Since 1.0.443 the refresh covers public workspaces too.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| POST | `/api/admin/control-center/refresh` | Recalculates every user's and every group's stored metrics, then stores `control_center_last_refresh` |
+| POST | `/api/admin/control-center/refresh` | Recalculates every user's, group's and public workspace's stored metrics, then stores `control_center_last_refresh` |
 | GET | `/api/admin/control-center/refresh-status` | The last refresh and the daily schedule |
 
 Both are behind `control_center_required('admin')`, which the server maps to the
@@ -35,15 +35,15 @@ Dashboard Reader, who can open the Dashboard but not manage anything, never sees
 could only fail.
 
 The refresh answers `{success, message, refreshed_users, failed_users, refreshed_groups,
-failed_groups, refresh_timestamp}`. If the data refreshed but the timestamp could not be stored it
+failed_groups, refreshed_public_workspaces, failed_public_workspaces, refresh_timestamp}`. If the data refreshed but the timestamp could not be stored it
 answers 500 with `{success: false, error: "Data refreshed, but the refresh timestamp could not be
 saved."}`. The status answers `{last_refresh, last_refresh_formatted, auto_refresh_enabled,
 auto_refresh_time, auto_refresh_timezone, auto_refresh_next_run_utc}`.
 
-The classic button was labelled "Refresh user, group, public workspace data", but the route covers
-users and groups only. Public workspace figures are read from stored records; their list says so
-([V2 Control Center](V2_CONTROL_CENTER.md#public-workspaces)). The V2 strip says what the route
-does: "Recalculates the stored activity figures for every user and group."
+Until 1.0.443 the route covered users and groups only, although the classic button was labelled
+"Refresh user, group, public workspace data". It now does what the label says, and so does the daily
+refresh: both run `refresh_control_center_metrics` in `functions_control_center.py`. The V2 strip
+says "Recalculates the stored activity figures for every user, group and public workspace."
 
 ### The strip
 
@@ -56,7 +56,7 @@ does: "Recalculates the stored activity figures for every user and group."
   is not reported as "never refreshed". A failed status read shows its error and leaves the button.
 - **Refresh data** posts an empty body. While it runs the button reads "Refreshing data…" and is
   `aria-busy`; it stays focusable, and a second click is ignored rather than starting another run.
-- A clean run says "Data refreshed. Updated N users and M groups." and clears itself after eight
+- A clean run says "Data refreshed. Updated N users, M groups and P public workspaces." and clears itself after eight
   seconds. A run that skipped anyone is a **warning**, "Data refreshed with problems. Updated ...;
   ... could not be refreshed.", and stays until the next run, because the figures for those people
   are as old as before. A failure shows the server's message in an alert, and an answer that does

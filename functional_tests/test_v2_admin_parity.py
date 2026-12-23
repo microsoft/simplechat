@@ -280,7 +280,8 @@ def test_the_control_center_refresh_strip_matches_the_routes_it_calls():
     expected = {
         "/api/admin/control-center/refresh": (
             "CONTROL_CENTER_REFRESH_ENDPOINT", "POST",
-            {"refreshed_users", "failed_users", "refreshed_groups", "failed_groups", "success"},
+            {"refreshed_users", "failed_users", "refreshed_groups", "failed_groups",
+             "refreshed_public_workspaces", "failed_public_workspaces", "success"},
         ),
         "/api/admin/control-center/refresh-status": (
             "CONTROL_CENTER_REFRESH_STATUS_ENDPOINT", "GET",
