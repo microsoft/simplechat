@@ -9,6 +9,7 @@ import { EmptyState, GlassButton, Skeleton } from '../components/ui/primitives';
 import { GroupWorkspacePicker } from '../components/workspace/GroupWorkspacePicker';
 import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFrame';
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
+import { LegalHoldPanel } from '../components/workspace/LegalHoldPanel';
 import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
@@ -17,7 +18,7 @@ import {
     groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
-import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -30,7 +31,7 @@ import { GroupIdentitiesSection } from './workspace/GroupIdentitiesSection';
 import { GroupEndpointsSection } from './workspace/GroupEndpointsSection';
 import { GroupFileSourcesSection } from './workspace/GroupFileSourcesSection';
 import { GroupMembersSection } from './workspace/GroupMembersSection';
-import { HOLD_ROLES } from '../lib/legalHold';
+import { HOLD_ROLES, legalHoldAvailable } from '../lib/legalHold';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
@@ -184,9 +185,14 @@ export function GroupWorkspacePage() {
     }), [context?.sections.actions.enabled, context?.native_delegation?.enabled]);
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
-    const resolved = useMemo(() => resolveWorkspaceSections(
-        withoutUnreportedConversations([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
-    ), [sections, context]);
+    const holdAvailable = legalHoldAvailable(bootstrap?.features);
+    const resolved = useMemo(() => {
+        const availability = context
+            ? groupWorkspaceNavigationAvailability(context, holdAvailable && HOLD_ROLES.includes(context.role)) : null;
+        return resolveWorkspaceSections(
+            withoutUnreportedSections([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], availability), availability,
+        );
+    }, [sections, context, holdAvailable]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
     // only to the people who can create links here.
@@ -530,7 +536,6 @@ export function GroupWorkspacePage() {
                                     <GroupFileSourcesSection adapter={groupFileSourceAdapter} />
                                 ) : section === 'settings' && !resourceId && groupSettingsAdapter ? (
                                     <GroupSettingsSection adapter={groupSettingsAdapter} management={context.settings_management}
-                                        holdGroupId={HOLD_ROLES.includes(context.role) ? context.scope.id : null}
                                         interactionDisabled={accessUnconfirmed}
                                         onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty}
                                         onAccessChanged={revalidate} onSaved={refreshContextNow}
@@ -541,6 +546,8 @@ export function GroupWorkspacePage() {
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
                                 ) : section === 'conversations' && !resourceId ? (
                                     <ConversationsSection scopeType="group" scopeId={context.scope.id} />
+                                ) : section === 'legal-hold' && !resourceId ? (
+                                    <LegalHoldPanel groupId={context.scope.id} disabled={accessUnconfirmed} />
                                 ) : section === 'links' && !resourceId ? (
                                     <LinksSection owner={{ kind: 'group', id: context.scope.id }} />
                                 ) : (

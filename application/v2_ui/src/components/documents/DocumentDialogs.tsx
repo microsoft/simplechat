@@ -514,7 +514,8 @@ export function DeleteDialog({
                                     <p className="mt-0.5 text-[11px] text-text-3">
                                         {entry.message ?? entry.error}
                                     </p>
-                                    <AskToDeleteHeldItem refusal={entry} itemType="document" itemId={entry.document_id} />
+                                    <AskToDeleteHeldItem refusal={entry} itemType="document" itemId={entry.document_id}
+                                        name={document ? documentDisplayName(document).primary : entry.document_id} />
                                     {entry.file_sync ? <p className="mt-1 break-words text-xs text-text-3">
                                         Source: {entry.file_sync.source_name || entry.file_sync.source_id}.
                                         {' '}{entry.file_sync.relative_path || entry.file_sync.remote_path}

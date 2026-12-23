@@ -202,6 +202,11 @@ with offline_app_imports(), ExitStack() as stack:
     as_user("olga")
     check(decide(last).status_code == 200 and hold.active_hold(group()) is None, "The Owner's approval must release the hold.")
     check(len(group()["lifecycle"]["hold_history"]) == 2, "Every released hold is kept.")
+    listed = client.get("/api/groups/case/legal-hold/history").get_json()["history"]
+    check(sorted((row["kind"], row["status"]) for row in listed) == [
+        ("placed", "done"), ("placed", "done"), ("release", "denied"), ("release", "done"), ("release", "done"),
+        ("release", "expired"), ("release", "failed"),
+    ], str(listed))
 
     # Other request types: the saved owner decides, and a group Admin does not.
     other = {"id": "x", "group_id": "case", "request_type": "delete_group", "group_owner_id": "olga", "requester_id": "root"}

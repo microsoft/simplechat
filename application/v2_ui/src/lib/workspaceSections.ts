@@ -95,16 +95,16 @@ export function resolveWorkspaceSections<T extends WorkspaceSectionDescriptor>(
 }
 
 /**
- * Drop the Conversations section unless the server reports it.
+ * Drop the Conversations and Legal hold sections unless they are reported.
  *
- * The server reports it only while an administrator has turned the conversation list on. Every
- * other section stays on the overview with its reason; this one is not mentioned until then.
+ * Each is reported only while an administrator has turned it on (and Legal hold only to people who
+ * may use it). Every other section stays on the overview with its reason; these are not mentioned.
  */
-export function withoutUnreportedConversations<T extends WorkspaceSectionDescriptor>(
+export function withoutUnreportedSections<T extends WorkspaceSectionDescriptor>(
     descriptors: readonly T[],
     availability: WorkspaceAvailability | null | undefined,
 ): T[] {
-    return descriptors.filter((section) => section.id !== 'conversations' || availability?.sections?.conversations);
+    return descriptors.filter((section) => !['conversations', 'legal-hold'].includes(section.id) || availability?.sections?.[section.id]);
 }
 
 /**

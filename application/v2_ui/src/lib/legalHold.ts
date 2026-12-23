@@ -33,6 +33,20 @@ export interface LegalHoldState {
     past_conversations_read: boolean;
 }
 
+export interface HoldHistoryEntry {
+    id: string;
+    kind: 'placed' | 'release' | 'delete';
+    status: 'done' | 'waiting' | 'denied' | 'expired' | 'failed';
+    at?: string | null;
+    by?: string;
+    decided_by?: string;
+    reason?: string;
+    case_number?: string;
+    expires_at?: string | null;
+    item_type?: string;
+    item_title?: string;
+}
+
 export interface LegalHoldSource {
     groupId: string;
     controlCenter?: boolean;
@@ -49,6 +63,9 @@ export function legalHoldAvailable(features: Record<string, unknown> | null | un
 
 export const readLegalHold = (source: LegalHoldSource, signal?: AbortSignal) =>
     api.get<LegalHoldState>(holdPath(source), signal);
+
+export const readLegalHoldHistory = (source: LegalHoldSource, signal?: AbortSignal) =>
+    api.get<{ history: HoldHistoryEntry[]; older_left_out: boolean }>(`${holdPath(source)}/history`, signal);
 
 export const placeLegalHold = (source: LegalHoldSource, reason: string, caseNumber: string) =>
     api.post<LegalHoldState>(holdPath(source), { reason, case_number: caseNumber });

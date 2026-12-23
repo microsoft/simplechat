@@ -4,11 +4,12 @@ Browser test for the legal hold screens.
 Version: 1.0.384
 Implemented in: 1.0.384
 
-This test ensures that a group's Owner can place a hold and ask for its release, that the panel is
-absent for people and deployments that can't use it, that Control Center uses the administrator
-route, that a hold someone else changed first is read again, that a refused delete of a kept
-document or prompt says why and offers asking a second person, and that an approver sees which item
-a request is for. It uses the built local bundle with intercepted APIs.
+This test ensures that a group's Owner can place a hold and ask for its release in the Legal hold
+section, that its history shows every kind of request, that the section is absent for people and
+deployments that can't use it, that Control Center uses the administrator route, that a hold someone
+else changed first is read again, that kept documents and prompts are marked and Delete asks a second
+person, that a refused delete still says why and offers the same, and that an approver sees which
+item a request is for. It uses the built local bundle with intercepted APIs.
 """
 
 import copy
@@ -49,15 +50,21 @@ class HoldServer:
         self.state = {"hold": copy.deepcopy(hold), "release_request": None, "past_conversations_read": read}
         self.calls = []
         self.refusal = None
+        self.history = []
+        self.unreadable = False
 
     def answer(self, route):
         path = urlsplit(route.request.url).path
-        if "/legal-hold" not in path:
+        if not path.startswith("/api/") or "/legal-hold" not in path:
             return False
         method = route.request.method
         body = route.request.post_data_json if method == "POST" else None
         self.calls.append((method, path, body))
-        if method == "POST" and self.refusal:
+        if method == "GET" and self.unreadable:
+            route.fulfill(status=500, json={"error": "The legal hold could not be read."})
+        elif path.endswith("/history"):
+            route.fulfill(json={"history": self.history, "older_left_out": len(self.history) > 5})
+        elif method == "POST" and self.refusal:
             status, message = self.refusal
             route.fulfill(status=status, json={"error": message})
         elif path.endswith("/item-delete-request"):
@@ -100,11 +107,22 @@ def panel(page):
     return page.get_by_test_id("legal-hold-panel")
 
 
+def posts(server):
+    return [call for call in server.calls if call[0] == "POST"]
+
+
+def send_ask(page, item_type, reason):
+    dialog = page.get_by_role("dialog", name=f"Ask to delete this {item_type}")
+    expect(dialog.get_by_role("button", name="Send request")).to_be_disabled()
+    dialog.get_by_label("Reason (required)").fill(reason)
+    dialog.get_by_role("button", name="Send request").click()
+
+
 @pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
 def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, height):
     server = HoldServer(read=False)
     ui = with_hold(GroupSettingsFixture)(page, server)
-    ui.open("/groups/group-a/settings", theme=theme, width=width, height=height)
+    ui.open("/groups/group-a/legal-hold", theme=theme, width=width, height=height)
     expect(panel(page).get_by_text("Not on hold")).to_be_visible()
     expect(panel(page).get_by_role("note")).to_contain_text("haven't all been read")
 
@@ -117,7 +135,7 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
     expect(dialog).to_have_count(0)
     expect(panel(page).get_by_text("On hold", exact=True)).to_be_visible()
     expect(panel(page).get_by_text(REASON)).to_be_visible()
-    assert server.calls[-1] == (
+    assert posts(server)[-1] == (
         "POST", "/api/groups/group-a/legal-hold", {"reason": REASON, "case_number": "OIG-2026-7"})
 
     panel(page).get_by_role("button", name="Ask to release the hold").click()
@@ -129,7 +147,7 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
         "href", re.compile(r"/approvals/all/request-1\?group_id=group-a$"))
     expect(panel(page).get_by_text("On hold", exact=True)).to_be_visible()
     expect(panel(page).get_by_role("button", name="Ask to release the hold")).to_have_count(0)
-    assert server.calls[-1][1:] == ("/api/groups/group-a/legal-hold/release-request", {"reason": "Case closed"})
+    assert posts(server)[-1][1:] == ("/api/groups/group-a/legal-hold/release-request", {"reason": "Case closed"})
     SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     panel(page).screenshot(path=str(SCREENSHOTS / f"group-{theme}-{width}.png"))
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -138,7 +156,7 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
 def test_a_hold_someone_else_placed_first_is_read_again(page):
     server = HoldServer()
     ui = with_hold(GroupSettingsFixture)(page, server)
-    ui.open("/groups/group-a/settings")
+    ui.open("/groups/group-a/legal-hold")
     panel(page).get_by_role("button", name="Place on legal hold").click()
     server.refusal = (409, "This group is already on legal hold.")
     server.state["hold"] = copy.deepcopy(HOLD)
@@ -155,18 +173,47 @@ def test_a_hold_someone_else_placed_first_is_read_again(page):
     ("Owner", {**FEATURES, "enable_workspace_conversation_usage_index": False}),
     ("DocumentManager", FEATURES),
 ])
-def test_the_panel_is_absent_where_hold_cannot_be_used(page, role, features):
+def test_the_section_is_absent_where_hold_cannot_be_used(page, role, features):
     server = HoldServer(hold=HOLD)
     ui = with_hold(GroupSettingsFixture, features)(page, server)
     ui.configure(role=role)
-    ui.open("/groups/group-a/settings")
-    if role == "Owner":
-        expect(page.get_by_test_id("group-settings-section")).to_be_visible()
-    else:
-        # Settings, and the hold with it, is not a page a Document Manager can open.
-        expect(page.get_by_text("Role: Document manager")).to_be_visible()
+    ui.open("/groups/group-a/legal-hold")
+    expect(page.get_by_text("Section not found")).to_be_visible()
+    expect(page.get_by_role("link", name="Legal hold")).to_have_count(0)
     expect(panel(page)).to_have_count(0)
     assert not server.calls
+
+
+def test_the_history_shows_what_happened_to_each_request(page):
+    server = HoldServer(hold=HOLD)
+
+    def entry(number, kind, status, **fields):
+        return {"id": f"r{number}", "kind": kind, "status": status, "at": f"2026-12-0{number}T10:00:00",
+                "by": "Olive Owner", "decided_by": "Adam Admin", "reason": f"Reason {number}", **fields}
+
+    item = {"item_type": "document", "item_title": "ledger <b>2026</b>.pdf"}
+    server.history = [
+        entry(6, "release", "waiting", decided_by="", expires_at="2026-12-09T10:00:00"),
+        entry(5, "delete", "done", **item), entry(4, "delete", "denied", **item),
+        entry(3, "delete", "expired", decided_by="", **item), entry(2, "release", "failed"),
+        entry(1, "placed", "done", decided_by=""),
+    ]
+    ui = with_hold(GroupSettingsFixture)(page, server)
+    ui.open("/groups/group-a/legal-hold")
+    rows = page.get_by_test_id("legal-hold-history").get_by_role("listitem")
+    expect(rows).to_have_count(6)
+    for index, texts in enumerate([
+        ("Release of the hold requested by Olive Owner", "Waiting for a different person"),
+        ("Deleted \u201cledger <b>2026</b>.pdf\u201d", "Asked by Olive Owner, approved by Adam Admin"),
+        ("denied", "denied by Adam Admin"), ("not approved in time", "Asked by Olive Owner"),
+        ("Release of the hold approved but not carried out", "Reason 2"), ("Hold placed by Olive Owner", "Reason 1"),
+    ]):
+        for text in texts:
+            expect(rows.nth(index)).to_contain_text(text)
+    expect(rows.get_by_role("link", name="Open the request")).to_have_count(1)
+    expect(page.get_by_text("Older requests aren't shown.")).to_be_visible()
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(SCREENSHOTS / "history.png"), full_page=True)
 
 
 @pytest.mark.parametrize("enabled", [True, False])
@@ -200,17 +247,37 @@ def test_control_center_uses_the_administrator_route(page, enabled):
     expect(panel(page).get_by_text("Release requested by Olive Owner")).to_be_visible()
     assert {path for _, path, _ in server.calls} == {
         "/api/v2/control-center/groups/group-1/legal-hold",
+        "/api/v2/control-center/groups/group-1/legal-hold/history",
         "/api/v2/control-center/groups/group-1/legal-hold/release-request",
     }
 
 
-@pytest.mark.parametrize("role", ["Owner", "DocumentManager"])
-def test_a_kept_document_offers_asking_a_second_person(page, role):
+def test_a_kept_document_is_marked_and_delete_asks_a_second_person(page):
     server = HoldServer(hold=HOLD)
+    ui = with_hold(GroupDocumentManagementFixture)(page, server)
+    ui.set_policy(role="Owner")
+    open_documents(ui)
+    expect(page.get_by_text("Kept: legal hold").first).to_be_visible()
+    select_documents(ui, "same-document")
+    command(ui, "Ask to delete").click()
+    send_ask(page, "document", "Uploaded by mistake")
+    expect(page.get_by_role("dialog", name="Request sent").get_by_role("link", name="Open the request")).to_have_attribute(
+        "href", re.compile(r"/approvals/all/request-9\?group_id=group-a$"))
+    assert posts(server) == [("POST", "/api/groups/group-a/legal-hold/item-delete-request", {
+        "item_type": "document", "item_id": "same-document", "reason": "Uploaded by mistake"})]
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(SCREENSHOTS / "document-asked.png"))
+
+
+@pytest.mark.parametrize("role", ["Owner", "DocumentManager"])
+def test_a_refused_delete_says_why_when_the_hold_was_not_known(page, role):
+    server = HoldServer(hold=HOLD)
+    server.unreadable = True
     ui = with_hold(GroupDocumentManagementFixture)(page, server)
     ui.set_policy(role=role)
     open_documents(ui)
     select_documents(ui, "same-document")
+    expect(page.get_by_text("Kept: legal hold")).to_have_count(0)
     command(ui, "Delete").click()
     # The body group_operation_error builds for a kept document.
     ui.queue_operation("DELETE", "same-document", query={"delete_mode": ["all_versions"]},
@@ -225,18 +292,16 @@ def test_a_kept_document_offers_asking_a_second_person(page, role):
         assert not server.calls
         return
     ask.click()
-    expect(dialog.get_by_text("every version of the document")).to_be_visible()
-    dialog.get_by_label("Reason (required)").fill("Uploaded by mistake")
-    dialog.get_by_role("button", name="Send request").click()
-    expect(dialog.get_by_text("Request sent.")).to_be_visible()
-    assert server.calls == [("POST", "/api/groups/group-a/legal-hold/item-delete-request", {
+    send_ask(page, "document", "Uploaded by mistake")
+    expect(page.get_by_role("dialog", name="Request sent")).to_be_visible()
+    assert posts(server) == [("POST", "/api/groups/group-a/legal-hold/item-delete-request", {
         "item_type": "document", "item_id": "same-document", "reason": "Uploaded by mistake"})]
-    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
-    page.screenshot(path=str(SCREENSHOTS / "document-asked.png"))
 
 
-def test_a_kept_prompt_says_why_and_can_be_asked_for(page):
+@pytest.mark.parametrize("known", [True, False])
+def test_a_kept_prompt_can_be_asked_for(page, known):
     server = HoldServer(hold=HOLD)
+    server.unreadable = not known
 
     class KeptPromptFixture(with_hold(GroupPromptsFixture)):
         def _route(self, route):
@@ -249,19 +314,20 @@ def test_a_kept_prompt_says_why_and_can_be_asked_for(page):
     ui = KeptPromptFixture(page, server)
     open_prompts(ui)
     row(ui, "Weekly status").click()
-    details(ui).get_by_role("button", name="Delete", exact=True).click()
-    details(ui).get_by_role("button", name="Delete", exact=True).click()
-    alert = page.get_by_role("alert").filter(has_text=KEPT)
-    expect(alert).to_be_visible()
-    alert.get_by_role("button", name="Ask to delete this prompt").click()
-    alert.get_by_label("Reason (required)").fill("Duplicate")
+    if known:
+        expect(page.get_by_text("Kept: legal hold").first).to_be_visible()
+        details(ui).get_by_role("button", name="Ask to delete").click()
+    else:
+        details(ui).get_by_role("button", name="Delete", exact=True).click()
+        details(ui).get_by_role("button", name="Delete", exact=True).click()
+        page.get_by_role("alert").filter(has_text=KEPT).get_by_role("button", name="Ask to delete this prompt").click()
     server.refusal = (409, "Someone already asked to delete this item.")
-    alert.get_by_role("button", name="Send request").click()
+    send_ask(page, "prompt", "Duplicate")
     expect(page.get_by_text("Someone already asked to delete this item.")).to_be_visible()
     server.refusal = None
     page.get_by_role("button", name="Send request").click()
-    expect(page.get_by_text("Request sent.")).to_be_visible()
-    assert server.calls[-1] == ("POST", "/api/groups/group-a/legal-hold/item-delete-request", {
+    expect(page.get_by_role("dialog", name="Request sent")).to_be_visible()
+    assert posts(server)[-1] == ("POST", "/api/groups/group-a/legal-hold/item-delete-request", {
         "item_type": "prompt", "item_id": "weekly-status", "reason": "Duplicate"})
 
 

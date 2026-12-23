@@ -7,7 +7,8 @@ Implemented in: 1.0.357
 
 This test ensures that only a group's Owner and Admins, or a Control Center administrator, can
 read or place a hold, that placing one is recorded, that a bad request is explained, and that a
-storage error is not shown.
+storage error is not shown. It also ensures that the history lists every hold and request, newest
+first, to the same people and no others.
 """
 
 import importlib
@@ -36,6 +37,7 @@ def world(monkeypatch):
     state = types.SimpleNamespace(
         user="olga", control_center=False, recorded=[], error=None, group={"id": "gx"},
         settings={"enable_legal_hold": True, "enable_workspace_conversation_usage_index": True}, backfill={},
+        requests=[], asked=[],
     )
 
     def control_center_required(level):
@@ -72,7 +74,8 @@ def world(monkeypatch):
     # test_legal_hold_release.py runs the real approvals.
     module("functions_approvals", TYPE_RELEASE_LEGAL_HOLD="release_legal_hold",
            TYPE_DELETE_HELD_ITEM="delete_held_item", create_approval_request=None,
-           find_pending_group_request=lambda group_id, request_type: None)
+           find_pending_group_request=lambda group_id, request_type: None,
+           list_group_requests=lambda *args: state.asked.append(args) or state.requests)
     # test_legal_hold_delete_item.py runs the real one.
     module("functions_held_item_delete", describe_held_item=None)
     module("functions_authentication", login_required=passthrough, user_required=passthrough,
@@ -130,6 +133,53 @@ def test_a_hold_is_placed_once_and_recorded(world):
 def test_a_hold_needs_a_reason(world, body):
     answer = world.client.post(GROUP, json=body)
     assert answer.status_code == 400 and "reason" in answer.get_json()["error"]
+
+
+def request_item(number, kind, status, **fields):
+    return {"id": f"r{number}", "request_type": kind, "status": status, "requester_name": "Olga", "reason": "Why",
+            "created_at": f"2026-12-0{number}T10:00:00", "expires_at": f"2026-12-0{number}T23:00:00",
+            "approved_by_name": "Adam" if status != "pending" else None, "metadata": {"case_number": "24-1"}, **fields}
+
+
+def test_the_history_lists_holds_and_requests_newest_first(world):
+    old = {"active": False, "placed_at": "2026-11-01T10:00:00+00:00", "placed_by": {"email": "olga@example.test"},
+           "reason": "First", "case_number": "23-9"}
+    now = {"active": True, "placed_at": "2026-12-01T10:00:00+00:00", "placed_by": {"display_name": "Olga"},
+           "reason": "Second", "case_number": "24-1"}
+    world.group = {"id": "gx", "lifecycle": {"hold": now, "hold_history": [old]}}
+    item = {"metadata": {"item_type": "document", "item_title": "ledger.pdf", "item_id": "secret-id"}}
+    world.requests = [
+        request_item(6, "release_legal_hold", "pending"),
+        request_item(5, "delete_held_item", "failed", **item),
+        request_item(4, "delete_held_item", "auto_denied", approved_by_name="System Auto-Deny", **item),
+        request_item(3, "delete_held_item", "denied", **item),
+        request_item(2, "delete_held_item", "executed", executed_at="2026-12-07T10:00:00", **item),
+    ]
+    answer = world.client.get(f"{GROUP}/history").get_json()
+    assert [(row["kind"], row["status"], row["by"], row.get("decided_by")) for row in answer["history"]] == [
+        ("delete", "done", "Olga", "Adam"), ("release", "waiting", "Olga", ""), ("delete", "failed", "Olga", "Adam"),
+        ("delete", "expired", "Olga", ""), ("delete", "denied", "Olga", "Adam"),
+        ("placed", "done", "Olga", None), ("placed", "done", "olga@example.test", None),
+    ]
+    assert answer["history"][0]["item_title"] == "ledger.pdf" and "item_id" not in answer["history"][0]
+    assert answer["history"][1]["expires_at"] and answer["history"][0]["expires_at"] is None
+    assert answer["older_left_out"] is False
+    assert world.asked == [("gx", ["release_legal_hold", "delete_held_item"], 101)]
+    world.requests = [request_item(1, "release_legal_hold", "denied")] * 101
+    answer = world.client.get(f"{GROUP}/history").get_json()
+    assert answer["older_left_out"] is True and len(answer["history"]) == 102
+
+
+def test_the_history_is_for_the_same_people(world):
+    for user, expected in {"olga": 200, "adam": 200, "dora": 403, "uma": 403, "stranger": 403}.items():
+        world.user = user
+        assert world.client.get(f"{GROUP}/history").status_code == expected
+    assert world.client.get(f"{CENTER}/history").status_code == 403
+    world.control_center = True
+    assert world.client.get(f"{CENTER}/history").status_code == 200
+    assert world.client.get("/api/v2/control-center/groups/other/legal-hold/history").status_code == 404
+    world.settings = {}
+    assert world.client.get(f"{CENTER}/history").status_code == 403
 
 
 def test_the_setting_and_storage_errors(world):

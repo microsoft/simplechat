@@ -63,6 +63,7 @@ import {
     toggleSelectAll,
     toggleSort,
     type SelectionIntent,
+    documentDisplayName,
     type SelectionState,
 } from '../../lib/documentExplorer';
 import {
@@ -91,6 +92,7 @@ import {
     FilterChips,
 } from './ExplorerCommandBar';
 import { documentVersionsVisible } from '../../lib/documentVersionReceipt';
+import { AskToDeleteDialog, useKeptItems } from '../workspace/AskToDeleteHeldItem';
 import { DEFAULT_DOCUMENT_COLUMNS, DocumentTable } from './DocumentTable';
 import { DocumentTiles } from './DocumentTiles';
 import { DocumentDetailsPane } from './DocumentDetailsPane';
@@ -139,6 +141,7 @@ type ActiveDialog =
     | { kind: 'metadata'; document: WorkspaceDocument }
     | { kind: 'share'; document: WorkspaceDocument }
     | { kind: 'delete'; documents: WorkspaceDocument[]; blocked: DocumentOperationError[] }
+    | { kind: 'ask-delete'; document: WorkspaceDocument }
     | { kind: 'collaboration'; document: WorkspaceDocument | null; id: string }
     | null;
 
@@ -874,7 +877,7 @@ function ScopedDocumentExplorer({
     /* ---------------------------------------------------------------------- */
 
     const openDialog = useCallback((value: Exclude<NonNullable<ActiveDialog>, { kind: 'collaboration' }>) => {
-        const targets = value.kind === 'metadata' || value.kind === 'share' ? [value.document] : value.documents;
+        const targets = 'document' in value ? [value.document] : value.documents;
         const allowed = value.kind === 'share' ? requirePersonalFeature()
             : operationTargets(value.kind === 'metadata' ? 'edit_metadata' : value.kind === 'tag' ? 'tag_documents' : 'delete', targets);
         if (allowed) {
@@ -1246,6 +1249,15 @@ function ScopedDocumentExplorer({
         [operationTargets, beginMutation, finishMutation, refreshAll],
     );
 
+    // One kept document is asked for straight away. Several go to the server, whose answer names the
+    // kept ones and offers to ask for each.
+    const kept = useKeptItems();
+    const openDelete = (targets: WorkspaceDocument[]) => openDialog(
+        targets.length === 1 && kept(targets[0].group_id)
+            ? { kind: 'ask-delete', document: targets[0] }
+            : { kind: 'delete', documents: targets, blocked: [] },
+    );
+
     const onConfirmDelete = useCallback(
         async (
             targets: WorkspaceDocument[],
@@ -1541,7 +1553,7 @@ function ScopedDocumentExplorer({
             onShare: (target) => openDialog({ kind: 'share', document: target }),
             onReview: collaboration ? (target) => openCollaboration(target) : undefined,
             onManageTags: (targets) => openDialog({ kind: 'tag', documents: targets }),
-            onDelete: (targets) => openDialog({ kind: 'delete', documents: targets, blocked: [] }),
+            onDelete: openDelete,
             onSelectTag: (tag) => changeQuery({ tags: [tag] }),
             onRemoveTag: (targets, tag) => void runBulkTag(targets, 'remove_tags', [tag]),
         }}
@@ -1598,9 +1610,7 @@ function ScopedDocumentExplorer({
                 onChat={() => void onChat(selectedDocuments)}
                 onCreateLink={onCreateLink ? () => onCreateLink(selectedDocuments) : undefined}
                 onExtractMetadata={() => void onExtractMetadata(selectedDocuments)}
-                onDelete={() =>
-                    openDialog({ kind: 'delete', documents: selectedDocuments, blocked: [] })
-                }
+                onDelete={() => openDelete(selectedDocuments)}
                 onSaveView={onSaveView}
                 onPrefsChange={(change) => {
                     if (change.detailsPaneOpen === false && linkedDocumentId) onClearLinkedDocument?.();
@@ -1789,6 +1799,11 @@ function ScopedDocumentExplorer({
                     onClose={() => setDialog(null)}
                     onChanged={() => void loadDocuments()}
                 />
+            ) : null}
+
+            {dialog?.kind === 'ask-delete' ? (
+                <AskToDeleteDialog itemType="document" itemId={documentId(dialog.document)}
+                    name={documentDisplayName(dialog.document).primary} onClose={closeDialog} />
             ) : null}
 
             {dialog?.kind === 'delete' ? (

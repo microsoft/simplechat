@@ -8,6 +8,8 @@ One person can place a hold. ``.../legal-hold/release-request`` only asks: a dif
 approves it through the approvals API, which releases the hold.
 
 ``.../legal-hold/item-delete-request`` asks to delete one held item the same way. The hold stays.
+
+``.../legal-hold/history`` lists the group's holds and every request about them, newest first.
 """
 
 import logging
@@ -18,6 +20,7 @@ from functions_activity_logging import log_legal_hold_placed
 from functions_appinsights import log_event
 from functions_approvals import (
     TYPE_DELETE_HELD_ITEM, TYPE_RELEASE_LEGAL_HOLD, create_approval_request, find_pending_group_request,
+    list_group_requests,
 )
 from functions_authentication import (
     control_center_required, get_current_user_id, login_required, user_required,
@@ -34,6 +37,10 @@ from swagger_wrapper import swagger_route, get_auth_security
 
 
 LEGAL_HOLD_ROLES = ('Owner', 'Admin')
+HISTORY_LIMIT = 100
+# What a stored request status means to someone reading the history. An approved request that was
+# not carried out is still 'approved' or 'failed', and nothing was released or deleted.
+HISTORY_STATUS = {'pending': 'waiting', 'executed': 'done', 'denied': 'denied', 'auto_denied': 'expired'}
 
 
 def _pending_release(group_id, hold):
@@ -55,6 +62,52 @@ def _hold_payload(group_id, hold):
         'release_request': _pending_release(group_id, hold),
         'past_conversations_read': bool(get_usage_backfill_status().get('full_completed_at')),
     }
+
+
+def _person(person):
+    person = person if isinstance(person, dict) else {}
+    return person.get('display_name') or person.get('email') or ''
+
+
+def _hold_history(group_id, group):
+    """The group's holds and every request about them, newest first, and whether older ones are left out."""
+    lifecycle = group.get('lifecycle') if isinstance(group.get('lifecycle'), dict) else {}
+    past = lifecycle.get('hold_history')
+    holds = [*(past if isinstance(past, list) else []), active_hold(group)]
+    entries = [{
+        'id': f"placed-{hold.get('placed_at')}", 'kind': 'placed', 'status': 'done', 'at': hold.get('placed_at'),
+        'by': _person(hold.get('placed_by')), 'reason': hold.get('reason') or '',
+        'case_number': hold.get('case_number') or '',
+    } for hold in holds if isinstance(hold, dict)]
+    requests = list_group_requests(
+        group_id, [TYPE_RELEASE_LEGAL_HOLD, TYPE_DELETE_HELD_ITEM], HISTORY_LIMIT + 1,
+    )
+    for item in requests[:HISTORY_LIMIT]:
+        metadata = item.get('metadata') or {}
+        status = HISTORY_STATUS.get(item.get('status'), 'failed')
+        entry = {
+            'id': item['id'], 'status': status,
+            'kind': 'release' if item.get('request_type') == TYPE_RELEASE_LEGAL_HOLD else 'delete',
+            'at': item.get('executed_at') or item.get('approved_at') or item.get('created_at'),
+            'by': item.get('requester_name') or item.get('requester_email') or '',
+            'reason': item.get('reason') or '', 'case_number': metadata.get('case_number') or '',
+            'expires_at': item.get('expires_at') if status == 'waiting' else None,
+            'decided_by': '' if status in ('waiting', 'expired') else (
+                item.get('approved_by_name') or item.get('approved_by_email') or ''),
+        }
+        if entry['kind'] == 'delete':
+            entry.update(item_type=metadata.get('item_type'), item_title=metadata.get('item_title') or '')
+        entries.append(entry)
+    # Holds are stored with a UTC offset and requests without one, so compare to the second.
+    entries.sort(key=lambda entry: str(entry['at'] or '')[:19], reverse=True)
+    return {'history': entries, 'older_left_out': len(requests) > HISTORY_LIMIT}
+
+
+def _read_history(group_id, **_viewer):
+    group = find_group_by_id(group_id)
+    if not group:
+        raise PublicLookupError('Group not found.')
+    return jsonify(_hold_history(group_id, group))
 
 
 def _ask_to_release(group_id, *, user_id, email, name):
@@ -150,6 +203,13 @@ def register_route_backend_legal_hold(bp):
     def api_group_legal_hold(group_id):
         return _legal_hold_response(group_id, from_control_center=False)
 
+    @bp.route('/api/groups/<group_id>/legal-hold/history', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def api_group_legal_hold_history(group_id):
+        return _legal_hold_response(group_id, from_control_center=False, ask=_read_history)
+
     @bp.route('/api/groups/<group_id>/legal-hold/release-request', methods=['POST'])
     @swagger_route(security=get_auth_security())
     @login_required
@@ -170,6 +230,13 @@ def register_route_backend_legal_hold(bp):
     @control_center_required('admin')
     def api_v2_control_center_group_legal_hold(group_id):
         return _legal_hold_response(group_id, from_control_center=True)
+
+    @bp.route('/api/v2/control-center/groups/<group_id>/legal-hold/history', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @control_center_required('admin')
+    def api_v2_control_center_group_legal_hold_history(group_id):
+        return _legal_hold_response(group_id, from_control_center=True, ask=_read_history)
 
     @bp.route('/api/v2/control-center/groups/<group_id>/legal-hold/release-request', methods=['POST'])
     @swagger_route(security=get_auth_security())
