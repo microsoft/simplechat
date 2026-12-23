@@ -48,6 +48,7 @@ from functions_azure_endpoint_validation import (
     validate_azure_file_endpoint,
 )
 from functions_debug import debug_print
+from functions_document_version_receipt import ARRIVAL_FILE_SYNC
 from functions_document_intake import process_document_upload_background
 from functions_documents import (
     allowed_file,
@@ -4075,6 +4076,7 @@ def _create_document_from_remote_file(source: Dict[str, Any], remote_file: Dict[
         xsd_logical_path=remote_file.get("relative_path") or remote_file["file_name"],
         xsd_family_namespace=f"file-sync:{source['id']}",
         source_file_path=temp_file_path,
+        arrival=ARRIVAL_FILE_SYNC,
     )
     _ensure_sync_tag_definitions(user_id, scope_type, group_id, public_workspace_id, tags)
 

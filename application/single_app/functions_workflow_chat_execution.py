@@ -13,13 +13,25 @@ import uuid
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
+from functions_orchestration_failures import FAILURE_MESSAGES
 from functions_orchestration_result_contracts import ResultRef
+from functions_orchestration_waits import (
+    KIND_CHILD_RUN, READY, STUCK, WAIT_LIMIT_CODE, WaitVerdict, child_run_wait, look_seconds,
+)
 from functions_workflow_alert_records import retained_record_sets
 from functions_workflow_chat_cancellation import WorkflowChatExecutionError
+from functions_workflow_execution import WorkflowWaitEnded
+from functions_workflow_readiness import workflow_child_verdict
 from public_source_policy import current_public_source_policy
+
+
+_ENDED = frozenset({"completed", "failed", "cancelled"})
+# How long a workflow without saved checkpoints waits for a task's chat run.
+UNSAVED_WAIT_SECONDS = 600
 
 
 def child_execution_id(workflow_run_id, task_id):
@@ -173,6 +185,9 @@ class WorkflowChatRuntime:
     start: Callable[[dict], dict]
     advance: Callable[[dict], dict]
     read_message: Callable[[str | None], dict | None]
+    # What to do now about the run as saved, and closing it with a code (from 1.0.381).
+    verdict: Callable[[dict], WaitVerdict]
+    stop: Callable[[dict, str], dict]
 
 
 def _request_digest(workflow, configuration):
@@ -214,9 +229,21 @@ def _binding(workflow, run_id, task_id, digest, execution_id):
     }
 
 
+def _chat_run_failure(record):
+    """Why the task's chat run did not complete: the code and sentence it was closed with."""
+    failure = record.get("failure") if isinstance(record.get("failure"), dict) else {}
+    code = failure.get("code")
+    if code not in FAILURE_MESSAGES:
+        return WorkflowChatExecutionError("The required chat capability execution did not complete.")
+    message = failure.get("message")
+    return WorkflowChatExecutionError(
+        message if isinstance(message, str) and message.strip() else FAILURE_MESSAGES[code], code=code,
+    )
+
+
 def workflow_chat_result(record, answer):
     if record.get("status") != "completed" or record.get("outcome") != "completed":
-        raise WorkflowChatExecutionError("The required chat capability execution did not complete.")
+        raise _chat_run_failure(record)
     if record.get("message_saved") is not True or record.get("finalization_status") != "saved":
         raise WorkflowChatExecutionError("The task outcome has not been saved.")
     if (
@@ -309,23 +336,52 @@ def execute_workflow_chat_task(
             or record.get("workflow_execution") not in (binding, legacy_binding)
         ):
             raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
-        deadline = clock() + 600
+        started, opened, waiting_for = clock(), None, None
         while True:
             runtime.authorize()
             check_cancelled()
-            if record.get("status") in {"completed", "failed", "cancelled"}:
+            if record.get("status") in _ENDED:
                 return workflow_chat_result(record, runtime.read_message(record.get("assistant_message_id")))
-            record = runtime.start(record) if not record.get("started_at") else runtime.advance(record)
-            if record.get("status") in {"completed", "failed", "cancelled"}:
+            if not record.get("started_at"):
+                record = runtime.start(record)
+            elif runtime.verdict(record).state == READY:
+                record = runtime.advance(record)
+            if record.get("status") in _ENDED:
                 continue
+            verdict = runtime.verdict(record)
+            if verdict.state == STUCK:
+                record = _stop_chat_run(runtime, record, verdict.code)
+                continue
+            waits_on, awaited = child_run_wait(record)
             if execution is not None:
-                execution.wait_for_output(f"task:{task_id}", [{
-                    "kind": "workflow_orchestration", "run_id": child_id,
-                    "workflow_run_id": run_id, "task_id": task_id,
-                }])
-            if clock() >= deadline:
-                raise WorkflowChatExecutionError("The task is still waiting for its required chat output.")
-            sleep(0.5)
+                try:
+                    execution.wait_for_output(f"task:{task_id}", [{
+                        "kind": "workflow_orchestration", "run_id": child_id,
+                        "workflow_run_id": run_id, "task_id": task_id,
+                    }], kind=KIND_CHILD_RUN, waits_on=waits_on, awaited=awaited)
+                except WorkflowWaitEnded:
+                    record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
+                    continue
+            # A run without saved checkpoints holds its worker while it waits, so it waits less long.
+            moment = clock()
+            if moment - started >= UNSAVED_WAIT_SECONDS:
+                record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
+                continue
+            if awaited != waiting_for:
+                # The looks start when the run starts to wait, not when it starts to work.
+                opened, waiting_for = moment, awaited
+            now = datetime.now(timezone.utc)
+            sleep(look_seconds(now - timedelta(seconds=moment - opened), now))
+            record = runtime.read(child_id) or record
+
+
+def _stop_chat_run(runtime, record, code):
+    """Close the task's chat run with why its wait ended, so nothing of it is left waiting."""
+    stopped = runtime.stop(record, code)
+    if stopped.get("status") not in _ENDED:
+        # Another worker still holds it. The task ends with the same cause.
+        raise WorkflowChatExecutionError(FAILURE_MESSAGES[code], code=code)
+    return stopped
 
 
 def _application_runtime(workflow, settings, conversation_id, run_id, check_cancelled):
@@ -505,4 +561,8 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
         authorize, plan, read, create, start,
         lambda record: continue_workflow_orchestration_once(record, resources=resources, authorize=authorize),
         read_message,
+        lambda record: workflow_child_verdict(workflow, record),
+        lambda record, code: continue_workflow_orchestration_once(
+            record, resources=resources, authorize=authorize, stop_code=code,
+        ),
     )
