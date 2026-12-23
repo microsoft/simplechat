@@ -63,7 +63,7 @@ export function VersionsTab({ client, status, canSeeVersions }: {
                                 ['Version', String(status.published_version)],
                                 ['Nodes', status.node_count.toLocaleString()],
                                 ['Relationships', status.edge_count.toLocaleString()],
-                                ['Size', formatFileSize(status.size_bytes)],
+                                ...(status.size_bytes === null ? [] : [['Size', formatFileSize(status.size_bytes)]]),
                                 ['Updated', when(status.updated_at)],
                             ].map(([term, value]) => (
                                 <div key={term}><dt className="text-xs text-text-3">{term}</dt><dd className="text-text-1">{value}</dd></div>
@@ -94,7 +94,7 @@ export function VersionsTab({ client, status, canSeeVersions }: {
                                         <p className="text-xs text-text-3">
                                             {version.status === 'building' ? `Started ${when(version.started_at)}`
                                                 : version.status === 'failed' ? `Started ${when(version.started_at)} and wasn't published`
-                                                    : `Published ${when(version.published_at)} · ${version.node_count.toLocaleString()} nodes · ${version.edge_count.toLocaleString()} relationships · ${formatFileSize(version.size_bytes)}`}
+                                                    : `Published ${when(version.published_at)} · ${version.node_count.toLocaleString()} nodes · ${version.edge_count.toLocaleString()} relationships${version.size_bytes === null ? '' : ` · ${formatFileSize(version.size_bytes)}`}`}
                                         </p>
                                         {excluded ? <p className="text-xs text-warn">
                                             {excluded === 1 ? "1 item couldn't be read and was left out." : `${excluded.toLocaleString()} items couldn't be read and were left out.`}

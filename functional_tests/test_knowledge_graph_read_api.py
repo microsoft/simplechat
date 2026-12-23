@@ -197,7 +197,7 @@ def test_every_route_returns_the_contract_shape(world):
     publish(world)
     status = world.get("group/g-1/status")
     updated_at, size_bytes = status.pop("updated_at"), status.pop("size_bytes")
-    assert updated_at and size_bytes > 0
+    assert updated_at and size_bytes is None, "A group's version can hold more than a caller may know of."
     assert status == {
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
         "build": None,
@@ -277,6 +277,7 @@ def test_the_v2_client_accepts_every_real_response(world):
 def test_the_v2_client_accepts_a_graph_the_jobs_built(world, monkeypatch):
     """Upload, extract, build and publish with the real job system, then read it as the V2 interface does."""
     built = World(monkeypatch)
+    built.group.update(GROUP)
     built.upload("d1", "Ada | Person | An engineer\nContoso | Company | A maker\nAda > works_for > Contoso",
                  tags=["Finance", " "], document_classification="Secret")
     built.upload("d2", "Ada | Person | A founder\nFabrikam | Company | A bank\nAda > owns > Fabrikam",

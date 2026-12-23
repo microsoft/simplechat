@@ -4165,7 +4165,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "knowledge_graph_group_include_conversations",
             "type": "switch",
             "label": "Group graphs: conversations",
-            "help": "Group conversations that every member can open. Conversations for invited members only are never included. A model reads them, which uses tokens.",
+            "help": "Shared conversations of the group. Each member only gets what comes from conversations they can open. A model reads them, which uses tokens.",
             "default": True,
             "group": {"id": "sources", "label": "What a graph includes beside documents", "variant": "access"},
             "depends_on": [
@@ -4177,7 +4177,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "knowledge_graph_group_include_generated_files",
             "type": "switch",
             "label": "Group graphs: generated files",
-            "help": "Files made in group conversations that every member can open. A model reads the text ones, which uses tokens.",
+            "help": "Files made in the group's shared conversations, under the same rule. A model reads the text ones, which uses tokens.",
             "default": True,
             "group": {"id": "sources", "label": "What a graph includes beside documents", "variant": "access"},
             "depends_on": [

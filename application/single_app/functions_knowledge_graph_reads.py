@@ -12,7 +12,9 @@ Every read answers for one workspace named by the caller, never the stored activ
    totals alike. What is returned names only documents the caller can read.
 
 Conversations, memories, generated files, prompts and agents follow the one rule in
-``functions_knowledge_graph_content.py``, asked again at every read.
+``functions_knowledge_graph_content.py``, asked again at every read. A group's conversations are
+checked for the caller, so two members can get different answers: every list, total and count here
+is the caller's own, and what would tell of the rest, such as the stored size, is not given.
 
 A document is readable when it is in the workspace, or shared with it and accepted, and is
 not held for approval or content screening. An older revision counts as readable: the graph
@@ -48,11 +50,13 @@ from functions_knowledge_graph_store import (
     get_ontology,
     get_published_graph_key,
     get_workspace_graph_state,
+    is_document_source,
     list_version_source_ids,
     list_versions,
     query_edges,
     query_nodes,
 )
+from functions_knowledge_graph_viewer import compose_for_viewer
 from functions_public_document_access import require_public_document_read_context
 from functions_public_document_policy import public_document_approval_pending
 from functions_settings import get_settings
@@ -193,14 +197,14 @@ def open_published_graph(user_id, scope_type, scope_id):
     require_knowledge_graph_scope_access(user_id, scope_type, scope_id)
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         raise KnowledgeGraphReadError('The knowledge graph is not turned on for this workspace.', 403)
-    return _open_graph(scope_type, scope_id)
+    return _open_graph(user_id, scope_type, scope_id)
 
 
-def _open_graph(scope_type, scope_id):
+def _open_graph(user_id, scope_type, scope_id):
     scope_key = build_knowledge_graph_scope_key(scope_type, scope_id)
     graph_key = get_published_graph_key(scope_key)
     documents = read_readable_graph_documents(scope_type, scope_id) if graph_key else {}
-    sources = read_readable_content_sources(scope_type, scope_id, list_version_source_ids(graph_key))
+    sources = read_readable_content_sources(user_id, scope_type, scope_id, list_version_source_ids(graph_key))
     return PublishedGraph(
         scope_key, graph_key, documents, sources, get_denied_document_ids(graph_key, [*documents, *sources]),
     )
@@ -210,7 +214,8 @@ def _open_graph(scope_type, scope_id):
 
 
 def _element_payload(item, fields, readable_ids):
-    """Return the contract's fields, naming only documents and other sources the caller can read."""
+    """Return the contract's fields, written from and naming only what the caller can read."""
+    item = compose_for_viewer(item, readable_ids.__contains__)
     return {
         **{field: item.get(field) for field in fields},
         'source_document_ids': [
@@ -246,7 +251,7 @@ def read_graph_status(user_id, scope_type, scope_id):
     }
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         return status
-    graph = _open_graph(scope_type, scope_id)
+    graph = _open_graph(user_id, scope_type, scope_id)
     state = get_workspace_graph_state(graph.scope_key)
     status.update({field: state.get(field) for field in status if field not in ('enabled', 'build', 'sources')})
     included = get_knowledge_graph_sources_for_scope(scope_type, scope_id)
@@ -255,6 +260,8 @@ def read_graph_status(user_id, scope_type, scope_id):
         {'source_type': source_type, 'included': source_type in included, 'count': held[source_type]}
         for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]
     ])
+    if scope_type == 'group':
+        status['size_bytes'] = None  # Of the whole version, which can hold what this caller cannot see.
     if graph.denied_document_ids:
         # The stored counts cover the whole version; count again without the denied documents.
         status.update({
@@ -344,6 +351,31 @@ def read_graph_versions(user_id, scope_type, scope_id):
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         raise KnowledgeGraphReadError('The knowledge graph is not turned on for this workspace.', 403)
     scope_key = build_knowledge_graph_scope_key(scope_type, scope_id)
-    return {'items': [
-        {field: version.get(field) for field in VERSION_FIELDS} for version in list_versions(scope_key)
-    ]}
+    versions = list_versions(scope_key)
+    if scope_type != 'group':
+        return {'items': [{field: version.get(field) for field in VERSION_FIELDS} for version in versions]}
+    # The owner and admins are not in every conversation either, so each version is counted for them.
+    sources = read_readable_content_sources(user_id, scope_type, scope_id, {
+        source_id for version in versions
+        for field in ('document_ids', 'excluded_document_ids') for source_id in version.get(field) or []
+    })
+    return {'items': [_version_for_viewer(version, sources) for version in versions]}
+
+
+def _version_for_viewer(version, sources):
+    """One version of a group's graph with the caller's own counts, and without its size."""
+    denied = [
+        source_id for source_id in version.get('document_ids') or []
+        if not is_document_source(source_id) and source_id not in sources
+    ]
+    counts = {
+        f'{item_type}_count': count_elements(version['id'], item_type, denied_document_ids=denied)
+        for item_type in ('node', 'edge')
+    } if denied else {}
+    return {
+        **{field: version.get(field) for field in VERSION_FIELDS}, **counts, 'size_bytes': None,
+        'excluded_document_ids': [
+            source_id for source_id in version.get('excluded_document_ids') or []
+            if is_document_source(source_id) or source_id in sources
+        ],
+    }

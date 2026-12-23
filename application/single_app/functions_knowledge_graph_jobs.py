@@ -166,6 +166,23 @@ GROUP_RETRY_WAIT_SECONDS = 10
 EMBEDDING_BATCH = 64
 WRITE_BATCH = 500
 
+# The types of a group whose only text so far comes from conversations. Types proposed from those
+# would be shown to every member, and could tell what a conversation they cannot open is about.
+GENERAL_ONTOLOGY = {
+    "entity_types": [{"name": name, "description": description} for name, description in (
+        ("Person", "A named person."), ("Organization", "A company, team or institution."),
+        ("Product", "A product, service or system."), ("Project", "A project, program or initiative."),
+        ("Topic", "A subject, concept or field."), ("Event", "A meeting, milestone or incident."),
+        ("Location", "A place, site or region."),
+    )],
+    "relationship_types": [{"name": name, "description": description} for name, description in (
+        ("works_for", "A person belongs to an organization."), ("works_on", "Someone works on something."),
+        ("owns", "One thing owns or is responsible for another."), ("uses", "One thing uses or depends on another."),
+        ("part_of", "One thing is part of another."), ("located_in", "Something is at a place."),
+        ("related_to", "Two things are connected in another way."),
+    )],
+}
+
 OUTCOME_EXTRACTED = "extracted"
 OUTCOME_NOT_INCLUDED = "not_included"
 # In the graph by its record alone: a generated file the app has no readable text of.
@@ -307,14 +324,17 @@ def _log_tokens(scope, step, usage, selection, **context):
 
 
 def _ontology_samples(scope, first_document_id, first_units, lease):
-    """Text from the start, middle and end of a dozen documents, the one at hand first."""
+    """Text from the start, middle and end of a dozen documents, the one at hand first.
+
+    ``first_units`` is None for a source whose text not every viewer of the graph may see.
+    """
     others = [
         document["id"] for document in select_current_documents(_list_own_documents(scope))
         if document["id"] != first_document_id and _belongs_in_graph(document)
         and is_document_processing_complete(document.get("status"))
     ][:ONTOLOGY_SAMPLE_DOCUMENTS - 1]
     samples = []
-    for document_id in [first_document_id, *others]:
+    for document_id in ([first_document_id] if first_units is not None else []) + others:
         try:
             units = first_units if document_id == first_document_id else _load_text_units(scope, document_id)
         except Exception as error:
@@ -342,8 +362,11 @@ def _get_or_propose_ontology(scope, document_id, text_units, selection, settings
         ontology = get_ontology(scope.key)
         if ontology is not None:
             return ontology
+        samples = _ontology_samples(scope, document_id, text_units, lease)
+        if not samples and text_units is None:
+            return create_proposed_ontology(scope.key, {**GENERAL_ONTOLOGY, "origin": "proposed"})
         proposal = propose_ontology_detailed(
-            _ontology_samples(scope, document_id, text_units, lease),
+            samples,
             model_selection=selection, settings=settings, identity_context={"user_id": scope.user_id},
         )
         _log_tokens(scope, "propose_ontology", proposal["call"]["token_usage"], selection)
@@ -385,17 +408,21 @@ def _read_all_groups(text_units, ontology, lease, usage, **model_arguments):
     return entities, relationships
 
 
-def _extract_with_model(job, scope, settings, lease, source_id, text_units, source_type=SOURCE_DOCUMENT):
-    """Have the model read a source, unless it read this exact content before. Returns the revision."""
+def _extract_with_model(
+    job, scope, settings, lease, source_id, text_units, source_type=SOURCE_DOCUMENT, per_viewer=False,
+):
+    """Have the model read a source, unless it read this exact content before. Returns the revision.
+
+    ``per_viewer`` is for a source that only some viewers of the graph can open.
+    """
     selection = get_knowledge_graph_extraction_model_selection(settings)
-    ontology = _get_or_propose_ontology(scope, source_id, text_units, selection, settings, lease)
+    ontology = _get_or_propose_ontology(
+        scope, source_id, None if per_viewer else text_units, selection, settings, lease,
+    )
     revision = _source_revision(text_units)
     cached = get_extraction(source_id, revision)
     if cached is None or cached["ontology_revision"] != ontology["revision"]:
-        named = (
-            {"document_id": source_id} if source_type == SOURCE_DOCUMENT
-            else {"source_type": source_type, "source_id": source_id}
-        )
+        named = _named_in_activity(source_type, source_id, per_viewer)
         usage = Counter(empty_token_usage())
         try:
             entities, relationships = _read_all_groups(
@@ -412,8 +439,10 @@ def _extract_with_model(job, scope, settings, lease, source_id, text_units, sour
         delete_source_extractions(source_id, keep_revision=revision)
         log_knowledge_graph_activity(
             "knowledge_graph_extraction", scope.user_id, scope.type, scope.id, "succeeded", {
-                **named, "model": selection["model_id"], "entity_count": len(entities),
-                "relationship_count": len(relationships), "token_usage": dict(usage),
+                **named, "model": selection["model_id"], "token_usage": dict(usage),
+                **({} if per_viewer else {
+                    "entity_count": len(entities), "relationship_count": len(relationships),
+                }),
             },
         )
     return revision
@@ -456,6 +485,14 @@ def _run_extract_source(job, scope, settings, lease):
 # ---------------------------------------------------------------------------
 # Conversations, memories, generated files, prompts and agents
 # ---------------------------------------------------------------------------
+
+def _named_in_activity(source_type, source_id, per_viewer):
+    """How an activity record names a source. A group's owner reads those records and may not be in
+    the conversation, so then only the kind of source is given."""
+    if source_type == SOURCE_DOCUMENT:
+        return {"document_id": source_id}
+    return {"source_type": source_type, **({} if per_viewer else {"source_id": source_id})}
+
 
 def _is_content_job(job):
     return (job.get("source_type") or SOURCE_DOCUMENT) != SOURCE_DOCUMENT
@@ -548,6 +585,7 @@ def _run_extract_content(job, scope, settings, lease):
             outcome=OUTCOME_EXTRACTED,
             source_revision=_extract_with_model(
                 job, scope, settings, lease, source_id, text_units, source_type=source.source_type,
+                per_viewer=source.per_viewer,
             ),
         )
     else:
@@ -860,9 +898,14 @@ def _run_build_version(job, scope, settings, lease):
                 "document_count", "source_counts", "entity_index_ready", "merge_pending_count",
             )},
         )
+        # Totals of a version that holds conversations tell of those a reader of the activity cannot open.
+        reported = {
+            name: value for name, value in details.items()
+            if name not in ("node_count", "edge_count", "source_counts", "merge_pending_count", "excluded_document_count")
+        } if any(source.per_viewer for source, _cited in draft.sources) else details
         log_knowledge_graph_activity(
             "knowledge_graph_version_build", scope.user_id, scope.type, scope.id, "succeeded",
-            {**details, "token_usage": usage},
+            {**reported, "token_usage": usage},
         )
         # The last moment to notice that another worker took over; after this readers switch.
         renew_graph_job(job, JOB_LEASE_SECONDS)
@@ -874,7 +917,7 @@ def _run_build_version(job, scope, settings, lease):
     set_build_progress(scope.key, None)
     log_knowledge_graph_activity(
         "knowledge_graph_version_publish", scope.user_id, scope.type, scope.id, "succeeded",
-        {**details, "size_bytes": published["size_bytes"]},
+        {**reported, **({"size_bytes": published["size_bytes"]} if reported is details else {})},
     )
     _update_document_statuses(scope, all_documents, included, failed, version)
     if files is not None:
@@ -994,8 +1037,9 @@ def _record_failure(job, scope, error):
         log_knowledge_graph_activity(
             _ACTIVITY_TYPES[job["job_type"]], scope.user_id, scope.type, scope.id, "failed",
             {
-                **({"document_id": job.get("source_id")} if is_document
-                   else {"source_type": job["source_type"], "source_id": job["source_id"]}),
+                **_named_in_activity(
+                    job.get("source_type") or SOURCE_DOCUMENT, job.get("source_id"), scope.type == "group",
+                ),
                 "error": message, "attempts": job["attempts"],
             },
         )

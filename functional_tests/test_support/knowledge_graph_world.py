@@ -2,7 +2,7 @@
 """
 In-memory installation for the knowledge graph job tests.
 
-Version: 1.0.398
+Version: 1.0.403
 Implemented in: 1.0.362
 
 Cosmos, AI Search and Blob are in memory and the model is scripted; the store, queue, extraction,
@@ -20,6 +20,8 @@ from azure.core.exceptions import ResourceNotFoundError
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
+import functions_collaboration_participation as participation
+import functions_group
 import functions_knowledge_graph_content as content
 import functions_knowledge_graph_extraction as extraction
 import functions_knowledge_graph_files as files
@@ -373,6 +375,17 @@ class World:
             "group_prompts": RecordContainer(), "public_prompts": RecordContainer(),
             "personal_agents": RecordContainer("user_id"), "group_agents": RecordContainer("group_id"),
         }
+        # Who can open a shared conversation is the application's own check, over these records.
+        self.group = {
+            "id": GROUP, "name": "Finance team", "status": "active", "owner": {"id": USER}, "admins": [],
+            "documentManagers": [], "users": [{"userId": USER}],
+        }
+        self.user_states = RecordContainer("user_id")
+        monkeypatch.setattr(participation, "cosmos_collaboration_user_state_container", self.user_states)
+        for module in (participation, functions_group):
+            monkeypatch.setattr(
+                module, "find_group_by_id", lambda group_id: self.group if group_id == self.group["id"] else None,
+            )
         for name, container in self.records.items():
             monkeypatch.setattr(content, f"cosmos_{name}_container", container)
         # The kinds of source an administrator or owner switched off.
@@ -435,6 +448,16 @@ class World:
             "updated_at": "2026-12-01T10:00:00", "source_conversation_id": f"{conversation_id}-hidden", **fields,
         })
         self.say("collaboration_messages", conversation_id, texts, cited)
+
+    def join_group(self, *user_ids):
+        self.group["users"].extend({"userId": user_id} for user_id in user_ids)
+
+    def invite(self, conversation_id, user_id, status="accepted"):
+        """Record a person's place in a shared conversation, as the application stores it."""
+        state_id = participation.get_collaboration_user_state_doc_id(user_id, conversation_id)
+        self.user_states.add(
+            id=state_id, user_id=user_id, conversation_id=conversation_id, membership_status=status,
+        )
 
     def say(self, container, conversation_id, texts, cited=()):
         messages = self.records[container]

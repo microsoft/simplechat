@@ -8,7 +8,8 @@ Implemented in: 1.0.397
 This test ensures that each kind of source joins a graph through the scheduled scan, the cached
 reading, the version build and publishing, and that the access rule holds: an item enters a graph
 only when everyone who can open that graph can already see the item. Most tests here try to get
-an item into a graph it does not belong in, or to keep it there after its audience changed.
+an item into a graph it does not belong in, or to keep it there after its audience changed. What each
+member of a group sees of its conversations is in test_knowledge_graph_conversation_viewers.py.
 
 The jobs, store, build, content, read and query modules are the real ones. Cosmos DB, AI Search,
 Blob storage and the model are stand-ins.
@@ -212,9 +213,10 @@ def test_a_personal_conversation_never_enters_a_group_or_public_graph(world):
     assert names(world, SCOPE) == {"Contoso", "Title d1"}
 
 
-def test_a_group_conversation_enters_only_when_the_whole_group_can_open_it(world):
+def test_only_the_groups_own_conversations_enter_its_graph(world):
+    world.upload("d1", ADA)
     world.converse_in_group("whole", "Who is Ada?", ADA)
-    world.converse_in_group("invited", "Between us", "Secret | Person | Private", visibility_mode="invited_members")
+    world.converse_in_group("invited", "Between us", "Grace | Person | Admiral", visibility_mode="invited_members")
     world.converse_in_group("other", "Elsewhere", "Foreign | Person | Private", group_id="g-2")
     world.converse_in_group("closed", "Before", "Closed | Person | Private", status="deleted")
     world.converse_in_group("people", "Between two", "Pair | Person | Private", chat_type="personal_multi_user")
@@ -223,12 +225,14 @@ def test_a_group_conversation_enters_only_when_the_whole_group_can_open_it(world
     world.converse("backing", "Run it", "Backing | Person | Private", conversation_kind="collaboration_source")
     world.converse("run", "Nightly", "Workflow | Person | Private", chat_type="workflow", group_id=GROUP)
     generated_file(world, "whole-hidden", name="shared.md", text=CONTOSO)
-    generated_file(world, "invited-hidden", name="invited.md", text="SecretFile | Person | Private")
+    generated_file(world, "invited-hidden", name="invited.md", text="Fabrikam | Company | Bank")
     world.scan(SCOPE, MINE, PUBLIC)
-    assert names(world, SCOPE) == {"Ada", "Chat whole", "Contoso", "shared.md"}
+    assert names(world, SCOPE) == {
+        "Ada", "Chat whole", "Contoso", "shared.md", "Grace", "Chat invited", "Fabrikam", "invited.md", "Title d1",
+    }
     assert store.get_published_graph_key(MINE) is None and store.get_published_graph_key(PUBLIC) is None
     stored = everything_stored(world)
-    for private in ("Secret", "Foreign", "Closed", "Pair", "Hidden", "Backing", "Workflow"):
+    for private in ("Foreign", "Closed", "Pair", "Hidden", "Backing", "Workflow"):
         assert private not in stored
 
 
@@ -288,7 +292,8 @@ def test_an_audience_that_shrinks_hides_the_item_at_once_and_then_removes_it(wor
     world.converse_in_group("whole", "Who?", f"{ADA}\n{CONTOSO}", cited=["d1"])
     world.scan()
     assert "Ada" in {item["name"] for item in reads.read_graph_nodes(USER, "group", GROUP)["items"]}
-    world.records["collaboration_conversations"].items["whole"]["scope"]["visibility_mode"] = "invited_members"
+    # Out of the group: the conversation is not the group's any more.
+    world.records["collaboration_conversations"].items["whole"]["scope"]["group_id"] = "g-2"
 
     page = reads.read_graph_nodes(USER, "group", GROUP)
     assert {item["name"] for item in page["items"]} == {"Contoso", "Title d1"} and page["total"] == 2

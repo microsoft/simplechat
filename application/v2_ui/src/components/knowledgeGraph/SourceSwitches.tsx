@@ -10,7 +10,7 @@ const SOURCES: { type: KnowledgeGraphSourceType; field: SourceField; label: stri
     {
         type: 'conversation', field: 'include_conversations', label: 'Conversations',
         hint: 'Your own conversations. Only you can open this graph.',
-        groupHint: 'Group conversations every member can open. Conversations for invited people only are never included.',
+        groupHint: 'The shared conversations of this group. Each member only gets what comes from conversations they can open.',
     },
     { type: 'memory', field: 'include_memories', label: 'Memories', hint: 'What you asked the app to remember.' },
     {

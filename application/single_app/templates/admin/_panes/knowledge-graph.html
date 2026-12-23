@@ -99,7 +99,7 @@
                         <textarea class="d-none" id="knowledge_graph_allowed_user_ids" name="knowledge_graph_allowed_user_ids">{{ settings.knowledge_graph_allowed_user_ids|default([], true)|tojson }}</textarea>
                         <hr>
                         <h6>What a graph includes beside documents</h6>
-                        <p class="text-muted small">An item is included only when everyone who can open the graph can already see it. Owners and users can switch each of these off for their own workspace.</p>
+                        <p class="text-muted small">Nobody gets anything from a source they cannot open. Owners and users can switch each of these off for their own workspace.</p>
                         <div class="form-group form-check form-switch mb-2" data-knowledge-graph-requires="enable_knowledge_graph_personal">
                             <input type="checkbox"
                                 class="form-check-input"
@@ -164,7 +164,7 @@
                             <label class="form-check-label ms-2" for="knowledge_graph_group_include_conversations">
                                 Group Graphs: Conversations
                             </label>
-                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Group conversations that every member can open. Conversations for invited members only are never included. A model reads them, which uses tokens."></i>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Shared conversations of the group. Each member only gets what comes from conversations they can open. A model reads them, which uses tokens."></i>
                         </div>
                         <div class="form-group form-check form-switch mb-2" data-knowledge-graph-requires="enable_knowledge_graph_group">
                             <input type="checkbox"
@@ -175,7 +175,7 @@
                             <label class="form-check-label ms-2" for="knowledge_graph_group_include_generated_files">
                                 Group Graphs: Generated Files
                             </label>
-                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Files made in group conversations that every member can open. A model reads the text ones, which uses tokens."></i>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Files made in the group's shared conversations, under the same rule. A model reads the text ones, which uses tokens."></i>
                         </div>
                         <div class="form-group form-check form-switch mb-2" data-knowledge-graph-requires="enable_knowledge_graph_group">
                             <input type="checkbox"

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.403)**
+
+#### New Features
+
+*   **Group Conversations in the Group's Knowledge Graph, Seen Only by Who Can Open Them**
+    *   Every shared conversation of a group can now join the group's graph, also one for invited members only. Each member gets only what comes from conversations they can open, checked each time they look or ask. Removing someone from a conversation takes it out of their view at once.
+    *   A member outside a conversation is not told that it added anything: entities, relationships, names, descriptions, counts and totals are their own. This holds for the group's owner and admins too.
+    *   What a conversation says about something the group's documents also mention is kept apart, and added only for people who can open the conversation.
+    *   A group's graph no longer shows its size in the graph's own pages, because it is that of the whole version.
+    *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_viewer.py`, `functions_knowledge_graph_content.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_retrieval.py`, `functions_knowledge_graph_query.py`, `test_knowledge_graph_conversation_viewers.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.398)**
 
 #### New Features
@@ -18,8 +29,8 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Conversations, Memories, Generated Files, Prompts and Agents in the Knowledge Graph**
-    *   A knowledge graph now covers more than documents. A personal graph also holds the person's conversations, memories, generated files, prompts and agents; a group graph holds the group's prompts and agents, and the conversations every member can open with their generated files; a public graph holds the workspace's prompts.
-    *   An item enters a graph only when everyone who can open that graph can already see the item. A person's own conversation stays in their personal graph, also when it searched group documents. Group conversations for invited members only enter no graph, and memories stay personal.
+    *   A knowledge graph now covers more than documents. A personal graph also holds the person's conversations, memories, generated files, prompts and agents; a group graph holds the group's prompts and agents, and its shared conversations with their generated files (from 1.0.403, those for invited members too); a public graph holds the workspace's prompts.
+    *   Nobody gets anything from a source they cannot open. A person's own conversation stays in their personal graph, also when it searched group documents, and memories stay personal.
     *   Conversations are linked to the documents they cite, generated files to the conversation and documents they came from, and agents to their assigned knowledge.
     *   Changes are picked up once an hour. Unchanged text is never read twice. Deleting a conversation or memory deletes what was read from it at once.
     *   Answers use these sources only in a conversation that nobody else reads.
