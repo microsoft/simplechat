@@ -13,6 +13,7 @@ from functions_appinsights import log_event
 # The schedule rules are pure and live in functions_control_center_schedule, so the
 # admin settings normalizer can share them without importing config.
 from functions_control_center_schedule import calculate_next_control_center_auto_refresh_run
+from functions_debug import debug_print
 from functions_settings import get_settings, update_settings
 
 
@@ -68,7 +69,10 @@ def refresh_control_center_metrics():
                 extra={'kind': kind, 'error_type': type(error).__name__}, level=logging.ERROR,
             )
             records = []
-        counts[f'refreshed_{kind}'], counts[f'failed_{kind}'] = _refresh_records(kind, records, enhance)
+        debug_print(f'[CONTROL_CENTER] Refreshing the figures of {len(records)} {kind}.')
+        refreshed, failed = _refresh_records(kind, records, enhance)
+        counts[f'refreshed_{kind}'], counts[f'failed_{kind}'] = refreshed, failed
+        debug_print(f'[CONTROL_CENTER] Refreshed {refreshed} {kind}, {failed} failed.')
     return counts
 
 

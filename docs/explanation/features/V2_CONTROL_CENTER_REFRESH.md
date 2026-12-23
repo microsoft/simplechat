@@ -22,7 +22,7 @@ it covered, and reloads the section on screen.
 
 ### Routes
 
-Both routes already existed. Since 1.0.443 the refresh covers public workspaces too.
+Both routes already existed. Since 1.0.447 the refresh covers public workspaces too.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ answers 500 with `{success: false, error: "Data refreshed, but the refresh times
 saved."}`. The status answers `{last_refresh, last_refresh_formatted, auto_refresh_enabled,
 auto_refresh_time, auto_refresh_timezone, auto_refresh_next_run_utc}`.
 
-Until 1.0.443 the route covered users and groups only, although the classic button was labelled
+Until 1.0.447 the route covered users and groups only, although the classic button was labelled
 "Refresh user, group, public workspace data". It now does what the label says, and so does the daily
 refresh: both run `refresh_control_center_metrics` in `functions_control_center.py`. The V2 strip
 says "Recalculates the stored activity figures for every user, group and public workspace."

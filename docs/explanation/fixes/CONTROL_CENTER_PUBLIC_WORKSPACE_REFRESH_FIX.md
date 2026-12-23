@@ -1,6 +1,6 @@
 # Control Center Public Workspace Refresh Fix
 
-Fixed in version: **1.0.443**
+Fixed in version: **1.0.447**
 
 Tracking issue: microsoft/simplechat#2242
 

@@ -2,8 +2,8 @@
 # test_control_center_refresh_public_workspaces.py
 """
 Functional test for the Control Center refresh of users, groups and public workspaces.
-Version: 1.0.443
-Implemented in: 1.0.443
+Version: 1.0.447
+Implemented in: 1.0.447
 
 This test ensures that the scheduled refresh and the Refresh data button recalculate the stored
 figures of public workspaces as they do those of users and groups, that one record or one kind that

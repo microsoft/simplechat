@@ -803,7 +803,7 @@ The details panel gives the selected node's description, type, other names, sour
 
 Graph storage is a value of its own, `knowledge_graph_size`, next to the AI Search and storage account sizes. `functions_knowledge_graph_storage.py` measures it.
 
-**Where it is kept.** In `metrics.document_metrics` of a group or public workspace record, and in `settings.metrics.document_metrics` of a user's. The refresh that computes the other storage figures writes it: **Refresh** in Control Center and the scheduled refresh. Since 1.0.443 those two cover public workspaces as well as users and groups. `metrics.knowledge_graph` holds the parts and the graph's state at that time. When the graph cannot be measured, the last figures are kept.
+**Where it is kept.** In `metrics.document_metrics` of a group or public workspace record, and in `settings.metrics.document_metrics` of a user's. The refresh that computes the other storage figures writes it: **Refresh** in Control Center and the scheduled refresh. Since 1.0.447 those two cover public workspaces as well as users and groups. `metrics.knowledge_graph` holds the parts and the graph's state at that time. When the graph cannot be measured, the last figures are kept.
 
 **What is counted.**
 
