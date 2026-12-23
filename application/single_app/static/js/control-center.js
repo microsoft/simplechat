@@ -505,7 +505,7 @@ class ControlCenter {
                         ${this.renderChatMetrics(user.activity.chat_metrics)}
                     </td>
                     <td>
-                        ${this.renderDocumentMetrics(user.activity.document_metrics)}
+                        ${this.renderDocumentMetrics(user.activity.document_metrics, user.activity.knowledge_graph)}
                     </td>
                     <td>
                         <button class="btn btn-sm btn-outline-primary" 
@@ -583,7 +583,32 @@ class ControlCenter {
         `;
     }
     
-    renderDocumentMetrics(docMetrics) {
+    // The knowledge graph's storage, and what state the graph is in. Nothing for a workspace
+    // that has no graph and stores nothing for one.
+    renderKnowledgeGraphMetrics(docMetrics, graph) {
+        const graphSize = docMetrics?.knowledge_graph_size || 0;
+        if (!graphSize && !graph?.enabled) return '';
+
+        const statusLabels = {
+            building: 'building',
+            queued: 'waiting for files to be read',
+            failed: 'last build failed',
+            ready: 'up to date',
+            not_built: 'nothing built'
+        };
+        const details = [graph?.enabled ? 'On' : 'Off'];
+        if (graph?.published_version) {
+            const publishedDate = graph.published_at ? `, ${new Date(graph.published_at).toLocaleDateString()}` : '';
+            details.push(`v${graph.published_version}${publishedDate}`);
+        }
+        if (statusLabels[graph?.status]) details.push(statusLabels[graph.status]);
+        return `
+            <div><strong>Knowledge Graph:</strong> ${this.formatBytes(graphSize)}</div>
+            <div class="text-muted">${this.escapeHtml(details.join(' · '))}</div>
+        `;
+    }
+
+    renderDocumentMetrics(docMetrics, graph) {
         const totalDocs = docMetrics?.total_documents || 0;
         const aiSearchSize = docMetrics?.ai_search_size || 0;
         const storageSize = docMetrics?.storage_account_size || 0;
@@ -600,6 +625,7 @@ class ControlCenter {
         if (enhancedCitation) {
             html += `<div><strong>Storage:</strong> ${this.formatBytes(storageSize)}</div>`;
         }
+        html += this.renderKnowledgeGraphMetrics(docMetrics, graph);
         
         const features = [];
         if (personalWorkspace) features.push('Personal');
@@ -613,7 +639,7 @@ class ControlCenter {
         return html;
     }
     
-    renderGroupDocumentMetrics(docMetrics) {
+    renderGroupDocumentMetrics(docMetrics, graph) {
         const totalDocs = docMetrics?.total_documents || 0;
         const aiSearchSize = docMetrics?.ai_search_size || 0;
         const storageSize = docMetrics?.storage_account_size || 0;
@@ -629,6 +655,7 @@ class ControlCenter {
         if (enhancedCitation) {
             html += `<div><strong>Storage:</strong> ${this.formatBytes(storageSize)}</div>`;
         }
+        html += this.renderKnowledgeGraphMetrics(docMetrics, graph);
         
         html += '<div class="text-muted" style="font-size: 0.75rem;">(Enhanced)</div>';
         html += '</div>';
@@ -1357,6 +1384,7 @@ class ControlCenter {
         if (enhancedCitationsEnabled) {
             headers.push('Storage Account Size (MB)');
         }
+        headers.push('Knowledge Graph Size (MB)');
         
         // Convert users to CSV rows
         const csvRows = [headers.join(',')];
@@ -1384,6 +1412,7 @@ class ControlCenter {
             if (enhancedCitationsEnabled) {
                 row.push(this.formatBytesForCSV(docMetrics.storage_account_size || 0));
             }
+            row.push(this.formatBytesForCSV(docMetrics.knowledge_graph_size || 0));
             
             csvRows.push(row.join(','));
         });
@@ -1431,6 +1460,7 @@ class ControlCenter {
             'Token Total',
             'AI Search Size (MB)',
             'Storage Account Size (MB)',
+            'Knowledge Graph Size (MB)',
             'Group ID'
         ];
         
@@ -1454,6 +1484,7 @@ class ControlCenter {
                 this.getGroupTokenTotal(group),
                 this.formatBytesForCSV(docMetrics.ai_search_size || 0),
                 this.formatBytesForCSV(docMetrics.storage_account_size || 0),
+                this.formatBytesForCSV(docMetrics.knowledge_graph_size || 0),
                 this.escapeCSVField(group.id || '')
             ];
             
@@ -1479,6 +1510,7 @@ class ControlCenter {
             'Total Documents',
             'AI Search Size (MB)',
             'Storage Account Size (MB)',
+            'Knowledge Graph Size (MB)',
             'Workspace ID'
         ];
         
@@ -1501,6 +1533,7 @@ class ControlCenter {
                 docMetrics.total_documents || 0,
                 this.formatBytesForCSV(docMetrics.ai_search_size || 0),
                 this.formatBytesForCSV(docMetrics.storage_account_size || 0),
+                this.formatBytesForCSV(docMetrics.knowledge_graph_size || 0),
                 this.escapeCSVField(workspace.id || '')
             ];
             
@@ -4412,6 +4445,7 @@ class ControlCenter {
                         <div><strong>AI Search:</strong> ${aiSearchSizeFormatted}</div>
                         <div><strong>Storage:</strong> ${storageSizeFormatted}</div>
                         ${storageSize > 0 ? '<div class="text-muted">(Enhanced)</div>' : ''}
+                        ${this.renderKnowledgeGraphMetrics(group.activity?.document_metrics, group.activity?.knowledge_graph)}
                     </div>
                 </td>
                 <td>
@@ -4647,6 +4681,7 @@ class ControlCenter {
                         <div><strong>AI Search:</strong> ${aiSearchSizeFormatted}</div>
                         <div><strong>Storage:</strong> ${storageSizeFormatted}</div>
                         ${workspace.activity?.document_metrics?.storage_account_size > 0 ? '<div class="text-muted">(Enhanced)</div>' : ''}
+                        ${this.renderKnowledgeGraphMetrics(workspace.activity?.document_metrics, workspace.activity?.knowledge_graph)}
                     </div>
                 </td>
                 <td>

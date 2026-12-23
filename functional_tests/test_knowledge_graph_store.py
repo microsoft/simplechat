@@ -37,7 +37,7 @@ import functions_knowledge_graph_store as store
 
 SCOPE = "group:g-1"
 QUERY = re.compile(
-    r"SELECT (?P<select>\*|VALUE c\.id|c\.id, c\.degree|VALUE COUNT\(1\)) FROM c"
+    r"SELECT (?P<select>\*|VALUE c\.id|c\.id, c\.degree|c\.item_type, c\.version[\w., ]+|VALUE COUNT\(1\)) FROM c"
     r"(?: WHERE (?P<where>.+?))?"
     r"(?: ORDER BY c\.(?P<order>\w+)(?: (?P<direction>ASC|DESC))?)?"
     r"(?: OFFSET (?P<offset>@?\w+) LIMIT (?P<limit>@?\w+))?$"
@@ -62,6 +62,10 @@ GROUPS = {
         lambda row, params: row["source_entity_type"] != "" and row["target_entity_type"] != "",
     "(c.source_entity_type = '' OR c.target_entity_type = '')":
         lambda row, params: row["source_entity_type"] == "" or row["target_entity_type"] == "",
+    "(c.item_type != 'job' OR c.job_type = @build_job)":
+        lambda row, params: row["item_type"] != "job" or row["job_type"] == params["@build_job"],
+    "ARRAY_CONTAINS(@job_types, c.job_type)": lambda row, params: row.get("job_type") in params["@job_types"],
+    "ARRAY_CONTAINS(@statuses, c.status)": lambda row, params: row.get("status") in params["@statuses"],
     "ARRAY_CONTAINS(@ids, c.id)": lambda row, params: row["id"] in params["@ids"],
 }
 

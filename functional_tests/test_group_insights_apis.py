@@ -383,7 +383,7 @@ def test_a_failed_activity_query_is_a_data_free_503(env):
 def seed_stats_history(env):
     env.groups.records.clear()
     env.seed_group(GROUP, status="active", metrics={"document_metrics": {
-        "total_documents": 12, "storage_account_size": 2048, "ai_search_size": 512,
+        "total_documents": 12, "storage_account_size": 2048, "ai_search_size": 512, "knowledge_graph_size": 256,
     }})
     created_only = record("u-created", "document_creation", None, created_at=iso(5))
     created_only.pop("timestamp")
@@ -440,7 +440,7 @@ def test_the_statistics_are_the_classic_figures_without_the_storage_limit(env, q
     assert sum(native["documentActivity"]["deletes"]) == deletes
     assert sum(native["tokenUsage"]["data"]) == tokens
     assert (native["totalDocuments"], native["storageUsed"], native["totalMembers"]) == (12, 2048, 4)
-    assert native["storage"] == {"ai_search_size": 512, "storage_account_size": 2048}
+    assert native["storage"] == {"ai_search_size": 512, "storage_account_size": 2048, "knowledge_graph_size": 256}
 
 
 def test_the_window_is_reported_as_the_classic_window(env):
@@ -592,7 +592,7 @@ def test_malformed_stored_figures_count_as_zero(env):
          record("u-1", "document_creation", "not a timestamp"))
     result = stats(env)
     assert (result["totalDocuments"], result["storageUsed"], result["totalMembers"]) == (0, 0, 0)
-    assert result["storage"] == {"ai_search_size": 0, "storage_account_size": 0}
+    assert result["storage"] == {"ai_search_size": 0, "storage_account_size": 0, "knowledge_graph_size": 0}
     assert result["totalTokens"] == 12
 
 

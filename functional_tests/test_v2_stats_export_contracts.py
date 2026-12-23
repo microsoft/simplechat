@@ -78,6 +78,7 @@ def test_group_export_keeps_classic_csv_columns_without_bom():
         ('Metric", "Bytes", "Formatted', "Metric', 'Bytes', 'Formatted"),
         ("AI Search", "AI Search"),
         ("Blob Storage", "Blob Storage"),
+        ("Knowledge Graph", "Knowledge Graph"),
     )
     for classic_marker, v2_marker in markers:
         assert classic_marker in classic, f"The classic group export no longer contains {classic_marker}"

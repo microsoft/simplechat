@@ -39,6 +39,7 @@ from functions_knowledge_graph_store import (
     get_ontology,
     get_published_graph_key,
     get_workspace_graph_state,
+    get_workspace_graph_summary,
     list_versions,
     query_edges,
     query_nodes,
@@ -222,11 +223,15 @@ def read_graph_status(user_id, scope_type, scope_id):
     status = {
         'enabled': False, 'published_version': None, 'building_version': None,
         'node_count': 0, 'edge_count': 0, 'size_bytes': 0, 'updated_at': None, 'build': None,
+        'status': None, 'published_at': None,
     }
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         return status
     graph = _open_graph(scope_type, scope_id)
     state = get_workspace_graph_state(graph.scope_key)
+    # The summary also knows about work that has not reached a build yet, and about a failed one.
+    summary = get_workspace_graph_summary(graph.scope_key)
+    state.update(summary)
     status.update({field: state.get(field) for field in status if field not in ('enabled', 'build')})
     status.update(enabled=True, build=_build_payload(state))
     if graph.denied_document_ids:

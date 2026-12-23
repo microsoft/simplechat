@@ -5,6 +5,7 @@
 // details pane. Keeping one definition of each is what stops the three surfaces from
 // drifting into three slightly different ideas of what a "processing" document looks like.
 
+import { createContext, useContext } from 'react';
 import { clsx } from 'clsx';
 import {
     FileArchive,
@@ -310,6 +311,18 @@ const GRAPH_STATUS_TONES = {
 } as const;
 
 /**
+ * True where the workspace's graph is turned off. Its files keep the status they last had, which
+ * says nothing any more.
+ */
+export const KnowledgeGraphOffContext = createContext(false);
+
+/** A document's graph status as people read it, or null when there is none to show. */
+export function useDocumentGraphStatus(document: WorkspaceDocument) {
+    const graphOff = useContext(KnowledgeGraphOffContext);
+    return graphOff ? null : documentGraphStatusView(document);
+}
+
+/**
  * Where a document stands with the workspace's knowledge graph.
  *
  * Separate from the processing badge beside it, because the two move independently: a file is ready
@@ -317,7 +330,7 @@ const GRAPH_STATUS_TONES = {
  * document that carries no graph status, which is every document of a workspace without a graph.
  */
 export function GraphStatusBadge({ document }: { document: WorkspaceDocument }) {
-    const view = documentGraphStatusView(document);
+    const view = useDocumentGraphStatus(document);
     if (!view) return null;
     return (
         <span

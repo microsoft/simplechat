@@ -137,6 +137,7 @@ def group_row(group, documents, tokens, last_activity):
         "status": group.get("status") if group.get("status") in GROUP_STATUSES else "active",
         "members": len(group_members(group)),
         "documents": documents,
+        "knowledge_graph_size": _group_object(metrics.get("document_metrics")).get("knowledge_graph_size"),
         "tokens": tokens,
         "created_at": group.get("createdDate"),
         "last_activity": last_activity,

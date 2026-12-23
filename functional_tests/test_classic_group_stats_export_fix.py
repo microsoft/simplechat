@@ -51,7 +51,7 @@ STATS_RESPONSE = {
     "window": {"label": "Last 30 Days"},
     "documentActivity": {"labels": ["2026-09-20", "2026-09-21"], "uploads": [2, 1], "deletes": [0, 1]},
     "tokenUsage": {"labels": ["2026-09-20", "2026-09-21"], "data": [1200, 3000]},
-    "storage": {"ai_search_size": 1536, "storage_account_size": 1048576},
+    "storage": {"ai_search_size": 1536, "storage_account_size": 1048576, "knowledge_graph_size": 1024},
 }
 
 # The classic byte format, the same as the V2 group export's "Formatted" column.
@@ -172,6 +172,7 @@ def test_default_export_downloads_the_csv_with_storage():
         assert section in rows, f"{section} is missing from the CSV"
     storage = rows[rows.index("STORAGE USAGE"):]
     assert storage[1:4] == ["Metric,Bytes,Formatted", "AI Search,1536,1.5 KB", "Blob Storage,1048576,1 MB"], storage[:4]
+    assert storage[4] == "Knowledge Graph,1024,1 KB"
     print("Test passed!")
     return True
 

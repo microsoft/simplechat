@@ -4407,11 +4407,12 @@ function updateTokenChart(data) {
 function updateStorageChart(data) {
     const aiSearch = data.ai_search_size || 0;
     const blobStorage = data.storage_account_size || 0;
+    const knowledgeGraph = data.knowledge_graph_size || 0;
 
-    storageChart.data.labels = ['AI Search', 'Blob Storage'];
+    storageChart.data.labels = ['AI Search', 'Blob Storage', ...(knowledgeGraph > 0 ? ['Knowledge Graph'] : [])];
     storageChart.data.datasets = [{
-        data: [aiSearch, blobStorage],
-        backgroundColor: ['#0d6efd', '#17a2b8'],
+        data: [aiSearch, blobStorage, ...(knowledgeGraph > 0 ? [knowledgeGraph] : [])],
+        backgroundColor: ['#0d6efd', '#17a2b8', '#6f42c1'],
         borderWidth: 2
     }];
     storageChart.update();
@@ -4912,6 +4913,7 @@ async function exportActivityData() {
                 appendCsvRow(rows, ['Total Documents', metrics.document_metrics.total_documents || 0]);
                 appendCsvRow(rows, ['AI Search Size (bytes)', metrics.document_metrics.ai_search_size || 0]);
                 appendCsvRow(rows, ['Storage Size (bytes)', metrics.document_metrics.storage_account_size || 0]);
+                appendCsvRow(rows, ['Knowledge Graph Size (bytes)', metrics.document_metrics.knowledge_graph_size || 0]);
             }
 
             if (metrics.calculated_at) {

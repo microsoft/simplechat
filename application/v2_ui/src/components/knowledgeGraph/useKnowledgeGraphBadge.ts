@@ -2,7 +2,7 @@
 // The overview's one-glance answer to "does this workspace have a knowledge graph?".
 
 import { useMemo } from 'react';
-import type { KnowledgeGraphScopeType } from '../../lib/knowledgeGraph';
+import { isKnowledgeGraphWorking, type KnowledgeGraphScopeType } from '../../lib/knowledgeGraph';
 import { resolveKnowledgeGraphClient } from '../../lib/knowledgeGraphSource';
 import type { WorkspaceOverviewBadge } from '../workspace/WorkspaceOverview';
 import { useKnowledgeGraphStatus } from './useKnowledgeGraph';
@@ -19,8 +19,8 @@ export function useKnowledgeGraphBadge(
     if (error) return { label: 'Status unavailable', tone: 'neutral' };
     if (!data) return undefined;
     if (!data.enabled) return { label: 'Not turned on', tone: 'neutral' };
-    if (data.building_version !== null) {
-        return { label: data.published_version === null ? 'On, building' : 'On, updating', tone: 'warn' };
-    }
-    return { label: 'On', tone: 'ok' };
+    const published = data.published_version !== null;
+    if (isKnowledgeGraphWorking(data)) return { label: published ? 'On, updating' : 'On, building', tone: 'warn' };
+    if (data.status === 'failed') return { label: published ? 'On, update failed' : 'On, build failed', tone: 'warn' };
+    return published ? { label: 'On', tone: 'ok' } : { label: 'On, nothing published', tone: 'neutral' };
 }
