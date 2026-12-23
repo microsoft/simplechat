@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.362 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API and the V2 interface)
+Version: 1.0.363 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API, retrieval and the V2 interface)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -226,6 +226,28 @@ Details the user interface relies on:
 - **Edges in `/edges`** carry four more fields than a stored edge: `source_node_name`, `source_entity_type`, `target_node_name` and `target_entity_type`. `query` matches either end's name; `node_id` keeps the edges that touch that node.
 - **Types in `/schema`** carry an optional `count`: the nodes of that entity type, or the edges of that relationship type, in the published version.
 - **`page_size`** is at most 200 and `limit` at most 500. `depth` is 1 or 2.
+
+### Retrieval
+
+`hybrid_search` keeps its arguments and still returns a list of chunk rows. When a searched workspace has a published graph, every row also has:
+
+| Field | Values |
+|---|---|
+| `retrieval_sources` | `["search"]`, `["graph"]` or `["search", "graph"]` |
+| `graph_context` | On rows the graph points at: `{graph_version, entities: [{id, name, type}], relationships: [{source, type, target}]}`, only those that cite this chunk |
+
+Retrieval relies on this from the version build: an edge has a `source_entity_type` and `target_entity_type` only where that end is an entity, `source_refs[].chunk_id` is the `id` of the chunk in the workspace's AI Search index, `source_refs[].document_id` is its document, and an index entry's `node_id` is the id of a node in the same `graph_key`.
+
+What a graph did for a search is a finding, collected with `graph_search_report()` from `functions_knowledge_graph_findings.py`:
+
+```
+{type: "knowledge_graph_search", scope_type, scope_id, graph_version,
+ status: "merged" | "no_match" | "cached" | "index_missing" | "unavailable",
+ entity_count, added_chunk_count, confirmed_chunk_count,
+ stage: "graph_lookup" | "graph_search" | "evidence_read", error_type}      # the last two only when unavailable
+```
+
+`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) or `list_relationships` (`relationship_type`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`.
 
 ### Activity types
 
@@ -583,6 +605,37 @@ Measured on 2026-12-21 in headless Chromium at 1200 x 800, over random labelled 
 
 The library is pinned exactly, loads only when the Graph tab opens (its own 457 KB file, outside the main bundle), and has its notice in `public/licenses/knowledge-graph-notices.txt`.
 
+### Retrieval
+
+| Piece | Where |
+|---|---|
+| Graph evidence and merging | `functions_knowledge_graph_retrieval.py` |
+| Graph questions | `functions_knowledge_graph_query.py` |
+| Findings | `functions_knowledge_graph_findings.py` |
+| Search merge and chunk reader | `functions_search.py` |
+| Orchestration step `graph_query` | `functions_orchestration_registry.py`, `run_graph_query_step` in `functions_orchestration_adapters.py` |
+| Agent functions | `semantic_kernel_plugins/knowledge_graph_plugin.py` |
+
+**In every search.** The graph is not a separate mode. `hybrid_search` serves classic chat, orchestration, agents, workflows and prompt variables, so all of them get it at once:
+
+1. AI Search runs as before.
+2. The query finds up to 5 entities in the graph index of the same workspace and published version.
+3. Each entity's own chunks come first, then the chunks of its relationships with other entities, heaviest first. At most 40 are read.
+4. Those chunks are read from the workspace's document index with the filters of the search itself: access, chosen documents, tags and selected sources.
+5. Chunks that AI Search did not return are added after its rows, into free places. When its rows fill the page, the lowest make room for at most a quarter of it. AI Search rows keep their order and score. An added row takes the score of the last AI Search row, because the two scores cannot be compared.
+
+A row's text is always the document's own text, so citations and sources by name need no change. The limits are constants in `functions_knowledge_graph_retrieval.py`. They were set before any measurement.
+
+A workspace without a published graph returns what it returned before, with the same cache key. With one, the graph version is part of the cache key. When a graph cannot be read, the search continues without it, the failure is logged and reported as a finding, and the result is not cached.
+
+**Graph questions.** The planner is offered `graph_query` only while the feature is on and a workspace of the person has a published graph. That check is kept for one minute per user; each query checks its own workspaces again. The planner decides from the capability's description. There are no keywords or triggers. The step returns the same three outputs as a document search (`evidence`, `sources`, `prepared`), with the graph under `prepared.graph`. Paths follow relationships in either direction, up to 6 steps, and up to 3 paths that share no relationship are returned.
+
+**Links to documents.** A version also links every entity to the documents that mention it, and documents to their tags and classification. Two entities of one document are therefore always two steps apart. Retrieval leaves these links out of a search, a neighborhood, a path and an untyped listing, so they do not crowd out relationships between entities. They are used when the question starts at a document or tag, when `relationship_type` names one, and for a path that no relationship gives; that answer carries `connected_only_through_documents`. `list_entities` lists entities only, the most connected first.
+
+**Without the entity index.** Until an administrator creates `simplechat-graph-index`, a search runs without the graph and reports `index_missing`. Graph questions still answer for exact names and aliases; a name that would need the index gives `similar_names_unavailable`.
+
+**Access.** A graph question first leaves out what comes only from documents that cannot be read in the workspace now, with the same check as the read API. An entity or relationship is then returned only when a chunk it cites was read for the caller through the search filters, and a relationship only with both of its ends. References are tried until one can be read, up to 600 per workspace and query; past that the answer carries `access_check_incomplete`. `documents` on each element lists only documents that were read. A description is written from all of an element's documents, so it can reflect one the caller cannot read; this follows the read API's rule for showing an element.
+
 ## Usage instructions
 
 The feature is off by default. Once it is on for a workspace, its graph is built in the background. Nothing shows or uses a graph until the read API, the graph view and retrieval ship.
@@ -610,6 +663,12 @@ The feature is off by default. Once it is on for a workspace, its graph is built
 - **Personal workspace:** open **Settings** > **Preferences** > **Memory and data** in the new interface and turn on **Build a knowledge graph for my workspace**. The control appears only when an administrator allows personal workspaces.
 
 Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
+
+### Use it
+
+Nothing to choose. Ask in chat as usual: a search of a workspace with a published graph includes its evidence, once the entity index exists. Questions about how things relate, such as "How is Contoso connected to the Fabrikam contract?" or "Which systems does the finance team depend on?", can use the graph directly. Agents have the same questions as functions while the feature is on.
+
+A saved workflow that repeats a chat plan may include `graph_query`. It only reads, and access is checked at every run.
 
 ### Working on the interface without a graph
 
@@ -648,6 +707,14 @@ These tests use in-memory containers and a stand-in for AI Search. The queries, 
 Read API:
 
 - `functional_tests/test_knowledge_graph_read_api.py`: every route's response shape, access for the three kinds of workspace, a graph that is turned off, documents that are deleted, held or no longer shared, a build in progress, arguments and failures. It also passes the real responses through the V2 client.
+
+Retrieval:
+
+- `functional_tests/test_knowledge_graph_retrieval.py`: merging, order and limits, unchanged results without a graph, failures as findings, cache keys, unreadable documents, and every graph question.
+- `functional_tests/test_orchestration_graph_query.py`: when the step is offered, argument checks, kept results and citations, workflow planning, agent citations.
+- `functional_tests/test_knowledge_graph_build_and_retrieve.py`: a graph built and published by the real job system, then read by a search and by every graph question.
+
+Storage, AI Search and the model are stand-ins. No comparison of answers with and without a graph has been run.
 
 Extraction and measurement:
 

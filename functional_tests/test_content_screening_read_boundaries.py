@@ -86,7 +86,8 @@ class SearchBoundaryTests(ScreeningAccessFixture):
             remember_document_access_normalization=lambda _context: True,
         )
         namespace = {
-            "hashlib": hashlib, "List": List, "Dict": Dict, "Any": Any,
+            "hashlib": hashlib, "List": List, "Dict": Dict, "Any": Any, "SimpleNamespace": SimpleNamespace,
+            "get_settings": lambda: {},
             "assert_document_available": access.assert_document_available,
             "assert_evidence_available": access.assert_evidence_available,
             "document_provenance": access.document_provenance,
@@ -139,6 +140,27 @@ class SearchBoundaryTests(ScreeningAccessFixture):
         result = namespace["hybrid_search"]("question", "user-1", doc_scope="personal")
         self.assertEqual(result, [])
         self.assertEqual(len(self.search_calls), 1)
+
+    def test_graph_evidence_is_checked_again_before_return(self):
+        """A passage only the knowledge graph found gets the same last check as a search result."""
+        graph_row = {**self.azure_result(), "id": "graph-chunk"}
+        # The chunk reader has already checked the passage once, as it does for the real graph.
+        found = access.filter_available_results(
+            self.search_namespace()["extract_search_results"]([graph_row], 1), "user-1",
+        )
+        sys.modules["functions_knowledge_graph_retrieval"] = fake_module(
+            "functions_knowledge_graph_retrieval",
+            add_graph_evidence=lambda rows, **_kwargs: (rows + deepcopy(found), True),
+        )
+        self.addCleanup(sys.modules.pop, "functions_knowledge_graph_retrieval", None)
+        for held in (False, True):
+            with self.subTest(held=held):
+                namespace = self.search_namespace()
+                namespace["_published_graphs"] = lambda _requests: ({("personal", "user-1"): "personal:user-1:v1"}, True)
+                if held:
+                    self.on_cache_write = self.hold
+                result = namespace["hybrid_search"]("question", "user-1", doc_scope="personal")
+                self.assertEqual([row["id"] for row in result], [] if held else ["graph-chunk"])
 
     def test_explicit_held_search_selection_errors_without_embedding_or_search(self):
         namespace = self.search_namespace()

@@ -55,7 +55,7 @@ def test_only_capabilities_that_spend_or_act_keep_a_per_plan_count(modules):
 
 
 @pytest.mark.parametrize("capability_id", [
-    "document_inspect", "document_search", "document_analyze", "document_compare", "tabular_analyze",
+    "document_inspect", "document_search", "graph_query", "document_analyze", "document_compare", "tabular_analyze",
     "tabular_inspect", "tabular_merge", "document_merge", "web_search", "url_fetch", "deep_research",
     "workflow_results", "conversation_search", "conversation_read", "compose", "agent_invoke",
     "action_invoke",

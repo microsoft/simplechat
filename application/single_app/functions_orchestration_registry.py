@@ -124,6 +124,7 @@ CAPABILITY_ACTION_INVOKE = 'action_invoke'
 CAPABILITY_COMPOSE = 'compose'
 CAPABILITY_GENERATE_IMAGE = 'generate_image'
 CAPABILITY_RENDER_FILE = 'render_file'
+CAPABILITY_GRAPH_QUERY = 'graph_query'
 CAPABILITY_CONVERSATION_SEARCH = 'conversation_search'
 CAPABILITY_CONVERSATION_READ = 'conversation_read'
 CAPABILITY_CONVERSATION_SEND = 'conversation_send'
@@ -349,6 +350,26 @@ def _agent_request_gate(settings, context):
 
 def _action_request_gate(settings, context):
     return bool(context.get('action_catalog'))
+
+
+def _graph_query_request_gate(settings, context):
+    """Whether a workspace this caller can search has a published knowledge graph.
+
+    It never raises: a graph that cannot be checked is left out, and the request is planned
+    with ordinary document search.
+    """
+    try:
+        # The retrieval module opens storage; it is imported only while the feature is on.
+        from functions_knowledge_graph_retrieval import user_has_published_graph
+
+        return user_has_published_graph(context.get('user_id'), settings)
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION_REGISTRY] Could not check for a published knowledge graph.',
+            level=logging.WARNING,
+            extra={'reason': 'knowledge_graph_unavailable', 'error_type': type(exc).__name__},
+        )
+        return False
 
 
 def _workflow_request_gate(settings, context):
@@ -816,6 +837,110 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': None,
         'adapter': CAPABILITY_DOCUMENT_SEARCH,
         # Read-only and idempotent: one bounded retry on a transient provider failure.
+        'retry_on_transient': True,
+    },
+    {
+        'id': CAPABILITY_GRAPH_QUERY,
+        'label': 'Query knowledge graph',
+        'role': ROLE_GATHER,
+        'summary': (
+            'Read the entities and relationships extracted from a workspace, with the document '
+            'excerpts they come from.'
+        ),
+        'when_to_use': (
+            'The answer depends on how things in the workspace relate, not on one passage: how two '
+            'entities are connected (path), everything linked to one entity (neighborhood), or which '
+            'entities or relationships exist across the whole workspace, such as for a qualitative or '
+            'thematic question (list_entities, list_relationships). find_entities looks up names. '
+            'document_search already adds graph evidence to its passages, so use it, not this, to find '
+            'passages about a topic; use both when the answer needs both. Bind prepared to compose: '
+            'its graph member holds entities, relationships, paths and typed findings, and its '
+            'excerpts are the evidence to cite. A finding says what was not answered: an entity that '
+            'was not found, a similar entity used instead, two entities connected only by a shared '
+            'document or tag, no path within the searched steps, or a '
+            'workspace without a graph. has_more means page can be raised, or limit for a '
+            'neighborhood. The graph holds what was '
+            'extracted, so a missing relationship is not proof that none exists.'
+        ),
+        'settings_gates': ('enable_knowledge_graph',),
+        'settings_gates_any': (
+            'enable_user_workspace',
+            'enable_group_workspaces',
+            'enable_public_workspaces',
+        ),
+        'gate': documents_available,
+        'request_gate': _graph_query_request_gate,
+        # While the feature is off, or no workspace of this caller has a graph, planning reads
+        # exactly as it did before the graph existed.
+        'dormant_unless_setting': 'enable_knowledge_graph',
+        'silent_when_unavailable': True,
+        'requires_scope': (SCOPE_PERSONAL, SCOPE_GROUP, SCOPE_PUBLIC),
+        'inputs': {
+            'type': 'object',
+            'additionalProperties': False,
+            'required': ['operation'],
+            'properties': {
+                'operation': {
+                    'type': 'string',
+                    'enum': ['find_entities', 'neighborhood', 'path', 'list_entities', 'list_relationships'],
+                },
+                'query': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 500,
+                    'description': 'A name to look up (find_entities), or text a listed name contains (list_entities).',
+                },
+                'entity': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 500,
+                    'description': 'neighborhood: the name or id of the entity.',
+                },
+                'from_entity': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 500, 'description': 'path: name or id of one end.',
+                },
+                'to_entity': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 500, 'description': 'path: name or id of the other end.',
+                },
+                'entity_type': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 200,
+                    'description': 'list_entities: only this exact type.',
+                },
+                'relationship_type': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 200,
+                    'description': 'neighborhood, list_relationships: only this exact type.',
+                },
+                'depth': {
+                    'type': 'integer', 'minimum': 1, 'maximum': 3,
+                    'description': 'neighborhood: how many relationships away to read; 1 when omitted.',
+                },
+                'limit': {
+                    'type': 'integer', 'minimum': 1, 'maximum': 50,
+                    'description': 'Most elements to return; 25 when omitted. A path is never cut.',
+                },
+                'page': {
+                    'type': 'integer', 'minimum': 1, 'maximum': 10000,
+                    'description': 'list_entities, list_relationships: the page to read, from 1.',
+                },
+                'doc_scope': {'type': 'string', 'enum': ['all', 'personal', 'group', 'public'], 'default': 'all'},
+            },
+            'allOf': [
+                {
+                    'if': {'required': ['operation'], 'properties': {'operation': {'const': operation}}},
+                    'then': {'required': required},
+                }
+                for operation, required in (
+                    ('find_entities', ['query']), ('neighborhood', ['entity']), ('path', ['from_entity', 'to_entity']),
+                )
+            ],
+        },
+        'result_contract_version': _GATHERED_CONTENT_CONTRACT,
+        'result_outputs': {
+            'evidence': 'evidence-set-v1', 'sources': 'source-set-v1', 'prepared': 'structured-v1',
+        },
+        'result_input_kinds': {},
+        'partial_inputs_supported': False,
+        'produces': (PRODUCES_RETAINED_RESULTS,),
+        'cost_class': COST_CLASS_LOW,
+        # Bounded by the plan's step budget and run time, like document search.
+        'max_per_plan': None,
+        'adapter': CAPABILITY_GRAPH_QUERY,
         'retry_on_transient': True,
     },
     {

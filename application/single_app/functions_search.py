@@ -7,6 +7,7 @@ from functions_appinsights import log_event
 from document_source_selection import selection_scope_fields, source_union_filter
 from functions_document_source_discovery import admit_document_source_selection
 from public_chat_scope_state import aggregate_public_workspace_ids, current_public_chat_scope
+from types import SimpleNamespace
 from typing import List, Dict, Any
 from search_scope_utils import (
     VALID_SEARCH_SCOPES as VALID_SEARCH_SCOPES,
@@ -31,6 +32,8 @@ from functions_embedding_compatibility import (
     read_embedding_settings,
     search_with_embedding_profile,
 )
+from functions_knowledge_graph_findings import STATUS_CACHED, STATUS_UNAVAILABLE, record_graph_search
+from functions_settings import get_settings
 from public_source_access import get_public_source_workspace_ids
 from utils_cache import (
     generate_search_cache_key,
@@ -391,24 +394,13 @@ def iter_document_query_search_pages(
         raise
 
 
-def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12, doc_scope="all", active_group_id=None, active_group_ids=None, active_public_workspace_id=None, enable_file_sharing=True, tags_filter=None, document_filter_mode="intersection", enforce_public_workspace_visibility=True, document_source_selection=None, document_source_conversation_id=None):
-    """
-    Hybrid search that queries the user doc index, group doc index, or public doc index
-    depending on doc type.
-    If document_id is None, we just search the user index for the user's docs
-    OR you could unify that logic further (maybe search both).
-    enable_file_sharing: If False, do not include shared_user_ids in filters.
-    tags_filter: Optional list of tag names to filter documents by (AND logic - all tags must match)
-    document_ids: Optional list of document IDs to filter by (OR logic - any document matches)
-    document_filter_mode: "intersection" keeps document IDs and tags conjunctive; "union" makes them additive
-    active_group_ids: Optional list of group IDs for multi-group search (OR logic)
-    enforce_public_workspace_visibility: If False, requested public workspace IDs bypass the user's directory-visible preference.
-
-    This function uses document-set-aware caching to ensure consistent results
-    across identical queries against the same document set.
-    """
-
-    top_n = normalize_search_top_n(top_n)
+def _resolve_search_scope(
+    user_id, *, document_id=None, document_ids=None, doc_scope="all", active_group_id=None,
+    active_group_ids=None, active_public_workspace_id=None, tags_filter=None,
+    document_filter_mode="intersection", enforce_public_workspace_visibility=True,
+    document_source_selection=None, document_source_conversation_id=None,
+):
+    """Work out the workspaces and restrictions of one search, or None when it has no workspace."""
     admitted_sources = None
     if document_source_selection is not None:
         _, admitted_sources = admit_document_source_selection(
@@ -425,7 +417,7 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
     if current_public_chat_scope(user_id):
         doc_scope = "public"
         if not aggregate_public_workspace_ids(user_id):
-            return []
+            return None
     document_ids = normalize_search_id_list(document_ids)
     document_filter_mode = _normalize_document_filter_mode(document_filter_mode)
 
@@ -463,6 +455,179 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
             ("public", workspace_id, {"public_workspace_ids": [workspace_id]}, {"public_workspace_id": workspace_id})
             for workspace_id in active_public_workspace_ids
         )
+    return SimpleNamespace(
+        doc_scope=doc_scope, document_id=document_id, document_ids=document_ids, tags_filter=tags_filter,
+        document_filter_mode=document_filter_mode, group_ids=active_group_ids,
+        public_workspace_ids=active_public_workspace_ids, admitted_sources=admitted_sources,
+        selected_sources=selected_sources, requests=scope_requests,
+    )
+
+
+def _build_document_ids_filter(document_ids):
+    if not document_ids:
+        return None
+    if len(document_ids) == 1:
+        return _build_odata_eq("document_id", document_ids[0])
+    conditions = " or ".join([_build_odata_eq("document_id", did) for did in document_ids])
+    return f"({conditions})"
+
+
+def _build_user_access_filter(user_id, enable_file_sharing):
+    return (
+        f"({_build_odata_eq('user_id', user_id)} or {_build_odata_any_eq('shared_user_ids', 'u', f'{user_id},approved')})"
+        if enable_file_sharing else
+        _build_odata_eq('user_id', user_id)
+    )
+
+
+def _build_group_access_filter(group_ids):
+    if not group_ids:
+        return None
+    group_conditions = " or ".join([_build_odata_eq("group_id", gid) for gid in group_ids])
+    shared_conditions = " or ".join([
+        _build_odata_any_eq("shared_group_ids", "g", f"{gid},approved")
+        for gid in group_ids
+    ])
+    return f"({group_conditions} or {shared_conditions})"
+
+
+CHUNK_READ_BATCH = 100
+
+
+def _build_odata_in(field_name, values):
+    delimiter = next(mark for mark in (",", "|", ";", "~") if not any(mark in value for value in values))
+    return f"search.in({field_name}, '{_escape_odata_literal(delimiter.join(values))}', '{delimiter}')"
+
+
+def _chunk_reader(user_id, scope, enable_file_sharing=True):
+    """Return a reader of known chunks under exactly the filters a search of ``scope`` applies.
+
+    ``read(scope_type, scope_id, references)`` takes ``(document_id, chunk row id)`` pairs, or
+    ``(document_id, None)`` for a document's first chunk, and returns ``{reference: row}`` for
+    those the user may read.
+    """
+    content_filter = _build_document_content_filter(
+        _build_document_ids_filter(scope.document_ids), build_tags_filter(scope.tags_filter),
+        document_filter_mode=scope.document_filter_mode,
+    )
+    # A union filter is an "or", which needs its own group beside the filters below.
+    content_filter = f"({content_filter})" if content_filter else ""
+
+    def read(scope_type, scope_id, references):
+        selection_filter = (
+            source_union_filter(scope.admitted_sources, scope_type) if scope.admitted_sources is not None else None
+        )
+        if selection_filter == "false":
+            return {}
+        access_filter = {
+            "personal": lambda: _build_user_access_filter(user_id, enable_file_sharing),
+            "group": lambda: _build_group_access_filter([scope_id]),
+            "public": lambda: _build_public_workspace_filter_clause([scope_id]),
+        }[scope_type]()
+        client = CLIENTS[{
+            "personal": "search_client_user", "group": "search_client_group", "public": "search_client_public",
+        }[scope_type]]
+
+        def fetch(identity_filter, limit):
+            rows = client.search(
+                search_text="*", top=limit, select=get_search_select_fields(scope_type),
+                filter=_combine_odata_filters(access_filter, content_filter, selection_filter, identity_filter),
+                **REMOTE_OPTIONS,
+            )
+            return extract_search_results(rows, limit)
+
+        chunk_ids = list(dict.fromkeys(chunk_id for _document_id, chunk_id in references if chunk_id))
+        first_of = list(dict.fromkeys(document_id for document_id, chunk_id in references if not chunk_id))
+        rows = []
+        for start in range(0, len(chunk_ids), CHUNK_READ_BATCH):
+            batch = chunk_ids[start:start + CHUNK_READ_BATCH]
+            rows.extend(fetch(_build_odata_in("id", batch), len(batch)))
+        for start in range(0, len(first_of), CHUNK_READ_BATCH):
+            batch = first_of[start:start + CHUNK_READ_BATCH]
+            # Chunk numbering starts at 0 or 1, depending on the file type.
+            rows.extend(fetch(
+                f"{_build_odata_in('document_id', batch)} and chunk_sequence le 1", 2 * len(batch),
+            ))
+        rows = filter_available_results(rows, user_id=user_id)
+        by_chunk = {(row["document_id"], row["id"]): row for row in rows}
+        first = {}
+        for row in sorted(rows, key=lambda item: item["chunk_sequence"] or 0):
+            first.setdefault((row["document_id"], None), row)
+        # The pair must match: a reused chunk id of another document is not the cited chunk.
+        return {
+            reference: row for reference in references
+            if (row := (by_chunk if reference[1] else first).get(reference)) is not None
+        }
+
+    return read
+
+
+def open_workspace_chunk_reader(user_id, *, enable_file_sharing=True, **scope_arguments):
+    """The workspaces a search with these arguments covers, and a reader of their chunks.
+
+    ``scope_arguments`` are those of ``hybrid_search``. Returns ``([(scope_type, scope_id)], read)``.
+    """
+    scope = _resolve_search_scope(user_id, **scope_arguments)
+    if scope is None:
+        return [], lambda scope_type, scope_id, references: {}
+    return [request[:2] for request in scope.requests], _chunk_reader(user_id, scope, enable_file_sharing)
+
+
+def _published_graphs(scope_requests):
+    """The published graph of each searched workspace, and whether every one could be looked up."""
+    settings = get_settings()
+    graph_keys, complete = {}, True
+    if not isinstance(settings, dict) or not settings.get("enable_knowledge_graph"):
+        return graph_keys, complete
+    # The graph's storage modules load only where the feature is on.
+    from functions_knowledge_graph_retrieval import published_graph_key_for_scope
+
+    for scope_type, scope_id, *_arguments in scope_requests:
+        try:
+            graph_key = published_graph_key_for_scope(scope_type, scope_id, settings)
+        except Exception as error:
+            complete = False
+            record_graph_search(scope_type, scope_id, None, STATUS_UNAVAILABLE, stage="graph_lookup", error=error)
+            continue
+        if graph_key:
+            graph_keys[(scope_type, scope_id)] = graph_key
+    return graph_keys, complete
+
+
+def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12, doc_scope="all", active_group_id=None, active_group_ids=None, active_public_workspace_id=None, enable_file_sharing=True, tags_filter=None, document_filter_mode="intersection", enforce_public_workspace_visibility=True, document_source_selection=None, document_source_conversation_id=None):
+    """
+    Hybrid search that queries the user doc index, group doc index, or public doc index
+    depending on doc type.
+    If document_id is None, we just search the user index for the user's docs
+    OR you could unify that logic further (maybe search both).
+    enable_file_sharing: If False, do not include shared_user_ids in filters.
+    tags_filter: Optional list of tag names to filter documents by (AND logic - all tags must match)
+    document_ids: Optional list of document IDs to filter by (OR logic - any document matches)
+    document_filter_mode: "intersection" keeps document IDs and tags conjunctive; "union" makes them additive
+    active_group_ids: Optional list of group IDs for multi-group search (OR logic)
+    enforce_public_workspace_visibility: If False, requested public workspace IDs bypass the user's directory-visible preference.
+
+    This function uses document-set-aware caching to ensure consistent results
+    across identical queries against the same document set.
+    """
+
+    top_n = normalize_search_top_n(top_n)
+    scope = _resolve_search_scope(
+        user_id, document_id=document_id, document_ids=document_ids, doc_scope=doc_scope,
+        active_group_id=active_group_id, active_group_ids=active_group_ids,
+        active_public_workspace_id=active_public_workspace_id, tags_filter=tags_filter,
+        document_filter_mode=document_filter_mode,
+        enforce_public_workspace_visibility=enforce_public_workspace_visibility,
+        document_source_selection=document_source_selection,
+        document_source_conversation_id=document_source_conversation_id,
+    )
+    if scope is None:
+        return []
+    doc_scope, document_id, document_ids = scope.doc_scope, scope.document_id, scope.document_ids
+    tags_filter, document_filter_mode = scope.tags_filter, scope.document_filter_mode
+    active_group_ids, active_public_workspace_ids = scope.group_ids, scope.public_workspace_ids
+    admitted_sources, selected_sources = scope.admitted_sources, scope.selected_sources
+    scope_requests = scope.requests
 
     # DAI and document owners require initialized clients, so bind them at search execution.
     from functions_document_access_index import (
@@ -472,14 +637,8 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         remember_document_access_normalization,
     )
 
-    # Build document ID filter clause
-    doc_id_filter = None
-    if document_ids and len(document_ids) > 0:
-        if len(document_ids) == 1:
-            doc_id_filter = _build_odata_eq("document_id", document_ids[0])
-        else:
-            conditions = " or ".join([_build_odata_eq("document_id", did) for did in document_ids])
-            doc_id_filter = f"({conditions})"
+    doc_id_filter = _build_document_ids_filter(document_ids)
+    graph_keys, graphs_complete = _published_graphs(scope_requests)
 
     embedding_settings = read_embedding_settings()
     embedding_profile = active_embedding_profile(embedding_settings)
@@ -512,6 +671,13 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
             (json.dumps(source, sort_keys=True) for source in admitted_sources),
         ), sort_keys=True)
         cache_key = hashlib.sha256(f"{cache_key}:{user_id}:{identity}".encode("utf-8")).hexdigest()
+    if not graphs_complete:
+        # Results found without a graph that exists are neither reused nor kept.
+        cache_key = None
+    elif cache_key is not None and graph_keys:
+        # A new published version, or turning the graph off, must not return older evidence.
+        versions = "|".join(sorted(graph_keys.values()))
+        cache_key = hashlib.sha256(f"{cache_key}:graph:{versions}".encode("utf-8")).hexdigest()
 
     # Check cache first (pass scope parameters for correct partition key)
     cached_results = None
@@ -538,6 +704,8 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         available_cached_results = filter_available_results(cached_results, user_id=user_id, cached=True)
         assert_evidence_available(selected_sources, user_id=user_id)
         if len(available_cached_results) == len(cached_results):
+            for (graph_scope, graph_scope_id), graph_key in graph_keys.items():
+                record_graph_search(graph_scope, graph_scope_id, graph_key, STATUS_CACHED)
             return available_cached_results
 
     from functions_document_revisions import normalize_document_revision_families
@@ -610,19 +778,8 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         document_filter_mode=document_filter_mode,
     )
 
-    user_access_filter = (
-        f"({_build_odata_eq('user_id', user_id)} or {_build_odata_any_eq('shared_user_ids', 'u', f'{user_id},approved')})"
-        if enable_file_sharing else
-        _build_odata_eq('user_id', user_id)
-    )
-    group_access_filter = None
-    if active_group_ids:
-        group_conditions = " or ".join([_build_odata_eq("group_id", gid) for gid in active_group_ids])
-        shared_conditions = " or ".join([
-            _build_odata_any_eq("shared_group_ids", "g", f"{gid},approved")
-            for gid in active_group_ids
-        ])
-        group_access_filter = f"({group_conditions} or {shared_conditions})"
+    user_access_filter = _build_user_access_filter(user_id, enable_file_sharing)
+    group_access_filter = _build_group_access_filter(active_group_ids)
     public_workspace_filter = _build_public_workspace_filter_clause(active_public_workspace_ids)
 
     def _run_scoped_index_queries(*, use_semantic_ranker=True):
@@ -815,6 +972,16 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
                     index=r.get('original_index', 'N/A'),
                     chunk=r['chunk_sequence']
                 )
+
+    if graph_keys:
+        from functions_knowledge_graph_retrieval import add_graph_evidence
+
+        results, graphs_complete = add_graph_evidence(
+            results, query=query, query_vector=query_embedding, graph_keys=graph_keys,
+            read_chunks=_chunk_reader(user_id, scope, enable_file_sharing), top_n=top_n,
+        )
+        if not graphs_complete:
+            cache_key = None
 
     # Cache the results before returning (pass scope parameters for correct partition key)
     if cache_key is not None:

@@ -24,6 +24,7 @@ export const PLAN_REPLAY_CAPABILITY_LABELS: Readonly<Record<string, string>> = {
     tabular_inspect: 'Inspect spreadsheets',
     compose: 'Prepare content',
     generate_image: 'Generate image',
+    graph_query: 'Query knowledge graph',
 };
 
 export const ERROR_TEXT: Readonly<Record<string, string>> = {

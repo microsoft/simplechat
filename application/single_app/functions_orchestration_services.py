@@ -190,7 +190,7 @@ def _result_source_documents(run, step_id, earlier):
         for name in ("document_ids", "right_document_ids", "left_document_id", "reference_document_ids"):
             value = arguments.get(name)
             found.extend(item for item in ([value] if type(value) is str else value or ()) if type(item) is str)
-        if step.get("capability_id") == "document_search" and not arguments.get("document_ids"):
+        if step.get("capability_id") in ("document_search", "graph_query") and not arguments.get("document_ids"):
             # A search that names no document reads the sources selected for its turn.
             found.extend(item for item in (selected if type(selected) is list else ()) if type(item) is str)
         for named in (step.get("inputs") or {}).values() if type(step.get("inputs")) is dict else ():

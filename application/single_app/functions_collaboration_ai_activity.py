@@ -31,6 +31,7 @@ STEP_TYPE_PHRASES = {
 
 PLUGIN_PHRASES = {
     'DocumentSearchPlugin': 'Searching documents',
+    'KnowledgeGraphPlugin': 'Reading the knowledge graph',
     'SharedMapPlugin': 'Updating the map',
     'MathPlugin': 'Calculating',
     'WaitPlugin': 'Waiting',

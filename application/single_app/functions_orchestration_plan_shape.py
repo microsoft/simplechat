@@ -58,7 +58,7 @@ def step_shape(step, *, seeds=None, document_source_kinds=None):
     """What one step reads: its capability, documents, tables, earlier results, actions, step inputs."""
     capability = step.get('capability_id')
     documents = plan_document_ids({'steps': [step]}, include_disabled=True)
-    if not documents and capability == 'document_search':
+    if not documents and capability in ('document_search', 'graph_query'):
         documents = list(dict.fromkeys(_texts((seeds or {}).get('document_ids'))))
     kinds = document_source_kinds if isinstance(document_source_kinds, dict) else {}
     bindings = _bindings(step)

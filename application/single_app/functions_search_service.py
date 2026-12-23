@@ -53,6 +53,7 @@ from functions_native_audit import build_native_audit
 from native_document_evidence import NativeInspectionRequestError, validate_native_report_request
 from public_source_access import get_public_source_workspace_ids
 from public_source_policy import uses_all_public_sources
+from functions_knowledge_graph_findings import graph_search_report
 from functions_search import (
     SEARCH_DEFAULT_TOP_N,
     SEARCH_MAX_TOP_N,
@@ -812,7 +813,8 @@ def search_documents(
         document_source_selection=document_source_selection,
         document_source_conversation_id=document_source_conversation_id,
     )
-    results = hybrid_search(**search_request) or []
+    with graph_search_report() as graph_findings:
+        results = hybrid_search(**search_request) or []
     results = [
         result for result in results if selected_source_matches(
             user_id, result.get('document_id'), result.get('scope'), result.get('scope_id'),
@@ -834,6 +836,8 @@ def search_documents(
         "active_public_workspace_id": search_request.get("active_public_workspace_id"),
         "result_count": len(results),
         "document_count": len(unique_document_ids),
+        # What each searched knowledge graph added, or why it could not be read.
+        **({"knowledge_graph": graph_findings} if graph_findings else {}),
         "results": results,
     }
 

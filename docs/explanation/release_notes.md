@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.363)**
+
+#### New Features
+
+*   **Knowledge Graph in Search, Chat, Agents and Workflows**
+    *   A search of a workspace with a published knowledge graph now also returns the passages its entities and relationships come from, merged with the AI Search results. They are ordinary document passages, so citations and source names work as before. Workspaces without a graph are unchanged.
+    *   A new orchestration step, **Query knowledge graph**, answers how two things are connected, what is related to one of them, and which entities and relationships a workspace holds. It is offered only when one of your workspaces has a published graph. Agents have the same questions as functions, and a saved workflow may repeat the step.
+    *   Only entities and relationships that come from documents you can read are shown. If a graph cannot be read, the search continues without it and says so.
+    *   Searching needs the `simplechat-graph-index` search index, which an admin creates once. Without it, searches run as before.
+    *   (Ref: `functions_knowledge_graph_retrieval.py`, `functions_knowledge_graph_query.py`, `functions_knowledge_graph_findings.py`, `functions_search.py`, `functions_orchestration_registry.py`, `functions_orchestration_adapters.py`, `knowledge_graph_plugin.py`, `test_knowledge_graph_retrieval.py`, `test_orchestration_graph_query.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.362)**
 
 #### New Features

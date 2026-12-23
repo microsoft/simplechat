@@ -1366,7 +1366,7 @@ def _run_dependency_step(
             if len(set(runtime_step['arguments']['document_ids'])) != len(named_sources):
                 raise ResultContractError('result_source_identity_ambiguous')
         document_ids = _collect_plan_document_ids([runtime_step])
-        if step['capability_id'] == 'document_search' and not document_ids:
+        if step['capability_id'] in ('document_search', 'graph_query') and not document_ids:
             document_ids = list(context.selected_document_ids)
         manifest = _dependency_source_manifest(context, document_ids, settings, cancel_probe)
         if named_sources:
@@ -2002,7 +2002,8 @@ def _execute_dependency_plan(
     cancel_probe = _make_cancel_probe(cancel_requested)
     planned_ids = _collect_plan_document_ids([step for step in steps if step['enabled']])
     if any(
-        step['enabled'] and step['capability_id'] == 'document_search' and not step['arguments'].get('document_ids')
+        step['enabled'] and step['capability_id'] in ('document_search', 'graph_query')
+        and not step['arguments'].get('document_ids')
         for step in steps
     ):
         planned_ids = list(dict.fromkeys([*planned_ids, *context.selected_document_ids]))
