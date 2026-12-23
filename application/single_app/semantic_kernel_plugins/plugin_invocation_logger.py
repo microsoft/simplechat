@@ -18,7 +18,7 @@ import uuid
 import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar
-from agent_execution_context import called_plugin_name, current_agent_execution
+from agent_execution_context import called_plugin_name, current_agent_execution, running_plugin_name
 from typing import Any, Dict, List, Optional, Callable
 from datetime import datetime
 from dataclasses import dataclass, asdict
@@ -29,8 +29,10 @@ from functions_authentication import get_current_user_id
 from functions_debug import debug_print
 from functions_m365_citations import captured_m365_records
 from functions_native_audit import sanitize_native_audit_transport
-from action_usage import report_action_usage_failure
-from functions_call_outcomes import call_outcome, is_failed_result, is_refused_result, result_object
+from action_usage import current_action_origin, report_action_usage_failure
+from functions_call_outcomes import (
+    call_action_key, call_outcome, is_failed_result, is_refused_result, result_object,
+)
 
 
 REDACTED_INVOCATION_VALUE = "***REDACTED***"
@@ -305,6 +307,10 @@ class PluginInvocation:
     # What the call came to: returned, not_found or failed (functions_call_outcomes). Set once,
     # by log_plugin_invocation, and copied by every record of the call (from 1.0.330).
     outcome: Optional[str] = None
+    # Which action the call went to, as one opaque key (functions_call_outcomes.call_action_key,
+    # from 1.0.411): plugin_name is a class label that two actions of one type share. None for a
+    # call the application made to its own plugin, outside any action.
+    action_key: Optional[str] = None
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
@@ -867,6 +873,10 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         m365_items=_capture_m365_items(result) if success else None,
         called_plugin_name=called_plugin_name(function_name),
         outcome=call_outcome(result, reported_failure=not success),
+        action_key=call_action_key(
+            origin=current_action_origin(), delegation_action_id=(provenance or {}).get("action_id"),
+            kernel_name=running_plugin_name(),
+        ),
     )
     
     _plugin_logger.log_invocation(invocation)

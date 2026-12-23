@@ -210,20 +210,53 @@ def refused_operation_name(function, value):
     )
 
 
+def call_action_key(*, origin=None, delegation_action_id=None, kernel_name=None):
+    """Which action a call went to, as one opaque key, or ``None`` for a call outside any action.
+
+    The first of these the call states (from 1.0.411): the configured action's own scope and id
+    (``origin``), the id of the action a delegation was made through, or the name its plugin has on
+    the agent's kernel, which is all a built-in one has. The key is hashed because it is kept with
+    a reply's tool calls, which other people of a shared conversation can read.
+    """
+    if origin:
+        stated = ["action", *origin]
+    elif delegation_action_id:
+        stated = ["delegation", delegation_action_id]
+    elif kernel_name:
+        stated = ["plugin", kernel_name]
+    else:
+        return None
+    return hashlib.sha256(json.dumps(stated, separators=(",", ":"), default=str).encode("utf-8")).hexdigest()
+
+
+def _same_function(call, other):
+    """Whether two calls went to the same function of the same action.
+
+    ``action`` is the action's own key (``call_action_key``), or a name that is unique among the
+    calls compared. A record that states none is one the application made to its own plugin, or was
+    saved before 1.0.411: it is the same as another that states none, of the same ``plugin`` and
+    function, and never the same as one that states an action. The label a person reads is not
+    part of it.
+    """
+    return all(call.get(name) == other.get(name) for name in ('action', 'plugin', 'function'))
+
+
 def made_good(records, position):
     """Whether a later call made good the failed call at ``position`` (from 1.0.329).
 
-    ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
-    ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made
-    good by the same call made again and answered, with data or with "not there" (from 1.0.411).
-    When it was refused for what it asked and so did nothing, it is also made good by a later call
+    ``records`` are a route's calls in order, each with ``action``, ``plugin``, ``function``,
+    ``outcome`` and ``arguments``, and for a failed call ``refused`` and ``error_type``. Only a
+    call of the same function of the same action makes one good (``_same_function``, from
+    1.0.411): a delegation to another agent, or the same operation of another action of the same
+    type, never does. A failed call is made good by the same call made again and answered, with
+    data or with "not there" (from 1.0.411). When it was refused for what it asked and so did nothing, it is also made good by a later call
     of the same operation that returned: that is the corrected request. The operation is the
     function, or for one that runs any operation of its action the one it was told to run
     (``called_operation``; from 1.0.411). Before, a refused write was made good by any later call
     through the same function. That still holds for a call refused for the operation it named
     (``name_refused``, see ``refused_operation_name``): it ran none, so its corrected request
-    names another, and the refusal does not say which. A record whose ``arguments`` are not an object states ``called``
-    itself. A call whose answer was lost is never made good, because it may have been carried
+    names another, and the refusal does not say which. A record whose ``arguments`` are not an
+    object states ``called`` itself. A call whose answer was lost is never made good, because it may have been carried
     out. The action step, an agent step and a saved workflow's task all read this.
     """
     def called(call):
@@ -236,14 +269,13 @@ def made_good(records, position):
     ran_none = refused and bool(record.get('name_refused'))
     operation = called(record) if refused else None
     return any(
-        (
-            later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND)
-            and later.get('function') == record.get('function')
-            and later.get('arguments') == record.get('arguments')
-        ) or (
-            later.get('outcome') == CALL_RETURNED and (
-                later.get('function') == record.get('function') if ran_none
-                else operation is not None and called(later) == operation
+        _same_function(later, record) and (
+            (
+                later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND)
+                and later.get('arguments') == record.get('arguments')
+            ) or (
+                later.get('outcome') == CALL_RETURNED
+                and (ran_none or (operation is not None and called(later) == operation))
             )
         )
         for later in records[position + 1:]

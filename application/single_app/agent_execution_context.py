@@ -62,6 +62,12 @@ def called_plugin_name(function_name):
     return plugin_name or None if running == function_name else None
 
 
+def running_plugin_name():
+    """The plugin name of the kernel call being run, whichever of its functions is asking, or ``None``."""
+    plugin_name, _running = _called_function.get() or (None, None)
+    return plugin_name or None
+
+
 @dataclass
 class DelegationBudget:
     """One lock-protected budget shared by descendants, siblings and retries."""

@@ -119,6 +119,7 @@ def workflow_answer_inputs(result):
         arguments = citation.get("function_arguments")
         calls.append({
             "label": str(citation.get("plugin_name") or citation.get("tool_name") or "Tool call"),
+            "action": citation.get("action_key"), "plugin": str(citation.get("plugin_name") or ""),
             "function": str(citation.get("function_name") or ""), "outcome": outcome,
             "arguments": dict(arguments) if isinstance(arguments, Mapping) else {},
             **({"count": returned_count(citation.get("_verification_evidence", citation.get("function_result")))}
@@ -145,8 +146,8 @@ def failed_workflow_tool_citation_count(citations):
     succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.329): the
     same function with the same arguments, or the same operation when the failed call was
     refused for what it asked. Before, only the same arguments made it good, so an agent that
-    corrected a refused query would have left its task failed. Calls with the same function and
-    arguments count once.
+    corrected a refused query would have left its task failed. Calls of one action with the same
+    function and arguments count once.
     """
     if not isinstance(citations, list):
         return 0
@@ -179,18 +180,17 @@ def failed_workflow_tool_citation_count(citations):
         called = called_operation(function_name, result_object(item.get("function_arguments")))
         # ``tool_name`` is the label a person reads. It can name the file, title or person of the
         # call, so a refused call and its correction may differ in it: it stands for the function
-        # only in a citation that has none (from 1.0.411).
-        function = (plugin_name, function_name or tool_name)
+        # only in a citation that has none. What tells two calls apart is the action each went to.
         records.append({
-            "function": function, "arguments": arguments_key,
-            "called": called and (*function, *called),
+            "action": item.get("action_key"), "plugin": plugin_name, "function": function_name or tool_name,
+            "arguments": arguments_key, "called": called,
             "outcome": outcome,
             "refused": failed_call and is_refused_result(result),
             "name_refused": failed_call and refused_operation_name(function_name, result),
             "error_type": result_object(result).get("error_type") if failed_call else None,
         })
     failed = {
-        (record["function"], record["arguments"]) for position, record in enumerate(records)
+        (record["action"], record["plugin"], record["function"], record["arguments"]) for position, record in enumerate(records)
         if record["outcome"] == CALL_FAILED and not made_good(records, position)
     }
     return len(failed) + anonymous_failures

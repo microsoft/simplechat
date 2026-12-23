@@ -2372,6 +2372,7 @@ def _build_agent_citations_from_plugin_invocations(plugin_invocations):
             'error_message': make_json_serializable(sanitized_error),
             'user_id': invocation.user_id,
             'delegation': getattr(invocation, 'provenance', None),
+            'action_key': getattr(invocation, 'action_key', None),
         })
         # Microsoft 365 citation records captured when the plugin ran, before any truncation.
         captured_m365_items = getattr(invocation, 'm365_items', None)

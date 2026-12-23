@@ -169,6 +169,8 @@ def _call_record(invocation, outcome, manifest, plugins=()):
     """
     arguments = _call_arguments(invocation)
     record = {
+        # Unique on the step's kernel, whose calls are the ones compared.
+        'action': getattr(invocation.function, 'plugin_name', None),
         'function': getattr(invocation.function, 'name', None), 'outcome': outcome, 'arguments': arguments,
     }
     value = {}

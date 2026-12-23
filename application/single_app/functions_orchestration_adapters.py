@@ -2537,6 +2537,7 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             'error_message': build_failure()['message'] if getattr(inv, 'success', None) is False else None,
             'user_id': getattr(inv, 'user_id', None),
             'delegation': getattr(inv, 'provenance', None),
+            'action_key': getattr(inv, 'action_key', None),
         })
         called_plugin_name = getattr(inv, 'called_plugin_name', None)
         if called_plugin_name:
@@ -3239,6 +3240,7 @@ def _agent_call_records(invocations, seen_before, root_id):
         outcome = call_outcome(value, reported_failure=getattr(inv, 'success', None) is False)
         parameters = getattr(inv, 'parameters', None)
         record = {
+            'action': getattr(inv, 'action_key', None), 'plugin': getattr(inv, 'plugin_name', None),
             'function': getattr(inv, 'function_name', None), 'outcome': outcome,
             'arguments': named_arguments(parameters if isinstance(parameters, dict) else {}),
         }

@@ -100,9 +100,29 @@ and that record said `arg_0`, so a corrected call was still listed as failed.
 
 A workflow task counts its failed calls once, where each call's result is known: when its result is
 built. The references saved with the result hold no call's result. Counting them again failed a
-task whose refused call had been corrected. A call is known there by its plugin and function. Before,
-its display label was compared too, and that can name the call's file, title or person, so a refused
-upload and its correction were taken for two different functions.
+task whose refused call had been corrected.
+
+### Which action a call went to
+
+A later call corrects a failed one only when both went to the same function of the same action. The
+logger writes the action on every call's record, as one key (`action_key`, from `call_action_key`),
+and the agent step and a workflow's task compare it. The key is made from the first of these that the
+call states:
+
+| What the call states | For |
+|---|---|
+| The configured action's own scope and id, bound to its functions when it is registered | Every personal, group and global action, and a function that another one of the same action calls |
+| The id of the action a delegation was made through | A delegation whose action has no bound origin. Each delegation action calls one agent |
+| The name its plugin has on the agent's kernel | A built-in plugin, which has no stored action |
+
+- An action step runs one action. It compares the name of that action's plugin on its own kernel.
+- A call to another agent no longer corrects a failed delegation, and the same operation of a second
+  API no longer corrects a write the first refused. Before, an agent step took both as corrected.
+- The display label is not part of the identity. It can name the call's file, title or person, so a
+  refused upload and its correction were taken for two different functions.
+- The key is a hash. It is kept with a reply's tool calls, which other people of a shared
+  conversation can read, so it does not show an id.
+- Two calls alike in everything but the action are kept as two when citations are combined.
 
 ### What a model reads
 
@@ -257,6 +277,11 @@ accepts the search's own time or query.
 `test_mcp_call_correction_action_step.py` and `test_mcp_call_correction_agent_calls.py` refuse and
 correct calls of the real MCP plugin, in an action step and through the kernel as an agent calls it.
 
+`test_call_identity_by_action.py` makes the same calls through two actions of one type: two agents
+called by one agent, one operation on two APIs, and a refused tool name corrected on another MCP
+action. Each is read by the agent step, and by a workflow's task in the real runner. The action
+step's record, which holds the calls of one action, is tested on the same rule.
+
 ## Limits
 
 - **The rule is about the answer, not about each statement**, and it is wrong in both directions
@@ -273,8 +298,12 @@ correct calls of the real MCP plugin, in an action step and through the kernel a
 - The OpenAPI plugin raises an error for an operation it does not have, where the MCP plugin returns a
   typed refusal. In an action step the error ends the step. In an agent's or a workflow task's calls,
   only the same call made again corrects it.
-- A call's record names its plugin type and function, not which action it was. Two actions of the same
-  type are not told apart when a later call is compared with a failed one.
+- A record that states no action is compared only with others that state none, by plugin type and
+  function. That is a call to a built-in plugin made outside an agent's recorded run, such as the
+  application's own table reads, or one saved before this version.
+  It is never matched with a call that states an action, and the display label is never read instead.
+- In an action step, a tool of an MCP action called by its own function does not correct a refused
+  `call_tool` for the same tool. The step ends with the change named as not done.
 - A refused name does not say what the call would have done. When the only later call through the same
   function is a read, the refused call counts as made good, and a change it was to make is not named
   as not done.

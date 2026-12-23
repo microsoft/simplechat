@@ -143,7 +143,7 @@ def _provenance_references(values):
     fields = {
         "id", "document_id", "document_name", "file_name", "scope", "scope_type", "scope_id",
         "group_id", "public_workspace_id", "version", "source_version", "source_revision", "etag", "_etag",
-        "citation_id", "plugin_name", "function_name", "tool_name", "success", "outcome", "error_message",
+        "citation_id", "plugin_name", "function_name", "tool_name", "action_key", "success", "outcome", "error_message",
         "page_number", "chunk_id",
     }
     references = []
