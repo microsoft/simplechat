@@ -5,12 +5,15 @@
 // so a layer the reader left alone still follows the map when someone changes it. They are kept per person,
 // because people can share a browser, and for the most recently changed maps only.
 
+import { readCompareChoice, type CompareChoice, type ComparePair } from './mapCompare';
 import type { MapLayer } from './mapLayers';
 
 export interface MapLayerChoices {
     /** The background chosen, or empty for the map's own. */
     basemap: string;
     layers: Record<string, { visible?: boolean; opacity?: number }>;
+    /** The two layers last compared and where the divider was, kept while compare is off too. */
+    compare?: CompareChoice;
 }
 
 /** A layer as this reader sees it. */
@@ -46,7 +49,8 @@ function readChoices(raw: Record<string, unknown>): MapLayerChoices {
             ...(typeof opacity === 'number' && opacity >= 0 && opacity <= 1 ? { opacity } : {}),
         };
     }
-    return { basemap: typeof raw.basemap === 'string' ? raw.basemap : '', layers };
+    const compare = readCompareChoice(raw.compare);
+    return { basemap: typeof raw.basemap === 'string' ? raw.basemap : '', layers, ...(compare ? { compare } : {}) };
 }
 
 function readAll(store: Store | null, userId: string): Remembered {
@@ -62,8 +66,9 @@ function readAll(store: Store | null, userId: string): Remembered {
     }
 }
 
+/** Whether the map looks different from how it was made. A pair that isn't being compared now doesn't count. */
 export function hasChoices(choices: MapLayerChoices): boolean {
-    return Boolean(choices.basemap) || Object.keys(choices.layers).length > 0;
+    return Boolean(choices.basemap) || Object.keys(choices.layers).length > 0 || Boolean(choices.compare?.on);
 }
 
 export function readMapLayerChoices(userId: string, mapId: string, store: Store | null = browserStore()): MapLayerChoices {
@@ -82,7 +87,7 @@ export function saveMapLayerChoices(
         return;
     }
     const { [mapId]: _previous, ...others } = readAll(store, userId);
-    const kept = Object.entries({ ...others, ...(hasChoices(choices) ? { [mapId]: { ...choices, at: now } } : {}) })
+    const kept = Object.entries({ ...others, ...(hasChoices(choices) || choices.compare ? { [mapId]: { ...choices, at: now } } : {}) })
         .sort(([, left], [, right]) => right.at - left.at)
         .slice(0, MAX_REMEMBERED_MAPS);
     try {
@@ -111,10 +116,18 @@ export function chooseBasemap(choices: MapLayerChoices, basemap: string, mapBase
     return { ...choices, basemap: basemap === mapBasemap ? '' : basemap };
 }
 
-export function shownLayers(layers: readonly MapLayer[], choices: MapLayerChoices): ShownLayer[] {
+/** The choices with one layer shown and the rest hidden. */
+export function chooseOnly(choices: MapLayerChoices, layers: readonly MapLayer[], id: string): MapLayerChoices {
+    return layers.reduce((next, layer) => chooseLayer(next, layer, { visible: layer.id === id }), choices);
+}
+
+/** The layers as this reader sees them. While two are compared, only those two are shown. */
+export function shownLayers(layers: readonly MapLayer[], choices: MapLayerChoices, pair: ComparePair | null = null): ShownLayer[] {
     return layers.map((layer) => ({
         ...layer,
-        shown: choices.layers[layer.id]?.visible ?? layer.visible,
+        shown: pair
+            ? layer.id === pair.left || layer.id === pair.right
+            : choices.layers[layer.id]?.visible ?? layer.visible,
         shownOpacity: choices.layers[layer.id]?.opacity ?? layer.opacity,
     }));
 }

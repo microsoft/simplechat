@@ -156,11 +156,14 @@ export interface OlMap {
     addControl(control: unknown): void;
     getSize(): number[] | undefined;
     updateSize(): void;
+    /** Draw again on the next frame. */
+    render(): void;
     setTarget(target?: HTMLElement): void;
     dispose(): void;
 }
 
 export interface OlView {
+    getCenter(): OlCoordinate | undefined;
     getZoom(): number | undefined;
     fit(extent: number[], options?: { padding?: number[]; maxZoom?: number; duration?: number }): void;
 }
@@ -170,6 +173,12 @@ export interface OlTileLayer {
     setVisible(visible: boolean): void;
     setOpacity(opacity: number): void;
     setZIndex(zIndex: number): void;
+    /** Just before and just after the layer is drawn, with the canvas it is drawn on. */
+    on(type: 'prerender' | 'postrender', listener: (event: OlRenderEvent) => void): unknown;
+}
+
+export interface OlRenderEvent {
+    context?: CanvasRenderingContext2D;
 }
 
 export interface OlXyzSource {
@@ -215,7 +224,9 @@ export interface OpenLayersStatic {
         Polygon: new (rings: OlCoordinate[][]) => unknown;
     };
     style: { Style: OlConstructor; Circle: OlConstructor; Fill: OlConstructor; Stroke: OlConstructor };
-    proj: { fromLonLat(lonLat: number[]): OlCoordinate };
+    proj: { fromLonLat(lonLat: number[]): OlCoordinate; toLonLat(coordinate: OlCoordinate): number[] };
+    /** A pixel of the map as a pixel of the canvas a layer is being drawn on. */
+    render: { getRenderPixel(event: OlRenderEvent, pixel: number[]): number[] };
     extent: { isEmpty(extent: number[]): boolean };
     /** The full build exposes each `defaults` module as a namespace holding the function. */
     interaction: {

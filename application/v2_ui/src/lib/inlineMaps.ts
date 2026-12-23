@@ -12,6 +12,7 @@
 // be a real longitude and latitude, tiles only ever come from SimpleChat's own tile proxy, and a
 // marker's photo must be an absolute https link.
 
+import { datedLayers, readComparePair, type ComparePair } from './mapCompare';
 import { basemapOptions, readMapLayers, type MapLayer } from './mapLayers';
 
 export const AZURE_MAPS_RENDER_TYPE = 'azure_maps_openlayers';
@@ -22,7 +23,7 @@ const MAP_FUNCTION_NAME = 'create_map_visualization';
 /** The Azure Maps action's functions when it uses SimpleChat's shared map server. */
 const SHARED_MAP_FUNCTION_NAMES = new Set([
     'open_map', 'start_phase', 'add_to_map', 'update_map_feature', 'retract_map_feature', 'get_map_summary', 'show_map',
-    'set_basemap', 'add_map_layer', 'update_map_layer', 'remove_map_layer',
+    'set_basemap', 'add_map_layer', 'update_map_layer', 'remove_map_layer', 'compare_map_layers',
 ]);
 
 /** SimpleChat's Azure Maps tile proxy (`AZURE_MAPS_TILE_PROXY_ROUTE` in functions_azure_maps.py). */
@@ -93,6 +94,8 @@ export interface InlineMap {
     areas: MapArea[];
     /** Imagery under the features, from the bottom one up. */
     layers: MapLayer[];
+    /** The two layers the map opens comparing, or null. */
+    compare: ComparePair | null;
     view: MapView;
 }
 
@@ -342,6 +345,16 @@ export function readView(raw: unknown, markers: MapMarker[], paths: MapPath[], a
     };
 }
 
+/** The layers a map in an answer opens comparing: the pair the action named, or its only two when they are of different dates. */
+function inlineComparePair(raw: unknown, layers: readonly MapLayer[]): ComparePair | null {
+    const named = readComparePair(raw);
+    if (named) {
+        return [named.left, named.right].every((id) => layers.some((layer) => layer.id === id)) ? named : null;
+    }
+    const dated = layers.length === 2 ? datedLayers(layers) : [];
+    return dated.length === 2 && dated[0].at !== dated[1].at ? { left: dated[0].layer.id, right: dated[1].layer.id } : null;
+}
+
 /**
  * The map in one agent citation, or null when the citation is not a usable map.
  *
@@ -379,6 +392,7 @@ export function readInlineMap(citation: unknown): InlineMap | null {
         paths,
         areas,
         layers,
+        compare: inlineComparePair(payload.compare, layers),
         view: readView(payload.view, markers, paths, areas),
     };
 }

@@ -6393,6 +6393,17 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
         },
         {
+            "key": "enable_map_compare",
+            "type": "switch",
+            "label": "Allow Comparing Imagery Layers",
+            "help": (
+                "Lets people put two imagery layers of a map on either side of a divider. Agents can open a comparison "
+                "too. Nothing on the map changes."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
             "key": "map_layer_tile_limit_per_user",
             "type": "number",
             "group": "Limits",

@@ -11,7 +11,7 @@ const SHARED_MAP_PHASE_COLOR_PATTERN = /^#[0-9a-f]{3,8}$/i;
 // cards, not maps, so their stored results are never fetched as maps.
 const SHARED_MAP_FUNCTION_NAMES = new Set([
     "open_map", "start_phase", "add_to_map", "update_map_feature", "retract_map_feature", "get_map_summary", "show_map",
-    "set_basemap", "add_map_layer", "update_map_layer", "remove_map_layer",
+    "set_basemap", "add_map_layer", "update_map_layer", "remove_map_layer", "compare_map_layers",
 ]);
 
 function toFiniteNumber(value) {
@@ -561,6 +561,8 @@ function sharedMapChangeHeadline(change) {
             return "Updated a feature";
         case "retract_feature":
             return "Retracted a feature";
+        case "compare_layers":
+            return "Compared two imagery layers";
         case "show":
             return "Showed the shared map";
         default: {

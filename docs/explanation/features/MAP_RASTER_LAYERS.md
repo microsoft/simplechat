@@ -1,9 +1,10 @@
 # Map raster layers
 
 Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles),
-**1.0.385** (agent functions) and **1.0.407** (the layers drawer in V2).
+**1.0.385** (agent functions), **1.0.407** (the layers drawer in V2) and **1.0.429** (comparing two layers in V2).
 
-GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
+GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268) and
+[#2274](https://github.com/microsoft/simplechat/issues/2274), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
 
 Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.4.0` or later, and the
@@ -20,6 +21,7 @@ basemap and its features. The feature is built in steps:
 | The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
 | Agent functions that add, change and remove layers | Built in 1.0.385 |
 | The layers drawer, and layers on maps, in V2 | Built in 1.0.407 |
+| Comparing two layers, and the strip of dates, in V2 | Built in 1.0.429 |
 | Layers in the classic interface | Not built yet |
 
 **The classic interface doesn't draw layers yet.** With the setting on, people who use it see the map without its imagery.
@@ -117,7 +119,9 @@ gets no further than one the person could have asked for.
 | `prepare_map_layer` | Planetary Computer | Checks 1 to 10 scenes and a view, and returns the reference. Several scenes make one mosaic. It changes no map. |
 | `add_map_layer`, `update_map_layer`, `remove_map_layer` | Azure Maps, shared map | Change the map's layers. Each makes one version and one change card. |
 | `set_basemap` | Azure Maps, shared map | Sets the map's background to one the map server offers. |
+| `compare_map_layers` | Azure Maps, shared map | Opens two of the map's layers side by side. It changes nothing on the map. |
 | `create_map_visualization` with `layers_json` | Azure Maps, map in a reply | Draws up to 8 layers under the features. |
+| `create_map_visualization` with `compare_json` | Azure Maps, map in a reply | Opens the map comparing two of those layers, named by their place in the list: `{"left": 1, "right": 2}`. |
 
 `get_map_summary` lists a map's layers. The layer functions are offered only while imagery layers are on. `set_basemap`
 doesn't depend on that setting.
@@ -158,6 +162,65 @@ imagery layers. The drawer it opens is the same in both places.
 - The imagery's attribution is shown on the map while the layer is.
 
 ![A layer whose tiles failed, with the reason and Try again](../../images/map-layers/layers-drawer-problem.png)
+
+## Comparing two layers
+
+Turn on **Compare** to put two imagery layers on either side of a divider, such as the same place before and after a date.
+Places, routes and areas stay on top of both sides.
+
+![A shared map comparing June on the left with August on the right, with the strip of dates below](../../images/map-layers/compare.png)
+
+| Part | What it does |
+|---|---|
+| **Compare** | In the date strip and in the Layers drawer. It needs two layers that can be drawn. It starts with the oldest on the left and the newest on the right. |
+| Divider | Drag it, or focus it and use the arrow keys. Shift with an arrow, Page Up and Page Down move it further, and Home and End go to the edges. |
+| Labels | Each side's date and title. The legend is shown once when both layers share it, and under each label when they don't. |
+| Left and Right in the drawer | Choose either side's layer. A layer without a date can be chosen here. |
+
+### The strip of dates
+
+A shared map with two or more dated layers shows their dates below it, oldest first. Each has a small picture of the middle
+of the map, which is one tile. That tile is loaded for hidden layers too, and counts toward the person's tile limit.
+
+| | Choosing a date | **Set left**, or Shift and choosing |
+|---|---|---|
+| Not comparing | Shows that layer alone | |
+| Comparing | Puts it on the right side | Puts it on the left side |
+
+Choosing the layer that's on the other side swaps the two. The strip only lists layers on the map. In a conversation,
+**Find more dates** writes a request in the message box for an agent to search. Nothing is sent until the person sends it.
+It's shown to people who can change the map.
+
+### From an agent
+
+![A reply that compared two layers, and the map it opened](../../images/map-layers/compare-chat.png)
+
+A reply that used `compare_map_layers` has **Open comparison**, which opens the map at that version with those two layers. A
+map inside an answer opens comparing when the agent asked for it, or when it has exactly two layers with different dates.
+It has the divider and the drawer, and no strip.
+
+![A map inside an answer comparing two dates](../../images/map-layers/compare-inline.png)
+
+### What is kept
+
+```mermaid
+stateDiagram-v2
+    state "The reader's own layers" as own
+    state "Comparing two layers" as comparing
+    [*] --> own
+    [*] --> comparing: Open comparison
+    own --> comparing: Compare
+    comparing --> own: Compare again
+    comparing --> own: Reset to map defaults
+```
+
+- **Leaving compare** brings back the layers that were shown before it. Nothing about them changes while it's on.
+- On a shared map, the two layers and the divider's place are remembered in that browser with the reader's other choices.
+  A comparison opened from a reply isn't remembered until the reader changes it.
+- **At another version of the map**, a layer that wasn't there yet is replaced by the closest date while that version is
+  shown. With fewer than two layers there's nothing to compare, and the map is shown as usual.
+
+An admin can turn it off with **Allow Comparing Imagery Layers**. It is on by default.
 
 ## Layers and map versions
 
@@ -234,6 +297,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 | Setting | Default | Purpose |
 |---|---|---|
 | `enable_map_raster_layers` | Off | Serves tiles and gives out tokens. Planetary Computer actions must be on too. |
+| `enable_map_compare` | On | Compare, the divider and `compare_map_layers`. Needs the setting above. The strip of dates stays. |
 | `map_layer_tile_limit_per_user` | 600 | Tiles fetched from a catalog for one person in the window. |
 | `map_layer_tile_limit_window_seconds` | 300 | The window. |
 
@@ -267,6 +331,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 | `application/single_app/functions_planetary_computer.py` | Reads one scene's tile from either catalog. |
 | `application/v2_ui/src/lib/mapLayers.ts`, `mapLayerPreferences.ts` | The browser's reader of a layer, its dates and legends, and a reader's saved choices. |
 | `application/v2_ui/src/components/chat/mapImagery.ts`, `useMapLayers.ts`, `MapLayersDrawer.tsx` | Drawing the tiles, the choices in use, and the drawer. Used by `SharedMapPanel.tsx` and `InlineMapCard.tsx`. |
+| `application/v2_ui/src/lib/mapCompare.ts`, `components/chat/MapSwipe.tsx`, `MapDateStrip.tsx` | Which layers are compared and in what order, the divider with its labels, and the strip of dates. |
 | `application/single_app/functions_shared_maps.py` | The client's layer calls. It checks a layer before it sends it. |
 
 ## Testing and validation
@@ -286,7 +351,15 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 - `ui_tests/test_v2_shared_map_layers_drawer.py` and `ui_tests/test_v2_inline_map_layers.py`: the drawer in Chromium on both
   kinds of map, with synthetic tiles.
 
+- `functional_tests/test_map_compare.py` and `test_v2_map_compare_logic.mjs`: the agent function, the setting, the pair a map
+  in an answer opens with, date order, what stands in for a missing layer, and what is kept.
+- `ui_tests/test_v2_map_compare.py` and `ui_tests/test_v2_map_compare_chat.py`: the colors drawn on each side of the divider,
+  dragging, the keyboard, the strip, leaving compare, a phone's width, and opening a comparison from a reply.
+
 ## Known limitations
+
+- Compare shows two layers at a time. It doesn't play through dates or measure what changed.
+- Compare is in the V2 interface only. The classic interface doesn't draw layers yet.
 
 - The drawer was tested with synthetic tiles. It hasn't been run against a live catalog or a deployed SimpleChat yet.
 - A map in an answer whose result isn't stored separately can't get a new token by itself. After 30 minutes its imagery

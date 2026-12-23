@@ -1955,6 +1955,8 @@ def get_settings(use_cosmos=False, include_source=False):
 
         # Imagery layers on maps (functions_map_layers.py)
         'enable_map_raster_layers': False,
+        # Comparing two imagery layers with a divider and a strip of dates.
+        'enable_map_compare': True,
         'map_layer_tile_limit_per_user': 600,
         'map_layer_tile_limit_window_seconds': 300,
         'enable_fact_memory_plugin': True,

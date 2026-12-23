@@ -60,7 +60,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
     # A map is drawn in the reply from the places given, and a lookup only reads. The other
     # functions change the conversation's shared map, which is saved.
     READ_ONLY_FUNCTIONS = frozenset({
-        "create_map_visualization", "get_map_summary", "show_map",
+        "create_map_visualization", "get_map_summary", "show_map", "compare_map_layers",
         "find_place", "describe_location", "search_nearby", "get_route", "get_reachable_area", "get_timezone",
     })
 
@@ -193,6 +193,15 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                             "description": (
                                 "JSON array of imagery layers to draw under the features, from the bottom one up. Each is the "
                                 "layer that an imagery action's prepare_map_layer returned, unchanged."
+                            ),
+                            "required": False,
+                        },
+                        {
+                            "name": "compare_json",
+                            "type": "str",
+                            "description": (
+                                "Optional JSON object that opens the map comparing two of the layers in layers_json, such as "
+                                "{\"left\": 1, \"right\": 2}. Each number is a layer's place in that list, from 1."
                             ),
                             "required": False,
                         },
@@ -499,6 +508,21 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         layers = layers_from_references(user_id, layers_json, get_settings(), maximum=MAX_INLINE_LAYERS)
         return [{**layer, "tile_token": create_layer_tile_token(layer, user_id)} for layer in layers]
 
+    def _compared_layers(self, compare_json: Any, layers: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """The ids of the two layers a map opens comparing, from their places in the list, or nothing."""
+        wanted = self._parse_json(compare_json, "compare_json", dict, {})
+        if not wanted:
+            return {}
+        places = [wanted.get("left"), wanted.get("right")]
+        usable = set(wanted) == {"left", "right"} and all(
+            isinstance(place, int) and not isinstance(place, bool) and 1 <= place <= len(layers) for place in places
+        )
+        if not usable or places[0] == places[1]:
+            raise ValueError(
+                "compare_json must name two different layers by their place in layers_json, such as {\"left\": 1, \"right\": 2}."
+            )
+        return {"compare": {"left": layers[places[0] - 1]["id"], "right": layers[places[1] - 1]["id"]}}
+
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
     @kernel_function(
         description=(
@@ -508,7 +532,8 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             "A point can also carry image_url (an https link to a photo of the place), image_caption, and fields, "
             "a list of {label, value} pairs such as a reading's time or a transponder ID, which the chat shows with the marker. "
             "layers_json draws imagery under the features: a JSON array of layers that an imagery action's "
-            "prepare_map_layer returned, unchanged, from the bottom one up."
+            "prepare_map_layer returned, unchanged, from the bottom one up. compare_json, such as {\"left\": 1, \"right\": 2}, "
+            "opens the map with a divider between two of those layers, the earlier one on the left."
         )
     )
     def create_map_visualization(
@@ -521,6 +546,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         view_json: str = "{}",
         tileset_id: str = AZURE_MAPS_DEFAULT_TILESET_ID,
         layers_json: str = "[]",
+        compare_json: str = "{}",
     ) -> dict:
         try:
             sign_in = get_azure_maps_sign_in(self.manifest)
@@ -534,6 +560,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             areas = [self._normalize_area(area, index) for index, area in enumerate(raw_areas)]
             paths = [self._normalize_path(path, index) for index, path in enumerate(raw_paths)]
             layers = self._imagery_layers(layers_json)
+            compared = self._compared_layers(compare_json, layers)
             if not markers and not areas and not paths and not layers:
                 raise ValueError("Provide at least one marker in locations_json, one path in paths_json, one polygon in areas_json, or one layer in layers_json.")
 
@@ -563,6 +590,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                 "areas": areas,
                 "source_action_name": str(self.manifest.get("name") or AZURE_MAPS_PLUGIN_TYPE),
                 **({"layers": layers} if layers else {}),
+                **compared,
             }
 
             marker_count = len(markers)

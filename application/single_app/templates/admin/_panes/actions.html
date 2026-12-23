@@ -327,6 +327,11 @@
                         <input class="form-check-input" type="checkbox" role="switch" id="enable_map_raster_layers" name="enable_map_raster_layers" {% if settings.enable_map_raster_layers %}checked{% endif %}>
                         <label class="form-check-label ms-2" for="enable_map_raster_layers">Enable Imagery Layers on Maps</label>
                     </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_compare" name="enable_map_compare" aria-describedby="enable_map_compare_help" {% if settings.enable_map_compare is not defined or settings.enable_map_compare %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_compare">Allow Comparing Imagery Layers</label>
+                        <div class="form-text" id="enable_map_compare_help">Lets people put two imagery layers of a map on either side of a divider. Agents can open a comparison too. Nothing on the map changes.</div>
+                    </div>
                     <div class="row g-3">
                         <div class="col-md-5">
                             <label class="form-label" for="map_layer_tile_limit_per_user">Tiles per person</label>

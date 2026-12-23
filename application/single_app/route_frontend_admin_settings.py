@@ -2680,6 +2680,7 @@ def register_route_frontend_admin_settings(bp):
                 'enable_planetary_computer_action': form_data.get('enable_planetary_computer_action') == 'on',
                 'planetary_computer_max_scenes_per_search': planetary_computer_max_scenes,
                 'enable_map_raster_layers': form_data.get('enable_map_raster_layers') == 'on',
+                'enable_map_compare': form_data.get('enable_map_compare') == 'on',
                 **{
                     key: normalize_tile_limit(key, form_data.get(key))
                     for key in TILE_LIMIT_DEFAULTS

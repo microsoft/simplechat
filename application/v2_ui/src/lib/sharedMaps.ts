@@ -23,6 +23,7 @@ import {
     type MapPath,
     type MapView,
 } from './inlineMaps';
+import { readComparePair, type ComparePair } from './mapCompare';
 import { basemapName, basemapOptions, NO_BASEMAP, readMapLayers, type MapLayer } from './mapLayers';
 
 export const SHARED_MAP_CHANGE_RENDER_TYPE = 'shared_map_change';
@@ -94,11 +95,12 @@ export type SharedMapChangeAction =
     | 'update_layer'
     | 'remove_layer'
     | 'update_map'
+    | 'compare_layers'
     | 'show';
 
 const CHANGE_ACTIONS = new Set<SharedMapChangeAction>([
     'create_map', 'start_phase', 'add_features', 'update_feature', 'retract_feature',
-    'add_layer', 'update_layer', 'remove_layer', 'update_map', 'show',
+    'add_layer', 'update_layer', 'remove_layer', 'update_map', 'compare_layers', 'show',
 ]);
 
 /** What one call of the action did to a shared map, as the change card under a reply shows it. */
@@ -117,6 +119,8 @@ export interface SharedMapChange {
     layers: { added: number; updated: number; removed: number };
     /** The background the change set, or empty. */
     basemap: string;
+    /** The two layers the reply compares, which the card opens the map with. */
+    compare: ComparePair | null;
     labels: string[];
     summary: string;
     conversationId: string;
@@ -154,6 +158,7 @@ export function readSharedMapChange(citation: unknown): SharedMapChange | null {
         skipped: count(change.skipped),
         layers: { added: count(layers.added), updated: count(layers.updated), removed: count(layers.removed) },
         basemap: text(result.basemap),
+        compare: readComparePair(result.compare),
         labels,
         summary: text(result.summary),
         conversationId: text(change.conversation_id),
@@ -173,7 +178,8 @@ export function collectSharedMapChanges(citations: unknown): Array<{ key: string
         if (!change) {
             return;
         }
-        const fingerprint = `${change.mapId}:${change.action}:${change.version}`;
+        const pair = change.compare ? `:${change.compare.left}:${change.compare.right}` : '';
+        const fingerprint = `${change.mapId}:${change.action}:${change.version}${pair}`;
         if (!seen.has(fingerprint)) {
             seen.add(fingerprint);
             found.push({ key: `shared-map-${index}`, change });
@@ -201,6 +207,8 @@ export function describeSharedMapChange(change: SharedMapChange): string {
             return change.layers.removed ? 'Removed an imagery layer' : 'No change to the imagery';
         case 'update_map':
             return change.basemap ? `Set the background to ${basemapName(change.basemap)}` : 'No change to the background';
+        case 'compare_layers':
+            return 'Compared two imagery layers';
         case 'show':
             return 'Showed the shared map';
         default: {

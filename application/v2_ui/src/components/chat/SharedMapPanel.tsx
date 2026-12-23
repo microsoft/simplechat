@@ -38,6 +38,7 @@ import {
 } from '../../lib/sharedMaps';
 import { mapThreadKey, sharedMapAssistPath, type MapViewTarget } from '../../lib/sharedMapAssist';
 import { loadOpenLayers } from '../../lib/vendorAssets';
+import type { ComparePair } from '../../lib/mapCompare';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
 import type { OlFeature, OlMap, OlVectorSource, OlView, OpenLayersStatic } from '../../lib/vendor';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
@@ -46,8 +47,10 @@ import { useSharedMapStore } from '../../stores/sharedMapStore';
 import { ImageLightbox } from './ImageLightbox';
 import { MapAssistPanel, type MapAssistSubject } from './MapAssistPanel';
 import { MapHistoryPanel, MapRestoringNotice } from './MapHistoryPanel';
+import { MapDateStrip, type MapPlace } from './MapDateStrip';
 import { createMapImagery, layerCredits, layerExtent, type MapImagery } from './mapImagery';
 import { MapLayersButton, MapLayersDrawer } from './MapLayersDrawer';
+import { MapSwipe } from './MapSwipe';
 import { createPopup, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { useMapLayers } from './useMapLayers';
 
@@ -73,6 +76,7 @@ interface MapDrawing {
     /** The background, or an empty string for none. */
     setBasemap(tileUrlTemplate: string): void;
     drawLayers(layers: readonly ShownLayer[]): void;
+    compareLayers(pair: ComparePair | null, position: number): void;
     retryLayer(layerId: string): void;
     zoomToLayer(layer: ShownLayer): void;
     /** Move the reader's view, as Ask AI suggests. */
@@ -99,7 +103,7 @@ function createMapDrawing(
     phaseNames: () => Map<string, string>,
     askAbout: () => ((details: FeatureDetails) => void) | null,
     imageryEvents: Parameters<typeof createMapImagery>[2],
-    onZoom: (zoom: number) => void,
+    onPlace: (place: MapPlace) => void,
 ): MapDrawing {
     const toMap = (point: number[]) => ol.proj.fromLonLat(point);
     const source: OlVectorSource = new ol.source.Vector();
@@ -119,7 +123,10 @@ function createMapDrawing(
 
     const imagery: MapImagery = createMapImagery(ol, olMap, imageryEvents);
     let layers: readonly ShownLayer[] = [];
-    olMap.on('moveend', () => onZoom(view.getZoom() ?? 0));
+    olMap.on('moveend', () => {
+        const [longitude, latitude] = ol.proj.toLonLat(view.getCenter() ?? [0, 0]);
+        onPlace({ center: [longitude, latitude], zoom: view.getZoom() ?? 0 });
+    });
 
     let pinned = false;
     const hide = () => {
@@ -233,6 +240,7 @@ function createMapDrawing(
             layers = next;
             imagery.set(next);
         },
+        compareLayers: (pair, position) => imagery.compare(pair, position),
         retryLayer: (layerId) => imagery.retry(layerId),
         zoomToLayer(layer) {
             view.fit(layerExtent(ol, layer), { padding: [20, 20, 20, 20], maxZoom: Math.min(layer.maxZoom, maxZoom), duration: 300 });
@@ -400,11 +408,16 @@ export interface SharedMapViewProps {
     /** Other maps the reader can switch to. */
     maps?: readonly SharedMapListItem[];
     onSelectMap?: (mapId: string) => void;
+    /** The two layers the map was opened to compare. */
+    compare?: ComparePair | null;
+    /** Put a request in the chat. Leave it out where there is no chat to write in. */
+    onAskInChat?: (text: string) => void;
 }
 
 /** One shared map: the drawing, its timeline, phases and legend. Render it with `key={mapId}`. */
 export function SharedMapView({
     mapId, access, asOfVersion, onShowVersion, layout, onFullScreenChange, onClose, onVersion, maps = [], onSelectMap,
+    compare = null, onAskInChat,
 }: SharedMapViewProps) {
     const accessKey = mapAccessKey(access);
     const fullScreen = layout === 'screen';
@@ -438,11 +451,13 @@ export function SharedMapView({
     }, [mapId]);
 
     const userId = useBootstrapStore((state) => state.data?.user?.id ?? '');
+    const compareOn = useBootstrapStore((state) => state.data?.features?.enable_map_compare !== false);
     const imagery = useMapLayers(
         snapshot?.layers ?? NO_LAYERS, snapshot?.basemaps ?? NO_BASEMAPS, snapshot?.basemap ?? '', { userId, mapId },
+        { asked: compare, canCompare: compareOn },
     );
     const [layersOpen, setLayersOpen] = useState(false);
-    const [zoom, setZoom] = useState(0);
+    const [place, setPlace] = useState<MapPlace | null>(null);
     const layersButton = useRef<HTMLButtonElement>(null);
     const closeLayers = () => {
         setLayersOpen(false);
@@ -544,7 +559,7 @@ export function SharedMapView({
                 if (disposed) return;
                 viewRef.current = createMapDrawing(
                     ol, target, maxZoom, setOpened, () => phaseNamesRef.current, () => askAboutRef.current,
-                    { onExpired: readAgain, onProblem: imagery.onProblem }, setZoom,
+                    { onExpired: readAgain, onProblem: imagery.onProblem }, setPlace,
                 );
                 fittedMap.current = null;
                 setMapStatus('ready');
@@ -574,6 +589,12 @@ export function SharedMapView({
     useEffect(() => {
         if (mapStatus === 'ready') viewRef.current?.drawLayers(imagery.shown);
     }, [mapStatus, imagery.shown]);
+    const { pair, position } = imagery;
+    useEffect(() => {
+        if (mapStatus === 'ready') viewRef.current?.compareLayers(pair, position);
+    }, [mapStatus, pair, position]);
+    const sideLayer = (id: string | undefined) => imagery.shown.find((layer) => layer.id === id);
+    const [leftLayer, rightLayer] = [sideLayer(pair?.left), sideLayer(pair?.right)];
     const background = imagery.basemap ? sharedMapTileTemplate(imagery.basemap) ?? '' : '';
     useEffect(() => {
         if (mapStatus === 'ready') viewRef.current?.setBasemap(background);
@@ -693,53 +714,78 @@ export function SharedMapView({
             )}
 
             <div className={clsx('flex min-h-0 flex-1', fullScreen ? 'flex-row' : layout === 'dialog' ? 'flex-col lg:flex-row' : 'flex-col')}>
-                <div className="relative flex min-h-[16rem] min-w-0 flex-1">
-                    <div className="relative min-w-0 flex-1">
-                        <div
-                            ref={targetRef}
-                            tabIndex={0}
-                            role="region"
-                            aria-label={`Shared map: ${snapshot?.title ?? 'loading'}. Arrow keys pan, plus and minus zoom, Escape closes details.`}
-                            className="absolute inset-0 bg-black outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        />
-                        {(status !== 'ready' || mapStatus !== 'ready') && (
-                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-white/70">
-                                {status === 'failed'
-                                    ? error
-                                    : mapStatus === 'failed'
-                                        ? 'This map could not be drawn in this browser. Everything it shows is listed below.'
-                                        : 'Loading map…'}
-                            </div>
-                        )}
-                        {credits && (
-                            <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                                {credits}
-                            </p>
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                    <div className="relative flex min-h-[16rem] min-w-0 flex-1">
+                        <div className="relative min-w-0 flex-1">
+                            <div
+                                ref={targetRef}
+                                tabIndex={0}
+                                role="region"
+                                aria-label={`Shared map: ${snapshot?.title ?? 'loading'}. Arrow keys pan, plus and minus zoom, Escape closes details.`}
+                                className="absolute inset-0 bg-black outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                            />
+                            {(status !== 'ready' || mapStatus !== 'ready') && (
+                                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-white/70">
+                                    {status === 'failed'
+                                        ? error
+                                        : mapStatus === 'failed'
+                                            ? 'This map could not be drawn in this browser. Everything it shows is listed below.'
+                                            : 'Loading map…'}
+                                </div>
+                            )}
+                            {credits && (
+                                <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                                    {credits}
+                                </p>
+                            )}
+                            {pair && leftLayer && rightLayer && mapStatus === 'ready' && (
+                                <MapSwipe
+                                    left={leftLayer}
+                                    right={rightLayer}
+                                    position={position}
+                                    onMove={(to) => viewRef.current?.compareLayers(pair, to)}
+                                    onChange={imagery.onDivider}
+                                />
+                            )}
+                        </div>
+                        {layersOpen && snapshot && (
+                            <MapLayersDrawer
+                                id={`${fieldId}-layers`}
+                                beside={fullScreen}
+                                basemaps={snapshot.basemaps}
+                                basemap={imagery.basemap}
+                                onBasemap={imagery.onBasemap}
+                                layers={imagery.shown}
+                                problems={imagery.problems}
+                                zoom={place?.zoom ?? 0}
+                                compare={imagery.canCompare ? { pair, onCompare: imagery.onCompare, onSide: imagery.onSide } : undefined}
+                                onLayer={imagery.onLayer}
+                                onZoomTo={(layer) => viewRef.current?.zoomToLayer(layer)}
+                                onRetry={(layer) => viewRef.current?.retryLayer(layer.id)}
+                                phases={snapshot.phases}
+                                hiddenPhases={hiddenPhases}
+                                onTogglePhase={togglePhase}
+                                categories={sharedMapCategories(visible)}
+                                changed={imagery.changed || hiddenPhases.size > 0}
+                                onReset={() => {
+                                    imagery.reset();
+                                    setHiddenPhases(new Set());
+                                }}
+                                onClose={closeLayers}
+                            />
                         )}
                     </div>
-                    {layersOpen && snapshot && (
-                        <MapLayersDrawer
-                            id={`${fieldId}-layers`}
-                            beside={fullScreen}
-                            basemaps={snapshot.basemaps}
-                            basemap={imagery.basemap}
-                            onBasemap={imagery.onBasemap}
+                    {snapshot && (
+                        <MapDateStrip
                             layers={imagery.shown}
-                            problems={imagery.problems}
-                            zoom={zoom}
-                            onLayer={imagery.onLayer}
-                            onZoomTo={(layer) => viewRef.current?.zoomToLayer(layer)}
-                            onRetry={(layer) => viewRef.current?.retryLayer(layer.id)}
-                            phases={snapshot.phases}
-                            hiddenPhases={hiddenPhases}
-                            onTogglePhase={togglePhase}
-                            categories={sharedMapCategories(visible)}
-                            changed={imagery.changed || hiddenPhases.size > 0}
-                            onReset={() => {
-                                imagery.reset();
-                                setHiddenPhases(new Set());
-                            }}
-                            onClose={closeLayers}
+                            pair={pair}
+                            place={place}
+                            onSide={imagery.onSide}
+                            onOnly={imagery.onOnly}
+                            onCompare={imagery.canCompare ? imagery.onCompare : undefined}
+                            onFindMore={onAskInChat && snapshot.access.canWrite
+                                ? () => onAskInChat(`Find more dates of the imagery on the map "${snapshot.title}" and add them as layers.`)
+                                : undefined}
                         />
                     )}
                 </div>
@@ -827,6 +873,7 @@ export function SharedMapPanel() {
     const conversationId = useChatStore((state) => state.activeConversationId);
     const panel = useSharedMapStore((state) => state.panel);
     const list = useSharedMapStore((state) => state.list);
+    const suggestComposerText = useChatStore((state) => state.suggestComposerText);
     const storeConversationId = useSharedMapStore((state) => state.conversationId);
     const { openMap, showVersion, setFullScreen, closePanel, noteVersion } = useSharedMapStore.getState();
     const { mapId } = panel;
@@ -846,6 +893,12 @@ export function SharedMapPanel() {
             onVersion={(version) => noteVersion(mapId, version)}
             maps={list.items}
             onSelectMap={openMap}
+            compare={panel.compare}
+            onAskInChat={list.canWrite ? (text) => {
+                // The message box is behind a full-screen map.
+                setFullScreen(false);
+                suggestComposerText(text);
+            } : undefined}
         />
     );
 }

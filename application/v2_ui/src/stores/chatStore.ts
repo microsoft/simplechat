@@ -457,6 +457,8 @@ interface ChatState {
     attemptsByThread: Record<string, number[]>;
     composerImageReferences: ImageReferenceRequest[];
     composerConversationReferences: ConversationSource[];
+    /** Text another part of the page wrote for the reader to send, or empty. */
+    composerText: string;
     conversationHandoffs: ConversationHandoff[];
 
     loadConversations: (options?: { reset?: boolean; search?: string }) => Promise<void>;
@@ -530,6 +532,9 @@ interface ChatState {
     consumeComposerImageReferences: () => ImageReferenceRequest[];
     addComposerConversationReference: (source: ConversationSource) => void;
     consumeComposerConversationReferences: () => ConversationSource[];
+    /** Put a request in the message box. It is never sent for the reader. */
+    suggestComposerText: (text: string) => void;
+    consumeComposerText: () => string;
     upsertConversationHandoff: (handoff: ConversationHandoff) => void;
     loadConversationHandoffs: (conversationId: string) => Promise<void>;
     cancelHandoff: (handoffId: string, destinationConversationId: string) => Promise<ConversationHandoff | null>;
@@ -2730,6 +2735,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     attemptsByThread: {},
     composerImageReferences: [],
     composerConversationReferences: [],
+    composerText: '',
     conversationHandoffs: [],
 
     loadConversations: async (options = {}) => {
@@ -3486,6 +3492,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
             set({ composerImageReferences: [] });
         }
         return references;
+    },
+
+    suggestComposerText: (text) => set({ composerText: text }),
+
+    consumeComposerText: () => {
+        const { composerText } = get();
+        if (composerText) {
+            set({ composerText: '' });
+        }
+        return composerText;
     },
 
     addComposerConversationReference: (source) => set((state) => ({

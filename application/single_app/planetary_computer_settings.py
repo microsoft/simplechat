@@ -59,6 +59,11 @@ def is_map_raster_layers_enabled(settings: Optional[Dict[str, Any]]) -> bool:
     return (settings or {}).get("enable_map_raster_layers") is True
 
 
+def is_map_compare_enabled(settings: Optional[Dict[str, Any]]) -> bool:
+    """Whether two imagery layers can be compared. It is on unless an admin turned it off, and needs imagery layers."""
+    return is_map_raster_layers_enabled(settings) and (settings or {}).get("enable_map_compare", True) is not False
+
+
 def is_planetary_computer_enabled(settings: Optional[Dict[str, Any]]) -> bool:
     return (settings or {}).get("enable_planetary_computer_action") is True
 

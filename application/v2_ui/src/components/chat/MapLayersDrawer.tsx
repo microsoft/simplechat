@@ -6,8 +6,9 @@
 
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { clsx } from 'clsx';
-import { Eye, EyeOff, Focus, Layers, RotateCcw, X } from 'lucide-react';
+import { Columns2, Eye, EyeOff, Focus, Layers, RotateCcw, X } from 'lucide-react';
 import { layerDate, layerLegends, rampGradient, type LayerLegend } from '../../lib/mapLayers';
+import type { ComparePair, CompareSide } from '../../lib/mapCompare';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
 import type { SharedMapPhase } from '../../lib/sharedMaps';
 import { SliderField } from './ChartEditorControls';
@@ -16,6 +17,12 @@ import { SharedMapPhaseChip } from './SharedMapChangeCard';
 /** A class list longer than this starts closed. */
 const OPEN_CLASSES = 12;
 const NO_TOKEN = 'Imagery layers are turned off, so this one is not drawn.';
+
+export interface MapCompareControls {
+    pair: ComparePair | null;
+    onCompare: (on: boolean) => void;
+    onSide: (side: CompareSide, id: string) => void;
+}
 
 export interface MapLayersDrawerProps {
     id: string;
@@ -33,6 +40,8 @@ export interface MapLayersDrawerProps {
     onLayer: (layer: ShownLayer, change: { visible?: boolean; opacity?: number }) => void;
     onZoomTo: (layer: ShownLayer) => void;
     onRetry: (layer: ShownLayer) => void;
+    /** Comparing two of the layers. Leave it out when there is nothing to compare. */
+    compare?: MapCompareControls;
     phases?: readonly SharedMapPhase[];
     hiddenPhases?: ReadonlySet<string>;
     onTogglePhase?: (phaseId: string) => void;
@@ -52,7 +61,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-function LegendKey({ legend, titles }: { legend: LayerLegend; titles: string[] }) {
+export function LegendKey({ legend, titles, openClasses = OPEN_CLASSES }: { legend: LayerLegend; titles: string[]; openClasses?: number }) {
     const name = titles.join(', ');
     if (legend.type === 'ramp') {
         const unit = legend.unit ? ` ${legend.unit}` : '';
@@ -73,7 +82,7 @@ function LegendKey({ legend, titles }: { legend: LayerLegend; titles: string[] }
         );
     }
     return (
-        <details open={legend.classes.length <= OPEN_CLASSES} className="text-[11px]">
+        <details open={legend.classes.length <= openClasses} className="text-[11px]">
             <summary className="cursor-pointer text-text-2 hover:text-text-1">{name} ({legend.classes.length})</summary>
             <ul className="mt-1 space-y-0.5">
                 {legend.classes.map((item) => (
@@ -87,30 +96,55 @@ function LegendKey({ legend, titles }: { legend: LayerLegend; titles: string[] }
     );
 }
 
-function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
+/** Which side of the divider a layer is on while two are compared. */
+function SideChoice({ name, layer, pair, onSide }: { name: string; layer: ShownLayer } & Pick<MapCompareControls, 'onSide'> & { pair: ComparePair }) {
+    return (
+        <span className="flex shrink-0 gap-2 text-[11px] text-text-2">
+            {(['left', 'right'] as const).map((side) => (
+                <label key={side} className="inline-flex items-center gap-1">
+                    <input
+                        type="radio"
+                        name={`${name}-${side}`}
+                        checked={pair[side] === layer.id}
+                        onChange={() => onSide(side, layer.id)}
+                        aria-label={`${layer.title} on the ${side}`}
+                        className="accent-[var(--accent)]"
+                    />
+                    {side === 'left' ? 'Left' : 'Right'}
+                </label>
+            ))}
+        </span>
+    );
+}
+
+function LayerRow({ layer, problem, zoom, compare, compareName, onLayer, onZoomTo, onRetry }: {
     layer: ShownLayer;
     problem: string;
-} & Pick<MapLayersDrawerProps, 'zoom' | 'onLayer' | 'onZoomTo' | 'onRetry'>) {
+    compareName: string;
+} & Pick<MapLayersDrawerProps, 'zoom' | 'compare' | 'onLayer' | 'onZoomTo' | 'onRetry'>) {
     const fieldId = useId();
     const date = layerDate(layer);
     const drawn = Boolean(layer.tileToken);
+    const pair = compare?.pair ?? null;
     return (
         <li className="space-y-1.5">
             <div className="flex items-start gap-2">
-                <input
+                {/* While two layers are compared, those two are what is shown. */}
+                {!pair && <input
                     id={`${fieldId}-shown`}
                     type="checkbox"
                     checked={drawn && layer.shown}
                     disabled={!drawn}
                     onChange={(event) => onLayer(layer, { visible: event.target.checked })}
                     className="mt-0.5 accent-[var(--accent)]"
-                />
-                <label htmlFor={`${fieldId}-shown`} className="min-w-0 flex-1 text-xs">
+                />}
+                <label htmlFor={pair ? undefined : `${fieldId}-shown`} className="min-w-0 flex-1 text-xs">
                     <span className="block break-words font-medium text-text-1">{layer.title}</span>
                     <span className="block text-[11px] text-text-3">
                         {date?.label ?? 'No date'}{layer.source.items.length > 1 ? ` · ${layer.source.items.length} scenes` : ''}
                     </span>
                 </label>
+                {pair && compare && drawn && <SideChoice name={compareName} layer={layer} pair={pair} onSide={compare.onSide} />}
                 <button
                     type="button"
                     onClick={() => onZoomTo(layer)}
@@ -158,7 +192,7 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
 
 export function MapLayersDrawer({
     id, beside = false, basemaps, basemap, onBasemap, layers, problems, zoom, onLayer, onZoomTo, onRetry,
-    phases = [], hiddenPhases, onTogglePhase, categories = [], changed, onReset, onClose,
+    compare, phases = [], hiddenPhases, onTogglePhase, categories = [], changed, onReset, onClose,
 }: MapLayersDrawerProps) {
     const fieldId = useId();
     const closeRef = useRef<HTMLButtonElement>(null);
@@ -218,6 +252,19 @@ export function MapLayersDrawer({
 
                 {layers.length > 0 && (
                     <Section label="Imagery">
+                        {compare && (
+                            <button
+                                type="button"
+                                onClick={() => compare.onCompare(!compare.pair)}
+                                aria-pressed={compare.pair !== null}
+                                className={clsx(
+                                    'mb-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium',
+                                    compare.pair ? 'bg-accent text-on-accent' : 'bg-accent-soft text-accent',
+                                )}
+                            >
+                                <Columns2 size={13} aria-hidden="true" /> Compare two layers
+                            </button>
+                        )}
                         <ul className="space-y-3">
                             {/* The top layer is listed first, as it lies on the map. */}
                             {[...layers].reverse().map((layer) => (
@@ -226,6 +273,8 @@ export function MapLayersDrawer({
                                     layer={layer}
                                     problem={problems[layer.id] ?? ''}
                                     zoom={zoom}
+                                    compare={compare}
+                                    compareName={fieldId}
                                     onLayer={onLayer}
                                     onZoomTo={onZoomTo}
                                     onRetry={onRetry}

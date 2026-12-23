@@ -185,6 +185,9 @@ From version **1.0.407**, a map in an answer draws its imagery layers under its 
 **Layers** button in its header opens a drawer with the background, each layer's opacity and the legends. See
 [Map raster layers](MAP_RASTER_LAYERS.md).
 
+From version **1.0.429**, a map with two layers of different dates opens comparing them, with a divider to drag. See
+[Comparing two layers](MAP_RASTER_LAYERS.md#comparing-two-layers).
+
 ## Testing and Validation
 
 - `functional_tests/test_v2_inline_maps.py`: OpenLayers vendored byte-identical to the published

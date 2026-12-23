@@ -43,7 +43,7 @@ from functions_shared_maps import (
     require_shared_map_server_config,
     resolve_map_actor,
 )
-from planetary_computer_settings import is_map_raster_layers_enabled
+from planetary_computer_settings import is_map_compare_enabled, is_map_raster_layers_enabled
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
@@ -59,6 +59,7 @@ SHARED_MAP_FUNCTION_NAMES = (
     "add_map_layer",
     "update_map_layer",
     "remove_map_layer",
+    "compare_map_layers",
 )
 # Offered only while an admin has imagery layers on.
 LAYER_FUNCTION_NAMES = frozenset({"add_map_layer", "update_map_layer", "remove_map_layer"})
@@ -138,8 +139,11 @@ def invocation_context() -> Tuple[str, str, str]:
 
 def shared_map_functions() -> Tuple[str, ...]:
     """The shared map functions an agent is offered now."""
-    layers_on = is_map_raster_layers_enabled(get_settings())
-    return tuple(name for name in SHARED_MAP_FUNCTION_NAMES if layers_on or name not in LAYER_FUNCTION_NAMES)
+    settings = get_settings()
+    withheld = set() if is_map_raster_layers_enabled(settings) else set(LAYER_FUNCTION_NAMES)
+    if not is_map_compare_enabled(settings):
+        withheld.add("compare_map_layers")
+    return tuple(name for name in SHARED_MAP_FUNCTION_NAMES if name not in withheld)
 
 
 def _phase_view(phase: Any) -> Dict[str, Any]:
@@ -614,6 +618,50 @@ class SharedMapActionFunctions:
             return result
 
         return self._run("show_map", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Show two imagery layers of the shared map side by side, with a divider people drag, such as the same place "
+            "before and after a date. Put the earlier layer on the left. It changes nothing on the map. get_map_summary "
+            "lists the layer ids and their dates; add the layers first if they aren't on the map."
+        )
+    )
+    def compare_map_layers(self, left_layer_id: str, right_layer_id: str, map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            if not is_map_compare_enabled(get_settings()):
+                raise SharedMapError(403, "compare_off", "Comparing imagery layers is turned off, or imagery layers are.")
+            left, right = str(left_layer_id or "").strip(), str(right_layer_id or "").strip()
+            if left == right:
+                raise SharedMapError(400, "same_layer", "Name two different layers to compare.")
+            client = self._shared_map_client()
+            client.require_layer_support()
+            actor = self._shared_map_actor()
+            target, access = self._resolve_map(client, actor, map_id)
+            details = self._map_details(client, access, target)
+            layers = details.get("layers")
+            if layers is None:
+                layers = (client.list_layers(access.actor, target) or {}).get("items")
+            titles = {layer.get("id"): str(layer.get("title") or "") for layer in layers or []}
+            missing = [layer_id or "(empty)" for layer_id in (left, right) if layer_id not in titles]
+            if missing:
+                raise SharedMapError(
+                    404, "layer_not_on_map",
+                    f"Not a layer on this map: {', '.join(missing)}. The map's layers are: {', '.join(titles) or 'none'}.",
+                )
+            current = next(
+                (item for item in details.get("phases") or [] if item.get("id") == details.get("current_phase_id")), {},
+            )
+            result = self._change_result(
+                actor, target, details.get("title") or "", "compare_layers",
+                version=int(details.get("version") or 0), change_id=None, phase=current, labels=[titles[left], titles[right]],
+                summary=f"Comparing \"{titles[left]}\" on the left with \"{titles[right]}\" on the right on \"{details.get('title')}\".",
+                extra={"compare": {"left": left, "right": right}},
+            )
+            record_map_use(actor.conversation, map_document_id(target), USE_KIND_SHOWN, message_id=actor.message_id)
+            return result
+
+        return self._run("compare_map_layers", run)
 
     def _change_layer(self, operation: str, map_id: str, change: Callable[..., Tuple[Dict[str, Any], str, str]]) -> Dict[str, Any]:
         """Run one change to a map's imagery. ``change`` returns the server's reply, what was done and the verb for it."""

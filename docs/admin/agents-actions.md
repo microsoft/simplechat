@@ -372,11 +372,15 @@ With it on, agents can also add imagery layers to maps (since **1.0.385**).
 The V2 interface draws them, with a **Layers** button on each map (since
 **1.0.407**). The classic interface doesn't draw them yet.
 
+People can compare two layers of a map with a divider, and step through the dates
+of its imagery (since **1.0.429**).
+
 #### Settings
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Imagery Layers on Maps | Serves the layers' map tiles. | Off | `enable_map_raster_layers`. Planetary Computer actions must be on too. |
+| Allow Comparing Imagery Layers | Shows **Compare** on maps in the V2 interface, and lets agents open a comparison. | On | `enable_map_compare`. Needs imagery layers on. |
 | Tiles per person | How many map tiles SimpleChat fetches from a catalog for one person in the window. A screen of imagery is about 20 tiles. | 600 | `map_layer_tile_limit_per_user`; 10–100000. Each worker process counts separately. |
 | Limit window (seconds) | The length of time the limit covers. | 300 | `map_layer_tile_limit_window_seconds`; 60–86400. |
 
