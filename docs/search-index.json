@@ -11,10 +11,14 @@ search was effectively a substring match against page titles. This version
 indexes real page content so queries match what readers actually read. Feature
 collection pages use their central data because their generated bodies are empty.
 
+Each entry's section is the navigation section the page belongs to (see
+_includes/nav-lookup.html), so the search page's filters match the top bar.
+
 Excluded from the index:
   - Engineering notes under explanation/features and explanation/fixes. Those
     are excluded from the build entirely (they were 84% of the old index).
-  - The 404 page and the media status worklist, which are not reader content.
+  - The 404 page, and pages whose front matter sets search_exclude (such as the
+    media status worklist), which are not reader content.
   - Body text of generated release-notes pages, which are large changelogs; their
     titles and descriptions are still indexed so version lookups work.
 {%- endcomment -%}
@@ -24,7 +28,7 @@ Excluded from the index:
 {%- for item in indexable -%}
     {%- assign skip = false -%}
     {%- if item.url contains '/404' -%}{%- assign skip = true -%}{%- endif -%}
-    {%- if item.url contains '/contributing/media-status' -%}{%- assign skip = true -%}{%- endif -%}
+    {%- if item.search_exclude -%}{%- assign skip = true -%}{%- endif -%}
     {%- if item.url contains '/explanation/features/' or item.url contains '/explanation/fixes/' -%}{%- assign skip = true -%}{%- endif -%}
     {%- if item.noindex -%}{%- assign skip = true -%}{%- endif -%}
 
@@ -41,7 +45,8 @@ Excluded from the index:
             {%- assign desc = item.content | strip_html | normalize_whitespace | truncate: 180 -%}
         {%- endunless -%}
 
-        {%- assign section = item.section | default: 'Docs' -%}
+        {%- include nav-lookup.html url=item.url -%}
+        {%- assign section = nav_section.title | default: 'Docs' -%}
         {%- assign audience = item.audience | default: '' -%}
 
         {%- if first == false -%},{%- endif -%}
@@ -56,6 +61,8 @@ Excluded from the index:
     }
     {%- endunless -%}
 {%- endfor -%}
+{%- include nav-lookup.html url='/features/' -%}
+{%- assign feature_section = nav_section.title | default: 'Reference' -%}
 {%- for item in site.features -%}
     {%- unless item.noindex -%}
         {%- assign feature = site.data.features[item.slug] -%}
@@ -83,7 +90,7 @@ Excluded from the index:
     {
         "title": {{ title | jsonify }},
         "url": {{ item.url | relative_url | jsonify }},
-        "section": "Features",
+        "section": {{ feature_section | jsonify }},
         "audience": {{ audience | jsonify }},
         "description": {{ desc | jsonify }},
         "body": {{ body | jsonify }}
