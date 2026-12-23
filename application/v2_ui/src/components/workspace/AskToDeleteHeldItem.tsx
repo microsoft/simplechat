@@ -22,8 +22,12 @@ interface HeldItems {
 
 const HeldItemGroup = createContext<HeldItems>({ groupId: null, onHold: false });
 
-export function approvalLink(requestId: string, groupId: string): string {
-    return `/approvals/all/${encodeURIComponent(requestId)}?${new URLSearchParams({ group_id: groupId })}`;
+export function OpenRequestLink({ requestId, groupId }: { requestId: string; groupId: string }) {
+    return (
+        <Link className="text-accent underline" to={`/approvals/all/${encodeURIComponent(requestId)}?${new URLSearchParams({ group_id: groupId })}`}>
+            Open the request
+        </Link>
+    );
 }
 
 /** `groupId` is null when the viewer can't use legal hold in this workspace. */
@@ -94,7 +98,7 @@ export function AskToDeleteDialog({ itemType, itemId, name, onClose }: {
             {requestId && groupId ? (
                 <p role="status" className="text-sm text-text-2">
                     The {itemType} stays until a different person approves.{' '}
-                    <Link className="text-accent underline" to={approvalLink(requestId, groupId)}>Open the request</Link>
+                    <OpenRequestLink requestId={requestId} groupId={groupId} />
                 </p>
             ) : (
                 <div className="space-y-3 text-sm text-text-2">
