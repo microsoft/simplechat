@@ -60,7 +60,8 @@ from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
 from functions_orchestration_progress import (
     ANSWER_STATES_GAP_CODE, answer_held, CLOSED_NOT_FOLLOWED, CLOSED_START_REFUSED,
-    GATHER_AGAIN_DELIVERED, GATHER_AGAIN_HOLD_ENDED, held_result, stopped_without_effects,
+    GATHER_AGAIN_DELIVERED, GATHER_AGAIN_HOLD_ENDED, held_result, OUTCOME_ANSWER_GIVEN,
+    stopped_without_effects,
 )
 from functions_orchestration_plan_successor import (
     PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
@@ -2483,8 +2484,13 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
     ``run_id`` is the turn's last attempt, which failed and is followed by nothing. It is the holder
     itself, or an attempt that ran, or was to run, the holder's plan. The steps the holder completed
     and its answer, as it was retained when it was held, become this attempt's. Only its publication
-    is left, which is saved as pending: the caller makes it, and a scheduler finds one that was not
-    made. Nothing here runs a step or asks a model.
+    is left, which is saved as pending: the caller makes it. One that was not made is found by the
+    scheduler, or for a workflow's task by the next pass over it. Nothing here runs a step or asks a
+    model.
+
+    The reply keeps the time the answer was held, which is where the turn's reply already stands. The
+    page and the history a later turn reads place a reply by its time, so an answer given late stands
+    with its own question and not after a newer one.
 
     Returns the record as saved, or None when there is no answer to settle.
     """
@@ -2528,6 +2534,12 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
     return _replace(record, {
         'server_continuation': False,
         **({} if complete else {'closed_for': record.get('closed_for') or CLOSED_NOT_FOLLOWED}),
+        # It is the turn's last, for every reader and whoever asks again: also when it stays failed, for
+        # a file still to make, or fails at its publication because a source can no longer be read.
+        'server_continuation_ended_at': now, 'server_continuation_end_reason': OUTCOME_ANSWER_GIVEN,
+        'assistant_message_created_at': (
+            held.get('assistant_message_created_at') or held.get('completed_at') or now
+        ),
         'status': 'completed' if complete else 'failed', 'outcome': 'completed' if complete else 'partial',
         'failure': None if complete else failure, 'failures': [] if complete else [failure],
         'error': None if complete else failure.get('message'),

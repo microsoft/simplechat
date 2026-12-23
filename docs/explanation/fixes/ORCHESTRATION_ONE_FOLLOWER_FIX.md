@@ -91,10 +91,33 @@ had another plan, one more attempt is saved, already ended, to carry it. When a 
 answer did not run, such as one that writes a file, the attempt ends as partial and says so
 (`steps_after_answer_not_run`).
 
-The answer is authorized again when it is given: the conversation, and every source it was made from.
-An answer the person may no longer read is not shown. If the worker is lost after the answer became
-the result and before it was written to the conversation, the scheduler writes it later. It does not
-do that for a workflow's task (see [Limitations](#limitations)).
+The attempt that carries the answer is recorded as the turn's last (`held_answer_given`), also when it
+stays failed. A new question is not held back by it, and asking about it again gives nothing more.
+
+**What is checked again when the answer is given**
+
+| | Checked |
+|---|---|
+| The person owns the conversation, and a workflow's principal may still run its task | Yes |
+| Every source the answer was made from can still be read, and its citations | Yes. An answer the person may no longer read is not shown. |
+| The conversation's saved context and memory audience | Yes |
+| The role that a deployment requires to use orchestration | No. Giving the answer starts no orchestration, and the run was admitted with the role. |
+| Sources that are read by role, when the scheduler gives the answer | The scheduler has no roles, so it does not give such an answer. The person's retry stays. |
+
+**Where the answer stands**
+
+A reply is placed by its time, both on the page and in the history that a later turn reads. A held
+answer keeps the time at which it was held. However late it is given, it stands where the turn's reply
+already stood, before a question asked since.
+
+**When it is saved and not yet written**
+
+The answer first becomes the attempt's result and is then written to the conversation. If the writing
+fails, or the worker is lost in between, whoever drives the run writes it later: the scheduler for a
+chat run, and for a workflow's task the next pass over the task or its next try. That pass waits for
+the lost worker's lease to end, writes the reply, and returns the answer. It plans nothing. The rule
+is for every answer of a task, not only a held one. Before, such a task failed for good with "The task
+outcome has not been saved."
 
 A person who comes back to a chat that the scheduler finished finds the answer with its gap, and can
 ask again. No approval is waiting for them.
@@ -109,7 +132,7 @@ attempt's start-by time:
 
 | When the scheduler comes to the attempt | What it does | `closed_for` |
 |---|---|---|
-| Within the 10 minutes | Starts it | |
+| Within the 10 minutes, or when the clock of the worker that prepared it is ahead | Starts it | |
 | After them | Ends it without starting it | `start_late` |
 | The person has asked something newer in the conversation | Ends it without starting it | `newer_turn` |
 | It is refused because what it was saved with has changed, for example because a role is now required | Ends it | `start_refused` |
@@ -234,7 +257,7 @@ Before, the turn ended there.
 | `functions_orchestration_composition.py`, `functions_orchestration_executor.py` | Save a held answer with its step. |
 | `functions_orchestration_recovery.py` | Makes a held answer the result of the turn's last attempt, and gives the person their retry back. |
 | `functions_orchestration_scheduler.py` | Gives an attempt its decision before it runs, and follows it when it ends. |
-| `functions_workflow_chat_execution.py` | Follows a task's failed run, and starts a new run for a new try. |
+| `functions_workflow_chat_execution.py`, `functions_orchestration_waits.py` | Follow a task's failed run, start a new run for a new try, and write a reply that was saved and not yet written. |
 | `functions_workflow_runner.py`, `functions_workflow_execution.py`, `functions_workflow_structured_execution.py` | Count a task's tries, and keep a chat task within its **Retry count** when the run resumes. |
 | `route_backend_action_credentials.py` | A run continued by a form or credential answer is followed. |
 
@@ -298,7 +321,9 @@ keep the same pace.
 - A task inside the runner's own request context runs with the workflow's principal.
 - The held answer is also the answer when the attempt that delivers it is refused, cannot be prepared,
   or starts and fails, and when no attempt can be prepared at all. It is not shown when a source can
-  no longer be read. A lost publication is made by a later tick.
+  no longer be read. It stands before a question asked since.
+- A publication that failed, or whose worker was lost, is made by a later tick, or by a later pass or
+  the next try of a workflow's task, with no new plan. The turn is over for a new question.
 - A prepared attempt that is late, beside a newer question, or refused is not started. The person's
   retry is offered on the turn and can be used, and the scheduler does not take the turn up again.
 
@@ -317,9 +342,6 @@ The tests of the moved code read it where it is now. What they check is the same
 - With many runs waiting, the next attempt that the scheduler prepared is not started, and the turn
   ends with its retry offered. From how many runs is under
   [The scheduler hands the next attempt back](#the-scheduler-hands-the-next-attempt-back).
-- A workflow's worker that is lost after a task's answer is saved, and before it is written to the
-  conversation, leaves the task failed: "The task outcome has not been saved." This was so for every
-  answer of a task, and is also so for a held one.
 - When a held answer is given and a step after it did not run, the answer is shown without its file.
   That attempt cannot be retried, because the answer's step has no checkpoint. The person asks for the
   file again. A workflow's task fails, because it has no complete result.

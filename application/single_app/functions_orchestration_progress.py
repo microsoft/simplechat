@@ -95,6 +95,8 @@ HOLD_ENDING_REASONS = frozenset({
 # (``closed_for`` on the attempt names which). No attempt follows one that ended so, whoever asks
 # (from 1.0.426).
 OUTCOME_CLOSED = 'closed'
+# The attempt was given the answer its turn held, so nothing follows it (from 1.0.426).
+OUTCOME_ANSWER_GIVEN = 'held_answer_given'
 CLOSED_START_REFUSED = 'start_refused'
 CLOSED_NOT_FOLLOWED = 'next_attempt_unavailable'
 # A prepared attempt left to a later selection, which came to it past its start-by time, or once a
@@ -109,14 +111,17 @@ SERVER_START_WINDOW_SECONDS = 600
 
 
 def within_start_window(timestamp, now=None):
-    """Whether the server may still start what it prepared or decided at this moment."""
+    """Whether the server may still start what it prepared or decided at this moment.
+
+    A moment ahead of this worker's clock was saved by a worker whose clock is ahead: it is not late.
+    """
     try:
         moment = datetime.fromisoformat(str(timestamp))
     except (TypeError, ValueError):
         return False
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
-    return 0 <= ((now or datetime.now(timezone.utc)) - moment).total_seconds() <= SERVER_START_WINDOW_SECONDS
+    return ((now or datetime.now(timezone.utc)) - moment).total_seconds() <= SERVER_START_WINDOW_SECONDS
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'

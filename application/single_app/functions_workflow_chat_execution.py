@@ -17,10 +17,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
+from functions_appinsights import log_event
 from functions_orchestration_failures import FAILURE_MESSAGES
 from functions_orchestration_result_contracts import ResultRef
 from functions_orchestration_waits import (
     KIND_CHILD_RUN, PERSON_NEEDED_CODE, READY, STUCK, WAIT_LIMIT_CODE, WaitVerdict, child_run_wait, look_seconds,
+    publication_pending,
 )
 from functions_workflow_alert_records import retained_record_sets
 from functions_workflow_chat_cancellation import WorkflowChatExecutionError
@@ -293,11 +295,15 @@ def _require_new_try_allowed(replaced):
         raise _task_failure(last, replaced)
 
 
+def _unsaved_outcome():
+    return WorkflowChatExecutionError("The task outcome has not been saved.")
+
+
 def workflow_chat_result(record, answer):
     if record.get("status") != "completed" or record.get("outcome") != "completed":
         raise _chat_run_failure(record)
     if record.get("message_saved") is not True or record.get("finalization_status") != "saved":
-        raise WorkflowChatExecutionError("The task outcome has not been saved.")
+        raise _unsaved_outcome()
     if (
         not isinstance(answer, dict) or answer.get("conversation_id") != record["conversation_id"]
         or answer.get("id") != record.get("assistant_message_id")
@@ -429,7 +435,7 @@ def execute_workflow_chat_task(
             raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
         record = last_attempt(record)
         started, opened, waiting_for = clock(), None, None
-        asked = set()
+        asked, unpublished = set(), set()
         while True:
             runtime.authorize()
             check_cancelled()
@@ -440,20 +446,39 @@ def execute_workflow_chat_task(
                 runtime.follow(record)
                 record = last_attempt(runtime.read(record["id"]) or record)
                 continue
-            if _ended_without_outcome(record):
+            # A run can end before its reply is written: the publication failed, or its worker was lost.
+            # The scheduler makes that publication for a chat run, and here the task's own pass does.
+            publishing = publication_pending(record) and record["id"] not in unpublished
+            if publishing and runtime.verdict(record).state == READY:
+                try:
+                    record = last_attempt(runtime.advance(record))
+                except Exception as exc:
+                    if record.get("status") != "failed":
+                        raise
+                    # The failure is what the task has to say, with or without its reply.
+                    unpublished.add(record["id"])
+                    log_event(
+                        "[WORKFLOW_CHAT_EXECUTION] The reply of a task's failed run could not be written.",
+                        level=logging.WARNING, extra={"error_type": type(exc).__name__},
+                    )
+                    continue
+                if not publication_pending(record):
+                    continue
+            if not publishing and _ended_without_outcome(record):
                 raise _task_failure(record, attempts_of(runtime.read(child_id) or record))
-            if record.get("status") in _ENDED:
+            if not publishing and record.get("status") in _ENDED:
                 return workflow_chat_result(record, runtime.read_message(record.get("assistant_message_id")))
-            if not record.get("started_at"):
-                record = last_attempt(runtime.start(record))
-            elif runtime.verdict(record).state == READY:
-                record = runtime.advance(record)
-            if record.get("status") in _ENDED:
-                continue
-            verdict = runtime.verdict(record)
-            if verdict.state == STUCK:
-                record = _stop_chat_run(runtime, record, verdict.code)
-                continue
+            if not publishing:
+                if not record.get("started_at"):
+                    record = last_attempt(runtime.start(record))
+                elif runtime.verdict(record).state == READY:
+                    record = runtime.advance(record)
+                if record.get("status") in _ENDED:
+                    continue
+                verdict = runtime.verdict(record)
+                if verdict.state == STUCK:
+                    record = _stop_chat_run(runtime, record, verdict.code)
+                    continue
             waits_on, awaited = child_run_wait(record)
             if execution is not None:
                 try:
@@ -462,11 +487,15 @@ def execute_workflow_chat_task(
                         "workflow_run_id": run_id, "task_id": task_id,
                     }], kind=KIND_CHILD_RUN, waits_on=waits_on, awaited=awaited)
                 except WorkflowWaitEnded:
+                    if publishing:
+                        raise _unsaved_outcome() from None
                     record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
                     continue
             # A run without saved checkpoints holds its worker while it waits, so it waits less long.
             moment = clock()
             if moment - started >= UNSAVED_WAIT_SECONDS:
+                if publishing:
+                    raise _unsaved_outcome()
                 record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
                 continue
             if awaited != waiting_for:

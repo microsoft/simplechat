@@ -20,7 +20,7 @@ import importlib
 import json
 import sys
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -262,6 +262,87 @@ def test_a_held_answer_the_person_may_no_longer_read_is_not_published(held, foll
     assert last["status"] == "failed" and GAP not in reply_of(held, last)["content"]
 
 
+class WorkerLost(BaseException):
+    """The process ends here: nothing after it runs."""
+
+
+def publication_fails(harness, monkeypatch, times):  # noqa: F811
+    """The next publications fail, ``times`` of them. Returns what was asked."""
+    real, asked = harness.execution.refresh_harness_delivery, []
+
+    def refresh(record, **options):
+        asked.append(record["id"])
+        if len(asked) <= times:
+            raise TimeoutError("storage")
+        return real(record, **options)
+
+    monkeypatch.setattr(harness.execution, "refresh_harness_delivery", refresh)
+    return asked
+
+
+@pytest.mark.parametrize("fails, task_try", [(3, 1), (4, 1), (4, 2)])
+def test_a_later_pass_makes_the_publication_a_task_could_not(held, follow, monkeypatch, fails, task_try):  # noqa: F811
+    """The follower tries three times. The task's pass, a later one or the next try makes it."""
+    refuse(follow, monkeypatch)
+    monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+    published = publication_fails(held, monkeypatch, fails)
+    if fails > 3:
+        with pytest.raises(Exception):
+            run_task(held)
+        pending = attempts(held, FIRST)[-1]
+        assert (pending["status"], pending["finalization_status"]) == ("completed", "pending")
+    result = run_task(held, task_try=task_try)
+    line = attempts(held, FIRST)
+    assert result["reply"].startswith(GAP) and result["orchestration_run_id"] == line[-1]["id"]
+    assert published == [line[-1]["id"]] * (fails + 1) and len(held.model_calls) == 2
+
+
+@pytest.mark.parametrize("answer", ["held", "ordinary"])
+def test_a_later_pass_writes_the_reply_of_a_worker_that_was_lost(
+    workflow_harness, follow, gathers, monkeypatch, answer,  # noqa: F811
+):
+    """Its answer was saved and not yet written. Its lease still stands, so the next pass waits for that."""
+    harness = workflow_harness  # noqa: F811
+    recovery = importlib.import_module("functions_orchestration_recovery")
+    if answer == "held":
+        gathers()
+        monkeypatch.setattr(follow, "_decide_gap", plan_that_gathers(harness))
+        harness.claim_gaps = {GAP: "information_missing"}
+        refuse(follow, monkeypatch)
+    harness.replies = [plan_reply(), GAP]
+    real, lost = recovery.ExecutionLease.publish_message, []
+
+    def publish(lease, document):
+        saved = lease.read()
+        if saved["status"] == "completed" and not lost:
+            lost.append(saved["id"])
+            lease.stopped.set()
+            raise WorkerLost()
+        return real(lease, document)
+
+    monkeypatch.setattr(recovery.ExecutionLease, "publish_message", publish)
+    with pytest.raises(WorkerLost):
+        run_task(harness)
+    # Whatever the lost process still had open is gone; its lease ends by itself.
+    saved = harness.runs.read_item(lost[0], partition_key=CONVERSATION)
+    assert (saved["status"], saved["finalization_status"]) == ("completed", "pending")
+    live = (datetime.now().astimezone() + timedelta(seconds=60)).isoformat()
+    lease = saved.get("execution_lease") or {"token": "lost", "claim_id": "lost"}
+    harness.runs.upsert_item({**saved, "execution_lease": {**lease, "expires_at": live}})
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        assert len(waits) < 5, "The pass must go on once the lease has ended."
+        current = harness.runs.read_item(lost[0], partition_key=CONVERSATION)
+        harness.runs.upsert_item({**current, "execution_lease": None})
+
+    calls = len(harness.model_calls)
+    result = run_task(harness, sleep=sleep)
+    assert result["reply"].startswith(GAP) and result["orchestration_run_id"] == lost[0]
+    assert len(waits) == 1 and len(harness.model_calls) == calls
+
+
 def test_an_answer_held_before_it_was_retained_ends_as_before(held, follow, monkeypatch):  # noqa: F811
     asked = refuse(follow, monkeypatch)
     monkeypatch.setattr(follow, "held_result", lambda record: (None, None))
@@ -427,7 +508,7 @@ def test_an_attempt_the_server_closed_is_not_followed_by_anyone(follow, code):  
 
 
 def test_a_run_closed_at_its_deadline_is_not_followed(harness, follow, monkeypatch):  # noqa: F811
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
     from test_orchestration_harness_scheduler import tick
 
     failed_run(harness)
@@ -508,7 +589,7 @@ def age(harness, record, minutes):  # noqa: F811
 def ask_something_else(harness):  # noqa: F811
     harness.messages.upsert_item({
         "id": "another-question", "conversation_id": CONVERSATION, "role": "user", "content": "And the other site?",
-        "timestamp": (datetime.now().astimezone() + timedelta(seconds=1)).isoformat(), "metadata": {},
+        "timestamp": (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat(), "metadata": {},
     })
 
 
@@ -574,11 +655,13 @@ def test_a_retry_is_given_back_with_the_attempt_closed_or_not_at_all(harness, fo
         native.__exit__(None, None, None)
 
 
-def test_a_prepared_attempt_is_started_until_its_window_ends(harness, follow, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("minutes", [9, -2])
+def test_a_prepared_attempt_is_started_until_its_window_ends(harness, follow, monkeypatch, minutes):  # noqa: F811
+    """Also when the worker that prepared it has a clock ahead of this one's."""
     native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch)
     try:
         prepared = attempts(harness, "run-1")[1]
-        age(harness, prepared, 9)
+        age(harness, prepared, minutes)
         tick()
         assert attempts(harness, "run-1")[1]["started_at"]
     finally:
@@ -613,6 +696,60 @@ def test_the_scheduler_gives_the_held_answer_when_the_next_attempt_is_too_late(
         assert "37 rows" in reply_of(harness, last)["content"] and len(harness.model_calls) == calls
         assert last["id"] == prepared["id"] and last["closed_for"] == cause
         assert reply_of(harness, holder)["metadata"]["orchestration"]["superseded_by_run_id"] == last["id"]
+        # It stands where the turn's reply stood, before a question asked since: the page and a later
+        # turn's history both go by the time of a reply.
+        assert reply_of(harness, last)["timestamp"] == reply_of(harness, holder)["timestamp"]
+        if cause == "newer_turn":
+            question = harness.messages.read_item("another-question", partition_key=CONVERSATION)
+            page = importlib.import_module("functions_chat").sort_messages_by_thread(
+                [question, reply_of(harness, last)],
+            )
+            assert [message["id"] for message in page] == [last["assistant_message_id"], "another-question"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+def turn_has_ended(harness, follow, last):  # noqa: F811
+    """A new question is not held back, and asking again about the attempt gives nothing more."""
+    routes = importlib.import_module("route_backend_orchestration")
+    assert last["server_continuation_ended_at"]
+    assert last["server_continuation_end_reason"] == "held_answer_given"
+    assert routes._turn_in_progress(CONVERSATION, "owner", harness.settings, "another-turn") is None
+    line, reply = attempts(harness, "run-1"), reply_of(harness, last)
+    follow.follow_ended_attempt(last["id"], CONVERSATION, "owner", follow.scheduler_driver(harness.settings))
+    assert attempts(harness, "run-1") == line and reply_of(harness, last) == reply
+
+
+@pytest.mark.parametrize("left", ["file", "source"])
+def test_the_turn_ends_when_the_attempt_that_held_the_answer_gives_it(
+    harness, follow, gathers, monkeypatch, left,  # noqa: F811
+):
+    """Nothing could be prepared, so the holder is the turn's last attempt, and it stays failed."""
+    results = importlib.import_module("functions_orchestration_results")
+    gathers()
+    monkeypatch.setattr(follow, "_decide_gap", plan_that_gathers(harness))
+    monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+    harness.claim_gaps = {"All 37 rows were prepared.": "information_missing"}
+
+    def fail(*args, **options):
+        if left == "source":
+            monkeypatch.setattr(harness.execution, "read_result_document_citations", denied)
+        raise RuntimeError("storage")
+
+    def denied(*args, **options):
+        raise results.ResultUnavailableError("result_external_source_unavailable")
+
+    monkeypatch.setattr(follow, "prepare_retry", fail)
+    native, _tick = paused_run_the_tick_fails(
+        harness, follow, monkeypatch, claim_replies=[], more_steps=[render_step("file", "md")] if left == "file" else (),
+        enable_chat_orchestration_one_turn=True, enable_chat_orchestration_plan_revision=True,
+        enable_chat_orchestration_gather_again=True,
+    )
+    try:
+        [only] = attempts(harness, "run-1")
+        assert only["status"] == "failed" and only["finalization_status"] == "saved"
+        assert ("37 rows" in reply_of(harness, only)["content"]) is (left == "file")
+        turn_has_ended(harness, follow, only)
     finally:
         native.__exit__(None, None, None)
 
@@ -633,6 +770,7 @@ def test_a_held_answer_is_given_without_the_file_that_was_to_be_made_from_it(
         assert last["closed_for"] == "start_late" and last["failure"]["code"] == "steps_after_answer_not_run"
         assert "37 rows" in reply_of(harness, last)["content"]
         assert {row["step_id"]: row["status"] for row in last["execution_steps"]}["prepare"] == "completed"
+        turn_has_ended(harness, follow, last)
         # The answer's step has no checkpoint to go on from, so no retry is offered that would be refused.
         assert harness.recovery.recovery_projection(last)["reason_code"] == "checkpoint_unavailable"
     finally:

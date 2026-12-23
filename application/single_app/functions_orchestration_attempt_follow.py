@@ -1302,7 +1302,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
 
 
 # How often the publication of a held answer is tried here. One that stays unmade is saved as pending,
-# which the scheduler's own selection finds.
+# which the scheduler's own selection finds, and for a workflow's task the next pass over it.
 _PUBLISH_HELD_TRIES = 3
 
 
@@ -1348,9 +1348,9 @@ def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
 
     authorize = driver.authorize or (lambda: _authorize_context_conversation(conversation_id, user_id))
     correlation = workflow_log_context(run_id=run_id, conversation_id=conversation_id)
-    messages, saved, error = config.cosmos_messages_container, None, None
+    messages, saved, error, published = config.cosmos_messages_container, None, None, False
     for publish_try in range(1, _PUBLISH_HELD_TRIES + 1):
-        error = None
+        error, owned = None, None
         try:
             if saved is None:
                 record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
@@ -1389,15 +1389,30 @@ def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
             )
             if owned is not None:
                 refresh_harness_delivery(owned[0], settings=settings, lease=owned[1])
+                published = True
             break
         except Exception as exc:
             error = exc
+            if owned is not None and not owned[1].stopped.is_set():
+                # Whoever makes the publication next, here or later, does not wait for this lease.
+                try:
+                    owned[1].close(release=True)
+                except Exception as release_error:
+                    log_event(
+                        '[ORCHESTRATION_RUNS] The lease of a held answer\'s publication was not released.',
+                        level=logging.WARNING, extra={**correlation, **exception_log_fields(release_error)},
+                    )
             if publish_try < _PUBLISH_HELD_TRIES:
                 time.sleep(_PREPARE_NEXT_PAUSE_SECONDS * publish_try)
     facts = {**correlation, 'stage': 'gather_again', 'saved_status': (saved or {}).get('status')}
-    if error is None:
+    if published:
         log_event(
             '[ORCHESTRATION_RUNS] A held answer was given as the answer of its turn.',
+            level=logging.INFO, extra=facts,
+        )
+    elif error is None:
+        log_event(
+            '[ORCHESTRATION_RUNS] A held answer is being published by another worker.',
             level=logging.INFO, extra=facts,
         )
     else:
