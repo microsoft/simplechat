@@ -35,6 +35,7 @@ from functions_workflow_chat_delivery import (
     AS_WRITTEN_CUT_FOLLOW_UP,
     AS_WRITTEN_FOLLOW_UP,
     CHAT_DELIVERY_KEY,
+    FAILURE_REASON_CODES,
     COMPOSE_MAX_TOKENS,
     COMPOSE_TEMPERATURE,
     DEFER_MAX_SECONDS,
@@ -1297,14 +1298,14 @@ def _result_content(delivery, label, time_zone):
 
 
 def _failure_code(delivery):
-    """The closed reason code for a failed run: the runtime's gate reason, else its state."""
+    """The closed reason code for a failed run: the runtime's gate reason, its own code, else its state."""
     try:
         summary = _read_control_summary(delivery.services, delivery.user_id, delivery.run)
     except _Transient:
         summary = {}
     run_error_code = delivery.run.get('error_code') if isinstance(delivery.run, Mapping) else None
-    limit = run_error_code if run_error_code in LIMIT_CODES else None
-    return summary.get('gate_reason_code') or limit or delivery.record.get('run_status')
+    stated = run_error_code if run_error_code in FAILURE_REASON_CODES else None
+    return summary.get('gate_reason_code') or stated or delivery.record.get('run_status')
 
 
 def _content(delivery, label, time_zone):
