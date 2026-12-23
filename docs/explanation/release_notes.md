@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.391)**
+
+#### Bug Fixes
+
+*   **Correct Statements About Workflows Are No Longer Marked Unconfirmed**
+    *   After a saved workflow was started from chat, the reply could say that "is saved and enabled" could not be confirmed, although it was true. The answer check now sees whether the workflow is saved, on, scheduled and started.
+    *   A reply that said nothing is created until you approve the proposal was shown as differing from the run's record. The check now sees that a proposal is waiting for approval, or why it cannot be created.
+    *   The check also knows how many rows an exported table has, what the run could not provide and why, and what you decided on earlier workflow proposals. A statement that really differs is still shown, with what the application recorded.
+    *   (Ref: `functions_orchestration_run_record.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_typed_outcome_checks.py`, `ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md`)
+
 ### **(v1.0.381)**
 
 #### Bug Fixes
