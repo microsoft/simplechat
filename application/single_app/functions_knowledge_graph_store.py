@@ -455,6 +455,7 @@ def _prepare_element(graph_key, scope_key, version, source):
                 raise ValueError(f'A graph cluster needs {field}.')
         item.setdefault('parent_cluster_id', None)
         item.setdefault('sub_theme_count', 0)
+        item.setdefault('document_count', None)
         item.setdefault('top_node_ids', [])
         for field in ('title', 'summary', 'summary_generated_at'):
             item.setdefault(field, None)

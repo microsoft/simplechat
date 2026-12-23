@@ -46,6 +46,7 @@ from functions_knowledge_graph_store import (
     MAX_PAGE_SIZE,
     build_knowledge_graph_scope_key,
     count_elements,
+    get_cluster,
     get_denied_document_ids,
     get_neighborhood,
     get_node,
@@ -55,13 +56,18 @@ from functions_knowledge_graph_store import (
     get_workspace_graph_state,
     get_workspace_graph_summary,
     is_document_source,
+    list_clusters,
     list_version_source_ids,
     list_versions,
     query_edges,
     query_nodes,
 )
 from functions_knowledge_graph_themes import LEVEL_SUB_THEME, ReaderThemes
-from functions_knowledge_graph_viewer import compose_for_viewer, compose_theme_for_viewer
+from functions_knowledge_graph_viewer import (
+    compose_for_viewer,
+    compose_theme_for_viewer,
+    readable_theme_summary,
+)
 from functions_public_document_access import require_public_document_read_context
 from functions_public_document_policy import public_document_approval_pending
 from functions_settings import get_settings
@@ -345,6 +351,7 @@ def read_graph_node(user_id, scope_type, scope_id, node_id):
             {'id': key, 'source_type': graph.sources[key].source_type, 'name': graph.sources[key].name}
             for key in source_ids if key in graph.sources
         ],
+        'theme': _theme_of_node(graph, node),
     }
 
 
@@ -373,7 +380,7 @@ def read_graph_edges(user_id, scope_type, scope_id, **filters):
 # --- Themes -----------------------------------------------------------------------------
 
 
-def _theme_payloads(graph, counted):
+def _theme_payloads(graph, themes, counted):
     """Write themes, as ``ReaderThemes`` returns them, with the caller's own members and title."""
     top = get_nodes(
         graph.graph_key, [node_id for cluster, *_counts in counted for node_id in cluster.get('top_node_ids') or []],
@@ -390,6 +397,7 @@ def _theme_payloads(graph, counted):
             )['items']
         payloads.append(compose_theme_for_viewer(
             cluster, entity_count=entity_count, sub_theme_count=sub_theme_count,
+            document_count=themes.document_count(cluster),
             top_members=[
                 compose_for_viewer(member, graph.readable_ids.__contains__)
                 for member in members[:THEME_TOP_ENTITIES]
@@ -399,11 +407,44 @@ def _theme_payloads(graph, counted):
     return payloads
 
 
-def read_graph_themes(user_id, scope_type, scope_id, **filters):
+def _matching_clusters(graph, text):
+    """The themes with an entity of that name, or whose summary or its title the caller may read says it.
+
+    Of the entities that match, the ``MAX_PAGE_SIZE`` most connected are looked at.
+    """
+    named = {
+        cluster_id for node in query_nodes(
+            graph.graph_key, query=text, node_kind='entity', sort='degree', page_size=MAX_PAGE_SIZE,
+            denied_document_ids=graph.denied_document_ids,
+        )['items'] for cluster_id in node.get('cluster_ids') or []
+    }
+    wanted = ' '.join(text.split()).casefold()
+    return [
+        cluster for cluster in list_clusters(graph.graph_key)
+        if cluster['id'] in named or (
+            readable_theme_summary(cluster, graph.denied_document_ids)
+            and wanted in f"{cluster.get('title')} {cluster['summary']}".casefold()
+        )
+    ]
+
+
+def read_graph_themes(user_id, scope_type, scope_id, *, query=None, **filters):
     """Return a page of themes, the largest first. ``filters`` are those of ``ReaderThemes.page``."""
     graph = open_published_graph(user_id, scope_type, scope_id)
-    found = ReaderThemes(graph.graph_key, graph.denied_document_ids).page(**filters)
-    return {**found, 'items': _theme_payloads(graph, found['items'])}
+    themes = ReaderThemes(graph.graph_key, graph.denied_document_ids)
+    found = themes.among(_matching_clusters(graph, query), **filters) if query else themes.page(**filters)
+    return {**found, 'items': _theme_payloads(graph, themes, found['items'])}
+
+
+def _theme_of_node(graph, node):
+    """The id and title of the theme a node is in, as the caller sees it, or None."""
+    cluster = get_cluster(graph.graph_key, next(iter(node.get('cluster_ids') or []), None))
+    if cluster is None:
+        return None
+    # Only the title is used, so nothing is counted for the caller here.
+    themes = ReaderThemes(graph.graph_key, None)
+    (theme,) = _theme_payloads(graph, themes, [(cluster, cluster['node_count'], 0)])
+    return {'id': theme['id'], 'title': theme['title']}
 
 
 def read_graph_theme(user_id, scope_type, scope_id, theme_id):
@@ -421,8 +462,8 @@ def read_graph_theme(user_id, scope_type, scope_id, theme_id):
         denied_document_ids=graph.denied_document_ids,
     )
     return {
-        'theme': _theme_payloads(graph, [theme])[0],
-        'sub_themes': _theme_payloads(graph, sub_themes),
+        'theme': _theme_payloads(graph, themes, [theme])[0],
+        'sub_themes': _theme_payloads(graph, themes, sub_themes),
         'nodes': _page_payload(members, NODE_FIELDS, graph.readable_ids),
     }
 

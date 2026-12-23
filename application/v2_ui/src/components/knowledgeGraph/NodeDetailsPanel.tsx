@@ -2,7 +2,7 @@
 // What the graph knows about the selected node: its description, its type, the files it came from
 // and what it is connected to.
 
-import { ArrowLeft, ArrowRight, FileText, Loader2, MessageSquareText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, FileText, Loader2, MessageSquareText } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -21,13 +21,15 @@ function PanelSection({ title, children }: { title: string; children: ReactNode 
     return <section aria-label={title} className="space-y-1.5"><h4 className="text-xs font-semibold text-text-2">{title}</h4>{children}</section>;
 }
 
-export function NodeDetailsPanel({ client, node, explorer, schemaTypes, documentHref, onAskAboutNode }: {
+export function NodeDetailsPanel({ client, node, explorer, schemaTypes, documentHref, onOpenTheme, onAskAboutNode }: {
     client: KnowledgeGraphClient;
     node: KnowledgeGraphNode;
     explorer: KnowledgeGraphExplorer;
     schemaTypes: readonly string[];
     /** Where a source document opens, or undefined where the workspace has no address for one. */
     documentHref?: (documentId: string) => string;
+    /** Open the theme the node belongs to. */
+    onOpenTheme: (themeId: string) => void;
     /**
      * EXTENSION POINT (microsoft/simplechat#2241): "Ask about this".
      *
@@ -68,6 +70,15 @@ export function NodeDetailsPanel({ client, node, explorer, schemaTypes, document
                 ) : null}
                 <GlassButton size="sm" variant="subtle" onClick={() => explorer.startFrom(node.id)}>Start again from here</GlassButton>
             </div>
+            {current?.theme ? (
+                <PanelSection title="Theme">
+                    <button type="button" onClick={() => onOpenTheme(current.theme!.id)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-2 text-left text-sm text-accent hover:underline max-md:min-h-11">
+                        <span className="min-w-0 break-words">{current.theme.title || 'Untitled theme'}</span>
+                        <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
+                    </button>
+                </PanelSection>
+            ) : null}
             <PanelSection title="Sources">
                 {detail.error ? <SectionError message={detail.error}
                     action={<GlassButton size="sm" onClick={detail.retry}>Retry files</GlassButton>} /> : null}

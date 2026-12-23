@@ -56,11 +56,12 @@ function GraphSearch({ client, schemaTypes, onChoose }: {
     );
 }
 
-export function GraphViewTab({ client, explorer, schemaTypes, documentHref }: {
+export function GraphViewTab({ client, explorer, schemaTypes, documentHref, onOpenTheme }: {
     client: KnowledgeGraphClient;
     explorer: KnowledgeGraphExplorer;
     schemaTypes: readonly string[];
     documentHref?: (documentId: string) => string;
+    onOpenTheme: (themeId: string) => void;
 }) {
     const { view, selectedId, hiddenTypes, loadingId } = explorer;
     const canvas = useRef<GraphCanvasHandle>(null);
@@ -133,7 +134,7 @@ export function GraphViewTab({ client, explorer, schemaTypes, documentHref }: {
                 {selected ? (
                     <GlassPanel elevation="flat" className="shrink-0 lg:w-80 lg:overflow-y-auto">
                         <NodeDetailsPanel key={selected.id} client={client} node={selected} explorer={explorer}
-                            schemaTypes={schemaTypes} documentHref={documentHref} />
+                            schemaTypes={schemaTypes} documentHref={documentHref} onOpenTheme={onOpenTheme} />
                     </GlassPanel>
                 ) : null}
             </div>

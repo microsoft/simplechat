@@ -38,6 +38,7 @@ import functions_knowledge_graph_store as store
 import functions_public_document_access as public_access
 import route_backend_knowledge_graph as routes
 from test_knowledge_graph_store import GraphContainer, SearchIndex, edge, node
+from functions_knowledge_graph_viewer import compose_theme_for_viewer
 from test_support.knowledge_graph_fixture import V2_DIR, build_graph, run_typescript
 from test_support.knowledge_graph_world import World
 
@@ -301,6 +302,15 @@ def test_the_v2_client_accepts_a_graph_the_jobs_built(world, monkeypatch):
     assert status["build"] == {"total_documents": 3, "completed_documents": 2, "failed_documents": 1}
 
     ada = next(item for item in world.get("group/g-1/nodes?query=ada")["items"] if item["node_kind"] == "entity")
+    theme_id = world.get("group/g-1/themes")["items"][0]["id"]
+    themes, theme = read_with_v2_client(world, {
+        "themes()": "themes?page=1&page_size=50", f"theme('{theme_id}')": f"themes/{theme_id}",
+    })
+    assert themes["total"] == 1 and theme["theme"] == themes["items"][0]
+    assert {item["name"] for item in theme["nodes"]["items"]} == {"Ada", "Contoso", "Fabrikam"}
+    assert theme["theme"]["document_count"] == 2 and theme["theme"]["summary"] is None
+    assert world.get(f"group/g-1/nodes/{ada['id']}")["theme"] == {"id": theme_id, "title": theme["theme"]["title"]}
+
     status, schema, (version,), nodes, detail, around, edges = read_with_v2_client(world, {
         "status()": "status", "schema()": "schema", "versions()": "versions",
         "nodes()": "nodes?page=1&page_size=50",
@@ -349,6 +359,9 @@ def test_the_browser_tests_data_has_the_fields_of_the_real_responses(world):
         ("edge", graph["edges"][0], world.get("group/g-1/nodes/ada/neighborhood")["edges"][0]),
         ("version", graph["versions"][0], world.get("group/g-1/versions")["items"][0]),
         ("document", graph["documents"][0], detail["source_documents"][0]),
+        ("theme", graph["themes"][0], compose_theme_for_viewer(
+            {"id": "c1"}, entity_count=1, sub_theme_count=0, top_members=[], denied_source_ids=[],
+        )),
     ):
         assert set(real) <= set(generated), name
         assert set(generated) - set(real) <= STORED_ONLY_FIELDS, name

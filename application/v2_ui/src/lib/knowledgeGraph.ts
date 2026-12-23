@@ -179,6 +179,38 @@ export interface KnowledgeGraphNodeDetail {
     node: KnowledgeGraphNode;
     source_documents: KnowledgeGraphSourceDocument[];
     sources: KnowledgeGraphSource[];
+    /** The theme the node belongs to, or null for one in none. */
+    theme: { id: string; title: string } | null;
+}
+
+/** A group of related entities, with this caller's own counts and title. */
+export interface KnowledgeGraphTheme {
+    id: string;
+    /** 0 for a theme, 1 for a sub-theme. */
+    level: number;
+    parent_id: string | null;
+    title: string;
+    entity_count: number;
+    sub_theme_count: number;
+    /** Null where it is not given: some of the theme's files may be out of this caller's reach. */
+    document_count: number | null;
+    /** Null until a question had one written, and for someone who cannot read all it was written from. */
+    summary: string | null;
+    summary_generated_at: string | null;
+    top_entities: { id: string; name: string; entity_type: string }[];
+}
+
+export interface KnowledgeGraphThemeDetail {
+    theme: KnowledgeGraphTheme;
+    sub_themes: KnowledgeGraphTheme[];
+    /** The most connected members. `total` counts them all. */
+    nodes: KnowledgeGraphPage<KnowledgeGraphNode>;
+}
+
+export interface KnowledgeGraphThemeQuery {
+    query?: string;
+    page?: number;
+    pageSize?: number;
 }
 
 export interface KnowledgeGraphNeighborhood {
@@ -228,6 +260,8 @@ export interface KnowledgeGraphClient {
         nodeId: string, options?: { depth?: 1 | 2; limit?: number }, signal?: AbortSignal,
     ) => Promise<KnowledgeGraphNeighborhood>;
     edges: (query?: KnowledgeGraphEdgeQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphListedEdge>>;
+    themes: (query?: KnowledgeGraphThemeQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphTheme>>;
+    theme: (themeId: string, signal?: AbortSignal) => Promise<KnowledgeGraphThemeDetail>;
     /** Managers only; the server refuses anyone else. */
     versions: (signal?: AbortSignal) => Promise<KnowledgeGraphVersion[]>;
     sourceItems: (query?: KnowledgeGraphSourceQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphSourceItem>>;
@@ -468,7 +502,47 @@ export function readKnowledgeGraphNodeDetail(value: unknown, nodeId: string): Kn
             };
         }),
         sources: readSources(value.sources),
+        theme: readNodeTheme(value.theme),
     };
+}
+
+function readNodeTheme(value: unknown): KnowledgeGraphNodeDetail['theme'] {
+    if (value === undefined || value === null) return null;
+    if (!isRecord(value) || !isIdentifier(value.id)) throw invalid('entity');
+    return { id: value.id, title: readText(value.title, 'entity') };
+}
+
+function readTheme(value: unknown): KnowledgeGraphTheme {
+    if (!isRecord(value) || !isIdentifier(value.id) || !isCount(value.level) || !isCount(value.entity_count)
+        || !isCount(value.sub_theme_count) || !isSize(value.document_count) || !Array.isArray(value.top_entities)) {
+        throw invalid('theme');
+    }
+    return {
+        id: value.id,
+        level: value.level,
+        parent_id: isIdentifier(value.parent_id) ? value.parent_id : null,
+        title: readText(value.title, 'theme'),
+        entity_count: value.entity_count,
+        sub_theme_count: value.sub_theme_count,
+        document_count: value.document_count,
+        summary: readText(value.summary, 'theme') || null,
+        summary_generated_at: readTimestamp(value.summary_generated_at, 'theme'),
+        top_entities: value.top_entities.map((item) => {
+            if (!isRecord(item) || !isIdentifier(item.id) || !isIdentifier(item.name)) throw invalid('theme');
+            return { id: item.id, name: item.name, entity_type: readText(item.entity_type, 'theme') };
+        }),
+    };
+}
+
+export function readKnowledgeGraphThemePage(value: unknown): KnowledgeGraphPage<KnowledgeGraphTheme> {
+    return readPage(value, readTheme, 'theme list');
+}
+
+export function readKnowledgeGraphThemeDetail(value: unknown, themeId: string): KnowledgeGraphThemeDetail {
+    if (!isRecord(value) || !Array.isArray(value.sub_themes)) throw invalid('theme');
+    const theme = readTheme(value.theme);
+    if (theme.id !== themeId) throw invalid('theme');
+    return { theme, sub_themes: value.sub_themes.map(readTheme), nodes: readKnowledgeGraphNodePage(value.nodes) };
 }
 
 export function readKnowledgeGraphNeighborhood(value: unknown, nodeId: string): KnowledgeGraphNeighborhood {
@@ -562,6 +636,17 @@ export function createKnowledgeGraphClient(scope: KnowledgeGraphScope): Knowledg
             page: query.page ?? 1,
             page_size: pageSize(query.pageSize),
         }), signal)),
+        themes: async (query = {}, signal) => readKnowledgeGraphThemePage(await api.get<unknown>(withQuery(`${base}/themes`, {
+            query: query.query?.trim(),
+            page: query.page ?? 1,
+            page_size: pageSize(query.pageSize),
+        }), signal)),
+        theme: async (themeId, signal) => {
+            if (!themeId) throw new Error('Choose a theme first.');
+            return readKnowledgeGraphThemeDetail(
+                await api.get<unknown>(`${base}/themes/${encodeURIComponent(themeId)}`, signal), themeId,
+            );
+        },
         versions: async (signal) => readKnowledgeGraphVersions(await api.get<unknown>(`${base}/versions`, signal)),
         sourceItems: async (query = {}, signal) => readKnowledgeGraphSourcePage(
             await api.get<unknown>(withQuery(`${base}/sources`, {

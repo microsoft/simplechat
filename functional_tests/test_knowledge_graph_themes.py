@@ -271,7 +271,7 @@ def test_themes_are_listed_with_their_members(two_themes):
     assert chairs["summary"] is None and chairs["parent_id"] is None
     assert sorted(chairs["title"].split(", ")) == ["Ada", "Contoso", "Oslo"]
     assert set(chairs) == {
-        "id", "level", "parent_id", "title", "entity_count", "sub_theme_count", "summary",
+        "id", "level", "parent_id", "title", "entity_count", "sub_theme_count", "document_count", "summary",
         "summary_generated_at", "top_entities",
     }
     assert set(chairs["top_entities"][0]) == {"id", "name", "entity_type"}
@@ -441,9 +441,68 @@ def test_a_theme_is_written_from_the_members_given_and_not_from_what_it_stores()
     )
     assert shown == {
         "id": "cluster-1", "level": 0, "parent_id": None, "title": "Ada", "entity_count": 2, "sub_theme_count": 0,
-        "summary": None, "summary_generated_at": None,
+        "document_count": None, "summary": None, "summary_generated_at": None,
         "top_entities": [{"id": "entity-a", "name": "Ada", "entity_type": "Person"}],
     }
+
+
+def test_themes_are_searched_by_entity_and_by_a_summary_the_reader_may_have(two_themes):
+    world = two_themes
+    chairs, planes = (theme_of(world, name)["id"] for name in ("Contoso", "Fabrikam"))
+
+    def search(text):
+        page = get(world, f"themes?query={text}")
+        assert page["total"] == len(page["items"])
+        return [theme["id"] for theme in page["items"]]
+
+    assert search("contoso") == [chairs] and search("nothing") == [] and set(search("o")) == {chairs, planes}
+    assert get(world, "themes?query=o&page_size=1&page=2")["total"] == 2
+    write_summary(world, chairs, summary_source_ids=["d1", "d2"])
+    assert search("furniture") == [chairs] and search("wood.") == [chairs]
+    del world.documents["group"].items["d2"]
+    assert search("furniture") == [] and search("wood.") == [], "A hidden summary is not found by its words either."
+    assert search("fabrikam") == [] and search("contoso") == [chairs]
+
+
+def test_a_conversations_names_find_no_theme(two_themes):
+    world = two_themes
+    world.converse_in_group(
+        "deal", "Merger talks", "Aurora | Company | Secret buyer\nContoso | Company | Secret target\nAurora > owns > Contoso",
+        visibility_mode="invited_members", title="Merger talks", cited=["d1"], created_by_user_id=INSIDER,
+    )
+    world.invite("deal", INSIDER)
+    world.scan()
+    for caller in (OUTSIDER, INSIDER):
+        assert get(world, "themes?query=aurora", caller)["total"] == 0
+        assert get(world, "themes?query=secret", caller)["total"] == 0
+    nodes, _edges = world.graph()
+    assert get(world, f"nodes/{nodes['Aurora']['id']}", INSIDER)["theme"] is None
+
+
+def test_files_are_counted_only_for_someone_who_can_read_them_all(two_themes):
+    world = two_themes
+    chairs = theme_of(world, "Contoso")
+    assert chairs["document_count"] == 1
+    world.upload("d3", "Broken file")
+    world.model.failures["Broken file"] = 99
+    world.run()
+    assert store.list_versions(SCOPE)[0]["excluded_document_ids"] == ["d3"]
+    assert theme_of(world, "Contoso")["document_count"] == 1, "A file the build left out hides nothing."
+    del world.documents["group"].items["d2"]
+    assert theme_of(world, "Contoso")["document_count"] is None
+
+
+def test_a_nodes_theme_is_named_as_the_reader_may_see_it(two_themes):
+    world = two_themes
+    nodes, _edges = world.graph()
+    chairs = theme_of(world, "Contoso")
+    path = f"nodes/{nodes['Contoso']['id']}"
+    assert get(world, path)["theme"] == {"id": chairs["id"], "title": chairs["title"]}
+    assert get(world, f"nodes/{nodes['Title d1']['id']}")["theme"] is None
+    write_summary(world, chairs["id"], summary_source_ids=["d1", "d2"])
+    assert get(world, path)["theme"]["title"] == "Furniture supply"
+    del world.documents["group"].items["d2"]
+    assert get(world, path)["theme"] == {"id": chairs["id"], "title": chairs["title"]}
 
 
 def test_the_store_refuses_a_theme_without_its_level_and_size(two_themes):

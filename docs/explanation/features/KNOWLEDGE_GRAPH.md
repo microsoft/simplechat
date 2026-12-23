@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.446 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.448 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -101,6 +101,7 @@ edge:    id, graph_key, scope_key, version, item_type,
 cluster: id, graph_key, scope_key, version, item_type,
          level, parent_cluster_id,             # 0 a theme, 1 a sub-theme of parent_cluster_id
          node_count, sub_theme_count,
+         document_count,                       # documents that name its members; null in versions before 1.0.448
          top_node_ids: [],                     # up to 10 members, the most connected first
          title, summary, summary_generated_at, # null until a theme summary is written
          summary_source_ids: [],               # every document the summary was written from
@@ -248,10 +249,10 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 | `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, status, published_at, sources}` |
 | `GET /schema` | `{revision, entity_types, relationship_types, origin}` |
 | `GET /nodes?query=&entity_type=&node_kind=&cluster_id=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
-| `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}], sources: [{id, source_type, name}]}` |
+| `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}], sources: [{id, source_type, name}], theme: {id, title} | null}` |
 | `GET /nodes/<node_id>/neighborhood?depth=&limit=` | `{center_node_id, nodes: [node], edges: [edge], truncated}` |
 | `GET /edges?query=&relationship_type=&node_id=&page=&page_size=` | `{items: [edge with end labels], page, page_size, total}` |
-| `GET /themes?level=&parent=&page=&page_size=` | `{items: [theme], page, page_size, total}`, the largest first. `level` is `0` (default) or `1`; `parent` keeps the sub-themes of one theme |
+| `GET /themes?query=&level=&parent=&page=&page_size=` | `{items: [theme], page, page_size, total}`, the largest first. `level` is `0` (default) or `1`; `parent` keeps the sub-themes of one theme. `query` matches the names of a theme's entities, and a summary and its title that the caller may read |
 | `GET /themes/<theme_id>` | `{theme, sub_themes: [theme], nodes: {items: [node], page, page_size, total}}`: the first 50 members, the most connected first. `/nodes?cluster_id=` has the rest |
 | `GET /versions` | `{items: [version]}` (the workspace's owner and admins only) |
 | `GET /sources?source_type=&query=&page=&page_size=` | `{items: [{id, source_type, name, updated_at, removed, in_graph, can_change}], page, page_size, total}`: conversations, memories and generated files, the newest first |
@@ -276,7 +277,7 @@ Details the user interface relies on:
 - **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
 - **`/neighborhood`** includes the center node in `nodes`, and every edge's two ends are in `nodes`. `truncated` is true when `limit` left connected nodes out; the most connected nodes are kept.
 - **Edges in `/edges`** carry four more fields than a stored edge: `source_node_name`, `source_entity_type`, `target_node_name` and `target_entity_type`. `query` matches either end's name; `node_id` keeps the edges that touch that node.
-- **A `theme`** is `{id, level, parent_id, title, entity_count, sub_theme_count, summary, summary_generated_at, top_entities: [{id, name, entity_type}]}`. Counts, title and top entities are the caller's own. `title` is up to three member names while there is no written title the caller may read. `summary` is `null` until one is written, and for a caller who cannot read all of its documents. A theme of which the caller can see no member is not listed and is a 404.
+- **A `theme`** is `{id, level, parent_id, title, entity_count, sub_theme_count, document_count, summary, summary_generated_at, top_entities: [{id, name, entity_type}]}`. Counts, title and top entities are the caller's own. `title` is up to three member names while there is no written title the caller may read. `document_count` is `null` when a document of the version is out of the caller's reach. `summary` is `null` until one is written, and for a caller who cannot read all of its documents. A theme of which the caller can see no member is not listed and is a 404.
 - **Types in `/schema`** carry an optional `count`: the nodes of that entity type, or the edges of that relationship type, in the published version.
 - **`page_size`** is at most 200 and `limit` at most 500. `depth` is 1 or 2.
 
@@ -632,7 +633,8 @@ A document search does not use themes: it writes no summary, shows none, and ret
 
 - In a personal graph a merged entity can keep a name that comes from a conversation, and that name can be in a summary, as it can in other answers.
 - The Blob snapshot has only the summaries that were carried over at the build.
-- The graph view does not show themes yet.
+- The Themes tab shows summaries that questions had written. It has no way to have one written, because that uses tokens.
+- Its search looks at the 200 most connected entities that match.
 
 ### Conversations and other content
 
@@ -850,13 +852,14 @@ The first slice of #2242. It is built against the read API above and shows nothi
 | Tab | Content |
 |---|---|
 | Graph | One neighborhood at a time, opening on the most connected node. Click a node to select it and load its connections. Search, a type filter for the search, and a toggle for each type shown. |
+| Themes | The themes, the largest first, with search. Opening one shows its sub-themes and its most connected entities, each of which opens in the graph. |
 | Schema | Entity types and relationship types with their descriptions and counts. Read-only for now. |
 | Entities | Every entity, with search, a type filter, paging and **Show in graph**. |
 | Relationships | Every relationship as a sentence, with search, a type filter and paging. |
 | Sources | What the graph includes beside documents, and removing a conversation, memory or generated file or adding it back. |
 | Versions | The version in use, build progress, and for the owner and admins the version history. |
 
-The details panel gives the selected node's description, type, other names, source files and connections. Source files link to the document in group and public workspaces; a personal document has no address of its own, so it is named without a link.
+The details panel gives the selected node's description, type, other names, theme, source files and connections. The theme opens in the Themes tab, whose address (`?tab=themes&theme=<id>`) can be shared. Source files link to the document in group and public workspaces; a personal document has no address of its own, so it is named without a link.
 
 **How much is loaded.** Opening a node asks for 60 neighbors, most connected first, and **Show more connections** asks for up to 500. The view holds at most 3,000 nodes and says when it is full. Nodes already drawn never move when others arrive; **Rearrange** lays the whole view out again.
 

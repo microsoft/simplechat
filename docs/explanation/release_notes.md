@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.448)**
+
+#### User Interface Enhancements
+
+*   **Themes in the Knowledge Graph View**
+    *   A **Themes** tab lists what a workspace's files are about: each theme with its summary, how many entities and files it covers, its sub-themes, and its entities, which open in the graph.
+    *   The details of a selected entity name its theme and open it.
+    *   The tab shows the summaries that questions in chat had written. It never uses tokens itself, and a theme without a summary says when it gets one.
+    *   Search finds a theme by the things it holds.
+    *   (Ref: microsoft/simplechat#2245, `ThemesTab.tsx`, `NodeDetailsPanel.tsx`, `knowledgeGraph.ts`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_themes.py`, `test_v2_knowledge_graph_section.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.446)**
 
 #### New Features

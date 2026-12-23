@@ -1,7 +1,7 @@
 # knowledge_graph.py
 """
 Closed HTTP fixtures for the V2 knowledge graph section.
-Version: 1.0.415
+Version: 1.0.448
 Implemented in: 1.0.357
 
 `KnowledgeGraphRoutes` answers the read API of docs/explanation/features/KNOWLEDGE_GRAPH.md over a
@@ -30,6 +30,7 @@ ALLOWED_QUERY = {
     "edges": {"query", "relationship_type", "node_id", "page", "page_size"},
     "neighborhood": {"depth", "limit"},
     "sources": {"query", "source_type", "page", "page_size"},
+    "themes": {"query", "page", "page_size"}, "theme": set(),
 }
 
 
@@ -82,9 +83,9 @@ class KnowledgeGraphRoutes:
             self._change_source(route, unquote(rest.removeprefix("sources/")), entry.body)
             return
         parts = rest.split("/")
-        resource = {1: parts[0], 2: "node", 3: "neighborhood"}.get(len(parts), "")
+        resource = {1: parts[0], 2: "theme" if parts[0] == "themes" else "node", 3: "neighborhood"}.get(len(parts), "")
         query = {key: values[0] for key, values in entry.query.items()}
-        known = resource in ALLOWED_QUERY and (len(parts) == 1 or parts[0] == "nodes")
+        known = resource in ALLOWED_QUERY and (len(parts) == 1 or parts[0] == "nodes" or resource == "theme")
         if (entry.method != "GET" or not known or set(query) - ALLOWED_QUERY[resource]
                 or (scope_type, scope_id) != (self.scope_type, self.scope_id)):
             self.unexpected_requests.append(f"{entry.method} {entry.path} {sorted(query)}")
@@ -145,7 +146,30 @@ class KnowledgeGraphRoutes:
             document for document in self.graph["documents"] if document["id"] in node["source_document_ids"]
         ], "sources": [
             {"id": "conversation:c1", "source_type": "conversation", "name": "Planning meeting 1"},
-        ] if self.read_from_conversations else []}
+        ] if self.read_from_conversations else [], "theme": next((
+            {"id": theme["id"], "title": theme["title"]} for theme in self.graph["themes"]
+            if theme["id"] in node["cluster_ids"][:1]
+        ), None)}
+
+    def theme_members(self, theme_id):
+        members = [node for node in self.graph["nodes"] if theme_id in node["cluster_ids"]]
+        return sorted(members, key=lambda node: (-node["degree"], node["name"].lower()))
+
+    def _graph_themes(self, query):
+        text = query.get("query", "").lower()
+        return self._page([
+            theme for theme in self.graph["themes"] if theme["level"] == 0 and (
+                text in f"{theme['title']} {theme['summary'] or ''}".lower()
+                or any(text in node["name"].lower() for node in self.theme_members(theme["id"]))
+            )
+        ], query)
+
+    def _graph_theme(self, _query, theme_id):
+        return {
+            "theme": next(theme for theme in self.graph["themes"] if theme["id"] == theme_id),
+            "sub_themes": [theme for theme in self.graph["themes"] if theme["parent_id"] == theme_id],
+            "nodes": self._page(self.theme_members(theme_id), {}),
+        }
 
     def _graph_neighborhood(self, query, node_id):
         limit = int(query["limit"])
