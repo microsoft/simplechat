@@ -234,8 +234,10 @@ def test_a_map_of_imagery_alone_opens_on_it(ui):
 
 
 def test_the_drawer_fits_a_phone(ui):
-    ui.page.set_viewport_size({"width": 390, "height": 800})
     dialog, drawer = open_drawer(ui)
+    # Opening the page sets a desktop window, so the phone size comes after it.
+    ui.page.set_viewport_size({"width": 390, "height": 800})
+    until(ui, lambda: dialog.bounding_box()["width"] <= 390, "the map fits the phone")
     box, frame = drawer.bounding_box(), dialog.bounding_box()
     assert box["x"] >= frame["x"] - 1 and box["x"] + box["width"] <= frame["x"] + frame["width"] + 1
     drawer.get_by_role("button", name="Close layers").click()
