@@ -84,6 +84,9 @@ Checked on 2026-12-21, and the rows marked with a later date then.
 | Public scene tiles: `/api/data/v1/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp` | Called on 2026-12-22 |
 | GeoCatalog STAC under `/stac`, `api-version=2026-04-15`, render options at `/collections/{id}/configurations/render-options` | Called on 2026-12-22 |
 | GeoCatalog scene tiles: `/data/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp` | Called on 2026-12-22 |
+| The same GeoCatalog tiles under `/data/mosaic/collections/{collection}/items/{item}/...` | Called on 2026-12-23; a tile of the same size. Not used |
+| GeoCatalog mosaic from listed scenes, nothing saved: `/data/mosaic/collections/{collection}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?ids={id},{id}` | Called on 2026-12-23. With the two scenes tried, the newest is on top whatever the order of `ids`. SimpleChat's own mosaics put the first listed scene on top. `sortby=+datetime` puts the oldest on top. 404 when no scene matches. Not used |
+| GeoCatalog mosaic registration: `POST /data/mosaic/register` with `collections` and `ids`, answering `searchid`; tiles under `/data/mosaic/searches/{searchid}/tiles/...` | Published reference only; never called and not used. The reference lists no way to delete a registration |
 | GeoCatalog token scope `https://geocatalog.spatio.azure.com/.default` | Used on 2026-12-22 |
 | GeoCatalog token scope in Azure Government, `https://geocatalog.spatio.azure.us/.default` | Published reference only |
 
@@ -106,6 +109,7 @@ See the [action reference](../../reference/actions/planetary-computer.md) and
 
 ### Known limitations
 
-- The GeoCatalog source is tested against the published reply shapes, not a live GeoCatalog, in either cloud.
+- The automated tests use recorded replies. Requests to a live GeoCatalog were checked by hand in the commercial cloud
+  only, with a signed-in person's access rather than SimpleChat's managed identity.
 - The catalog publishes no request limit. A 429 reply is reported to the agent and not retried.
 - An area that crosses the 180 degree line must be searched as two boxes.

@@ -177,9 +177,11 @@ sequenceDiagram
 - **Drawing parameters** come from SimpleChat's own presets, or from the view the catalog publishes. A published view
   that asks for anything outside a fixed list of parameters isn't drawn.
 - **Outside a layer** a tile is clear. SimpleChat doesn't ask the catalog for a tile outside the layer's bounds or zoom range.
-- **A mosaic** is combined in SimpleChat, with the first scene on top. The catalogs can combine scenes too, but only
-  after a search is saved on the service, and showing a map shouldn't write anything there. A mosaic tile can take one
-  request per scene, and stops when the tile is full.
+- **A mosaic** is drawn from its listed scene ids. SimpleChat reads each scene's tile and combines them, with the first
+  listed scene on top. No mosaic is registered and nothing is saved on the catalog. A mosaic tile can take one
+  request per scene, and stops when the tile is full. A GeoCatalog can also combine listed scenes itself in one request,
+  but with the two scenes tried it put the newest on top whatever order they were listed in. SimpleChat doesn't use that
+  route, so the listed order always decides.
 - **Limits.** Each worker process keeps up to 2,000 recent tiles or 64 MB for an hour, runs up to 8 catalog requests at a
   time, and counts how many tiles it fetched for each person. A tile it already has doesn't count.
 - **Logs** name the catalog, the collection and the outcome. They hold no token, place, scene or tile number.
@@ -249,5 +251,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 
 - Imagery that crosses the 180° line can't be a layer.
 - The tile limit is counted in each worker process, so with several workers a person can load more than the number set.
+- Mosaics of scenes that sit side by side haven't been checked on a live GeoCatalog. The two test scenes cover the same
+  area.
 - Single scenes and small mosaics were drawn from a live GeoCatalog and from the public catalog on 2026-12-22, with
   read-only requests. SimpleChat's managed identity wasn't part of that check: it used a signed-in person's access.
