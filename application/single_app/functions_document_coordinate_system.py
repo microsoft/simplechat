@@ -17,6 +17,7 @@ from functions_documents import (
     _download_document_source_to_temp_file,
     _process_document_upload_background_impl,
     delete_document_chunks,
+    delete_map_features,
     get_document_metadata,
     update_document,
 )
@@ -123,6 +124,7 @@ def run_coordinate_system_job(*, user_id, scope, scope_id, document_id, code, ve
         document = guard()
         source_path = _download_document_source_to_temp_file(document, user_id=user_id, **workspace)
         delete_document_chunks(document_id, **workspace)
+        delete_map_features(document, user_id, **workspace)
     except Exception as error:
         log_event(
             "[GEOSPATIAL_INGESTION] A map file could not be read again with the chosen coordinate system.",

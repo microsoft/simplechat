@@ -1510,6 +1510,7 @@ def _load_idempotent_artifact_helper():
             'group_id': '',
         },
         'requires_generated_file_approval': lambda *args, **kwargs: False,
+        'announce_generated_file_ready': lambda *identity: None,
         'build_generated_file_approval_metadata': lambda *args, **kwargs: {},
         '_get_current_user_summary_or_none': lambda fallback_user_id='': {
             'user_id': fallback_user_id,

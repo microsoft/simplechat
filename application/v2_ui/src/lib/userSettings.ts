@@ -14,6 +14,7 @@
 
 import type { SidebarMenuState } from './sidebarMenuState';
 import type { ApprovalMode } from './orchestration';
+import type { ArtifactSaveMode } from './artifactSaveMode';
 import type { OrchestrationLastMode, OrchestrationStartMode } from './orchestrationStartMode';
 import type { DocumentExplorerPrefs, DocumentSavedView } from './types';
 import type { ActivityLogPrefs, ActivityLogSavedView } from './activityLogs';
@@ -167,6 +168,9 @@ export interface UserSettings {
     /** The Orchestrate toggle's most recent setting, written each time it is clicked. */
     orchestrationLastMode?: OrchestrationLastMode;
 
+    /** Whether files a conversation makes are saved to the workspace. Absent means ask; see lib/artifactSaveMode.ts. */
+    artifactSaveMode?: ArtifactSaveMode;
+
     chatCompletionAudioEnabled?: boolean;
     chatCompletionAudioMuted?: boolean;
     chatCompletionAudioSound?: string;
@@ -279,6 +283,8 @@ export const WRITABLE_USER_SETTING_KEYS = [
     // Which mode a new conversation starts in, and the last setting of the toggle. V2-only.
     'orchestrationStartMode',
     'orchestrationLastMode',
+    // Shared with the classic interface: whether generated files are saved to the workspace.
+    'artifactSaveMode',
     'chatCompletionAudioEnabled',
     'chatCompletionAudioMuted',
     'chatCompletionAudioSound',

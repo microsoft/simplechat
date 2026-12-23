@@ -1,8 +1,8 @@
 # test_v2_coordinate_system_choice.py
 """
 Production-SPA coverage for choosing a map file's coordinate system in the V2 details pane.
-Version: 1.0.379
-Implemented in: 1.0.379
+Version: 1.0.399
+Implemented in: 1.0.399
 
 A map file that names no system waits, is not shown as failed or processing, and offers a picker to
 its owner. A file a person already chose for can be changed. A file that names its own has no picker.

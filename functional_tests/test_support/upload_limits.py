@@ -23,7 +23,7 @@ _EXTENSION_SETS = {
 }
 _SETTINGS_NAMES = {
     "DEFAULT_MAX_FILE_SIZE_MB", "MAX_FILE_SIZE_MB_CEILING", "UPLOAD_CATEGORY_LIMIT_DEFAULTS",
-    "get_max_file_size_bytes", "get_max_file_size_mb", "normalize_upload_limit_mb",
+    "get_max_file_size_bytes", "get_max_file_size_mb", "is_geotiff_processing_enabled", "normalize_upload_limit_mb",
 }
 
 

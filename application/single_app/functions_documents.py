@@ -89,6 +89,7 @@ from functions_geospatial_convert import (
     conversion_summary_lines,
     convert_vector_file,
 )
+from functions_geospatial_store import FEATURES_FILE_NAME, INDEX_FILE_NAME, STORE_VERSION, build_feature_store
 from functions_document_status import (
     is_document_processing_complete,
     is_document_processing_failure,
@@ -142,6 +143,7 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
+from functions_geotiff import build_geotiff_summary, geotiff_document_metadata, read_geotiff
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
     assert_group_document_source_writable,
@@ -186,7 +188,7 @@ from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
 # After the star imports: functions_search passes on functions_content's get_settings wrapper.
-from functions_settings import get_max_file_size_bytes, get_settings
+from functions_settings import get_max_file_size_bytes, get_settings, is_geotiff_processing_enabled
 from functions_upload_limits import effective_upload_limit, upload_size_refusal
 from public_errors import PublicValueError
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
@@ -1410,7 +1412,10 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
         public_workspace_id=public_workspace_id,
     )
 
-    for blob_path in [primary_blob_path, document_item.get("archived_blob_path")]:
+    for blob_path in [
+        primary_blob_path, document_item.get("archived_blob_path"),
+        document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+    ]:
         if not container_name or not blob_path:
             continue
 
@@ -6010,7 +6015,10 @@ def delete_from_blob_storage(
         )
         if persisted_sources_only:
             persisted_paths = {
-                path for path in (document_item.get("blob_path"), document_item.get("archived_blob_path"))
+                path for path in (
+                    document_item.get("blob_path"), document_item.get("archived_blob_path"),
+                    document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+                )
                 if isinstance(path, str) and path
             }
             delete_targets = [
@@ -10156,6 +10164,76 @@ def process_json(document_id, user_id, temp_file_path, original_filename, enable
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 
+def _store_map_features(geojson_data, document_id, user_id, update_callback, group_id=None, public_workspace_id=None):
+    """Keep a map file's features beside its original, so later reads never parse the whole file.
+
+    The Geospatial action reads them (functions_geospatial_features). A failure here does not fail the
+    upload: the file is still indexed, and the action says that its features were not kept.
+    """
+    if current_extraction(document_id) is not None:
+        return
+    update_callback(status="Saving map features...")
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        blob_container = document.get("blob_container") or _get_blob_container_name(
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
+        with tempfile.TemporaryDirectory(prefix="sc_map_features_") as directory:
+            files = build_feature_store(geojson_data, directory)
+            # The digest keeps an index and its features together, and a changed file at another path.
+            folder = f"{public_workspace_id or group_id or user_id}/geo-features/{document_id}/{files.digest[:16]}"
+            paths = {
+                "geo_features_blob_path": f"{folder}/{FEATURES_FILE_NAME}",
+                "geo_features_index_path": f"{folder}/{INDEX_FILE_NAME}",
+            }
+            client = _ensure_blob_container_ready(_get_blob_service_client(), blob_container)
+            for local, path in ((files.features_path, paths["geo_features_blob_path"]), (files.index_path, paths["geo_features_index_path"])):
+                with open(local, "rb") as handle:
+                    client.get_blob_client(path).upload_blob(handle, overwrite=True, metadata={"document_id": str(document_id)})
+        update_callback(**paths, geo_features_version=STORE_VERSION)
+        for path in (document.get("geo_features_blob_path"), document.get("geo_features_index_path")):
+            if path and path not in paths.values():
+                client.delete_blob(path)
+        log_event(
+            "[GEOSPATIAL_INGESTION] Stored map features",
+            extra={"document_id": document_id, "feature_count": files.feature_count, "bytes": files.bytes},
+            level=logging.INFO,
+        )
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Map features could not be stored.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+
+
+def delete_map_features(document, user_id, group_id=None, public_workspace_id=None):
+    """Remove the features kept for a map file that is about to be read again with another coordinate system.
+
+    They hold the old positions, and the new reading may be held or may fail to keep its own.
+    """
+    paths = [path for path in (document.get("geo_features_blob_path"), document.get("geo_features_index_path")) if path]
+    if not paths:
+        return
+    container = document.get("blob_container") or _get_blob_container_name(
+        group_id=group_id, public_workspace_id=public_workspace_id,
+    )
+    client = _get_blob_service_client().get_container_client(container)
+    for path in paths:
+        try:
+            client.delete_blob(path)
+        except Exception as error:
+            if getattr(error, "status_code", None) != 404:
+                raise
+    # update_document skips None, so an empty path is what clears the field.
+    update_document(
+        document_id=document["id"], user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+        geo_features_blob_path="", geo_features_index_path="",
+    )
+
+
 def process_geospatial(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
     """
     Processes map files: GeoJSON, KML, KMZ, GPX, GeoPackage and zipped shapefiles.
@@ -10215,6 +10293,7 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
             args["public_workspace_id"] = public_workspace_id
 
         upload_to_blob(**args)
+        _store_map_features(geojson_data, document_id, user_id, update_callback, group_id, public_workspace_id)
 
     update_callback(status="Processing map file...")
     chunk_config = get_chunk_size_config(get_settings())
@@ -10312,6 +10391,62 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
             update_callback(status="Processing complete (metadata extraction warning)")
 
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
+
+
+def process_geotiff(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, details, group_id=None, public_workspace_id=None):
+    """
+    Indexes a georeferenced TIFF by what it is and where, from its header.
+
+    ``details`` is what read_geotiff returned. The pixels are not decoded, and text extraction is
+    skipped: it returns little from imagery and is charged by the page.
+    """
+    scope = {}
+    if public_workspace_id is not None:
+        scope["public_workspace_id"] = public_workspace_id
+    elif group_id is not None:
+        scope["group_id"] = group_id
+
+    source_args = {
+        "temp_file_path": temp_file_path,
+        "user_id": user_id,
+        "document_id": document_id,
+        "original_filename": original_filename,
+        "update_callback": update_callback,
+        **scope,
+    }
+    if enable_enhanced_citations:
+        upload_to_blob(blob_filename=source_args.pop("original_filename"), **source_args)
+    else:
+        retain_pdf_image_source_without_enhanced_citations(**source_args)
+
+    size_bytes = os.path.getsize(temp_file_path)
+    update_callback(status="Reading map raster...", number_of_pages=1, **geotiff_document_metadata(details, size_bytes))
+    log_event(
+        "[GEOSPATIAL_INGESTION] Read GeoTIFF header",
+        extra={
+            "document_id": document_id,
+            "source_crs": details["crs"],
+            "band_count": details["band_count"],
+            "dtype": details["dtype"],
+            "width": details["width"],
+            "height": details["height"],
+            "is_cog": details["is_cog"],
+            "placed": details["bbox"] is not None,
+        },
+        level=logging.INFO,
+    )
+
+    update_callback(current_file_chunk=1, status="Saving chunk 1/1...")
+    token_usage = save_chunks(
+        page_text_content=build_geotiff_summary(details, original_filename, size_bytes),
+        page_number=1,
+        file_name=original_filename,
+        user_id=user_id,
+        document_id=document_id,
+        **scope,
+    ) or {}
+    return 1, token_usage.get("total_tokens", 0), token_usage.get("model_deployment_name")
+
 
 TABULAR_SCHEMA_SUMMARY_MAX_SHEETS = 8
 TABULAR_SCHEMA_SUMMARY_MAX_COLUMNS = 12
@@ -11858,6 +11993,9 @@ def validate_document_reprocess_source(document_item, user_id=None, group_id=Non
     if not is_pdf_or_image_file_name(document_item.get('file_name')):
         return False, "Only PDF and image documents can change extraction between Standard and Enhanced."
 
+    if document_item.get('geo_source_format'):
+        return False, "A GeoTIFF is indexed from its map data, so it has no text extraction to change."
+
     container_name, blob_path = get_document_blob_storage_info(
         document_item,
         user_id=user_id,
@@ -12989,8 +13127,17 @@ def _process_document_upload_background_impl(
         if not allowed_file(original_filename): # Assuming allowed_file checks the extension
              raise ValueError(f"File type {file_ext} is not allowed.")
 
+        geotiff_details = None
+        if file_ext in ('.tif', '.tiff') and is_geotiff_processing_enabled(settings):
+            try:
+                geotiff_details = read_geotiff(temp_file_path)
+            except PublicValueError as e:
+                raise ValueError(f"{original_filename} can't be used: {e}") from e
+
         file_size = os.path.getsize(temp_file_path)
-        size_refusal = upload_size_refusal(original_filename, file_size, settings)
+        size_refusal = upload_size_refusal(
+            original_filename, file_size, settings, georeferenced=geotiff_details is not None,
+        )
         if size_refusal:
             raise ValueError(size_refusal)
 
@@ -13138,6 +13285,10 @@ def _process_document_upload_background_impl(
                 group_id=group_id,
                 public_workspace_id=public_workspace_id,
                 auto_extract_metadata=False
+            )
+        elif geotiff_details is not None:
+            total_chunks_saved, total_embedding_tokens, embedding_model_name = process_geotiff(
+                **{k: v for k, v in args.items() if k != "file_ext"}, details=geotiff_details,
             )
         elif file_ext in di_supported_extensions or file_ext == '.doc':
             result = process_di_document(

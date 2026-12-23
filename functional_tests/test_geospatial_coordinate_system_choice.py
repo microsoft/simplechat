@@ -2,8 +2,8 @@
 # test_geospatial_coordinate_system_choice.py
 """
 Functional test for choosing the coordinate system of a map file that declares none.
-Version: 1.0.379
-Implemented in: 1.0.379
+Version: 1.0.399
+Implemented in: 1.0.399
 
 This test ensures that a map file without a coordinate system waits for a person instead of failing
 or being guessed at, that its source is kept, that the choice is checked for each workspace and read
@@ -256,6 +256,42 @@ class ProcessorTests(unittest.TestCase):
         self.assertIn("doesn't fit the file", error.fields["geo_crs_note"])
 
 
+class OldFeatureTests(unittest.TestCase):
+    """Features kept in the old positions must not outlive the system that placed them."""
+
+    def remove(self, document, error=None):
+        deleted, updates = [], []
+
+        def delete_blob(path):
+            deleted.append(path)
+            if error:
+                raise error
+
+        container = SimpleNamespace(delete_blob=delete_blob)
+        namespace = run_definitions("functions_documents.py", {"delete_map_features"}, {
+            "_get_blob_container_name": lambda **kwargs: "user-documents",
+            "_get_blob_service_client": lambda: SimpleNamespace(get_container_client=lambda name: container),
+            "update_document": lambda **fields: updates.append(fields),
+        })
+        namespace["delete_map_features"](document, "user-1")
+        return deleted, updates
+
+    def test_the_kept_features_and_their_paths_are_removed(self):
+        document = {**HELD, "geo_features_blob_path": "f", "geo_features_index_path": "i"}
+        missing = RuntimeError("gone")
+        missing.status_code = 404
+        for error in (None, missing):
+            deleted, updates = self.remove(document, error)
+            self.assertEqual(deleted, ["f", "i"])
+            self.assertEqual(updates[0]["geo_features_blob_path"], "")
+            self.assertEqual(updates[0]["geo_features_index_path"], "")
+        self.assertEqual(self.remove(HELD), ([], []))
+
+    def test_paths_stay_when_the_features_could_not_be_removed(self):
+        with self.assertRaises(RuntimeError):
+            self.remove({**HELD, "geo_features_blob_path": "f"}, RuntimeError("storage is down"))
+
+
 class ServiceTests(unittest.TestCase):
     """The three workspaces' rules, the queued job, and what the job does with the stored file."""
 
@@ -288,6 +324,7 @@ class ServiceTests(unittest.TestCase):
                 _download_document_source_to_temp_file=lambda document, **kwargs: self.calls.append("download") or "source.gpkg",
                 _process_document_upload_background_impl=lambda **kwargs: self.calls.append(("process", kwargs)),
                 delete_document_chunks=lambda document_id, **kwargs: self.calls.append(("delete", kwargs)),
+                delete_map_features=lambda document, user_id, **kwargs: self.calls.append(("features", document["id"], kwargs)),
                 get_document_metadata=lambda document_id, user_id: self.records.get(document_id),
                 update_document=update_document,
             ),
@@ -360,7 +397,8 @@ class ServiceTests(unittest.TestCase):
         job(**arguments)
         self.assertEqual(self.calls[0], "download")
         self.assertEqual(self.calls[1], ("delete", {}))
-        name, processed = self.calls[2]
+        self.assertEqual(self.calls[2], ("features", "doc-1", {}))
+        name, processed = self.calls[3]
         self.assertEqual((name, processed["original_filename"], processed["temp_file_path"]), ("process", "plots.gpkg", "source.gpkg"))
         processed["operation_guard"]()
         self.records["doc-1"]["geo_assigned_crs"] = "EPSG:4326"

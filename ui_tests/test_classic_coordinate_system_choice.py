@@ -1,8 +1,8 @@
 # test_classic_coordinate_system_choice.py
 """
 Browser test for choosing a map file's coordinate system in the classic document lists.
-Version: 1.0.379
-Implemented in: 1.0.379
+Version: 1.0.399
+Implemented in: 1.0.399
 
 This test ensures that the shared helper the classic personal, group and public lists use offers the
 choice only for a file that waits for one or was chosen for, that the dialog searches, says where a

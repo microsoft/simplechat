@@ -1,6 +1,6 @@
 # Geospatial Vector Formats and Coordinate Systems
 
-Implemented in version: **1.0.366**. Choosing a coordinate system: **1.0.379**
+Implemented in version: **1.0.366**. Choosing a coordinate system: **1.0.399**
 
 Tracking issues: [#2272](https://github.com/microsoft/simplechat/issues/2272), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -201,8 +201,10 @@ No setting turns this on. Admins can change the size limit under
 
 - One system is chosen for the whole file. A file whose undeclared layers use different systems has to be corrected
   and uploaded again.
-- While a changed choice is being read, the document can't be searched.
+- While a changed choice is being read, the document can't be searched, and the Geospatial action can't read its
+  features. The features kept for the earlier choice are removed.
 - A plain `.zip` is accepted by the file pickers, and by File Sync, only as a shapefile bundle. Any other
   `.zip` fails with a message that says so.
-- The converted GeoJSON is not stored. With Enhanced Citations, the original file is.
+- With Enhanced Citations, the original file is stored and, from 1.0.387, so are its converted features, for the
+  [Geospatial action](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md). Without it, neither is.
 - The classic interface shows the choice, but not the coordinate system of a finished document.

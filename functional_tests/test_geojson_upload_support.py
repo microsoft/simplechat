@@ -2,7 +2,7 @@
 # test_geojson_upload_support.py
 """
 Functional test for GeoJSON upload support.
-Version: 1.0.379
+Version: 1.0.399
 Implemented in: 1.0.338
 
 This test ensures that .geojson files are accepted by the workspace and chat upload
@@ -371,6 +371,7 @@ class GeoJsonUploadPathTests(unittest.TestCase):
     def run_process_geojson(self, document, enhanced_citations, file_name="flood.geojson"):
         saved = []
         blob_uploads = []
+        self.features_kept = []
         namespace = {
             "logging": logging,
             "convert_vector_file": geospatial.convert_vector_file,
@@ -387,6 +388,8 @@ class GeoJsonUploadPathTests(unittest.TestCase):
             "get_settings": lambda: {"enable_extract_meta_data": False},
             "get_chunk_size_config": lambda settings: {"json": {"value": 4000, "unit": "characters"}},
             "upload_to_blob": lambda **kwargs: blob_uploads.append(kwargs),
+            # What it keeps is covered by test_geospatial_feature_store.py.
+            "_store_map_features": lambda data, document_id, *_args: self.features_kept.append((data["type"], document_id)),
             "save_chunks": lambda **kwargs: saved.append(kwargs) or {"total_tokens": 5, "model_deployment_name": "embed"},
             "log_event": lambda *args, **kwargs: None,
         }
@@ -411,6 +414,7 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         self.assertEqual(len(blob_uploads), 1)
         self.assertEqual(blob_uploads[0]["blob_filename"], "flood.geojson")
         self.assertEqual(blob_uploads[0]["group_id"], "group-1")
+        self.assertEqual(self.features_kept, [("FeatureCollection", "document-1")])
         self.assertIn({"number_of_pages": 2}, updates)
         fields = next(update for update in updates if "geo_bbox" in update)
         self.assertLessEqual(geojson.geojson_document_metadata(geojson.summarize_geojson(FLOOD_AREA)).items(), fields.items())
@@ -421,6 +425,7 @@ class GeoJsonUploadPathTests(unittest.TestCase):
         _, saved, blob_uploads, _ = self.run_process_geojson(FLOOD_AREA, False)
         self.assertEqual(len(saved), 2)
         self.assertEqual(blob_uploads, [])
+        self.assertEqual(self.features_kept, [])
 
     def test_invalid_geojson_fails_before_storage_or_indexing(self):
         with self.assertRaises(Exception) as raised:

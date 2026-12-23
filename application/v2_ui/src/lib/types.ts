@@ -330,6 +330,15 @@ export interface WorkspaceDocument {
     geo_crs_extent?: number[] | null;
     geo_crs_layers?: string[] | null;
     geo_assigned_crs?: string;
+    geo_bbox?: number[] | null;
+    /** GeoTIFF only: what the file's header says about the raster. */
+    raster_width?: number;
+    raster_height?: number;
+    raster_band_count?: number;
+    raster_bands?: { band: number; description: string | null }[];
+    raster_dtype?: string;
+    raster_pixel_size?: number[] | null;
+    raster_pixel_unit?: string | null;
     _ts?: number;
     [key: string]: unknown;
 }

@@ -5,7 +5,8 @@
 they cannot import the services they call without forming import cycles. The generated-file
 source dispatch in ``functions_generated_artifact_sources`` is imported by the workflow runner
 and the publication paths, so it cannot import the orchestration, workflow and saved analysis
-owners it dispatches to either. Each such call is a named hook here. ``platform_hook_registration`` registers the real functions when it is
+owners it dispatches to either. The code that stores a generated file cannot import the
+workspace saves that run once it is ready. Each such call is a named hook here. ``platform_hook_registration`` registers the real functions when it is
 imported, and every process entry (``app.py`` and ``simplechat_scheduler.py``) imports it
 before serving work.
 
@@ -19,6 +20,7 @@ PLATFORM_HOOK_NAMES = (
     "authorize_orchestration_output_artifact",
     "authorize_workflow_saved_output_artifact",
     "embedding_settings_write_guard",
+    "generated_file_ready",
     "get_all_global_agents",
     "get_current_user_id",
     "get_user_profile_image",
