@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/apiClient';
+import { CASE_STATUS_LABELS } from '../../lib/caseDetails';
 import { toast } from '../../stores/toastStore';
 import { GlassButton } from '../ui/primitives';
 import { DataTable, ExportButton, FilterBar, ReasonConfirmDialog, StatusBadge, useCrossPageSelection, useUrlQueryParams, type DataColumn } from './ControlCenterPrimitives';
@@ -17,7 +18,8 @@ interface GroupsResponse {
     metrics_freshness: { calculated_at: string; ttl_seconds: number };
 }
 
-const FILTER_KEYS = ['search', 'status', 'owner', 'members_min', 'members_max', 'has_documents', 'created_from', 'created_to', 'activity_from', 'activity_to'];
+const FILTER_KEYS = ['search', 'status', 'owner', 'members_min', 'members_max', 'has_documents', 'created_from', 'created_to', 'activity_from', 'activity_to',
+    'workspace_type', 'case_status', 'case_type', 'opened_from', 'opened_to'];
 const STATUSES = ['active', 'locked', 'upload_disabled', 'inactive'];
 
 function groupQuery(params: URLSearchParams) {
@@ -80,6 +82,11 @@ export function GroupsSection() {
         { id: 'name', label: 'Group', sortable: true, render: (row) =>
             <button type="button" className="text-left font-medium text-text-1 hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                 aria-label={`Open details for ${row.name || row.id}`} onClick={() => setParam('id', row.id)}>{row.name || 'Unnamed group'}</button> },
+        // Only when a row on this page is a legal workspace.
+        ...(response?.groups.some((row) => row.case) ? [{ id: 'case', label: 'Case', render: (row: GroupRow) => row.case
+            ? <span className="break-words">{[row.case.case_number, row.case.case_title].filter(Boolean).join(' \u00b7 ') || 'No case number'}
+                <span className="block text-xs text-text-3">{[CASE_STATUS_LABELS[row.case.status], row.case.case_type].filter(Boolean).join(' \u00b7 ')}</span></span>
+            : null }] : []),
         { id: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
         { id: 'owner', label: 'Owner', sortable: true, render: (row) => row.owner.id
             ? <Link className="text-accent underline" to={`/control-center/users?user_id=${encodeURIComponent(row.owner.id)}`}>{row.owner.display_name || row.owner.email || row.owner.id}</Link>
@@ -156,6 +163,28 @@ export function GroupsSection() {
                 ].map(([key, label, type]) => <label key={key} className="grid gap-1 text-xs text-text-3">{label}
                     <input type={type} min={type === 'number' ? 0 : undefined} className={GROUP_INPUT}
                         value={params.get(key) ?? ''} onChange={(event) => updateFilter(key, event.target.value)} />
+                </label>)}
+            </div>
+        </details>
+        <details className="rounded-xl border border-edge p-3">
+            <summary className="cursor-pointer text-sm text-text-2">Legal workspace filters</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <label className="grid gap-1 text-xs text-text-3">Workspace type
+                    <select className={GROUP_INPUT} value={params.get('workspace_type') ?? 'all'} onChange={(event) => updateFilter('workspace_type', event.target.value)}>
+                        <option value="all">Any type</option><option value="legal">Legal workspace</option><option value="standard">Standard group</option>
+                    </select>
+                </label>
+                <label className="grid gap-1 text-xs text-text-3">Case status
+                    <select className={GROUP_INPUT} value={params.get('case_status') ?? 'all'} onChange={(event) => updateFilter('case_status', event.target.value)}>
+                        <option value="all">Any status</option>
+                        {Object.entries(CASE_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                </label>
+                <label className="grid gap-1 text-xs text-text-3">Case type
+                    <input className={GROUP_INPUT} value={params.get('case_type') ?? ''} onChange={(event) => updateFilter('case_type', event.target.value)} placeholder="Exact type" />
+                </label>
+                {[['opened_from', 'Case opened from'], ['opened_to', 'Case opened through']].map(([key, label]) => <label key={key} className="grid gap-1 text-xs text-text-3">{label}
+                    <input type="date" className={GROUP_INPUT} value={params.get(key) ?? ''} onChange={(event) => updateFilter(key, event.target.value)} />
                 </label>)}
             </div>
         </details>

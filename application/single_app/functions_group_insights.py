@@ -148,6 +148,8 @@ ACTIVITY_SUMMARIES = {
     "legal_hold_placed": "Placed a legal hold on the group",
     "legal_hold_released": "Released the legal hold on the group",
     "legal_workspace_created": "Created the group as a legal workspace",
+    # Not which fields: a related case can be one the reader is not a member of.
+    "case_details_changed": "Changed the case details",
 }
 # Outside the workspace's own people, only an administrator can do these.
 ADMINISTRATOR_ACTIVITY_TYPES = (

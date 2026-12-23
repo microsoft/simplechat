@@ -104,6 +104,19 @@ your organization uses legal workspaces and lets you create them. Choose
   directory shows the badge only to members.
 - Who can read a conversation is the same as in any other group.
 
+#### Keep the case details
+
+A legal workspace has a **Case** page under **Manage**. Every member can read it, and
+the Owner and Admins can edit it. It holds the case number and title, type, lead
+investigator, status, opened and closed dates, records schedule, disposition date,
+classification, reference numbers, related cases and any fields your administrators added.
+
+- **Status** is open, cold or closed. Closing a case fills in today's date if you leave
+  **Closed** empty.
+- **Related cases** offers the legal workspaces you belong to. Other members see a related
+  case only if they belong to it too.
+- **Disposition date** reminds the Owner and Admins when it arrives. It doesn't delete anything.
+
 ### Browse group documents
 
 Native document browsing is available from version **0.261.128**, with

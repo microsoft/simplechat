@@ -44,7 +44,9 @@ TYPE_READERS = {
     "functions_group_directory_policy.py": "the hint that offers creating one",
     "functions_group_directory.py": "creates one on request and names the type to members",
     "functions_legal_hold.py": "refuses to release its hold",
-    "functions_workspace_context.py": "names the type on the workspace page",
+    "functions_case_details.py": "case details exist only for one; reads the group alone",
+    "functions_control_center_groups.py": "shows and filters the case fields to administrators",
+    "functions_workspace_context.py": "offers the case details and names the type on the workspace page",
     "route_backend_v2.py": "refuses the setting without the settings it needs",
 }
 

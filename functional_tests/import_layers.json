@@ -128,6 +128,8 @@
     "functions_branding_images": "base",
     "functions_branding_urls": "base",
     "functions_call_outcomes": "base",
+    "functions_case_details": "services",
+    "functions_case_details_policy": "base",
     "functions_chart_export": "base",
     "functions_chart_operations": "base",
     "functions_chat": "base",

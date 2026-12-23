@@ -19,6 +19,7 @@ from content_screening.contracts import screening_active
 from content_screening.document_scans import check_due_scan_jobs_once
 from content_screening.release_cleanup import run_release_cleanup_once
 from functions_appinsights import log_event
+from functions_case_details import remind_due_dispositions_once
 from functions_control_center import execute_control_center_refresh
 from functions_control_center_schedule import (
     calculate_next_control_center_auto_refresh_run,
@@ -1143,6 +1144,28 @@ def run_key_vault_secret_reminder_loop():
         time.sleep(max(int(sleep_seconds or 21600), 900))
 
 
+def run_case_disposition_reminder_loop():
+    """Remind people of cases whose disposition date has arrived. Nothing is deleted."""
+    while True:
+        lock_document = None
+        try:
+            lock_document = acquire_distributed_task_lock('case_disposition_reminders', lease_seconds=900)
+            if lock_document:
+                remind_due_dispositions_once()
+        except Exception as exc:
+            log_event(
+                '[CASE_DETAILS] Error in the disposition reminder loop.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        finally:
+            if lock_document:
+                release_distributed_task_lock(lock_document)
+
+        time.sleep(21600)
+
+
 def run_conversation_usage_backfill_loop():
     """Add past conversations to the workspace conversation usage index, then keep it accurate."""
     while True:
@@ -1186,6 +1209,7 @@ def start_background_task_threads(app=None):
         ('Content screening scheduler background task started.', lambda: run_content_screening_scheduler_loop(app=app)),
         ('App maintenance background task started.', run_app_maintenance_loop),
         ('Key Vault secret reminder background task started.', run_key_vault_secret_reminder_loop),
+        ('Case disposition reminder background task started.', run_case_disposition_reminder_loop),
         ('Conversation usage backfill background task started.', run_conversation_usage_backfill_loop),
     ]
 

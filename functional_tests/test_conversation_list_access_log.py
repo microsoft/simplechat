@@ -53,6 +53,7 @@ def world(monkeypatch):
     state.log = importlib.import_module("functions_activity_logging").log_conversation_list_access
     state.log_hold = sys.modules["functions_activity_logging"].log_legal_hold_placed
     state.log_release = sys.modules["functions_activity_logging"].log_legal_hold_released
+    state.log_case = sys.modules["functions_activity_logging"].log_case_details_changed
     state.log_legal = sys.modules["functions_activity_logging"].log_legal_workspace_created
     state.log_archive = sys.modules["functions_activity_logging"].log_workspace_archive_event
     yield state
@@ -143,6 +144,20 @@ def test_a_created_legal_workspace_is_recorded_and_shown(world):
     world.container.error = RuntimeError("AccountKey=secret")
     world.log_legal("g1", "Case 12", "olga", "olga@example.test")
     assert world.logs and "secret" not in repr(world.logs)
+
+
+def test_changed_case_details_are_recorded_and_shown(world):
+    changes = {"case_number": {"from": "", "to": "C-7"}}
+    world.log_case("g1", "olga", "olga@example.test", changes)
+    record = world.container.items[0]
+    assert (record["activity_type"], record["user_id"], record["case_changes"]) == ("case_details_changed", "olga", changes)
+    assert record["workspace_context"] == {"scope_type": "group", "group_id": "g1"}
+    shown = display.describe_activity(record)
+    assert shown["label"] == "Case details changed" and "C-7" in repr(shown["facts"])
+    # The details are already saved, so a failed record does not undo them, and its values stay out of the log.
+    world.container.error = RuntimeError("AccountKey=secret")
+    world.log_case("g1", "olga", "olga@example.test", changes)
+    assert world.logs and "secret" not in repr(world.logs) and "C-7" not in repr(world.logs)
 
 
 @pytest.mark.parametrize("module_name, outsider", [

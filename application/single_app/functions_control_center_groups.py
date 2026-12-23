@@ -5,15 +5,22 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
+from functions_case_details_policy import CASE_STATUSES, stored_case_details
+from functions_legal_workspace_policy import WORKSPACE_TYPES, is_legal_workspace, workspace_type
+
 
 GROUP_STATUSES = ("active", "locked", "upload_disabled", "inactive")
 GROUP_SORTS = ("name", "owner", "members", "documents", "tokens", "last_activity")
 GROUP_BULK_LIMIT = 500
+CASE_ROW_FIELDS = (
+    "case_number", "case_title", "case_type", "lead_investigator", "status", "opened_on", "closed_on", "disposition_date",
+)
 GROUP_SNAPSHOT_TTL = 90
 GROUP_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 GROUP_FILTER_KEYS = {
     "search", "status", "status_filter", "owner", "members_min", "members_max",
     "has_documents", "created_from", "created_to", "activity_from", "activity_to",
+    "workspace_type", "case_status", "case_type", "opened_from", "opened_to",
 }
 # GROUP is a reserved word in Cosmos SQL. A dotted c.group.group_id is a syntax error that
 # makes Cosmos reject the whole query, so the nested writer shape is read with brackets.
@@ -33,10 +40,10 @@ def validate_group_id(value):
 def parse_group_filters(values):
     """Accept only documented filters; never interpolate caller values into SQL."""
     filters = {}
-    for key in ("search", "owner"):
+    for key in ("search", "owner", "case_type"):
         value = values.get(key, "")
         if not isinstance(value, str) or len(value) > 200:
-            raise GroupRequestError("Search and owner filters may not exceed 200 characters.")
+            raise GroupRequestError("Search, owner and case type filters may not exceed 200 characters.")
         filters[key] = value.strip().casefold()
     filters["status"] = values.get("status", values.get("status_filter", "all"))
     if filters["status"] not in ("all", *GROUP_STATUSES):
@@ -44,6 +51,12 @@ def parse_group_filters(values):
     filters["has_documents"] = values.get("has_documents", "all")
     if filters["has_documents"] not in ("all", "yes", "no"):
         raise GroupRequestError("Invalid documents filter.")
+    filters["workspace_type"] = values.get("workspace_type", "all")
+    if filters["workspace_type"] not in ("all", *WORKSPACE_TYPES):
+        raise GroupRequestError("Invalid workspace type filter.")
+    filters["case_status"] = values.get("case_status", "all")
+    if filters["case_status"] not in ("all", *CASE_STATUSES):
+        raise GroupRequestError("Invalid case status filter.")
     for key in ("members_min", "members_max"):
         raw = values.get(key)
         if raw in (None, ""):
@@ -55,7 +68,7 @@ def parse_group_filters(values):
     if (filters["members_min"] is not None and filters["members_max"] is not None
             and filters["members_min"] > filters["members_max"]):
         raise GroupRequestError("Minimum members may not exceed maximum members.")
-    for prefix in ("created", "activity"):
+    for prefix in ("created", "activity", "opened"):
         for suffix in ("from", "to"):
             key = f"{prefix}_{suffix}"
             raw = values.get(key)
@@ -122,6 +135,17 @@ def group_members(group):
     return list(members.values())
 
 
+def case_columns(group):
+    """The case fields administrators filter by, or ``None`` for a group that isn't a legal workspace.
+
+    Related cases, reference numbers and the administrator's extra fields stay with the members.
+    """
+    if not is_legal_workspace(group):
+        return None
+    details = stored_case_details(group)
+    return {name: details[name] for name in CASE_ROW_FIELDS}
+
+
 def group_row(group, documents, tokens, last_activity):
     owner = _group_object(group.get("owner"))
     metrics = _group_object(group.get("metrics"))
@@ -141,6 +165,8 @@ def group_row(group, documents, tokens, last_activity):
         "created_at": group.get("createdDate"),
         "last_activity": last_activity,
         "metrics_calculated_at": metrics.get("calculated_at"),
+        "workspace_type": workspace_type(group),
+        "case": case_columns(group),
     }
 
 
@@ -152,7 +178,8 @@ def load_group_inventory(groups_container, documents_container, activity_contain
     """
     groups = list(groups_container.query_items(
         query=("SELECT c.id, c.name, c.description, c.owner, c.users, c.admins, "
-               "c.documentManagers, c.status, c.createdDate, c.metrics FROM c"),
+               "c.documentManagers, c.status, c.createdDate, c.metrics, "
+               "c.workspace_type, c.case_details FROM c"),
         enable_cross_partition_query=True,
     ))
     documents = Counter(documents_container.query_items(
@@ -196,7 +223,18 @@ def load_group_inventory(groups_container, documents_container, activity_contain
 def filter_group_inventory(rows, filters):
     """Filter before sorting or paging; missing dates do not match a date window."""
     def matches(row):
-        if filters["search"] and filters["search"] not in f"{row['name']} {row['description']}".casefold():
+        case = row.get("case") or {}
+        searched = " ".join((
+            row["name"], row["description"],
+            *(case.get(name, "") for name in ("case_number", "case_title", "lead_investigator")),
+        ))
+        if filters["search"] and filters["search"] not in searched.casefold():
+            return False
+        if filters["workspace_type"] != "all" and row.get("workspace_type") != filters["workspace_type"]:
+            return False
+        if filters["case_status"] != "all" and case.get("status") != filters["case_status"]:
+            return False
+        if filters["case_type"] and case.get("case_type", "").casefold() != filters["case_type"]:
             return False
         if filters["status"] != "all" and row["status"] != filters["status"]:
             return False
@@ -212,8 +250,10 @@ def filter_group_inventory(rows, filters):
             return False
         if filters["has_documents"] == "no" and row["documents"] != 0:
             return False
-        for prefix, field in (("created", "created_at"), ("activity", "last_activity")):
-            date = str(row.get(field) or "")[:10]
+        for prefix, value in (
+            ("created", row.get("created_at")), ("activity", row.get("last_activity")), ("opened", case.get("opened_on")),
+        ):
+            date = str(value or "")[:10]
             if filters[f"{prefix}_from"] and (not date or date < filters[f"{prefix}_from"]):
                 return False
             if filters[f"{prefix}_to"] and (not date or date > filters[f"{prefix}_to"]):

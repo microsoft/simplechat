@@ -53,7 +53,7 @@ class InventoryGroups:
         self.queries.append(query)
         assert "SELECT c.id, c.name" in query and "FROM c" in query
         fields = ("id", "name", "description", "owner", "users", "admins", "documentManagers",
-                  "status", "createdDate", "metrics")
+                  "status", "createdDate", "metrics", "workspace_type", "case_details")
         return [{key: copy.deepcopy(value) for key, value in row.items() if key in fields}
                 for row in self.env.groups.records.values()]
 
@@ -113,7 +113,7 @@ def group_routes():
         blueprint = Blueprint("v2_cc_groups_test", __name__)
         ns = dict(env.cc.namespace)
         ns.update({name: getattr(inventory_module, name) for name in (
-            "GROUP_SNAPSHOT_TTL", "GroupRequestError", "filter_group_inventory", "group_members", "group_row",
+            "CASE_ROW_FIELDS", "GROUP_SNAPSHOT_TTL", "GroupRequestError", "filter_group_inventory", "group_members", "group_row",
             "load_group_inventory", "parse_group_filters", "select_group_bulk_ids",
             "validate_group_id", "validate_group_status_payload",
         )})

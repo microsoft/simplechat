@@ -207,6 +207,10 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-megaphone',
         'color': 'info'
     },
+    'case_disposition_due': {
+        'icon': 'bi-calendar-event',
+        'color': 'warning'
+    },
     'approval_request_pending': {
         'icon': 'bi-hourglass-split',
         'color': 'warning'

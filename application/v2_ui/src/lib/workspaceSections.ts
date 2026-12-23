@@ -95,16 +95,16 @@ export function resolveWorkspaceSections<T extends WorkspaceSectionDescriptor>(
 }
 
 /**
- * Drop the Conversations section unless the server reports it.
+ * Drop the Conversations and Case sections unless the server reports them.
  *
- * The server reports it only while an administrator has turned the conversation list on. Every
- * other section stays on the overview with its reason; this one is not mentioned until then.
+ * The server reports Conversations only while an administrator has turned the conversation list on,
+ * and Case only for a legal workspace. Every other section stays on the overview with its reason.
  */
-export function withoutUnreportedConversations<T extends WorkspaceSectionDescriptor>(
+export function withoutUnreportedSections<T extends WorkspaceSectionDescriptor>(
     descriptors: readonly T[],
     availability: WorkspaceAvailability | null | undefined,
 ): T[] {
-    return descriptors.filter((section) => section.id !== 'conversations' || availability?.sections?.conversations);
+    return descriptors.filter((section) => !['conversations', 'case'].includes(section.id) || availability?.sections?.[section.id]);
 }
 
 /**

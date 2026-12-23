@@ -18,7 +18,7 @@ import {
     groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
-import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -32,6 +32,7 @@ import { GroupEndpointsSection } from './workspace/GroupEndpointsSection';
 import { GroupFileSourcesSection } from './workspace/GroupFileSourcesSection';
 import { GroupMembersSection } from './workspace/GroupMembersSection';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
+import { CaseDetailsSection } from './workspace/CaseDetailsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
 import { ConversationsSection } from './workspace/ConversationsSection';
@@ -185,7 +186,7 @@ export function GroupWorkspacePage() {
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
     const resolved = useMemo(() => resolveWorkspaceSections(
-        withoutUnreportedConversations([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
+        withoutUnreportedSections([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
@@ -536,6 +537,9 @@ export function GroupWorkspacePage() {
                                         onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty}
                                         onAccessChanged={revalidate} onSaved={refreshContextNow}
                                         onDeleted={deletedGroup} />
+                                ) : section === 'case' && !resourceId ? (
+                                    <CaseDetailsSection groupId={context.scope.id} interactionDisabled={accessUnconfirmed}
+                                        onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty} onAccessChanged={revalidate} />
                                 ) : section === 'activity' && !resourceId && groupSettingsAdapter ? (
                                     <GroupActivitySection adapter={groupSettingsAdapter} />
                                 ) : section === 'statistics' && !resourceId && groupSettingsAdapter ? (

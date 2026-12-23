@@ -32,13 +32,28 @@ All three are saved in the write that creates the group, so it never exists with
 
 It does not change who can read a conversation or list conversations. `test_legal_workspace.py` lists every module that reads the type, and fails when a new one is not recorded with what it does.
 
+### Case details
+
+Stored on the group as `case_details`. A legal workspace without them is an open case with nothing entered. See `functions_case_details_policy.py` for the fields and their rules.
+
+- Members read them, and the Owner and Admins change them while the group is active or only uploads are turned off.
+- A person sets the status to `open`, `cold` or `closed`. `archived` is refused, and an archived case keeps that status.
+- `related_cases` holds group ids. A person is told about a related case only when they are a member of it. The others are left out of the answer without a count, are kept when that person saves, and don't affect the `revision` they get. Linking a case that doesn't exist, isn't legal or isn't theirs gives one answer. Links are one-way.
+- `disposition_date` sends the Owner and Admins one notification when it arrives, from a background check every six hours. `lifecycle.disposition_reminder` records the date they were reminded of. Nothing is deleted.
+- Each change writes a `case_details_changed` activity record with the values before and after. The group's own activity feed says only that the details changed.
+- Control Center administrators see the case number, title, type, lead investigator, status and dates, and can filter and export by them. They don't see related cases, reference numbers or the extra fields in the list. The activity record has them.
+- An archive package includes the details.
+
 ### API
 
 | Route | Change |
 | --- | --- |
 | `POST /api/groups/directory` | Takes `workspace_type`, `standard` (default) or `legal` |
 | `GET /api/groups/directory` | Member rows carry `workspace_type`; the hints carry `can_create_legal_workspace` |
-| `GET /api/v2/workspaces/group/<group_id>` | `workspace` carries `workspace_type` and `legal_since` |
+| `GET /api/v2/workspaces/group/<group_id>` | `workspace` carries `workspace_type` and `legal_since`; `sections.case` for a legal workspace |
+| `GET /api/groups/<group_id>/case-details` | The details, the extra fields, and for an editor the choices |
+| `PATCH /api/groups/<group_id>/case-details` | Changes the fields sent, given `revision`. A stale one is a 409 `group_settings_changed` |
+| `GET /api/v2/control-center/groups` | Rows carry `workspace_type` and `case`; takes `workspace_type`, `case_status`, `case_type`, `opened_from` and `opened_to` |
 
 A refused legal workspace is a 403 and nothing is created. The codes are `legal_workspaces_disabled`, `legal_hold_required` and `create_legal_workspaces_role_required`, after the ones for creating any group.
 
@@ -48,6 +63,8 @@ A refused legal workspace is a 403 and nothing is created. The codes are `legal_
 | --- | --- | --- |
 | `enable_legal_workspaces` | Off | Can't be on without `enable_legal_hold` and `enable_workspace_conversation_usage_index` |
 | `require_member_of_create_legal_workspace` | Off | Needs the `CreateLegalWorkspaces` app role, which the deployment role manifest declares |
+| `case_types` | Empty | The types a case can be given |
+| `case_custom_fields` | Empty | Extra fields, each with a `key` that a rename keeps |
 
 Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones stay legal and on hold.
 
@@ -56,6 +73,8 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 - `functions_legal_workspace_policy.py`: the type, who may create one, and the settings rule
 - `functions_legal_workspace.py`: creating one
 - `functions_group_directory.py`, `functions_workspace_context.py`: the API
+- `functions_case_details_policy.py`, `functions_case_details.py`: the case details
+- `application/v2_ui/src/pages/workspace/CaseDetailsSection.tsx`, `CaseCustomFieldsEditor.tsx`: their screens
 - `functions_legal_hold.py`, `route_backend_legal_hold.py`: refusing to release the hold
 - `application/v2_ui/src/components/workspace/LegalWorkspace.tsx`, `CreateGroupDialog.tsx`: the screens
 
@@ -68,8 +87,9 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 ## Testing and validation
 
 - `functional_tests/test_legal_workspace.py`: creation, refusals, the hold's shape, who is told, the settings rule, and the list of modules that read the type
+- `functional_tests/test_case_details.py`, `ui_tests/test_v2_case_details.py`: the case details
 - `functional_tests/test_legal_hold_release.py`: the real approvals and routes refuse to release a legal workspace's hold
-- `functional_tests/test_v2_group_workspace_context.py`: the workspace page's fields, and that the type opens no section
+- `functional_tests/test_v2_group_workspace_context.py`: the workspace page's fields, and that the type adds only the Case section
 - `ui_tests/test_v2_group_directory.py`: the choice in the dialog, the request it sends, and the notice
 
 ### Limitations

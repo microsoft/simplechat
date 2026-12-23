@@ -89,6 +89,7 @@ MAX_FAILURES_IN_A_ROW = 10
 GROUP_FIELDS = (
     'id', 'name', 'description', 'status', 'statusHistory', 'lifecycle', 'retention_policy',
     'disable_file_downloads', 'createdDate', 'modifiedDate', 'workspace_type',
+    'case_details',
 )
 MEMBER_FIELDS = ('owner', 'admins', 'documentManagers', 'users', 'pendingUsers')
 # Derived from the fact's text, and large.

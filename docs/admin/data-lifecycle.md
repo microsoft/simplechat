@@ -231,11 +231,20 @@ can delete the workspace, its documents, prompts or agent memory, or the convers
 its documents. That includes administrators and retention. Turning legal workspaces off stops new
 ones; existing ones stay legal and on hold.
 
+Each legal workspace has case details that its members read and its Owner and Admins edit. **Case
+types** is the list they choose a type from, and **Extra case fields** adds your own fields: text, a
+date, a number or a choice. Renaming a field keeps its values. Removing a type or a field doesn't
+change what cases already have. In Control Center, **Groups** can be filtered by workspace type, case
+status, case type and the date a case was opened, and the export has the same columns. Every change to
+a case is recorded in Activity Logs with the values before and after.
+
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
+| Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
+| Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person

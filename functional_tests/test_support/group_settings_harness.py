@@ -14,7 +14,7 @@ Loaded unchanged from their files:
   processing) and ``functions_stats_windows``;
 - ``functions_group_directory_policy``, ``functions_group_directory``,
   ``functions_group_settings_policy``, ``functions_group_settings``,
-  ``functions_group_insights`` and ``route_backend_group_settings``;
+  ``functions_group_insights``, ``functions_case_details`` and ``route_backend_group_settings``;
 - the classic ``route_backend_groups`` and ``route_backend_retention_policy``,
   registered as ``app.py`` registers them, so every seam test compares the native
   routes with the classic routes' real outcomes.
@@ -525,6 +525,7 @@ def group_settings_environment():
         policy = _load(stack, "functions_group_settings_policy")
         settings_functions = _load(stack, "functions_group_settings")
         insights = _load(stack, "functions_group_insights")
+        _load(stack, "functions_case_details")
         routes = _load(stack, "route_backend_group_settings")
         legacy_routes = _load(stack, "route_backend_groups")
         retention_routes = _load(stack, "route_backend_retention_policy")

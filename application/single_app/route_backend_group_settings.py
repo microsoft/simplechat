@@ -10,6 +10,8 @@
 - ``PATCH /api/groups/<group_id>/settings/downloads`` sets the group's file download
   switch;
 - ``PATCH /api/groups/<group_id>/settings/retention`` changes its retention policy;
+- ``GET`` and ``PATCH /api/groups/<group_id>/case-details`` read and change the case details of a
+  legal workspace;
 - ``GET /api/groups/<group_id>/insights/activity``, ``/insights/stats`` and
   ``/insights/file-count`` read the activity feed, the statistics and the count of
   the group's current documents.
@@ -23,6 +25,7 @@ The rules live in ``functions_group_settings``, ``functions_group_insights`` and
 from functools import wraps
 
 from functions_authentication import get_current_user_id, login_required, user_required
+from functions_case_details import read_case_details, update_case_details
 from functions_group_insights import read_group_activity, read_group_file_count, read_group_stats
 from functions_group_directory import reject_request_body
 from functions_group_settings import (
@@ -112,6 +115,27 @@ def register_route_backend_group_settings(bp):
     def api_group_settings_retention_update(group_id):
         """Merge ``{revision, conversation_retention_days?, document_retention_days?}``."""
         return no_store(*update_group_retention(get_current_user_id(), group_id))
+
+    @bp.route('/api/groups/<group_id>/case-details', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_settings_boundary
+    def api_group_case_details_read(group_id):
+        """Read a legal workspace's case details, for any member."""
+        reject_request_body()
+        return no_store(*read_case_details(get_current_user_id(), group_id))
+
+    @bp.route('/api/groups/<group_id>/case-details', methods=['PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_settings_boundary
+    def api_group_case_details_update(group_id):
+        """Change the case details sent with ``revision``, for the owner or an admin."""
+        return no_store(*update_case_details(get_current_user_id(), group_id))
 
     @bp.route('/api/groups/<group_id>/insights/activity', methods=['GET'])
     @swagger_route(security=get_auth_security())

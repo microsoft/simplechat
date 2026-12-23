@@ -2188,6 +2188,42 @@ def log_legal_workspace_created(
         )
 
 
+def log_case_details_changed(group_id: str, user_id: str, user_email: str, changes: Dict[str, Any]) -> None:
+    """
+    Record a change to a legal workspace's case details, with the values before and after.
+
+    Related cases are recorded as group ids. Only Control Center administrators see the values; the
+    group's own activity feed says just that the details changed.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the person who changed them
+        user_email (str): Email of the person who changed them
+        changes (Dict[str, Any]): {field: {'from': value, 'to': value}}
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'case_details_changed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'case_changes': changes,
+            'description': 'Changed the case details',
+        })
+    except Exception as error:
+        log_event(
+            message='Case details were changed but the activity record could not be saved.',
+            extra={'group_id': group_id, 'fields': sorted(changes), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
     """
     Record that a group's legal hold was released. The group keeps the released hold too.
