@@ -53,6 +53,7 @@ def world(monkeypatch):
     state.log = importlib.import_module("functions_activity_logging").log_conversation_list_access
     state.log_hold = sys.modules["functions_activity_logging"].log_legal_hold_placed
     state.log_release = sys.modules["functions_activity_logging"].log_legal_hold_released
+    state.log_agreement = sys.modules["functions_activity_logging"].log_workspace_agreement_changed
     state.log_case = sys.modules["functions_activity_logging"].log_case_details_changed
     state.log_legal = sys.modules["functions_activity_logging"].log_legal_workspace_created
     state.log_archive = sys.modules["functions_activity_logging"].log_workspace_archive_event
@@ -144,6 +145,20 @@ def test_a_created_legal_workspace_is_recorded_and_shown(world):
     world.container.error = RuntimeError("AccountKey=secret")
     world.log_legal("g1", "Case 12", "olga", "olga@example.test")
     assert world.logs and "secret" not in repr(world.logs)
+
+
+def test_a_changed_workspace_agreement_is_recorded_with_both_texts(world):
+    before = {"enabled": True, "version": 1, "text": "Be careful.", "ask_on": ["open"]}
+    after = {**before, "version": 2, "text": "Changed."}
+    world.log_agreement("g1", "olga", "olga@example.test", before, after)
+    record = world.container.items[0]
+    assert (record["activity_type"], record["user_id"]) == ("workspace_agreement_changed", "olga")
+    assert record["agreement_change"] == {"from": before, "to": after}
+    assert record["workspace_context"] == {"scope_type": "group", "group_id": "g1"}
+    # The agreement is already saved, so a failed record does not undo it, and no text reaches the log.
+    world.container.error = RuntimeError("AccountKey=secret")
+    world.log_agreement("g1", "olga", "olga@example.test", before, after)
+    assert world.logs and "secret" not in repr(world.logs) and "Changed." not in repr(world.logs)
 
 
 def test_changed_case_details_are_recorded_and_shown(world):

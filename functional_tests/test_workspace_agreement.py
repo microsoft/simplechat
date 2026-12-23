@@ -164,6 +164,11 @@ def test_each_acceptance_keeps_its_version_and_its_words(env):
     assert (record["group_id"], record["user_id"], record["version"], record["text"]) == ("team-1", "member-1", 1, "Be careful.")
     assert record["accepted_at"]
     assert record["text_sha256"] == policy.text_sha256("Be careful.")
+    # Another server has nothing remembered, so it reads the stored acceptance.
+    env.accepted_cache.clear()
+    env.agreements.calls.clear()
+    assert check("member-1", "open") == "User"
+    assert [call[0] for call in env.agreements.calls] == ["read_item"]
 
 
 def test_a_person_accepts_only_the_text_they_were_shown(env):

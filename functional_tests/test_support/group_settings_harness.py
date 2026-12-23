@@ -60,6 +60,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from azure.cosmos import exceptions as cosmos_exceptions
+from azure.cosmos._cosmos_responses import CosmosDict
 from flask import Flask, jsonify, redirect, request, send_file, session, url_for
 from PIL import Image
 
@@ -276,12 +277,19 @@ def decompression_bomb_png(side=30000):
             + _png_chunk(b"IEND", b""))
 
 
+class AgreementsContainer(FakeContainer):
+    """The acceptances. A point read answers with the SDK's own response type."""
+
+    def read_item(self, item, partition_key, **kwargs):
+        return CosmosDict(super().read_item(item, partition_key, **kwargs), response_headers={})
+
+
 class GroupSettingsEnvironment:
     """Live state, the loaded modules and Flask clients for a new and an old server."""
 
     def __init__(self):
         self.settings = dict(BASE_SETTINGS)
-        self.agreements = FakeContainer("cosmos_workspace_agreements_container", "group_id")
+        self.agreements = AgreementsContainer("cosmos_workspace_agreements_container", "group_id")
         self.groups = DirectoryGroupsContainer()
         self.activity_logs = ActivityLogsContainer()
         self.group_documents = GroupDocumentsContainer()
