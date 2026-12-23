@@ -33,6 +33,7 @@ import content_screening.contracts as screening_contracts
 import functions_group
 import functions_group_document_access as group_access
 import functions_knowledge_graph_reads as reads
+import functions_knowledge_graph_rebuild as rebuilding
 import functions_knowledge_graph_settings as graph_settings
 import functions_knowledge_graph_store as store
 import functions_public_document_access as public_access
@@ -153,7 +154,13 @@ def world(monkeypatch):
         assert response.headers["Cache-Control"] == "no-store"
         return response.get_json()
 
-    world.get = get
+    def rebuild(user, status):
+        response = client.post("/api/knowledge-graph/group/g-1/rebuild", headers={"X-User": user})
+        assert response.status_code == status, response.get_json()
+        return response.get_json()
+
+    world.get, world.rebuild = get, rebuild
+    monkeypatch.setattr(rebuilding, "log_knowledge_graph_activity", lambda *args: None)
     return world
 
 
@@ -202,7 +209,7 @@ def test_every_route_returns_the_contract_shape(world):
     assert size_bytes is None, "A group's version can hold more than a caller may know of."
     assert status == {
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
-        "build": None, "status": "ready",
+        "build": None, "status": "ready", "reading": None, "failure": None, "can_rebuild": False,
         "sources": [
             {"source_type": name, "included": True, "count": 0} for name in ("conversation", "generated_file", "prompt", "agent")
         ],
@@ -298,7 +305,10 @@ def test_the_v2_client_accepts_a_graph_the_jobs_built(world, monkeypatch):
 
     (status,) = progress
     assert status["published_version"] is None and status["building_version"] == 1
-    assert status["build"] == {"total_documents": 3, "completed_documents": 2, "failed_documents": 1}
+    assert status["build"] == {
+        "total_documents": 3, "completed_documents": 2, "failed_documents": 1,
+        "phase": "merging", "phase_number": 2, "phase_count": 5, "phase_completed": None, "phase_total": None,
+    }
 
     ada = next(item for item in world.get("group/g-1/nodes?query=ada")["items"] if item["node_kind"] == "entity")
     status, schema, (version,), nodes, detail, around, edges = read_with_v2_client(world, {
@@ -398,6 +408,7 @@ def test_a_graph_that_is_turned_off_answers_only_status(world, switch_off):
     assert world.get("group/g-1/status") == {
         "enabled": False, "published_version": None, "building_version": None, "node_count": 0, "edge_count": 0,
         "size_bytes": 0, "updated_at": None, "build": None, "sources": [], "status": None, "published_at": None,
+        "reading": None, "failure": None, "can_rebuild": False,
     }
     for path in ("schema", "nodes", "nodes/ada", "nodes/ada/neighborhood", "edges", "versions"):
         world.get(f"group/g-1/{path}", status=403)
@@ -465,7 +476,10 @@ def test_reads_stay_on_the_published_version_while_the_next_one_builds(world):
     store.queue_graph_job("group:g-1", store.JOB_BUILD_VERSION)
     build = store.create_version("group:g-1")
     store.write_graph_elements(build["id"], [node("new")])
-    progress = {"total_documents": 4, "completed_documents": 1, "failed_documents": 0}
+    progress = {
+        "total_documents": 4, "completed_documents": 1, "failed_documents": 0,
+        "phase": "writing", "phase_number": 3, "phase_count": 5, "phase_completed": 500, "phase_total": 1200,
+    }
     store._update_workspace_state("group:g-1", lambda state: state.update(build={**progress, "note": "internal"}))
     status = world.get("group/g-1/status", user=MEMBER)
     assert (status["published_version"], status["building_version"], status["build"]) == (1, 2, progress)
@@ -474,6 +488,24 @@ def test_reads_stay_on_the_published_version_while_the_next_one_builds(world):
     store.publish_version("group:g-1", 2)
     status = world.get("group/g-1/status")
     assert (status["published_version"], status["building_version"], status["build"]) == (2, None, None)
+
+
+def test_only_the_people_who_run_the_workspace_start_a_failed_build_again(world):
+    publish(world)
+    world.rebuild(OWNER, 409)
+    job = store.queue_graph_job("group:g-1", store.JOB_BUILD_VERSION)
+    job = store.claim_graph_job(job, 300)
+    store.finish_graph_job(job, status="failed", error="The graph could not be built.", failure_code="unexpected")
+    for user, can_rebuild in ((OWNER, True), (MEMBER, False)):
+        status = world.get("group/g-1/status", user=user)
+        assert (status["status"], status["can_rebuild"]) == ("failed", can_rebuild)
+        assert status["failure"]["message"] == "The graph could not be built." and status["failure"]["retry_at"] is None
+    world.rebuild(MEMBER, 403)
+    world.rebuild(OUTSIDER, 403)
+    status = world.rebuild(OWNER, 200)
+    assert (status["status"], status["failure"], status["can_rebuild"]) == ("queued", None, False)
+    world.groups["g-1"]["knowledge_graph"] = {"enabled": False}
+    world.rebuild(OWNER, 403)
 
 
 def test_bad_arguments_are_refused_and_large_ones_are_cut_back(world):

@@ -139,6 +139,11 @@ from functions_control_center_metrics import (
     enhance_public_workspace_with_activity,
     enhance_user_with_activity,
 )
+from functions_knowledge_graph_reads import KnowledgeGraphReadError
+from functions_knowledge_graph_rebuild import rebuild_graph_as_administrator
+from functions_knowledge_graph_storage import (
+    read_knowledge_graph_overview,
+)
 from functions_knowledge_graph_storage import read_knowledge_graph_overview
 from functions_debug import debug_print
 from functions_appinsights import log_event
@@ -6196,6 +6201,25 @@ def register_route_backend_control_center(bp):
         except Exception as e:
             debug_print(f"Error exporting activity trends: {e}")
             return jsonify({'error': 'Failed to export data'}), 500
+
+    @bp.route('/api/admin/control-center/knowledge-graph/<scope_type>/<scope_id>/rebuild', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @control_center_required('admin')
+    def api_rebuild_workspace_knowledge_graph(scope_type, scope_id):
+        """Read what failed in a workspace's knowledge graph again and build a new version."""
+        user = session.get('user') or {}
+        try:
+            rebuild_graph_as_administrator(user.get('oid') or user.get('sub'), scope_type, scope_id)
+            return jsonify({'queued': True}), 202
+        except KnowledgeGraphReadError as error:
+            return jsonify({'error': error.description}), error.code
+        except Exception as error:
+            log_event(
+                '[KNOWLEDGE_GRAPH] A build could not be started from Control Center.',
+                extra={'scope_type': scope_type, 'error_type': type(error).__name__}, level=logging.ERROR,
+            )
+            return jsonify({'error': 'The build could not be started. Try again.'}), 500
 
     # Data Refresh API
     @bp.route('/api/admin/control-center/refresh', methods=['POST'])

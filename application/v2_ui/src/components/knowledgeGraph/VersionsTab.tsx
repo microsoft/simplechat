@@ -3,7 +3,7 @@
 // the workspace, the versions before it.
 
 import {
-    knowledgeGraphSourceSummary, type KnowledgeGraphClient, type KnowledgeGraphStatus, type KnowledgeGraphVersionStatus,
+    knowledgeGraphProgress, knowledgeGraphSourceSummary, type KnowledgeGraphClient, type KnowledgeGraphStatus, type KnowledgeGraphVersionStatus,
 } from '../../lib/knowledgeGraph';
 import { formatFileSize } from '../../lib/documentExplorer';
 import { GlassButton, GlassPanel } from '../ui/primitives';
@@ -22,24 +22,18 @@ function when(value: string | null): string {
 }
 
 export function BuildProgress({ status }: { status: KnowledgeGraphStatus }) {
-    if (status.building_version === null) return null;
-    const { build } = status;
-    const done = build ? build.completed_documents + build.failed_documents : 0;
-    const percent = build && build.total_documents ? Math.min(100, Math.round((done / build.total_documents) * 100)) : 0;
+    const progress = knowledgeGraphProgress(status);
+    if (!progress) return null;
     return (
         <div className="space-y-1.5">
             <p className="text-xs text-text-2">
-                Building version {status.building_version}
-                {build ? `: ${done.toLocaleString()} of ${build.total_documents.toLocaleString()} files read` : ''}
-                {build?.failed_documents ? `, ${build.failed_documents.toLocaleString()} failed` : ''}.
+                {progress.detail}
                 {status.published_version !== null ? ` Version ${status.published_version} stays in use until it's ready.` : ''}
             </p>
-            {build ? (
-                <div role="progressbar" aria-label={`Building version ${status.building_version}`} aria-valuemin={0} aria-valuemax={100}
-                    aria-valuenow={percent} className="h-1.5 max-w-sm overflow-hidden rounded-full bg-surface-sunken">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
-                </div>
-            ) : null}
+            <div role="progressbar" aria-label={progress.label} aria-valuemin={0} aria-valuemax={100}
+                aria-valuenow={progress.percent} className="h-1.5 max-w-sm overflow-hidden rounded-full bg-surface-sunken">
+                <div className="h-full rounded-full bg-accent" style={{ width: `${progress.percent}%` }} />
+            </div>
         </div>
     );
 }
@@ -72,8 +66,8 @@ export function VersionsTab({ client, status, canSeeVersions }: {
                     )}
                     {heldBesideDocuments ? <p className="text-xs text-text-2">Besides documents it holds {heldBesideDocuments}.</p> : null}
                     <BuildProgress status={status} />
-                    {status.status === 'queued' ? <p className="text-xs text-text-2">Changes are waiting to be read into the next version.</p> : null}
-                    {status.status === 'failed' ? <p className="text-xs text-warn">The last build failed. A new one starts when a file changes.</p> : null}
+                    {status.status === 'queued' && !status.reading && !status.failure
+                        ? <p className="text-xs text-text-2">Changes are waiting to be read into the next version.</p> : null}
                 </GlassPanel>
             </section>
             {canSeeVersions ? (
