@@ -151,6 +151,8 @@ def document(document_id, workspace_id="public-a", **changes):
         "upload_date": "2026-09-01T12:00:00Z",
         "_ts": int((datetime.now(timezone.utc) - timedelta(days=2)).timestamp()),
         "blob_path": f"{PRIVATE_TEXT}/{document_id}.pdf",
+        "geo_features_blob_path": f"{PRIVATE_TEXT}/geo-features/{document_id}/features.ndjson",
+        "geo_features_index_path": f"{PRIVATE_TEXT}/geo-features/{document_id}/features.index.json.gz",
         "document_actions": ["delete", "manage"],
     }
     value.update(changes)
@@ -657,6 +659,7 @@ def test_private_fields_never_leak(environment, path):
     body = response.get_data(as_text=True)
     assert PRIVATE_TEXT not in body
     assert "blob_path" not in body
+    assert "geo_features" not in body
 
 
 def test_membership_revoked_after_query_denies(environment):
