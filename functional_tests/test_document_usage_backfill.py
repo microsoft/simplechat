@@ -19,13 +19,23 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
-from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExistsError, CosmosResourceNotFoundError
+from azure.cosmos import CosmosDict
+from azure.cosmos.exceptions import (
+    CosmosAccessConditionFailedError,
+    CosmosHttpResponseError,
+    CosmosResourceExistsError,
+    CosmosResourceNotFoundError,
+)
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 if str(APP) not in sys.path:
     sys.path.insert(0, str(APP))
 
 MODULES = ("functions_document_usage", "functions_document_usage_backfill")
+
+
+def point_response(item):
+    return CosmosDict(deepcopy(item), response_headers={})
 
 
 class Pages(list):
@@ -49,13 +59,13 @@ class Container:
     def _write(self, body):
         self.writes += 1
         self.items[(body[self.partition], body["id"])] = {**deepcopy(dict(body)), "_etag": str(self.writes)}
-        return body
+        return point_response(self.items[(body[self.partition], body["id"])])
 
     def read_item(self, item, partition_key, response_hook=None):
         self._report(response_hook, 1, {})
         if (partition_key, item) not in self.items:
             raise CosmosResourceNotFoundError(status_code=404, message="Not found")
-        return deepcopy(self.items[(partition_key, item)])
+        return point_response(self.items[(partition_key, item)])
 
     def create_item(self, body, response_hook=None):
         if self.failures:
@@ -68,6 +78,8 @@ class Container:
         return self._write(body)
 
     def replace_item(self, item, body, etag=None, match_condition=None, response_hook=None):
+        if match_condition and self.items[(body[self.partition], item)]["_etag"] != etag:
+            raise CosmosAccessConditionFailedError(status_code=412, message="Changed")
         self._report(response_hook, 9, {})
         return self._write(body)
 
@@ -81,6 +93,9 @@ class Container:
             raise CosmosHttpResponseError(status_code=412, message="Precondition failed")
         for operation in patch_operations:
             stored[operation["path"][1:]] = operation["value"]
+        self.writes += 1
+        stored["_etag"] = str(self.writes)
+        return point_response(stored)
 
     def query_items(self, query, parameters=(), enable_cross_partition_query=False, response_hook=None):
         assert enable_cross_partition_query
