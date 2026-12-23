@@ -64,6 +64,7 @@ from functions_collaboration import (
     is_group_collaboration_conversation,
     persist_collaboration_message,
 )
+from functions_document_version_receipt import ARRIVAL_GENERATED
 from functions_document_intake import process_document_upload_background
 from functions_documents import (
     allowed_file,
@@ -2703,6 +2704,7 @@ def _upload_generated_document_for_current_user(
                 status=initial_status,
                 source_file_path=temp_file_path,
                 screening_exemption=generated_screening_exemption(),
+                arrival=ARRIVAL_GENERATED,
             )
             update_document(
                 document_id=document_id,
@@ -2719,6 +2721,7 @@ def _upload_generated_document_for_current_user(
                 status=initial_status,
                 source_file_path=temp_file_path,
                 screening_exemption=generated_screening_exemption(),
+                arrival=ARRIVAL_GENERATED,
             )
             update_document(
                 document_id=document_id,

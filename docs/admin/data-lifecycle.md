@@ -237,6 +237,14 @@ has no effect yet. See
 | Longest access (days) | The most days one approval can last. Lowering it also shortens access already given. | 30 | `conversation_access_max_days`; 1 to 365 |
 | What approved readers see | The whole conversation, or only turns that used the group's documents. Documents from other workspaces are never named. | The whole conversation | `conversation_access_content_scope` |
 
+**Hash each document version and show every version** (`enable_document_version_hashes`, off by
+default) records the SHA-256 hash of each file as it arrives in a personal, group or public
+workspace, with who brought it in, when and how. In the new interface, people can then open the
+list of a document's versions from the documents list. Anyone who can see a document can see who
+added each version. Turn it on before the files you need hashes for are added: earlier versions
+show **Not recorded**. See
+[Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
+
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 

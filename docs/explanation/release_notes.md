@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.384)**
+
+#### New Features
+
+*   **See Every Version of a Document, With Its Hash**
+    *   Select the arrow beside a document to see all its versions. Each one shows the SHA-256 hash of the file as it arrived, its size, who added it, when, and how: upload, file sync, chat, generated file or workflow.
+    *   It works in personal, group and public workspaces. Anyone who can see a document can see who added each version, including in public workspaces.
+    *   Versions added while the setting is off show **Not recorded** and are not hashed later. A version that is held or waiting for approval hides its hash.
+    *   Older versions can't be opened or downloaded from the list.
+    *   Administrators turn it on with **Hash each document version and show every version** under Data Lifecycle. It is off by default.
+    *   (Ref: `functions_document_version_receipt.py`, `functions_documents.py`, `DocumentVersionList.tsx`, `DOCUMENT_VERSION_HASHES.md`)
+
 ### **(v1.0.375)**
 
 #### New Features
