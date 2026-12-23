@@ -44,6 +44,12 @@ def image_extension(mime_type):
     return _EXTENSIONS.get(str(mime_type or "").lower(), ".png")
 
 
+def served_image_type(mime_type):
+    """The type a file is sent to a browser as: a picture type, whatever the record says."""
+    known = str(mime_type or "").lower()
+    return known if known in _EXTENSIONS else "image/png"
+
+
 def store_image_file(scope, artifact_id, image_bytes, mime_type):
     """Write one version's file and return its location. Every file gets a name of its own."""
     client = _client()

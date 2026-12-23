@@ -6,9 +6,10 @@ Changes made from a conversation go through the block revision routes in ``route
 conversation shows without a reply of its own to hold it.
 """
 
+import io
 import logging
 
-from flask import Response, jsonify, request
+from flask import Response, jsonify, request, send_file
 
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info, login_required, user_required
@@ -53,7 +54,7 @@ from functions_saved_blocks import (
     save_as_new_version,
     save_block,
 )
-from functions_saved_image_files import load_version_file
+from functions_saved_image_files import load_version_file, served_image_type
 from functions_saved_images import (
     download_name,
     image_answer,
@@ -256,13 +257,13 @@ def _send_image(document_id, values):
     mime_type, image_bytes = load_version_file(revision)
     # A version never changes, so its own address can be kept. Whether the person may see it can change.
     kept = "private, max-age=3600" if asked == revision["id"] else "private, no-store"
-    response = Response(image_bytes, mimetype=mime_type, headers={
-        "Cache-Control": kept, "X-Content-Type-Options": "nosniff",
-    })
-    if values.get("download") == "1":
-        response.headers.set(
-            "Content-Disposition", "attachment", filename=download_name(record["title"], mime_type),
-        )
+    download = values.get("download") == "1"
+    response = send_file(
+        io.BytesIO(image_bytes), mimetype=served_image_type(mime_type), as_attachment=download,
+        download_name=download_name(record["title"], mime_type) if download else None,
+    )
+    response.headers["Cache-Control"] = kept
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 
