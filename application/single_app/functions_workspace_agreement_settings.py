@@ -12,7 +12,6 @@ standard group's agreement off and on, keeps the version.
 
 import hashlib
 import json
-from urllib.parse import quote
 
 from functions_activity_logging import log_workspace_agreement_changed
 from functions_authentication import get_current_user_info
@@ -33,14 +32,16 @@ from functions_group_settings_policy import (
     group_settings_read_only,
 )
 from functions_legal_workspace_policy import is_legal_workspace
-from functions_notifications import create_notification
 from functions_settings import get_settings
 from functions_workspace_agreement import has_accepted, record_acceptance
 from functions_workspace_agreement_policy import (
     AGREEMENT_TEXT_MAX_LENGTH,
     ASK_ON,
+    DEFAULT_LEGAL_AGREEMENT_TEXT,
+    DEFAULT_LEGAL_AGREEMENT_VERSION,
     WORKSPACE_AGREEMENT_FIELD,
     current_agreement,
+    default_text_changed,
     stored_agreement,
     text_sha256,
     workspace_agreements_enabled,
@@ -49,7 +50,6 @@ from functions_workspace_agreement_policy import (
 AGREEMENT_FIELDS = ("enabled", "text", "ask_on")
 AGREEMENT_OWNER_REQUIRED = "group_owner_required"
 AGREEMENTS_DISABLED = "workspace_agreements_disabled"
-AGREEMENT_NEEDED_NOTIFICATION_TYPE = "workspace_agreement_needed"
 _EDIT_REFUSALS = {
     AGREEMENT_OWNER_REQUIRED: "Only the group's Owner can change its agreement.",
     AGREEMENTS_DISABLED: "Agreements are turned off for group workspaces.",
@@ -75,11 +75,16 @@ def _require_editor(group, role, settings):
         raise GroupSettingsError(_EDIT_REFUSALS[reason], 403, error_code=reason)
 
 
-def _editable(group, settings):
+def _editable(group):
     """The values the Owner edits, with nothing stored read as the text that applies."""
-    current = stored_agreement(group) or {"enabled": False, "version": 0, "text": "", "ask_on": list(ASK_ON)}
+    # The Owner's own words, without the sentences the platform adds.
+    current = stored_agreement(group)
     if is_legal_workspace(group):
-        current = {**current_agreement(group, settings), "enabled": True}
+        current = {
+            **(current or {"version": DEFAULT_LEGAL_AGREEMENT_VERSION, "text": DEFAULT_LEGAL_AGREEMENT_TEXT}),
+            "enabled": True, "ask_on": list(ASK_ON),
+        }
+    current = current or {"enabled": False, "version": 0, "text": "", "ask_on": list(ASK_ON)}
     return {name: current[name] for name in ("enabled", "version", "text", "ask_on")}
 
 
@@ -101,8 +106,13 @@ def build_workspace_agreement(group, role, user_id, settings):
         "edit_refusal": _edit_refusal(group, role, settings),
     }
     if role == "Owner":
-        values = _editable(group, settings)
+        values = _editable(group)
         payload["editor"] = {**values, "text_max_length": AGREEMENT_TEXT_MAX_LENGTH}
+        if is_legal_workspace(group):
+            # The default is offered, never put in place of a text the Owner wrote.
+            payload["editor"]["default"] = {
+                "text": DEFAULT_LEGAL_AGREEMENT_TEXT, "changed": default_text_changed(group),
+            }
         payload["revision"] = _revision(values)
     return payload
 
@@ -140,8 +150,8 @@ def accept_workspace_agreement(user_id, group_id):
     return build_workspace_agreement(group, role, user_id, settings), 200
 
 
-def _changed_values(group, body, settings):
-    before = _editable(group, settings)
+def _changed_values(group, body):
+    before = _editable(group)
     after = dict(before)
     if "enabled" in body:
         if not isinstance(body["enabled"], bool):
@@ -173,12 +183,12 @@ def update_workspace_agreement(user_id, group_id):
     body, revision = _read_body(AGREEMENT_FIELDS, "Only enabled, text and ask_on can be changed here.")
     if len(body) < 2:
         raise _invalid("Include a change to the agreement.")
-    _changed_values(group, body, settings)
+    _changed_values(group, body)
     change = {}
 
     def apply(fresh):
         _require_editor(fresh, caller_role(fresh, user_id), settings)
-        before, after = _changed_values(fresh, body, settings)
+        before, after = _changed_values(fresh, body)
         if _revision(before) != revision:
             raise GroupSettingsError(GROUP_SETTINGS_CHANGED_MESSAGE, 409, error_code="group_settings_changed")
         change.clear()
@@ -188,6 +198,8 @@ def update_workspace_agreement(user_id, group_id):
             fresh[WORKSPACE_AGREEMENT_FIELD] = {
                 **after, "text_sha256": text_sha256(after["text"]), "updated_at": now, "updated_by": user_id,
             }
+            if is_legal_workspace(fresh):
+                fresh[WORKSPACE_AGREEMENT_FIELD]["default_sha256"] = text_sha256(DEFAULT_LEGAL_AGREEMENT_TEXT)
             fresh["modifiedDate"] = now
         return fresh
 
@@ -199,17 +211,3 @@ def update_workspace_agreement(user_id, group_id):
             before=change["from"], after=change["to"],
         )
     return build_workspace_agreement(committed, caller_role(committed, user_id), user_id, settings), 200
-
-
-def notify_agreement_needed(error, user_id):
-    """Tell the person a run stopped because of them, once for each group and text. Never raises."""
-    create_notification(
-        user_id=user_id,
-        notification_type=AGREEMENT_NEEDED_NOTIFICATION_TYPE,
-        title="Accept a workspace agreement",
-        message=f"Something that runs as you is waiting. {error.public_message}",
-        link_url=f"/v2/groups/{quote(error.group_id, safe='')}",
-        link_context={"workspace_type": "group", "group_id": error.group_id},
-        metadata={"group_id": error.group_id, "agreement_version": error.version},
-        idempotency_key=f"workspace_agreement:{error.group_id}:{error.version}:{user_id}",
-    )

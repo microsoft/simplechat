@@ -59,7 +59,7 @@ from functions_documents import (
     update_document,
     validate_tags,
 )
-from functions_group import assert_group_role, require_group_agreement
+from functions_group import assert_group_role, require_group_run_agreement
 from functions_keyvault import (
     keyvault_file_sync_cleanup_helper,
     keyvault_file_sync_delete_helper,
@@ -76,7 +76,7 @@ from functions_settings import (
     normalize_file_sync_allowed_public_workspace_ids,
 )
 from functions_workspace_agreement_policy import WorkspaceAgreementRequired
-from functions_workspace_agreement_settings import notify_agreement_needed
+from functions_workspace_agreement_notice import notify_agreement_needed
 from functions_workspace_identities import (
     WORKSPACE_IDENTITY_SCOPE_GLOBAL,
     get_workspace_identity,
@@ -2719,12 +2719,15 @@ def _process_file_sync_source(
         if not source.get("enabled", True):
             raise RuntimeError("File sync source is disabled")
         if source["scope_type"] == FILE_SYNC_SCOPE_GROUP:
-            # A scheduled run has nobody present, so it counts as the person who last set up the source.
-            run_as = triggered_by or source.get("updated_by") or source.get("created_by")
+            # A scheduled run counts as the person who last set up the source. One that signs in with the
+            # group's own identity has no person behind it.
+            run_as = triggered_by or (
+                None if source.get("identity_id") else source.get("updated_by") or source.get("created_by")
+            )
             try:
-                require_group_agreement(run_as, _source_scope_id(source), "upload")
+                require_group_run_agreement(_source_scope_id(source), run_as, "upload")
             except WorkspaceAgreementRequired as error:
-                notify_agreement_needed(error, run_as)
+                notify_agreement_needed(error)
                 raise
 
         existing_items = _load_existing_items(source)

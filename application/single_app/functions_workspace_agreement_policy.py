@@ -28,8 +28,9 @@ ASK_ON_UPLOAD = "upload"
 ASK_ON_CHAT = "chat"
 ASK_ON = (ASK_ON_OPEN, ASK_ON_UPLOAD, ASK_ON_CHAT)
 
-# It says only what is true of a legal workspace today. When the case team can read the
-# conversations that use its documents, that is a new default text, which everyone accepts again.
+# It says only what is true of a legal workspace today. A changed text needs a higher version, and
+# everyone in a workspace that uses it accepts again. A text an Owner wrote is never replaced.
+DEFAULT_LEGAL_AGREEMENT_VERSION = 1
 DEFAULT_LEGAL_AGREEMENT_TEXT = (
     "This is a legal workspace for an investigation or a case.\n\n"
     "- It is on legal hold. Its documents, and the conversations that use them, are kept. You may not "
@@ -37,6 +38,14 @@ DEFAULT_LEGAL_AGREEMENT_TEXT = (
     "- Use it only for work on this case.\n"
     "- Share its documents and answers only with people who are allowed to see them."
 )
+
+
+# Facts an agreement must have told a person before something may rely on them, as ``{code: sentence}``.
+# None yet. The change that lets a case team read conversations adds its own here. The platform adds
+# the sentence to the text, below whatever the Owner wrote, so an Owner can't leave it out, and it makes
+# every member accept again.
+CASE_TEAM_READS_CONVERSATIONS = "case_team_reads_conversations"
+AGREEMENT_DISCLOSURES = {}
 
 
 class WorkspaceAgreementError(PublicPermissionError):
@@ -59,10 +68,12 @@ class WorkspaceAgreementRequired(WorkspaceAgreementError):
 
     code = "workspace_agreement_required"
 
-    def __init__(self, group, version):
+    def __init__(self, group, version, user_id=None):
         name = str(group.get("name") or "").strip() or "the group workspace"
         super().__init__(f"Open {name} and accept its agreement, then try again.", group["id"])
         self.version = version
+        # Whose acceptance is missing, for telling them about a run that stopped.
+        self.user_id = user_id
 
 
 class WorkspaceAgreementUnavailable(WorkspaceAgreementError):
@@ -91,23 +102,38 @@ def stored_agreement(group):
         return None
     ask_on = raw.get("ask_on")
     moments = [moment for moment in ASK_ON if moment in ask_on] if isinstance(ask_on, list) else list(ASK_ON)
-    return {"enabled": raw.get("enabled") is True, "version": version, "text": text, "ask_on": moments}
+    return {
+        "enabled": raw.get("enabled") is True, "version": version, "text": text, "ask_on": moments,
+        "default_sha256": raw.get("default_sha256"),
+    }
+
+
+def default_text_changed(group):
+    """Whether the default changed after the Owner of a legal workspace wrote their own text."""
+    stored = stored_agreement(group) if is_legal_workspace(group) else None
+    return bool(
+        stored and stored["default_sha256"] and stored["text"] != DEFAULT_LEGAL_AGREEMENT_TEXT
+        and stored["default_sha256"] != text_sha256(DEFAULT_LEGAL_AGREEMENT_TEXT)
+    )
 
 
 def current_agreement(group, settings):
-    """``{version, text, text_sha256, ask_on}`` that applies to the group now, or ``None``."""
+    """``{version, text, text_sha256, ask_on, disclosures}`` that applies to the group now, or ``None``."""
     stored = stored_agreement(group)
     if is_legal_workspace(group):
         # Always, at every moment, whatever is stored and whether or not the setting is on.
-        stored = stored or {"version": 1, "text": DEFAULT_LEGAL_AGREEMENT_TEXT}
+        stored = stored or {"version": DEFAULT_LEGAL_AGREEMENT_VERSION, "text": DEFAULT_LEGAL_AGREEMENT_TEXT}
         ask_on = list(ASK_ON)
+        disclosures = dict(AGREEMENT_DISCLOSURES)
     elif stored and stored["enabled"] and workspace_agreements_enabled(settings):
         ask_on = stored["ask_on"]
+        disclosures = {}
     else:
         return None
+    text = "\n\n".join((stored["text"], *disclosures.values()))
     return {
-        "version": stored["version"], "text": stored["text"], "text_sha256": text_sha256(stored["text"]),
-        "ask_on": ask_on,
+        "version": stored["version"], "text": text, "text_sha256": text_sha256(text), "ask_on": ask_on,
+        "disclosures": sorted(disclosures),
     }
 
 

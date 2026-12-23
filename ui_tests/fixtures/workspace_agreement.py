@@ -24,7 +24,7 @@ def agreement_answer(role="Owner", *, text="Use it **only** for this case.", ver
         "group_id": "group-a", "group_name": "Group A",
         "agreement": {
             "version": version, "text": text, "text_sha256": f"sha-{version}", "ask_on": ["open", "upload", "chat"],
-            "accepted": accepted,
+            "accepted": accepted, "disclosures": [],
         },
         "required": False, "can_edit": role == "Owner", "edit_refusal": None if role == "Owner" else "group_owner_required",
     }

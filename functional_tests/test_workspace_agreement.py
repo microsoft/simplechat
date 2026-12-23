@@ -24,7 +24,7 @@ from test_support.group_settings_harness import group_settings_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
-for candidate in (ROOT / "ui_tests", ROOT, APP):
+for candidate in (ROOT / "ui_tests" / "fixtures", ROOT / "ui_tests", ROOT, APP):
     sys.path.insert(0, str(candidate))
 
 import functions_control_center_activity_display as display  # noqa: E402
@@ -239,6 +239,108 @@ def test_the_case_details_wait_for_the_agreement(env):
     assert response.get_json()["error_code"] == "workspace_agreement_required"
     accept(env, CASE)
     assert env.call("GET", "/api/groups/case-1/case-details").status_code == 200
+
+
+def test_an_owners_text_is_kept_when_the_default_changes(env, monkeypatch):
+    save(env, CASE, text="For this case.")
+    assert read(env, CASE)["editor"]["default"] == {"text": policy.DEFAULT_LEGAL_AGREEMENT_TEXT, "changed": False}
+    for module in ("functions_workspace_agreement_policy", "functions_workspace_agreement_settings"):
+        monkeypatch.setattr(sys.modules[module], "DEFAULT_LEGAL_AGREEMENT_TEXT", "A newer default.")
+    shown = read(env, CASE)
+    assert shown["agreement"]["text"] == "For this case."
+    assert shown["editor"]["default"] == {"text": "A newer default.", "changed": True}
+    taken = save(env, CASE, text="A newer default.").get_json()
+    assert taken["agreement"]["version"] == 3 and taken["editor"]["default"]["changed"] is False
+
+
+def test_code_can_tell_whether_a_person_was_told_something(env, monkeypatch):
+    agreement = sys.modules["functions_workspace_agreement"]
+    code = policy.CASE_TEAM_READS_CONVERSATIONS
+    save(env, CASE, text="For this case.")
+    env.as_user("member-1")
+    accept(env, CASE)
+    assert agreement.told_at("case-1", "member-1", code) is None
+
+    # Turning it on adds the sentence to the Owner's own text, and everyone accepts again.
+    monkeypatch.setitem(policy.AGREEMENT_DISCLOSURES, code, "The case team can read your conversations.")
+    with pytest.raises(PermissionError):
+        check("member-1", "open", "case-1")
+    assert agreement.told_at("case-1", "member-1", code) is None
+    text = read(env, CASE)["agreement"]["text"]
+    assert text.startswith("For this case.") and text.endswith("The case team can read your conversations.")
+    accept(env, CASE)
+    assert agreement.told_at("case-1", "member-1", code)
+    assert agreement.told_at("case-1", "owner-1", code) is None
+    env.as_user("owner-1")
+    assert read(env, CASE)["editor"]["text"] == "For this case."
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("unavailable")
+
+    monkeypatch.setattr(env.agreements, "query_items", broken)
+    with pytest.raises(policy.WorkspaceAgreementUnavailable):
+        agreement.told_at("case-1", "member-1", code)
+
+
+# --- runs with nobody present, and the system's own work --------------------
+
+def test_only_a_run_with_no_person_uses_the_owners_acceptance(env):
+    run = sys.modules["functions_group"].require_group_run_agreement
+    write_agreement(env)
+    with pytest.raises(policy.WorkspaceAgreementRequired) as refused:
+        run("team-1", None, "upload")
+    assert refused.value.user_id == "owner-1"
+    accept(env)
+    run("team-1", None, "upload")
+    with pytest.raises(policy.WorkspaceAgreementRequired) as refused:
+        run("team-1", "member-1", "upload")
+    assert refused.value.user_id == "member-1"
+    with pytest.raises(policy.WorkspaceAgreementRequired) as refused:
+        run("team-1", "outsider-1", "upload")
+    assert refused.value.user_id is None
+    write_agreement(env, text="Changed.")
+    with pytest.raises(PermissionError):
+        run("team-1", None, "upload")
+
+
+def test_the_systems_own_work_is_never_stopped(env):
+    agreement = sys.modules["functions_workspace_agreement"]
+    write_agreement(env)
+
+    @agreement.system_work()
+    def process():
+        assert check("member-1", "open") == "User" and check("member-1", "chat") == "User"
+        with pytest.raises(PermissionError):
+            check("outsider-1", "open")
+
+    process()
+    with pytest.raises(PermissionError):
+        check("member-1", "open")
+
+
+def test_system_jobs_do_not_ask():
+    """Processing runs inside ``system_work``; the other jobs never reach the check."""
+    documents = ast.parse((APP / "functions_documents.py").read_text(encoding="utf-8"))
+    wrapped = {
+        node.name for node in documents.body if isinstance(node, ast.FunctionDef)
+        and any("system_work" in ast.unparse(item) for item in node.decorator_list)
+    }
+    assert wrapped == {"_process_document_upload_background_impl", "process_metadata_extraction_background"}
+    asking = {
+        "assert_group_role", "require_active_group", "require_group_agreement", "require_group_run_agreement",
+        "require_workspace_agreement", "hybrid_search", "assert_document_available", "assert_document_chunks_available",
+        "read_available_document_bytes",
+    }
+    for name in (
+        "functions_legal_hold.py", "functions_retention_policy.py", "functions_workspace_archive.py",
+        "functions_workspace_archive_package.py", "functions_workspace_conversation_usage.py",
+        "functions_workspace_conversation_usage_backfill.py",
+    ):
+        names = {
+            getattr(node, "id", None) or getattr(node, "attr", None) or getattr(node, "name", None)
+            for node in ast.walk(ast.parse((APP / name).read_text(encoding="utf-8")))
+        }
+        assert not names & asking, name
 
 
 # --- chat requests ----------------------------------------------------------

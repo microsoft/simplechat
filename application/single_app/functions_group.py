@@ -17,8 +17,12 @@ from azure.core import MatchConditions
 
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_appinsights import log_event
-from functions_workspace_agreement import needs_acceptance, require_workspace_agreement
-from functions_workspace_agreement_policy import WorkspaceAgreementUnavailable
+from functions_workspace_agreement import (
+    needs_acceptance,
+    require_workspace_agreement,
+    require_workspace_run_agreement,
+)
+from functions_workspace_agreement_policy import WorkspaceAgreementRequired, WorkspaceAgreementUnavailable
 from functions_workspace_branding import DEFAULT_WORKSPACE_HERO_COLOR
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
@@ -33,6 +37,7 @@ __all__ = [
     "GroupDocumentWriteConflict",
     "assert_group_role",
     "agreed_request_groups",
+    "require_group_run_agreement",
     "check_group_status_allows_operation",
     "delete_group",
     "discover_group_records",
@@ -425,6 +430,23 @@ def require_group_agreement(user_id, group_id, moment):
     group_doc = find_group_by_id(group_id)
     if group_doc and get_user_role_in_group(group_doc, user_id):
         require_workspace_agreement(group_doc, user_id, moment)
+
+
+def require_group_run_agreement(group_id, user_id, moment):
+    """Require the agreement of whoever a run works as. ``None`` means no person: the current Owner counts."""
+    group_doc = find_group_by_id(group_id)
+    if not group_doc:
+        raise LookupError("Group not found")
+    if user_id is None:
+        require_workspace_run_agreement(group_doc, moment)
+        return
+    try:
+        require_workspace_agreement(group_doc, user_id, moment)
+    except WorkspaceAgreementRequired as error:
+        if not get_user_role_in_group(group_doc, user_id):
+            # They left the group, so they can't accept and aren't told about it.
+            error.user_id = None
+        raise
 
 
 def agreed_request_groups(data, group_ids, user_id):

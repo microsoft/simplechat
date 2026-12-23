@@ -726,6 +726,7 @@
     "functions_workspace_branding": "services",
     "functions_workspace_context": "services",
     "functions_workspace_agreement": "services",
+    "functions_workspace_agreement_notice": "services",
     "functions_workspace_agreement_policy": "base",
     "functions_workspace_agreement_settings": "services",
     "functions_workspace_archive": "services",

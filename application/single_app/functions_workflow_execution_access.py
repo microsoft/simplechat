@@ -22,9 +22,9 @@ def _authorize_execution(workflow, actor_user_id, settings):
             )
         except WorkspaceAgreementRequired as error:
             # A scheduled run has nobody present to accept, and nothing accepts for them.
-            from functions_workspace_agreement_settings import notify_agreement_needed
+            from functions_workspace_agreement_notice import notify_agreement_needed
 
-            notify_agreement_needed(error, actor_user_id)
+            notify_agreement_needed(error)
             raise
         if not settings.get("enable_group_workspaces") or not is_group_workflows_enabled_for_group(settings, workflow["group_id"]):
             raise PermissionError("Group workflows are no longer available.")
