@@ -19109,7 +19109,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "82a307d599c21d625a82e2189c509b4ad8e23d86fdb4128fb11cd45ad0245ee5"
+        "module_sha256": "4d5ba4f564b2642c6bdf09b1bd85ba4dd211a2aca6a60ce48802a1eca8283737"
       },
       "classification": "sdk-compatible",
       "contract": "A parameterized query on the scope's owner field; the field name comes from a fixed map. Rows are plain dictionaries, read only, and kept only when this scope owns them.",
@@ -19131,7 +19131,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "82a307d599c21d625a82e2189c509b4ad8e23d86fdb4128fb11cd45ad0245ee5"
+        "module_sha256": "4d5ba4f564b2642c6bdf09b1bd85ba4dd211a2aca6a60ce48802a1eca8283737"
       },
       "classification": "sdk-compatible",
       "contract": "Returns the point document, whose fields callers read as a mapping and never write back. A missing document becomes None; every other SDK error propagates and the job is retried.",
@@ -19153,7 +19153,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "82a307d599c21d625a82e2189c509b4ad8e23d86fdb4128fb11cd45ad0245ee5"
+        "module_sha256": "4d5ba4f564b2642c6bdf09b1bd85ba4dd211a2aca6a60ce48802a1eca8283737"
       },
       "classification": "sdk-compatible",
       "contract": "Three constant queries that project ids. The values are used as scope ids only, and each is checked against the administrator's settings before it is queued.",

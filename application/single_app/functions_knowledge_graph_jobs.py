@@ -95,6 +95,13 @@ from functions_knowledge_graph_queue import (
     queue_source_scan,
     set_document_graph_status,
 )
+from functions_knowledge_graph_records_jobs import (
+    READER_REVISION as RECORDS_READER_REVISION,
+    KnowledgeGraphSourceNotHeldError,
+    get_record_source_revision,
+    is_record_file,
+    read_record_document,
+)
 from functions_knowledge_graph_settings import (
     KNOWLEDGE_GRAPH_SOURCE_SETTINGS,
     get_knowledge_graph_extraction_model_selection,
@@ -236,7 +243,9 @@ RECONCILED_SETTINGS = (
 )
 
 # The readers that open a stored file. A file read by one is read again when its number changes.
-READER_REVISIONS = {"email": EMAIL_READER_REVISION, "tabular": TABULAR_READER_REVISION}
+READER_REVISIONS = {
+    "email": EMAIL_READER_REVISION, "records": RECORDS_READER_REVISION, "tabular": TABULAR_READER_REVISION,
+}
 
 # Two documents of a new workspace must not both propose its types. The store settles it
 # between processes; this saves the second model call within one.
@@ -459,11 +468,14 @@ def _extract_with_model(
     )
     tabular = is_graph_tabular_type(document.get("file_name"))
     is_email = source_type == SOURCE_DOCUMENT and is_email_with_file(document)
+    is_records = source_type == SOURCE_DOCUMENT and is_record_file(document)
     text_revision = _source_revision(text_units)
     if tabular:
         revision = get_tabular_source_revision(document, text_units, settings)
     elif is_email:
         revision = get_email_source_revision(document, text_revision, settings)
+    elif is_records:
+        revision = get_record_source_revision(document, text_revision, settings)
     else:
         revision = text_revision
     cached = get_extraction(source_id, revision)
@@ -477,6 +489,12 @@ def _extract_with_model(
         try:
             if tabular:
                 read = read_tabular_document(document, text_units, ontology, lease, usage, **model_arguments)
+                entities, relationships, tables = read["entities"], read["relationships"], read["tables"]
+            elif is_records:
+                read = read_record_document(
+                    document, text_units, ontology, lease, usage,
+                    lambda units: _read_all_groups(units, ontology, lease, usage, **model_arguments), **model_arguments,
+                )
                 entities, relationships, tables = read["entities"], read["relationships"], read["tables"]
             elif read_before is not None and read_before["ontology_revision"] == ontology["revision"]:
                 entities, relationships = split_model_part(read_before)
@@ -495,7 +513,7 @@ def _extract_with_model(
         _save_extraction(
             job, scope, source_id, revision, entities, relationships, tables=tables, source_type=source_type,
             model=model, ontology_revision=ontology["revision"], usage=dict(usage),
-            per_viewer=per_viewer, text_revision=None if tabular else text_revision,
+            per_viewer=per_viewer, text_revision=None if tabular or is_records else text_revision,
         )
     return revision
 
@@ -558,17 +576,21 @@ def _run_extract_source(job, scope, settings, lease):
             schema = build_schema_extraction(document, text_units)
         if not (schema if is_schema else text_units):
             reason = describe_missing_content(document.get("file_name"))
-    if not (schema if is_schema else text_units):
+    revision = None
+    if is_schema and schema:
+        revision = _extract_schema(job, scope, document, schema)
+    elif not is_schema and text_units:
+        try:
+            revision = _extract_with_model(job, scope, settings, lease, document, text_units)
+        except KnowledgeGraphSourceNotHeldError as not_held:
+            reason = str(not_held)
+    if revision is None:
         set_document_graph_status(
             scope.type, document_id, GRAPH_STATUS_NOT_INCLUDED, reason=reason, graph_version=None,
         )
         queue_graph_build(scope.key, job.get("requested_by"))
         return {"outcome": OUTCOME_NOT_INCLUDED, "source_revision": None}
 
-    if is_schema:
-        revision = _extract_schema(job, scope, document, schema)
-    else:
-        revision = _extract_with_model(job, scope, settings, lease, document, text_units)
     set_document_graph_status(scope.type, document_id, GRAPH_STATUS_EXTRACTED)
     queue_graph_build(scope.key, job.get("requested_by"))
     return {"outcome": OUTCOME_EXTRACTED, "source_revision": revision}

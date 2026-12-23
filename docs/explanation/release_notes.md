@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.444)**
+
+#### New Features
+
+*   **JSON, XML and YAML Files Join the Knowledge Graph as Records**
+    *   Lists of records in a stored JSON, XML or YAML file are read as tables, with records inside records as tables of their own. The names and links in them join the same names from documents and spreadsheets.
+    *   The model says what each column holds and reads only passages with free text, so a large data file no longer costs a reading of all its text. The spreadsheet limits apply here too.
+    *   What the graph says cites the passage of the file that holds it.
+    *   Files already in a graph are read this way once after the upgrade. A file over 50 MB, with over a million values, or that is damaged is left out and says why. A file whose original is not stored is read from its text, as before.
+    *   (Ref: microsoft/simplechat#2243, `functions_knowledge_graph_records.py`, `functions_knowledge_graph_records_jobs.py`, `functions_knowledge_graph_tabular.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_jobs.py`, `test_knowledge_graph_structured_files.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.443)**
 
 #### New Features
