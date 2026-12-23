@@ -657,6 +657,10 @@ This page includes the latest release notes inline. Older release sections are s
 
 #### Bug Fixes
 
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
 *   **Seven CodeQL Notes On Development Are Cleared**
     *   Two application modules no longer import a name they do not use, a third imports it from the module that defines it, and one functional test no longer assigns a variable it never reads.
     *   Four browser tests keep the pytest fixture they import and now reference it in `IMPORTED_FIXTURES`, the form other browser tests use.

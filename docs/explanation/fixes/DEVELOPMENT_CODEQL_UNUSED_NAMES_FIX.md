@@ -17,6 +17,7 @@
 | `application/single_app/functions_orchestration_workflows.py` | | Imports `WORKFLOW_WEB_TASK_KINDS` from `functions_orchestration_registry`, which defines it, instead of through the workflow context module. |
 | `functional_tests/test_orchestration_existing_workflow_answer.py` | `py/unused-local-variable` | Removed the unread `context` module import. The registry assertion beside it is unchanged. |
 | `ui_tests/test_m365_pending_action_cards.py` | `py/unused-import` | Kept `m365_browser`, which the imported `ui` fixture takes by name, and listed it in `IMPORTED_FIXTURES`. |
+| `ui_tests/test_m365_pending_action_cards.py` (follow-up) | `py/unused-import` | Listed `ui` in `IMPORTED_FIXTURES` too. The alert named `ui`, which tests take only as a parameter, so it stayed open after 1.0.412. |
 | `ui_tests/test_content_screening_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
 | `ui_tests/test_admin_shared_ai_connections_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
 | `ui_tests/test_v2_group_document_collaboration.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
