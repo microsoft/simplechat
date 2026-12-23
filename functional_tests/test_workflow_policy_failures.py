@@ -1,7 +1,7 @@
 # test_workflow_policy_failures.py
 """
 Functional regressions for deterministic workflow policy failures.
-Version: 0.261.460
+Version: 1.0.426
 Implemented in: 0.261.362
 
 Real request budgets, durable controllers, task sequence bodies and runtime projections
@@ -38,7 +38,8 @@ from functions_model_endpoint_diagnostics import SanitizedModelEndpointError
 from functions_workflow_context import WorkflowModelClient, wrap_workflow_chat_service, workflow_context_budget_scope
 from functions_workflow_policy_errors import workflow_policy_failure
 from functions_workflow_result_store import WorkflowResultStore
-from functions_workflow_execution import workflow_unit
+from functions_workflow_chat_execution import WorkflowChatExecutionError
+from functions_workflow_execution import note_workflow_effect, workflow_unit
 from functions_workflow_results import persist_workflow_task_result, authorize_workflow_task_result_read
 from model_endpoint_profiles import GenAIMilRequestError
 
@@ -692,3 +693,121 @@ if "config" in sys.modules or "functions_settings" in sys.modules:
     result = subprocess.run([sys.executable, *(["-O"] if optimized else []), "-c", probe],
                             env=environment, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# --- a chat task's Retry count holds for the whole durable run (from 1.0.426) -------------------------
+
+
+def chat_then_note(integration, monkeypatch, *, structured, retries, strategy="continue"):
+    """A chat task that fails, then a task that waits for approval, so the run has a second pass."""
+    workflow, runner, services, make_store = prepare(
+        integration, monkeypatch, structured=structured, retries=retries, strategy=strategy,
+    )
+    workflow["tasks"][0]["chat_execution"] = {
+        "version": 1, "mode": "orchestration", "required_capabilities": [], "visual_requirements": [],
+    }
+    workflow["tasks"].append({
+        **{key: value for key, value in workflow["tasks"][0].items() if key != "chat_execution"},
+        "id": "note", "name": "Write a note", "approval": {"required": True, "message": "Review the note."},
+    })
+    if structured:
+        workflow["flow"]["nodes"].append({"id": "note-node", "kind": "task", "task_id": "note"})
+        workflow["flow"]["outputs"][0]["source"]["node_id"] = "note-node"
+    services["definitions"].upsert_item(workflow)
+    return workflow, runner, services, make_store
+
+
+def decide(make_store, workflow, run_id, choice):
+    control = make_store(workflow, run_id).read()
+    make_store(workflow, run_id).decide(
+        expected_version=control["version"], gate_id=control["gate"]["id"], choice=choice,
+        actor_user_id="owner", request_id=f"{choice}-{control['version']}",
+        prepare_repeat_grant=lambda *args, **kwargs: None,
+    )
+
+
+@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize("retries", [0, 1])
+def test_a_later_pass_does_not_plan_a_failed_chat_task_again(integration, monkeypatch, structured, retries):
+    workflow, runner, services, make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=retries,
+    )
+    tries, items, save_item = [], [], runner["_save_workflow_run_item_record"]
+    runner["_save_workflow_run_item_record"] = lambda wf, item: (items.append(copy.deepcopy(item)), save_item(wf, item))[1]
+
+    def dispatch(attempt, *args, **kwargs):
+        if attempt.get("chat_execution"):
+            tries.append(attempt["_task_try"])
+            raise WorkflowChatExecutionError("The task's chat run failed.", code="step_failed", retryable=True)
+        return {"reply": "The note.", "success": True}
+
+    runner["_execute_workflow_dispatch"] = dispatch
+    run_id, record = run_once(workflow, services)
+    assert record["status"] == "waiting_approval"
+    assert tries == list(range(1, retries + 2))
+    first = [item for item in items if item.get("task_id") == "check"][-1]
+    decide(make_store, workflow, run_id, "approve")
+    runtime_worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
+    # The run came back to the failed task: no new try, and the same failure is stated.
+    assert tries == list(range(1, retries + 2))
+    again = [item for item in items if item.get("task_id") == "check"][-1]
+    assert again["status"] == first["status"] == "failed"
+    assert (again["error_code"], again["error"]) == (first["error_code"], first["error"])
+    assert again["attempt_count"] == first["attempt_count"] == retries + 1
+    assert make_store(workflow, run_id).read()["state"] not in ("queued", "running", "waiting_recovery")
+
+
+@pytest.mark.parametrize("structured", [False, True])
+def test_a_worker_lost_after_a_failure_does_not_give_a_chat_task_a_new_try(integration, monkeypatch, structured):
+    workflow, runner, services, make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=0, strategy="halt",
+    )
+    tries, save_item = [], runner["_save_workflow_run_item_record"]
+
+    class Lost(BaseException):
+        pass
+
+    def dispatch(attempt, *args, **kwargs):
+        tries.append(attempt["_task_try"])
+        raise WorkflowChatExecutionError("The task's chat run failed.", code="step_failed", retryable=True)
+
+    def lose(wf, item):
+        if item.get("status") == "failed":
+            raise Lost()
+        return save_item(wf, item)
+
+    runner.update({"_execute_workflow_dispatch": dispatch, "_save_workflow_run_item_record": lose})
+    run_id = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")["run"]["id"]
+    with pytest.raises(Lost):
+        runtime_worker.continue_durable_workflow_run(workflow, run_id)
+    runner["_save_workflow_run_item_record"] = save_item
+    integration[4].advance()
+    runtime_worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
+    record = services["runs"].read_item(item=run_id, partition_key="owner")
+    assert tries == [1]
+    assert (record["status"], record["error_code"]) == ("failed", "step_failed")
+
+
+@pytest.mark.parametrize("structured", [False, True])
+def test_a_persons_review_still_gives_a_chat_task_its_new_try(integration, monkeypatch, structured):
+    """Retry count 0 bounds the server. The person who reviewed what the task did decides."""
+    workflow, runner, services, make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=0, strategy="halt",
+    )
+    tries = []
+
+    def dispatch(attempt, *args, **kwargs):
+        if not attempt.get("chat_execution"):
+            return {"reply": "The note.", "success": True}
+        tries.append(attempt["_task_try"])
+        if len(tries) == 1:
+            note_workflow_effect()
+        raise WorkflowChatExecutionError("The task's chat run failed.", code="step_failed", retryable=True)
+
+    runner["_execute_workflow_dispatch"] = dispatch
+    run_id, record = run_once(workflow, services)
+    assert record["status"] == "waiting_recovery" and tries == [1]
+    decide(make_store, workflow, run_id, "retry")
+    runtime_worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
+    record = services["runs"].read_item(item=run_id, partition_key="owner")
+    assert tries == [1, 2] and record["status"] == "failed"

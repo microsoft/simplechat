@@ -1,10 +1,11 @@
 # test_guided_user_input_orchestration.py
 """Functional tests for durable user-input waits in real orchestration execution.
 
-Version: 0.261.500
+Version: 1.0.426
 Implemented in: 0.261.411
 Question recovery cache coverage added in: 0.261.412
 The initialized question validator says where a specification is wrong: 0.261.495
+The route that continues an answered form follows the attempt as its request: 1.0.426
 Uses the existing initialized application and SDK-default offline harness.
 """
 
@@ -16,7 +17,7 @@ from flask import Blueprint, Flask, session
 import pytest
 
 from test_action_credentials_orchestration_continuation import (
-    configure_real_credentials, harness, initialized_continuation,  # noqa: F401
+    configure_real_credentials, harness, initialized_continuation, record_followers,  # noqa: F401
 )
 from test_orchestration_action_chart_delivery import ACTION, _enable_action, _normalize, _store
 from test_action_personal_credentials import CredentialContainer, manifest
@@ -84,7 +85,8 @@ def test_question_recovery_responses_are_never_cached(harness, monkeypatch, outc
     assert response.headers.get("Cache-Control") == "no-store"
 
 
-def test_user_input_wait_requires_its_claim_and_preserves_completed_steps(harness, monkeypatch):
+def wait_for_an_answer(harness, monkeypatch):
+    """Run a plan up to the step that asks its person. Returns the waiting run and its question."""
     state = importlib.import_module("functions_action_credential_state")
     owner = importlib.import_module("functions_user_input")
     adapters = importlib.import_module("functions_orchestration_adapters")
@@ -125,6 +127,13 @@ def test_user_input_wait_requires_its_claim_and_preserves_completed_steps(harnes
     frames = list(execution.execute(emit=progress.append))
     waiting = harness.read()
     assert waiting["status"] == "waiting" and "user_input_required" in "".join([*progress, *frames])
+    return waiting, item_id, completed_calls
+
+
+def test_user_input_wait_requires_its_claim_and_preserves_completed_steps(harness, monkeypatch):
+    state = importlib.import_module("functions_action_credential_state")
+    owner = importlib.import_module("functions_user_input")
+    waiting, item_id, completed_calls = wait_for_an_answer(harness, monkeypatch)
     before = deepcopy(waiting["task_results"]["before"])
     authorize = lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1")
     unclaimed = harness.continuation.claim_run_continuation(
@@ -154,6 +163,48 @@ def test_user_input_wait_requires_its_claim_and_preserves_completed_steps(harnes
     assert completed["status"] == "completed"
     assert completed["task_results"]["before"] == before
     assert len(completed_calls) == 1
+
+
+def test_the_route_that_continues_an_answered_form_follows_the_attempt_as_its_request(harness, monkeypatch):
+    """The whole route: the answered form is claimed, its run continues and its request follows it."""
+    state = importlib.import_module("functions_action_credential_state")
+    owner = importlib.import_module("functions_user_input")
+    waiting, item_id, completed_calls = wait_for_an_answer(harness, monkeypatch)
+    before = deepcopy(waiting["task_results"]["before"])
+    item = owner.read_request("owner", item_id)
+    state.replace("owner", item, {"status": "answered", "submission_id": "answer-once"}, item["_etag"])
+
+    routes = importlib.import_module("route_backend_user_input")
+    orchestration_routes = importlib.import_module("route_backend_orchestration")
+    monkeypatch.setattr(routes, "get_current_user_id", lambda: "owner")
+    monkeypatch.setattr(routes, "login_required", lambda function: function)
+    monkeypatch.setattr(routes, "user_required", lambda function: function)
+    monkeypatch.setattr(routes, "close_person_wait_alerts", lambda **kwargs: 0)
+    monkeypatch.setattr(orchestration_routes, "cosmos_conversations_container", harness.conversations)
+    monkeypatch.setattr(orchestration_routes, "cosmos_messages_container", harness.messages)
+    monkeypatch.setattr(importlib.import_module("functions_authentication"), "get_user_profile_image", lambda: None)
+    app = Flask("answered-form")
+    app.secret_key = "local-test-only"
+    blueprint = Blueprint("answered-form", __name__)
+    routes.register_route_backend_user_input(blueprint)
+    app.register_blueprint(blueprint)
+    client = app.test_client()
+    with client.session_transaction() as browser:
+        browser["user"] = {"oid": "owner", "roles": ["User"]}
+        browser["action_credentials_csrf_token"] = "fixture-token"
+    followed_by_its_request = record_followers(monkeypatch)
+
+    response = client.post(
+        f"/api/v2/user-input/{item_id}/continue", json={"submission_id": "answer-once"},
+        headers={"X-CSRFToken": "fixture-token"},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.mimetype == "text/event-stream" and response.get_data(as_text=True)
+    followed_by_its_request()
+    completed = harness.read()
+    assert completed["status"] == "completed" and len(completed_calls) == 1
+    assert completed["task_results"]["before"] == before
+    assert owner.read_request("owner", item_id)["status"] == "completed"
 
 
 def test_planner_question_projection_and_cancellation_keep_sdk_etags(harness, monkeypatch):

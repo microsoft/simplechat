@@ -89,6 +89,26 @@ ask again. No approval is waiting for them.
 The scheduler prepares the next attempt and leaves it to its next selection, by when it was last
 updated. Before it returns to that run, it works on the others that were waiting longer.
 
+Chat shows the turn as working for 10 minutes after the next attempt was prepared:
+
+| | In the 10 minutes | After them, until the attempt starts | When the attempt ends |
+|---|---|---|---|
+| A page that was open and following the turn | Working | Still working. It checks every 5 seconds. | The answer appears by itself |
+| A page opened or reloaded | "Still working on this answer. Another attempt is gathering more and starts on its own." | The failed attempt's reply, which ends "The next attempt follows on its own.", and "A newer attempt of this plan exists." with **View current attempt** | The answer is in the conversation. A page opened in this time shows it when it is opened again. |
+| Another message in the conversation | Refused while the turn is working | Accepted | Accepted |
+
+The scheduler starts the attempt however late it is. How many paused runs ahead of it make it later
+than 10 minutes depends on how long each takes. The scheduler takes four runs, then pauses for 30
+seconds. This is calculated from those numbers, not measured:
+
+| Time each run ahead takes | Runs ahead at which it starts too late |
+|---|---|
+| Almost none, a check that finds nothing to do | About 80 |
+| 15 seconds | About 28 |
+| 60 seconds | About 10 |
+| 93 seconds: a planner reply, a search and an answer | About 7 |
+| 15 minutes, the default limit of an attempt | 1 |
+
 ### The workflow's principal ends with its task
 
 Work that a task hands to another thread carries the task's principal. A call made after the task has
@@ -117,6 +137,30 @@ ended is refused with `PermissionError`.
   checkpoints opens its recovery gate and a person decides, also when **Retry count** is 0. A run
   without them ends with the failure.
 - A task that needs its person (`person_needed_in_workflow`) is not tried again.
+
+### When a failed chat task is tried again
+
+**Retry count** means the same on every engine: how many more times the server may plan and run a
+failed chat task by itself, in the whole run. With 0 it never does.
+
+A run with saved checkpoints comes back to its tasks each time it resumes: after an approval, after
+a wait, or on another worker. It ran a failed task again each time, up to three times, whatever
+**Retry count** said. That happened when the workflow goes on after a failed task, or when the
+worker was lost just after the failure. Each time would now have been a new chat run with a new
+plan. The tries are therefore counted on the task's saved unit (`try`), not in each pass, and a
+task with none left keeps the failure it has.
+
+On a run with saved checkpoints:
+
+| What happened | Who tries again | How many times |
+|---|---|---|
+| The chat run failed, did not act, and the failure may pass | The server, at once | Up to **Retry count** in the whole run. From the fourth start of the task, a person decides |
+| The chat run acted, or may have, and failed | Nobody, until a person chooses **Retry** at the recovery gate | One try for each decision |
+| The failure would repeat, a model quota is spent, or the task needs its person | Nobody | 0 |
+| The worker was lost while the chat run was running, or the task resumes after a wait | The server takes up the same chat run. It is not a new try and has no new plan | Up to three starts, then a person decides |
+| The chat run completed and its result was refused | Nobody. A later pass reads the same chat run | 0 |
+
+A run without saved checkpoints has one pass, so its **Retry count** was already the limit.
 
 ### How long a task can take
 
@@ -148,7 +192,7 @@ Before, the turn ended there.
 | `route_backend_orchestration.py` | Calls both. Its routes are unchanged. |
 | `functions_orchestration_scheduler.py` | Gives an attempt its decision before it runs, and follows it when it ends. |
 | `functions_workflow_chat_execution.py` | Follows a task's failed run, and starts a new run for a new try. |
-| `functions_workflow_runner.py`, `functions_workflow_execution.py`, `functions_workflow_structured_execution.py` | Count a task's tries. |
+| `functions_workflow_runner.py`, `functions_workflow_execution.py`, `functions_workflow_structured_execution.py` | Count a task's tries, and keep a chat task within its **Retry count** when the run resumes. |
 | `route_backend_action_credentials.py` | A run continued by a form or credential answer is followed. |
 
 ## Before and after
@@ -209,14 +253,23 @@ keep the same pace.
 - The scheduler starts the attempt it prepared at its next selection.
 - A task that may have acted opens the recovery gate, or is not tried again. One that only read is.
 - A task inside the runner's own request context runs with the workflow's principal.
+- An attempt that starts after the 10 minutes still puts its answer in the conversation.
+
+`test_workflow_policy_failures.py`: on both engines with saved checkpoints, a failed chat task is
+not planned again when the run resumes or its worker was lost, and a person's **Retry** still gives
+it one try.
+
+`test_guided_user_input_orchestration.py` and `test_action_credentials_orchestration_continuation.py`:
+the two routes that continue a run, after a form and after a credential answer, reach the follower
+with the request's driver.
 
 The tests of the moved code read it where it is now. What they check is the same.
 
 ## Limitations
 
-- For 10 minutes after the scheduler prepares a next attempt, chat shows the turn as still working.
-  With many runs waiting it can start later than that. Until it starts, the chat shows the failed
-  attempt.
+- With many runs waiting, the next attempt that the scheduler prepared can start after the 10
+  minutes for which chat shows the turn as working. What the person sees, and from how many runs, is
+  under [The scheduler hands the next attempt back](#the-scheduler-hands-the-next-attempt-back).
 - A task that needs the person's answer or session still fails and says so
   (`person_needed_in_workflow`). It cannot pause and ask.
 - A chat run that needs roles, whose worker was lost and whose page is closed, still ends at its

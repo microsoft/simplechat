@@ -12121,6 +12121,22 @@ WORKFLOW_EFFECT_FREE_DOCUMENT_ACTIONS = (None, 'none', 'analyze', 'comparison')
 WORKFLOW_EFFECT_FREE_ANY_RUNNER_ACTIONS = ('merge', 'choose')
 
 
+def _chat_task_tries_used(task_workflow, unit, retry_count):
+    """Whether a chat task that failed has no try left that the server may make on its own.
+
+    A durable run comes back to a failed task each time it resumes, and a new try is a new chat run
+    with a new plan. Its tries are counted on its saved unit, so ``retry_count`` holds for the whole
+    run and not for each pass. A unit that may have acted is not decided here: only a person's
+    review lets it run again. Nor is one with no failure of its own (no ``error_code``), whose chat
+    run completed and whose result was refused: a later pass reads that same run (from 1.0.426).
+    """
+    return (
+        (task_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}
+        and unit.get('state') == 'failed' and bool(unit.get('error_code')) and bool(unit.get('replay_safe'))
+        and int(unit.get('try') or 1) > retry_count
+    )
+
+
 def _workflow_task_effect_free(execution_workflow):
     """Whether a task can act only inside the run's own checkpoints, derived from the task.
 
@@ -12933,6 +12949,17 @@ def _execute_workflow_task_sequence(
                 attempt_workflow, runner_audit, consumed_inputs, reference_sources = prepare_task_attempt(
                     task, task_index, document_selection_snapshots,
                 )
+                if durable is not None and _chat_task_tries_used(
+                    attempt_workflow, durable.unit(task_unit_key), retry_count,
+                ):
+                    # A later pass of the run came back to a chat task that already failed.
+                    failed_unit = durable.unit(task_unit_key)
+                    attempt_count = int(failed_unit.get('attempt') or attempt_count)
+                    task_policy_failure = {
+                        key: failed_unit[key] for key in WORKFLOW_FAILURE_FIELDS if failed_unit.get(key) is not None
+                    }
+                    task_error = failed_unit['error']
+                    break
                 if not structured_definition and _get_document_action_config(attempt_workflow).get('type') == DOCUMENT_ACTION_TYPE_ANALYZE:
                     if analysis_checkpoints is None:
                         analysis_checkpoints = _prepare_workflow_analysis_checkpoints(

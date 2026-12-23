@@ -18,6 +18,7 @@ import importlib
 import json
 import sys
 from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -87,6 +88,8 @@ def refuse(follow, monkeypatch, *, times=None, code="recovery_unavailable"):  # 
 
     def admit(data, *args):
         asked.append(data["run_id"])
+        # A driver that asks again and again must fail here and not hang its run.
+        assert len(asked) <= 10, "The next attempt was asked for without end."
         if times is None or len(asked) <= times:
             raise inputs.AttemptRefused({"error": "Refused.", "code": code, "reason_code": "not_now"}, 409)
         return real(data, *args)
@@ -198,8 +201,13 @@ def test_a_refused_start_ends_the_task_at_once_with_its_own_code(workflow_harnes
         run_task(harness)
     monkeypatch.setattr(follow, "_start_next_attempt", real)
     asked, slept = refuse(follow, monkeypatch), []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        assert len(slept) <= 10, "The task waited for a refused start without end."
+
     with pytest.raises(WorkflowChatExecutionError) as failure:
-        run_task(harness, sleep=slept.append)
+        run_task(harness, sleep=sleep)
     _first, second = attempts(harness, FIRST)
     assert failure.value.code == "recovery_unavailable" and second["closed_for"] == "start_refused"
     assert asked == [second["id"]] and slept == []
@@ -389,6 +397,32 @@ def test_the_attempt_a_tick_prepares_waits_behind_the_other_runs(harness, follow
         result, _, _ = tick()
         assert [row["action"] for row in result["runs"]] == ["start"] and not result["errors"], result
         assert attempts(harness, "run-1")[1]["started_at"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_an_attempt_started_after_the_window_still_answers_in_the_conversation(harness, follow, monkeypatch):  # noqa: F811
+    """Chat shows the turn as working for ten minutes. With many paused runs its attempt starts later."""
+    routes = importlib.import_module("route_backend_orchestration")
+    native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch, enable_chat_orchestration_one_turn=True)
+    try:
+        failed, prepared = attempts(harness, "run-1")
+        read = lambda: routes._turn_continuation(attempts(harness, "run-1")[0], None, "owner", harness.settings)
+        assert read() == {"run_id": prepared["id"]}
+        saved = harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)
+        created = datetime.fromisoformat(saved["created_at"]) - timedelta(minutes=11)
+        harness.runs.upsert_item({**saved, "created_at": created.isoformat()})
+        # Past the window nothing says that the turn goes on, and another message is accepted.
+        assert read() is None
+        assert routes._turn_in_progress(CONVERSATION, "owner", harness.settings, "another-turn") is None
+        harness.replies = ["All 37 rows were prepared."]
+        harness.claim_replies = []
+        result, _, _ = tick()
+        assert not result["errors"], result["errors"]
+        late = attempts(harness, "run-1")[1]
+        assert late["started_at"] and late["status"] == "completed", late.get("failure")
+        message = harness.messages.read_item(late["assistant_message_id"], partition_key=CONVERSATION)
+        assert "37 rows" in message["content"] and read() == {"run_id": late["id"]}
     finally:
         native.__exit__(None, None, None)
 

@@ -156,6 +156,8 @@ From 1.0.426 a chat run that a task started is followed as a chat turn is
   keep what the task requires.
 - The unit's `try` counts the tries `retry_count` allows. Each is a new chat run with a new plan.
   A unit that resumes a wait, or that a lost worker left running, keeps its try and its run.
+  The count is for the whole run, so a later pass does not plan a failed chat task again when none
+  is left. Only a person's **Retry** at the recovery gate goes past it.
 - When the saved steps of the chat run show that one acted outside the conversation, or may have, the
   unit is no longer replay-safe. Its failure opens the recovery gate, as for any other task that may
   have acted. `person_needed_in_workflow` is a final failure and is not tried again.
