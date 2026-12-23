@@ -284,6 +284,31 @@ def test_themes_are_listed_with_their_members(two_themes):
     assert get(two_themes, "themes?level=1")["total"] == 0
 
 
+def test_a_theme_is_read_with_its_sub_themes(two_themes):
+    """Counted from what is stored, and counted for a reader who has lost one of the documents."""
+    world = two_themes
+    graph_key = store.get_published_graph_key(SCOPE)
+    nodes, _edges = world.graph()
+    chairs, planes = (nodes[name]["cluster_ids"][0] for name in ("Contoso", "Fabrikam"))
+    store.write_graph_elements(graph_key, [
+        {"id": "cluster-top", "item_type": "cluster", "level": 0, "node_count": 6, "sub_theme_count": 2,
+         "top_node_ids": [nodes["Contoso"]["id"], nodes["Fabrikam"]["id"]]},
+        *({**cluster, "level": 1, "parent_cluster_id": "cluster-top"} for cluster in clusters_of(world).values()),
+        *({**node, "cluster_ids": ["cluster-top", *node["cluster_ids"]]} for node in nodes.values() if node["cluster_ids"]),
+    ])
+    whole = get(world, "themes/cluster-top")
+    assert whole["theme"]["entity_count"] == 6 and whole["theme"]["sub_theme_count"] == 2
+    assert {theme["id"] for theme in whole["sub_themes"]} == {chairs, planes}
+    assert get(world, "themes?level=1&parent=cluster-top")["total"] == 2
+    assert get(world, f"themes/{chairs}")["theme"]["parent_id"] == "cluster-top"
+
+    del world.documents["group"].items["d2"]
+    left = get(world, "themes/cluster-top")
+    assert left["theme"]["entity_count"] == 3 and left["theme"]["sub_theme_count"] == 1
+    assert [theme["id"] for theme in left["sub_themes"]] == [chairs]
+    assert get(world, "themes?level=1&parent=cluster-top")["total"] == 1
+
+
 def test_bad_arguments_and_unknown_themes(two_themes):
     assert get(two_themes, "themes?level=2", status=400)["error"]
     assert get(two_themes, "themes/cluster-none", status=404)["error"]
