@@ -18,7 +18,7 @@ import type {
     WorkspaceDocument,
 } from './types';
 import { isScreeningAvailable } from './contentScreening';
-import { isDocumentProcessingFailure } from './documentProcessingStatus';
+import { isDocumentProcessingFailure, isDocumentWaitingForInput } from './documentProcessingStatus';
 
 /* -------------------------------------------------------------------------- */
 /* Query state                                                                 */
@@ -337,7 +337,7 @@ export function commonTags(documents: readonly WorkspaceDocument[]): string[] {
 /* Document state                                                              */
 /* -------------------------------------------------------------------------- */
 
-export type DocumentState = 'ready' | 'processing' | 'error' | 'pending_approval';
+export type DocumentState = 'ready' | 'processing' | 'error' | 'pending_approval' | 'needs_input';
 
 export interface DocumentStatus {
     state: DocumentState;
@@ -379,6 +379,10 @@ export function documentStatus(document: WorkspaceDocument): DocumentStatus {
 
     if (document.shared_approval_status === 'not_approved') {
         return { state: 'pending_approval', percent: 100, label: 'Pending approval' };
+    }
+
+    if (isDocumentWaitingForInput(document.status)) {
+        return { state: 'needs_input', percent: 0, label: 'Coordinate system needed' };
     }
 
     const raw = document.percentage_complete;

@@ -34,6 +34,10 @@ def browser():
                 get_current_user_info=lambda: {"displayName": f"Name of {STATE['signed_in']}"},
                 login_required=_undecorated, user_required=_undecorated,
             ),
+            # The snapshot route gives layers their tile tokens. No test here draws a tile, so no action is read.
+            "functions_global_actions": _stub("functions_global_actions", get_global_action=lambda *args, **kwargs: None),
+            "functions_group_actions": _stub("functions_group_actions", get_group_action=lambda *args, **kwargs: None),
+            "functions_personal_actions": _stub("functions_personal_actions", get_personal_action=lambda *args, **kwargs: None),
             "swagger_wrapper": _stub(
                 "swagger_wrapper", get_auth_security=lambda: [], swagger_route=lambda **kwargs: _undecorated,
             ),

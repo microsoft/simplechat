@@ -105,6 +105,7 @@ from functions_mcp_operations import (
 )
 from functions_simplechat_endpoint import SIMPLECHAT_DEFAULT_ENDPOINT
 from functions_bitbucket_operations import BitbucketError, normalize_bitbucket_manifest
+from geospatial_settings import GEOSPATIAL_PLUGIN_TYPE, geospatial_setting_errors
 from planetary_computer_settings import PLANETARY_COMPUTER_PLUGIN_TYPE, planetary_computer_setting_errors
 from functions_agent_delegation import AGENT_ACTION_VALIDATION_ERROR, AGENT_PLUGIN_TYPE, validate_agent_action_manifest
 from json_schema_validation import validate_plugin_auth_type_allowed
@@ -588,6 +589,9 @@ class PluginHealthChecker:
             errors.extend(
                 SettingError(message, setting) for message, setting in planetary_computer_setting_errors(manifest)
             )
+
+        elif plugin_type == GEOSPATIAL_PLUGIN_TYPE:
+            errors.extend(SettingError(message, setting) for message, setting in geospatial_setting_errors(manifest))
 
         elif plugin_type == ROCKSDB_PLUGIN_TYPE:
             errors.extend(PluginHealthChecker._validate_rocksdb_manifest(manifest))

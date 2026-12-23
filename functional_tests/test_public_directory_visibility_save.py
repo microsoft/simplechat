@@ -91,6 +91,8 @@ def load_settings_route(stored_settings):
     namespace = {
         "APPROVAL_MODES": (),
         "AI_NOTICE_USER_SETTINGS_KEY": "aiNoticeDismissal",
+        "ARTIFACT_SAVE_MODE_SETTING": "artifactSaveMode",
+        "is_artifact_save_mode": lambda value: value in ("always", "ask", "never"),
         "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion",
         "VERSION": "1.0.182",
         "normalize_latest_features_hidden_version": (

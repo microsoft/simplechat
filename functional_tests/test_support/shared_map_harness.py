@@ -309,7 +309,7 @@ def shared_map_modules():
             "functions_azure_maps_lookup_limits", build_lookup_limiter=lambda settings: LookupCounter(),
         ),
         "functions_outbound_destinations": _stub("functions_outbound_destinations", OutboundDestinationError=type("OutboundDestinationError", (Exception,), {})),
-        "functions_outbound_http": _stub("functions_outbound_http", guarded_probe_request=None),
+        "functions_outbound_http": _stub("functions_outbound_http", guarded_probe_request=None, create_guarded_session=None),
         "utils_cache": _stub("utils_cache", invalidate_document_cache=lambda *args, **kwargs: None),
         "functions_settings": _stub("functions_settings", get_settings=lambda: STATE["settings"]),
         "functions_authentication": _stub(

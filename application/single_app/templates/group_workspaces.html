@@ -847,6 +847,8 @@ app_settings.app_title }} {% endblock %} {% block head %}
           </div>
         </div>
 
+        <section id="group-save-requests" class="mb-3 d-none" aria-label="Files waiting for approval"></section>
+
         <!-- Bulk Actions Bar (shown when documents are selected) -->
         <div id="groupBulkActionsBar" class="alert alert-info py-2 mb-2" style="display: none;">
           <div class="d-flex align-items-center justify-content-between">
@@ -3662,7 +3664,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     const pctString = String(doc?.percentage_complete ?? "");
     const pct = /^\d+(\.\d+)?$/.test(pctString) ? parseFloat(pctString) : 0;
     const docStatus = doc?.status || "";
-    const hasError = window.DocumentStatus.isFailure(docStatus);
+    const hasError = window.DocumentStatus.isStopped(docStatus);
     const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
     return { pct, docStatus, hasError, isComplete };
   }
@@ -3829,7 +3831,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
 
   function getGroupDocumentReprocessDropdownItems(doc) {
     if (!supportsGroupExtractionModeChange(doc)) {
-      return '';
+      return window.DocumentCoordinateSystem?.menuItemHtml(doc, 'group', activeGroupId) || '';
     }
 
     const docId = escapeGroupHtml(String(doc.id || ''));
@@ -4084,7 +4086,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     if (access.requiresApproval) {
       statusBadge = '<span class="badge bg-warning text-dark">Pending Approval</span>';
     } else if (hasError) {
-      statusBadge = '<span class="badge bg-danger">Error</span>';
+      statusBadge = window.DocumentCoordinateSystem?.badgeHtml(doc) || '<span class="badge bg-danger">Error</span>';
     } else if (!isComplete) {
       statusBadge = `<span class="badge bg-info text-dark">Processing ${pct.toFixed(0)}%</span>`;
     } else if (!canChat) {
@@ -4195,7 +4197,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
       : '';
 
     const progressHtml = hasError
-      ? `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeGroupHtml(docStatus || 'Processing error')}</div>`
+      ? window.DocumentCoordinateSystem?.noticeHtml(doc, 'group', activeGroupId, canDelete) || `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeGroupHtml(docStatus || 'Processing error')}</div>`
       : (!isComplete
         ? `<div class="document-item-card__progress"><div class="progress" style="height: 10px;"><div class="progress-bar progress-bar-striped progress-bar-animated bg-info" role="progressbar" style="width: ${pct}%" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div></div><span class="document-item-card__progress-label">${escapeGroupHtml(docStatus)} (${pct.toFixed(0)}%)</span></div>`
         : '');
@@ -4209,7 +4211,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
             <div class="document-item-card__check">
               <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
             </div>
-            <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : getGroupDocumentIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+            <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.iconClass(doc) || getGroupDocumentIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
             <div class="document-item-card__title-wrap">
               <div class="document-item-card__eyebrow">Group document</div>
               <h6 class="card-title mb-1"></h6>
@@ -5517,8 +5519,23 @@ app_settings.app_title }} {% endblock %} {% block head %}
   // Make the function globally available for other components to use
   window.onGroupDocsClearFilters = onGroupDocsClearFilters;
 
+  document.addEventListener("coordinate-system-chosen", () => fetchGroupDocuments());
+
+  function showGroupSaveRequests() {
+    const container = document.getElementById("group-save-requests");
+    const groupId = activeGroupId;
+    if (!container || !groupId) return;
+    import("{{ url_for('static', filename='js/workspace/group-save-requests.js') }}?v={{ config['VERSION'] }}")
+      .then(module => module.loadGroupSaveRequests(container, groupId, {
+        onDecided: refreshCurrentGroupDocumentView,
+        showMessage: showGroupWorkspaceMessage,
+      }))
+      .catch(error => console.error("The files waiting for approval could not be shown.", error));
+  }
+
   function fetchGroupDocuments() {
     if (!groupDocumentsTableBody || !activeGroupId) return; // Need table and active group
+    showGroupSaveRequests();
 
     groupDocumentsTableBody.innerHTML = `
       <tr class="table-loading-row">
@@ -6136,7 +6153,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
     const pctString = String(doc.percentage_complete);
     const pct = /^\d+(\.\d+)?$/.test(pctString) ? parseFloat(pctString) : 0;
     const docStatus = doc.status || "";
-    const hasError = window.DocumentStatus.isFailure(docStatus);
+    const hasError = window.DocumentStatus.isStopped(docStatus);
     const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
     const canManage = ["Owner", "Admin", "DocumentManager"].includes(userRole); // Check role for actions
     const access = getGroupDocumentAccess(doc);
@@ -6157,7 +6174,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
                 `<button class="btn btn-link p-0" onclick="toggleGroupDetails('${docId}')" title="Show/Hide Details">
                     <span id="group-arrow-icon-${docId}" class="bi bi-chevron-right"></span>
                     </button>` :
-                    (hasError ? `<span class="text-danger" title="Processing Error: ${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span>`
+                    (hasError ? `<span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span>`
                              : `<span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span>`)
             }
             </span>
@@ -6431,9 +6448,11 @@ app_settings.app_title }} {% endblock %} {% block head %}
       statusRow.id = `group-status-row-${docId}`; // Distinct prefix
       statusRow.classList.add("document-status-row");
       if (hasError) {
-        statusRow.innerHTML = `<td colspan="4"><div class="alert alert-danger alert-sm py-1 px-2 mb-0 small"><i class="bi bi-exclamation-triangle-fill me-1"></i> Error: ${escapeHtml(
+        const canChooseSystem = canManage && access.isOwnerGroup && (groupStatus === 'active' || groupStatus === 'upload_disabled');
+        // xss-check: ignore - text from the document is escaped, by escapeHtml() or by textContent in DocumentCoordinateSystem.
+        statusRow.innerHTML = `<td colspan="4">${window.DocumentCoordinateSystem?.noticeHtml(doc, 'group', activeGroupId, canChooseSystem) || `<div class="alert alert-danger alert-sm py-1 px-2 mb-0 small"><i class="bi bi-exclamation-triangle-fill me-1"></i> Error: ${escapeHtml(
           docStatus
-        )}</div></td>`;
+        )}</div>`}</td>`;
       } else if (pct < 100) {
         // Still processing
         statusRow.innerHTML = `<td colspan="4"> <div class="progress" style="height: 10px;" title="Status: ${escapeHtml(
@@ -6566,7 +6585,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
             ? parseFloat(pctString)
             : 0;
           const docStatus = doc.status || "";
-          const hasError = window.DocumentStatus.isFailure(docStatus);
+          const hasError = window.DocumentStatus.isStopped(docStatus);
           const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
 
           if (!isComplete && statusRow) {
@@ -8137,7 +8156,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
       const pctStr = String(doc.percentage_complete);
       const pct = /^\d+(\.\d+)?$/.test(pctStr) ? parseFloat(pctStr) : 0;
       const docStatus = doc.status || '';
-      const hasError = window.DocumentStatus.isFailure(docStatus);
+      const hasError = window.DocumentStatus.isStopped(docStatus);
       const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
       const isSelected = groupSelectedDocuments.has(docId);
       const access = getGroupDocumentAccess(doc);
@@ -8150,13 +8169,16 @@ app_settings.app_title }} {% endblock %} {% block head %}
       if (isComplete && !hasError) {
         firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><button class="btn btn-link p-0" onclick="onEditGroupDocument('${docId}')" title="View Metadata"><span class="bi bi-chevron-right"></span></button></span>`;
       } else if (hasError) {
-        firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="Processing Error: ${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
+        firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
       } else {
         firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${isSelected ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span></span>`;
       }
 
-      // Chat button
-      let chatButton = '';
+      // Chat button, or the choice a map file is waiting for
+      let chatButton = window.DocumentCoordinateSystem?.buttonHtml(
+        doc, 'group', activeGroupId,
+        canManage && access.isOwnerGroup && (groupStatus === 'active' || groupStatus === 'upload_disabled'),
+      ) || '';
       if (isComplete && !hasError && canChat) {
         chatButton = `<button class="btn btn-sm btn-primary me-1 action-btn-wide text-start" onclick="searchGroupDocumentInChat('${docId}')" title="Open Chat for Document" aria-label="Open Chat for Document: ${escapeHtml(doc.file_name || 'Untitled')}"><i class="bi bi-chat-dots-fill me-1" aria-hidden="true"></i>Chat</button>`;
       }

@@ -48,6 +48,7 @@ from functions_map_artifact_jobs import (
     refresh_due_map_records,
     run_due_map_copies,
 )
+from functions_saved_block_jobs import refresh_due_block_records
 from functions_keyvault_reminders import (
     KEY_VAULT_SECRET_REMINDER_LOCK_NAME,
     check_due_key_vault_secret_reminders_once,
@@ -1065,9 +1066,26 @@ def check_map_artifacts_once():
     return results
 
 
+def check_saved_blocks_once():
+    """Bring the search summaries of saved charts and diagrams up to date."""
+    results = _run_with_task_lock('saved_block_summaries', 900, refresh_due_block_records)
+    if (results or {}).get('due'):
+        log_event('[SAVED_BLOCKS] Search summaries were updated.', extra=results, level=logging.INFO)
+    return results
+
+
 def run_map_artifact_loop():
-    """Keep shared maps in Documents current: their copies, search summaries and missing records."""
+    """Keep artifacts in Documents current: maps' copies, summaries and records, and saved charts and diagrams."""
     while True:
+        try:
+            check_saved_blocks_once()
+        except Exception as exc:
+            log_event(
+                '[SAVED_BLOCKS] Updating search summaries failed.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
         try:
             check_map_artifacts_once()
         except Exception as exc:

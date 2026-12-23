@@ -27,6 +27,7 @@ APP = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP))
 
 import functions_action_catalog as action_catalog  # noqa: E402
+import geospatial_settings  # noqa: E402
 import planetary_computer_settings as rules  # noqa: E402
 from test_action_connection_test_named_settings import environment, routes  # noqa: E402,F401
 from test_support.app_source import run_definitions  # noqa: E402
@@ -50,11 +51,12 @@ def _save_error(settings):
             "PLANETARY_COMPUTER_PLUGIN_TYPE", "SWITCHED_OFF_MESSAGE", "is_planetary_computer_enabled",
             "planetary_computer_scope_error",
         )},
+        "GEOSPATIAL_PLUGIN_TYPE": geospatial_settings.GEOSPATIAL_PLUGIN_TYPE,
         "get_settings": lambda: settings,
     }
     return run_definitions(
-        "route_backend_plugins.py", {"_planetary_computer_save_error"}, namespace,
-    )["_planetary_computer_save_error"]
+        "route_backend_plugins.py", {"_action_type_save_error"}, namespace,
+    )["_action_type_save_error"]
 
 
 def test_the_type_cannot_be_created_while_off():
@@ -78,7 +80,7 @@ def test_every_save_path_asks():
     tree = ast.parse((APP / "route_backend_plugins.py").read_text("utf-8"))
     asking = {
         node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
-        and any(isinstance(call, ast.Call) and getattr(call.func, "id", "") == "_planetary_computer_save_error"
+        and any(isinstance(call, ast.Call) and getattr(call.func, "id", "") == "_action_type_save_error"
                 for call in ast.walk(node))
     }
     assert {
@@ -125,6 +127,7 @@ def _loader():
     namespace = {
         "deepcopy": deepcopy, "copy_action_manifest": deepcopy, "logging": logging, "log_event": Mock(),
         "planetary_computer_run_refusal": rules.planetary_computer_run_refusal,
+        "geospatial_run_refusal": geospatial_settings.geospatial_run_refusal,
         "is_retired_mcp_stdio": lambda _manifest: False, "is_mcp_action": lambda _manifest: False,
         "resolve_action_type": lambda manifest: manifest["type"],
         "_apply_agent_plugin_runtime_overlays": lambda manifests, **_kwargs: manifests,
