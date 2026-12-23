@@ -611,7 +611,7 @@ def test_the_scheduler_gives_the_held_answer_when_the_next_attempt_is_too_late(
         last = attempts(harness, "run-1")[-1]
         assert not result["errors"] and last["status"] == "completed", (result, last.get("failure"))
         assert "37 rows" in reply_of(harness, last)["content"] and len(harness.model_calls) == calls
-        assert harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)["started_at"] in (None, last["started_at"])
+        assert last["id"] == prepared["id"] and last["closed_for"] == cause
         assert reply_of(harness, holder)["metadata"]["orchestration"]["superseded_by_run_id"] == last["id"]
     finally:
         native.__exit__(None, None, None)
