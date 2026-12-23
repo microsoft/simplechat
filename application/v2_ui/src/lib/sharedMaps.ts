@@ -2,7 +2,8 @@
 // Reading shared maps: the change cards the Azure Maps action leaves on a reply when it uses
 // SimpleChat's shared map server, and the map snapshots the live map panel draws.
 //
-// A shared map belongs to a conversation, not to one reply. The agent opens it, adds places,
+// A shared map is reached through a conversation that shows it or through its record in Documents,
+// and every request says which (MapAccessRef). The agent opens it, adds places,
 // routes and areas over several turns, and groups what it adds into phases. Each write is a new
 // version, so the panel can show the map as it stood at any earlier point.
 //
@@ -203,6 +204,10 @@ export interface SharedMapListItem {
     activeCount: number;
     currentPhase: SharedMapPhaseRef | null;
     updatedAt: string;
+    /** Selected as a source here, rather than made here. */
+    attached: boolean;
+    /** Deleted from the workspace. The conversation keeps showing it as it was. */
+    archived: boolean;
 }
 
 export interface SharedMapList {
@@ -227,6 +232,8 @@ export function readSharedMapList(raw: unknown): SharedMapList {
             activeCount: count(counts.active),
             currentPhase: readPhaseRef(item.current_phase),
             updatedAt: text(item.updated_at),
+            attached: item.attached === true,
+            archived: item.archived === true,
         }];
     }) : [];
     // Most recently changed first: that is the map the conversation is working on.
@@ -257,6 +264,34 @@ export type SharedMapFeature =
     | (FeatureMeta & { kind: 'path'; path: MapPath })
     | (FeatureMeta & { kind: 'area'; area: MapArea });
 
+/** What this reader may do with the map, as SimpleChat worked it out for the path they came by. */
+export interface SharedMapViewerAccess {
+    /** False when the reader sees the last version shown to them and will get no more. */
+    live: boolean;
+    canWrite: boolean;
+    /** Why the map stopped, in words, or empty while it is live. */
+    notice: string;
+}
+
+const FROZEN_NOTICES: Record<string, string> = {
+    deleted: 'This map is no longer in the workspace. You see the last version shown here.',
+    unshared: 'This map is no longer shared with you. You see the last version shown here.',
+};
+const ARCHIVED_NOTICE = 'This map was deleted from the workspace, so it can no longer change.';
+
+function readViewerAccess(raw: UnknownRecord): SharedMapViewerAccess {
+    const access = isRecord(raw.access) ? raw.access : {};
+    const live = access.live !== false;
+    const archived = raw.archived === true;
+    return {
+        live: live && !archived,
+        canWrite: live && !archived && access.can_write === true,
+        notice: !live
+            ? FROZEN_NOTICES[text(access.frozen_reason)] ?? FROZEN_NOTICES.deleted
+            : archived ? ARCHIVED_NOTICE : '',
+    };
+}
+
 export interface SharedMapSnapshot {
     mapId: string;
     title: string;
@@ -271,6 +306,7 @@ export interface SharedMapSnapshot {
     phases: SharedMapPhase[];
     features: SharedMapFeature[];
     view: MapView;
+    access: SharedMapViewerAccess;
 }
 
 function featureMeta(raw: UnknownRecord): FeatureMeta | null {
@@ -351,6 +387,7 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
         phases,
         features,
         view: readView(raw.view, markers, paths, areas),
+        access: readViewerAccess(raw),
     };
 }
 
@@ -389,8 +426,30 @@ export function sharedMapPhaseColor(snapshot: SharedMapSnapshot, phaseId: string
 export const conversationSharedMapsPath = (conversationId: string) =>
     `/api/conversations/${encodeURIComponent(conversationId)}/shared-maps`;
 
-export function sharedMapSnapshotPath(mapId: string, conversationId: string, asOfVersion?: number | null): string {
-    const query = new URLSearchParams({ conversation_id: conversationId });
+/**
+ * How the reader reaches a map: a conversation that shows it, or its record in Documents.
+ *
+ * SimpleChat checks the one named and works out the rest from what it has stored, so this is
+ * never a claim about who owns the map. `workspace` is `personal` or `group:<id>`; without it the
+ * server looks for the record in every workspace the reader can open.
+ */
+export type MapAccessRef = { conversationId: string } | { documentId: string; workspace?: string };
+
+function mapAccessQuery(access: MapAccessRef): URLSearchParams {
+    if ('conversationId' in access) {
+        return new URLSearchParams({ conversation_id: access.conversationId });
+    }
+    return new URLSearchParams({
+        document_id: access.documentId,
+        ...(access.workspace ? { workspace: access.workspace } : {}),
+    });
+}
+
+/** The same text for the same access, so an effect can depend on it. */
+export const mapAccessKey = (access: MapAccessRef): string => mapAccessQuery(access).toString();
+
+export function sharedMapSnapshotPath(mapId: string, access: MapAccessRef, asOfVersion?: number | null): string {
+    const query = mapAccessQuery(access);
     if (asOfVersion) {
         query.set('as_of_version', String(asOfVersion));
     }
@@ -398,8 +457,9 @@ export function sharedMapSnapshotPath(mapId: string, conversationId: string, asO
 }
 
 /** The map's change events. `EventSource` resends the last version it saw when it reconnects. */
-export function sharedMapEventsPath(mapId: string, conversationId: string, sinceVersion: number): string {
-    const query = new URLSearchParams({ conversation_id: conversationId, since_version: String(Math.max(0, sinceVersion)) });
+export function sharedMapEventsPath(mapId: string, access: MapAccessRef, sinceVersion: number): string {
+    const query = mapAccessQuery(access);
+    query.set('since_version', String(Math.max(0, sinceVersion)));
     return `/api/shared-maps/${encodeURIComponent(mapId)}/events?${query.toString()}`;
 }
 

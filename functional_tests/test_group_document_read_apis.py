@@ -44,6 +44,7 @@ from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import load_document_search_sync_definitions
 from test_support.upload_limits import load_upload_limits
 from test_support.versioning import assert_app_version_at_least
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 
 # Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
 _document_owners = importlib.import_module("test_support.document_owners")
@@ -244,6 +245,7 @@ def environment(monkeypatch):
             real_groups = load_real_module(scoped, "functions_group")
             queries = load_real_module(scoped, "functions_document_queries")
             document_namespace = {
+                **workspace_artifact_names(),
                 "re": re, "cosmos_group_documents_container": source,
                 "IMAGE_EXTENSIONS": {"png", "jpg", "jpeg", "bmp", "tiff", "tif", "heif", "heic"},
                 "storage_account_group_documents_container_name": "group-documents",

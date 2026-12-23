@@ -340,6 +340,26 @@ than as separate settings.
 
 Values outside the range are clamped on save rather than rejected.
 
+### Geospatial {#geospatial-card}
+
+Since **1.0.386**, agents can compute distances, areas, buffers and overlaps, and
+convert coordinates between systems. The work is done inside SimpleChat and
+nothing is sent to another service.
+
+Since **1.0.387**, they can also find, count and rank the features of a map file
+in a workspace. This needs **Enhanced Citations**, and works for files uploaded
+while it is on. See the
+[action reference]({{ '/reference/actions/geospatial/' | relative_url }}) for what
+agents can do.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Geospatial Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created, and existing actions stay saved but don't run. | On | `enable_geospatial_action` |
+| Most vertices per geometry | The largest shape an agent can pass to one calculation. | 20,000 | `geospatial_max_vertices`; 100–100,000. |
+| Most features per answer | The most features of a map file one call can return. Counts and totals always cover every match. | 500 | `geospatial_max_features_returned`; 1–500. |
+
 ### Planetary Computer {#planetary-computer-card}
 
 Since **1.0.364**, agents can search satellite imagery, elevation, land cover and
@@ -375,8 +395,15 @@ the URL and token audience to enter here, and gives SimpleChat's managed
 identity the map server's `MapServer.ActOnBehalf` role. The map server reaches
 Azure Maps with its own identity, so actions that use it hold no Azure Maps key.
 
-SimpleChat checks that a person can open the conversation before every map
-call, and the browser only ever talks to SimpleChat, which proxies map reads,
+From **1.0.367**, each map also appears in **Documents**, where people can view,
+share and duplicate it. That needs map server version 0.3.0, so run the deploy
+script again before you upgrade SimpleChat. Maps made earlier are listed
+automatically, and each group's Owner and Admins get one notification about
+theirs. See
+[Workspace artifacts](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_ARTIFACTS.md).
+
+SimpleChat checks that a person can open the conversation or the document before
+every map call, and the browser only ever talks to SimpleChat, which proxies map reads,
 live updates and tiles. See
 [Shared map server design](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/SHARED_MAP_SERVER_DESIGN.md)
 for how it's built.

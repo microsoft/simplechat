@@ -2,7 +2,7 @@
 # test_upload_size_limits.py
 """
 Functional test for the upload size limits.
-Version: 1.0.370
+Version: 1.0.393
 Implemented in: 1.0.343
 
 This test ensures that the default upload limit is 5000 MB with one fallback for every reader,

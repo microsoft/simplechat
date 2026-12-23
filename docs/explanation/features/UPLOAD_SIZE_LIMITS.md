@@ -1,6 +1,6 @@
 # Upload Size Limits
 
-Version: 1.0.370
+Version: 1.0.393
 Implemented in: 1.0.343
 Depends on: the Document Extraction settings and the document upload routes
 Issue: [microsoft/simplechat#2266](https://github.com/microsoft/simplechat/issues/2266), part of [microsoft/simplechat#2264](https://github.com/microsoft/simplechat/issues/2264)

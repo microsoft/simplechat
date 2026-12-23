@@ -26,6 +26,7 @@ import { GlassButton, GlassPanel } from '../ui/primitives';
 import { AssistantMarkdown } from './AssistantMarkdown';
 import { TabularRunStatus } from './TabularRunStatus';
 import { GeneratedArtifactActions } from './GeneratedArtifactActions';
+import { SaveToWorkspaceControl } from './SaveToWorkspaceControl';
 import {
     approvalBlocksDownload,
     artifactFileName,
@@ -272,7 +273,7 @@ export function GeneratedArtifactCard({
     messageId?: string;
     /**
      * Rendered inside a card that already names the file and reports its state, so only what
-     * that card cannot offer is drawn: the approval banner and the download and view controls.
+     * that card cannot offer is drawn: the approval banner and the download, view and save controls.
      */
     embedded?: boolean;
 }) {
@@ -482,9 +483,10 @@ export function GeneratedArtifactCard({
                 </GlassButton>
             )}
 
-            {/* Classic's other two card buttons. The embedded variant belongs to an orchestration
-                file card, which has no equivalent in classic and reports its own state. */}
-            {!embedded && (
+            {/* An orchestration file card reports its own state, so of these it only takes the save. */}
+            {embedded ? (
+                <SaveToWorkspaceControl artifact={artifact} conversationId={conversationId} />
+            ) : (
                 <GeneratedArtifactActions
                     artifact={artifact}
                     conversationId={conversationId}

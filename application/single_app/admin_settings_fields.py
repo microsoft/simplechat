@@ -4519,7 +4519,7 @@ ADMIN_SETTINGS_FIELDS = {
         },
         {
             "key": "enable_geotiff_processing",
-            "type": "boolean",
+            "type": "switch",
             "label": "Read GeoTIFF Files as Map Data",
             "help": (
                 "A TIFF that carries map coordinates is indexed by where it is, its resolution and "
@@ -6358,6 +6358,42 @@ ADMIN_SETTINGS_FIELDS = {
             "min": 60,
             "max": 86400,
             "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+    ],
+    "geospatial-card": [
+        {
+            "key": "enable_geospatial_action",
+            "type": "switch",
+            "label": "Enable Geospatial Actions",
+            "help": (
+                "Lets agents compute distances, areas, buffers and overlaps, and convert coordinates between systems. "
+                "The work is done inside SimpleChat and nothing is sent to another service. While this is off, the "
+                "action type cannot be created and saved actions of the type do not run."
+            ),
+            "default": True,
+        },
+        {
+            "key": "geospatial_max_vertices",
+            "type": "number",
+            "label": "Most Vertices per Geometry",
+            "help": "The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.",
+            "default": 20000,
+            "min": 100,
+            "max": 100000,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
+        },
+        {
+            "key": "geospatial_max_features_returned",
+            "type": "number",
+            "label": "Most Features per Answer",
+            "help": (
+                "The most features of an uploaded map file one call can return, from 1 to 500. Counts and totals always "
+                "cover every feature that matches. Reading a file's features needs Enhanced Citations."
+            ),
+            "default": 500,
+            "min": 1,
+            "max": 500,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
         },
     ],
     "planetary-computer-card": [

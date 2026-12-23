@@ -2,7 +2,7 @@
 # test_map_server_storage_tiles_events.py
 """
 Functional test for the map server's Cosmos DB store, tile proxy and live change events.
-Version: 1.0.75
+Version: 1.0.368
 Implemented in: 0.261.254
 
 This test ensures each map write reaches Cosmos DB as one ETag-conditioned transactional batch with parameterized
@@ -52,7 +52,7 @@ class FakeContainer:
             raise cosmos_exceptions.CosmosResourceNotFoundError(status_code=404, message="Not found")
         return CosmosDict(dict(self.items[(item, partition_key)]), response_headers={})
 
-    def query_items(self, query, parameters, partition_key):
+    def query_items(self, query, parameters, partition_key=None):
         self.queries.append((query, parameters, partition_key))
         results = list(self.query_results)
 
@@ -168,10 +168,26 @@ def test_cosmos_reads_and_queries_are_partitioned_and_parameterized():
     _, parameters, _ = maps.queries[-1]
     assert {"name": "@version", "value": 4} in parameters
 
+    asyncio.run(store.query_layers(map_id))
+    assert maps.queries[-1] == ("SELECT * FROM c WHERE c.type = 'layer'", [], map_id)
+    asyncio.run(store.query_layer_revisions(map_id, ["L-0001"], 4))
+    query, parameters, partition_key = maps.queries[-1]
+    assert "c.type = 'layer_rev'" in query and partition_key == map_id
+    assert parameters == [{"name": "@ids", "value": ["L-0001"]}, {"name": "@version", "value": 4}]
+    assert asyncio.run(store.query_layer_revisions(map_id, [], 4)) == []
+
     asyncio.run(store.delete_link("conversation:c1", map_id))
     assert links.deletes == [(map_id, "conversation:c1")]
     asyncio.run(store.list_links("group:g1"))
     assert links.queries[-1][2] == "group:g1"
+
+    # The listing for SimpleChat's daily job is the only query that reads across maps, one page at a time.
+    maps.query_results = [{"id": map_id, "map_id": map_id, "type": "map", "_etag": '"e1"', "_rid": "r", "_ts": 1}]
+    listed = asyncio.run(store.list_all_maps("map-0' OR 1=1 --", 5000))
+    assert listed == [{"id": map_id, "map_id": map_id, "type": "map"}] and type(listed[0]) is dict
+    query, parameters, partition_key = maps.queries[-1]
+    assert "SELECT TOP 1000 " in query and "c.type = 'map'" in query and "OR 1=1" not in query
+    assert parameters == [{"name": "@after", "value": "map-0' OR 1=1 --"}] and partition_key is None
     print("  Cosmos reads passed.")
     return True
 

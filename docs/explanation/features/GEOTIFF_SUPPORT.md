@@ -1,6 +1,6 @@
 # GeoTIFF Support
 
-Implemented in version: **1.0.370**
+Implemented in version: **1.0.393**
 
 Tracking issues: [#2269](https://github.com/microsoft/simplechat/issues/2269), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)

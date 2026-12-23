@@ -82,6 +82,22 @@ class CosmosMapStore:
             map_id,
         )
 
+    async def query_layers(self, map_id: str) -> List[Dict[str, Any]]:
+        return await self._query(self._maps, "SELECT * FROM c WHERE c.type = 'layer'", [], map_id)
+
+    async def query_layer_revisions(
+        self, map_id: str, layer_ids: Sequence[str], as_of_version: int
+    ) -> List[Dict[str, Any]]:
+        if not layer_ids:
+            return []
+        return await self._query(
+            self._maps,
+            "SELECT * FROM c WHERE c.type = 'layer_rev' AND ARRAY_CONTAINS(@ids, c.layer_id) "
+            "AND c.valid_from_version <= @version AND c.valid_to_version >= @version",
+            [{"name": "@ids", "value": list(layer_ids)}, {"name": "@version", "value": int(as_of_version)}],
+            map_id,
+        )
+
     async def query_changes(self, map_id: str, since_version: int, limit: int) -> List[Dict[str, Any]]:
         # Cosmos needs TOP as a literal; limit is an int the engine already bounded.
         top = max(1, min(1000, int(limit)))
@@ -138,6 +154,20 @@ class CosmosMapStore:
 
     async def list_links(self, scope_key: str) -> List[Dict[str, Any]]:
         return await self._query(self._links, "SELECT * FROM c", [], scope_key)
+
+    async def list_all_maps(self, after_map_id: str, limit: int) -> List[Dict[str, Any]]:
+        top = max(1, min(1000, int(limit)))
+        # No partition key: this is the one query that reads across maps.
+        try:
+            return [
+                _clean(item)
+                async for item in self._maps.query_items(
+                    query=f"SELECT TOP {top} * FROM c WHERE c.type = 'map' AND c.map_id > @after ORDER BY c.map_id ASC",
+                    parameters=[{"name": "@after", "value": after_map_id}],
+                )
+            ]
+        except cosmos_exceptions.CosmosHttpResponseError as exc:
+            raise StoreError(f"Query failed with status {exc.status_code}.") from exc
 
     async def close(self) -> None:
         await self._client.close()

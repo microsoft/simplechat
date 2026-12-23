@@ -20,6 +20,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.core.exceptions import AzureError, ResourceNotFoundError
 from werkzeug.utils import secure_filename
 
+from functions_workspace_artifacts import is_artifact_document
 from content_screening.access import (
     assert_blob_available,
     assert_current_request_sources_available,
@@ -28,11 +29,11 @@ from content_screening.access import (
     get_available_blob_reference,
     read_available_document_bytes,
 )
-from content_screening.contracts import ScreeningError
+from content_screening.contracts import DocumentNotAFileError, ScreeningError
 from excel_workbook_reader import build_excel_table_preview
 from functions_authentication import login_required, user_required, get_current_user_id, get_current_user_info
 from functions_appinsights import log_event
-from functions_artifact_publication import publish_generated_chat_artifact_for_user
+from functions_workspace_saves import cancel_save_request, read_workspace_saves, save_generated_file
 from functions_settings import get_max_file_size_mb, get_settings, enabled_required
 from functions_documents import get_document_blob_storage_info, get_document_record
 from functions_image_formats import ImageFormatError, PREVIEW_VARIANTS, is_image_file_name, to_browser_image
@@ -307,6 +308,9 @@ def register_enhanced_citations_routes(bp):
                 "version": raw_doc.get("version"),
                 "is_current_version": raw_doc.get("is_current_version"),
                 "enhanced_citations": bool(raw_doc.get("enhanced_citations", False)),
+                # A map has no file to show, so the citation opens the live map instead.
+                **({key: raw_doc.get(key) for key in ("document_kind", "artifact_type", "artifact_ref")}
+                   if is_artifact_document(raw_doc) else {}),
             }), 200
 
         except Exception as e:
@@ -853,16 +857,16 @@ def register_enhanced_citations_routes(bp):
                 or str(current_user_info.get("email") or "").strip()
                 or "A workspace member"
             )
-            result = publish_generated_chat_artifact_for_user(
+            result = save_generated_file(
                 user_id,
-                conversation_id=conversation_id,
-                message_id=message_id,
-                destination={
+                conversation_id,
+                message_id,
+                {
                     "workspace_scope": workspace_scope,
                     "group_id": payload.get("group_id"),
                     "public_workspace_id": payload.get("public_workspace_id"),
                 },
-                request_id=payload.get("request_id") or "manual",
+                request_id=payload.get("request_id") or "",
                 requester_display_name=requester_display_name,
                 file_name=file_name,
             )
@@ -881,6 +885,64 @@ def register_enhanced_citations_routes(bp):
                 {"exception_type": type(e).__name__}, debug_only=True,
             )
             return jsonify({"error": "Publication could not be confirmed. Retry the same request."}), 500
+
+    @bp.route("/api/chat_artifacts/saves", methods=["POST"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def read_chat_artifact_workspace_saves():
+        """Return how far each named file of a conversation got into a workspace, and where it would go."""
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Invalid request."}), 400
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({"error": "User not authenticated"}), 401
+        try:
+            return jsonify(read_workspace_saves(
+                user_id, payload.get("conversation_id"), payload.get("message_ids"),
+            )), 200
+        except PermissionError:
+            return jsonify({"error": "You cannot open this conversation."}), 403
+        except LookupError:
+            return jsonify({"error": "Conversation not found."}), 404
+        except ValueError:
+            return jsonify({"error": "Name the conversation and up to 100 of its files."}), 400
+        except Exception as exc:
+            log_event(
+                "[WORKSPACE_SAVES] The saved state of a conversation's files could not be read.",
+                extra={"error_type": type(exc).__name__}, level=logging.ERROR,
+            )
+            return jsonify({"error": "The saved state could not be read. Try again."}), 500
+
+    @bp.route("/api/chat_artifacts/saves/cancel", methods=["POST"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def cancel_chat_artifact_workspace_save():
+        """Withdraw the caller's own request to save a file, while it waits for approval."""
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Invalid request."}), 400
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({"error": "User not authenticated"}), 401
+        try:
+            return jsonify(cancel_save_request(
+                user_id, payload.get("conversation_id"), payload.get("message_id"),
+            )), 200
+        except PermissionError:
+            return jsonify({"error": "You cannot cancel this request."}), 403
+        except LookupError:
+            return jsonify({"error": "This request is no longer waiting."}), 404
+        except ValueError:
+            return jsonify({"error": "This request changed. Refresh the conversation."}), 409
+        except Exception as exc:
+            log_event(
+                "[WORKSPACE_SAVES] A waiting save could not be cancelled.",
+                extra={"error_type": type(exc).__name__}, level=logging.ERROR,
+            )
+            return jsonify({"error": "The cancellation could not be confirmed. Try again."}), 500
 
     @bp.route("/api/enhanced_citations/tabular_preview", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -1099,6 +1161,8 @@ def get_blob_name(raw_doc, workspace_type):
     """
     Determine the correct blob name based on workspace type
     """
+    if is_artifact_document(raw_doc):
+        raise DocumentNotAFileError()
     _, blob_name = get_document_blob_storage_info(raw_doc)
     if blob_name:
         _log_enhanced_citations_debug(

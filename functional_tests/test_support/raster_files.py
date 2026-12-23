@@ -1,8 +1,8 @@
 # raster_files.py
 """Small TIFF files built in a test, georeferenced and not.
 
-Version: 1.0.370
-Implemented in: 1.0.370
+Version: 1.0.393
+Implemented in: 1.0.393
 """
 
 import struct

@@ -899,7 +899,10 @@
                 <i class="bi bi-folder-symlink"></i> Folders + Cards
               </label>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <label class="small text-muted" for="workspace-artifact-save-mode">Files made in chat</label>
+              {% set save_mode_select_id = 'workspace-artifact-save-mode' %}
+              {% include '_artifact_save_mode_select.html' %}
               <button type="button" class="btn btn-sm btn-outline-secondary" id="workspace-toggle-selection-btn">
                 <i class="bi bi-check2-square me-1"></i>Multi-select
               </button>
@@ -2761,6 +2764,7 @@
     });
   </script>
 
+  <script type="module" src="{{ url_for('static', filename='js/artifact-save-preference.js') }}?v={{ config['VERSION'] }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/workspace/workspace-utils.js') }}?v={{ config['VERSION'] }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/workspace/workspace-documents.js') }}?v={{ config['VERSION'] }}"></script>
   <script src="{{ url_for('static', filename='js/workspace/workspace-documents-sharing.js') }}?v={{ config['VERSION'] }}"></script>

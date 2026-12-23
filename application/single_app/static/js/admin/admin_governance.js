@@ -121,6 +121,7 @@ const GOVERNANCE_ACTION_TYPE_ALIASES = {
     document_search: 'document_search',
     search: 'document_search',
     planetary_computer: 'planetary_computer',
+    geospatial: 'geospatial',
     control_center: 'control_center',
 };
 
@@ -142,6 +143,7 @@ const GOVERNANCE_ACTION_TYPE_LABELS = {
     blob_storage: 'Blob Storage',
     document_search: 'Document Search',
     planetary_computer: 'Planetary Computer',
+    geospatial: 'Geospatial',
     control_center: 'Control Center',
 };
 

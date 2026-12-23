@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.370)**
+### **(v1.0.393)**
 
 #### New Features
 
@@ -14,6 +14,73 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Admins can turn it off with **Read GeoTIFF Files as Map Data**, or lower **GeoTIFF Limit (MB)**, under Document Extraction.
     *   New dependencies: `rasterio` 1.5.2 and `affine` 3.0.1. The container image grows by about 119 MB.
     *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `functions_upload_limits.py`, `functions_settings.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_support.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
+### **(v1.0.387)**
+
+#### New Features
+
+*   **Agents Can Find, Count and Rank the Features of an Uploaded Map File**
+    *   The **Geospatial** action has three new functions. They find features inside an area, crossing a shape or within a distance of one, by property values too; count them and total their area and length, by the values of a property; and list the ones closest to a point.
+    *   Every match is counted, and only the features near the place asked about are read. The file never passes through the model.
+    *   A calculation can name a feature by its number, so an agent never copies its coordinates.
+    *   **This needs Enhanced Citations**, because SimpleChat keeps uploaded files only while it is on. It works for map files uploaded to a workspace from this version on. Upload an earlier file again to use it. For any other file the action says what to do.
+    *   An admin can lower how many features one answer lists under Admin Settings, Actions, **Geospatial**.
+    *   (Ref: `functions_geospatial_features.py`, `functions_geospatial_store.py`, `functions_geospatial_operations.py`, `functions_documents.py`, `geospatial_plugin.py`, `test_geospatial_feature_store.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
+### **(v1.0.386)**
+
+#### New Features
+
+*   **Distances, Areas, Buffers and Overlaps Computed in Code**
+    *   A new action type, **Geospatial**, gives an agent five calculations: distance, area and length, buffer, how two shapes lie to each other, and coordinate conversion. Every number names its unit and how it was computed.
+    *   Distances and areas are geodesic on the WGS 84 ellipsoid. Buffers and overlaps use a projection centred on the shapes, and the result gives its largest scale error. Shapes across the 180th meridian or round a pole are handled.
+    *   A shape that is not valid is reported and not measured. It is repaired only when that is asked for, and the result says what changed.
+    *   It is on by default, needs no sign-in and sends nothing to another service. An admin can turn it off, or change the largest shape allowed, under Admin Settings, Actions, **Geospatial**.
+    *   New dependency: `shapely` 2.2.0.
+    *   (Ref: `functions_geospatial_operations.py`, `geospatial_settings.py`, `geospatial_plugin.py`, `route_backend_plugins.py`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_geospatial_operations.py`, `test_geospatial_plugin.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
+### **(v1.0.372)**
+
+#### New Features
+
+*   **Choose Whether Generated Files Are Saved to Your Workspace**
+    *   Each person chooses **Always save**, **Ask every time** or **Never save** for files a conversation makes, such as Word, Excel and PowerPoint files. It is **Ask every time** until changed, so nothing is saved by itself for existing users. The choice is in User Settings and in the header of My workspace documents, in both interfaces.
+    *   **Save to workspace** replaces **Add to workspace** and saves in one press, without a dialog. Orchestrated files have it too. A menu beside it reaches other workspaces.
+    *   The card says how far a file got, also after a reload: saved, with a link to the document; waiting for approval, with **Cancel request**; not approved, with **Save to my workspace**; or why it cannot be saved.
+    *   A public workspace conversation now saves to the person's own workspace. The public workspace is in the menu.
+    *   (Ref: `functions_artifact_save_mode.py`, `functions_workspace_saves.py`, `functions_generated_file_events.py`, `route_enhanced_citations.py`, `SaveToWorkspaceControl.tsx`, `chat-workspace-save.js`, `test_generated_file_workspace_saves.py`, `SAVE_GENERATED_FILES_TO_WORKSPACE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+#### User Interface Enhancements
+
+*   **Group Saves Follow Roles, and Requests Are Decided Together**
+    *   An Owner, Admin or Document Manager saves a generated file to their group directly. Before, their own files waited for approval too. Other members' files still wait.
+    *   The group's documents page lists waiting files grouped by conversation, with **Approve all** and **Reject all**. The group gets one unread notification per conversation, not one per file.
+    *   (Ref: `functions_artifact_publication.py`, `functions_group_save_requests.py`, `GroupSaveRequestsPanel.tsx`, `group-save-requests.js`)
+### **(v1.0.368)**
+
+#### New Features
+
+*   **The Shared Map Server Can Hold Imagery Layers**
+    *   A shared map can keep imagery layers, such as a satellite scene, beside its places, routes and areas. Each change to a layer is a new version of the map, and an earlier version shows the layers and basemap it had.
+    *   This is the groundwork only. Agents can't add layers yet and maps don't draw them; both come in later versions.
+    *   A layer names a scene and how to draw it, and can't hold a web address.
+    *   A map's basemap is now limited to the ones the map server offers: road and imagery by default, or none. Set `MAP_SERVER_ALLOWED_BASEMAPS` on the map server to change the list. **If you gave the map server a basemap outside that list, add it**; the one in `MAP_SERVER_DEFAULT_BASEMAP` is always allowed.
+    *   The map server is now version 0.4.0. Existing maps keep working. Deploying it also covers the map server update that version 1.0.367 needs.
+    *   (Ref: `map_layer_contract.py`, `mapserver/engine.py`, `mapserver/settings.py`, `functions_shared_maps.py`, `test_map_layer_contract.py`, `test_map_server_layers.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
+### **(v1.0.367)**
+
+#### New Features
+
+*   **Shared Maps Are Listed in Documents**
+    *   Every map an agent makes with the shared map server now has an entry in Documents, tagged `map`. View opens the live map, and you can chat with it, select it as a source, share it, rename it and find it by search like any document.
+    *   People you share a map with can view it but not change it. **Duplicate** gives them a copy of their own. In a group, Owners, Admins and Document Managers can duplicate a map into the group.
+    *   A map made in a group conversation goes to the group's documents, and the group's Owner and Admins get a notification.
+    *   Deleting the entry stops the map, and conversations that used it keep showing it. If a map you selected in a conversation is deleted or no longer shared with you, the conversation keeps the version it last showed.
+    *   The `map` tag can't be removed from a map. Renaming or deleting that tag in a workspace changes files only.
+    *   In a shared personal conversation, the other participants now see the owner's map. They can view it but not change it.
+    *   This needs shared map server version 0.3.0. Deploy the map server again first, then upgrade SimpleChat. Maps made before this version are then listed automatically. Public workspaces have no maps, and retention policies skip them.
+    *   (Ref: `functions_workspace_artifacts.py`, `functions_map_artifacts.py`, `functions_map_artifact_jobs.py`, `route_backend_map_artifacts.py`, `route_backend_shared_maps.py`, `mapserver/engine.py`, `MapViewDialog.tsx`, `SharedMapPanel.tsx`, `workspace-artifacts.js`, `test_map_artifacts.py`, `test_artifact_consumer_inventory.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
 ### **(v1.0.366)**
 

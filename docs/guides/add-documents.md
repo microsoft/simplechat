@@ -97,7 +97,7 @@ about the features and, where an agent has the Azure Maps action, have them draw
 | Google Earth | The `.kml` or `.kmz` file |
 | A GPS recording | The `.gpx` file |
 | GeoPackage | The `.gpkg` file. Every feature layer is indexed |
-| Imagery, elevation or another raster | The GeoTIFF `.tif` file, from version **1.0.370**, in a workspace |
+| Imagery, elevation or another raster | The GeoTIFF `.tif` file, from version **1.0.393**, in a workspace |
 | Shapefile | One `.zip` with the `.shp`, `.shx`, `.dbf` and `.prj` files. Add the `.cpg` file if there is one |
 
 Coordinates in another coordinate system are converted to WGS 84 longitude and latitude. The file has to

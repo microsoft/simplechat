@@ -48,6 +48,8 @@
      id="shared-map-viewer"
      data-map-id="{{ map_id }}"
      data-conversation-id="{{ conversation_id }}"
+     data-document-id="{{ document_id }}"
+     data-workspace="{{ workspace }}"
      data-as-of-version="{{ as_of_version }}">
   <div class="d-flex align-items-center gap-2 mb-2">
     <i class="bi bi-map text-primary fs-5" aria-hidden="true"></i>
@@ -56,9 +58,15 @@
       <div class="small text-muted text-truncate" id="shared-map-subtitle">Loading&hellip;</div>
     </div>
     <span class="badge text-bg-secondary" id="shared-map-live" role="status">Connecting</span>
+    {% if document_id %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ '/workspace' if workspace == 'personal' else '/group_workspaces' }}">
+      <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Back to documents
+    </a>
+    {% else %}
     <a class="btn btn-sm btn-outline-secondary" href="/chats?conversationId={{ conversation_id | urlencode }}">
       <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Back to the conversation
     </a>
+    {% endif %}
   </div>
 
   <div id="shared-map-alert" class="alert alert-warning d-none" role="alert"></div>

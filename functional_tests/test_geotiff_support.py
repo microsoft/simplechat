@@ -2,8 +2,8 @@
 # test_geotiff_support.py
 """
 Functional test for GeoTIFF upload (#2269).
-Version: 1.0.370
-Implemented in: 1.0.370
+Version: 1.0.393
+Implemented in: 1.0.393
 
 This test ensures that a TIFF is told apart as map data by its bytes and never its name, that its
 coordinate system, extent, resolution and bands are read without decoding pixels, that a header
@@ -289,7 +289,7 @@ def test_the_upload_job_sends_only_map_data_to_the_raster_path():
 
 
 def test_text_extraction_cannot_be_changed_on_map_data():
-    namespace = {"is_pdf_or_image_file_name": lambda name: True}
+    namespace = {"is_pdf_or_image_file_name": lambda name: True, "is_artifact_document": lambda document: False}
     load_functions(["validate_document_reprocess_source"], namespace)
     allowed, message = namespace["validate_document_reprocess_source"]({"file_name": "dem.tif", "geo_source_format": "GeoTIFF"})
     assert not allowed and "no text extraction" in message

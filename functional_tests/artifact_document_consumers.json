@@ -1,0 +1,173 @@
+{
+  "about": "What each function that reads a document's stored file, or matches documents by file name, does with a workspace artifact (functions_workspace_artifacts). Checked by test_artifact_consumer_inventory.py.",
+  "consumers": {
+    "content_screening/access.py::_active_blob_reference": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_here",
+      "reason": "Refuses with a message that says to open it with View."
+    },
+    "content_screening/access.py::_resolve_blob_document": {
+      "kinds": [
+        "matches_name"
+      ],
+      "treatment": "name_rule",
+      "reason": "Looks up who owns a stored file by its name, which an artifact's file name can't be."
+    },
+    "content_screening/access.py::_resolve_native_evidence": {
+      "kinds": [
+        "matches_name"
+      ],
+      "treatment": "name_rule",
+      "reason": "Matches the name of an uploaded file. An artifact's file name never ends in an uploadable extension."
+    },
+    "content_screening/access.py::assert_blob_available": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "Starts from a stored file, and an artifact is never found as its owner."
+    },
+    "content_screening/access.py::get_available_blob_reference": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "_active_blob_reference refuses an artifact, so no download or viewer gets a path."
+    },
+    "content_screening/access.py::resolve_available_blob_location": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "Starts from a stored file, and an artifact is never found as its owner."
+    },
+    "content_screening/publication.py::source_bytes": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, and this returns nothing for that."
+    },
+    "content_screening/release_cleanup.py::source_exists": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, and this answers that no source exists."
+    },
+    "foundry_agent_runtime.py::_collect_selected_document_file_inputs": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, so nothing is attached. The agent still gets the summary through search."
+    },
+    "functions_documents.py::_archive_previous_document_blob": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, and an artifact is never an earlier version of an upload."
+    },
+    "functions_documents.py::_download_document_source_to_temp_file": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, and this raises that the source is unavailable."
+    },
+    "functions_documents.py::_get_document_family_items_from_document": {
+      "kinds": [
+        "matches_name"
+      ],
+      "treatment": "checked_here",
+      "reason": "An artifact is its own family, and is left out of a file's versions."
+    },
+    "functions_documents.py::_read_verified_xsd_blob": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, and this raises that the source is unavailable."
+    },
+    "functions_documents.py::_workspace_file_name_exists": {
+      "kinds": [
+        "matches_name"
+      ],
+      "treatment": "name_rule",
+      "reason": "Only finds a free name for a chat upload, which an artifact's file name can't take."
+    },
+    "functions_documents.py::create_document": {
+      "kinds": [
+        "matches_name"
+      ],
+      "treatment": "checked_here",
+      "reason": "An upload with the same name starts its own document instead of a new version."
+    },
+    "functions_documents.py::delete_from_blob_storage": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "There are no delete targets for an artifact, so this returns at once."
+    },
+    "functions_documents.py::get_document_blob_delete_targets": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, so deleting a map can never delete a file with its name."
+    },
+    "functions_documents.py::propagate_tags_to_blob_metadata": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "An artifact has no stored file reference, so this returns before looking for one."
+    },
+    "functions_documents.py::validate_document_reprocess_source": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_here",
+      "reason": "Says the item isn't a file, so there is no extraction to change."
+    },
+    "functions_geospatial_features.py::open_feature_store": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_here",
+      "reason": "Refuses an artifact before any path is worked out, and says it is not an uploaded map file."
+    },
+    "functions_group_document_access.py::get_group_document_actions": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "File operations are removed for an artifact, so no source is looked for."
+    },
+    "functions_mixed_source_orchestration.py::_build_authorized_manifest_entry": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, so the entry has no storage locator and is read through its summary."
+    },
+    "functions_public_document_access.py::get_public_document_actions": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "File operations are removed for an artifact, so no source is looked for."
+    },
+    "route_enhanced_citations.py::get_blob_name": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_here",
+      "reason": "Refuses, so no file viewer opens for an artifact."
+    }
+  }
+}

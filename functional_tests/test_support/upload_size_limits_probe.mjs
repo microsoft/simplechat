@@ -1,5 +1,5 @@
 // upload_size_limits_probe.mjs
-// Version: 1.0.370
+// Version: 1.0.393
 // Implemented in: 1.0.343
 // Runs the real classic (static/js/upload-size-limits.js) and V2 (lib/uploadSizeLimits.ts) picker
 // checks against the server's own limit table. test_upload_size_limits.py starts it, passing the

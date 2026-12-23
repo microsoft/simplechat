@@ -17,11 +17,14 @@ import {
     FileType,
     FileVideo,
     Loader2,
+    Lock,
+    Map as MapIcon,
     MapPin,
     type LucideIcon,
 } from 'lucide-react';
 import type { WorkspaceDocument } from '../../lib/types';
 import { documentStatus } from '../../lib/documentExplorer';
+import { isMapDocument } from '../../lib/mapArtifacts';
 import { relativeLuminance } from '../../lib/visualPalettes';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 
@@ -113,10 +116,13 @@ export function DocumentIcon({
     size = 18,
     className,
 }: {
-    document: Pick<WorkspaceDocument, 'file_type' | 'file_name'>;
+    document: Pick<WorkspaceDocument, 'file_type' | 'file_name' | 'document_kind' | 'artifact_type'>;
     size?: number;
     className?: string;
 }) {
+    if (isMapDocument(document)) {
+        return <MapIcon size={size} aria-hidden="true" className={clsx('shrink-0 text-accent', className)} />;
+    }
     const extension = documentExtension(document);
     const Icon = EXTENSION_ICONS[extension] ?? FileText;
     return (
@@ -157,11 +163,14 @@ export function TagChip({
     color,
     onRemove,
     onClick,
+    locked = false,
 }: {
     name: string;
     color?: string;
     onRemove?: () => void;
     onClick?: () => void;
+    /** A tag SimpleChat keeps on the record: shown with a lock and never removable. */
+    locked?: boolean;
 }) {
     const style = color
         ? { backgroundColor: color, color: readableTextColor(color) }
@@ -187,7 +196,13 @@ export function TagChip({
             ) : (
                 <span className="max-w-[10rem] truncate">{name}</span>
             )}
-            {onRemove ? (
+            {locked ? (
+                <span title="SimpleChat adds this tag. It can't be removed.">
+                    <Lock size={10} aria-hidden="true" />
+                    <span className="sr-only">System tag</span>
+                </span>
+            ) : null}
+            {onRemove && !locked ? (
                 <button
                     type="button"
                     onClick={onRemove}

@@ -58,6 +58,20 @@ class RetractFeatureRequest(_Request):
     phase_id: str = Field(default="", max_length=8)
 
 
+class AddLayerRequest(_Request):
+    # map_layer_contract.py checks the layer itself, field by field.
+    layer: Dict[str, Any]
+
+
+class UpdateLayerRequest(_Request):
+    changes: Dict[str, Any]
+    expected_revision: Optional[int] = Field(default=None, ge=1)
+
+
+class RemoveLayerRequest(_Request):
+    reason: str = Field(max_length=10000)
+
+
 # --- Lookups. These limits hold whatever SimpleChat sends. ---
 
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]

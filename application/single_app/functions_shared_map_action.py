@@ -21,6 +21,17 @@ from semantic_kernel.functions import kernel_function
 from agent_execution_context import current_agent_execution
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info
+from functions_document_usage import USE_KIND_SHOWN
+from functions_map_artifacts import (
+    MapAccess,
+    attached_maps,
+    conversation_map_access,
+    list_new_map,
+    map_document_id,
+    note_map_changed,
+    note_map_shown,
+    record_map_use,
+)
 from functions_shared_maps import (
     SHARED_MAP_CHANGE_RENDER_TYPE,
     MapActor,
@@ -140,26 +151,70 @@ class SharedMapActionFunctions:
         )
 
     def _require_writer(self, actor: MapActor) -> None:
-        if not actor.can_write:
+        if actor.can_write:
+            return
+        raise SharedMapError(
+            403,
+            "read_only",
+            "You can view this group's maps but not change them. A group Owner, Admin or Document Manager can."
+            if actor.scope.startswith("group:")
+            else "You can view this conversation's maps but not change them. The person who owns the conversation can.",
+        )
+
+    @staticmethod
+    def _open_items(client: MapServerClient, actor: MapActor) -> List[Dict[str, Any]]:
+        """The conversation's own maps that can still change. A deleted map stays viewable but is not reopened."""
+        items = (client.list_maps(actor, actor.conversation_id) or {}).get("items") or []
+        return [item for item in items if not item.get("archived")]
+
+    def _resolve_map(self, client: MapServerClient, actor: MapActor, map_id: str) -> Tuple[str, MapAccess]:
+        """The map to act on, and how this person may use it.
+
+        The map named; or the conversation's most recently updated map; or one attached from Documents.
+        """
+        target = str(map_id or "").strip()
+        if not target:
+            items = self._open_items(client, actor)
+            attached = attached_maps(actor.conversation)
+            if items:
+                target = str(items[0].get("map_id") or "")
+            elif attached:
+                target = attached[-1]["map_id"]
+            else:
+                raise SharedMapError(
+                    404,
+                    "no_map",
+                    "This conversation has no shared map yet. Call open_map first to create or open one.",
+                )
+        return target, conversation_map_access(actor, target)
+
+    def _writable_map(self, client: MapServerClient, actor: MapActor, map_id: str) -> str:
+        target, access = self._resolve_map(client, actor, map_id)
+        if access.owner_scope != actor.scope:
             raise SharedMapError(
                 403,
                 "read_only",
-                "You can view this group's maps but not change them. A group Owner, Admin or Document Manager can.",
+                "This map was added to the conversation from Documents, so it can be viewed here but not changed. "
+                "Duplicate it from Documents to get a copy you can change.",
             )
+        self._require_writer(access.actor)
+        return target
 
-    def _resolve_map_id(self, client: MapServerClient, actor: MapActor, map_id: str) -> str:
-        """The map to act on: the one named, or the conversation's most recently updated map."""
-        map_id = str(map_id or "").strip()
-        if map_id:
-            return map_id
-        items = (client.list_maps(actor, actor.conversation_id) or {}).get("items") or []
-        if not items:
-            raise SharedMapError(
-                404,
-                "no_map",
-                "This conversation has no shared map yet. Call open_map first to create or open one.",
-            )
-        return str(items[0].get("map_id") or "")
+    def _map_details(self, client: MapServerClient, access: MapAccess, map_id: str) -> Dict[str, Any]:
+        """The map as this person may see it: live, or the last version the conversation showed."""
+        if access.live:
+            details = client.get_map(access.actor, map_id) or {}
+            note_map_shown(access, map_id, int(details.get("version") or 1))
+            return details
+        frozen = client.snapshot(access.actor, map_id, as_of_version=access.pinned_version) or {}
+        phases = frozen.get("phases") or []
+        return {
+            "title": access.frozen_title,
+            "version": access.pinned_version,
+            "current_phase_id": phases[-1].get("id") if phases else None,
+            "phases": phases,
+            "counts": {"active": sum(len(frozen.get(kind) or []) for kind in ("markers", "paths", "areas"))},
+        }
 
     def _run(self, operation: str, callback: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
         try:
@@ -210,6 +265,8 @@ class SharedMapActionFunctions:
             "conversation_id": actor.conversation_id,
             "source_action_name": str((self.manifest or {}).get("name") or ""),
         }
+        if action not in ("show", "create_map") and added + updated + retracted + (action == "start_phase"):
+            note_map_changed(actor, map_id, version)
         result = {"success": True, "render_type": SHARED_MAP_CHANGE_RENDER_TYPE, "summary": summary, "shared_map": change}
         if extra:
             result.update(extra)
@@ -237,7 +294,7 @@ class SharedMapActionFunctions:
         def run() -> Dict[str, Any]:
             client = self._shared_map_client()
             actor = self._shared_map_actor(conversation_id)
-            items = (client.list_maps(actor, actor.conversation_id) or {}).get("items") or []
+            items = self._open_items(client, actor)
             wanted = str(title or "").strip().lower()
             chosen = next((item for item in items if wanted and str(item.get("title") or "").lower() == wanted), None)
             chosen = chosen or (items[0] if items else None)
@@ -251,6 +308,25 @@ class SharedMapActionFunctions:
                     "created": False,
                     "summary": f"Opened the shared map \"{chosen.get('title')}\" at version {chosen.get('version')}.",
                 }
+            attached = next(
+                (item for item in reversed(attached_maps(actor.conversation))
+                 if not wanted or str(item.get("title") or "").lower() == wanted), None,
+            )
+            if attached:
+                target, access = self._resolve_map(client, actor, attached["map_id"])
+                details = self._map_details(client, access, target)
+                return {
+                    "map_id": target,
+                    "title": details.get("title"),
+                    "version": details.get("version"),
+                    "counts": details.get("counts"),
+                    "created": False,
+                    "read_only": True,
+                    "summary": (
+                        f"Opened \"{details.get('title')}\" from Documents. It can be viewed here but not changed; "
+                        "to map something new, call open_map again with a different title."
+                    ),
+                }
             if not create_if_missing:
                 return {"map_id": None, "created": False, "summary": "This conversation has no shared map."}
             self._require_writer(actor)
@@ -263,6 +339,7 @@ class SharedMapActionFunctions:
             phase = next(
                 (item for item in created.get("phases") or [] if item.get("id") == created.get("current_phase_id")), {},
             )
+            list_new_map(actor, created)
             return self._change_result(
                 actor, created["map_id"], created.get("title") or "", "create_map",
                 version=int(created.get("version") or 1), change_id=None, phase=phase,
@@ -284,8 +361,7 @@ class SharedMapActionFunctions:
         def run() -> Dict[str, Any]:
             client = self._shared_map_client()
             actor = self._shared_map_actor()
-            self._require_writer(actor)
-            target = self._resolve_map_id(client, actor, map_id)
+            target = self._writable_map(client, actor, map_id)
             result = client.start_phase(actor, target, {
                 "name": str(name or "").strip(),
                 "description": str(description or "").strip(),
@@ -334,8 +410,7 @@ class SharedMapActionFunctions:
             duplicate_mode = "update" if str(on_duplicate or "").strip().lower() == "update" else "skip"
             client = self._shared_map_client()
             actor = self._shared_map_actor()
-            self._require_writer(actor)
-            target = self._resolve_map_id(client, actor, map_id)
+            target = self._writable_map(client, actor, map_id)
             added: List[Dict[str, Any]] = []
             updated: List[Dict[str, Any]] = []
             skipped = 0
@@ -392,8 +467,7 @@ class SharedMapActionFunctions:
                 raise SharedMapError(400, "no_changes", "Provide the fields to change in changes_json.")
             client = self._shared_map_client()
             actor = self._shared_map_actor()
-            self._require_writer(actor)
-            target = self._resolve_map_id(client, actor, map_id)
+            target = self._writable_map(client, actor, map_id)
             result = client.update_feature(actor, target, str(feature_id or "").strip(), {"changes": changes})
             title = (client.get_map(actor, target) or {}).get("title") or ""
             feature = result.get("feature") or {}
@@ -418,8 +492,7 @@ class SharedMapActionFunctions:
         def run() -> Dict[str, Any]:
             client = self._shared_map_client()
             actor = self._shared_map_actor()
-            self._require_writer(actor)
-            target = self._resolve_map_id(client, actor, map_id)
+            target = self._writable_map(client, actor, map_id)
             result = client.retract_feature(actor, target, str(feature_id or "").strip(), {"reason": str(reason or "").strip()})
             title = (client.get_map(actor, target) or {}).get("title") or ""
             retracted = result.get("retracted") or []
@@ -447,11 +520,11 @@ class SharedMapActionFunctions:
         def run() -> Dict[str, Any]:
             client = self._shared_map_client()
             actor = self._shared_map_actor()
-            target = self._resolve_map_id(client, actor, map_id)
-            details = client.get_map(actor, target) or {}
+            target, access = self._resolve_map(client, actor, map_id)
+            details = self._map_details(client, access, target)
             version = int(details.get("version") or 0)
             changes = client.list_changes(
-                actor, target, since_version=max(0, version - SUMMARY_RECENT_CHANGES), limit=SUMMARY_RECENT_CHANGES,
+                access.actor, target, since_version=max(0, version - SUMMARY_RECENT_CHANGES), limit=SUMMARY_RECENT_CHANGES,
             )
             return {
                 "map_id": target,
@@ -463,7 +536,9 @@ class SharedMapActionFunctions:
                 "recent_changes": [
                     {key: change.get(key) for key in ("version", "action", "phase_id", "added", "updated", "retracted", "labels", "at")}
                     for change in (changes or {}).get("items") or []
+                    if int(change.get("version") or 0) <= version
                 ],
+                "read_only": not access.can_write or access.owner_scope != actor.scope,
             }
 
         return self._run("get_map_summary", run)
@@ -479,8 +554,8 @@ class SharedMapActionFunctions:
         def run() -> Dict[str, Any]:
             client = self._shared_map_client()
             actor = self._shared_map_actor()
-            target = self._resolve_map_id(client, actor, map_id)
-            details = client.get_map(actor, target) or {}
+            target, access = self._resolve_map(client, actor, map_id)
+            details = self._map_details(client, access, target)
             version = int(details.get("version") or 0)
             shown = int(as_of_version or 0)
             if shown and not 1 <= shown <= version:
@@ -498,6 +573,7 @@ class SharedMapActionFunctions:
                     f"in {_plural(len(details.get('phases') or []), 'phase')}."
                 ),
             )
+            record_map_use(actor.conversation, map_document_id(target), USE_KIND_SHOWN, message_id=actor.message_id)
             result["shared_map"]["phases_filter"] = str(phases or "").strip()
             return result
 

@@ -1,0 +1,2425 @@
+{
+ "description": "Raster layers every reader of the layer contract must accept or refuse: map_layer_contract.py in SimpleChat and in the map server, and the browser's readers. An accepted layer is in its stored form; a reader returns it unchanged. The kind is raster, and a map adds the id.",
+ "accepted": [
+  {
+   "name": "a scene with every field",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a mosaic with its date range",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "render": "natural_colour",
+     "items": [
+      "S2C_A",
+      "S2C_B"
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "acquired_from": "2026-08-20T00:00:00Z",
+    "acquired_to": "2026-08-24T18:59:11Z"
+   }
+  },
+  {
+   "name": "a scene that covers a year",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "acquired_from": "2025-01-01T00:00:00Z",
+    "acquired_to": "2026-01-01T00:00:00Z"
+   }
+  },
+  {
+   "name": "undated data",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a ramp legend",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 1,
+     "unit": "index",
+     "stops": [
+      {
+       "value": -1,
+       "color": "#a40126"
+      },
+      {
+       "value": 0,
+       "color": "#fdfdbc"
+      },
+      {
+       "value": 1,
+       "color": "#016937"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a class legend",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "classes",
+     "classes": [
+      {
+       "value": 1,
+       "name": "Water",
+       "color": "#419bdf"
+      },
+      {
+       "value": 2,
+       "name": "Trees",
+       "color": "#397d49"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a group action's GeoCatalog layer",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "geocatalog",
+     "action_id": "act-1",
+     "action_scope": "group",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "True color v1.2",
+     "action_owner_id": "group-1"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a personal action",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "personal",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour",
+     "action_owner_id": "user-1"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "hidden and transparent",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0,
+    "visible": false,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "text that looks like markup or an address stays text",
+   "layer": {
+    "kind": "raster",
+    "title": "<b>Fire</b> see https://example.org/a",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "© https://example.org",
+    "legend": null
+   }
+  }
+ ],
+ "refused": [
+  {
+   "name": "an unknown key",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "url": "https://evil.example/tiles"
+   }
+  },
+  {
+   "name": "an address template",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "tile_url_template": "https://evil.example/{z}/{x}/{y}"
+   }
+  },
+  {
+   "name": "a server field",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "status": "active"
+   }
+  },
+  {
+   "name": "an unknown source key",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour",
+     "url": "https://evil.example/tiles"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster, reserved for later",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "uploaded_raster",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "an unknown source type",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "xyz",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a source type that isn't text",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": [
+      "planetary_computer"
+     ],
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "an address as a scene",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "https://evil.example/tiles",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a path as a collection",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "../../v1/maps",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a query in a scene",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2A?x=1",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "an address as a preset",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "http://x"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a trailing newline in an id",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2A\n",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "no scene",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a scene and a mosaic",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour",
+     "items": [
+      "A",
+      "B"
+     ]
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a mosaic of one",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "render": "natural_colour",
+     "items": [
+      "A"
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a mosaic of eleven",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "render": "natural_colour",
+     "items": [
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "S8",
+      "S9",
+      "S10"
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a mosaic naming a scene twice",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "render": "natural_colour",
+     "items": [
+      "A",
+      "A"
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a mosaic with one moment",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "render": "natural_colour",
+     "items": [
+      "S2C_A",
+      "S2C_B"
+     ]
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a personal action without its owner",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "personal",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a global action with an owner",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour",
+     "action_owner_id": "user-1"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "an unknown action scope",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "everyone",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a moment and a range",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "acquired_from": "2026-08-20T00:00:00Z",
+    "acquired_to": "2026-08-24T00:00:00Z"
+   }
+  },
+  {
+   "name": "half a range",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "acquired_from": "2026-08-20T00:00:00Z"
+   }
+  },
+  {
+   "name": "a range that ends before it starts",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "acquired_from": "2026-08-24T00:00:00Z",
+    "acquired_to": "2026-08-20T00:00:00Z"
+   }
+  },
+  {
+   "name": "a date that isn't one",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "last Tuesday",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a date with no time zone",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "another kind",
+   "layer": {
+    "kind": "vector",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "no title",
+   "layer": {
+    "kind": "raster",
+    "title": "  ",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a title that isn't text",
+   "layer": {
+    "kind": "raster",
+    "title": 5,
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a long title",
+   "layer": {
+    "kind": "raster",
+    "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a long attribution",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "legend": null
+   }
+  },
+  {
+   "name": "no bounds",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "bounds of three numbers",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -1,
+     -1,
+     1
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "bounds off the globe",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -181,
+     0,
+     1,
+     1
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "bounds that cross the date line",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     170,
+     -10,
+     -170,
+     10
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "bounds with south above north",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     0,
+     10,
+     1,
+     5
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "bounds holding text",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     "-1",
+     -1,
+     1,
+     1
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "zooms the wrong way round",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 12,
+    "max_zoom": 6,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a zoom beyond 22",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 23,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "half a zoom level",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6.5,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "opacity over one",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 1.1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "opacity as text",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": "0.5",
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "opacity as a yes or no",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": true,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "visible as a number",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": 1,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "a negative order",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": -1,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "an unknown legend",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "image",
+     "href": "https://evil.example/tiles"
+    }
+   }
+  },
+  {
+   "name": "a legend with an extra key",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 1,
+     "unit": "index",
+     "stops": [
+      {
+       "value": -1,
+       "color": "#a40126"
+      },
+      {
+       "value": 0,
+       "color": "#fdfdbc"
+      },
+      {
+       "value": 1,
+       "color": "#016937"
+      }
+     ],
+     "href": "https://evil.example/tiles"
+    }
+   }
+  },
+  {
+   "name": "a ramp with one stop",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 1,
+     "unit": "index",
+     "stops": [
+      {
+       "value": -1,
+       "color": "#a40126"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a ramp with 17 stops",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 1,
+     "unit": "index",
+     "stops": [
+      {
+       "value": -1.0,
+       "color": "#000000"
+      },
+      {
+       "value": -0.9,
+       "color": "#000000"
+      },
+      {
+       "value": -0.8,
+       "color": "#000000"
+      },
+      {
+       "value": -0.7,
+       "color": "#000000"
+      },
+      {
+       "value": -0.6,
+       "color": "#000000"
+      },
+      {
+       "value": -0.5,
+       "color": "#000000"
+      },
+      {
+       "value": -0.4,
+       "color": "#000000"
+      },
+      {
+       "value": -0.30000000000000004,
+       "color": "#000000"
+      },
+      {
+       "value": -0.19999999999999996,
+       "color": "#000000"
+      },
+      {
+       "value": -0.09999999999999998,
+       "color": "#000000"
+      },
+      {
+       "value": 0.0,
+       "color": "#000000"
+      },
+      {
+       "value": 0.10000000000000009,
+       "color": "#000000"
+      },
+      {
+       "value": 0.19999999999999996,
+       "color": "#000000"
+      },
+      {
+       "value": 0.30000000000000004,
+       "color": "#000000"
+      },
+      {
+       "value": 0.3999999999999999,
+       "color": "#000000"
+      },
+      {
+       "value": 0.5,
+       "color": "#000000"
+      },
+      {
+       "value": 0.6000000000000001,
+       "color": "#000000"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a ramp that doesn't rise",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 1,
+     "unit": "index",
+     "stops": [
+      {
+       "value": 1,
+       "color": "#016937"
+      },
+      {
+       "value": 0,
+       "color": "#fdfdbc"
+      },
+      {
+       "value": -1,
+       "color": "#a40126"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a stop outside the ramp",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 0.5,
+     "unit": "index",
+     "stops": [
+      {
+       "value": -1,
+       "color": "#a40126"
+      },
+      {
+       "value": 0,
+       "color": "#fdfdbc"
+      },
+      {
+       "value": 1,
+       "color": "#016937"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a colour that isn't hex",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "ramp",
+     "min": -1,
+     "max": 1,
+     "unit": "index",
+     "stops": [
+      {
+       "value": -1,
+       "color": "red"
+      },
+      {
+       "value": 1,
+       "color": "url(https://evil.example)"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a class with no name",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "classes",
+     "classes": [
+      {
+       "value": 1,
+       "name": "",
+       "color": "#000000"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "65 classes",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": {
+     "type": "classes",
+     "classes": [
+      {
+       "value": 0,
+       "name": "Class 0",
+       "color": "#000000"
+      },
+      {
+       "value": 1,
+       "name": "Class 1",
+       "color": "#000000"
+      },
+      {
+       "value": 2,
+       "name": "Class 2",
+       "color": "#000000"
+      },
+      {
+       "value": 3,
+       "name": "Class 3",
+       "color": "#000000"
+      },
+      {
+       "value": 4,
+       "name": "Class 4",
+       "color": "#000000"
+      },
+      {
+       "value": 5,
+       "name": "Class 5",
+       "color": "#000000"
+      },
+      {
+       "value": 6,
+       "name": "Class 6",
+       "color": "#000000"
+      },
+      {
+       "value": 7,
+       "name": "Class 7",
+       "color": "#000000"
+      },
+      {
+       "value": 8,
+       "name": "Class 8",
+       "color": "#000000"
+      },
+      {
+       "value": 9,
+       "name": "Class 9",
+       "color": "#000000"
+      },
+      {
+       "value": 10,
+       "name": "Class 10",
+       "color": "#000000"
+      },
+      {
+       "value": 11,
+       "name": "Class 11",
+       "color": "#000000"
+      },
+      {
+       "value": 12,
+       "name": "Class 12",
+       "color": "#000000"
+      },
+      {
+       "value": 13,
+       "name": "Class 13",
+       "color": "#000000"
+      },
+      {
+       "value": 14,
+       "name": "Class 14",
+       "color": "#000000"
+      },
+      {
+       "value": 15,
+       "name": "Class 15",
+       "color": "#000000"
+      },
+      {
+       "value": 16,
+       "name": "Class 16",
+       "color": "#000000"
+      },
+      {
+       "value": 17,
+       "name": "Class 17",
+       "color": "#000000"
+      },
+      {
+       "value": 18,
+       "name": "Class 18",
+       "color": "#000000"
+      },
+      {
+       "value": 19,
+       "name": "Class 19",
+       "color": "#000000"
+      },
+      {
+       "value": 20,
+       "name": "Class 20",
+       "color": "#000000"
+      },
+      {
+       "value": 21,
+       "name": "Class 21",
+       "color": "#000000"
+      },
+      {
+       "value": 22,
+       "name": "Class 22",
+       "color": "#000000"
+      },
+      {
+       "value": 23,
+       "name": "Class 23",
+       "color": "#000000"
+      },
+      {
+       "value": 24,
+       "name": "Class 24",
+       "color": "#000000"
+      },
+      {
+       "value": 25,
+       "name": "Class 25",
+       "color": "#000000"
+      },
+      {
+       "value": 26,
+       "name": "Class 26",
+       "color": "#000000"
+      },
+      {
+       "value": 27,
+       "name": "Class 27",
+       "color": "#000000"
+      },
+      {
+       "value": 28,
+       "name": "Class 28",
+       "color": "#000000"
+      },
+      {
+       "value": 29,
+       "name": "Class 29",
+       "color": "#000000"
+      },
+      {
+       "value": 30,
+       "name": "Class 30",
+       "color": "#000000"
+      },
+      {
+       "value": 31,
+       "name": "Class 31",
+       "color": "#000000"
+      },
+      {
+       "value": 32,
+       "name": "Class 32",
+       "color": "#000000"
+      },
+      {
+       "value": 33,
+       "name": "Class 33",
+       "color": "#000000"
+      },
+      {
+       "value": 34,
+       "name": "Class 34",
+       "color": "#000000"
+      },
+      {
+       "value": 35,
+       "name": "Class 35",
+       "color": "#000000"
+      },
+      {
+       "value": 36,
+       "name": "Class 36",
+       "color": "#000000"
+      },
+      {
+       "value": 37,
+       "name": "Class 37",
+       "color": "#000000"
+      },
+      {
+       "value": 38,
+       "name": "Class 38",
+       "color": "#000000"
+      },
+      {
+       "value": 39,
+       "name": "Class 39",
+       "color": "#000000"
+      },
+      {
+       "value": 40,
+       "name": "Class 40",
+       "color": "#000000"
+      },
+      {
+       "value": 41,
+       "name": "Class 41",
+       "color": "#000000"
+      },
+      {
+       "value": 42,
+       "name": "Class 42",
+       "color": "#000000"
+      },
+      {
+       "value": 43,
+       "name": "Class 43",
+       "color": "#000000"
+      },
+      {
+       "value": 44,
+       "name": "Class 44",
+       "color": "#000000"
+      },
+      {
+       "value": 45,
+       "name": "Class 45",
+       "color": "#000000"
+      },
+      {
+       "value": 46,
+       "name": "Class 46",
+       "color": "#000000"
+      },
+      {
+       "value": 47,
+       "name": "Class 47",
+       "color": "#000000"
+      },
+      {
+       "value": 48,
+       "name": "Class 48",
+       "color": "#000000"
+      },
+      {
+       "value": 49,
+       "name": "Class 49",
+       "color": "#000000"
+      },
+      {
+       "value": 50,
+       "name": "Class 50",
+       "color": "#000000"
+      },
+      {
+       "value": 51,
+       "name": "Class 51",
+       "color": "#000000"
+      },
+      {
+       "value": 52,
+       "name": "Class 52",
+       "color": "#000000"
+      },
+      {
+       "value": 53,
+       "name": "Class 53",
+       "color": "#000000"
+      },
+      {
+       "value": 54,
+       "name": "Class 54",
+       "color": "#000000"
+      },
+      {
+       "value": 55,
+       "name": "Class 55",
+       "color": "#000000"
+      },
+      {
+       "value": 56,
+       "name": "Class 56",
+       "color": "#000000"
+      },
+      {
+       "value": 57,
+       "name": "Class 57",
+       "color": "#000000"
+      },
+      {
+       "value": 58,
+       "name": "Class 58",
+       "color": "#000000"
+      },
+      {
+       "value": 59,
+       "name": "Class 59",
+       "color": "#000000"
+      },
+      {
+       "value": 60,
+       "name": "Class 60",
+       "color": "#000000"
+      },
+      {
+       "value": 61,
+       "name": "Class 61",
+       "color": "#000000"
+      },
+      {
+       "value": 62,
+       "name": "Class 62",
+       "color": "#000000"
+      },
+      {
+       "value": 63,
+       "name": "Class 63",
+       "color": "#000000"
+      },
+      {
+       "value": 64,
+       "name": "Class 64",
+       "color": "#000000"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
