@@ -253,7 +253,7 @@ has a **Provenance** section. It applies to personal, group, and public document
 
 - **Origin** shows whether the document was uploaded, or which workflow run or chat created it.
 - **Used in** lists the conversations that cited the document, selected it as a source, or had it
-  attached. Choose one to open it.
+  attached. For a chart, diagram, image or map, it lists those that showed or changed it. Choose one to open it.
 - **Use in a new chat** starts a chat with the document as its source.
 
 **Used in** shows only conversations you can open. When you share a document, the people you share
@@ -329,6 +329,31 @@ Example classifications:
 - **Download**: Get original file back
 - **Delete**: Remove from workspace (careful - this affects chat!)
 - **Re-process**: Retry failed processing
+
+### Saved Charts, Diagrams, Images and Maps
+
+Charts, diagrams and images you save from a chat, and maps an agent makes, are in the same list. Each has
+its own icon and a tag such as `chart`, so you can filter for them.
+
+{% include media.html src="guides/upload-and-manage-documents-saved-items.png"
+                      alt="The document list with a chart, a diagram, an image, a map and a file, each with its own icon and tag. The details of the chart are open. Its Provenance section lists two conversations that used it, and below are View, Chat, Tag, Edit, Duplicate and Delete."
+                      title="Saved items in the document list"
+                      capture="Open a V2 workspace with one saved chart, diagram, image and map and one file, select the chart and capture the page. Use sample data." %}
+
+- **View** opens the live item. You can change a chart, diagram or image there, and every conversation that
+  uses it shows the change.
+- **Chat** starts a chat with it as the source.
+- **Share** lets others view it. They can't change it.
+- **Duplicate** makes a separate copy that you can change.
+
+{% include media.html src="guides/upload-and-manage-documents-view-saved-item.png"
+                      alt="A saved chart opened from Documents. The chart is on the left. On the right are its data table and tabs for design, axes, source, Ask AI and history. A line at the top says that a change here shows in every conversation that uses it."
+                      title="A saved chart opened with View"
+                      capture="Select View on a saved chart in a V2 workspace and capture the dialog. Use sample data." %}
+
+In the classic workspace, **View** is on the row and **Duplicate** is in its menu. A chart, diagram or image
+opens in the new interface. Your administrator decides which of these kinds search can find. See
+[Reuse generated files](reuse-generated-files.md) for how to save one.
 
 ### Update Older Documents
 Documents uploaded before SimpleChat tracked processing progress still list and

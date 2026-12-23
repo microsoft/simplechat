@@ -2,8 +2,8 @@
 # test_admin_saved_item_settings.py
 """
 Browser coverage for the saved item settings on both admin pages.
-Version: 1.0.418
-Implemented in: 1.0.418
+Version: 1.0.421
+Implemented in: 1.0.421
 
 This test ensures that an administrator can choose which kinds of saved item search finds, that adding older
 conversations to "Used in" asks for the cost first, shows its progress and can be stopped and carried on,

@@ -4126,6 +4126,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
             <i class="bi bi-chat-dots-fill me-2"></i>Chat
           </a></li>`;
       }
+      dropdownItems += window.WorkspaceArtifacts?.duplicateItemHtml(doc, `group:${activeGroupId}`, canManage && canModify) || '';
 
       if (canDownloadGroupDocuments() && !window.WorkspaceArtifacts?.isArtifact(doc)) {
         dropdownItems += `
@@ -5520,6 +5521,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
   window.onGroupDocsClearFilters = onGroupDocsClearFilters;
 
   document.addEventListener("coordinate-system-chosen", () => fetchGroupDocuments());
+  document.addEventListener("workspace-artifact-duplicated", () => refreshCurrentGroupDocumentView());
 
   function showGroupSaveRequests() {
     const container = document.getElementById("group-save-requests");
@@ -6240,6 +6242,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
                 </a></li>
             `;
         }
+        actionsDropdown += window.WorkspaceArtifacts?.duplicateItemHtml(doc, `group:${activeGroupId}`, canManage && canModify) || '';
         if (canDownloadGroupDocuments() && !window.WorkspaceArtifacts?.isArtifact(doc)) {
           actionsDropdown += `
             <li><a class="dropdown-item" href="#" onclick="downloadGroupDocumentFile('${docId}', event); return false;">
@@ -8203,6 +8206,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
         if (canChat) {
           actionsDropdown += `<li><a class="dropdown-item" href="#" onclick="searchGroupDocumentInChat('${docId}'); return false;"><i class="bi bi-chat-dots-fill me-2"></i>Chat</a></li>`;
         }
+        actionsDropdown += window.WorkspaceArtifacts?.duplicateItemHtml(doc, `group:${activeGroupId}`, canManage && canModify) || '';
 
         if (canManage && access.isOwnerGroup) {
           const canShare = (groupStatus === 'active' || groupStatus === 'upload_disabled');
@@ -8228,7 +8232,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
       // xss-check: ignore reviewed legacy group document row shell; document fields are escaped and action fragments are built by local helpers.
       html += `<tr>
         <td class="align-middle">${firstColHtml}</td>
-        <td class="align-middle" title="${escapeHtml(doc.file_name || '')}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getGroupDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || '')}</td>
+        <td class="align-middle" title="${escapeHtml(doc.file_name || '')}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getGroupDocumentSyncBadgeHtml(doc, true)}${window.WorkspaceArtifacts?.iconHtml(doc) || ''}${escapeHtml(doc.file_name || '')}</td>
         <td class="align-middle" title="${escapeHtml(doc.title || '')}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(doc.title || 'N/A')}</td>
         <td class="align-middle">${approvalButton}${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, `group:${activeGroupId}`) || '' : ''}${chatButton}${actionsDropdown}</td>
       </tr>`;

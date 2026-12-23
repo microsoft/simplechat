@@ -1,11 +1,12 @@
 # Workspace Artifacts: Maps, Charts, Diagrams and Images in Documents
 
 Implemented in version: **1.0.367** for maps, which need shared map server **0.3.0**, **1.0.408** for
-charts and diagrams, and **1.0.418** for generated images.
+charts and diagrams, and **1.0.418** for generated images. **1.0.421** added the search setting and
+completed the classic interface.
 
 Application version tracking: `application\single_app\config.py`.
 
-Tracking: [#2277](https://github.com/microsoft/simplechat/issues/2277), second and third of four changes.
+Tracking: [#2277](https://github.com/microsoft/simplechat/issues/2277), second, third and fourth of four changes.
 
 ## Overview
 
@@ -53,8 +54,9 @@ See [Save generated files to a workspace](SAVE_GENERATED_FILES_TO_WORKSPACE.md).
   and the control says so.
 - For charts, diagrams and images, a Cosmos DB container, `workspace_artifact_content`, partitioned by
   `/artifact_id`. SimpleChat creates it at start-up, and the deployment templates declare it.
-- One admin setting, **Versions Kept Per Saved Item** (`artifact_revision_limit`), from 20 to 50. The
-  default is 30. It doesn't apply to maps.
+- Two admin settings: **Versions Kept Per Saved Item** (`artifact_revision_limit`), from 20 to 50, 30 by
+  default, which doesn't apply to maps, and **Saved Items Found by Search** (`artifact_search_types`), all
+  four kinds by default.
 - No new search index field.
 
 ## Technical specifications: maps
@@ -96,7 +98,7 @@ the other participants, who can view it but not change it.
 | `functions_map_artifact_jobs.py` | Search summary, duplicate, and listing older maps. |
 | `route_backend_map_artifacts.py` | The duplicate routes. |
 | `MapViewDialog.tsx`, `mapArtifacts.ts` | View and the rules for what V2 offers. |
-| `workspace-artifacts.js` | View in the classic lists. |
+| `workspace-artifacts.js` | View and Duplicate in the classic lists. |
 
 ### The record
 
@@ -268,6 +270,25 @@ the person's own workspace.
 Each is limited to 12,000 characters, and rebuilt once a changed item has been quiet for 30 seconds.
 An image is described once per version, so going back to an earlier one costs nothing.
 
+### Leaving a kind out of search
+
+An admin can clear a kind in **Saved Items Found by Search**. That kind then has no search text at all,
+so no search needs a filter for it.
+
+```mermaid
+flowchart LR
+    S["Setting changes"] --> L["Background loop,<br/>every 30 seconds"]
+    L -->|kind cleared| D["Search text deleted<br/>artifact_search_excluded = true"]
+    L -->|kind chosen again| W["Search text written<br/>from the current version"]
+    D -.->|kind chosen again| W
+```
+
+- Items are handled up to 20 at a time for personal and 20 for group workspaces, so a large number takes
+  a while to follow.
+- The items stay in Documents and in conversations, and can still be opened and selected as a source.
+- A map that is left out still follows its title and description. It can be taken out of search while the
+  map server is off.
+
 ### Versions kept
 
 Past the limit, the oldest version goes, but never the original or the current one. Lowering the limit
@@ -301,7 +322,7 @@ sends `expected_version`. A conflict answers 409 with `code: "saved_item_changed
 | `functions_saved_blocks.py` | Saving, access, what a conversation shows, approval and delete. |
 | `functions_saved_images.py`, `functions_saved_image_files.py` | An image's versions, edits and files. |
 | `functions_saved_block_text.py`, `functions_saved_block_jobs.py` | Titles, search text and duplicates. |
-| `functions_artifact_revision_limit.py` | The admin limit. |
+| `functions_artifact_revision_limit.py`, `functions_artifact_search.py` | The two admin settings. |
 | `route_backend_saved_blocks.py` | The routes above. |
 | `savedBlocks.ts`, `useSavedBlockItem.ts`, `useSavedImageItem.ts`, `blockSaveStore.ts`, `attachedBlockStore.ts` | V2 state. |
 | `SaveBlockControl.tsx`, `SavedBlockNotice.tsx`, `SavedBlockView.tsx` | V2 control, conflict banner, dialog and card. |
@@ -316,7 +337,8 @@ sends `expected_version`. A conflict answers 409 with `code: "saved_item_changed
    `diagram` or `image` tag.
 3. Choose **View** to look at it or edit it, or **Chat** to use it in another conversation.
 
-An admin sets **Versions Kept Per Saved Item** in the workspace settings.
+An admin sets **Versions Kept Per Saved Item** and **Saved Items Found by Search** in the workspace
+settings, under **Personal Workspaces**. Both apply to group workspaces too.
 
 ### Maps
 
@@ -338,7 +360,7 @@ conversations, and opening one from Documents says that an admin needs to update
 | `functional_tests/test_artifact_consumer_inventory.py` | Every function that expects a file. |
 | `functional_tests/test_map_server_api.py` | The map server's side: `via`, archive and listing. |
 | `ui_tests/test_v2_map_artifacts.py` | View, Duplicate and the locked tag in V2. |
-| `ui_tests/test_classic_map_artifacts.py` | View in the classic lists. |
+| `ui_tests/test_classic_map_artifacts.py` | View and Duplicate in the classic lists. |
 | `functional_tests/test_artifact_content_store.py` | Versions, conflicts, trimming and the limit. |
 | `functional_tests/test_saved_block_artifacts.py` | Saving, two conversations, sharing, approval, duplicate, delete and search text. |
 | `functional_tests/test_saved_image_artifacts.py` | The same for images: files, serving one version, edits, references and the description. |
@@ -347,6 +369,8 @@ conversations, and opening one from Documents says that an admin needs to update
 | `ui_tests/test_v2_saved_blocks.py` | The control, conflicts, the dialog and cards in V2. |
 | `ui_tests/test_v2_saved_images.py` | The same for images. |
 | `ui_tests/test_classic_saved_blocks.py` | The control in the classic chat. |
+| `functional_tests/test_artifact_search_setting.py` | Leaving a kind out of search, and including it again. |
+| `ui_tests/test_admin_saved_item_settings.py` | The settings on both admin pages. |
 
 ## Known limitations
 
@@ -356,9 +380,8 @@ conversations, and opening one from Documents says that an admin needs to update
 - SimpleChat's backup holds the document entry. The map itself is in the map server's database.
 - `map`, `chart`, `diagram` and `image` aren't reserved words. A file someone tagged `map` also shows under that tag.
 - Renaming or deleting one of these tags in a workspace changes files only. The items keep it.
-- The classic lists have View but not Duplicate. For anything but a map, View opens the modern interface,
-  because the classic one has no editor for it.
-- In the classic chat, someone who chose **Never save** sees no control on a chart, diagram or image.
+- In the classic lists, View opens the modern interface for anything but a map, because the classic one
+  has no editor for it.
 - Another open conversation shows an edit when it is next loaded, not at once.
 - Deleting a conversation leaves the files of images edited in it, as it did before.
 - A chart opened from Documents uses the default colors, not colors a conversation set for it.

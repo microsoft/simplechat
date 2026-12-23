@@ -1,7 +1,7 @@
 # test_classic_saved_blocks.py
 """
 Browser test for the Save to workspace control on charts, diagrams and images in the classic chat.
-Version: 1.0.418
+Version: 1.0.421
 Implemented in: 1.0.408
 
 Loads the real diagram and save modules on a bare page and answers their requests. It ensures that each
@@ -24,7 +24,8 @@ STATIC = Path(__file__).resolve().parents[1] / "application" / "single_app" / "s
 ORIGIN = "https://simplechat.test"
 REPLY = "Before\n\n```mermaid\ngraph TD\n  A --> B\n```\n\nMiddle\n\n```mermaid\ngraph TD\n  C --> D\n```\n\nAfter"
 PAGE = """<!doctype html><html><head><link rel="stylesheet" href="/static/css/bootstrap.min.css"></head>
-<body><div class="message ai-message" data-message-id="reply-1"><div class="message-text" id="text"></div></div></body></html>"""
+<body><div class="message ai-message" data-message-id="reply-1"><div class="message-text" id="text"></div></div>
+<script src="/static/js/bootstrap/bootstrap.bundle.min.js"></script></body></html>"""
 
 
 class Server:
@@ -118,12 +119,14 @@ def test_a_diagram_saved_to_a_group_opens_in_that_group(server):
     )
 
 
-def test_someone_who_never_saves_sees_no_control(server):
+def test_someone_who_never_saves_finds_it_in_the_menu(server):
     server.mode = "never"
-    with server.page.expect_response("**/api/saved-blocks/state"):
-        reply = server.draw()
-    server.page.wait_for_timeout(100)
-    expect(reply.get_by_role("button")).to_have_count(0)
+    reply = server.draw()
+    expect(reply.get_by_role("button", name="Save to workspace: diagram 1")).to_have_count(0)
+    reply.get_by_role("button", name="Save options for diagram 1").click()
+    reply.get_by_role("button", name="Save to workspace: diagram 1").click()
+    expect(reply.get_by_role("link", name="Saved to workspace")).to_be_visible()
+    assert "workspace_scope" not in server.saved[0]
 
 
 def test_a_generated_image_has_one_control_and_is_named_by_its_message(server):
