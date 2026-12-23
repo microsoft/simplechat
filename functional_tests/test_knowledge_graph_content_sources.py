@@ -2,8 +2,8 @@
 # test_knowledge_graph_content_sources.py
 """
 Functional test for conversations, memories, generated files, prompts and agents in a knowledge graph.
-Version: 1.0.397
-Implemented in: 1.0.397
+Version: 1.0.412
+Implemented in: 1.0.412
 
 This test ensures that each kind of source joins a graph through the scheduled scan, the cached
 reading, the version build and publishing, and that the access rule holds: an item enters a graph

@@ -18,6 +18,7 @@ from playwright.sync_api import expect
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
+from fixtures.control_center_graph import expect_graph_overview, graph_overview
 from playwright_connection import connect_options
 from test_v2_control_center_users import ORIGIN, UsersFixture
 
@@ -64,6 +65,7 @@ class WorkspacesFixture(UsersFixture):
                 "workspace": self.workspace, "members": self.members, "status_history": self.history,
                 "permissions": {"can_edit_members": self.can_edit, "current_user_id": "admin"},
                 "retention": {**self.retention, "enabled": True, "can_edit": self.can_edit},
+                "knowledge_graph": graph_overview(),
                 "documents_summary": {"count": 3, "cached_metrics": {}, "metrics_calculated_at": None},
                 "tokens": 120, "metrics_calculated_at": "2026-10-07T00:00:00Z",
                 "activity": [{"id": "event-1", "activity_type": "public_workspace_status_change",
@@ -171,6 +173,7 @@ def test_detail_status_activity_and_scoped_approval(workspaces_ui, mobile):
     workspaces_ui.open("?id=public-1", mobile=mobile)
     page = workspaces_ui.page
     expect(page.get_by_role("dialog", name=NAME)).to_be_visible()
+    expect_graph_overview(page)
     expect(page.locator("img[src=x]")).to_have_count(0)
     page.get_by_role("tab", name="Status", exact=True).click()
     page.get_by_label("Public workspace status", exact=True).select_option("locked")

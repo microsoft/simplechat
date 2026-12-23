@@ -378,7 +378,8 @@ def register_route_frontend_profile(bp):
             
             storage_data = {
                 "ai_search_size": document_metrics.get('ai_search_size', 0),
-                "storage_account_size": document_metrics.get('storage_account_size', 0)
+                "storage_account_size": document_metrics.get('storage_account_size', 0),
+                "knowledge_graph_size": document_metrics.get('knowledge_graph_size', 0)
             }
             
             return jsonify({

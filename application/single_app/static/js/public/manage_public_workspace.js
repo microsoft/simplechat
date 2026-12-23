@@ -1070,6 +1070,7 @@ async function exportWorkspaceStats() {
       appendCsvRow(rows, ['Metric', 'Bytes', 'Formatted']);
       appendCsvRow(rows, ['AI Search', stats.storage?.ai_search_size || 0, formatBytes(stats.storage?.ai_search_size || 0)]);
       appendCsvRow(rows, ['Blob Storage', stats.storage?.storage_account_size || 0, formatBytes(stats.storage?.storage_account_size || 0)]);
+      appendCsvRow(rows, ['Knowledge Graph', stats.storage?.knowledge_graph_size || 0, formatBytes(stats.storage?.knowledge_graph_size || 0)]);
       appendCsvSectionBreak(rows);
     }
 
@@ -1151,16 +1152,18 @@ function updateCharts(stats) {
     if (storageChart) storageChart.destroy();
     const aiSearch = stats.storage?.ai_search_size || 0;
     const blobStorage = stats.storage?.storage_account_size || 0;
+    const knowledgeGraph = stats.storage?.knowledge_graph_size || 0;
     
     storageChart = new Chart(storageCtx, {
       type: 'doughnut',
       data: {
-        labels: ['AI Search', 'Blob Storage'],
+        labels: ['AI Search', 'Blob Storage', ...(knowledgeGraph > 0 ? ['Knowledge Graph'] : [])],
         datasets: [{
-          data: [aiSearch, blobStorage],
+          data: [aiSearch, blobStorage, ...(knowledgeGraph > 0 ? [knowledgeGraph] : [])],
           backgroundColor: [
             'rgb(13, 110, 253)',
-            'rgb(23, 162, 184)'
+            'rgb(23, 162, 184)',
+            'rgb(111, 66, 193)'
           ],
           borderWidth: 2
         }]

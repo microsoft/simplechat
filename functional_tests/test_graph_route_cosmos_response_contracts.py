@@ -165,7 +165,7 @@ def public_owner_namespace():
     container = CosmosContainer("id")
     container.create_item(body=_workspace(
         name="Public % # One",
-        metrics={"document_metrics": {"total_documents": 2, "storage_account_size": 100, "ai_search_size": 50}},
+        metrics={"document_metrics": {"total_documents": 2, "storage_account_size": 100, "ai_search_size": 50, "knowledge_graph_size": 25}},
     ))
     workspace = container.read_item(item=WS_ID, partition_key=WS_ID)
     namespace = load_functions(
@@ -247,7 +247,7 @@ def test_public_stats_consume_sdk_workspace_and_plain_activity_projections():
     assert status == 200
     assert payload["totalDocuments"] == 2
     assert payload["totalTokens"] == 25
-    assert payload["storage"] == {"ai_search_size": 50, "storage_account_size": 100}
+    assert payload["storage"] == {"ai_search_size": 50, "storage_account_size": 100, "knowledge_graph_size": 25}
     assert payload["documentActivity"] == {"labels": ["1/1", "1/2"], "uploads": [1, 0], "deletes": [1, 0]}
     assert payload["tokenUsage"] == {"labels": ["1/1", "1/2"], "data": [25, 0]}
     assert query.call_count == 4

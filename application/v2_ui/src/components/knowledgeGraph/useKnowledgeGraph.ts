@@ -2,7 +2,7 @@
 // Loading state for the Knowledge graph section: one read at a time, and the explored graph.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KnowledgeGraphClient, KnowledgeGraphStatus } from '../../lib/knowledgeGraph';
+import { isKnowledgeGraphWorking, type KnowledgeGraphClient, type KnowledgeGraphStatus } from '../../lib/knowledgeGraph';
 import {
     EMPTY_KNOWLEDGE_GRAPH_VIEW, KNOWLEDGE_GRAPH_SHOWN_LIMIT, mergeNeighborhood, type GraphPoint,
     type KnowledgeGraphViewState,
@@ -67,10 +67,24 @@ export function useSettledValue<T>(value: T, delayMs = 250): T {
     return settled;
 }
 
-/** The graph's status for the workspace overview. Reads nothing while `client` is null. */
+/** How often the status is read again while files are being read or a version is being built. */
+const WORKING_REFRESH_MS = 30_000;
+
+/**
+ * The graph's status, read again while the graph is about to change. Reads nothing while `client`
+ * is null.
+ */
 export function useKnowledgeGraphStatus(client: KnowledgeGraphClient | null): GraphRead<KnowledgeGraphStatus> {
-    return useGraphRead(client ? client.status : null, client ? `${client.scope.type}:${client.scope.id}` : '',
+    const read = useGraphRead(client ? client.status : null, client ? `${client.scope.type}:${client.scope.id}` : '',
         "The knowledge graph's status couldn't be loaded.");
+    const working = isKnowledgeGraphWorking(read.data);
+    const { retry } = read;
+    useEffect(() => {
+        if (!working) return;
+        const timer = window.setInterval(() => { if (document.visibilityState === 'visible') retry(); }, WORKING_REFRESH_MS);
+        return () => window.clearInterval(timer);
+    }, [working, retry]);
+    return read;
 }
 
 /** One click's worth of neighbors, and the most a person can ask for from one node. */

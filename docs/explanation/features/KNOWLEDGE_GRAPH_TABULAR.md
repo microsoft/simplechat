@@ -1,6 +1,6 @@
 # Knowledge Graph: Tabular Files
 
-Version: 1.0.358 (design, and build step 1: the profile pass. Nothing calls it yet)
+Version: 1.0.394 (design, and build steps 1 to 4 with the settings; see [What was built](#what-was-built))
 
 Tracking issue: microsoft/simplechat#2244, part of microsoft/simplechat#2238. Shared contract: [KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md).
 
@@ -274,7 +274,7 @@ Passes read through a streamed source. CSV needs a reader that does not hold the
 
 ## Decisions
 
-The owner accepted the recommendations on decisions 1, 3, 4, 6 and 10 on 2026-12-21, and on the other seven on 2026-12-22. The limits in 3 are starting values and the row threshold in 6 is an estimate; both are confirmed by the measurement run. Decision 10 still has to be agreed with the extraction work.
+The owner accepted the recommendations on decisions 1, 3, 4, 6 and 10 on 2026-12-21, and on the other seven on 2026-12-22. The limits in 3 are starting values and the row threshold in 6 is an estimate; both are confirmed by the measurement run. Decision 10 is built for the names and aliases that tables give; names from documents are still put to the model.
 
 | # | Decision | Recommendation |
 |---|---|---|
@@ -312,14 +312,29 @@ Measured on the same machine and files as section 4, with a 74 MB baseline: 100,
 
 Two known costs: several tables on one sheet are read one after another, each from the top of the sheet; and a workbook larger than `ExcelWorkbookReader` supports has no tables at all.
 
+## What was built
+
+Spreadsheets join the graph from 1.0.394. The names, limits and shapes are in [KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md) under "Tabular sources". Where the build differs from the design above:
+
+- **Locators** are only in `source_refs`. A second copy in `attributes.tabular_locations` would have needed its own access filter. The limit is 20 references of one document per element.
+- **Pair row counts** are in the locator of the relationship, not in the edge's attributes, because one edge can come from several files with different readers.
+- **`joins_with`** connects columns of one file only. An edge between two files would have to be hidden from everyone who cannot open both. Files connect through the entities they share.
+- **Names found only in spreadsheets** are not put to the model for merging, because one file can bring thousands. A spreadsheet name that arrives after a similar document name joins it only by exact name or alias.
+- **Attribute values** are described at column level and not copied to entities.
+- **The same short code in two unrelated files**, with the same entity type and no file that names it, becomes one node, by the rule for equal names.
+
+Not built: over-limit columns matched to known entities (decision 5), changing a column's role by hand (decision 9), Excel comments, handing locations to the tabular planner beyond the graph query result, and changes to the graph viewer.
+
+Reading both passes, without the model call, on one development machine: 100,000 CSV rows in 5.0 seconds and 1,000,000 rows in 43 seconds, at 69 MB or less of process memory.
+
 ## Build plan
 
 Each step is one pull request against `feature/knowledge-graph`. Steps 1 and 2 have no dependency on the other knowledge graph work beyond the contract.
 
 1. **Profile pass (built in 1.0.358).** `functions_knowledge_graph_tabular.py` with table listing and `profile_tabular_table`; a streamed CSV read; limits; functional tests on generated files, including memory on a large one.
-2. **Column classification.** `classify_table_columns` with typed output, validation codes and one correction round; functional tests with a stubbed model for the validation paths.
-3. **Extraction.** Pass 2, structural nodes, entity values, relationships, locators and their selectors, value indexes, Excel comments; `extract_source` handling for tabular documents; the store fields; `graph_status` values; the four settings.
-4. **Version build.** Alias and identifier merging, ambiguity recording, `joins_with` edges.
+2. **Column classification (built in 1.0.394).** `classify_table_columns` with typed output, validation codes and one correction round; functional tests with a stubbed model for the validation paths.
+3. **Extraction (built in 1.0.394, without value indexes and Excel comments).** Pass 2, structural nodes, entity values, relationships, locators and their selectors, value indexes, Excel comments; `extract_source` handling for tabular documents; the store fields; `graph_status` values; the four settings.
+4. **Version build (built in 1.0.394).** Alias and identifier merging, ambiguity recording, `joins_with` edges.
 5. **Over-limit columns.** Locators for entities that documents already produced, matched at build from the value indexes.
 6. **Use in answers.** Locators in graph search results and `graph_query`, filtered on document access; planner context for `tabular_analyze`; plugin file context.
 7. **Viewer and settings.** Table and column nodes, coverage notes ("values not listed: 10,000"), the limits in admin settings.
@@ -338,6 +353,8 @@ Each step is one pull request against `feature/knowledge-graph`. Steps 1 and 2 h
 ## Testing and validation
 
 `functional_tests/test_knowledge_graph_tabular_profile.py` covers the profile pass: complete columns and counts, encodings and delimiters against what a calculation reads, uneven rows, the value limit and its estimate, several tables in one workbook, XLS, the error codes, and memory at two file sizes.
+
+`functional_tests/test_knowledge_graph_tabular_build.py` covers the rest: spreadsheets through the real jobs and version build, merging with documents, the limits, selectors read back by the calculation reader, access, and classification with a stand-in model.
 
 What was tested for the design:
 

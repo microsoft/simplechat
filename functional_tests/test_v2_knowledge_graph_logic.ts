@@ -1,5 +1,5 @@
 // test_v2_knowledge_graph_logic.ts
-// Version: 1.0.397
+// Version: 1.0.412
 // Implemented in: 1.0.357
 // Executes the knowledge graph client, validators, view model, fixtures and badge markup.
 
@@ -11,7 +11,7 @@ import {
     DOCUMENT_GRAPH_STATUSES, KNOWLEDGE_GRAPH_NODE_KINDS, createKnowledgeGraphClient, documentGraphStatusView,
     knowledgeGraphSourceSummary, readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNode, readKnowledgeGraphNodeDetail,
     readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
-    type KnowledgeGraphNeighborhood, type KnowledgeGraphNode,
+    isDocumentGraphStatusMoving, isKnowledgeGraphWorking, type KnowledgeGraphNeighborhood, type KnowledgeGraphNode,
 } from '../application/v2_ui/src/lib/knowledgeGraph';
 import {
     buildKnowledgeGraphFixture, createKnowledgeGraphFixtureClient, disabledKnowledgeGraphStatus,
@@ -149,6 +149,16 @@ check('a neighborhood must hold its center and both ends of every edge', () => {
     assert.throws(() => readKnowledgeGraphNeighborhood({ ...valid, truncated: undefined }, 'a'));
 });
 
+check('a file is read again only while its graph status should still change', () => {
+    const now = Date.parse('2026-12-23T12:00:00Z');
+    const moving = (graph_status: 'queued' | 'extracting' | 'extracted' | 'in_graph' | 'failed' | 'not_included', at = '2026-12-23T11:00:00Z') =>
+        isDocumentGraphStatusMoving({ graph_status, graph_updated_at: at }, now);
+    assert.deepEqual((['queued', 'extracting', 'extracted', 'in_graph', 'failed', 'not_included'] as const).map((status) => moving(status)),
+        [true, true, true, false, false, false]);
+    assert.equal(moving('extracted', '2026-12-23T09:00:00Z'), false);
+    assert.equal(isDocumentGraphStatusMoving({}, now), false);
+});
+
 // --- The fixtures follow the contract ---
 
 check('a fixture of a few hundred nodes passes every validator', async () => {
@@ -158,6 +168,7 @@ check('a fixture of a few hundred nodes passes every validator', async () => {
     const status = await client.status();
     assert.equal(status.node_count, 320);
     assert.equal(status.building_version, 4);
+    assert.equal(isKnowledgeGraphWorking(status), true);
     assert.equal((await client.schema()).entity_types.length, 6);
     assert.equal((await client.versions()).length, 4);
     const all = await client.nodes({ pageSize: 320 });
@@ -314,6 +325,29 @@ check('every document graph status has a badge, and no status has none', () => {
     assert.equal(new Set(labels).size, labels.length);
     [{}, { graph_status: null }, { graph_status: 'sideways' }, { graph_status: 'toString' }].forEach((document) =>
         assert.equal(markup(document), ''));
+});
+
+check('a file that is left out says why, and only then', () => {
+    const reason = 'No speech was found in this recording.';
+    assert.equal(documentGraphStatusView({ graph_status: 'not_included', graph_reason: reason })!.detail, reason);
+    assert.match(documentGraphStatusView({ graph_status: 'not_included', graph_reason: null })!.detail, /isn't part of/);
+    assert.ok(documentGraphStatusView({ graph_status: 'queued', graph_reason: reason })!.detail.startsWith('Waiting'));
+    const html = renderToStaticMarkup(createElement(GraphStatusBadge, {
+        document: { id: 'd1', graph_status: 'not_included', graph_reason: reason },
+    }));
+    assert.ok(html.includes(`title="${reason}"`), html);
+});
+
+check('a video source keeps its start time and no other source gains one', () => {
+    const refs = readKnowledgeGraphNode({
+        id: 'n1', node_kind: 'entity', entity_type: 'Person', name: 'Ada', degree: 1, source_document_ids: ['v1', 'd1'],
+        source_refs: [
+            { document_id: 'v1', chunk_id: 'v1_30', page_number: null, start_seconds: 30 },
+            { document_id: 'd1', chunk_id: 'd1_1', page_number: 1 },
+        ],
+    }).source_refs;
+    assert.equal(refs[0].start_seconds, 30);
+    assert.ok(!('start_seconds' in refs[1]));
 });
 
 check('a failed file gives its reason and a file in the graph names its version', () => {

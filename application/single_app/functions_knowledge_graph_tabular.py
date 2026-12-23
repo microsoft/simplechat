@@ -1,10 +1,12 @@
 # functions_knowledge_graph_tabular.py
-"""List and profile the tables of a tabular file for the knowledge graph.
+"""Read the tables of a tabular file for the knowledge graph.
 
-This is the first pass of the design in docs/explanation/features/KNOWLEDGE_GRAPH_TABULAR.md.
-It reads each table once, row by row, and keeps for every column its counts, a bounded set of
-distinct values and a few samples. The column classification step reads that profile. Nothing
-here calls a model, reads storage or decides what a column means.
+The design is docs/explanation/features/KNOWLEDGE_GRAPH_TABULAR.md. A file is read twice, row by
+row. The first pass (``profile_tabular_file``) keeps for every column its counts, a bounded set
+of distinct values and a few samples. The model classifies the columns from that profile
+(``classify_table_columns``). The second pass (``build_tabular_extraction``) reads the values
+and value pairs the classification asks for. Nothing here calls a model, reads storage or
+decides what a column means.
 
 Memory does not grow with the number of rows: a CSV is decoded from the file as it is read, and
 everything kept per column has a fixed bound. The caller supplies a file on local disk.
@@ -16,7 +18,7 @@ graph and the tabular tools agree on what a column holds.
 import codecs
 from collections import Counter
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 import hashlib
 from itertools import islice
 import math
@@ -47,6 +49,18 @@ PROFILE_VALUE_CHARS = 120
 _READ_BLOCK_BYTES = 1024 * 1024
 _ROWS_PER_BATCH = 2000
 _SAMPLED_ROWS = 32
+# Longer text is not a name. A column that holds any is not turned into entities.
+MAX_ENTITY_NAME_CHARS = 300
+# An identifier or alias column says which one thing a value is. A value found with more
+# identifiers or aliases than this gets none of them.
+MAX_LINKED_VALUES = 20
+# The highest header row and the form a ``tabular_analyze`` dataset selector takes.
+MAX_SELECTOR_HEADER_ROW = 1000
+MAX_TABULAR_WEIGHT = 10
+
+REASON_TABLE_LIMIT = 'table_limit'
+REASON_NOT_REQUESTED = 'not_classified'
+
 # A longer value is remembered by its start and its hash, so one column of long text stays small.
 _REMEMBERED_VALUE_CHARS = 256
 
@@ -79,16 +93,20 @@ class KnowledgeGraphTabularError(Exception):
 
 @dataclass(frozen=True)
 class KnowledgeGraphTabularLimits:
-    """Bounds of one table's profile."""
+    """How much of one file may enter the graph. A column or relationship over its limit is
+    recorded with its counts and none of its values, never with some of them."""
 
     max_values_per_column: int = 2000
     max_columns_per_table: int = 256
+    max_entities_per_file: int = 10000
+    max_pairs_per_relationship: int = 20000
+    max_tables_per_file: int = 100
 
     def __post_init__(self):
-        for name in ('max_values_per_column', 'max_columns_per_table'):
-            value = getattr(self, name)
+        for field in fields(self):
+            value = getattr(self, field.name)
             if type(value) is not int or value < 1:
-                raise ValueError(f'{name} must be a positive integer.')
+                raise ValueError(f'{field.name} must be a positive integer.')
 
 
 class KnowledgeGraphTabularSource:
@@ -423,6 +441,22 @@ def _workbook_table_rows(source, table, columns):
         raise _unreadable_workbook() from exc
 
 
+def _table_batches(source, table, columns, counters, cancel_requested):
+    """Yield the table's rows that hold anything, in lists, for either pass."""
+    key = table['table_key']
+    if source.is_csv and key == CSV_TABLE_KEY:
+        rows = _csv_table_rows(source, len(columns), counters)
+    elif not source.is_csv and key in source.workbook_tables():
+        rows = _workbook_table_rows(source, source.workbook_tables()[key], columns)
+    else:
+        raise KnowledgeGraphTabularError('unknown_table', 'The file has no such table.')
+    filled_rows = (row for row in rows if any(map(_cell_has_content, row)))
+    while batch := list(islice(filled_rows, _ROWS_PER_BATCH)):
+        if cancel_requested is not None and cancel_requested():
+            raise KnowledgeGraphTabularError('cancelled', 'Reading the table was cancelled.')
+        yield batch
+
+
 def profile_tabular_table(source, table, *, limits=None, cancel_requested=None):
     """Read one table completely and return its column profile, as a JSON-ready record.
 
@@ -443,19 +477,8 @@ def profile_tabular_table(source, table, *, limits=None, cancel_requested=None):
         _ColumnProfile(name, position, limits.max_values_per_column)
         for position, name in enumerate(names, start=1)
     ]
-    counters = Counter()
-    if source.is_csv and key == CSV_TABLE_KEY:
-        rows = _csv_table_rows(source, len(names), counters)
-    elif not source.is_csv and key in source.workbook_tables():
-        rows = _workbook_table_rows(source, source.workbook_tables()[key], columns)
-    else:
-        raise KnowledgeGraphTabularError('unknown_table', 'The file has no such table.')
-
-    row_count, sampled = 0, _SampledRows()
-    filled_rows = (row for row in rows if any(map(_cell_has_content, row)))
-    while batch := list(islice(filled_rows, _ROWS_PER_BATCH)):
-        if cancel_requested is not None and cancel_requested():
-            raise KnowledgeGraphTabularError('cancelled', 'Reading the table was cancelled.')
+    row_count, counters, sampled = 0, Counter(), _SampledRows()
+    for batch in _table_batches(source, table, columns, counters, cancel_requested):
         for column, cells in zip(columns, zip(*batch)):
             column.add(cells)
         sampled.add(row_count, batch)
@@ -472,11 +495,331 @@ def profile_tabular_table(source, table, *, limits=None, cancel_requested=None):
     }
 
 
+# Problems of one table. The file's other tables are still read.
+_TABLE_ERROR_CODES = frozenset({'ambiguous_header', 'empty_table', 'too_many_columns'})
+
+
+def profile_tabular_file(source, *, limits=None, cancel_requested=None):
+    """Profile every table of the file, in file order.
+
+    Returns ``[{table, profile, reason}]``. ``profile`` is None when the table was not read, and
+    ``reason`` is then its closed code. A file that cannot be read at all raises.
+    """
+    limits = limits or KnowledgeGraphTabularLimits()
+    try:
+        tables = list_tabular_tables(source)
+    except KnowledgeGraphTabularError as error:
+        if error.code in _TABLE_ERROR_CODES:
+            return []
+        raise
+    entries = []
+    for number, table in enumerate(tables, start=1):
+        entry = {'table': table, 'profile': None, 'reason': REASON_TABLE_LIMIT}
+        if number <= limits.max_tables_per_file:
+            try:
+                profile = profile_tabular_table(source, table, limits=limits, cancel_requested=cancel_requested)
+            except KnowledgeGraphTabularError as error:
+                if error.code not in _TABLE_ERROR_CODES:
+                    raise
+                entry['reason'] = error.code
+            else:
+                entry.update(
+                    {'profile': profile, 'reason': None} if profile['row_count'] else {'reason': 'empty_table'})
+        entries.append(entry)
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# The second pass
+# ---------------------------------------------------------------------------
+
+def holds_entities(column):
+    """Whether a classified column's values are entities.
+
+    An identifier that identifies no other column of its table stands for the entity itself: an
+    invoice that names its vendor only by number.
+    """
+    return bool(column['entity_type']) and (
+        column['role'] == 'entity' or (column['role'] == 'identifier' and not column['identifies'])
+    )
+
+
+def tabular_selector(source, table):
+    """The dataset selector with which ``tabular_analyze`` reads this table, or None.
+
+    None is for a table a calculation cannot be pointed at, such as one without a header row.
+    """
+    if source.is_csv:
+        return {}
+    header_row = table['header_row']
+    if not header_row or header_row > MAX_SELECTOR_HEADER_ROW:
+        return None
+    selector = {'sheet': table['sheet'], 'header_row': header_row}
+    if source.extension != '.xls':
+        # A calculation knows a named table by its own name, not by the manifest's id.
+        if table['origin'] == 'named':
+            selector['table_id'] = table['table_name']
+        else:
+            selector['cell_range'] = table['cell_range']
+    return selector
+
+
+def _name(value):
+    return ' '.join(value.split())
+
+
+class _ValueColumn:
+    """The entities of one column: each cell text with its row count and what identifies it."""
+
+    def __init__(self, column, index, columns):
+        self.name, self.entity_type, self.index = column['name'], column['entity_type'], index
+        self.missing = {_name(value) for value in column['missing_values']}
+        self.counts = Counter()
+        self.enumerated = True
+        # Columns that identify this one, or hold other names for it, with their linked values.
+        self.links = [
+            (other, position, {}) for position, other in enumerate(columns)
+            if (other['role'] == 'identifier' and other['identifies'] == self.name)
+            or (other['role'] == 'alias' and other['describes'] == self.name)
+        ]
+
+    def drop(self):
+        self.enumerated = False
+        self.counts.clear()
+        for _other, _position, linked in self.links:
+            linked.clear()
+
+    def holds(self, value):
+        return _cell_has_content(value) and _name(value) not in self.missing
+
+    def add(self, cells, limit):
+        if not self.enumerated:
+            return
+        for value, count in Counter(cells[self.index]).items():
+            if self.holds(value):
+                self.counts[value] += count
+                if len(value) > MAX_ENTITY_NAME_CHARS or len(self.counts) > limit:
+                    self.drop()
+                    return
+        for other, position, linked in self.links:
+            missing = {_name(text) for text in other['missing_values']}
+            for value, text in set(zip(cells[self.index], cells[position])):
+                if not self.holds(value) or not _cell_has_content(text):
+                    continue
+                delimiter = other['value_delimiter']
+                known = linked.setdefault(value, set())
+                if known is None:
+                    continue
+                known.update(
+                    part for part in map(_name, text.split(delimiter) if delimiter else [text])
+                    if part and part not in missing
+                )
+                if len(known) > MAX_LINKED_VALUES or any(len(part) > MAX_ENTITY_NAME_CHARS for part in known):
+                    linked[value] = None
+
+    def key(self, value):
+        """The one identifier the rows of a value carry, as ``(column, identifier)``, or None."""
+        for other, _position, linked in self.links:
+            known = linked.get(value)
+            if other['role'] == 'identifier' and known and len(known) == 1:
+                return other['name'], next(iter(known))
+        return None
+
+    def aliases(self, value):
+        return {alias for _other, _position, linked in self.links for alias in linked.get(value) or ()}
+
+
+class _ValuePairs:
+    """The distinct value pairs of one declared relationship, or their number once over the limit."""
+
+    def __init__(self, relationship, source, target):
+        self.relationship, self.source, self.target = relationship, source, target
+        self.counts, self._estimate = Counter(), None
+
+    @property
+    def enumerated(self):
+        return self._estimate is None and self.source.enumerated and self.target.enumerated
+
+    @property
+    def pair_count(self):
+        return len(self.counts) if self._estimate is None else self._estimate.count()
+
+    @property
+    def estimated(self):
+        return self._estimate is not None
+
+    def add(self, cells, limit):
+        for pair, count in Counter(zip(cells[self.source.index], cells[self.target.index])).items():
+            if not self.source.holds(pair[0]) or not self.target.holds(pair[1]):
+                continue
+            if self._estimate is None:
+                self.counts[pair] += count
+                if len(self.counts) <= limit:
+                    continue
+                self._estimate = _DistinctEstimate()
+                for known in self.counts:
+                    self._estimate.add('\x00'.join(known))
+                self.counts.clear()
+            else:
+                self._estimate.add('\x00'.join(pair))
+
+
+class _Problems:
+    """Takes the place of a column profile while the second pass reads a workbook's cells."""
+
+    def __init__(self):
+        self.problems = Counter()
+
+
+def _within_file_limit(sizes, limit):
+    """The keys whose sizes fit the limit together, taking the smallest first."""
+    kept, total = set(), 0
+    for key, size in sorted(sizes.items(), key=lambda item: (item[1], item[0])):
+        total += size
+        if total > limit:
+            break
+        kept.add(key)
+    return kept
+
+
+class _Entities:
+    """The file's entities, one per type and name wherever it appears."""
+
+    def __init__(self, chunk):
+        self._chunk, self._by_key = chunk, {}
+
+    def reference(self, locator):
+        return {**self._chunk, 'locator': {'kind': 'tabular', **locator}}
+
+    def add(self, column, value, locator):
+        name = _name(value)
+        entity = self._by_key.setdefault((column.entity_type, name.casefold()), {
+            'local_id': f't{len(self._by_key) + 1}', 'name': name, 'type': column.entity_type,
+            'description': '', 'aliases': [], 'source_refs': [],
+        })
+        entity['source_refs'].append(self.reference(locator))
+        entity['aliases'] = sorted({*entity['aliases'], *column.aliases(value)} - {entity['name']})
+        return entity['local_id']
+
+    def all(self):
+        return list(self._by_key.values())
+
+
+def _read_table_values(source, table, columns, relationships, wanted, limits, cancel_requested):
+    """Run the second pass over one table: ``(value columns by name, value pairs)``."""
+    values = {
+        column['name']: _ValueColumn(column, index, columns)
+        for index, column in enumerate(columns) if holds_entities(column)
+    }
+    for name, column in values.items():
+        if name not in wanted:
+            column.drop()
+    pairs = [
+        _ValuePairs(relationship, values[relationship['source_column']], values[relationship['target_column']])
+        for relationship in relationships
+    ]
+    if any(column.enumerated for column in values.values()) or pairs:
+        problems = [_Problems() for _ in columns]
+        for batch in _table_batches(source, table, problems, Counter(), cancel_requested):
+            cells = list(zip(*batch))
+            for column in values.values():
+                column.add(cells, limits.max_values_per_column)
+            for pair in pairs:
+                pair.add(cells, limits.max_pairs_per_relationship)
+    return values, pairs
+
+
+def build_tabular_extraction(source, entries, classification, *, chunk, limits=None, cancel_requested=None):
+    """Read the values the classification asks for and return ``{entities, relationships, tables}``.
+
+    ``entries`` come from ``profile_tabular_file`` and ``classification`` from
+    ``classify_table_columns``. ``chunk`` is ``{chunk_id, page_number}`` of the file's schema
+    summary, which every reference cites. The shapes are those of ``graph_extractions``.
+    """
+    limits = limits or KnowledgeGraphTabularLimits()
+    classified = {table['table_key']: table for table in classification['tables']}
+    sizes = {}
+    for number, entry in enumerate(entries):
+        answer = classified.get(entry['table']['table_key'])
+        for column, profiled in zip(answer['columns'], entry['profile']['columns']) if answer else ():
+            if (
+                holds_entities(column) and not profiled['distinct_count_estimated']
+                and 0 < profiled['distinct_count'] <= limits.max_values_per_column
+            ):
+                sizes[number, column['name']] = profiled['distinct_count']
+    kept = _within_file_limit(sizes, limits.max_entities_per_file)
+
+    entities, relationships, tables = _Entities(chunk), [], []
+    for number, entry in enumerate(entries):
+        table, profile = entry['table'], entry['profile']
+        answer = classified.get(table['table_key']) if profile else None
+        record = {
+            **{field: table[field] for field in ('table_key', 'table_name', 'sheet', 'cell_range', 'header_row')},
+            'row_count': profile['row_count'] if profile else table['row_count'],
+            'row_represents': answer['row_represents'] if answer else '',
+            'selector': tabular_selector(source, table), 'column_names': table['columns'],
+            'columns': [], 'relationships': [], 'source_refs': [{**chunk}],
+            'classified': bool(answer and answer['classified']),
+            'not_classified_reason': (
+                answer['not_classified_reason'] if answer else entry['reason'] or REASON_NOT_REQUESTED),
+        }
+        tables.append(record)
+        if not profile:
+            continue
+        columns = answer['columns'] if answer else [
+            {'name': name, 'role': 'none', 'entity_type': None, 'identifies': None, 'describes': None,
+             'value_delimiter': None, 'missing_values': []} for name in table['columns']
+        ]
+        values, pairs = _read_table_values(
+            source, table, columns, answer['relationships'] if answer else [],
+            {name for position, name in kept if position == number}, limits, cancel_requested,
+        )
+        ids = {}
+        for name, column in values.items():
+            for value, row_count in column.counts.items():
+                locator = {'table_key': table['table_key'], 'column': name, 'value': value, 'row_count': row_count}
+                key = column.key(value)
+                if key:
+                    locator.update(key_column=key[0], key_value=key[1])
+                ids[name, value] = entities.add(column, value, locator)
+        for pair in pairs:
+            declared, source_name, target_name = pair.relationship, pair.source.name, pair.target.name
+            record['relationships'].append({
+                **declared, 'pair_count': pair.pair_count, 'pair_count_estimated': pair.estimated,
+                'pairs_enumerated': pair.enumerated,
+            })
+            if not pair.enumerated:
+                continue
+            for (source_value, target_value), row_count in pair.counts.items():
+                relationships.append({
+                    'source_local_id': ids[source_name, source_value],
+                    'target_local_id': ids[target_name, target_value],
+                    'type': declared['relationship_type'], 'description': '',
+                    # A row count would outweigh every relationship a document states.
+                    'weight': min(MAX_TABULAR_WEIGHT, len(str(row_count))),
+                    'source_refs': [entities.reference({
+                        'table_key': table['table_key'], 'column': source_name, 'value': source_value,
+                        'target_column': target_name, 'target_value': target_value, 'row_count': row_count,
+                    })],
+                })
+        record['columns'] = [{
+            **{field: column[field] for field in (
+                'name', 'role', 'entity_type', 'identifies', 'describes', 'value_delimiter')},
+            **{field: profiled[field] for field in ('filled_count', 'distinct_count', 'distinct_count_estimated')},
+            'values_enumerated': bool(column['name'] in values and values[column['name']].counts),
+        } for column, profiled in zip(columns, profile['columns'])]
+    return {'entities': entities.all(), 'relationships': relationships, 'tables': tables}
+
+
 __all__ = [
     'KnowledgeGraphTabularError',
     'KnowledgeGraphTabularLimits',
     'KnowledgeGraphTabularSource',
     'TABULAR_ERROR_CODES',
+    'build_tabular_extraction',
+    'holds_entities',
     'list_tabular_tables',
+    'profile_tabular_file',
     'profile_tabular_table',
+    'tabular_selector',
 ]

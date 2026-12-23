@@ -2,8 +2,8 @@
 # test_knowledge_graph_removal_hooks.py
 """
 Functional test for telling the knowledge graph what was deleted.
-Version: 1.0.397
-Implemented in: 1.0.397
+Version: 1.0.412
+Implemented in: 1.0.412
 
 This test ensures that retention reports each conversation it deletes and that deleting a memory
 reports the memory, after the record is gone. The retention module and the memory store run for

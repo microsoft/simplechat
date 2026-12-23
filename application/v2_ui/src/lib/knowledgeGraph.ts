@@ -33,6 +33,10 @@ export type KnowledgeGraphSourceType = typeof KNOWLEDGE_GRAPH_SOURCE_TYPES[numbe
 export const KNOWLEDGE_GRAPH_VERSION_STATUSES = ['building', 'published', 'superseded', 'failed'] as const;
 export type KnowledgeGraphVersionStatus = typeof KNOWLEDGE_GRAPH_VERSION_STATUSES[number];
 
+/** What a workspace's graph is doing. `queued` covers files still to be read, before a build starts. */
+export const KNOWLEDGE_GRAPH_STATES = ['building', 'queued', 'failed', 'ready', 'not_built'] as const;
+export type KnowledgeGraphState = typeof KNOWLEDGE_GRAPH_STATES[number];
+
 /** The server caps these; asking for more would only be cut back. */
 export const KNOWLEDGE_GRAPH_MAX_PAGE_SIZE = 200;
 export const KNOWLEDGE_GRAPH_MAX_NEIGHBORHOOD = 500;
@@ -41,6 +45,8 @@ export interface KnowledgeGraphSourceRef {
     document_id: string;
     chunk_id: string | null;
     page_number: number | null;
+    /** Where in a video the source starts. Only a video has it. */
+    start_seconds?: number;
 }
 
 export interface KnowledgeGraphNode {
@@ -92,8 +98,17 @@ export interface KnowledgeGraphStatus {
     size_bytes: number;
     updated_at: string | null;
     build: KnowledgeGraphBuild | null;
+    /** Null while the graph is turned off. */
+    status: KnowledgeGraphState | null;
+    /** When the version in use was published. `updated_at` also moves when a build starts or fails. */
+    published_at: string | null;
     /** How many conversations, memories and so on the published version holds, for each kind this workspace can have. */
     sources: KnowledgeGraphSourceCount[];
+}
+
+/** Whether the graph is about to change without anyone doing anything. */
+export function isKnowledgeGraphWorking(status: KnowledgeGraphStatus | null): boolean {
+    return status?.status === 'building' || status?.status === 'queued';
 }
 
 export interface KnowledgeGraphSourceCount {
@@ -240,6 +255,7 @@ function readSourceRefs(value: unknown, what: string): KnowledgeGraphSourceRef[]
             document_id: item.document_id,
             chunk_id: typeof item.chunk_id === 'string' ? item.chunk_id : null,
             page_number: typeof item.page_number === 'number' ? item.page_number : null,
+            ...(typeof item.start_seconds === 'number' ? { start_seconds: item.start_seconds } : {}),
         };
     });
 }
@@ -331,7 +347,8 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
     if (!isRecord(value) || typeof value.enabled !== 'boolean'
         || !(value.published_version === null || isVersionNumber(value.published_version))
         || !(value.building_version === null || isVersionNumber(value.building_version))
-        || !isCount(value.node_count) || !isCount(value.edge_count) || !isCount(value.size_bytes)) {
+        || !isCount(value.node_count) || !isCount(value.edge_count) || !isCount(value.size_bytes)
+        || !(value.status === null || KNOWLEDGE_GRAPH_STATES.includes(value.status as KnowledgeGraphState))) {
         throw invalid('status');
     }
     return {
@@ -343,6 +360,8 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
         size_bytes: value.size_bytes,
         updated_at: readTimestamp(value.updated_at, 'status'),
         build: readBuild(value.build),
+        status: value.status as KnowledgeGraphState | null,
+        published_at: readTimestamp(value.published_at, 'status'),
         sources: readSourceCounts(value.sources),
     };
 }
@@ -573,6 +592,18 @@ const DOCUMENT_GRAPH_STATUS_VIEWS: Record<DocumentGraphStatus, DocumentGraphStat
     },
 };
 
+/** Past this, a file that has not moved on is stuck or waits for a change, and is not read again. */
+const DOCUMENT_GRAPH_WAIT_MS = 2 * 60 * 60 * 1000;
+
+/** Whether a file's graph status should soon change without anyone doing anything. */
+export function isDocumentGraphStatusMoving(
+    document: { graph_status?: DocumentGraphStatus | null; graph_updated_at?: string | null }, now = Date.now(),
+): boolean {
+    if (!document.graph_status || !['queued', 'extracting', 'extracted'].includes(document.graph_status)) return false;
+    const since = Date.parse(document.graph_updated_at ?? '');
+    return Number.isFinite(since) && now - since < DOCUMENT_GRAPH_WAIT_MS;
+}
+
 export const DOCUMENT_GRAPH_STATUSES = Object.keys(DOCUMENT_GRAPH_STATUS_VIEWS) as DocumentGraphStatus[];
 
 /**
@@ -585,6 +616,7 @@ export function documentGraphStatusView(document: {
     graph_status?: unknown;
     graph_version?: unknown;
     graph_error?: unknown;
+    graph_reason?: unknown;
 }): DocumentGraphStatusView | null {
     const status = document.graph_status;
     if (typeof status !== 'string' || !Object.prototype.hasOwnProperty.call(DOCUMENT_GRAPH_STATUS_VIEWS, status)) {
@@ -593,6 +625,9 @@ export function documentGraphStatusView(document: {
     const view = DOCUMENT_GRAPH_STATUS_VIEWS[status as DocumentGraphStatus];
     if (status === 'failed' && typeof document.graph_error === 'string' && document.graph_error.trim()) {
         return { ...view, detail: document.graph_error.trim() };
+    }
+    if (status === 'not_included' && typeof document.graph_reason === 'string' && document.graph_reason.trim()) {
+        return { ...view, detail: document.graph_reason.trim() };
     }
     if (status === 'in_graph' && isVersionNumber(document.graph_version)) {
         return { ...view, detail: `Part of the workspace's published knowledge graph, version ${document.graph_version}.` };

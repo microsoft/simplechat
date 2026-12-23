@@ -274,6 +274,8 @@ export interface WorkspaceDocument {
     graph_version?: number | null;
     /** A short, safe message when graph_status is `failed`. */
     graph_error?: string | null;
+    /** Why the file is not part of the graph, when graph_status is `not_included` and there is a reason. */
+    graph_reason?: string | null;
     graph_updated_at?: string | null;
     document_classification?: string;
     tags?: string[] | string;
