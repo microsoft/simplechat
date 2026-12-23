@@ -26,6 +26,13 @@
     When sign-in or model management fails, confirm the identity setup before
     you assume the app itself is broken.
 
+- id: security
+  anchor: security-and-private-networking
+  title: Security and private networking
+  intro: >-
+    How SimpleChat runs on private endpoints, behind Front Door, and with your
+    organization's identity and network controls.
+
 - id: admin-ui
   anchor: admin-ui-and-support
   title: Branding, support, and API documentation
