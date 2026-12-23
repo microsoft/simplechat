@@ -101,6 +101,7 @@ from functions_group import (
 )
 from functions_control_center_groups import (
     CASE_ROW_FIELDS,
+    case_summary,
     GROUP_SNAPSHOT_TTL,
     GroupRequestError,
     filter_group_inventory,
@@ -3501,6 +3502,7 @@ def register_route_backend_control_center(bp):
             page = clamp_control_center_page(page, total_pages)
             return jsonify({
                 "groups": rows[(page - 1) * per_page:page * per_page],
+                "cases": case_summary(inventory["rows"]),
                 "pagination": {
                     "page": page, "per_page": per_page, "total_items": len(rows),
                     "total_pages": total_pages, "has_prev": page > 1, "has_next": page < total_pages,

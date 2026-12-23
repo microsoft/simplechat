@@ -40,6 +40,7 @@ from functions_workspace_agreement_policy import (
     DEFAULT_LEGAL_AGREEMENT_TEXT,
     DEFAULT_LEGAL_AGREEMENT_VERSION,
     WORKSPACE_AGREEMENT_FIELD,
+    agreement_disclosures,
     current_agreement,
     default_text_changed,
     stored_agreement,
@@ -88,6 +89,17 @@ def _editable(group):
     return {name: current[name] for name in ("enabled", "version", "text", "ask_on")}
 
 
+def _changed_at(group):
+    stored = group.get(WORKSPACE_AGREEMENT_FIELD)
+    moment = stored.get("updated_at") if isinstance(stored, dict) else None
+    return moment if isinstance(moment, str) and moment else None
+
+
+def _disclosures(group):
+    """The sentences this group's agreement carries that its Owner can't change."""
+    return agreement_disclosures() if is_legal_workspace(group) else {}
+
+
 def _revision(values):
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -101,13 +113,16 @@ def build_workspace_agreement(group, role, user_id, settings):
         "agreement": None if applies is None else {
             **applies, "accepted": has_accepted(group["id"], user_id, applies),
         },
+        "changed_at": _changed_at(group),
         "required": is_legal_workspace(group),
         "can_edit": _edit_refusal(group, role, settings) is None,
         "edit_refusal": _edit_refusal(group, role, settings),
     }
     if role == "Owner":
         values = _editable(group)
-        payload["editor"] = {**values, "text_max_length": AGREEMENT_TEXT_MAX_LENGTH}
+        payload["editor"] = {
+            **values, "text_max_length": AGREEMENT_TEXT_MAX_LENGTH, "added": list(_disclosures(group).values()),
+        }
         if is_legal_workspace(group):
             # The default is offered, never put in place of a text the Owner wrote.
             payload["editor"]["default"] = {
@@ -193,10 +208,13 @@ def update_workspace_agreement(user_id, group_id):
             raise GroupSettingsError(GROUP_SETTINGS_CHANGED_MESSAGE, 409, error_code="group_settings_changed")
         change.clear()
         if after != before:
-            change.update({"from": before, "to": after})
+            # Each version's record says what the platform's own sentences told people, besides the text.
+            disclosures = sorted(_disclosures(fresh))
+            change.update({"from": before, "to": {**after, "disclosures": disclosures}})
             now = _stored_timestamp()
             fresh[WORKSPACE_AGREEMENT_FIELD] = {
-                **after, "text_sha256": text_sha256(after["text"]), "updated_at": now, "updated_by": user_id,
+                **after, "text_sha256": text_sha256(after["text"]), "disclosures": disclosures,
+                "updated_at": now, "updated_by": user_id,
             }
             if is_legal_workspace(fresh):
                 fresh[WORKSPACE_AGREEMENT_FIELD]["default_sha256"] = text_sha256(DEFAULT_LEGAL_AGREEMENT_TEXT)

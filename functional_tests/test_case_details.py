@@ -360,6 +360,29 @@ def test_a_field_that_can_not_be_used_is_refused(fields):
     policy.case_custom_fields({"case_custom_fields": fields})
 
 
+def test_control_center_sorts_by_case_number_and_opened_date(env):
+    store(env, case_number="B-2", case_type="civil", opened_on="2026-05-01")
+    base = next(row for row in (inventory.group_row(group, 0, 0, None) for group in env.all_groups()) if row["id"] == "case-1")
+
+    def row(row_id, case):
+        return {**base, "id": row_id, "case": None if case is None else {**base["case"], **case}}
+
+    rows = [
+        row("b", {}), row("a", {"case_number": "a-1", "opened_on": "2026-07-01", "case_type": "Appeal"}),
+        row("empty", {"case_number": "", "opened_on": None, "case_type": ""}), row("standard", None),
+    ]
+
+    def order(**values):
+        return [found["id"] for found in inventory.filter_group_inventory(rows, inventory.parse_group_filters(values))]
+
+    # A group with no value stays at the end whichever way the list runs.
+    assert order(sort="case_number") == ["a", "b", "empty", "standard"]
+    assert order(sort="case_number", direction="desc") == ["b", "a", "empty", "standard"]
+    assert order(sort="opened_on") == ["b", "a", "empty", "standard"]
+    assert order(sort="opened_on", direction="desc") == ["a", "b", "empty", "standard"]
+    assert inventory.case_summary(rows) == {"total": 3, "types": ["Appeal", "civil"]}
+
+
 def test_control_center_filters_by_case_fields(env):
     store(env, case_number="C-77", case_type="Civil", status="cold", opened_on="2026-05-01", related_cases=["hidden-1"],
           reference_numbers=["R-1"])

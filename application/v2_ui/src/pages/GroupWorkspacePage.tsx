@@ -11,8 +11,8 @@ import { GroupWorkspacePicker } from '../components/workspace/GroupWorkspacePick
 import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFrame';
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
 import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
-import { ReadWorkspaceAgreement, WorkspaceAgreementEditor, WorkspaceAgreementGate } from '../components/workspace/WorkspaceAgreement';
-import { LegalWorkspaceBadge, LegalWorkspaceNotice } from '../components/workspace/LegalWorkspace';
+import { AgreementOnOverview, WorkspaceAgreementEditor, WorkspaceAgreementPage } from '../components/workspace/WorkspaceAgreement';
+import { LegalWorkspaceBar } from '../components/workspace/LegalWorkspace';
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
@@ -397,17 +397,20 @@ export function GroupWorkspacePage() {
                             <p className="break-words text-sm font-semibold text-text-1">{context.workspace.name}</p>
                             <p className="text-xs text-text-3">Role: {groupRoleLabel(context.role)}</p>
                         </div>
-                        {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBadge /> : null}
                         <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>
                     </div>
                 ) : null}
                 {dirty ? <p role="status" className="text-xs text-warn">Save or cancel your group changes before switching groups.</p> : null}
                 {state.refreshing ? <p role="status" className="text-xs text-text-3">Refreshing workspace access...</p> : null}
             </div>
+            {ready && context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBar key={context.scope.id} /> : null}
         </>
     );
 
     const agreementNeeded = Boolean(context?.agreement?.needed);
+    const fullBleed = nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows;
+    // The agreement is read like a page, so it scrolls even where the section itself fills the pane.
+    const fillsPane = fullBleed && !agreementNeeded;
     if (!enabled) return (
         <div className="flex h-full flex-col">
             <PageHeader title="Group workspaces" />
@@ -418,7 +421,7 @@ export function GroupWorkspacePage() {
 
     const error = notice || state.error;
     return (
-        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows}>
+        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={fillsPane}>
             {error ? <div role="alert" className="mb-4 space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
                 <p>{error}</p>
                 {state.needsReconciliation ? <GlassButton size="sm" disabled={state.loading || state.activating} onClick={() => void recover()}>Refresh workspace selection</GlassButton>
@@ -448,25 +451,23 @@ export function GroupWorkspacePage() {
                         <Compass size={14} />Browse the group directory</GlassButton>} />
             ) : ready ? (
                 <div key={`${context.scope.id}:${section ?? 'overview'}`}
-                    className={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
-                    {!section ? (
+                    className={fillsPane ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
+                    {agreementNeeded && !(section && SECTIONS_WITHOUT_AGREEMENT.has(section)) ? (
+                        <WorkspaceAgreementPage groupId={context.scope.id} ownerName={context.workspace.owner.display_name} onAccepted={refreshContextNow} />
+                    ) : !section ? (
                         <>
                             <dl className="space-y-2 text-sm text-text-2">
                                 <div><dt className="text-xs text-text-3">About this group</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
-                            {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceNotice /> : null}
                             <WorkspaceConversationNotice scopeType="group" />
-                            {agreementNeeded ? <WorkspaceAgreementGate groupId={context.scope.id} onAccepted={refreshContextNow} />
-                                : context.agreement?.applies ? <ReadWorkspaceAgreement groupId={context.scope.id} /> : null}
-                            <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed || agreementNeeded}
+                            {context.agreement?.applies ? <AgreementOnOverview groupId={context.scope.id} ownerName={context.workspace.owner.display_name} /> : null}
+                            <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
                                 description="Shared documents, prompts and automation for this group. A locked section shows why it's unavailable to you." />
                         </>
                     ) : !selected ? <EmptyState icon={<LayoutGrid size={28} />} title="Section not found" description="Choose a section from this workspace's navigation." />
                         : !selected.enabled ? <EmptyState icon={<Lock size={28} />} title={`${selected.section.label} is not available`} description={selected.reason ?? undefined} />
-                            : agreementNeeded && section && !SECTIONS_WITHOUT_AGREEMENT.has(section) ? (
-                                <WorkspaceAgreementGate groupId={context.scope.id} onAccepted={refreshContextNow} />
-                            ) : section === 'members' && !resourceId ? (
+                            : section === 'members' && !resourceId ? (
                                 <GroupMembersSection groupId={context.scope.id} groupName={context.workspace.name}
                                     groupStatus={context.status}
                                     viewerId={context.viewer_id} interactionDisabled={accessUnconfirmed}

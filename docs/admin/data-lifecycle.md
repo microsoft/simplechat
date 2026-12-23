@@ -226,17 +226,17 @@ Placing a hold and asking to end it are through the API in this version; see [Le
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
-hold first. The hold of a legal workspace can't be released, even by two people, so for now nobody
-can delete the workspace, its documents, prompts or agent memory, or the conversations that used
-its documents. That includes administrators and retention. Turning legal workspaces off stops new
+hold first. The hold of a legal workspace can't be released, even by two people. Deleting a document,
+prompt or agent memory needs a second person. The workspace itself, and the conversations that used
+its documents, can't be deleted for now, and that includes administrators and retention. Turning legal workspaces off stops new
 ones; existing ones stay legal and on hold.
 
 Each legal workspace has case details that its members read and its Owner and Admins edit. **Case
 types** is the list they choose a type from, and **Extra case fields** adds your own fields: text, a
 date, a number or a choice. Renaming a field keeps its values. Removing a type or a field doesn't
-change what cases already have. In Control Center, **Groups** can be filtered by workspace type, case
-status, case type and the date a case was opened, and the export has the same columns. Every change to
-a case is recorded in Activity Logs with the values before and after.
+change what cases already have. In Control Center, **Groups** has a **Legal workspaces**
+list once there is one. It can be filtered by case status, case type and the date a case was opened,
+and sorted by case number or that date. The export has the same columns. Every change to a case is recorded in Activity Logs with the values before and after.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |

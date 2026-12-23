@@ -56,6 +56,11 @@ export const CASE_STATUS_LABELS: Record<string, string> = {
     open: 'Open', cold: 'Cold', closed: 'Closed', archived: 'Archived',
 };
 
+/** A stored date is a day, not a moment, so it is read as one wherever the reader is. */
+export function caseDayText(value: string | null): string {
+    return value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
+}
+
 /** Another person saved first: reload and rebase the draft. */
 export class CaseDetailsChangedError extends Error {}
 

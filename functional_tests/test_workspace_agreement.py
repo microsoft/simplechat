@@ -262,17 +262,28 @@ def test_code_can_tell_whether_a_person_was_told_something(env, monkeypatch):
     assert agreement.told_at("case-1", "member-1", code) is None
 
     # Turning it on adds the sentence to the Owner's own text, and everyone accepts again.
-    monkeypatch.setitem(policy.AGREEMENT_DISCLOSURES, code, "The case team can read your conversations.")
+    sentence = "The Owner and Admins of this workspace can read conversations that use it."
+    assert sentence not in read(env, CASE)["agreement"]["text"] and policy.agreement_disclosures() == {}
+    monkeypatch.setattr(policy, "CASE_READING_AVAILABLE", True)
     with pytest.raises(PermissionError):
         check("member-1", "open", "case-1")
     assert agreement.told_at("case-1", "member-1", code) is None
     text = read(env, CASE)["agreement"]["text"]
-    assert text.startswith("For this case.") and text.endswith("The case team can read your conversations.")
+    assert text.startswith("For this case.") and text.endswith(sentence)
     accept(env, CASE)
     assert agreement.told_at("case-1", "member-1", code)
     assert agreement.told_at("case-1", "owner-1", code) is None
     env.as_user("owner-1")
-    assert read(env, CASE)["editor"]["text"] == "For this case."
+    editor = read(env, CASE)["editor"]
+    assert editor["text"] == "For this case." and editor["added"] == [sentence]
+
+    # The Owner's own words can't take it out, and the version's record says it was there.
+    saved = save(env, CASE, text="Changed.").get_json()["agreement"]
+    assert saved["text"] == f"Changed.\n\n{sentence}" and saved["disclosures"] == [code]
+    assert env.stored_group("case-1")["workspace_agreement"]["disclosures"] == [code]
+    # A standard group's agreement never says it: nobody can read conversations there.
+    standard = {"id": "g", "workspace_agreement": {"enabled": True, "version": 1, "text": "Words."}}
+    assert policy.current_agreement(standard, {policy.WORKSPACE_AGREEMENTS_ENABLED_SETTING: True})["text"] == "Words."
 
     def broken(*args, **kwargs):
         raise RuntimeError("unavailable")

@@ -26,12 +26,12 @@ def agreement_answer(role="Owner", *, text="Use it **only** for this case.", ver
             "version": version, "text": text, "text_sha256": f"sha-{version}", "ask_on": ["open", "upload", "chat"],
             "accepted": accepted, "disclosures": [],
         },
-        "required": False, "can_edit": role == "Owner", "edit_refusal": None if role == "Owner" else "group_owner_required",
+        "changed_at": "2026-12-20T15:00:00+00:00", "required": False, "can_edit": role == "Owner", "edit_refusal": None if role == "Owner" else "group_owner_required",
     }
     if role == "Owner":
         answer["editor"] = {
             "enabled": True, "version": version, "text": text, "ask_on": ["open", "upload", "chat"],
-            "text_max_length": 20000,
+            "text_max_length": 20000, "added": [],
         }
         answer["revision"] = f"rev-{version}"
     return answer
@@ -59,6 +59,12 @@ class WorkspaceAgreementFixture(GroupSettingsFixture):
         }
 
     def _dispatch(self, route, entry):
+        if entry.path == "/api/groups/group-a/membership/members" and entry.query.get("page_size") != ["1"]:
+            self._json(route, {
+                "members": [], "page": 1, "page_size": 20, "total_count": 0,
+                "membership_management": {"schema_version": 1, "operations": []},
+            })
+            return
         if entry.path not in (AGREEMENT_PATH, f"{AGREEMENT_PATH}/accept"):
             super()._dispatch(route, entry)
             return

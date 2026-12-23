@@ -40,12 +40,21 @@ DEFAULT_LEGAL_AGREEMENT_TEXT = (
 )
 
 
-# Facts an agreement must have told a person before something may rely on them, as ``{code: sentence}``.
-# None yet. The change that lets a case team read conversations adds its own here. The platform adds
-# the sentence to the text, below whatever the Owner wrote, so an Owner can't leave it out, and it makes
-# every member accept again.
+# Whether the Owner and Admins of a legal workspace can read the conversations that use it. They can't
+# yet, so its agreement doesn't say so. The change that makes reading possible turns this on, and
+# nothing else may. It is not a setting: the agreement has to say what the code does.
+CASE_READING_AVAILABLE = False
 CASE_TEAM_READS_CONVERSATIONS = "case_team_reads_conversations"
-AGREEMENT_DISCLOSURES = {}
+CASE_READING_SENTENCE = "The Owner and Admins of this workspace can read conversations that use it."
+
+
+def agreement_disclosures():
+    """What every legal workspace's agreement has to tell people now, as ``{code: sentence}``.
+
+    The platform adds each sentence below whatever the Owner wrote. The Owner sees it but can't edit or
+    remove it, and adding one makes every member accept again.
+    """
+    return {CASE_TEAM_READS_CONVERSATIONS: CASE_READING_SENTENCE} if CASE_READING_AVAILABLE else {}
 
 
 class WorkspaceAgreementError(PublicPermissionError):
@@ -124,7 +133,7 @@ def current_agreement(group, settings):
         # Always, at every moment, whatever is stored and whether or not the setting is on.
         stored = stored or {"version": DEFAULT_LEGAL_AGREEMENT_VERSION, "text": DEFAULT_LEGAL_AGREEMENT_TEXT}
         ask_on = list(ASK_ON)
-        disclosures = dict(AGREEMENT_DISCLOSURES)
+        disclosures = agreement_disclosures()
     elif stored and stored["enabled"] and workspace_agreements_enabled(settings):
         ask_on = stored["ask_on"]
         disclosures = {}
