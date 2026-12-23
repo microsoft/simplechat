@@ -106,7 +106,7 @@ for each run a scheduler pass selects and leaves as it was. It is a harness
 summary record, sent whether or not Orchestration Harness Telemetry Logging is
 on. From 1.0.324 runs that only their person can move are not selected before
 their deadline, so the record should be rare
-([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../explanation/fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)).
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)).
 
 `[ORCHESTRATION_RUNS] A retained result alias could not be admitted.` records
 `result_alias_hash`, producer/consumer run hashes, stage, result kind and the

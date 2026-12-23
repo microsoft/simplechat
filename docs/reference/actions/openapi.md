@@ -10,19 +10,36 @@ audience: user
 
 {% include media.html src="reference/actions-openapi-configuration.png" alt="The API configuration pane showing the OpenAPI specification file picker, the base URL field with a note that it is auto-populated from the spec, the authentication type selector, and a Test Connection button." title="OpenAPI action configuration" capture="Capture OpenAPI Configuration, Authentication Configuration, API Information, and Test Connection. Redact secrets." %}
 
-## What this action does
+## What it does
 
 OpenAPI turns a YAML or JSON OpenAPI specification into callable operations. The action can list available APIs, inspect operation details, and call operations by `operationId` with configured authentication.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** a service has a maintained OpenAPI specification and agents should call several of its operations.
+- **Choose something else when** you only need to read a web page or PDF (use Smart HTTP), or the service offers an MCP server (use MCP).
 
 Use OpenAPI when an HTTP API has a maintained OpenAPI spec and users need agents to call multiple documented operations. Do not use it for arbitrary web pages or PDFs; use Smart HTTP. Do not use it for MCP servers; use MCP. Tool-call quality depends on clear operation IDs and parameter schemas.
 
 
+## Example request
+
+> Look up the status of purchase order PO-2291 in the procurement system.
+
+## What an admin sets up
+
+- The YAML or JSON specification, up to 5 MB, with a server URL.
+- No sign-in, an API key, a bearer token, basic sign-in, or an OAuth2 access token, and network access to the API.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+
 ## Before you start
 
 - An OpenAPI specification file in YAML or JSON, max 5 MB according to the modal help.
-- A server URL in the spec's `servers` list. V2 populates the API base URL from that spec value and keeps it read-only unless **Override base URL** is enabled.
+- A server URL in the spec's `servers` list. The Modern interface populates the API base URL from that spec value and keeps it read-only unless **Override base URL** is enabled.
 - Authentication details: no auth, API key, bearer token, basic auth, OAuth2 access token, or compatible reusable identity.
 - A decision about which operations to expose. An empty allow-list keeps the backward-compatible behavior where all operations are enabled.
 - Agents/actions enabled with [`enable_semantic_kernel`]({{ '/admin/agents-actions/' | relative_url }}).
@@ -30,7 +47,7 @@ Use OpenAPI when an HTTP API has a maintained OpenAPI spec and users need agents
 ## Configure the action
 
 1. Choose **OpenAPI**.
-2. Upload **OpenAPI Specification File**. The V2 picker shows the selected or imported file name and a **Replace file** button instead of the browser's native empty file text.
+2. Upload **OpenAPI Specification File**. The Modern interface picker shows the selected or imported file name and a **Replace file** button instead of the browser's native empty file text.
 3. Review **API base URL** from the spec. Turn on **Override base URL** only when the deployed API is hosted somewhere else.
 4. Read the **API Information** panel after parsing.
 5. Enable only the operations the agent should call, or use **Enable all** and **Disable all** to manage the list quickly. Selections are stored in `additionalFields.allowed_operations`; an empty list means every operation is enabled for compatibility.
@@ -41,11 +58,11 @@ Use OpenAPI when an HTTP API has a maintained OpenAPI spec and users need agents
 
 OpenAPI runtime registration and direct calls both enforce `allowed_operations`, so a disabled operation is rejected before an HTTP request is sent.
 
-The V2 editor no longer offers ad hoc custom fields. Use **Advanced → JSON** only to review preserved legacy values.
+The Modern interface editor no longer offers ad hoc custom fields. Use **Advanced → JSON** only to review preserved legacy values.
 
 ### Testing an unsaved or edited action
 
-As of **0.261.349**, a no-auth V2 draft can be connection-tested before saving.
+As of **0.261.349**, a no-auth Modern interface draft can be connection-tested before saving.
 When a saved action is switched to **No Authentication**, the test does not reuse
 its stored auth credentials. The saved action changes only when you save.
 Invalid credential-clear requests return a specific preparation error rather

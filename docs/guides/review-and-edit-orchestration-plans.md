@@ -19,7 +19,7 @@ runs after a countdown, or starts on its own. Choosing a model or answering a
 follow-up question doesn't approve the plan to run.
 
 Conversational plan editing was implemented in version **0.261.102**, recorded in
-`application/single_app/config.py`. It is available in the V2 interface for plans
+`application/single_app/config.py`. It is available in the Modern interface for plans
 that have not started.
 
 ## Answer necessary follow-up questions
