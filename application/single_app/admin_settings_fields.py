@@ -6355,6 +6355,19 @@ ADMIN_SETTINGS_FIELDS = {
             "max": 100000,
             "depends_on": {"key": "enable_geospatial_action", "equals": True},
         },
+        {
+            "key": "geospatial_max_features_returned",
+            "type": "number",
+            "label": "Most Features per Answer",
+            "help": (
+                "The most features of an uploaded map file one call can return, from 1 to 500. Counts and totals always "
+                "cover every feature that matches. Reading a file's features needs Enhanced Citations."
+            ),
+            "default": 500,
+            "min": 1,
+            "max": 500,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
+        },
     ],
     "planetary-computer-card": [
         {

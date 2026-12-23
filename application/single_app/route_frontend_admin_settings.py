@@ -59,7 +59,7 @@ from functions_chat_content_checks import chat_content_form_updates
 from functions_rate_limit import normalize_rate_limit_message
 from functions_review_assist import normalize_admin_review_guidance
 from functions_azure_maps_lookup_limits import LOOKUP_LIMIT_DEFAULTS, normalize_lookup_limit
-from geospatial_settings import normalize_vertex_limit
+from geospatial_settings import normalize_feature_limit, normalize_vertex_limit
 from planetary_computer_settings import normalize_scene_limit
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from functions_mcp_server_config import (
@@ -2110,6 +2110,7 @@ def register_route_frontend_admin_settings(bp):
                 return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
             try:
                 geospatial_max_vertices = normalize_vertex_limit(form_data.get('geospatial_max_vertices'))
+                geospatial_max_features = normalize_feature_limit(form_data.get('geospatial_max_features_returned'))
             except ValueError as exc:
                 flash(f"Geospatial: {exc}", 'danger')
                 return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
@@ -2684,6 +2685,7 @@ def register_route_frontend_admin_settings(bp):
                 'governance_global_actions_usage': form_data.get('governance_global_actions_usage') == 'on' and form_data.get('enable_semantic_kernel') == 'on',
                 'enable_geospatial_action': form_data.get('enable_geospatial_action') == 'on',
                 'geospatial_max_vertices': geospatial_max_vertices,
+                'geospatial_max_features_returned': geospatial_max_features,
                 'enable_planetary_computer_action': form_data.get('enable_planetary_computer_action') == 'on',
                 'planetary_computer_max_scenes_per_search': planetary_computer_max_scenes,
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',

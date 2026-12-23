@@ -2,17 +2,29 @@
 """
 Geospatial action: distances, areas, buffers and overlaps computed in code.
 
-The arithmetic is in ``functions_geospatial_operations``. Each function here reads its arguments, runs
-one calculation and returns numbers that name their unit and method. Nothing is sent anywhere.
+The arithmetic is in ``functions_geospatial_operations``, and reading the features of an uploaded map
+file is in ``functions_geospatial_features``. Each function here reads its arguments, runs one calculation
+and returns numbers that name their unit and method. Nothing is sent anywhere.
 """
 
+import json
 import logging
 from typing import Any, Dict, List, Optional
 
 from semantic_kernel.functions import kernel_function
 
+from content_screening.contracts import ScreeningError
 from functions_appinsights import log_event
+from functions_authentication import get_current_user_id
 from functions_call_outcomes import failed_result
+from functions_geospatial_features import (
+    MAX_REFERENCED_VERTICES,
+    find_features,
+    nearest_features,
+    open_feature_store,
+    referenced_geometry,
+    summarize_features,
+)
 from functions_geospatial_operations import (
     GeospatialInputError,
     buffer_geometry,
@@ -29,6 +41,7 @@ from geospatial_settings import (
     GEOSPATIAL_PLUGIN_TYPE,
     GEOSPATIAL_SWITCHED_OFF_MESSAGE,
     is_geospatial_enabled,
+    normalize_feature_limit,
     normalize_vertex_limit,
 )
 from semantic_kernel_plugins.base_plugin import BasePlugin
@@ -37,7 +50,30 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 
 FUNCTION_NAMES = (
     "measure_distance", "measure_geometry", "buffer_geometry", "relate_geometries", "convert_coordinates",
+    "find_features", "summarize_features", "nearest_features",
 )
+
+
+_REFERENCE_HELP = (
+    " Instead of a geometry you can name a feature of an uploaded map file, as {\"document_id\": \"...\", \"feature\": 12}, "
+    "with the number find_features or nearest_features returned. Do that rather than copying its coordinates."
+)
+_FILTER_HELP = (
+    "filter_json is a JSON object whose parts must all hold: layer, a layer's name; properties, such as "
+    "{\"priority\": {\"in\": [\"High\"]}, \"acres\": {\"gte\": 10}}, with eq, ne, lt, lte, gt, gte, in and contains; and at "
+    "most one place, which is within or intersects with a GeoJSON geometry, or within_distance, such as "
+    "{\"geometry\": {...}, \"meters\": 500}."
+)
+
+
+def _feature_reference(value: Any) -> Optional[Dict[str, Any]]:
+    """``{"document_id": ..., "feature": n}`` when that is what the argument is, else None."""
+    if isinstance(value, str) and "document_id" in value[:200]:
+        try:
+            value = json.loads(value)
+        except (ValueError, RecursionError):
+            return None
+    return value if isinstance(value, dict) and "document_id" in value and "type" not in value else None
 
 
 class GeospatialPlugin(BasePlugin):
@@ -60,8 +96,8 @@ class GeospatialPlugin(BasePlugin):
             "name": self.manifest.get("name", GEOSPATIAL_PLUGIN_TYPE),
             "type": GEOSPATIAL_PLUGIN_TYPE,
             "description": (
-                "Compute distances, areas, buffers and overlaps of points, lines and areas on the ground, and convert "
-                "coordinates between systems. Every number names its unit and method. Use it instead of working out "
+                "Compute distances, areas, buffers and overlaps of points, lines and areas on the ground, find, count "
+                "and rank the features of an uploaded map file, and convert coordinates between systems. Every number names its unit and method. Use it instead of working out "
                 "a distance or an area from coordinates."
             ),
             "methods": [
@@ -84,8 +120,17 @@ class GeospatialPlugin(BasePlugin):
                 return failed_result({"success": False, "error": GEOSPATIAL_SWITCHED_OFF_MESSAGE, "error_type": "turned_off"})
             max_vertices = normalize_vertex_limit(settings.get("geospatial_max_vertices"))
 
+            stores: Dict[str, Any] = {}
+
             def read(value: Any, name: str, repair: bool = False):
-                parsed = parse_geometry(value, name, max_vertices=max_vertices, repair=repair is True)
+                reference, most = _feature_reference(value), max_vertices
+                if reference is not None:
+                    document_id = str(reference["document_id"])
+                    if document_id not in stores:
+                        stores[document_id] = open_feature_store(document_id, get_current_user_id())
+                    store, file_name = stores[document_id]
+                    value, most = referenced_geometry(store, reference.get("feature"), file_name), MAX_REFERENCED_VERTICES
+                parsed = parse_geometry(value, name, max_vertices=most, repair=repair is True)
                 notes.extend(parsed.notes)
                 return parsed.shape
 
@@ -99,6 +144,8 @@ class GeospatialPlugin(BasePlugin):
             }
         except GeospatialInputError as exc:
             return failed_result({"success": False, "error": exc.public_message, "error_type": exc.error_type})
+        except ScreeningError as exc:
+            return failed_result({"success": False, "error": exc.public_message, "error_type": exc.code})
         except Exception as exc:
             # The coordinates can be sensitive, so neither they nor the library's message is logged.
             log_event(
@@ -135,6 +182,7 @@ class GeospatialPlugin(BasePlugin):
             "latitude] positions. Area is in square metres, with hectares, square kilometres, acres and square miles. "
             "A bounding box whose west is greater than its east crosses the 180th meridian. A shape that is not valid "
             "is reported and not measured; set repair to true to fix it, and say in the answer what was changed."
+            + _REFERENCE_HELP
         )
     )
     def measure_geometry(self, geometry_json: str, repair: bool = False) -> dict:
@@ -165,6 +213,7 @@ class GeospatialPlugin(BasePlugin):
             "nearest position on each. a_json and b_json are GeoJSON geometries in WGS 84. Set buffer_a_meters to widen "
             "A by a distance first, for questions such as 'how much of the 500 m buffer is protected land'. The two "
             "shapes together may be up to 2,000 km across."
+            + _REFERENCE_HELP
         )
     )
     def relate_geometries(
@@ -191,4 +240,72 @@ class GeospatialPlugin(BasePlugin):
     def convert_coordinates(self, coordinates_json: str, from_crs: str, to_crs: str) -> dict:
         return self._answer(
             "convert_coordinates", lambda _read: convert_coordinates(coordinates_json, from_crs, to_crs),
+        )
+
+    def _file_answer(self, operation: str, document_id: str, compute: Any) -> Dict[str, Any]:
+        """Run one read of an uploaded map file. ``compute`` takes its features, the reader and the most to return."""
+        def read_file(read):
+            store, file_name = open_feature_store(document_id, get_current_user_id())
+            most = normalize_feature_limit(get_settings().get("geospatial_max_features_returned"))
+            return {"document_id": str(document_id).strip(), "file_name": file_name, **compute(store, read, most)}
+
+        return self._answer(operation, read_file)
+
+    @plugin_function_logger("GeospatialPlugin", log_content=False)
+    @kernel_function(
+        description=(
+            "Find the features of an uploaded map file (GeoJSON, KML, GPX, GeoPackage or shapefile) by place and by "
+            "property. document_id is the file's document id. "
+            + _FILTER_HELP +
+            " Call summarize_features first to learn the file's layers, properties and values. Returns match_count, which "
+            "counts every match, and one page of features with their number, properties, extent and area or length; "
+            "pass next_offset as offset for more. Leave include_geometry false unless the coordinates will be drawn or "
+            "shown: to calculate with a feature, name it by its number instead."
+        )
+    )
+    def find_features(
+        self, document_id: str, filter_json: str = "", limit: int = 50, offset: int = 0, include_geometry: bool = False,
+    ) -> dict:
+        return self._file_answer(
+            "find_features", document_id,
+            lambda store, read, most: find_features(
+                store, filter_json, read, limit=min(limit, most) if isinstance(limit, int) else limit, offset=offset,
+                include_geometry=include_geometry is True, most=most,
+            ),
+        )
+
+    @plugin_function_logger("GeospatialPlugin", log_content=False)
+    @kernel_function(
+        description=(
+            "Count the features of an uploaded map file and total their area and length, for the whole file or for those "
+            "that pass a filter. With only document_id it also describes the file: its layers, and each property with "
+            "its kind, range or values. group_by is a property name, to get the same numbers for each of its values. "
+            + _FILTER_HELP +
+            " Totals are of whole features, including parts outside the place asked about. Quote the totals as returned."
+        )
+    )
+    def summarize_features(self, document_id: str, group_by: str = "", filter_json: str = "") -> dict:
+        return self._file_answer(
+            "summarize_features", document_id,
+            lambda store, read, _most: summarize_features(store, group_by, filter_json, read),
+        )
+
+    @plugin_function_logger("GeospatialPlugin", log_content=False)
+    @kernel_function(
+        description=(
+            "The features of an uploaded map file closest to a point, nearest first, each with its distance over the "
+            "ground. point_json is a [longitude, latitude] position. A feature that holds the point is at distance 0. "
+            "filter_json can limit the search by layer and properties, as in find_features, but takes no place."
+        )
+    )
+    def nearest_features(
+        self, document_id: str, point_json: str, limit: int = 5, filter_json: str = "", include_geometry: bool = False,
+    ) -> dict:
+        return self._file_answer(
+            "nearest_features", document_id,
+            lambda store, read, most: nearest_features(
+                store, read(point_json, "point_json"), filter_json, read,
+                limit=min(limit, most) if isinstance(limit, int) else limit,
+                include_geometry=include_geometry is True, most=most,
+            ),
         )
