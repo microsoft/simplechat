@@ -66,16 +66,22 @@ def _body():
     return body
 
 
+def _run(handler, *args):
+    """Run one handler. What is wrong with a version is worded for the person who sent it."""
+    try:
+        return handler(*args)
+    except BlockRevisionError as error:
+        raise SavedBlockError(str(error)) from error
+
+
 def _answer(handler, *args):
     """Run one handler, answering a refusal as it is worded and anything else without detail."""
     try:
-        return jsonify(handler(*args)), 200
+        return jsonify(_run(handler, *args)), 200
     except SavedBlockError as refusal:
         return jsonify(refusal.payload), refusal.status_code
     except BlockAssistError as error:
         return jsonify({"error": assist_reader_message(error.code, "simplechart"), "code": error.code}), error.http_status
-    except BlockRevisionError as error:
-        return jsonify({"error": str(error)}), 400
     except Exception as error:
         log_event(
             "[SAVED_BLOCKS] A request on a saved chart or diagram failed.",

@@ -25,10 +25,10 @@ from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Optional
+from typing import Optional
 
 from azure.core import MatchConditions
-from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExistsError, CosmosResourceNotFoundError
+from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceNotFoundError
 
 from config import (
     ALLOWED_EXTENSIONS,
@@ -108,7 +108,6 @@ from functions_message_block_revisions import (
 from functions_notifications import create_notification
 from functions_orchestration_execution_policy import generated_file_publication_allowed
 from functions_settings import get_settings, get_user_settings
-from functions_shared_maps import GROUP_WRITE_ROLES
 from functions_workspace_artifacts import (
     ARTIFACT_DOCUMENT_KIND,
     ARTIFACT_TYPE_CHART,
@@ -1249,6 +1248,7 @@ def decide_block_request(user_id, record, choice):
         try:
             record_container(record).delete_item(item=record["id"], partition_key=record["id"])
         except CosmosResourceNotFoundError:
+            # Another decision removed it first.
             pass
         invalidate_record_cache(record)
     clear_settled_publication_notices(record)

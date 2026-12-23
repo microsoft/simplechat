@@ -173,6 +173,13 @@ def test_a_failure_says_nothing_about_its_cause(api, world, item, monkeypatch):
     assert status >= 500 and "AccountKey" not in json.dumps(answer) and "AccountKey" not in str(world.logs)
 
 
+def test_a_version_that_cannot_be_stored_says_why(api, item):
+    status, answer = api("avery", "POST", f"/api/saved-blocks/{item}/revision", {
+        "workspace": "personal", "source": "", "expected_version": 1,
+    })
+    assert status == 400 and answer["error"] and "completed" not in answer["error"]
+
+
 @pytest.mark.parametrize("body", [None, [], "text"])
 def test_a_request_without_an_object_is_refused(api, body):
     assert api("avery", "POST", "/api/saved-blocks", body)[0] == 400

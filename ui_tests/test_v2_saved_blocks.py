@@ -355,7 +355,7 @@ def test_a_revised_block_is_offered_as_a_new_version_and_never_added_by_itself(s
     page.get_by_role("button", name="Save options for graph TD").click()
     assert server.saves == []
     page.get_by_role("button", name="Save as a new version of “Intake process”").click()
-    expect(page.get_by_role("link", name="Saved to workspace: open graph TD")).to_be_visible()
+    expect(page.get_by_role("link", name="Saved to workspace: open Intake process")).to_be_visible()
     assert server.saves[0]["as_version_of"] == ITEM
 
 

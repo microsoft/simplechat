@@ -4,15 +4,12 @@
 Everything here comes from blocks a model or a person wrote, so it is treated as text only.
 """
 
-import re
-
 from functions_chart_export import _normalize_export_chart_spec, _parse_chart_payload
 
 
 SUMMARY_LIMIT = 12_000
 MAX_SERIES = 40
 MAX_LABELS = 60
-_DIAGRAM_TITLE_PATTERN = re.compile(r"^\s*title:?\s+(.+)$", re.MULTILINE | re.IGNORECASE)
 
 
 def _one_line(value, limit=160):
@@ -25,13 +22,21 @@ def read_chart(source):
     return _normalize_export_chart_spec(payload) if payload else None
 
 
+def _diagram_title(source):
+    """The text of a diagram's own ``title`` line, or nothing."""
+    for line in source.splitlines():
+        words = line.split(None, 1)
+        if len(words) == 2 and words[0].lower() in ("title", "title:"):
+            return _one_line(words[1].strip(" \"'"))
+    return ""
+
+
 def saved_block_title(block_kind, source, conversation_title=""):
     """The block's own title, or where it came from."""
     if block_kind == "simplechart":
         own, noun = _one_line((read_chart(source) or {}).get("title")), "Chart"
     else:
-        found = _DIAGRAM_TITLE_PATTERN.search(source)
-        own, noun = _one_line(found.group(1).strip(" \"'")) if found else "", "Diagram"
+        own, noun = _diagram_title(source), "Diagram"
     if own:
         return own
     where = _one_line(conversation_title, 100)

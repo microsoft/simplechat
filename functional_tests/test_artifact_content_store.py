@@ -115,7 +115,8 @@ def test_a_lower_limit_applies_at_the_next_change_only(modules):
     for number in range(1, 30):
         head = append(modules, head, number, 30)
     assert len(ids(modules, head)) == 30
-    assert len(ids(modules, append(modules, head, 30, 20))) == 20
+    head = append(modules, head, 30, 20)
+    assert len(ids(modules, head)) == 20
 
 
 def test_fifty_of_the_longest_versions_stay_under_the_size_of_one_item(modules, world):

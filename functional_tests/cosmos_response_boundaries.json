@@ -30714,27 +30714,6 @@
       ],
       "evidence_scope": "owner-runtime"
     },
-    "application/single_app/route_backend_chats.py::register_route_backend_chats._open_saved_block": {
-      "boundary": {
-        "sha256": "9893350c48a1b043dfe061afa39e8139e451e69971812b930416cccb6b93d9ed",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "cosmos_conversations_container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "3f9628b0cce6d71c2dddbe8012b9604d02447264061e1e91d584b223db77fbc1"
-      },
-      "classification": "sdk-compatible",
-      "contract": "The conversation is passed on as a mapping, to compare its workspace with the item's. It is never written.",
-      "evidence_scope": "owner-runtime",
-      "tests": [
-        "functional_tests/test_saved_block_artifacts.py::test_an_edit_in_a_second_conversation_shows_in_the_first_and_says_who_and_where"
-      ]
-    },
     "application/single_app/route_backend_chats.py::register_route_backend_chats._resolve_document_action_selected_documents": {
       "boundary": {
         "sha256": "25a6045d75aaf20cb18064c0862a5f129752ef8170f85a29e3bf068189cd9204",

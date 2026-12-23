@@ -19796,9 +19796,7 @@ def register_route_backend_chats(bp):
             return None
         return open_saved_block(
             user_id, message_doc, data.get('block_kind'), data.get('block_index'), data.get('source_hash') or '',
-            conversation=cosmos_conversations_container.read_item(
-                item=conversation_id, partition_key=conversation_id,
-            ),
+            conversation=_authorize_personal_conversation_access(user_id, conversation_id),
             expected_version=data.get('expected_version'),
         )
 

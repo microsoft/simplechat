@@ -559,6 +559,14 @@ def test_a_long_diagram_says_how_much_was_left_out(modules):
     assert len(text) <= modules.saved_block_text.SUMMARY_LIMIT and "more characters in the diagram" in text
 
 
+@pytest.mark.parametrize("source,title", [
+    ("gantt\n    title Release plan\n    section A", "Release plan"), ("pie\nTITLE:  \"Costs\"", "Costs"),
+    ("graph TD\n  titled --> B", "Diagram"), ("title " + " " * 20000 + "\n", "Diagram"),
+])
+def test_a_diagrams_own_title_is_used(modules, source, title):
+    assert modules.saved_block_text.saved_block_title("mermaid", source) == title
+
+
 def test_a_chart_that_does_not_parse_is_still_found_by_its_text(modules):
     assert "Turnover" in modules.saved_block_text.chart_summary("Turnover", "not a chart at all")
 

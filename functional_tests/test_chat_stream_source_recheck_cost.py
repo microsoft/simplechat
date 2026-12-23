@@ -195,6 +195,7 @@ class QuarantineStopTests(ScreeningAccessFixture):
             "current_request_source_provenance": access.current_request_source_provenance,
             "prepare_checked_reply": lambda *_args, **_kwargs: None,
             "persist_chat_reply": persist_chat_reply,
+            "reply_saved": lambda user_id, message: None,
             "cosmos_messages_container": messages,
             "reply_is_retracted": lambda _result: False,
             "record_chat_content_incident": lambda *_args: None,

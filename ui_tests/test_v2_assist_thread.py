@@ -150,6 +150,8 @@ class AssistApi:
             self.unexpected.append(request.url)
             route.abort()
             return
+        if answer_background_poll(route):
+            return
         if request.method == "GET":
             if path == "/harness.html":
                 route.fulfill(path=str(hb.HERE / "harness.html"), content_type="text/html")
@@ -174,8 +176,6 @@ class AssistApi:
                 return
             if path == "/api/v2/orchestration/runs":
                 route.fulfill(json={"runs": []})
-                return
-            if answer_background_poll(route):
                 return
             if path == "/favicon.ico":
                 route.fulfill(status=204)

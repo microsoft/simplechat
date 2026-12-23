@@ -126,7 +126,6 @@ from functions_rate_limit import (
 from functions_service_health_defaults import get_default_service_health
 from functions_artifact_revision_limit import (
     ARTIFACT_REVISION_LIMIT_DEFAULT,
-    ARTIFACT_REVISION_LIMIT_SETTING,
     validate_artifact_revision_limit,
 )
 from platform_hooks import platform_hook
@@ -3070,12 +3069,10 @@ def update_settings(new_settings, *, expected_etag=None):
                 )
             ),
         }
-    if isinstance(new_settings, dict) and ARTIFACT_REVISION_LIMIT_SETTING in new_settings:
+    if isinstance(new_settings, dict) and 'artifact_revision_limit' in new_settings:
         new_settings = {
             **new_settings,
-            ARTIFACT_REVISION_LIMIT_SETTING: validate_artifact_revision_limit(
-                new_settings[ARTIFACT_REVISION_LIMIT_SETTING]
-            ),
+            'artifact_revision_limit': validate_artifact_revision_limit(new_settings['artifact_revision_limit']),
         }
     if isinstance(new_settings, dict) and 'chat_orchestration_max_workflows_per_user' in new_settings:
         new_settings = {
