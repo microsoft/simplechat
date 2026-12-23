@@ -207,6 +207,17 @@ def publication(monkeypatch):
             return None
         return value
 
+    def find_notices(metadata_filters=None, notification_types=None, **_options):
+        return [
+            deepcopy(notice) for notice in notifications.records.values()
+            if notice["notification_type"] in (notification_types or [])
+            and all((notice.get("metadata") or {}).get(key) == value for key, value in (metadata_filters or {}).items())
+        ]
+
+    def remove_notices(metadata_filters=None, notification_types=None, **_options):
+        for notice in find_notices(metadata_filters, notification_types):
+            del notifications.records[notice["id"]]
+
     def notify_workspace(target, kind, title, message, **kwargs):
         return notify(notification_type=kind, title=title, message=message, target=target, **kwargs)
 
@@ -259,7 +270,8 @@ def publication(monkeypatch):
     install("functions_group", assert_group_role=assert_group_role, find_group_by_id=group_doc,
         check_group_status_allows_operation=group_helpers["check_group_status_allows_operation"])
     install("functions_notifications", create_group_notification=notify_workspace,
-        create_public_workspace_notification=notify_workspace, create_notification=notify)
+        create_public_workspace_notification=notify_workspace, create_notification=notify,
+        get_notifications_by_metadata=find_notices, delete_notifications_by_metadata=remove_notices)
     install("functions_personal_workflows", normalize_workflow_publication=normalizers()["normalize_workflow_publication"])
     install("functions_public_workspaces",
         find_public_workspace_by_id=lambda target: {"id": target, "name": "Fixed public", "status": state["workspace_status"]},
@@ -614,7 +626,12 @@ def test_manual_route_uses_same_receipt_service_and_safe_errors(publication, mon
         "_get_authorized_chat_artifact_message": publication.module._authorize_artifact,
         "authorize_analysis_artifact": publication.module.authorize_analysis_artifact,
         "authorize_generated_artifact_source": artifact_sources.authorize_generated_artifact_source,
-        "publish_generated_chat_artifact_for_user": publication.module.publish_generated_chat_artifact_for_user,
+        "save_generated_file": lambda user_id, conversation_id, message_id, destination, request_id="", **names: (
+            publication.module.publish_generated_chat_artifact_for_user(
+                user_id, conversation_id=conversation_id, message_id=message_id, destination=destination,
+                request_id=request_id or publication.module.WORKSPACE_SAVE_REQUEST_ID, workspace_save=True, **names,
+            )
+        ),
         "log_event": lambda *args, **kwargs: None, "os": os,
     }
     helpers = load_functions("route_enhanced_citations.py", {
@@ -675,6 +692,7 @@ def test_upload_digest_binds_idempotent_streams_to_actual_bytes_and_producer():
         "_build_generated_chat_artifact_lifecycle_metadata": lambda *args, **kwargs: {},
         "_build_generated_chat_artifact_lifecycle_response": lambda *args: {},
         "TABULAR_EXTENSIONS": {"csv", "json"}, "log_event": lambda *args, **kwargs: None,
+        "announce_generated_file_ready": lambda *identity: None,
     })
     upload = namespace["_upload_generated_chat_artifact_for_current_user"]
     producer = {"kind": "workflow", "workflow_id": "workflow", "run_id": "run", "task_id": "analyze"}

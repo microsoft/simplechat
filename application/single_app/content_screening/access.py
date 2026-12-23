@@ -76,6 +76,7 @@ from content_screening.contracts import (
 )
 from document_chunk_counts import chunk_count_for_response
 from functions_document_status import resolve_metadata_completion_status
+from functions_image_formats import refuse_raster_too_large_to_load
 
 
 PROVENANCE_FIELD = "screening_provenance"
@@ -95,6 +96,7 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     "blob_content_hash", "blob_url", "download_url", "sas_url", "source_ref",
     "canonical_ref", "units_ref", "result_ref", "original_blob_path",
     "original_blob_container", "active_manifest_id", "active_content_manifest",
+    "geo_features_blob_path", "geo_features_index_path", "geo_features_version",
     PROVENANCE_FIELD,
     "generated_artifact_publication_binding", "generated_artifact_publication_processing",
     "group_document_projection_writer",
@@ -1337,6 +1339,8 @@ def read_available_document_bytes(
         document_or_id, user_id, group_id, public_workspace_id,
         purpose=purpose, metadata_reader=metadata_reader,
     )
+    if purpose not in ("download", "chat_file"):
+        refuse_raster_too_large_to_load(document)
     try:
         content = (blob_reader or _download_available_blob)(container, path, document)
     except ScreeningError:

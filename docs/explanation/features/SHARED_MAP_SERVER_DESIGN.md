@@ -436,7 +436,7 @@ contract, the rules and what's still to come are in [Map raster layers](MAP_RAST
 
 ### Typed operations
 
-Built in map server `0.5.0` (SimpleChat **1.0.383**). `POST /v1/maps/{id}:apply` applies a list of operations as one
+Built in map server `0.5.0` (SimpleChat **1.0.431**). `POST /v1/maps/{id}:apply` applies a list of operations as one
 version. It is the groundwork for changing a map by describing the change, and nothing in SimpleChat calls it yet. The
 operations and what's still to come are in [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 

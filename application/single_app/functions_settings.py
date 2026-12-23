@@ -124,6 +124,10 @@ from functions_rate_limit import (
     build_rate_limit_message,
 )
 from functions_service_health_defaults import get_default_service_health
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    validate_artifact_revision_limit,
+)
 from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from legacy_action_validation import validate_legacy_plugin_settings_update
@@ -1872,6 +1876,7 @@ UPLOAD_CATEGORY_LIMIT_DEFAULTS = {
     'upload_limit_picture_mb': 64,
     'upload_limit_tabular_mb': 250,
     'upload_limit_geospatial_mb': 100,
+    'upload_limit_raster_mb': 5000,
     'upload_limit_audio_mb': 300,
     'upload_limit_video_mb': 2000,
 }
@@ -1884,6 +1889,11 @@ def normalize_upload_limit_mb(value, default, maximum):
     except (TypeError, ValueError, OverflowError):
         megabytes = 0
     return min(megabytes if megabytes > 0 else default, maximum)
+
+
+def is_geotiff_processing_enabled(settings):
+    """Whether a georeferenced TIFF is read as map data. Off, every TIFF is a picture."""
+    return bool((settings or {}).get('enable_geotiff_processing', True))
 
 
 def get_max_file_size_mb(settings):
@@ -1948,6 +1958,15 @@ def get_settings(use_cosmos=False, include_source=False):
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
+
+        # Imagery layers on maps (functions_map_layers.py)
+        'enable_map_raster_layers': False,
+        'map_layer_tile_limit_per_user': 600,
+        'map_layer_tile_limit_window_seconds': 300,
+        # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
+        'enable_geospatial_action': True,
+        'geospatial_max_vertices': 20000,
+        'geospatial_max_features_returned': 500,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,
@@ -2086,6 +2105,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workflow_plan_replay': False,
         # How many workflows created from chat one user may hold.
         'chat_orchestration_max_workflows_per_user': CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
+        # Versions a saved chart or diagram keeps, its original and current one always among them.
+        'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
         # Planner model binding. Unset falls back to the deployment's default chat model,
@@ -2642,6 +2663,7 @@ def get_settings(use_cosmos=False, include_source=False):
         # Other
         'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
         **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
+        'enable_geotiff_processing': True,
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,
@@ -3062,6 +3084,11 @@ def update_settings(new_settings, *, expected_etag=None):
                     new_settings['chat_orchestration_max_workflow_handoffs_per_day']
                 )
             ),
+        }
+    if isinstance(new_settings, dict) and 'artifact_revision_limit' in new_settings:
+        new_settings = {
+            **new_settings,
+            'artifact_revision_limit': validate_artifact_revision_limit(new_settings['artifact_revision_limit']),
         }
     if isinstance(new_settings, dict) and 'chat_orchestration_max_workflows_per_user' in new_settings:
         new_settings = {

@@ -35,6 +35,7 @@ from functions_speech_connections import reresolve_speech_selections
 from functions_settings import *
 from model_endpoint_ca_bundles import CABundleError
 from functions_appinsights import log_event
+from functions_artifact_revision_limit import clamp_artifact_revision_limit
 from functions_model_endpoint_providers import get_model_endpoint_provider_ui_options
 from functions_ai_connections import (
     AIConnectionError,
@@ -59,6 +60,8 @@ from functions_chat_content_checks import chat_content_form_updates
 from functions_rate_limit import normalize_rate_limit_message
 from functions_review_assist import normalize_admin_review_guidance
 from functions_azure_maps_lookup_limits import LOOKUP_LIMIT_DEFAULTS, normalize_lookup_limit
+from functions_map_layers import TILE_LIMIT_DEFAULTS, normalize_tile_limit
+from geospatial_settings import normalize_feature_limit, normalize_vertex_limit
 from planetary_computer_settings import normalize_scene_limit
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from functions_mcp_server_config import (
@@ -2108,6 +2111,12 @@ def register_route_frontend_admin_settings(bp):
                 flash(f"Shared map server: {exc}", 'danger')
                 return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
             try:
+                geospatial_max_vertices = normalize_vertex_limit(form_data.get('geospatial_max_vertices'))
+                geospatial_max_features = normalize_feature_limit(form_data.get('geospatial_max_features_returned'))
+            except ValueError as exc:
+                flash(f"Geospatial: {exc}", 'danger')
+                return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
+            try:
                 planetary_computer_max_scenes = normalize_scene_limit(
                     form_data.get('planetary_computer_max_scenes_per_search'),
                 )
@@ -2676,8 +2685,16 @@ def register_route_frontend_admin_settings(bp):
                 'governance_user_actions': form_data.get('governance_user_actions') == 'on' and form_data.get('allow_user_plugins') == 'on',
                 'governance_group_actions': form_data.get('governance_group_actions') == 'on' and form_data.get('allow_group_plugins') == 'on',
                 'governance_global_actions_usage': form_data.get('governance_global_actions_usage') == 'on' and form_data.get('enable_semantic_kernel') == 'on',
+                'enable_geospatial_action': form_data.get('enable_geospatial_action') == 'on',
+                'geospatial_max_vertices': geospatial_max_vertices,
+                'geospatial_max_features_returned': geospatial_max_features,
                 'enable_planetary_computer_action': form_data.get('enable_planetary_computer_action') == 'on',
                 'planetary_computer_max_scenes_per_search': planetary_computer_max_scenes,
+                'enable_map_raster_layers': form_data.get('enable_map_raster_layers') == 'on',
+                **{
+                    key: normalize_tile_limit(key, form_data.get(key))
+                    for key in TILE_LIMIT_DEFAULTS
+                },
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
                 'shared_map_server_url': shared_map_server_url,
                 'shared_map_server_audience': shared_map_server_audience,
@@ -2785,6 +2802,9 @@ def register_route_frontend_admin_settings(bp):
 
                 # Workspaces
                 'enable_user_workspace': form_data.get('enable_user_workspace') == 'on',
+                'artifact_revision_limit': clamp_artifact_revision_limit(
+                    form_data.get('artifact_revision_limit'), settings,
+                ),
                 'enable_group_workspaces': form_data.get('enable_group_workspaces') == 'on',
                 # disable_group_creation is inverted: when checked (on), enable_group_creation = False
                 'enable_group_creation': form_data.get('disable_group_creation') != 'on',
@@ -3107,6 +3127,7 @@ def register_route_frontend_admin_settings(bp):
 
                 # Other
                 **normalize_upload_limit_settings(form_data, settings),
+                'enable_geotiff_processing': form_data.get('enable_geotiff_processing') == 'on',
                 'conversation_history_limit': conversation_history_limit,
                 'enable_idle_timeout': enable_idle_timeout,
                 'idle_timeout_minutes': idle_timeout_minutes,

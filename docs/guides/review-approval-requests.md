@@ -49,6 +49,10 @@ Approvals create a checkpoint before sensitive actions execute. Use this page wh
 
 8. For templates, use **Agent Template Approvals** and its status filters.
 
+Generated files that members save to a group are not on this page. They wait above the group's
+documents, grouped by conversation. See
+[Reuse a generated file]({{ '/guides/reuse-generated-files/' | relative_url }}).
+
 ## In the V2 interface
 
 From **0.261.287**, **Approval requests** in the V2 sidebar opens a full-page view laid out like V2 Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.

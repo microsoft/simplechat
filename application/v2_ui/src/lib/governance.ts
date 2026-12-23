@@ -746,6 +746,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
     blob_storage: 'Blob Storage',
     document_search: 'Document Search',
     planetary_computer: 'Planetary Computer',
+    geospatial: 'Geospatial',
     control_center: 'Control Center',
 };
 

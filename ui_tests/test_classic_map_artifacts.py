@@ -1,11 +1,11 @@
 # test_classic_map_artifacts.py
 """
-Browser test for maps in the classic document lists.
-Version: 1.0.367
+Browser test for maps, charts and diagrams in the classic document lists.
+Version: 1.0.408
 Implemented in: 1.0.367
 
-This test ensures that the shared helper the classic personal and group lists use gives a map a View
-link and icon, gives a file neither, and writes a hostile title only as text. The lists themselves are
+This test ensures that the shared helper the classic personal and group lists use gives a map, chart or
+diagram a View link and icon, gives a file neither, and writes a hostile title only as text. The lists themselves are
 checked for using it and for hiding the file-only controls.
 """
 
@@ -42,6 +42,19 @@ def row(page):
 def test_a_map_row_opens_the_live_map(row):
     link = row(MAP, "group:team-1").get_by_role("link", name="View map: Field survey")
     assert link.get_attribute("href") == "/maps/map-0123456789abcdef0123?document_id=doc-1&workspace=group%3Ateam-1"
+
+
+@pytest.mark.parametrize("artifact_type,label,icon", [("chart", "Chart", "bi-bar-chart-line"), ("diagram", "Diagram", "bi-diagram-3")])
+def test_a_chart_or_diagram_opens_in_the_modern_interface(page, row, artifact_type, label, icon):
+    document = {"id": "doc 1", "title": "Revenue", "document_kind": "artifact", "artifact_type": artifact_type}
+    drawn = row(document)
+    link = drawn.get_by_role("link", name=f"View {artifact_type}: Revenue")
+    assert link.get_attribute("href") == "/v2/workspace/documents?document_id=doc+1"
+    assert f"{label}: " in drawn.inner_text() and drawn.locator(f".{icon}").count() == 2
+    assert row(document, "group:team-1").get_by_role("link").get_attribute("href") == (
+        "/v2/groups/team-1/documents?document_id=doc+1"
+    )
+    assert page.evaluate("(doc) => WorkspaceArtifacts.iconClass(doc)", document) == icon
 
 
 def test_a_file_row_is_unchanged(row):

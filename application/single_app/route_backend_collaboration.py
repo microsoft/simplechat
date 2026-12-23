@@ -87,6 +87,15 @@ from functions_message_masking import (
     resolve_mask_display_name,
 )
 from functions_message_deletion import NOT_SOFT_DELETED_COSMOS_FILTER, is_soft_deleted_message
+from functions_saved_blocks import (
+    SavedBlockError,
+    adopt_saved_blocks,
+    has_saved_blocks,
+    hydrate_saved_blocks,
+    note_block_changed,
+    open_saved_block,
+    shown_block_revisions,
+)
 from functions_message_block_revisions import (
     BLOCK_REVISIONS_METADATA_KEY,
     MAX_CHAT_CONTENT_LENGTH as BLOCK_MAX_CHAT_CONTENT_LENGTH,
@@ -1029,12 +1038,39 @@ def _load_collaboration_block_revision_message(user_id, conversation_id, message
     return message_doc
 
 
-def _save_collaboration_block_revisions(conversation_id, message_id, message_doc, user_id):
-    """Persist an edited shared message, mirror it to its source, and tell the other readers."""
-    cosmos_collaboration_messages_container.upsert_item(message_doc)
-    _sync_collaboration_block_revisions_to_source(message_doc)
+def _open_collaboration_saved_block(user_id, conversation_id, message_doc, data):
+    """The saved item behind the block a request names, or None for a block that isn't saved.
 
-    revisions = read_block_revisions(message_doc)
+    The copy in the shared thread can lag behind a save made just now on the message it mirrors, so a
+    block that looks unsaved is checked there too. Editing the copy alone would undo that save.
+    """
+    if not has_saved_blocks(message_doc):
+        adopt_saved_blocks(message_doc)
+    if not has_saved_blocks(message_doc):
+        return None
+    return open_saved_block(
+        user_id, message_doc, data.get('block_kind'), data.get('block_index'), data.get('source_hash') or '',
+        conversation=get_collaboration_conversation(conversation_id), shared=True,
+        expected_version=data.get('expected_version'),
+    )
+
+
+def _save_collaboration_block_revisions(
+    conversation_id, message_id, message_doc, user_id, *, saved_block=None, block=None,
+):
+    """Persist an edited shared message, mirror it to its source, and tell the other readers."""
+    conversation = get_collaboration_conversation(conversation_id)
+    if saved_block is not None:
+        # The item holds the change. Every participant reads it from there.
+        message_doc = saved_block.save(message_doc)
+        answered = shown_block_revisions(message_doc, user_id, conversation)
+        message_doc = get_collaboration_message(message_id)
+        revisions = shown_block_revisions(message_doc, user_id, conversation)
+    else:
+        cosmos_collaboration_messages_container.upsert_item(message_doc)
+        _sync_collaboration_block_revisions_to_source(message_doc)
+        note_block_changed(message_doc, (block or {}).get('block_kind'), (block or {}).get('block_index'))
+        revisions = answered = shown_block_revisions(message_doc, user_id, conversation)
     COLLABORATION_EVENT_REGISTRY.publish(
         conversation_id,
         _build_collaboration_event(
@@ -1047,7 +1083,7 @@ def _save_collaboration_block_revisions(conversation_id, message_id, message_doc
             },
         ),
     )
-    return revisions
+    return answered
 
 
 def _read_collaboration_expected_revision_count(data):
@@ -1974,6 +2010,7 @@ def register_route_backend_collaboration(bp):
             messages = refresh_azure_maps_message_citations(messages)
             messages = sanitize_saved_analysis_messages(messages, current_user['user_id'])
             attach_generated_file_approval_state(messages, current_user['user_id'])
+            messages = hydrate_saved_blocks(messages, current_user['user_id'], conversation_doc, remember=True)
             messages = hydrate_m365_pending_action_cards(messages, current_user['user_id'], conversation_id)
             messages = public_history_messages(messages, current_user['user_id'])
             return jsonify({'messages': messages, 'event_cursor': event_cursor}), 200
@@ -2220,6 +2257,9 @@ def register_route_backend_collaboration(bp):
             message_doc = _load_collaboration_block_revision_message(
                 current_user['user_id'], conversation_id, message_id
             )
+            saved_block = _open_collaboration_saved_block(
+                current_user['user_id'], conversation_id, message_doc, data
+            )
 
             try:
                 apply_block_revision(
@@ -2233,18 +2273,21 @@ def register_route_backend_collaboration(bp):
                     author_name=resolve_mask_display_name(current_user),
                     origin=origin,
                     note=data.get('note') or '',
-                    expected_revision_count=_read_collaboration_expected_revision_count(data),
+                    expected_revision_count=None if saved_block else _read_collaboration_expected_revision_count(data),
                 )
             except BlockRevisionConflictError as exc:
                 return jsonify({
                     'error': str(exc),
-                    'block_revisions': make_json_serializable(read_block_revisions(message_doc)),
+                    'block_revisions': make_json_serializable(shown_block_revisions(
+                        message_doc, current_user['user_id'], get_collaboration_conversation(conversation_id),
+                    )),
                 }), 409
             except BlockRevisionError as exc:
                 return jsonify({'error': str(exc)}), 400
 
             revisions = _save_collaboration_block_revisions(
-                conversation_id, message_id, message_doc, current_user['user_id']
+                conversation_id, message_id, message_doc, current_user['user_id'],
+                saved_block=saved_block, block=data,
             )
 
             return jsonify({
@@ -2253,6 +2296,8 @@ def register_route_backend_collaboration(bp):
                 'conversation_id': conversation_id,
                 'block_revisions': make_json_serializable(revisions),
             }), 200
+        except SavedBlockError as refusal:
+            return jsonify(make_json_serializable(refusal.payload)), refusal.status_code
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
@@ -2288,6 +2333,9 @@ def register_route_backend_collaboration(bp):
             message_doc = _load_collaboration_block_revision_message(
                 current_user['user_id'], conversation_id, message_id
             )
+            saved_block = _open_collaboration_saved_block(
+                current_user['user_id'], conversation_id, message_doc, data
+            )
 
             try:
                 set_current_revision(
@@ -2301,7 +2349,8 @@ def register_route_backend_collaboration(bp):
                 return jsonify({'error': str(exc)}), 400
 
             revisions = _save_collaboration_block_revisions(
-                conversation_id, message_id, message_doc, current_user['user_id']
+                conversation_id, message_id, message_doc, current_user['user_id'],
+                saved_block=saved_block, block=data,
             )
 
             return jsonify({
@@ -2310,6 +2359,8 @@ def register_route_backend_collaboration(bp):
                 'conversation_id': conversation_id,
                 'block_revisions': make_json_serializable(revisions),
             }), 200
+        except SavedBlockError as refusal:
+            return jsonify(make_json_serializable(refusal.payload)), refusal.status_code
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
@@ -2374,6 +2425,9 @@ def register_route_backend_collaboration(bp):
             message_doc = _load_collaboration_block_revision_message(
                 current_user['user_id'], conversation_id, message_id
             )
+            saved_block = _open_collaboration_saved_block(
+                current_user['user_id'], conversation_id, message_doc, data
+            )
 
             entry = read_block_entry(message_doc, block_kind, block_index, source_hash)
             current_source = current_block_source(entry, fallback=original_source)
@@ -2397,7 +2451,9 @@ def register_route_backend_collaboration(bp):
                     'message_id': message_id,
                     'conversation_id': conversation_id,
                     'source': current_source,
-                    'block_revisions': make_json_serializable(read_block_revisions(message_doc)),
+                    'block_revisions': make_json_serializable(shown_block_revisions(
+                        message_doc, current_user['user_id'], get_collaboration_conversation(conversation_id),
+                    )),
                     'replayed': True,
                 }), 200
             try:
@@ -2447,7 +2503,7 @@ def register_route_backend_collaboration(bp):
                     author_name=resolve_mask_display_name(current_user),
                     origin=ORIGIN_AI,
                     note=instruction,
-                    expected_revision_count=_read_collaboration_expected_revision_count(data),
+                    expected_revision_count=None if saved_block else _read_collaboration_expected_revision_count(data),
                 )
                 append_block_chat_turn(
                     message_doc, block_kind, block_index, 'user', instruction, source_hash,
@@ -2460,13 +2516,16 @@ def register_route_backend_collaboration(bp):
             except BlockRevisionConflictError as exc:
                 return jsonify({
                     'error': str(exc),
-                    'block_revisions': make_json_serializable(read_block_revisions(message_doc)),
+                    'block_revisions': make_json_serializable(shown_block_revisions(
+                        message_doc, current_user['user_id'], get_collaboration_conversation(conversation_id),
+                    )),
                 }), 409
             except BlockRevisionError as exc:
                 return jsonify({'error': f'The model returned an unusable {block_noun}: {exc}'}), 502
 
             revisions = _save_collaboration_block_revisions(
-                conversation_id, message_id, message_doc, current_user['user_id']
+                conversation_id, message_id, message_doc, current_user['user_id'],
+                saved_block=saved_block, block=data,
             )
 
             return jsonify({
@@ -2476,6 +2535,8 @@ def register_route_backend_collaboration(bp):
                 'source': result['source'],
                 'block_revisions': make_json_serializable(revisions),
             }), 200
+        except SavedBlockError as refusal:
+            return jsonify(make_json_serializable(refusal.payload)), refusal.status_code
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative message not found'}), 404
         except PermissionError as exc:
