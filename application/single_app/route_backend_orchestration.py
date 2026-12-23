@@ -222,6 +222,7 @@ from functions_orchestration_collaboration import (
 from collaboration_models import normalize_collaboration_user
 from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
 from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
+from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
 from functions_orchestration_workflow_context import (
     build_workflow_planning_context,
     refresh_workflow_planning_privacy,
@@ -2646,10 +2647,6 @@ def _hide_removed_step_summaries(steps):
     ]
 
 
-# The waits only the person can end: their answers to a form, or their action credentials.
-_PERSON_WAIT_KINDS = frozenset({'user_input', 'action_credentials'})
-
-
 def _run_waiting_on(record, row):
     """Who a waiting run waits on (from 1.0.82): ``person`` or ``work``; None when it is not waiting.
 
@@ -2663,7 +2660,7 @@ def _run_waiting_on(record, row):
         if not isinstance(step, dict) or step.get('status') != 'waiting':
             continue
         wait = step.get('wait')
-        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+        if isinstance(wait, dict) and wait.get('kind') in RUN_PERSON_WAIT_KINDS:
             return 'person'
     return 'work'
 
@@ -2672,7 +2669,7 @@ def _run_person_wait(record):
     """The typed wait of the run's first step waiting on the person (from 1.0.194)."""
     for step in record.get('execution_steps') or ():
         wait = step.get('wait') if isinstance(step, dict) and step.get('status') == 'waiting' else None
-        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+        if isinstance(wait, dict) and wait.get('kind') in RUN_PERSON_WAIT_KINDS:
             return build_person_wait(
                 wait['kind'], subject_type='orchestration_run', subject_id=record.get('id'),
                 request_id=wait.get('request_id'), choices=form_choices(record, wait.get('request_id')),
@@ -2824,6 +2821,15 @@ def _checkpoint_artifact_versions(artifacts, conversation_id, user_id):
         ))
         for artifact in artifacts
     }
+
+
+def _revision_workflow_planning(outcome):
+    """The workflow context an automatic revision was planned from, to store beside its plan.
+
+    The per-user limit may have been counted again while planning, and the next attempt's checks
+    read the stored context (from 1.0.377). Empty when the turn has none.
+    """
+    return workflow_planning_option((outcome.get('turn_context') or {}).get('workflow_planning'))
 
 
 def _current_workflow_planning(record, user_id, settings, conversation_id=None):
@@ -3207,7 +3213,10 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         )
         plan = successor.check(outcome['document'])
         update_orchestration_run(
-            run_id, user_id, {'plan_revision': accepted_plan_revision(plan, wider=successor.wider)},
+            run_id, user_id, {
+                'plan_revision': accepted_plan_revision(plan, wider=successor.wider),
+                **_revision_workflow_planning(outcome),
+            },
             conversation_id=conversation_id,
         )
         saved = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
@@ -3410,7 +3419,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                             # The answer step whose answer the round revises (gap round speed).
                             held_step_id=facts.get('step_id'),
                         ),
-                    )},
+                    ), **_revision_workflow_planning(outcome)},
                     conversation_id=conversation_id,
                 )
                 decision = gap_decision(
@@ -3640,7 +3649,7 @@ def _session_continuation_due(record):
     ):
         return False
     if any(
-        row.get('status') == 'waiting' and (row.get('wait') or {}).get('kind') in ('action_credentials', 'user_input')
+        row.get('status') == 'waiting' and (row.get('wait') or {}).get('kind') in RUN_PERSON_WAIT_KINDS
         for row in record.get('execution_steps') or [] if isinstance(row, dict)
     ) and not form_waits_over(record):
         # The user's answer continues that wait, through its own signed-in request. The server's
@@ -5749,6 +5758,8 @@ def register_route_backend_orchestration(bp):
                         ledger=turn_ledger,
                         provider_wait_notice=planning_holder.get('provider_wait_notice'),
                         provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
+                        # A limit counted again while planning is stored with the turn (from 1.0.377).
+                        on_workflow_limit=lambda counted: turn_context['workflow_planning'].update(counted),
                     )
 
                 try:

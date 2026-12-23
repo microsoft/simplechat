@@ -90,6 +90,7 @@ import {
     ExplorerStatusBar,
     FilterChips,
 } from './ExplorerCommandBar';
+import { documentVersionsVisible } from '../../lib/documentVersionReceipt';
 import { DEFAULT_DOCUMENT_COLUMNS, DocumentTable } from './DocumentTable';
 import { DocumentTiles } from './DocumentTiles';
 import { DocumentDetailsPane } from './DocumentDetailsPane';
@@ -1497,6 +1498,7 @@ function ScopedDocumentExplorer({
                 selectionReason={selectionReason}
                 scope={reader.scope}
                 sortFields={reader.queries.sortFields}
+                versionReader={documentVersionsVisible(features) ? reader : undefined}
             />
         );
     };
@@ -1527,6 +1529,7 @@ function ScopedDocumentExplorer({
         loading={detailLoading}
         error={detailError}
         interactionDisabled={interactionDisabled || chatPending || busy}
+        showVersionReceipts={documentVersionsVisible(features)}
         compact={compact}
         onRefresh={() => setDetailRefresh((value) => value + 1)}
         actions={{

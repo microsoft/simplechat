@@ -116,6 +116,7 @@ from functions_data_management_search_write_fence import (
     renew_data_management_search_write_fence,
     renew_data_management_target_migration_coordinator,
 )
+from functions_workspace_archive_package import WORKSPACE_ARCHIVE_OPERATION
 from functions_migration_provenance import (
     BLOB_MIGRATION_STATUS_METADATA_KEY,
     COSMOS_MIGRATION_PROVENANCE_FIELD,
@@ -154,7 +155,9 @@ DATA_MANAGEMENT_OPERATION_BACKUP = "backup"
 DATA_MANAGEMENT_OPERATION_RESTORE = "restore"
 DATA_MANAGEMENT_OPERATION_MIGRATION = "migration"
 DATA_MANAGEMENT_OPERATION_DRY_RUN = "dry_run"
+DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE = WORKSPACE_ARCHIVE_OPERATION
 DATA_MANAGEMENT_OPERATIONS = {
+    DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
     DATA_MANAGEMENT_OPERATION_BACKUP,
     DATA_MANAGEMENT_OPERATION_RESTORE,
     DATA_MANAGEMENT_OPERATION_MIGRATION,
@@ -430,6 +433,14 @@ class DataManagementRestoreLeaseLostError(RuntimeError):
     """Raised when a stale restore worker no longer owns its job lease."""
 
 
+class DataManagementArchiveLeaseLostError(RuntimeError):
+    """Raised when another worker has taken over a workspace archive."""
+
+
+class DataManagementArchiveCanceledError(RuntimeError):
+    """Raised when a workspace archive stops because an administrator canceled it."""
+
+
 class DataManagementRestoreCanceledError(RuntimeError):
     """Raised when an administrator requests cooperative restore cancellation."""
 
@@ -552,6 +563,7 @@ DATA_MANAGEMENT_COSMOS_EDITOR_CONTAINER_DEFINITIONS = [
     ("public_documents", "cosmos_public_documents_container", "cosmos_public_documents_container_name", "/id", "documents"),
     ("document_access_index", "cosmos_document_access_index_container", "cosmos_document_access_index_container_name", "/scope_key", "documents"),
     ("workspace_conversation_usage", "cosmos_workspace_conversation_usage_container", "cosmos_workspace_conversation_usage_container_name", "/scope_key", "conversations"),
+    ("conversation_access_grants", "cosmos_conversation_access_grants_container", "cosmos_conversation_access_grants_container_name", "/scope_key", "conversations"),
     ("personal_file_sync_sources", "cosmos_personal_file_sync_sources_container", "cosmos_personal_file_sync_sources_container_name", "/user_id", "file_sync"),
     ("group_file_sync_sources", "cosmos_group_file_sync_sources_container", "cosmos_group_file_sync_sources_container_name", "/group_id", "file_sync"),
     ("public_file_sync_sources", "cosmos_public_file_sync_sources_container", "cosmos_public_file_sync_sources_container_name", "/public_workspace_id", "file_sync"),
@@ -7706,6 +7718,31 @@ def _assert_data_management_job_lease(job, allow_cancel_requested=False):
         _assert_backup_job_lease(job, allow_cancel_requested=allow_cancel_requested)
     elif job.get("operation") == DATA_MANAGEMENT_OPERATION_RESTORE:
         _assert_restore_job_lease(job, allow_cancel_requested=allow_cancel_requested)
+    elif job.get("operation") == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+        _assert_workspace_archive_job_lease(job)
+
+
+def _assert_workspace_archive_job_lease(job):
+    """Stop a canceled or superseded archive worker before its next saved step."""
+    try:
+        persisted_job = _read_job(job.get("id"))
+    except Exception as exc:
+        raise DataManagementArchiveLeaseLostError(
+            "Archive worker could not verify its durable job lease."
+        ) from exc
+    persisted_expiry = _parse_iso_datetime(persisted_job.get("lease_expires_at"))
+    if (
+        not _safe_text(job.get("lease_holder_id")) or
+        persisted_job.get("status") != DATA_MANAGEMENT_STATUS_RUNNING or
+        persisted_job.get("lease_holder_id") != job.get("lease_holder_id") or
+        persisted_job.get("lease_generation") != job.get("lease_generation") or
+        persisted_expiry is None or
+        persisted_expiry <= _now_utc()
+    ):
+        raise DataManagementArchiveLeaseLostError("Archive worker lease was superseded or expired.")
+    if persisted_job.get("cancel_requested_at"):
+        raise DataManagementArchiveCanceledError("Archive cancellation was requested by an administrator.")
+    job["_etag"] = persisted_job.get("_etag")
 
 
 def _assert_restore_job_lease(job, allow_cancel_requested=False):
@@ -8866,6 +8903,7 @@ def queue_data_management_job(operation, backup_type=None, requested_by=None, re
     backup_state = None
     restore_plan = None
     restore_state = None
+    archive_plan = None
     source_scope = None
     source_cutoff_at = None
     normalized_options = options if isinstance(options, dict) else {}
@@ -8905,6 +8943,14 @@ def queue_data_management_job(operation, backup_type=None, requested_by=None, re
             job_id,
             restore_plan,
         )
+    elif normalized_operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+        archive_plan = normalized_options.pop("archive_plan")
+        try:
+            build_backup_storage_client(get_data_management_settings())
+        except ValueError as exc:
+            raise DataManagementSettingsValidationError(
+                "Set up backup storage in Data Management first. Archive packages are kept there."
+            ) from exc
     job = {
         "id": job_id,
         "type": DATA_MANAGEMENT_JOB_TYPE,
@@ -8943,6 +8989,7 @@ def queue_data_management_job(operation, backup_type=None, requested_by=None, re
         "backup_state": backup_state,
         "restore_plan": restore_plan,
         "restore_state": restore_state,
+        "archive_plan": archive_plan,
     }
 
     try:
@@ -9422,6 +9469,7 @@ def get_recoverable_data_management_jobs(
             DATA_MANAGEMENT_OPERATION_BACKUP,
             DATA_MANAGEMENT_OPERATION_MIGRATION,
             DATA_MANAGEMENT_OPERATION_RESTORE,
+            DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
         })
     }
     for job in candidates:
@@ -9478,6 +9526,7 @@ def recover_data_management_jobs(app=None, settings=None, current_time=None, ope
         operation_label = (
             "backup" if operation == DATA_MANAGEMENT_OPERATION_BACKUP else
             "restore" if operation == DATA_MANAGEMENT_OPERATION_RESTORE else
+            "archive" if operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE else
             "migration"
         )
         job.update({
@@ -9934,6 +9983,7 @@ def sanitize_data_management_job_for_admin(job):
                 DATA_MANAGEMENT_OPERATION_MIGRATION,
                 DATA_MANAGEMENT_OPERATION_BACKUP,
                 DATA_MANAGEMENT_OPERATION_RESTORE,
+                DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
             } and
             (
                 job.get("status") in {DATA_MANAGEMENT_STATUS_FAILED, DATA_MANAGEMENT_STATUS_CANCELED} or
@@ -9954,6 +10004,7 @@ def sanitize_data_management_job_for_admin(job):
                 DATA_MANAGEMENT_OPERATION_MIGRATION,
                 DATA_MANAGEMENT_OPERATION_BACKUP,
                 DATA_MANAGEMENT_OPERATION_RESTORE,
+                DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
             } and
             job.get("status") in {DATA_MANAGEMENT_STATUS_QUEUED, DATA_MANAGEMENT_STATUS_RUNNING} and
             not job.get("cancel_requested_at")
@@ -10002,12 +10053,13 @@ def request_data_management_job_cancellation(
         DATA_MANAGEMENT_OPERATION_MIGRATION,
         DATA_MANAGEMENT_OPERATION_BACKUP,
         DATA_MANAGEMENT_OPERATION_RESTORE,
+        DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
     }:
-        raise DataManagementSettingsValidationError("Only queued or running backup, restore, and migration jobs can be canceled.")
+        raise DataManagementSettingsValidationError("Only queued or running backup, restore, archive, and migration jobs can be canceled.")
     if job.get("status") == DATA_MANAGEMENT_STATUS_CANCELED:
         return job
     if job.get("status") in DATA_MANAGEMENT_TERMINAL_STATUSES:
-        raise DataManagementSettingsValidationError("Only queued or running backup and migration jobs can be canceled.")
+        raise DataManagementSettingsValidationError("Only queued or running jobs can be canceled.")
 
     now = _now_iso()
     safe_reason = _safe_text(reason)[:500]
@@ -10050,6 +10102,7 @@ def request_data_management_job_cancellation(
     noun = (
         "Backup" if operation == DATA_MANAGEMENT_OPERATION_BACKUP else
         "Restore" if operation == DATA_MANAGEMENT_OPERATION_RESTORE else
+        "Archive" if operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE else
         "Migration"
     )
     if job.get("status") == DATA_MANAGEMENT_STATUS_QUEUED:
@@ -10392,6 +10445,40 @@ def retry_data_management_restore_job(job_id):
             "source_backup_id": (restore_plan or {}).get("source_backup_id"),
             "resume_count": (restore_state or {}).get("resume_count", 0),
         },
+    )
+    return saved_job
+
+
+def retry_data_management_workspace_archive_job(job_id):
+    """Requeue an archive. Items that are already in the package are not copied again."""
+    job = get_data_management_job(job_id)
+    if not job or job.get("operation") != DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+        raise DataManagementSettingsValidationError("The archive was not found.")
+    if job.get("status") not in {DATA_MANAGEMENT_STATUS_FAILED, DATA_MANAGEMENT_STATUS_CANCELED} and not (
+        job.get("status") == DATA_MANAGEMENT_STATUS_RUNNING and _is_stale_job(job)
+    ):
+        raise DataManagementSettingsValidationError(
+            "Only failed, canceled, or stale archives can be retried."
+        )
+    job.update({
+        "status": DATA_MANAGEMENT_STATUS_QUEUED,
+        "updated_at": _now_iso(),
+        "completed_at": None,
+        "last_heartbeat_at": None,
+        "last_message": "Archive retry queued",
+        "last_error": None,
+        "cancel_requested_at": None,
+        "cancel_requested_by": None,
+        "cancel_requested_by_email": None,
+        "cancel_reason": None,
+        "lease_holder_id": None,
+        "lease_expires_at": None,
+        "result": {},
+    })
+    saved_job = _save_data_management_job(job)
+    _record_data_management_job_event(
+        saved_job.get("id"), "archive-retry-queued", saved_job,
+        status=DATA_MANAGEMENT_STATUS_QUEUED, message="Archive retry queued",
     )
     return saved_job
 
@@ -13305,6 +13392,10 @@ def _save_data_management_job(job):
                 if job.get("operation") == DATA_MANAGEMENT_OPERATION_BACKUP:
                     raise DataManagementBackupLeaseLostError(
                         "Backup job state was changed by another worker."
+                    ) from exc
+                if job.get("operation") == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+                    raise DataManagementArchiveLeaseLostError(
+                        "Archive job state was changed by another worker."
                     ) from exc
                 raise DataManagementMigrationLeaseLostError(
                     "Migration job state was changed by another worker."
@@ -19033,6 +19124,51 @@ def execute_migration_job(job, settings):
     }
 
 
+def execute_workspace_archive_job(job, settings):
+    """Build one workspace archive package under this job's lease."""
+    # Loaded when an archive runs, so the engine does not need the group modules for its other work.
+    from functions_workspace_archive import (
+        WORKSPACE_ARCHIVE_CONTAINER_NAME,
+        ArchiveDestination,
+        run_workspace_archive,
+    )
+
+    def checkpoint(state, message, completed, total, event):
+        _assert_workspace_archive_job_lease(job)
+        now = _now_utc()
+        job.update({
+            "archive_state": copy.deepcopy(state),
+            "updated_at": now.isoformat(),
+            "last_heartbeat_at": now.isoformat(),
+            "lease_expires_at": (
+                now + timedelta(seconds=_get_data_management_job_lease_seconds(settings))
+            ).isoformat(),
+            "last_message": message,
+            "progress": {
+                "total_steps": total,
+                "completed_steps": completed,
+                "current_step": state.get("phase"),
+                "percent_complete": int(completed / max(1, total) * 100),
+            },
+        })
+        _save_data_management_job(job)
+        if event:
+            _record_data_management_job_event(
+                job.get("id"), f"archive-{event}", job, status=DATA_MANAGEMENT_STATUS_RUNNING, message=message,
+            )
+
+    container_client = build_backup_storage_client(settings).get_container_client(WORKSPACE_ARCHIVE_CONTAINER_NAME)
+    warnings = run_workspace_archive(
+        job.get("id"),
+        job["archive_plan"],
+        copy.deepcopy(job.get("archive_state") or {}),
+        destination=ArchiveDestination(container_client, job["archive_plan"]["group_id"], job.get("id")),
+        source_blobs=_get_source_blob_service_client,
+        checkpoint=checkpoint,
+    )
+    return {"warnings": warnings}
+
+
 def process_data_management_job(job_id):
     settings = get_data_management_settings()
     job = _try_claim_data_management_job(job_id, settings=settings)
@@ -19068,6 +19204,11 @@ def process_data_management_job(job_id):
                 )
             status = DATA_MANAGEMENT_STATUS_COMPLETED_WITH_WARNINGS if warnings else DATA_MANAGEMENT_STATUS_COMPLETED
             message = "Restore completed with warnings" if warnings else "Restore completed successfully"
+        elif job.get("operation") == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+            result = execute_workspace_archive_job(job, settings)
+            warnings = result["warnings"]
+            status = DATA_MANAGEMENT_STATUS_COMPLETED_WITH_WARNINGS if warnings else DATA_MANAGEMENT_STATUS_COMPLETED
+            message = "Archive package sealed with warnings" if warnings else "Archive package sealed and checked"
         else:
             warnings = list(job.get("warnings") or [])
             warnings.append(
@@ -19260,6 +19401,32 @@ def process_data_management_job(job_id):
             },
         )
         return saved_job
+    except DataManagementArchiveCanceledError:
+        now = _now_iso()
+        persisted_job = _read_job(job_id)
+        persisted_job.update({
+            "status": DATA_MANAGEMENT_STATUS_CANCELED,
+            "updated_at": now,
+            "completed_at": now,
+            "last_heartbeat_at": now,
+            "last_message": "Archive canceled. The package was not finished.",
+            "last_error": None,
+            "lease_holder_id": None,
+            "lease_expires_at": None,
+        })
+        saved_job = _save_data_management_job(persisted_job)
+        _record_data_management_job_event(
+            saved_job.get("id"), "archive-canceled", saved_job,
+            status=DATA_MANAGEMENT_STATUS_CANCELED, message=saved_job.get("last_message"),
+        )
+        return saved_job
+    except DataManagementArchiveLeaseLostError as exc:
+        log_event(
+            "[DATA_MANAGEMENT] Archive worker stopped after losing its job lease.",
+            {"job_id": job_id, "operation": job.get("operation"), "error": str(exc)},
+            level=logging.WARNING,
+        )
+        return None
     except DataManagementBackupLeaseLostError as exc:
         log_event(
             "[DATA_MANAGEMENT] Backup worker stopped after losing its job or source lease.",

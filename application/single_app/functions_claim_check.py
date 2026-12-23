@@ -116,6 +116,8 @@ import re
 from collections import Counter
 from copy import deepcopy
 
+from functions_orchestration_run_record import OUTCOME_FIELD, outcome_statement
+
 # 3 from 1.0.51: the server numbers the parts of the answer, and items come from the person's
 # request. 4 from 1.0.56: only the content fields of a structured output are numbered, a
 # proposal and a statement about the run's own work are kinds of their own, and items name
@@ -235,7 +237,9 @@ RECORD_STATE = "state"
 RECORD_READS = "reads"
 RECORD_MAKES_FILE = "makes_file"
 RECORD_FILES = "files"
-RECORD_FIELDS = (RECORD_STATE, RECORD_READS, RECORD_MAKES_FILE, RECORD_FILES)
+# What came of the step, as its producer recorded it (from 1.0.391; ``functions_orchestration_run_record``).
+RECORD_OUTCOME = OUTCOME_FIELD
+RECORD_FIELDS = (RECORD_STATE, RECORD_READS, RECORD_MAKES_FILE, RECORD_OUTCOME, RECORD_FILES)
 SHOWN_STATES = {
     "completed": "the step {step} completed",
     "failed": "the step {step} did not complete",
@@ -248,6 +252,7 @@ SHOWN_READS = "the step {step} reads {count} earlier result{plural}"
 SHOWN_READS_NONE = "the step {step} reads no earlier result"
 SHOWN_MAKES_FILE = "the step {step} makes the file {name}"
 SHOWN_MAKES_NO_FILE = "the step {step} makes no file"
+SHOWN_OUTCOME = "that for the step {step}, {statement}"
 SHOWN_FILES = "the files delivered are {names}"
 SHOWN_NO_FILES = "no file is delivered"
 # What a difference says when the piece's own words were not given.
@@ -383,7 +388,7 @@ The server confirms that step's work once it has run. Otherwise awaits is an emp
 # Added to ASK_POLICY for a call that holds the run's record (from 1.0.262).
 RECORD_POLICY = """record_step and record_field say, for a claim whose verdict is contradicts and whose
 piece is run_record, what of the record states otherwise: record_step is the id of the step, and
-record_field is state, reads or makes_file for that field of the step, or files, with record_step an
+record_field is state, reads, makes_file or outcome for that field of the step, or files, with record_step an
 empty string, for the list of files the run delivers. A claim the record states otherwise in none
 of these is silent. For any other verdict or piece both are empty strings."""
 
@@ -1538,6 +1543,9 @@ def record_shows(run_record, step_id, field):
         return SHOWN_MAKES_FILE.format(step=named, name=f'"{_quote(name, 80)}"') if isinstance(name, str) else (
             SHOWN_MAKES_NO_FILE.format(step=named)
         )
+    if field == RECORD_OUTCOME:
+        statement = outcome_statement(step)
+        return SHOWN_OUTCOME.format(step=named, statement=_quote(statement, 300)) if statement else None
     return None
 
 

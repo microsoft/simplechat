@@ -237,6 +237,38 @@ ones; existing ones stay legal and on hold.
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 
+**Approved access to group conversations** is for reading a conversation, not only listing it. A
+group's Owner or Admin can read one that used the group's documents after a different person
+approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
+recorded in Activity Logs. Asking for access is not available in this version, so turning this on
+has no effect yet. See
+[Conversation Content Access](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/CONVERSATION_CONTENT_ACCESS.md).
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Approved access to group conversations | Lets approved Owners and Admins read conversations that used the group's documents. Turning it off stops all reading at once. | Off | `enable_workspace_conversation_access_requests`; needs the group list; capability toggle |
+| Longest access (days) | The most days one approval can last. Lowering it also shortens access already given. | 30 | `conversation_access_max_days`; 1 to 365 |
+| What approved readers see | The whole conversation, or only turns that used the group's documents. Documents from other workspaces are never named. | The whole conversation | `conversation_access_content_scope` |
+
+**Hash each document version and show every version** (`enable_document_version_hashes`, off by
+default) records the SHA-256 hash of each file as it arrives in a personal, group or public
+workspace, with who brought it in, when and how. In the new interface, people can then open the
+list of a document's versions from the documents list. Anyone who can see a document can see who
+added each version. Turn it on before the files you need hashes for are added: earlier versions
+show **Not recorded**. See
+[Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
+
+**Archive packages of group workspaces** (`enable_workspace_archive`, off by default) lets a
+Control Center administrator copy a group's documents with every version, its prompts, its agent
+memory and the conversations that used its documents into one package, with a hash of every file.
+Before you turn it on:
+
+- Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.
+- Turn on conversation recording and let **Past conversations** finish. An archive can't start before that.
+
+Starting a package is through the API in this version; see
+[Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).
+
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).
 

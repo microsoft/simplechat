@@ -2,6 +2,101 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.402)**
+
+#### New Features
+
+*   **Legal Workspaces**
+    *   A group workspace can be created for an investigation or a case. It is on legal hold from the start, so the workspace, its documents and the conversations that use them can't be deleted by people or by retention.
+    *   The hold can't be released while the workspace is legal, even by two people.
+    *   Members see a badge and a notice on the workspace page. The group directory shows the badge only to members.
+    *   Who can read a conversation is unchanged, and existing groups are unaffected.
+    *   Off by default. Turn on **Legal workspaces** in Data Lifecycle, after legal hold. **Require CreateLegalWorkspaces App Role** limits who can create one.
+    *   (Ref: `functions_legal_workspace.py`, `functions_legal_workspace_policy.py`, `functions_group_directory.py`, `CreateGroupDialog.tsx`, `LEGAL_WORKSPACES.md`)
+
+### **(v1.0.392)**
+
+#### New Features
+
+*   **Archive Packages of Group Workspaces**
+    *   A Control Center administrator can copy a group into one package: its documents with every version, its prompts, its agent memory, and the conversations that used its documents. A manifest lists every file with its SHA-256 hash, so the package can be checked later without SimpleChat.
+    *   A package is sealed only after every file was read back and matched. If something can't be copied, the package stays unsealed, and a retry carries on from there. Anything that should be there and is missing is listed as a gap.
+    *   Where a document version has a hash from its arrival, the stored file is compared with it.
+    *   Packages are kept in the backup storage account and are not encrypted by the application, so limit who can read that account.
+    *   Administrators turn it on with **Archive packages of group workspaces** under Data Lifecycle. It is off by default, needs conversation recording and backup storage, and is through the API in this version.
+    *   (Ref: `functions_workspace_archive.py`, `functions_workspace_archive_package.py`, `route_backend_workspace_archive.py`, `functions_data_management.py`, `WORKSPACE_ARCHIVE_PACKAGE.md`)
+
+### **(v1.0.391)**
+
+#### Bug Fixes
+
+*   **Correct Statements About Workflows Are No Longer Marked Unconfirmed**
+    *   After a saved workflow was started from chat, the reply could say that "is saved and enabled" could not be confirmed, although it was true. The answer check now sees whether the workflow is saved, on, scheduled and started.
+    *   A reply that said nothing is created until you approve the proposal was shown as differing from the run's record. The check now sees that a proposal is waiting for approval, or why it cannot be created.
+    *   The check also knows how many rows an exported table has, what the run could not provide and why, and what you decided on earlier workflow proposals. A statement that really differs is still shown, with what the application recorded.
+    *   (Ref: `functions_orchestration_run_record.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_typed_outcome_checks.py`, `ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md`)
+### **(v1.0.384)**
+
+#### New Features
+
+*   **See Every Version of a Document, With Its Hash**
+    *   Select the arrow beside a document to see all its versions. Each one shows the SHA-256 hash of the file as it arrived, its size, who added it, when, and how: upload, file sync, chat, generated file or workflow.
+    *   It works in personal, group and public workspaces. Anyone who can see a document can see who added each version, including in public workspaces.
+    *   Versions added while the setting is off show **Not recorded** and are not hashed later. A version that is held or waiting for approval hides its hash.
+    *   Older versions can't be opened or downloaded from the list.
+    *   Administrators turn it on with **Hash each document version and show every version** under Data Lifecycle. It is off by default.
+    *   (Ref: `functions_document_version_receipt.py`, `functions_documents.py`, `DocumentVersionList.tsx`, `DOCUMENT_VERSION_HASHES.md`)
+
+### **(v1.0.381)**
+
+#### Bug Fixes
+
+*   **Workflows Wait on Their Own Work Without Asking You**
+    *   A workflow whose task waits on a background calculation now continues when the calculation ends. Before, it could restart itself every few seconds until its time limit and then fail.
+    *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
+    *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
+    *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
+    *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
+    *   Queued workflows are no longer held back by waiting ones.
+    *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)
+
+### **(v1.0.377)**
+
+#### Bug Fixes
+
+*   **The Workflow Limit Stops Only New Workflows**
+    *   A person at the limit on workflows created from chat can again change a workflow made in that conversation, and can run and read the results of the ones they have. Only creating another is refused.
+    *   The refusal now says how many are used of how many allowed, and what to do: delete one, or ask an administrator to raise the limit. The answer, the proposal card and a refused save say the same thing.
+    *   Chat no longer asks for a schedule, or whether to create a workflow, when the limit was reached while it was planning.
+    *   (Ref: `functions_orchestration_workflow_availability.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflows.py`, `WorkflowProposalCard.tsx`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
+*   **Chat Sees Every Saved Workflow**
+    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
+    *   Running one workflow no longer pushes another out of the list.
+    *   Chat can wait for the result of quick workflows past the first 20 in the list, while their descriptions fit the size limit.
+    *   A card that proposes changes to a workflow now shows the new name when the change renames it.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+### **(v1.0.375)**
+
+#### New Features
+
+*   **Approved, Read-Only Access to a Group's Conversations**
+    *   The groundwork for letting a group's Owner or Admin read a conversation that used the group's documents, after a different person approves. Asking for access is not available in this version, so nobody can be given it yet.
+    *   Access is read-only, ends by itself and can be revoked. It can't be used to change, export or join a conversation, and every conversation opened is recorded in Activity Logs.
+    *   Masked text stays masked, attached files and images are shown by name only, and documents from other workspaces are not named.
+    *   Administrators can turn it off, set the longest time access can last, and limit it to turns that used the group's documents. It is off by default and covers group workspaces only.
+    *   (Ref: `functions_conversation_access.py`, `functions_conversation_access_view.py`, `route_backend_conversation_access.py`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+### **(v1.0.371)**
+
+#### Bug Fixes
+
+*   **Agents Answer Questions About a Whole Table**
+    *   Asking an agent to analyze a small table could return only a line saying a background job had started, in place of the answer the agent had written. A table of up to 500 rows is now read and answered in the reply. The existing inline row and batch limits decide.
+    *   When a larger table or a requested file does start a background job, its status follows the reply instead of replacing it. With several jobs, each one names its file.
+    *   A follow-up question no longer treats a table left to a background job as already read, which could make the agent ask for a document the conversation already had.
+    *   (Ref: `functions_tabular_generated_outputs.py`, `functions_mixed_source_orchestration.py`, `route_backend_chats.py`, `test_agent_table_answer_kept.py`, `AGENT_TABLE_ANSWER_KEPT_FIX.md`)
 ### **(v1.0.368)**
 
 #### Bug Fixes

@@ -25,6 +25,7 @@ from content_screening.service import document_requires_screening
 from functions_appinsights import debug_print, log_event
 from functions_artifact_publication_readiness import begin_publication_processing, PUBLICATION_BINDING
 from functions_document_access_index import delete_document_access_index_for_document_fail_open
+from functions_document_version_receipt import ARRIVAL_CHAT
 from functions_documents import (
     _copy_workspace_upload_source,
     _merge_document_tags,
@@ -158,6 +159,7 @@ def queue_personal_workspace_upload_from_temp_file(
             status="Queued for processing",
             source_file_path=workspace_temp_file_path,
             origin=origin,
+            arrival=ARRIVAL_CHAT,
         )
         document_created = True
 
@@ -316,6 +318,7 @@ def queue_group_workspace_upload_from_temp_file(
             group_id=group_id,
             source_file_path=workspace_temp_file_path,
             origin=origin,
+            arrival=ARRIVAL_CHAT,
         )
         document_created = True
 

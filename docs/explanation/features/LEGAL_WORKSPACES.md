@@ -4,7 +4,7 @@
 
 A legal workspace is a group workspace for an investigation or a case. It is on legal hold from the moment it is created. Every other group is a standard workspace and behaves as before.
 
-**Version implemented: 1.0.362**
+**Version implemented: 1.0.402**
 
 **Dependencies:** legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 

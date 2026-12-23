@@ -206,6 +206,7 @@ class Harness:
             "ScreeningValidationError": ScreeningValidationError,
             "document_is_available": document_is_available,
             "ORIGIN_FIELD_NAMES": frozenset({"origin_kind"}),
+            "VERSION_RECEIPT_FIELD": "version_receipt",
             "DocumentOriginError": FakeOriginError,
             "current_extraction": lambda _document_id: None,
             "is_publication": lambda *_args: False,

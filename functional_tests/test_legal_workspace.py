@@ -2,14 +2,14 @@
 # test_legal_workspace.py
 """
 Functional test for creating a legal workspace.
-Version: 1.0.362
-Implemented in: 1.0.362
+Version: 1.0.402
+Implemented in: 1.0.402
 
 This test ensures that a legal workspace is saved once, already legal and already on a hold in the
 shape legal hold itself writes; that nothing is created when the feature, legal hold, conversation
 recording or the required app role is missing; that a standard group is stored exactly as before;
 that only a group's members are told it is a legal workspace; that the setting can't be on without
-the settings it needs; and that no module that reads conversations reads the workspace type.
+the settings it needs; that an archive package copies all of its legal fields; and that no module that reads conversations reads the workspace type.
 """
 
 import ast
@@ -122,6 +122,30 @@ def test_the_hold_has_the_shape_legal_hold_writes_and_reads(env, monkeypatch):
         )
     finally:
         sys.modules.pop("functions_legal_hold", None)
+
+
+def test_an_archive_package_copies_every_legal_field(env, monkeypatch):
+    monkeypatch.delitem(sys.modules, "functions_workspace_archive", raising=False)
+    archive = importlib.import_module("functions_workspace_archive")
+
+    class Files(dict):
+        json = dict.__setitem__
+
+    def packaged(group):
+        files = Files()
+        monkeypatch.setattr(archive, "find_group_by_id", lambda _group_id: group)
+        assert archive._write_workspace({}, {"group_id": group["id"]}, files, None)[0] == archive.OUTCOME_WRITTEN
+        return files["workspace/group.json"], files["workspace/fields_not_copied.json"]
+
+    try:
+        legal = env.stored_group(create_legal(env).get_json()["group"]["id"])
+        standard = env.stored_group(env.create({"name": "Team", "description": ""}).get_json()["group"]["id"])
+        copied, left_out = packaged(legal)
+        assert {name: copied[name] for name in LEGAL_FIELDS} == {name: legal[name] for name in LEGAL_FIELDS}
+        # A field that only a legal workspace has must be copied, not just named as left out.
+        assert left_out == packaged(standard)[1]
+    finally:
+        sys.modules.pop("functions_workspace_archive", None)
 
 
 @pytest.mark.parametrize("settings,roles,code", [

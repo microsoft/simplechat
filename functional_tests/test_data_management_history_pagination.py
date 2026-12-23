@@ -267,6 +267,7 @@ def load_route_module(
     data_management_module.DATA_MANAGEMENT_OPERATION_DRY_RUN = "dry_run"
     data_management_module.DATA_MANAGEMENT_OPERATION_MIGRATION = "migration"
     data_management_module.DATA_MANAGEMENT_OPERATION_RESTORE = "restore"
+    data_management_module.DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE = "workspace_archive"
 
     imported_function_names = [
         "cleanup_expired_data_management_backups",
@@ -298,6 +299,7 @@ def load_route_module(
         "resolve_data_management_migration_manifest_item",
         "retry_data_management_migration_job",
         "retry_data_management_restore_job",
+        "retry_data_management_workspace_archive_job",
         "sanitize_data_management_job_for_admin",
         "sanitize_data_management_settings_for_admin",
         "save_data_management_cosmos_editor_document",
