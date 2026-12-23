@@ -10,13 +10,30 @@ audience: user
 
 {% include media.html src="reference/actions-snowflake-configuration.png" alt="Snowflake action configuration UI." title="Snowflake configuration" capture="Capture Account and Warehouse, Authentication, Execution Limits, and Test Connection. Redact secrets." %}
 
-## What this action does
+## What it does
 
 Snowflake connects to one Snowflake account and warehouse for read-only data retrieval. It can run SQL and discover databases, schemas, tables, and table details.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** analytics data lives in Snowflake and people need governed access to it through an agent.
+- **Choose something else when** the data is in Databricks or a SQL database.
 
 Use Snowflake when analytics data is stored in Snowflake and users need governed natural-language access through an agent. Do not use it for Databricks SQL Warehouses or traditional SQL Server/PostgreSQL/MySQL targets; use those dedicated actions.
+
+## Example request
+
+> What was our monthly active customer count for each of the last six months?
+
+## What an admin sets up
+
+- The Snowflake account identifier and warehouse, with an optional default database, schema, and role.
+- A password, key-pair, or OAuth token for an account with read access.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 

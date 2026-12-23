@@ -12,6 +12,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ExternalLink, Loader2, X } from 'lucide-react';
 import {
     CONTENT_SCREENING_TYPE,
+    CONVERSATION_ACCESS_TYPE,
     approveApprovalRequest,
     contentReviewPath,
     denyApprovalRequest,
@@ -25,6 +26,7 @@ import {
     type ApprovalRequest,
     type ApprovalStatusFilter,
 } from '../../lib/approvalsApi';
+import { ApiError } from '../../lib/apiClient';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { toast } from '../../stores/toastStore';
 import { GlassButton, Skeleton } from '../ui/primitives';
@@ -43,7 +45,16 @@ import {
     StatusBadge,
     fieldClass,
 } from './ApprovalParts';
+import {
+    ConversationAccessDetails, GivenAccess, TellPeopleChoice, approverDecidesNotice, conversationAccessSubtitle, conversationAccessTitle,
+} from './ConversationAccessDetails';
 import { M365ApprovalDetail } from './M365ApprovalDetail';
+
+/** A value the request recorded about what it is for, or nothing. */
+function metadataText(approval: ApprovalRequest, key: string): string {
+    const value = approval.metadata?.[key];
+    return typeof value === 'string' ? value : '';
+}
 
 const PAGE_SIZE = 20;
 
@@ -333,6 +344,7 @@ function GenericApprovalDetail({
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [comment, setComment] = useState('');
+    const [tellPeople, setTellPeople] = useState<boolean | null>(null);
     const [busy, setBusy] = useState<'' | 'approve' | 'deny'>('');
     const [actionError, setActionError] = useState('');
 
@@ -384,6 +396,8 @@ function GenericApprovalDetail({
     const isPending = approval.status === 'pending';
     const canApprove = isPending && approval.can_approve === true;
     const canDeny = isPending && approval.can_deny === true;
+    const readsConversations = approval.request_type === CONVERSATION_ACCESS_TYPE;
+    const mustAnswer = readsConversations && canApprove && approverDecidesNotice(approval);
     const reviewPath = approval.request_type === CONTENT_SCREENING_TYPE ? contentReviewPath(approval) : null;
 
     const decide = async (decision: 'approve' | 'deny') => {
@@ -395,7 +409,8 @@ function GenericApprovalDetail({
         setActionError('');
         try {
             if (decision === 'approve') {
-                await approveApprovalRequest(approval.id, approval.group_id ?? groupId, comment);
+                await approveApprovalRequest(approval.id, approval.group_id ?? groupId, comment,
+                    mustAnswer && tellPeople !== null ? tellPeople : undefined);
                 toast.success('Request approved. The action has been executed.');
             } else {
                 await denyApprovalRequest(approval.id, approval.group_id ?? groupId, comment);
@@ -405,7 +420,14 @@ function GenericApprovalDetail({
             await load();
             onChanged();
         } catch (error) {
-            setActionError(errorMessage(error, decision === 'approve' ? 'The request could not be approved.' : 'The request could not be denied.'));
+            const message = errorMessage(error, decision === 'approve' ? 'The request could not be approved.' : 'The request could not be denied.');
+            setActionError(message);
+            // Decided by someone else, or approved but not carried out: show what the request says now.
+            if (error instanceof ApiError && error.status === 409) {
+                toast.error(message);
+                await load();
+                onChanged();
+            }
         } finally {
             setBusy('');
         }
@@ -421,17 +443,21 @@ function GenericApprovalDetail({
 
     return (
         <DetailShell
-            title={requestTypeLabel(approval.request_type)}
-            subtitle={approval.group_name || undefined}
+            title={readsConversations ? conversationAccessTitle(approval) : requestTypeLabel(approval.request_type)}
+            subtitle={readsConversations ? conversationAccessSubtitle(approval) : approval.group_name || undefined}
             badge={<StatusBadge status={approval.status} label={statusLabel(approval)} />}
         >
-            <Facts>
-                <Fact label="Group">{approval.group_name || approval.group_id}</Fact>
-                <Fact label="Requested by">{requester}</Fact>
-                <Fact label="Requested">{formatDateTime(approval.created_at)}</Fact>
-                <Fact label="Expires">{isPending ? formatDateTime(approval.expires_at) : ''}</Fact>
-                <Fact label="Reason">{approval.reason || 'No reason provided'}</Fact>
-            </Facts>
+            {readsConversations ? <ConversationAccessDetails approval={approval} /> : (
+                <Facts>
+                    <Fact label="Group">{approval.group_name || approval.group_id}</Fact>
+                    <Fact label="Item">{metadataText(approval, 'item_title')}</Fact>
+                    <Fact label="Case number">{metadataText(approval, 'case_number')}</Fact>
+                    <Fact label="Requested by">{requester}</Fact>
+                    <Fact label="Requested">{formatDateTime(approval.created_at)}</Fact>
+                    <Fact label="Expires">{isPending ? formatDateTime(approval.expires_at) : ''}</Fact>
+                    <Fact label="Reason">{approval.reason || 'No reason provided'}</Fact>
+                </Facts>
+            )}
 
             {reviewPath ? (
                 <Notice tone="info">
@@ -459,10 +485,14 @@ function GenericApprovalDetail({
                         <Fact label="Comment">{approval.approval_comment}</Fact>
                         <Fact label="Execution">{execution}</Fact>
                     </Facts>
+                    {readsConversations ? <GivenAccess approval={approval} onEnded={() => void load()} /> : null}
                 </section>
             ) : canApprove || canDeny ? (
                 reviewPath ? null : (
-                    <section className="space-y-3" data-testid="v2-approval-decision">
+                    <section className={readsConversations ? 'space-y-5' : 'space-y-3'} data-testid="v2-approval-decision">
+                        {readsConversations && canApprove ? (
+                            <TellPeopleChoice approval={approval} value={tellPeople} disabled={Boolean(busy)} onChange={setTellPeople} />
+                        ) : null}
                         <label className="block space-y-1 text-sm">
                             <span className="font-medium text-text-1">
                                 Comment {canDeny && !canApprove ? <span className="text-danger">(required)</span> : null}
@@ -496,12 +526,12 @@ function GenericApprovalDetail({
                             {canApprove ? (
                                 <GlassButton
                                     variant="success"
-                                    disabled={Boolean(busy)}
+                                    disabled={Boolean(busy) || (mustAnswer && tellPeople === null)}
                                     onClick={() => void decide('approve')}
                                     data-testid="v2-approval-approve"
                                 >
                                     {busy === 'approve' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                                    Approve &amp; execute
+                                    {readsConversations ? 'Approve reading' : <>Approve &amp; execute</>}
                                 </GlassButton>
                             ) : null}
                         </div>

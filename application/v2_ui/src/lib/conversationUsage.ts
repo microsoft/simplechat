@@ -1,7 +1,8 @@
 // conversationUsage.ts
 // The conversations that used a workspace's documents: who, when and which documents.
 //
-// The server never sends what was said, so nothing here can show it. The people who run a
+// This list never has what was said, so nothing here can show it. Reading a conversation needs an
+// approved grant and is in conversationAccess.ts. The people who run a
 // workspace and Control Center administrators read the same rows through different routes,
 // because each route checks a different permission.
 
@@ -134,13 +135,26 @@ export function conversationListVisible(features: Features, scopeType: Conversat
     return conversationUsageRecorded(features) && features?.[VISIBILITY_FEATURES[scopeType]] === true;
 }
 
+/** Whether a group's owner and admins can be approved to read its conversations. */
+export function conversationReadingEnabled(features: Features): boolean {
+    return conversationListVisible(features, 'group')
+        && features?.enable_workspace_conversation_access_requests === true;
+}
+
 const WHAT_IS_LISTED = 'its title, who took part, when, and which documents it used, but not what was said';
+
+/** What people are told when a group's conversations can be read with approval. */
+function readingNotice(features: Features): string {
+    return conversationReadingEnabled(features)
+        ? " A group's owner or admin can read the conversation itself only if a different person approves, and for a limited time."
+        : '';
+}
 
 /** The notice on a shared workspace's page, or null when its conversations are not listed. */
 export function workspaceConversationNotice(features: Features, scopeType: 'group' | 'public'): string | null {
     if (!conversationListVisible(features, scopeType)) return null;
     return `When a conversation uses this workspace's documents, the workspace's owner and admins can see ${WHAT_IS_LISTED}. `
-        + 'Administrators can too.';
+        + `Administrators can too.${scopeType === 'group' ? readingNotice(features) : ''}`;
 }
 
 /** The notice in chat, naming only the people who can list what is in scope for this message. */
@@ -156,5 +170,5 @@ export function chatConversationNotice(
     if (conversationListVisible(features, 'personal')) audience.push('anyone who shared a document with you');
     if (!audience.length) return null;
     return `If this conversation uses their documents, ${audience.join(' and ')} can see ${WHAT_IS_LISTED}. `
-        + 'Administrators can too.';
+        + `Administrators can too.${scope.group ? readingNotice(features) : ''}`;
 }

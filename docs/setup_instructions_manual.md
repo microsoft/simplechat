@@ -2,15 +2,12 @@
 
 layout: page
 
-title: "Manual Setup"
-
+title: "Manual setup"
 description: "Manual deployment hub for teams that need direct control over Azure resources, identity wiring, environment variables, and deployment mechanics."
 
 section: "Deploy & Operate"
 
 permalink: /setup_instructions_manual/
-
-menubar: docs_menu
 
 ---
 
@@ -30,9 +27,9 @@ This manual setup hub keeps the original deployment reference URL and points to 
 
 3. [Installing and Deploying the Application Code]({{ '/deploy/manual/installing-and-deploying-application-code/' | relative_url }})
 
-4. [Running the Application]({{ '/deploy/manual/running-the-application/' | relative_url }})
+4. [Running the application]({{ '/deploy/manual/running-the-application/' | relative_url }})
 
-5. [Upgrading the Application]({{ '/deploy/manual/upgrading-the-application/' | relative_url }})
+5. [Upgrading the application]({{ '/deploy/manual/upgrading-the-application/' | relative_url }})
 
 
 

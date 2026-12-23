@@ -81,11 +81,13 @@ from functions_chat_links import (
 )
 from functions_approvals import *
 from functions_approvals import (
+    GROUP_ADMIN_APPROVAL_TYPES,
     APPROVAL_STATS_SCAN_LIMIT,
     _can_user_approve,
     _can_user_deny,
     summarize_visible_approvals,
 )
+from functions_conversation_access_requests import carry_out_access_request, describe_access_request
 from functions_review_center import parse_review_window
 from functions_m365_approvals import is_m365_approval
 from functions_m365_pending_delivery import cancel_m365_conversation_deliveries
@@ -145,7 +147,8 @@ from functions_legal_hold import (
     assert_group_deletable,
     release_legal_hold,
 )
-from functions_activity_logging import log_legal_hold_released
+from functions_activity_logging import log_held_item_deleted, log_legal_hold_released
+from functions_held_item_delete import delete_held_item
 from public_errors import PublicError
 from functions_route_errors import log_route_exception
 
@@ -6995,6 +6998,8 @@ def register_route_backend_control_center(bp):
             # Add can_approve field
             approval['can_approve'] = _can_user_approve(approval, user_id, user_roles)
             approval['can_deny'] = _can_user_deny(approval, user_id, user_roles)
+            if approval.get('request_type') == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+                approval['conversation_access'] = describe_access_request(approval, user_id, user_roles)
             
             return jsonify(approval), 200
         except LookupError:
@@ -7043,6 +7048,7 @@ def register_route_backend_control_center(bp):
                 approver_name=user_name,
                 comment=comment,
                 approval=approval,
+                decision={'notify_owner': data.get('notify_owner')},
             )
             
             # Execute the approved action
@@ -7251,6 +7257,8 @@ def register_route_backend_control_center(bp):
             # Add can_approve field
             approval['can_approve'] = _can_user_approve(approval, user_id, user_roles)
             approval['can_deny'] = _can_user_deny(approval, user_id, user_roles)
+            if approval.get('request_type') == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+                approval['conversation_access'] = describe_access_request(approval, user_id, user_roles)
             
             return jsonify(approval), 200
         except LookupError:
@@ -7298,6 +7306,7 @@ def register_route_backend_control_center(bp):
                 approver_name=user_name,
                 comment=comment,
                 approval=approval,
+                decision={'notify_owner': data.get('notify_owner')},
             )
             
             # Execute the approved action
@@ -7428,6 +7437,12 @@ def register_route_backend_control_center(bp):
             elif request_type == TYPE_RELEASE_LEGAL_HOLD:
                 result = _execute_release_legal_hold(approval)
 
+            elif request_type == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+                result = _execute_conversation_access(approval)
+
+            elif request_type == TYPE_DELETE_HELD_ITEM:
+                result = _execute_delete_held_item(approval)
+
             elif request_type in {TYPE_WARN_USER, TYPE_SUSPEND_USER, TYPE_BLOCK_USER}:
                 result = _execute_safety_violation_request(approval, executor_id, executor_email, executor_name)
             
@@ -7477,9 +7492,25 @@ def register_route_backend_control_center(bp):
         log_legal_hold_released(approval['group_id'], hold)
         return {'success': True, 'message': 'The legal hold was released.'}
 
+    def _execute_conversation_access(approval):
+        """Give the read-only access an approved request asks for."""
+        try:
+            return {'success': True, 'message': carry_out_access_request(approval)}
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+
+    def _execute_delete_held_item(approval):
+        """Delete the one held item an approved request names. The hold stays."""
+        try:
+            item = delete_held_item(approval)
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+        log_held_item_deleted(approval, item)
+        return {'success': True, 'message': 'The item was deleted. The legal hold is still active.'}
+
     def _approval_outcome_response(approval, execution_result):
-        """Answer an approval. A release that changed nothing is reported as a failure."""
-        if approval.get('request_type') == TYPE_RELEASE_LEGAL_HOLD and not execution_result['success']:
+        """Answer an approval. For a group admin request, one that changed nothing is reported as a failure."""
+        if approval.get('request_type') in GROUP_ADMIN_APPROVAL_TYPES and not execution_result['success']:
             return jsonify({'error': execution_result['message'], 'execution_result': execution_result}), 409
         return jsonify({
             'success': True,

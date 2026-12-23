@@ -26,7 +26,7 @@ All three are saved in the write that creates the group, so it never exists with
 
 ### What it changes
 
-- The group, its documents, prompts and agent memory, and the conversations that used its documents can't be deleted, by the rules of legal hold. For now there is no way to delete any of it, not even with approval.
+- The group, its documents, prompts and agent memory, and the conversations that used its documents can't be deleted, by the rules of legal hold. One document, prompt or agent memory can still be deleted after a different person approves it. The group itself and the conversations can't be deleted for now.
 - The hold can't be released while the workspace is legal. Asking is refused with a 409 and no request is stored. `release_legal_hold` checks again when it saves, so a request approved after the group became legal changes nothing and is marked failed. This still applies when `enable_legal_workspaces` is off.
 - Members see a badge and a notice on the workspace page, and a badge in the directory. The directory doesn't tell anyone else that a group is a legal workspace.
 
@@ -76,5 +76,5 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 
 - An existing group can't be turned into a legal workspace yet, and a legal one can't be turned back.
 - The hold has the limits of legal hold: editing a document's details or a prompt is not blocked.
-- One item can't be deleted from a legal workspace yet, even with approval.
+- A conversation that used the workspace's documents can't be deleted, even with approval.
 - The server-rendered pages don't offer or name legal workspaces.

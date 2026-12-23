@@ -193,7 +193,7 @@ def environment(monkeypatch):
         # --- prompt data layer (real functions over the stub) -------------
         prompts_namespace = {
             "MatchConditions": MatchConditions,
-            "assert_group_data_deletable": lambda group_id: env.hold_check(group_id),
+            "assert_group_data_deletable": lambda group_id, _item_id=None: env.hold_check(group_id),
             "CosmosHttpResponseError": CosmosHttpResponseError,
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
             "PromptConflictError": PromptConflictError,

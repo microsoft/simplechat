@@ -203,6 +203,11 @@ with offline_app_imports(), ExitStack() as stack:
     as_user("olga")
     check(decide(last).status_code == 200 and hold.active_hold(group()) is None, "The Owner's approval must release the hold.")
     check(len(group()["lifecycle"]["hold_history"]) == 2, "Every released hold is kept.")
+    listed = client.get("/api/groups/case/legal-hold/history").get_json()["history"]
+    check(sorted((row["kind"], row["status"]) for row in listed) == [
+        ("placed", "done"), ("placed", "done"), ("release", "denied"), ("release", "done"), ("release", "done"),
+        ("release", "expired"), ("release", "failed"),
+    ], str(listed))
 
     # A legal workspace's hold can't be released. New legal workspaces are off in these settings.
     check("enable_legal_workspaces" not in settings, "The rule must not need the feature to be on.")

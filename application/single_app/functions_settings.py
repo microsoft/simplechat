@@ -2465,6 +2465,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workspace_conversation_access_requests': False,
         'conversation_access_max_days': 30,
         'conversation_access_content_scope': 'whole',
+        'conversation_access_second_approver': 'either',
+        'conversation_access_notify_owner': 'approver_decides',
 
         # A SHA-256 hash, the person, the time and the way in, recorded on each new document
         # version, and every version shown in the documents list.

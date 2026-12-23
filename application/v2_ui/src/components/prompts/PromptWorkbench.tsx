@@ -30,6 +30,7 @@ import { errorMessage, useSectionResource } from '../workspace/useSectionResourc
 import { toast } from '../../stores/toastStore';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { EmptyState, GlassButton, Skeleton } from '../ui/primitives';
+import { AskToDeleteDialog, AskToDeleteHeldItem, useGroupIsKept } from '../workspace/AskToDeleteHeldItem';
 import { PromptList } from './PromptList';
 import { PromptDetailsPane } from './PromptDetailsPane';
 import { EMPTY_PROMPT_DRAFT, PROMPT_REBASE_FIELDS, PromptEditorDialog, type PromptDraft } from './PromptEditorDialog';
@@ -245,8 +246,15 @@ export function PromptWorkbench({
         }
     };
 
+    /** The last refused delete, so a kept prompt can be asked for where the refusal is shown. */
+    const [retained, setRetained] = useState<{ refusal: unknown; promptId: string } | null>(null);
+
+    const kept = useGroupIsKept();
+    const [asking, setAsking] = useState<WorkspacePrompt | null>(null);
+
     const onDelete = async (prompt: WorkspacePrompt) => {
         const previous = items;
+        setRetained(null);
         setBusyId(prompt.id);
         setItems(items.filter((item) => item.id !== prompt.id));
         try {
@@ -256,6 +264,7 @@ export function PromptWorkbench({
         } catch (deleteError) {
             setItems(previous);
             setError(errorMessage(deleteError, 'Could not delete the prompt.'));
+            setRetained({ refusal: deleteError, promptId: prompt.id });
         } finally {
             setBusyId(null);
         }
@@ -314,6 +323,10 @@ export function PromptWorkbench({
                 <div role="alert"
                     className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge bg-danger-soft px-4 py-2 text-xs text-danger">
                     <p>{error}</p>
+                    {retained ? (
+                        <AskToDeleteHeldItem key={retained.promptId} refusal={retained.refusal} itemType="prompt" itemId={retained.promptId}
+                            name={promptName(items.find((item) => item.id === retained.promptId) ?? { id: retained.promptId })} />
+                    ) : null}
                     {loadFailed ? (
                         <GlassButton size="sm" disabled={loading} onClick={() => void refresh()}>Retry prompts</GlassButton>
                     ) : null}
@@ -396,7 +409,7 @@ export function PromptWorkbench({
                             onBack={() => setSelectedId(null)}
                             onEdit={() => openEditor(selected)}
                             onDuplicate={() => void onDuplicate(selected)}
-                            onDelete={() => void onDelete(selected)}
+                            onDelete={() => (kept ? setAsking(selected) : void onDelete(selected))}
                             onToggleFavorite={() => void onToggleFavorite(selected)}
                         />
                     ) : unread ? null : (
@@ -412,6 +425,10 @@ export function PromptWorkbench({
                     )}
                 </div>
             </div>
+
+            {asking ? (
+                <AskToDeleteDialog itemType="prompt" itemId={asking.id} name={promptName(asking)} onClose={() => setAsking(null)} />
+            ) : null}
 
             {draft ? (
                 <PromptEditorDialog

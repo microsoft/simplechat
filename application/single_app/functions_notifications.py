@@ -211,6 +211,10 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-hourglass-split',
         'color': 'warning'
     },
+    'conversation_access_approved': {
+        'icon': 'bi-eye',
+        'color': 'info'
+    },
     'approval_request_pending_submitter': {
         'icon': 'bi-hourglass',
         'color': 'info'
@@ -684,6 +688,7 @@ def create_notification(
                 'personal_workspace_owner_id': 'user123',   # Personal workspace owner
                 'group_owner_id': 'user456',                # Group owner
                 'user_ids': ['user789'],                    # Named people
+                'excluded_user_ids': ['user790'],           # Never shown to these people, whatever else matches
                 'public_workspace_owner_id': 'user789'      # Public workspace owner
             }
             If any role matches or any owner ID matches user's ID, notification is visible.
@@ -1186,7 +1191,10 @@ def get_user_notifications(
                 parameters=group_params,
                 enable_cross_partition_query=True
             ))
-            all_notifications.extend(group_notifications)
+            # A notice for named people or roles also carries its group. Step 4 decides who sees it.
+            all_notifications.extend(
+                notif for notif in group_notifications if notif.get('scope') != 'assignment'
+            )
         
         # 3. Fetch public workspace notifications
         from functions_public_workspaces import get_user_public_workspaces
@@ -1202,7 +1210,9 @@ def get_user_notifications(
                 parameters=workspace_params,
                 enable_cross_partition_query=True
             ))
-            all_notifications.extend(workspace_notifications)
+            all_notifications.extend(
+                notif for notif in workspace_notifications if notif.get('scope') != 'assignment'
+            )
         
         # 4. Fetch assignment-based notifications
         assignment_query = "SELECT * FROM c WHERE c.scope = 'assignment'"
@@ -1214,7 +1224,7 @@ def get_user_notifications(
         # Filter assignment notifications based on user's roles and ownership
         for notif in assignment_notifications:
             assignment = notif.get('assignment')
-            if not assignment:
+            if not assignment or user_id in (assignment.get('excluded_user_ids') or []):
                 continue
             
             # Check if user matches assignment criteria
@@ -1243,6 +1253,10 @@ def get_user_notifications(
                     user_matches = True
             
             if user_matches:
+                # Who else was told, or left out, is not the reader's to see.
+                notif['assignment'] = {
+                    key: value for key, value in assignment.items() if key not in ('user_ids', 'excluded_user_ids')
+                }
                 all_notifications.append(notif)
         
         # Filter based on read/dismissed status and on the search text

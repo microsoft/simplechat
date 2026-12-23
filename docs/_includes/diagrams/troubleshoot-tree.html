@@ -1,0 +1,27 @@
+{%- comment -%}
+diagrams/troubleshoot-tree.html: three questions that place a security or
+network failure in the right layer. Styled by .dgm-tree.
+{%- endcomment -%}
+<figure class="dgm dgm-tree" aria-labelledby="dgm-tree-caption">
+  <ol>
+    <li class="dgm-tree-step">
+      <p class="dgm-tree-q"><i class="bi bi-question-circle" aria-hidden="true"></i>Did the failing request reach SimpleChat? Look for it in Application Insights.</p>
+      <a class="dgm-tree-out" href="{{ '/deploy/networking/edge-checklist/' | relative_url }}"><span class="dgm-tree-ans">No</span><span><strong>Something in front of the app answered</strong><small>Work through the network edge checklist and DNS</small></span></a>
+      <span class="dgm-tree-next">Yes</span>
+    </li>
+    <li class="dgm-tree-step">
+      <p class="dgm-tree-q"><i class="bi bi-question-circle" aria-hidden="true"></i>Is it a sign-in loop, a 401, or the Access Denied Message?</p>
+      <a class="dgm-tree-out" href="{{ '/security/identity-and-access/' | relative_url }}"><span class="dgm-tree-ans">Yes</span><span><strong>Identity</strong><small>Sign-in endpoints, consent, role assignments, direct membership</small></span></a>
+      <span class="dgm-tree-next">No</span>
+    </li>
+    <li class="dgm-tree-step">
+      <p class="dgm-tree-q"><i class="bi bi-question-circle" aria-hidden="true"></i>Does an Azure service refuse SimpleChat, with a 403 about network rules or an authentication error?</p>
+      <a class="dgm-tree-out" href="{{ '/security/managed-identity-and-roles/' | relative_url }}"><span class="dgm-tree-ans">Yes</span><span><strong>Service access</strong><small>Private endpoint and DNS for that service, or a role for the current identity</small></span></a>
+      <span class="dgm-tree-next">No</span>
+    </li>
+    <li class="dgm-tree-step is-last">
+      <p class="dgm-tree-q is-end"><i class="bi bi-bug" aria-hidden="true"></i>Probably an application error. Read its exception in Application Insights, then check the table below.</p>
+    </li>
+  </ol>
+  <figcaption id="dgm-tree-caption">Three questions that place a failure in the right layer before you change anything. Requests in Application Insights can be sampled, so repeat the failure before concluding it never arrived.</figcaption>
+</figure>

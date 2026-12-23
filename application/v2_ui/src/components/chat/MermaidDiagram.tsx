@@ -42,6 +42,7 @@ import { downloadDataUri, fileNameStem, svgElementToPngDataUri } from '../../lib
 import { registerExportDiagram } from '../../lib/exportVisuals';
 import { VisualStyleMenu } from './VisualStyleMenu';
 import { DiagramEditor } from './DiagramEditor';
+import { useReadOnlyMessage } from './readOnlyMessage';
 import { MarkdownOverlay } from './MarkdownOverlay';
 import {
     clampZoom,
@@ -464,6 +465,7 @@ export function MermaidDiagram({
     const [menuOpen, setMenuOpen] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const [editing, setEditing] = useState(false);
+    const readOnly = useReadOnlyMessage();
     const [zoom, setZoom] = useState(1);
     const [panelWidth, setPanelWidth] = useState(0);
     const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -599,7 +601,7 @@ export function MermaidDiagram({
                 <div className="flex flex-wrap items-center gap-1 px-3 pb-2">
                     <ZoomControls zoom={zoom} onZoom={setZoom} onReset={() => setZoom(1)} />
 
-                    <div className="ml-auto flex flex-wrap items-center gap-1">
+                    {readOnly ? null : <div className="ml-auto flex flex-wrap items-center gap-1">
                         <button
                             type="button"
                             onClick={() => setEditing(true)}
@@ -649,7 +651,7 @@ export function MermaidDiagram({
                             error={error ?? downloadError}
                             noun="diagram"
                         />
-                    </div>
+                    </div>}
                 </div>
 
                 {downloadError && !menuOpen && (

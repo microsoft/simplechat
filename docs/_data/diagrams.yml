@@ -1,0 +1,128 @@
+# Flow diagrams for _includes/flow.html, keyed by id.
+#
+# A flow has an optional caption and one or more rows. Each row has a title,
+# an optional anchor id, and steps that run in order from the first to the
+# last. A step has an icon (a Bootstrap Icons name without "bi-"), a title,
+# an optional note, and an optional kind:
+#   edge     a control that inspects or filters traffic, such as a WAF
+#   blocked  where the request stops; the row is the path to avoid
+#   ok       where the request is allowed through
+# Set numbered: true on a flow whose steps are a sequence a person follows,
+# and vertical: true to keep the steps stacked at every width.
+
+network-designs:
+  caption: >-
+    Three ways people reach SimpleChat. Each row runs from the person to the
+    Azure services SimpleChat uses; a shield marks the web application firewall.
+  rows:
+    - id: netpath-private
+      title: Private on your network
+      steps:
+        - { icon: people, title: People on your network, note: "Office, VPN, ExpressRoute or a security service edge" }
+        - { icon: door-closed, title: App Service private endpoint, note: Resolved by private DNS }
+        - { icon: hdd-network, title: Azure services, note: "Private endpoints, reached through VNet integration" }
+    - id: netpath-gateway
+      title: Private behind a web application firewall
+      steps:
+        - { icon: people, title: People on your network, note: "Office, VPN or ExpressRoute" }
+        - { icon: shield-check, title: Application Gateway with WAF, note: In your VNet, kind: edge }
+        - { icon: door-closed, title: App Service private endpoint, note: Public access off }
+        - { icon: hdd-network, title: Azure services, note: Private endpoints }
+    - id: netpath-public
+      title: Public through Front Door
+      steps:
+        - { icon: globe2, title: People anywhere, note: Or only approved IP ranges }
+        - { icon: shield-check, title: Front Door with WAF, note: "Managed rules, IP rules, rate limits", kind: edge }
+        - { icon: door-closed, title: App Service, note: Accepts traffic only from your Front Door }
+        - { icon: hdd-network, title: Azure services, note: Private endpoints or public }
+
+front-door-lockdown:
+  caption: >-
+    Front Door is the only way in. A request that skips it is refused by the
+    App Service itself.
+  rows:
+    - title: Through your Front Door
+      steps:
+        - { icon: globe2, title: "chat.contoso.com", note: Your public host name }
+        - { icon: shield-check, title: Front Door WAF, note: "Managed rules, approved IP ranges, rate limits", kind: edge }
+        - { icon: door-closed, title: App Service, note: "Private Link origin, or the Front Door ID header matches", kind: ok }
+    - title: Straight to the App Service
+      steps:
+        - { icon: globe2, title: The App Service's own host name, note: "*.azurewebsites.net" }
+        - { icon: x-octagon, title: Refused, note: "Public access off, or an access restriction denies it", kind: blocked }
+
+edge-path:
+  caption: >-
+    Every hop between the browser and SimpleChat must pass the app's traffic
+    unchanged. Any one of them can cause a failure that only happens in
+    production.
+  rows:
+    - title: A request on its way to SimpleChat
+      steps:
+        - { icon: laptop, title: Browser, note: "Signs in with Microsoft Entra ID" }
+        - { icon: funnel, title: Proxy or secure web gateway, note: "TLS inspection, URL filtering" }
+        - { icon: bricks, title: Firewall, note: "Methods, time-outs, body size" }
+        - { icon: shield-check, title: WAF, note: "Front Door or Application Gateway", kind: edge }
+        - { icon: window-stack, title: SimpleChat, note: App Service }
+
+dns-resolution:
+  caption: >-
+    How a computer on your network finds SimpleChat's private address. The
+    same chain finds each Azure service's private endpoint.
+  vertical: true
+  rows:
+    - title: Resolving a private name from your network
+      steps:
+        - { icon: laptop, title: A computer on your network, note: "Asks for SimpleChat's host name" }
+        - { icon: hdd-stack, title: Your DNS servers, note: "A conditional forwarder sends privatelink zones to Azure" }
+        - { icon: signpost-split, title: Azure DNS Private Resolver, note: "An inbound endpoint in the virtual network" }
+        - { icon: journal-text, title: Private DNS zone, note: "Linked to the virtual network; holds the endpoint's A record" }
+        - { icon: geo-alt, title: Private IP address, note: "The private endpoint in your subnet", kind: ok }
+
+sign-in:
+  caption: >-
+    What happens when someone opens SimpleChat. App roles come from Microsoft
+    Entra ID at sign-in; SimpleChat checks them on every request.
+  numbered: true
+  rows:
+    - title: Signing in
+      steps:
+        - { icon: person, title: Someone opens SimpleChat, note: "In a browser or the Teams app" }
+        - { icon: key, title: Microsoft Entra ID signs them in, note: "Assignment, MFA and Conditional Access apply here", kind: edge }
+        - { icon: person-badge, title: SimpleChat receives their app roles, note: "In the ID token Entra returns" }
+        - { icon: shield-lock, title: SimpleChat checks the roles, note: "User or Admin to use it; capability roles where required", kind: edge }
+        - { icon: collection, title: Their workspaces, note: "Search and documents filtered to what they may see", kind: ok }
+    - title: Signed in, but without a role
+      steps:
+        - { icon: person, title: Signed in to Entra, note: "But not assigned User or Admin" }
+        - { icon: x-octagon, title: Access Denied Message, note: "Says how to request access", kind: blocked }
+
+security-layers:
+  caption: >-
+    A request passes each layer on its way to your data. Each layer is set up
+    separately, so one gap doesn't open the others.
+  vertical: true
+  rows:
+    - title: From the person to the data
+      steps:
+        - { icon: bricks, title: Network, note: "Private endpoints, or Front Door or Application Gateway with a WAF" }
+        - { icon: key, title: Identity, note: "Microsoft Entra sign-in, MFA and Conditional Access" }
+        - { icon: person-badge, title: App roles, note: "Who may use SimpleChat, administer it, and use restricted capabilities" }
+        - { icon: collection, title: Workspaces and assignments, note: "Personal, group and public workspaces; models, agents and actions assigned to people and groups" }
+        - { icon: cpu, title: Service authentication, note: "Managed identity or keys from Key Vault" }
+        - { icon: database-lock, title: Your data, note: "In your Azure services and regions, with retention you set", kind: ok }
+
+mutual-tls:
+  caption: >-
+    Client certificates belong at a gateway in front of SimpleChat. App
+    Service can't require them without breaking sign-in.
+  rows:
+    - title: Check certificates at a gateway
+      steps:
+        - { icon: person-vcard, title: Person with a client certificate }
+        - { icon: shield-check, title: Application Gateway, note: "Requires and validates the certificate", kind: edge }
+        - { icon: door-closed, title: App Service, note: "Over its private endpoint; certificates not required", kind: ok }
+    - title: Require certificates on App Service
+      steps:
+        - { icon: person-vcard, title: Person with a client certificate }
+        - { icon: x-octagon, title: App Service requires certificates, note: "Rejects every request without one, including the Entra sign-in redirect", kind: blocked }
