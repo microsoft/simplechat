@@ -94,6 +94,8 @@ def test_history_lists_every_change_and_shows_an_earlier_version(ui):
     # The tabs work from the keyboard.
     dialog.get_by_role("tab", name="History").press("ArrowLeft")
     expect(dialog.get_by_role("tab", name="Layers")).to_be_focused()
+    dialog.get_by_role("tab", name="Layers").press("ArrowLeft")
+    expect(dialog.get_by_role("tab", name="Map")).to_be_focused()
     expect(dialog.get_by_role("region", name="Timeline")).to_be_visible()
 
 
