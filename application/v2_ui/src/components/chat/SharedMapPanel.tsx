@@ -35,11 +35,13 @@ import {
     type SharedMapListItem,
     type SharedMapSnapshot,
 } from '../../lib/sharedMaps';
+import type { MapViewTarget } from '../../lib/sharedMapAssist';
 import { loadOpenLayers } from '../../lib/vendorAssets';
 import type { OlFeature, OlMap, OlVectorSource, OlView, OpenLayersStatic } from '../../lib/vendor';
 import { useChatStore } from '../../stores/chatStore';
 import { useSharedMapStore } from '../../stores/sharedMapStore';
 import { ImageLightbox } from './ImageLightbox';
+import { MapAssistPanel, type MapAssistSubject } from './MapAssistPanel';
 import { MapHistoryPanel, MapRestoringNotice } from './MapHistoryPanel';
 import { createPopup, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { SharedMapPhaseChip } from './SharedMapChangeCard';
@@ -59,6 +61,8 @@ const HIGHLIGHT_COLOR = '#ffd43b';
 
 interface MapDrawing {
     draw(features: SharedMapFeature[], highlighted: ReadonlySet<string>, fit: boolean): void;
+    /** Move the reader's view, as Ask AI suggests. */
+    moveTo(view: MapViewTarget): void;
     dispose(): void;
 }
 
@@ -67,10 +71,10 @@ function featureDetails(feature: SharedMapFeature, phaseNames: Map<string, strin
     const context = [{ label: 'Phase', value: phase }, { label: 'Category', value: feature.category }];
     if (feature.kind === 'marker') {
         const { marker } = feature;
-        return { label: marker.label, description: marker.description, image: marker.image, fields: [...context, ...marker.fields] };
+        return { featureId: feature.id, label: marker.label, description: marker.description, image: marker.image, fields: [...context, ...marker.fields] };
     }
     const shape = feature.kind === 'path' ? feature.path : feature.area;
-    return { label: shape.label, description: shape.description, image: null, fields: context };
+    return { featureId: feature.id, label: shape.label, description: shape.description, image: null, fields: context };
 }
 
 function createMapDrawing(
@@ -80,10 +84,11 @@ function createMapDrawing(
     maxZoom: number,
     onOpenImage: OpenImage,
     phaseNames: () => Map<string, string>,
+    askAbout: () => ((details: FeatureDetails) => void) | null,
 ): MapDrawing {
     const toMap = (point: number[]) => ol.proj.fromLonLat(point);
     const source: OlVectorSource = new ol.source.Vector();
-    const popup = createPopup(onOpenImage);
+    const popup = createPopup(onOpenImage, askAbout);
     const overlay = new ol.Overlay({ element: popup.element, positioning: 'bottom-center', stopEvent: true, offset: [0, -12] });
     const view: OlView = new ol.View({ center: toMap([0, 20]), zoom: 2, maxZoom });
     const olMap: OlMap = new ol.Map({
@@ -203,6 +208,15 @@ function createMapDrawing(
                 });
             }
         },
+        moveTo(target) {
+            const extent = target.kind === 'all'
+                ? source.getExtent()
+                : [...toMap(target.bounds.slice(0, 2)), ...toMap(target.bounds.slice(2))];
+            if (!ol.extent.isEmpty(extent)) {
+                const closest = target.kind === 'bounds' && target.zoom ? Math.min(target.zoom, maxZoom) : maxZoom;
+                view.fit(extent, { padding: [40, 40, 40, 40], maxZoom: closest, duration: 300 });
+            }
+        },
         dispose() {
             resize?.disconnect();
             target.removeEventListener('pointerleave', onPointerLeave);
@@ -295,24 +309,30 @@ function FeatureList({ features, snapshot }: { features: SharedMapFeature[]; sna
     );
 }
 
-type SideTab = 'map' | 'history';
+type SideTab = 'map' | 'ask' | 'history';
 const SIDE_TABS: ReadonlyArray<{ id: SideTab; label: string }> = [
     { id: 'map', label: 'Map' },
+    { id: 'ask', label: 'Ask AI' },
     { id: 'history', label: 'History' },
 ];
 
-function SideTabs({ tab, onTab, panelId }: { tab: SideTab; onTab: (tab: SideTab) => void; panelId: string }) {
+function SideTabs({ tabs, tab, onTab, panelId }: {
+    tabs: typeof SIDE_TABS;
+    tab: SideTab;
+    onTab: (tab: SideTab) => void;
+    panelId: string;
+}) {
     const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
         const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
         if (!step) return;
         event.preventDefault();
-        const next = SIDE_TABS[(SIDE_TABS.findIndex((item) => item.id === tab) + step + SIDE_TABS.length) % SIDE_TABS.length];
+        const next = tabs[(tabs.findIndex((item) => item.id === tab) + step + tabs.length) % tabs.length];
         onTab(next.id);
         event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)?.focus();
     };
     return (
         <div role="tablist" aria-label="Shared map" onKeyDown={move} className="flex shrink-0 gap-1 border-b border-edge px-2 py-1">
-            {SIDE_TABS.map((item) => (
+            {tabs.map((item) => (
                 <button
                     key={item.id}
                     type="button"
@@ -367,7 +387,10 @@ export function SharedMapView({
     const [reloadToken, setReloadToken] = useState(0);
     const [draftVersion, setDraftVersion] = useState<number | null>(null);
     const [opened, setOpened] = useState<OpenedImage | null>(null);
-    const [tab, setTab] = useState<SideTab>('map');
+    const [chosenTab, setTab] = useState<SideTab>('map');
+    const [subject, setSubject] = useState<MapAssistSubject | null>(null);
+    const canAsk = snapshot?.access.canAsk === true;
+    const tab = chosenTab === 'ask' && !canAsk ? 'map' : chosenTab;
     const snapshotRef = useRef<SharedMapSnapshot | null>(null);
     const notice = snapshot?.access.notice ?? '';
     const live = asOfVersion === null;
@@ -450,6 +473,14 @@ export function SharedMapView({
     const viewRef = useRef<MapDrawing | null>(null);
     const fittedMap = useRef<string | null>(null);
     const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+    const askAboutRef = useRef<((details: FeatureDetails) => void) | null>(null);
+    askAboutRef.current = canAsk
+        ? (details) => {
+            if (!details.featureId) return;
+            setSubject({ id: details.featureId, label: details.label });
+            setTab('ask');
+        }
+        : null;
     const phaseNamesRef = useRef(new Map<string, string>());
     phaseNamesRef.current = new Map((snapshot?.phases ?? []).map((phase) => [phase.id, phase.name]));
     const tileTemplate = snapshot?.tileUrlTemplate ?? null;
@@ -463,7 +494,7 @@ export function SharedMapView({
         loadOpenLayers()
             .then((ol) => {
                 if (disposed) return;
-                viewRef.current = createMapDrawing(ol, target, tileTemplate, maxZoom, setOpened, () => phaseNamesRef.current);
+                viewRef.current = createMapDrawing(ol, target, tileTemplate, maxZoom, setOpened, () => phaseNamesRef.current, () => askAboutRef.current);
                 fittedMap.current = null;
                 setMapStatus('ready');
             })
@@ -615,7 +646,7 @@ export function SharedMapView({
 
                 {snapshot && (
                     <div className={sideColumn}>
-                        <SideTabs tab={tab} onTab={setTab} panelId={`${fieldId}-side`} />
+                        <SideTabs tabs={SIDE_TABS.filter((item) => item.id !== 'ask' || canAsk)} tab={tab} onTab={setTab} panelId={`${fieldId}-side`} />
                         {tab === 'history' ? (
                             <div role="tabpanel" id={`${fieldId}-side`} aria-label="History">
                                 <MapHistoryPanel
@@ -625,6 +656,21 @@ export function SharedMapView({
                                     shownVersion={asOfVersion}
                                     onShowVersion={onShowVersion}
                                     onChanged={reload}
+                                />
+                            </div>
+                        ) : tab === 'ask' ? (
+                            <div role="tabpanel" id={`${fieldId}-side`} aria-label="Ask AI" className="flex min-h-0 flex-1 flex-col">
+                                <MapAssistPanel
+                                    mapId={mapId}
+                                    access={access}
+                                    snapshot={snapshot}
+                                    subject={subject}
+                                    onClearSubject={() => setSubject(null)}
+                                    onMoveView={(view) => viewRef.current?.moveTo(view)}
+                                    onChanged={() => {
+                                        onShowVersion(null);
+                                        reload();
+                                    }}
                                 />
                             </div>
                         ) : (

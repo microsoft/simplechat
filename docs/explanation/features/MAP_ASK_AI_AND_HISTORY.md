@@ -1,13 +1,13 @@
 # Map Ask AI and history
 
-Implemented in version: **1.0.431** (the typed operations and the shared map server's part) and **1.0.434** (history,
-undo and restore).
+Implemented in version: **1.0.431** (the typed operations and the shared map server's part), **1.0.434** (history, undo and
+restore) and **1.0.438** (Ask AI on shared maps).
 
 GitHub issues: [#2276](https://github.com/microsoft/simplechat/issues/2276), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
 
-Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.6.0` or later (`0.5.0` for
-the typed operations alone), and
+Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.8.0` or later (`0.6.0` for
+history without Ask AI), and
 [imagery layers](MAP_RASTER_LAYERS.md), which some of the operations change.
 
 ## Overview
@@ -20,8 +20,79 @@ feature is built in steps:
 |---|---|
 | The typed operations, and applying a list of them as one change | Built in 1.0.431 |
 | Undoing a change and restoring a version, with the History tab | Built in 1.0.434 |
-| Ask AI on shared maps | Not built yet |
+| Ask AI on shared maps | Built in 1.0.438 |
 | Ask AI and history on maps inside an answer | Not built yet |
+
+## Ask AI
+
+A shared map's side panel has an **Ask AI** tab when an admin turns it on. A person asks about the map, or describes a
+change and it is made for everyone who sees the map.
+
+![The Ask AI tab after a change, with the new place on the map](../../images/map-history/ask-ai-tab.png)
+
+- **From a feature.** A feature's popup has **Ask AI about this**, which opens the tab with that feature as the subject, so
+  "move this" or "where did this come from" is understood.
+- **What was done.** The answer starts with what the map server did, and not with what the model says it did. Anything that
+  could not be done is listed with the reason, and then nothing was changed.
+- **In the history, not the conversation.** A change is one entry in **History**, with the instruction as its note and the
+  person as its author. No message or card is added to the conversation. The rest of the thread stays in the person's
+  browser until they leave the page.
+- **Viewing only.** Someone who can view the map but not change it can ask questions about it.
+
+![A feature's popup with Ask AI about this](../../images/map-history/ask-ai-popup.png)
+
+### Where a position comes from
+
+The model never writes a coordinate. It names a source, and SimpleChat fills the numbers in:
+
+| Source | What it is |
+|---|---|
+| A place lookup | A match Azure Maps returned in this request. If more than one place could be meant, the reply lists them and asks, and nothing changes until the person says which. |
+| A feature on the map | Its shape, or its center. |
+| An imagery layer | Its extent, or its center. |
+| Numbers the person typed | A longitude and latitude in decimal degrees, exactly as typed, in either order. |
+| Several of these | Joined into a path or an area. |
+
+Without one of these nothing is added, and the reply asks where the place is. A place that was looked up keeps the lookup's
+record as its source. Coordinates from a document aren't a source here: ask an agent in the conversation, which can search
+documents.
+
+### How a request runs
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant S as SimpleChat
+    participant M as Chat model
+    participant A as Azure Maps
+    participant V as Map server
+    P->>S: Add the ferry terminal at 801 Alaskan Way
+    S->>V: Read the map as this person
+    S->>M: The map as data, and the instruction
+    M-->>S: Look this place up
+    S->>A: Through the map server, counted against the limits
+    A-->>S: One clear match, K1
+    S->>M: K1, without its numbers
+    M-->>S: Add a feature at K1
+    S->>S: Check the list and fill the position in
+    S->>V: Apply it as one change by this person
+    V-->>S: Version 5, one feature added
+    S-->>P: Added 1 feature.
+    V-->>P: Every open panel redraws
+```
+
+A list that is refused goes back to the model with its findings, up to twice. One request makes at most six model calls and
+five place lookups. A map with more than 200 features is described by its counts, and the model asks for the ones it needs.
+A request that is sent again, after a lost connection for example, finds the change it already made.
+
+The model is the one the person's chat uses. Text on the map is given to it as data. The worst that text can cause is one of
+the operations below, on this map, within what the person asking may do, and it can be undone.
+
+### Turn it on
+
+An admin turns on **Allow Ask AI on Maps** (`enable_map_ask_ai`) in **Admin Settings > Actions > Shared Map Server**. It is
+off by default, because what is on the map goes to a model. Finding places by name also needs **Allow Location Lookups**
+(`enable_azure_maps_lookups`) and an Azure Maps account on the map server.
 
 ## History
 
@@ -162,7 +233,8 @@ earlier version checks them. Items from before map server `0.6.0` have none and 
 ## Map server API
 
 `POST /v1/maps/{id}:apply` takes `operations`, an optional `note` for the change log, and an optional `origin`
-(`ask_ai`). It accepts `If-Match` with the map's `etag`. It needs an actor who can write, so a person who reached the
+(`ask_ai`) and `request_id`. It accepts `If-Match` with the map's `etag`. A list sent again with the same `request_id`
+within the last 50 versions answers with the change it already made, and `replayed`. It needs an actor who can write, so a person who reached the
 map through a share is refused. A change records its `origin`; one made by an agent has none.
 
 | Method and path | Purpose |
@@ -184,8 +256,12 @@ in the log says whether it is `undoable`, and lists what came back in `reactivat
   If the map has moved on since, it answers 409 `map_changed`, so nobody takes back a change they haven't seen.
 - `POST /api/shared-maps/<map_id>/changes/<change_id>/undo` takes no body.
 
-Both take the same `conversation_id`, or `document_id` and `workspace`, as the other map routes. The snapshot's `access` has
-`can_restore`, which is false when the switch is off or the map server is older than `0.6.0`.
+- `POST /api/shared-maps/<map_id>/assist` takes `instruction` (up to 2,000 characters), an optional `subject_feature_id`, a
+  `submission_id`, earlier `turns`, and the fields that name a chat model. It answers with `summary`, `reply`, `version`,
+  `change_id`, `view` and `refused`.
+
+All three take the same `conversation_id`, or `document_id` and `workspace`, as the other map routes. The snapshot's `access` has
+`can_restore` and `can_ask`, which are false when the switch is off or the map server is too old for it.
 
 ## Files
 
@@ -196,6 +272,9 @@ Both take the same `conversation_id`, or `document_id` and `workspace`, as the o
 | `mapserver/engine.py` | `apply_operations`, `restore_map` and `undo_change`. |
 | `mapserver/history.py` | What it takes to put items back, and when an item was on the map. |
 | `application/single_app/functions_map_history.py` | Who may undo and restore, and the calls. |
+| `application/single_app/functions_map_assist.py` | One Ask AI request: what the model is told, what it may look up, and the loop. |
+| `application/single_app/map_assist_geometry.py` | Where a position may come from. |
+| `application/v2_ui/src/components/chat/MapAssistPanel.tsx`, `src/lib/sharedMapAssist.ts` | The Ask AI tab. |
 | `application/v2_ui/src/components/chat/MapHistoryPanel.tsx`, `src/lib/sharedMapHistory.ts` | The History tab. |
 | `application/single_app/static/js/shared-map-history.js` | History in the classic viewer. |
 | `application/single_app/functions_shared_maps.py` | `MapServerClient.apply_operations`. It checks a list before it sends it. |
@@ -205,6 +284,10 @@ Both take the same `conversation_id`, or `document_id` and `workspace`, as the o
 - `functional_tests/test_map_operations.py`: every case in `functional_tests/test_support/map_operation_cases.json`, the
   limits against the map server's own, one version per list, lists that change nothing, access, archived maps, and
   SimpleChat's client.
+- `functional_tests/test_map_assist.py`: scripted model replies through the real routes and map server. It covers every
+  source of a position and nine ways to give one without a source, findings and corrections, questions, people who can only
+  view, a request sent again, and what is logged.
+- `functional_tests/test_v2_shared_map_assist_logic.mjs` and `ui_tests/test_v2_shared_map_ask_ai.py`: the tab and the popup.
 - `functional_tests/test_map_restore_and_undo.py`: a restore to each of twelve versions gives exactly that version's
   snapshot, every earlier version still shows what it showed, restores of restores, undo with later changes, source records
   and limits, and restores in several parts that stop and carry on.
@@ -219,4 +302,5 @@ Both take the same `conversation_id`, or `document_id` and `workspace`, as the o
 - Phase names and colors, and a map's title and description, aren't kept per version. An earlier version of the map
   shows today's.
 - History names the agent and the person, not the message a change was made in.
-- A shared map has no stored view, so there is no operation for one.
+- A shared map has no stored view. When Ask AI moves the view, it moves only for the person who asked.
+- Ask AI is in the new interface only. The classic viewer has History.

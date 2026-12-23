@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 from urllib.parse import quote
 
 import requests
@@ -55,6 +55,8 @@ ARTIFACT_SERVER_VERSION = (0, 3, 0)
 OPERATIONS_SERVER_VERSION = (0, 5, 0)
 # The first map server that can restore a version and undo a change.
 RESTORE_SERVER_VERSION = (0, 6, 0)
+# The first map server that knows a request sent again, and reads features by id.
+ASK_AI_SERVER_VERSION = (0, 8, 0)
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
@@ -270,7 +272,7 @@ class _ServerVersions:
         return known[0] if known and known[1] > time.time() else None
 
     def put(self, base_url: str, version: Tuple[int, ...]) -> None:
-        keep = SERVER_VERSION_CACHE_SECONDS if version >= RESTORE_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= ASK_AI_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
         with self._lock:
             self._versions[base_url] = (version, time.time() + keep)
 
@@ -445,10 +447,14 @@ class MapServerClient:
 
     def list_features(
         self, actor: MapActor, map_id: str, *, cursor: str = "", limit: int = 200, status: str = "active",
+        ids: Iterable[str] = (), phase_id: str = "", category: str = "", kind: str = "",
     ) -> Dict[str, Any]:
         return self.request(
             "GET", f"/v1/maps/{self._map(map_id)}/features", actor,
-            params={"cursor": cursor, "limit": limit, "status": status},
+            params={
+                "cursor": cursor, "limit": limit, "status": status, "ids": ",".join(ids), "phase_id": phase_id,
+                "category": category, "kind": kind,
+            },
         )
 
     def link_conversation(self, actor: MapActor, map_id: str, conversation_id: str) -> Dict[str, Any]:
@@ -477,7 +483,7 @@ class MapServerClient:
 
     def apply_operations(
         self, actor: MapActor, map_id: str, operations: List[Dict[str, Any]], *,
-        note: str = "", origin: str = "", if_match: str = "",
+        note: str = "", origin: str = "", if_match: str = "", request_id: str = "",
     ) -> Dict[str, Any]:
         """Apply typed operations as one version of the map, or none of them.
 
@@ -493,10 +499,13 @@ class MapServerClient:
             )
         return self.request(
             "POST", f"/v1/maps/{self._map(map_id)}:apply", actor, write=True, if_match=if_match,
-            body={"operations": checked, "note": note, "origin": origin},
+            body={"operations": checked, "note": note, "origin": origin, **({"request_id": request_id} if request_id else {})},
         )
 
     # A large restore or undo answers status "in_progress". The same call again carries on with it.
+
+    def supports_ask_ai(self) -> bool:
+        return self.server_version() >= ASK_AI_SERVER_VERSION
 
     def supports_restore(self) -> bool:
         return self.server_version() >= RESTORE_SERVER_VERSION

@@ -100,6 +100,8 @@ CHANGE_REWIND_FIELDS = ("operation_id", "from_version", "to_version", "undoes", 
 REWIND_ACTIONS = ("restore", "undo")
 # How long one call works on a large restore before it answers "in_progress".
 REWIND_SECONDS = 20.0
+# How far back a request that is sent again is looked for.
+REQUEST_MEMORY_VERSIONS = 50
 LAYER_OUTPUT_FIELDS = (
     "status", "revision", "created_version", "removed_version", "remove_reason",
     "created_by", "created_at", "updated_by", "updated_at",
@@ -260,6 +262,7 @@ class MapEngine:
             "labels": plan.labels[:MAX_CHANGE_LABELS],
             "note": plan.note,
             "origin": plan.origin,
+            "request_id": plan.request_id,
             "actor": actor.summary(),
             "at": now,
         }
@@ -330,6 +333,7 @@ class MapEngine:
         output.update({name: list(change.get(name) or []) for name in ("reactivated", *CHANGE_LAYER_FIELDS)})
         output.update({name: change[name] for name in CHANGE_REWIND_FIELDS if name in change})
         output["origin"] = change.get("origin") or ""
+        output["request_id"] = change.get("request_id") or ""
         return output
 
     @staticmethod
@@ -825,6 +829,10 @@ class MapEngine:
                 raise precondition_failed("map_changed", "The map changed since you read it.")
             if problems:
                 raise self._refused(problems)
+            made = await self._made_by(draft, request.request_id)
+            if made:
+                # Read under the same ETag this write would need, so two copies of a request can't both get past here.
+                return WritePlan(no_op=True, result={**made, "replayed": True, "unchanged": False})
             findings = []
             for index, operation in enumerate(operations):
                 try:
@@ -837,7 +845,7 @@ class MapEngine:
             if findings:
                 raise self._refused(findings)
             try:
-                plan = draft.plan(note=note, origin=request.origin)
+                plan = draft.plan(note=note, origin=request.origin, request_id=request.request_id)
             except MapServerError as exc:
                 raise self._refused([finding(None, "", "operations", LIMIT, exc.message)]) from exc
             plan.result = {
@@ -853,6 +861,18 @@ class MapEngine:
             return plan
 
         return await self._write(actor, map_id, "apply_operations", build)
+
+    async def _made_by(self, draft: MapDraft, request_id: str) -> Optional[Dict[str, Any]]:
+        """The recent change this request already made, in the shape its first answer had, or None."""
+        if not request_id:
+            return None
+        since = max(0, draft.version - 1 - REQUEST_MEMORY_VERSIONS)
+        changes = await self._store.query_changes(draft.map_doc["map_id"], since, REQUEST_MEMORY_VERSIONS)
+        change = next((item for item in changes if item.get("request_id") == request_id), None)
+        if change is None:
+            return None
+        briefs = {name: [{"id": item_id} for item_id in change.get(name) or []] for name in CHANGE_ITEM_FIELDS}
+        return {"version": change["version"], "change_id": change["id"], **briefs}
 
     @staticmethod
     def _refused(findings: List[Dict[str, Any]]) -> MapServerError:
@@ -1069,6 +1089,7 @@ class MapEngine:
         actor: Actor,
         map_id: str,
         *,
+        ids: Iterable[str] = (),
         phase_id: str = "",
         category: str = "",
         kind: str = "",
@@ -1086,6 +1107,7 @@ class MapEngine:
         if phase_id and not validation.PHASE_ID_PATTERN.fullmatch(phase_id):
             raise invalid("phase_id must be a phase ID such as P1.")
         wanted_category = validation.normalize_category(category) if category else ""
+        wanted_ids = {validation.require_feature_id(feature_id) for feature_id in ids}
         box = validation.parse_bbox(bbox)
         page_size = max(1, min(MAX_PAGE_SIZE, int(limit)))
         offset = self._cursor_offset(cursor)
@@ -1093,6 +1115,8 @@ class MapEngine:
         selected = []
         for feature in await self._guard(self._store.query_features(map_id)):
             if status != "all" and feature["status"] != status:
+                continue
+            if wanted_ids and feature["id"] not in wanted_ids:
                 continue
             if phase_id and feature["phase_id"] != phase_id:
                 continue

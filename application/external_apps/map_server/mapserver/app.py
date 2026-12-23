@@ -358,6 +358,7 @@ def create_app(
     @app.get("/v1/maps/{map_id}/features")
     async def list_features(
         map_id: str,
+        ids: str = Query(default="", max_length=1000),
         phase_id: str = Query(default="", max_length=8),
         category: str = Query(default="", max_length=40),
         kind: str = Query(default="", max_length=8),
@@ -370,7 +371,7 @@ def create_app(
         engine: MapEngine = Depends(get_engine),
     ):
         return await engine.list_features(
-            actor, map_id, phase_id=phase_id, category=category, kind=kind, status=status,
+            actor, map_id, ids=[item.strip() for item in ids.split(",") if item.strip()], phase_id=phase_id, category=category, kind=kind, status=status,
             since_version=since_version, bbox=bbox, limit=limit, cursor=cursor,
         )
 

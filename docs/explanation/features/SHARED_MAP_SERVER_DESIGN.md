@@ -49,9 +49,9 @@ Made 2026-10-04:
 Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
-6. **The server makes every change.** Revised in 1.0.434. Agents, including workflow runs, create maps, start phases, link
+6. **The server makes every change.** Revised in 1.0.434 and 1.0.438. Agents, including workflow runs, create maps, start phases, link
    conversations, and add, update or retract features. A person can put back what the map already held, by undoing a
-   change or restoring a version. Every change is logged, and nobody draws or drags features by hand.
+   change or restoring a version, and can describe a change in Ask AI, which is applied as typed operations. Every change is logged, and nobody draws or drags features by hand.
 7. **Shared through its document.** Revised in 1.0.367. A map stays in its owner's scope and links only to conversations
    in that scope. Sharing its entry in Documents lets other people and groups view it, never change it.
 8. **Archived, not deleted.** Revised in 1.0.367. Deleting a map's document archives the map: it takes no more writes and
@@ -334,6 +334,7 @@ Each map route works in the scope of the conversation named in the query, or of 
 `workspace`, so a map ID alone opens nothing.
 
 - `POST /api/shared-maps/<map_id>/restore` and `POST /api/shared-maps/<map_id>/changes/<change_id>/undo` put the map back.
+- `POST /api/shared-maps/<map_id>/assist` answers a question about the map or makes the change a person described.
 
 Nothing else a browser can call changes a map. Agents link maps to conversations through the action.
 
@@ -444,8 +445,7 @@ contract, the rules and what's still to come are in [Map raster layers](MAP_RAST
 ### Typed operations
 
 Built in map server `0.5.0` (SimpleChat **1.0.431**). `POST /v1/maps/{id}:apply` applies a list of operations as one
-version. It is the groundwork for changing a map by describing the change, and nothing in SimpleChat calls it yet. The
-operations and what's still to come are in [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
+version. Ask AI on maps uses it, from map server `0.8.0` (SimpleChat **1.0.438**). The operations are in [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 
 ## Phase 1 as built
 

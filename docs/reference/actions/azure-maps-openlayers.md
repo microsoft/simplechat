@@ -114,6 +114,9 @@ the new chat the map opens in a panel beside the conversation, or full screen, w
 a legend by category, a timeline to replay earlier versions, and changes outlined as they arrive. The map button in the
 conversation header opens it too. The classic chat opens the map on a page of its own.
 
+From **1.0.438**, when an admin turns it on, the map has an **Ask AI** tab. People who can change the map describe a change
+there, and everyone who can open it can ask questions. It works on the map alone and adds nothing to the conversation.
+
 From **1.0.434**, the map's **History** tab lists every change. Its owner, or an Owner or Admin of the map's group, can undo
 one change or restore an earlier version there. Agents can't do either; ask them to correct a feature instead. Each undo and
 restore is itself a change in the history.
