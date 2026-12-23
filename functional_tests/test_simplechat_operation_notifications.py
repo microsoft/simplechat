@@ -53,7 +53,7 @@ def test_simplechat_notifications_for_group_and_conversation_actions(monkeypatch
         'email': 'owner@example.com',
         'displayName': 'Owner User',
     })
-    monkeypatch.setattr(module, 'create_group', lambda name, description: {
+    monkeypatch.setattr(module, 'create_group', lambda name, description, workspace_fields=None: {
         'id': 'group-001',
         'name': name,
         'description': description,

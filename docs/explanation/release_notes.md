@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.402)**
+
+#### New Features
+
+*   **Legal Workspaces**
+    *   A group workspace can be created for an investigation or a case. It is on legal hold from the start, so the workspace, its documents and the conversations that use them can't be deleted by people or by retention.
+    *   The hold can't be released while the workspace is legal, even by two people.
+    *   Members see a badge and a notice on the workspace page. The group directory shows the badge only to members.
+    *   Who can read a conversation is unchanged, and existing groups are unaffected.
+    *   Off by default. Turn on **Legal workspaces** in Data Lifecycle, after legal hold. **Require CreateLegalWorkspaces App Role** limits who can create one.
+    *   (Ref: `functions_legal_workspace.py`, `functions_legal_workspace_policy.py`, `functions_group_directory.py`, `CreateGroupDialog.tsx`, `LEGAL_WORKSPACES.md`)
+
 ### **(v1.0.392)**
 
 #### New Features

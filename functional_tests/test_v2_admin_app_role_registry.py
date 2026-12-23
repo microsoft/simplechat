@@ -27,6 +27,7 @@ into Entra, and a wrong value here produces a requirement that can never be
 satisfied by anyone.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -41,6 +42,7 @@ from test_support.versioning import assert_app_version_at_least
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 SETTINGS_MODULE = APP_ROOT / "functions_settings.py"
+APP_ROLES_FILE = REPO_ROOT / "deployers" / "azurecli" / "appRegistrationRoles.json"
 PANES_DIR = APP_ROOT / "templates" / "admin" / "_panes"
 CATALOG_TSX = (
     REPO_ROOT
@@ -150,16 +152,27 @@ def test_entries_reference_real_sections_and_capabilities():
 
 
 def test_role_values_match_the_server_rendered_panes():
-    """A wrong role value produces a requirement nobody can satisfy."""
+    """A wrong role value produces a requirement nobody can satisfy.
+
+    A requirement the server-rendered pages do not have is checked against the V2 control's
+    own help and the deployers' role manifest instead.
+    """
     print("\nTesting registry role values against the V1 panes...")
 
     panes = read_all_panes()
+    help_by_key = {
+        field.get("key"): str(field.get("help") or "") for _section_id, field in fields_module.iter_fields()
+    }
+    declared_roles = {role["value"] for role in json.loads(APP_ROLES_FILE.read_text(encoding="utf-8"))}
 
-    missing = [
-        f"{requirement['key']}: no <code>{requirement['role']}</code> in any pane"
-        for requirement in roles_module.APP_ROLE_REQUIREMENTS
-        if f"<code>{requirement['role']}</code>" not in panes
-    ]
+    missing = []
+    for requirement in roles_module.APP_ROLE_REQUIREMENTS:
+        key, role = requirement["key"], requirement["role"]
+        if key in fields_module.V2_ONLY_FIELDS:
+            if role not in help_by_key.get(key, "") or role not in declared_roles:
+                missing.append(f"{key}: {role} is missing from its V2 help or from appRegistrationRoles.json")
+        elif f"<code>{role}</code>" not in panes:
+            missing.append(f"{key}: no <code>{role}</code> in any pane")
 
     assert not missing, (
         "These Entra role values do not appear in any server-rendered pane, so the "

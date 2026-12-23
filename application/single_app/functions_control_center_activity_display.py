@@ -54,6 +54,7 @@ ACTIVITY_TYPES = {
     "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
     "legal_hold_released": ("Legal hold released", "groups"),
+    "legal_workspace_created": ("Legal workspace created", "groups"),
     "workspace_archive_requested": ("Archive package requested", "groups"),
     "workspace_archive_sealed": ("Archive package sealed", "groups"),
     "workspace_archive_failed": ("Archive package not finished", "groups"),

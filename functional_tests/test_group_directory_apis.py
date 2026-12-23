@@ -116,7 +116,7 @@ def test_every_caller_gets_only_the_directory_projection(env, caller):
     response = env.directory()
     assert response.headers["Cache-Control"] == "no-store"
     for row in rows(response):
-        expected = ROW_KEYS | ({"userRole"} if row["membership"] == "member" else set())
+        expected = ROW_KEYS | ({"userRole", "workspace_type"} if row["membership"] == "member" else set())
         assert set(row) == expected
         assert set(row["owner"]) == {"displayName"}
     assert_no_identities(response, owner_names={"Olive Owner", "Oscar Outsider"})
@@ -127,7 +127,9 @@ def test_the_envelope_carries_the_page_the_total_and_the_hint(env):
     payload = env.directory().get_json()
     assert set(payload) == {"groups", "page", "page_size", "total_count", "group_directory"}
     assert (payload["page"], payload["page_size"], payload["total_count"]) == (1, 20, 1)
-    assert payload["group_directory"] == {"schema_version": 1, "can_create": True, "can_request_to_join": True}
+    assert payload["group_directory"] == {
+        "schema_version": 1, "can_create": True, "can_create_legal_workspace": False, "can_request_to_join": True,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -449,6 +451,7 @@ def test_create_returns_the_new_group_as_a_directory_row(env):
         "logoVersion": 1,
         "membership": "member",
         "userRole": "Owner",
+        "workspace_type": "standard",
     }
     assert_no_identities(response, owner_names={"Oscar Outsider"})
     stored = env.stored_group(group["id"])
@@ -533,8 +536,8 @@ def test_a_refused_creator_is_refused_before_the_body_is_read(env):
     ({"raw": "name=a", "content_type": "application/x-www-form-urlencoded"}, "A JSON object is required for this request."),
     ({}, "A JSON object is required for this request."),
     ({"body": ["name"]}, "A JSON object is required for this request."),
-    ({"body": {"name": "a", "heroColor": "#000000"}}, "Only a name and a description can be set when creating a group."),
-    ({"body": {"name": "a", "owner": {"id": "someone-else"}}}, "Only a name and a description can be set when creating a group."),
+    ({"body": {"name": "a", "heroColor": "#000000"}}, "Only a name, a description and a workspace type can be set when creating a group."),
+    ({"body": {"name": "a", "owner": {"id": "someone-else"}}}, "Only a name, a description and a workspace type can be set when creating a group."),
     ({"body": {}}, "Enter a group name."),
     ({"body": {"name": None}}, "Enter a group name."),
     ({"body": {"name": "   "}}, "Enter a group name."),

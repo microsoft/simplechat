@@ -70,6 +70,7 @@ except ImportError:
     # navigation seam tied to the one server text it needs without importing the full
     # settings writer boundary in that harness.
     REFUSAL_MESSAGES = {GROUP_MANAGER_REQUIRED: "Only the group owner or an admin can do this."}
+from functions_legal_workspace_policy import legal_since, workspace_type
 from functions_settings import (
     get_group_workflow_management_roles,
     is_group_workflows_enabled_for_group,
@@ -322,6 +323,8 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
                 f"/api/groups/{quote(group_id, safe='')}/logo?v={logo['logoVersion']}"
                 if logo["hasLogo"] else None
             ),
+            "workspace_type": workspace_type(group),
+            "legal_since": legal_since(group),
         },
         "role": role,
         "status": status,

@@ -90,6 +90,20 @@ link or the back button returns to the same list.
 The directory shows each group's name, description, member count and owner's
 name, and your role or request. It never shows the owner's email.
 
+#### Create a legal workspace
+
+From version **1.0.402**, **Create group** also asks for a **Workspace type** when
+your organization uses legal workspaces and lets you create them. Choose
+**Legal** for an investigation or a case.
+
+- The workspace is on legal hold from the start, and the hold can't be released.
+- For now, nobody can delete the workspace, its documents, prompts or agent
+  memory, or the conversations that use its documents. Check what you upload.
+- The type can't be changed after the workspace is created.
+- Its page shows a **Legal workspace** badge and a notice to every member. The
+  directory shows the badge only to members.
+- Who can read a conversation is the same as in any other group.
+
 ### Browse group documents
 
 Native document browsing is available from version **0.261.128**, with

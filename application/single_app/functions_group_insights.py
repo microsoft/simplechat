@@ -147,6 +147,7 @@ ACTIVITY_SUMMARIES = {
     "conversation_list_exported": "Exported the list of conversations",
     "legal_hold_placed": "Placed a legal hold on the group",
     "legal_hold_released": "Released the legal hold on the group",
+    "legal_workspace_created": "Created the group as a legal workspace",
 }
 # Outside the workspace's own people, only an administrator can do these.
 ADMINISTRATOR_ACTIVITY_TYPES = (
