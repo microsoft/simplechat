@@ -325,6 +325,7 @@
     "functions_latest_features_nav": "base",
     "functions_legacy_action_management": "services",
     "functions_legacy_document_upgrade": "services",
+    "functions_held_item_delete": "services",
     "functions_legal_hold": "services",
     "functions_live_dictation": "base",
     "functions_logging": "services",

@@ -222,7 +222,8 @@ sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
 and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
-Placing a hold and asking to end it are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
+Placing a hold and making these requests are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person

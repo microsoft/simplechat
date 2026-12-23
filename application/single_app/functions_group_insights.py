@@ -147,11 +147,12 @@ ACTIVITY_SUMMARIES = {
     "conversation_list_exported": "Exported the list of conversations",
     "legal_hold_placed": "Placed a legal hold on the group",
     "legal_hold_released": "Released the legal hold on the group",
+    "held_item_deleted": "Deleted an item on legal hold",
 }
 # Outside the workspace's own people, only an administrator can do these.
 ADMINISTRATOR_ACTIVITY_TYPES = (
     "group_status_change", "conversation_list_viewed", "conversation_list_exported", "legal_hold_placed",
-    "legal_hold_released",
+    "legal_hold_released", "held_item_deleted",
 )
 ACTIVITY_TYPES = (*ACTIVITY_SUMMARIES, "token_usage", "group_status_change", "file_sync")
 

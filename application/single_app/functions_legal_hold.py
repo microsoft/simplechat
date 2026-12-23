@@ -19,6 +19,9 @@ delete is refused: a delete can be tried again, and destroyed evidence can't be 
 One person can place a hold. Releasing one takes a request and a different person's approval
 (``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``.
 
+One held item can also be deleted while the hold stays, with the same two people
+(``functions_held_item_delete``). ``approved_item_delete`` is the only way past these checks.
+
 The application removing its own unfinished work, such as an answer that was canceled while it was
 being written, is not a deletion by a person or by retention and is not checked.
 
@@ -28,6 +31,8 @@ needs it.
 """
 
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event
@@ -39,6 +44,8 @@ from public_errors import PublicError, PublicLookupError, PublicPermissionError,
 LEGAL_HOLD_ENABLED_SETTING = 'enable_legal_hold'
 HOLD_REASON_MAX_LENGTH = 1000
 HOLD_CASE_NUMBER_MAX_LENGTH = 100
+# The one group and the item ids an approved delete is removing right now, in this context only.
+_APPROVED_DELETE = ContextVar('legal_hold_approved_delete', default=None)
 _CONVERSATION_LINKS = (
     'id', 'collaboration_conversation_id', 'source_conversation_id', 'legacy_source_conversation_id',
 )
@@ -105,6 +112,26 @@ def list_held_group_ids():
             enable_cross_partition_query=True,
         )
     }
+
+
+@contextmanager
+def approved_item_delete(group_id, item_ids):
+    """Let one group's hold lose these items while the block runs.
+
+    Only for carrying out a request two people agreed to. Another group's hold still applies, and
+    work handed to another thread is not covered.
+    """
+    token = _APPROVED_DELETE.set((_text(group_id), frozenset(_text(item_id) for item_id in item_ids) - {''}))
+    try:
+        yield
+    finally:
+        _APPROVED_DELETE.reset(token)
+
+
+def _without_approved(held_group_ids, item_id):
+    """The held groups that still count for this item."""
+    group_id, item_ids = _APPROVED_DELETE.get() or ('', frozenset())
+    return held_group_ids - {group_id} if _text(item_id) in item_ids else held_group_ids
 
 
 def _groups_named_by(conversation):
@@ -190,6 +217,7 @@ def _document_is_held(document, held_group_ids=None):
         return False
     if held_group_ids is None:
         held_group_ids = list_held_group_ids()
+    held_group_ids = _without_approved(held_group_ids, document.get('id'))
     if groups & held_group_ids:
         return True
     return bool(held_group_ids and conversation_id) and conversation_is_held(
@@ -203,11 +231,14 @@ def assert_document_deletable(document):
     _refuse_when_held(lambda: _document_is_held(document), ItemHeldError, document_id=_text(document.get('id')))
 
 
-def assert_group_data_deletable(group_id):
-    """Refuse to delete a held group's prompts, agent memory, or all its documents at once."""
+def assert_group_data_deletable(group_id, item_id=None):
+    """Refuse to delete a held group's prompts, agent memory, or all its documents at once.
+
+    ``item_id`` is the one prompt or memory being deleted. Leave it out for a delete of everything.
+    """
     group_id = _text(group_id)
     if group_id:
-        _refuse_when_held(lambda: group_id in list_held_group_ids(), ItemHeldError, group_id=group_id)
+        _refuse_when_held(lambda: group_id in _without_approved(list_held_group_ids(), item_id), ItemHeldError, group_id=group_id)
 
 
 def _owns_held_document(group_id):

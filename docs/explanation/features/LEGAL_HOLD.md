@@ -68,6 +68,16 @@ One person asks, and a different person approves.
 
 A released hold moves to `lifecycle.hold_history` with the reason, who asked, who approved and when. It also writes a `legal_hold_released` activity record. Nothing is deleted when a hold ends: retention and people can delete the material from then on.
 
+### Deleting one held item
+
+An item that should not be in the group, such as a file uploaded by mistake, can be deleted while the hold stays. The same people ask and approve as for a release, and never the same person.
+
+- It covers a document the group owns, with all its versions, a prompt, or an agent memory. The approval is for that item only.
+- Nothing is deleted, and the request is marked failed, when the document has a different set of versions than when it was requested, the prompt or memory was edited, the hold was released or replaced, or another group's hold also covers the document.
+- For a document that came from file sync, the remote file is ignored from then on, so it does not come back.
+- A `held_item_deleted` activity record keeps the item's name, type, ID and versions, both people, the reason and the case number. The approval request is kept too.
+- The delete is permanent. There is no recovery period.
+
 ### API
 
 | Route | Access |
@@ -76,9 +86,13 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 | `GET`, `POST /api/v2/control-center/groups/<group_id>/legal-hold` | Control Center administrators |
 | `POST /api/groups/<group_id>/legal-hold/release-request` | The group's Owner and Admins |
 | `POST /api/v2/control-center/groups/<group_id>/legal-hold/release-request` | Control Center administrators |
+| `POST /api/groups/<group_id>/legal-hold/item-delete-request` | The group's Owner and Admins |
+| `POST /api/v2/control-center/groups/<group_id>/legal-hold/item-delete-request` | Control Center administrators |
 | `POST /api/approvals/<id>/approve` or `/deny` | The people who can decide the request |
 
 `POST` takes `reason` (required) and `case_number`. The response has the `hold`, the open `release_request` if there is one, and `past_conversations_read`, which is false until past conversations have been read once.
+
+An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` and `reason`. It answers with the `delete_request`.
 
 ### Configuration
 
@@ -87,7 +101,8 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 ### Files
 
 - `functions_legal_hold.py`: the rules, the check, and placing and releasing a hold
-- `functions_approvals.py`: the release request, who can decide it, and saving one decision
+- `functions_held_item_delete.py`: deleting one held item after approval
+- `functions_approvals.py`: the requests, who can decide it, and saving one decision
 - `route_backend_legal_hold.py`: the API
 - `route_backend_conversations.py`, `functions_collaboration.py`, `route_backend_collaboration.py`, `functions_retention_policy.py`: the conversation deletes that check it
 - `functions_documents.py`, `functions_file_sync.py`, `functions_prompts.py`, `semantic_kernel_fact_memory_store.py`, `functions_artifact_publication.py`, `functions_group_document_publication.py`, `content_screening/document_scans.py`: the document, prompt and memory deletes that check it
@@ -105,6 +120,7 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 - `functional_tests/test_legal_hold.py`: the rules, failures, settings, and a list of every delete of conversation data. A new delete fails the test until it checks for a hold or is recorded as an exception.
 - `functional_tests/test_legal_hold_routes.py`: who can read and place a hold
 - `functional_tests/test_legal_hold_release.py`: the real approvals and routes release a hold only with two people
+- `functional_tests/test_legal_hold_delete_item.py`: the real approvals, routes and deletes remove one held item only with two people, and nothing else
 - `functional_tests/test_legal_hold_delete_routes.py`: the real delete routes refuse a held conversation and change nothing
 - `functional_tests/test_legal_hold_group_data.py`: the real document, prompt, memory, retention, file sync and group deletes keep held data, and a list of every delete of group data
 
@@ -112,7 +128,8 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 
 - A document in a personal workspace, a public workspace or another group is not held because a held conversation used it. It is held only when it is shared with the held group or was uploaded in the conversation.
 - Editing a document's details, a prompt or an agent memory is not blocked, and neither is ending a share.
-- A single held item can't be deleted while the hold is active. Release the hold first.
+- A held conversation, or a document another group owns, can't be deleted one at a time. Release the hold first.
+- Asking to delete one item is through the API in this version.
 - Placing a hold and asking for its release are through the API.
 - Changing or hiding a message is not blocked.
 - A document used in a turn that is still running is held once that turn ends, unless the conversation names the group.
