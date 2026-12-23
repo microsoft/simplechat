@@ -53,6 +53,23 @@ def hash_file(path):
     return digest.hexdigest(), size
 
 
+def content_size(content):
+    """Return the size of bytes or an open file, or None when it isn't known.
+
+    A file is measured by seeking, never read, and is left at the position it had.
+    """
+    if isinstance(content, (bytes, bytearray, memoryview)):
+        return memoryview(content).nbytes
+    try:
+        position = content.tell()
+        try:
+            return content.seek(0, os.SEEK_END)
+        finally:
+            content.seek(position)
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def resolve_arrival(arrival=None, origin=None):
     """Return how a version arrived. A file a workflow made is ``workflow``, whoever saved it."""
     if arrival is not None and arrival not in ARRIVALS:

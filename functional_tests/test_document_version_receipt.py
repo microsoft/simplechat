@@ -18,6 +18,7 @@ import ast
 import builtins
 from copy import deepcopy
 import hashlib
+import io
 import logging
 from pathlib import Path
 import subprocess
@@ -200,6 +201,41 @@ def test_a_digest_the_server_already_has_is_not_calculated_again(workspace, sour
         "public", "doc-1", source_file_path=str(source), source_sha256=digest, source_size=12, arrival="generated",
     )
     assert created["version_receipt"]["sha256"] == digest and created["version_receipt"]["size_bytes"] == 12
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_a_published_stream_is_measured_without_reading_or_moving_it(workspace, source, monkeypatch, enabled):
+    workspace.settings = {receipts.VERSION_HASHES_SETTING: enabled}
+    monkeypatch.setattr(receipts, "hash_file", lambda path: pytest.fail("the file was read again"))
+    with source.open("rb") as raw:
+        class Unread(io.BufferedReader):
+            def read(self, size=-1):
+                pytest.fail("the stream was read")
+
+        stream = Unread(raw)
+        stream.seek(5)
+        size = receipts.content_size(stream)
+        assert size == 2_800_000 and stream.tell() == 5
+        stream.detach()
+    created = workspace.create("group", "doc-1", arrival="generated", source_sha256="a" * 64, source_size=size)
+    if enabled:
+        assert created["version_receipt"]["size_bytes"] == 2_800_000
+        assert created["version_receipt"]["sha256"] == "a" * 64
+    else:
+        assert "version_receipt" not in created
+
+
+def test_a_size_that_is_not_known_is_left_out(workspace):
+    class Pipe(io.RawIOBase):
+        pass
+
+    closed = io.BytesIO(b"gone")
+    closed.close()
+    assert receipts.content_size(b"four") == 4 and receipts.content_size(b"") == 0
+    for unknown in (None, Pipe(), closed, object()):
+        assert receipts.content_size(unknown) is None
+    receipt = workspace.create("public", "doc-1", source_sha256="a" * 64, source_size=None)["version_receipt"]
+    assert receipt["sha256"] == "a" * 64 and "size_bytes" not in receipt
 
 
 def test_a_version_without_bytes_to_read_keeps_who_when_and_how(workspace, tmp_path):

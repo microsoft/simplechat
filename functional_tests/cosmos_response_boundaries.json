@@ -2809,7 +2809,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "bf088e5bd0bf535a9e2d197d53a0b78ec3048a87331072e6b76cf7db29e240f6"
+        "imports_sha256": "823128fdb539242757ce92527afb1bdc7dfabb83c88d3069e6d175417e986356"
       },
       "classification": "sdk-default",
       "contract": "Reviewed at 1.0.384: read_item returns a CosmosDict and raises the SDK's 404 for a missing item, and query rows are plain JSON, as the SDK does.",
@@ -10618,7 +10618,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10639,7 +10639,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10660,7 +10660,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10681,7 +10681,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10707,7 +10707,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10728,7 +10728,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "response-unused",
       "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10747,7 +10747,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -10768,7 +10768,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "027be935fe78f24bb6ce4175e57eb36c16a2327c33da06a47ed94d6716868081"
+        "module_sha256": "78fc3c076e242bb737b3b62817369ccb84768c58c872e6e9eacb913719e3ec56"
       },
       "classification": "sdk-compatible",
       "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.274: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.361: the boundary's own AST is unchanged; the module gained legal hold checks for group data. Re-review at 1.0.384: the boundary's own AST is unchanged; the publication now passes the arrival and the hash and size it already verified to create_document.",
@@ -36850,13 +36850,13 @@
     "application/single_app/functions_approvals.py::mark_approval_executed": "ee9c26a4744678ce513f482f31eb8075608c04c8e94ac5696083651627a735b9",
     "application/single_app/functions_approvals.py::resolve_content_screening_approval": "79948ca2b1dd1ef6c42d043f0837b21e14a2879d428cf8dbe1379c0f7a68d74f",
     "application/single_app/functions_approvals.py::withdraw_approval_request": "f7eee1fefda370d0d86015150085908dba78ea3b7d7ccd9def76d97f1f69fbc2",
-    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "8136709f1be2733def42add68015490883dd5b0d225b5a5c50485e68e750c7c8",
-    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "517beeda3e88f15e01635653a518f94a9f63b95cfe48cfdf9de42f9b786b2aa5",
-    "application/single_app/functions_artifact_publication.py::_destination_document": "7cae8ce14080b5decaef481f2cefaf86e0e458dcc5b6d61100796ac282f26d00",
-    "application/single_app/functions_artifact_publication.py::_notification_exists": "8d6bf34b30ffdff6f68d9662084669780083d2ee57963d3f6dd90b849b83b215",
-    "application/single_app/functions_artifact_publication.py::_receipt_change": "5911fdfa106643b76ede469109d6f54c1d9ad51cfa1f28ef103da68aa12dc272",
-    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "a75d14ea3b0cf0b07da8169c2e83560cfb3a01ee2aa4f535f02847855ba31166",
-    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "39ac2d0feeda222157db262bdc92c76c3cf05136ce305219734ab9cc23ec4884",
+    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "07355bab351c7c2d5f2f80ce547d651729b62c4b6399fac35241046d27359b19",
+    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "deb2ebf578a6c9d616df9e368c0a44b61db7107c6b8572789913ee3992abe4fd",
+    "application/single_app/functions_artifact_publication.py::_destination_document": "60e72efc2b5b6f19f30751a5e61192d54a034324138a08da507e3a0690d8b4d2",
+    "application/single_app/functions_artifact_publication.py::_notification_exists": "11bb2e6f7f3ccb8be8719cc1eaa9e46efdfdda9cc06a713280104a6950aa3031",
+    "application/single_app/functions_artifact_publication.py::_receipt_change": "926f28bdf4ce528907f56475345d9094f5e4817fde86f0663cfbc1c774c69b41",
+    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "ef4be0a93b99c4eb0c3b468a9dfd9d67f596f24bad98b79c3f887dea96641dfc",
+    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "6c2a6a4151e8cbeadfcab003dba0287791fdb69b1c53021ca2339df721e6d535",
     "application/single_app/functions_artifact_publication_access.py::authorize_publication_status_read": "b1df2cbd2e95a2275d0058ee4786d047874d870f883405ed653a7eb73e588e00",
     "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "6fadbef69868e5f059edebeca88a5dac498cf9d49aef498c79ef28c955389992",
     "application/single_app/functions_chat_checked_history.py::refresh_checked_message": "11f7dda4a8b9c69c29e6c9b578062069a43d0c477186cd6bbe4d55d4845cba41",
