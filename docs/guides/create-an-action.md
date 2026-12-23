@@ -11,11 +11,6 @@ version: "0.261.333"
 
 An action is a governed tool definition that lets an agent call an API, database, built-in utility, file source, MCP server, or an explicitly selected agent. This guide creates an action in a workspace and leaves it ready to attach to an agent.
 
-{% include media.html type="video"
-                      title="Create an action walkthrough"
-                      poster="video-posters/guide-create-an-action.png"
-                      capture="Recording planned. Show create an action end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use an action when a model needs to do more than write an answer, such as query a read-only system or call an approved service. It replaces manual lookups and pasted context, but it is the wrong choice for unrestricted network access, unapproved tools, or secrets that should not be stored in SimpleChat.
