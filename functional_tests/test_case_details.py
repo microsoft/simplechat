@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 import functions_case_details_policy as policy  # noqa: E402
 import functions_control_center_activity_display as display  # noqa: E402
 import functions_control_center_groups as inventory  # noqa: E402
+import functions_workspace_agreement_policy as policies  # noqa: E402
 
 PATH = "/api/groups/case-1/case-details"
 TODAY = date.today().isoformat()
@@ -60,6 +61,13 @@ def env(module_env):
     module_env.seed_group("hidden-1", "Hidden case", owner="outsider-1", admins=(), managers=(), members=(),
                           **copy.deepcopy(LEGAL))
     module_env.seed_group("team-1", "Ordinary team")
+    # Everyone accepted the agreement; functional_tests/test_workspace_agreement.py covers those who have not.
+    agreement = policies.current_agreement(module_env.stored_group("case-1"), {})
+    for user_id in ("owner-1", "admin-1", "manager-1", "member-1"):
+        for group_id in ("case-1", "shared-1", "owners-1"):
+            module_env.agreements.seed({
+                "id": policies.acceptance_id(user_id, agreement), "group_id": group_id, "user_id": user_id,
+            })
     module_env.as_user("owner-1")
     yield module_env
     module_env.reset()

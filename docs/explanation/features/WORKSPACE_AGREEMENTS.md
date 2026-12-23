@@ -46,6 +46,14 @@ Members, Settings, the usage list, legal hold and the setup of agents, actions a
 
 Nothing accepts for a person. A scheduled workflow counts as the person it runs as, and a scheduled File Sync as the person who last changed the source. If they haven't accepted the current text, the run stops and they get one notification for each group and version, with a link.
 
+A File Sync source that signs in with the group's own identity has no person behind it. There the current Owner's acceptance counts, and the Owner gets the notification. Nothing else uses the Owner's acceptance for someone else.
+
+The system's own work never asks: legal hold, archive packages, retention, the conversation usage index, and processing a file that was already added.
+
+### When the standard text changes
+
+A legal workspace whose Owner never edited the text uses the new standard text, and members accept again. Text an Owner wrote is never replaced. The Owner's settings answer has `editor.default` with the new text and whether it changed since they saved theirs, so they can take it.
+
 ### API
 
 | Route | Who | Notes |
