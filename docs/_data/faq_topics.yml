@@ -12,6 +12,21 @@
   title: Rolling out capabilities
   intro: What is on after a deployment, and what an admin turns on.
 
+- id: agents-actions
+  anchor: agents-and-actions
+  title: Agents and actions
+  intro: Choosing, finding, and securing the tools agents call.
+
+- id: orchestration
+  anchor: orchestrate
+  title: Orchestrate
+  intro: How plans are approved, what they read, and how answers are checked.
+
+- id: workflows
+  anchor: workflows
+  title: Workflows
+  intro: Who can build workflows, when they run, and where results go.
+
 - id: networking
   anchor: networking-and-firewalls
   title: Firewalls and private endpoints
