@@ -55,6 +55,7 @@ import {
 } from '../../lib/documentExplorer';
 import { GlassButton } from '../ui/primitives';
 import { errorMessage } from '../workspace/useSectionResource';
+import { CoordinateSystemSection } from './CoordinateSystemSection';
 import {
     ClassificationBadge,
     DocumentIcon,
@@ -186,6 +187,7 @@ export interface DocumentPaneActions {
     onReview?: (document: WorkspaceDocument) => void;
     onViewMap: (document: WorkspaceDocument) => void;
     onDuplicate: (document: WorkspaceDocument) => void;
+    onCoordinateSystemChosen: () => void;
 }
 
 function ActionButtons({
@@ -883,7 +885,16 @@ export function DocumentDetailsPane({
                     </dl>
                 </Section>
 
-                {available && document.geo_source_format ? <MapDataSection document={document} /> : null}
+                {available ? <CoordinateSystemSection
+                    key={`crs:${documentId(document)}:${document.status ?? ''}`}
+                    document={document}
+                    scope={reader.scope}
+                    disabled={interactionDisabled || loading}
+                    onChosen={actions.onCoordinateSystemChosen}
+                /> : null}
+
+                {available && document.geo_source_format && document.geo_crs_state !== 'needed'
+                    ? <MapDataSection document={document} /> : null}
 
                 {available && (authors.length > 0 || keywords.length > 0 || document.publication_date) ? (
                     <Section title="Metadata">

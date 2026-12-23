@@ -89,6 +89,22 @@ class GeospatialConversionError(PublicValueError):
     """Raised when a map file can't be converted. Written for the person who uploaded it."""
 
 
+class CoordinateSystemNeededError(GeospatialConversionError):
+    """The file can be used once a person names its coordinate system.
+
+    ``extent`` is the undeclared layers' raw [min x, min y, max x, max y], or None when the file
+    doesn't say. ``note`` says why a system the person already chose didn't work.
+    """
+
+    code = "coordinate_system_needed"
+
+    def __init__(self, message, *, layers=(), extent=None, note=""):
+        super().__init__(message)
+        self.layers = list(layers)
+        self.extent = extent
+        self.note = note
+
+
 # data is validated GeoJSON; details describes where it came from.
 ConvertedVector = namedtuple("ConvertedVector", "data details")
 
@@ -110,6 +126,9 @@ class _Collector:
         self.source_systems = OrderedDict()
         self.operations = OrderedDict()
         self.reprojected = False
+        # Layers that declare no system: (name, raw extent, what to do about it).
+        self.undeclared = []
+        self.used_assigned_crs = False
 
     def add_vertices(self, count):
         self.vertices += count
@@ -249,13 +268,49 @@ def _crs_from_epsg(code, described):
         raise GeospatialConversionError(f"{described} names EPSG:{code}, which is not a known coordinate system.") from exc
 
 
-def _declared_or_assigned(crs, assigned_crs, message):
-    """The declared system, or the one a person assigned, or a refusal. Never a guess."""
+def _declared_or_assigned(crs, assigned_crs, collector, layer, read_extent, remedy):
+    """The declared system, or the one a person assigned. Never a guess.
+
+    With neither, the layer is noted and None is returned: the caller skips it, and the file is
+    refused once every layer has been looked at.
+    """
     if crs is not None:
         return crs
     if assigned_crs:
+        collector.used_assigned_crs = True
         return _crs_from_epsg(str(assigned_crs).upper().removeprefix("EPSG:"), "The chosen coordinate system")
-    raise GeospatialConversionError(message)
+    collector.undeclared.append((layer, _usable_extent(read_extent()), remedy))
+    return None
+
+
+def _usable_extent(values):
+    """Four finite, ordered numbers as [min x, min y, max x, max y], else None. The file wrote them."""
+    try:
+        extent = [float(value) for value in values or ()]
+    except (TypeError, ValueError):
+        return None
+    if len(extent) != 4 or not all(map(math.isfinite, extent)) or extent[0] > extent[2] or extent[1] > extent[3]:
+        return None
+    return extent
+
+
+def _refuse_undeclared(collector):
+    if not collector.undeclared:
+        return
+    layers, extents, remedies = zip(*collector.undeclared)
+    known = [extent for extent in extents if extent]
+    raise CoordinateSystemNeededError(
+        f"{NO_CRS_MESSAGE} {remedies[0]}",
+        layers=layers,
+        extent=[
+            min(extent[0] for extent in known), min(extent[1] for extent in known),
+            max(extent[2] for extent in known), max(extent[3] for extent in known),
+        ] if known else None,
+    )
+
+
+class _UnplaceableError(GeospatialConversionError):
+    """The coordinates have no position on Earth in the system they are read in."""
 
 
 def _is_wgs84(crs):
@@ -287,10 +342,10 @@ def _convert_to_wgs84(geometries, crs, collector):
                 [float(position[0]) for position in batch], [float(position[1]) for position in batch],
             )
         except (ProjError, OverflowError) as exc:
-            raise GeospatialConversionError(f"Coordinates in {label} can't be converted to WGS 84.") from exc
+            raise _UnplaceableError(f"Coordinates in {label} can't be converted to WGS 84.") from exc
         for position, longitude, latitude in zip(batch, longitudes, latitudes):
             if not (math.isfinite(longitude) and math.isfinite(latitude)):
-                raise GeospatialConversionError(
+                raise _UnplaceableError(
                     f"Position {position[0]}, {position[1]} can't be converted from {label} to WGS 84. "
                     "The stated coordinate system is probably wrong."
                 )
@@ -703,11 +758,23 @@ def _shape_geometry(shape, collector):
     return {"type": "MultiPolygon", "coordinates": polygons}
 
 
+def _shapefile_extent(reader, members):
+    """The bounding box in the .shp header."""
+    with reader.open(members[".shp"]) as shp:
+        header = shp.read(68)
+    return struct.unpack("<4d", header[36:68]) if len(header) == 68 else None
+
+
 def _read_shapefile_layer(reader, members, layer, collector, assigned_crs):
     crs = None
     if ".prj" in members:
         crs = _crs_from_wkt(reader.text(members[".prj"]), f"{layer}.prj")
-    crs = _declared_or_assigned(crs, assigned_crs, f"{NO_CRS_MESSAGE} Add the .prj file and upload again.")
+    crs = _declared_or_assigned(
+        crs, assigned_crs, collector, layer, lambda: _shapefile_extent(reader, members),
+        "Add the .prj file and upload again.",
+    )
+    if crs is None:
+        return
     encoding = _encoding_from_cpg(reader.text(members[".cpg"])) if ".cpg" in members else None
 
     first = len(collector.features)
@@ -897,6 +964,16 @@ def _geopackage_crs(connection, srs_id, layer):
     return _crs_from_wkt(str(row[2]), f"layer {layer!r}")
 
 
+def _geopackage_extent(connection, table):
+    """The layer's own bounding box. A file may leave it empty or leave the columns out."""
+    try:
+        return connection.execute(
+            "SELECT min_x, min_y, max_x, max_y FROM gpkg_contents WHERE table_name = ? COLLATE NOCASE", (table,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+
+
 def _read_geopackage(path, _stem, collector, assigned_crs):
     connection = _open_geopackage(path, collector)
     try:
@@ -928,9 +1005,12 @@ def _read_geopackage_layer(connection, table, collector, assigned_crs):
         raise GeospatialConversionError(f"The GeoPackage doesn't say which column of {table!r} holds its shapes.")
     geometry_column, srs_id = row
     crs = _declared_or_assigned(
-        _geopackage_crs(connection, srs_id, table), assigned_crs,
-        f"{NO_CRS_MESSAGE} Set one for layer {table!r} in the software that made the file and upload again.",
+        _geopackage_crs(connection, srs_id, table), assigned_crs, collector, table,
+        lambda: _geopackage_extent(connection, table),
+        f"Set one for layer {table!r} in the software that made the file and upload again.",
     )
+    if crs is None:
+        return
     columns = connection.execute(f"PRAGMA table_info({_quoted(table)})").fetchall()
     names = [column[1] for column in columns]
     if str(geometry_column).casefold() not in {name.casefold() for name in names}:
@@ -975,6 +1055,15 @@ def _geojson_crs(member):
     return _crs_from_epsg(match.group(1), "The file")
 
 
+def _geometry_extent(geometries):
+    xs, ys = [math.inf, -math.inf], [math.inf, -math.inf]
+    for geometry in geometries:
+        for position in _positions(geometry):
+            xs = [min(xs[0], position[0]), max(xs[1], position[0])]
+            ys = [min(ys[0], position[1]), max(ys[1], position[1])]
+    return xs[0], ys[0], xs[1], ys[1]
+
+
 def _convert_geojson(path, collector, assigned_crs):
     data = parse_geojson_file(path)
     member = data.get("crs") if isinstance(data, dict) else None
@@ -982,15 +1071,16 @@ def _convert_geojson(path, collector, assigned_crs):
         # RFC 7946: a file with no crs member is WGS 84.
         collector.source_systems[crs_label(_WGS84_CRS)] = True
         return data
-    crs = _declared_or_assigned(
-        _geojson_crs(member), assigned_crs,
-        f"{NO_CRS_MESSAGE} The file's crs member doesn't name one. Save the file in WGS 84 and upload again.",
-    )
     features = data.get("features") if data.get("type") == "FeatureCollection" else [data]
     features = [feature for feature in features if isinstance(feature, dict)] if isinstance(features, list) else []
-    _convert_to_wgs84(
-        (feature.get("geometry") if feature.get("type") == "Feature" else feature for feature in features), crs, collector,
+    geometries = [feature.get("geometry") if feature.get("type") == "Feature" else feature for feature in features]
+    crs = _declared_or_assigned(
+        _geojson_crs(member), assigned_crs, collector, "", lambda: _geometry_extent(geometries),
+        "The file's crs member doesn't name one. Save the file in WGS 84 and upload again.",
     )
+    if crs is None:
+        return data
+    _convert_to_wgs84(geometries, crs, collector)
     if collector.reprojected:
         # These describe the coordinates as they were.
         for item in (data, *features):
@@ -1043,18 +1133,29 @@ def _layer_summaries(features):
 
 def _read(path, extension, stem, collector, assigned_crs):
     if extension == "geojson":
-        return _convert_geojson(path, collector, assigned_crs), []
+        data = _convert_geojson(path, collector, assigned_crs)
+        _refuse_undeclared(collector)
+        return data, []
     found = _detect_content(path)
     if found != _EXPECTED_CONTENT[extension]:
         held = _CONTENT_NAMES.get(found, "something else")
         raise GeospatialConversionError(f"The file is named .{extension} but holds {held}.")
     _READERS[extension](path, stem, collector, assigned_crs)
+    _refuse_undeclared(collector)
     if not any(feature["geometry"] for feature in collector.features):
         left_out = _skipped_items(collector)
         raise GeospatialConversionError(
             "The file has no points, lines or polygons to index." + (f" Left out: {'; '.join(left_out)}." if left_out else "")
         )
     return {"type": "FeatureCollection", "features": collector.features}, _layer_summaries(collector.features)
+
+
+def _chosen_crs_failed(error):
+    """The person's choice doesn't fit the file, so they are asked again rather than told it failed."""
+    return CoordinateSystemNeededError(
+        f"{NO_CRS_MESSAGE} The chosen one doesn't fit the file.",
+        note=f"The chosen coordinate system doesn't fit the file. {error}"[:400],
+    )
 
 
 def _skipped_items(collector):
@@ -1066,7 +1167,8 @@ def convert_vector_file(path, file_name, *, max_unpacked_bytes=DEFAULT_MAX_UNPAC
 
     ``max_unpacked_bytes`` bounds what an archive may hold once unzipped. ``assigned_crs`` is an
     EPSG code used only where the file declares no coordinate system. Raises
-    ``GeospatialConversionError`` or ``GeoJsonValidationError``, both safe to show to the person.
+    ``GeospatialConversionError`` or ``GeoJsonValidationError``, both safe to show to the person,
+    and ``CoordinateSystemNeededError`` when a person has to name the system, or name another one.
     """
     extension = Path(file_name).suffix.lstrip(".").lower()
     if extension not in SOURCE_LABELS:
@@ -1074,6 +1176,10 @@ def convert_vector_file(path, file_name, *, max_unpacked_bytes=DEFAULT_MAX_UNPAC
     collector = _Collector(max_unpacked_bytes)
     try:
         data, layers = _read(path, extension, Path(file_name).stem, collector, assigned_crs)
+    except _UnplaceableError as exc:
+        if collector.used_assigned_crs:
+            raise _chosen_crs_failed(exc) from exc
+        raise
     except (PublicValueError, OSError, UnicodeDecodeError):
         raise
     except Exception as exc:  # the parsers raise many types on damaged or hostile input
@@ -1090,6 +1196,8 @@ def convert_vector_file(path, file_name, *, max_unpacked_bytes=DEFAULT_MAX_UNPAC
     except RecursionError as exc:
         raise GeoJsonValidationError("The file is nested too deeply to read.") from exc
     except GeoJsonValidationError as exc:
+        if collector.used_assigned_crs:
+            raise _chosen_crs_failed(exc) from exc
         if extension == "geojson" and not collector.reprojected:
             raise
         raise GeospatialConversionError(
@@ -1106,6 +1214,7 @@ def convert_vector_file(path, file_name, *, max_unpacked_bytes=DEFAULT_MAX_UNPAC
         "accuracy_m": max(accuracies) if accuracies and None not in accuracies else None,
         "layers": layers,
         "skipped": _skipped_items(collector),
+        "assigned_crs_used": collector.used_assigned_crs,
     })
 
 

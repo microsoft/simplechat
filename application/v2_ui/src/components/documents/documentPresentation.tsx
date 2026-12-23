@@ -285,6 +285,14 @@ export function DocumentStatusBadge({
         );
     }
 
+    if (status.state === 'needs_input') {
+        return (
+            <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] leading-none font-medium text-warn">
+                {status.label}
+            </span>
+        );
+    }
+
     if (status.state === 'pending_approval') {
         return (
             <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] leading-none font-medium text-warn">

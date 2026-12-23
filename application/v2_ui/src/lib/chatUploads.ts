@@ -306,6 +306,9 @@ export function chatUploadDocumentStatus(document: WorkspaceDocument): UploadSta
     if (status.state === 'pending_approval') {
         return { state: 'failed', error: 'This file is waiting for access approval.' };
     }
+    if (status.state === 'needs_input') {
+        return { state: 'failed', error: "This file doesn't name its coordinate system. Open it in Documents and choose one." };
+    }
     const rawProgress = document.percentage_complete;
     const progress = rawProgress === undefined || rawProgress === null
         ? NaN
