@@ -4218,10 +4218,10 @@
           "upsert_item"
         ],
         "kind": "seam",
-        "imports_sha256": "05c93a546f654c01a0491d03745dcb1db32c5adb8995e86133214a37a3bd1211"
+        "imports_sha256": "bb492ed2dea9c20cbe0002a90a2f511fa801958b1a0201712c1b032777fe8a1e"
       },
       "classification": "sdk-default",
-      "contract": "The dispatcher fixture returns the installed SDK CosmosDict for both read and upsert points. It asserts the point representation and retains its existing no-network, temporary-file cleanup and per-scope dispatch behavior. Re-review at 1.0.343: the double itself is unchanged; the test file imports load_upload_limits to supply the real upload limit helpers, which changed only the imports fingerprint.",
+      "contract": "The dispatcher fixture returns the installed SDK CosmosDict for both read and upsert points. It asserts the point representation and retains its existing no-network, temporary-file cleanup and per-scope dispatch behavior. Re-review at 1.0.343: the double itself is unchanged; the test file imports load_upload_limits to supply the real upload limit helpers, which changed only the imports fingerprint. Re-reviewed 1.0.379: the harness only gained the DocumentWaitingError name the dispatcher now refers to; the container double and its CosmosDict responses are unchanged.",
       "tests": [
         "functional_tests/test_onenote_upload_dispatch.py"
       ]
@@ -8117,7 +8117,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "normalized-strict",
       "contract": "Query rows are copied into plain dicts by _clean, which drops Cosmos system properties, before the engine sees them. Queries are partition-scoped and parameterized; SDK errors become StoreError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -8138,7 +8138,7 @@
             "response": "consumed"
           }
         ],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "sdk-compatible",
       "contract": "The transactional batch result is read only for the first operation's eTag (or its resourceBody _etag) as a string. 409 and 412 become ConflictError, other failures StoreError; no response document is returned. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -8159,7 +8159,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "response-unused",
       "contract": "The delete response is discarded; not found is ignored and other errors become StoreError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -8178,7 +8178,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "normalized-strict",
       "contract": "Cross-partition rows are copied into plain dicts by _clean, which drops Cosmos system properties. The page size is a bounded integer and the cursor is a parameter; SDK errors become StoreError.",
@@ -8199,7 +8199,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "normalized-strict",
       "contract": "The CosmosDict point read is returned through _clean as a plain dict. keep_etag=True returns the SDK mapping only to read_map, which reads _etag and cleans it. Not found is None; other errors become StoreError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -8220,7 +8220,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "normalized-strict",
       "contract": "Reads the map document with its ETag, checks type == map, and returns a plain cleaned dict and the ETag string. The SDK wrapper never leaves the store. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -8241,7 +8241,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b302f67a0bb576417fdbb621c92ae4209bfb0cb89144d389622cfde2d273f1bb"
+        "module_sha256": "4c7aa0af75a4fba3f355d5cfc1a5a384c663b5569cddeb69af77851322365e49"
       },
       "classification": "response-unused",
       "contract": "The upsert response is discarded; write errors become StoreError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -8260,7 +8260,25 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9d6e46644a6d23c61c5b91163792847fbe3b45ca230fa381ef64ad9efa6a9937"
+        "module_sha256": "f997b98cd12bdfeb149fc8064fd244cadfb108fb1a3ccba32ab99906665e76da"
+      },
+      "classification": "not-cosmos",
+      "tests": [],
+      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine."
+    },
+    "application/external_apps/map_server/mapserver/engine.py::MapEngine._read_layer": {
+      "boundary": {
+        "sha256": "6529470327c7095f0e19f2948b690081cffd03d3006283f9bf5f26653dec7755",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self._store",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "f997b98cd12bdfeb149fc8064fd244cadfb108fb1a3ccba32ab99906665e76da"
       },
       "classification": "not-cosmos",
       "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
@@ -20621,7 +20639,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "03af2e794eb03371abdeb08cf4bc37fa8a4e6c99af5e7aacbc3ab71bc5bb7add"
+        "module_sha256": "d42d9f4e04ca3710fe230c17b3e9aa782d6a0b52ccb79f85fbd3c87f925197cb"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows are plain dictionaries, read by key. The condition comes only from fixed strings in the module; values are parameters.",
@@ -26190,7 +26208,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0bc6633ba26993b38e3c406b6ac4caeed2ec0a06f5c9460bd7b9750dca0856b1"
+        "module_sha256": "9cb9b49a90b1a1a8d3882f2d0ca88b370ea8fc3bfac5177bab25ed8127ef45f4"
       },
       "classification": "sdk-compatible",
       "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",

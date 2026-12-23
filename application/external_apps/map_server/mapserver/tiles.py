@@ -6,7 +6,6 @@ The sign-in here (``auth_headers``) also serves the lookups (``lookups.py``).
 
 import collections
 import logging
-import re
 import threading
 import time
 from typing import Any, Dict, Optional, Tuple
@@ -15,7 +14,7 @@ import httpx
 from azure.core.exceptions import AzureError
 
 from .errors import MapServerError, invalid
-from .settings import Settings
+from .settings import TILESET_PATTERN, Settings
 
 LOGGER = logging.getLogger("mapserver.tiles")
 
@@ -27,7 +26,6 @@ MAX_ZOOM = 22
 TILE_TIMEOUT_SECONDS = 15
 TOKEN_REFRESH_MARGIN_SECONDS = 300
 MAPS_TOKEN_SCOPE = "https://atlas.microsoft.com/.default"
-TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class TileService:
@@ -48,6 +46,8 @@ class TileService:
     async def get_tile(self, tileset: str, z: int, x: int, y: int) -> Tuple[bytes, str]:
         if not TILESET_PATTERN.fullmatch(tileset or ""):
             raise invalid("The tileset isn't valid.", code="invalid_tile")
+        if tileset not in self._settings.basemaps:
+            raise MapServerError(404, "basemap_unavailable", "This map server doesn't offer that basemap.")
         if not (0 <= z <= MAX_ZOOM and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
             raise invalid("The tile coordinates are out of range.", code="invalid_tile")
         if not self.configured:

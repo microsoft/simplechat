@@ -13,6 +13,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   These files are listed with the errors in document filters. A chat attachment with no workspace copy, and an installation without Blob Storage, still need a file that names its system.
     *   (Ref: `functions_coordinate_systems.py`, `functions_document_coordinate_system.py`, `route_backend_coordinate_systems.py`, `functions_geospatial_convert.py`, `CoordinateSystemSection.tsx`, `document-coordinate-system.js`, `GEOSPATIAL_VECTOR_FORMATS.md`, `test_geospatial_coordinate_system_choice.py`, [#2272](https://github.com/microsoft/simplechat/issues/2272))
 
+### **(v1.0.368)**
+
+#### New Features
+
+*   **The Shared Map Server Can Hold Imagery Layers**
+    *   A shared map can keep imagery layers, such as a satellite scene, beside its places, routes and areas. Each change to a layer is a new version of the map, and an earlier version shows the layers and basemap it had.
+    *   This is the groundwork only. Agents can't add layers yet and maps don't draw them; both come in later versions.
+    *   A layer names a scene and how to draw it, and can't hold a web address.
+    *   A map's basemap is now limited to the ones the map server offers: road and imagery by default, or none. Set `MAP_SERVER_ALLOWED_BASEMAPS` on the map server to change the list. **If you gave the map server a basemap outside that list, add it**; the one in `MAP_SERVER_DEFAULT_BASEMAP` is always allowed.
+    *   The map server is now version 0.4.0. Existing maps keep working. Deploying it also covers the map server update that version 1.0.367 needs.
+    *   (Ref: `map_layer_contract.py`, `mapserver/engine.py`, `mapserver/settings.py`, `functions_shared_maps.py`, `test_map_layer_contract.py`, `test_map_server_layers.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
 ### **(v1.0.367)**
 
 #### New Features

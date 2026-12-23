@@ -24,7 +24,7 @@ from ui_tests.test_v2_document_provenance import (  # noqa: E402
     details_pane, open_documents, personal_document, provenance_ui, show_details,  # noqa: F401
 )
 
-__all__ = ["connect_options"]  # A pytest fixture, found by name.
+__all__ = ["connect_options", "pytestmark"]  # pytest finds both by name.
 pytestmark = pytest.mark.ui
 
 UTM = {"code": "EPSG:32618", "name": "WGS 84 / UTM zone 18N", "area": "Northern hemisphere", "kind": "projected"}

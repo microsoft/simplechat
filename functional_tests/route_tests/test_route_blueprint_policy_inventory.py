@@ -98,6 +98,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_notifications": ("login_required", "user_required"),
     "backend_orchestration": ("login_required", "user_required"),
     "backend_prompts": ("login_required", "user_required"),
+    "backend_coordinate_systems": ("login_required", "user_required"),
     "backend_map_artifacts": ("login_required", "user_required"),
     "backend_shared_maps": ("login_required", "user_required"),
     "backend_public_documents": ("login_required", "user_required"),
