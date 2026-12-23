@@ -21106,7 +21106,8 @@
         "functional_tests/test_orchestration_failed_reply_disposition.py::test_a_reply_saved_as_followed_gets_the_mark_only_when_its_attempt_is_followed",
         "functional_tests/test_orchestration_failed_reply_disposition.py::test_a_reply_saved_before_the_fact_existed_gets_the_mark_only",
         "functional_tests/test_orchestration_failed_reply_disposition.py::test_a_reply_that_does_not_end_with_its_closing_keeps_its_text"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_orchestration_attempt_inputs.py::_answers_as_they_stand": {
       "boundary": {
@@ -22006,7 +22007,8 @@
         "functional_tests/test_orchestration_run_endings_after_publish.py::test_an_error_after_the_publish_does_not_change_what_the_client_is_told",
         "functional_tests/test_orchestration_step_field_form.py",
         "functional_tests/test_orchestration_workflow_run_wait_render_file.py::test_the_file_goes_with_an_answer_whose_result_changed"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_orchestration_execution.py::HarnessExecution._read_delivery_metadata": {
       "boundary": {
@@ -22614,7 +22616,8 @@
         "functional_tests/test_task_completeness_runtime.py::test_explicit_retry_rechecks_retained_candidate_without_regeneration",
         "functional_tests/test_orchestration_held_answer_delivered.py::test_a_held_answer_is_delivered_when_the_attempt_after_it_fails",
         "functional_tests/test_orchestration_follow_without_a_person.py::test_the_held_answer_is_the_tasks_when_its_delivery_cannot_be_prepared"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_orchestration_recovery.py::_replace": {
       "boundary": {
