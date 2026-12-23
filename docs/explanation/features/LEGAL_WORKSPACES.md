@@ -42,7 +42,7 @@ Stored on the group as `case_details`. A legal workspace without them is an open
 - `disposition_date` sends the Owner and Admins one notification when it arrives, from a background check every six hours. `lifecycle.disposition_reminder` records the date they were reminded of. Nothing is deleted.
 - Each change writes a `case_details_changed` activity record with the values before and after. The group's own activity feed says only that the details changed.
 - Control Center administrators see the case number, title, type, lead investigator, status and dates, and can filter and export by them. They don't see related cases, reference numbers or the extra fields in the list. The activity record has them.
-- An archive package includes the details.
+- An archive package includes the details, except the related cases, which `not_included` names. Whoever reads a package may not be a member of them.
 
 ### API
 

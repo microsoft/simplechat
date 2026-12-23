@@ -12,6 +12,7 @@ that a disposition date reminds people once and deletes nothing; that Control Ce
 case fields; and that an archive package copies the details.
 """
 
+import ast
 import copy
 import importlib
 import sys
@@ -26,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP))
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "ui_tests"))
+sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
 import functions_case_details_policy as policy  # noqa: E402
 import functions_control_center_activity_display as display  # noqa: E402
@@ -73,8 +76,8 @@ def save(env, revision=None, **changes):
     return env.call("PATCH", PATH, {"revision": revision or read(env)["revision"], **changes})
 
 
-def saved(env, **changes):
-    response = save(env, **changes)
+def saved(env, revision=None, **changes):
+    response = save(env, revision, **changes)
     assert response.status_code == 200, response.get_json()
     return response.get_json()["case"]
 
@@ -374,7 +377,7 @@ def test_control_center_filters_by_case_fields(env):
 
 def test_an_archive_package_copies_the_case_details(env, monkeypatch):
     monkeypatch.delitem(sys.modules, "functions_workspace_archive", raising=False)
-    saved(env, case_number="C-9", custom={"claim": 4})
+    saved(env, case_number="C-9", custom={"claim": 4}, related_cases=["shared-1"])
     files = {}
     try:
         archive = importlib.import_module("functions_workspace_archive")
@@ -383,7 +386,27 @@ def test_an_archive_package_copies_the_case_details(env, monkeypatch):
         archive._write_workspace({}, {"group_id": "case-1"}, writer, None)
     finally:
         sys.modules.pop("functions_workspace_archive", None)
-    assert files["workspace/group.json"]["case_details"] == env.stored_group("case-1")["case_details"]
+    stored = env.stored_group("case-1")["case_details"]
+    assert stored.pop("related_cases") == ["shared-1"]
+    assert files["workspace/group.json"]["case_details"] == stored
+    # Whoever reads a package may not be a member of a related case, so it says the field is left out.
+    assert "shared-1" not in str(files) and "related_cases" in archive.NOT_INCLUDED
+
+
+def test_only_full_control_center_administrators_reach_the_case_columns_and_filters():
+    """A narrower role could learn a value by filtering on it, so it reaches neither."""
+    source = (APP / "route_backend_control_center.py").read_text(encoding="utf-8-sig")
+    routes = {
+        node.name: [ast.unparse(item) for item in node.decorator_list]
+        for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef)
+        and {"parse_group_filters", "select_group_bulk_ids", "_control_center_group_inventory"}
+        & {getattr(call.func, "id", "") for call in ast.walk(node) if isinstance(call, ast.Call)}
+        and node.name.startswith("api_")
+    }
+    assert {"api_v2_control_center_groups", "api_v2_control_center_groups_export",
+            "api_v2_control_center_groups_bulk_status", "api_v2_control_center_group_detail"} <= set(routes)
+    for name, decorators in routes.items():
+        assert "control_center_required('admin')" in decorators, name
 
 
 if __name__ == "__main__":
