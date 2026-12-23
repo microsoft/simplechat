@@ -26437,7 +26437,7 @@
         "module_sha256": "923a1e2a537d1b099248455d0e970eb8471d7dfc6af975c4f86d416e612d5975"
       },
       "classification": "sdk-compatible",
-      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.389: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.428: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
+      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.389: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.428: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_shared_map_server_integration.py::test_map_scope_follows_the_conversation",
         "functional_tests/test_shared_map_server_integration.py::test_group_members_without_a_writing_role_only_read",
@@ -31159,7 +31159,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "_find_collaboration_originating_request: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Representative SDK-default runtime coverage now executes this shared-storage module; this does not claim exhaustive branch coverage for this unchanged owner. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -31181,7 +31181,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "normalized-strict",
       "contract": "The shared-question point response is normalized with normalize_cosmos_document before identity/content validation and exact submission comparison. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31208,7 +31208,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "_read_source_message_doc: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Representative SDK-default runtime coverage now executes this shared-storage module; this does not claim exhaustive branch coverage for this unchanged owner. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -31230,7 +31230,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "The source conversation point response is consumed only for Mapping field identity checks inside the existing collaboration authorization boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31256,7 +31256,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "normalized-strict",
       "contract": "Shared-message point reads are normalized before metadata mutation and publication; the conditional replace response is unused. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31277,7 +31277,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "response-unused",
       "contract": "_save_collaboration_block_revisions: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -31303,7 +31303,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "response-unused",
       "contract": "_save_collaboration_image_revisions: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -31329,7 +31329,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "_sync_collaboration_block_revisions_to_source: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Representative SDK-default runtime coverage now executes this shared-storage module; this does not claim exhaustive branch coverage for this unchanged owner. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -31356,7 +31356,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "_sync_collaboration_mask_metadata_to_source: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Representative SDK-default runtime coverage now executes this shared-storage module; this does not claim exhaustive branch coverage for this unchanged owner. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -31378,7 +31378,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_collaboration.add_collaboration_image_revision_api: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Representative SDK-default runtime coverage now executes this shared-storage module; this does not claim exhaustive branch coverage for this unchanged owner. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review renewed for 1.0.47: the only body change passes the request's model selection (read_model_selection) to the image rendering-options reader; Cosmos points, queries, batches and response consumption are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31400,7 +31400,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_collaboration.mask_collaboration_message_api: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31421,7 +31421,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_collaboration.set_collaboration_message_visual_style_api: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Agent recovery review: storage calls and mapping/unused-result consumers are AST-identical. The requester-only error bridge now forwards the safe recovery envelope without persisting or publishing viewer permissions. Real SDK-default collaboration success and JSON/SSE failure paths are representative module evidence, not exhaustive coverage of every branch. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31442,7 +31442,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "response-unused",
       "contract": "The submitted shared-message upsert response is unused; all serialized events use the already-owned message/conversation documents. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -31477,7 +31477,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "13a4c6fdcf2012fa5b19d59b544d0a6e2c62fabd1acbaba9201c97216bc172fb"
+        "module_sha256": "ec2d7bfd66850676b6016ad9d3bd52caead5f87916e4e8ff8f27db8678212822"
       },
       "classification": "sdk-compatible",
       "contract": "Shared message and source conversation point responses are consumed as mappings during authorized mirroring; the upsert response is unused and no strict-dict contract is reached. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged.",
@@ -33141,7 +33141,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_authorize_personal_conversation_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33163,7 +33163,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_collect_child_message_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33185,7 +33185,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_count_hidden_legacy_conversations: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33207,7 +33207,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_list_personal_conversation_generated_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33229,7 +33229,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_load_scope_lock_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33251,7 +33251,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_load_unread_collaboration_notification_map: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33278,7 +33278,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "response-unused",
       "contract": "_persist_scope_lock_update: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33299,7 +33299,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "Plain thread query rows identify surviving user attempts after deletion. Promotion delegates to the same question-ETag message-partition selection fence as retry/switch, preventing a concurrent late reply from retaining obsolete visibility. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33321,7 +33321,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_query_legacy_conversations_for_feed: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33343,7 +33343,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "_query_matching_messages: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33376,7 +33376,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "response-unused",
       "contract": "_rebuild_authorized_personal_conversation_used_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-reviewed 1.0.349: the used-document rebuild now goes through rebuild_used_documents_and_reconcile_usage; its Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -33387,7 +33387,7 @@
     },
     "application/single_app/route_backend_conversations.py::register_route_backend_conversations.api_get_messages": {
       "boundary": {
-        "sha256": "d8fc27261752bbcd74094d3fe8119c713735fa4ed5c4169b4d27af1a5dce09ff",
+        "sha256": "6413edcdbc3873230cbf00b107999d266bfaca2ec0d98993dae8a21e43aa29d6",
         "points": [],
         "queries": [
           {
@@ -33397,10 +33397,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
-      "contract": "History consumes plain message query dictionaries only after current ownership and pending durable outbox recovery. SDK points remain behind their normalizing owners; persisted interruption projection, deletion filtering and exact attempt identity survive reload. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
+      "contract": "History consumes plain message query dictionaries only after current ownership and pending durable outbox recovery. SDK points remain behind their normalizing owners; persisted interruption projection, deletion filtering and exact attempt identity survive reload. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.418: it passes the reader's id to the map citation refresh; its reads, queries and batches are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_chat_stream_stop_control.py::test_real_history_route_recovers_committed_outbox_with_exact_identity",
@@ -33425,7 +33425,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.bulk_hide_conversations: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33452,7 +33452,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.bulk_pin_conversations: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33495,7 +33495,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_conversations.delete_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-reviewed 1.0.349: it also calls delete_usage_for_conversation; its Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -33542,7 +33542,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.delete_message: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33585,7 +33585,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_conversations.delete_multiple_conversations: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-reviewed 1.0.349: it also calls delete_usage_for_conversation; its Cosmos calls, their arguments and the use of each response are unchanged.",
@@ -33606,7 +33606,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "Message query rows are plain mappings and are filtered, normalized and projected before summary generation or JSON return; no point wrapper enters a strict sink. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33628,7 +33628,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.get_conversation_kind_api: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33655,7 +33655,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.get_conversation_metadata_api: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33677,7 +33677,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.get_conversations: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33699,7 +33699,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.get_user_classifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33726,7 +33726,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.mark_conversation_read_api: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33748,7 +33748,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.search_conversations: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33781,7 +33781,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "Plain message/attempt queries and an SDK conversation Mapping prove owner/thread/available question identity. The selected attempt is applied through the message-partition question ETag fence shared with late publication and deletion promotion. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33808,7 +33808,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.toggle_conversation_hide: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33835,7 +33835,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.toggle_conversation_pin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -33862,7 +33862,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "10d01f00d85a44a8bf54e6ec8544f1c21dbb3013101dddacfa979428cc6f6026"
+        "module_sha256": "6bb3d8fc4699680eaf1742b6e00e7b2ed058affd73edc28f6fa17016dc92bdcb"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_conversations.update_conversation_title: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Credential interaction adds no new raw point consumer: the private owner normalizes its own SDK responses; existing ownership/Mapping reads and discarded write returns remain unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.303: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.307: the boundary's own AST is unchanged; the planner client and the checkpoint and external error contracts moved to their own modules, which changed only the module or import fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -35832,10 +35832,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "282494c87c998169036a835cb52fb50d55035b6b1d1eac11b64b81415e609f67"
+        "module_sha256": "fdd445da253187373e34f94e43e4354a901a2c05cfb718f41ee3e8567defbd2b"
       },
       "classification": "sdk-compatible",
-      "contract": "_authorize_frontend_personal_conversation_access: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
+      "contract": "_authorize_frontend_personal_conversation_access: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.418: the boundary's own AST is unchanged; the module passes the reader's id to the map citation refresh, which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -35853,10 +35853,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "282494c87c998169036a835cb52fb50d55035b6b1d1eac11b64b81415e609f67"
+        "module_sha256": "fdd445da253187373e34f94e43e4354a901a2c05cfb718f41ee3e8567defbd2b"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_frontend_conversations.conversations: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
+      "contract": "register_route_frontend_conversations.conversations: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.418: the boundary's own AST is unchanged; the module passes the reader's id to the map citation refresh, which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -35864,7 +35864,7 @@
     },
     "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_agent_citation_artifact": {
       "boundary": {
-        "sha256": "fd8501eec03eaa48a3decb39bfe0249ba8012efb668a4a2d40e9bbe13d4d517b",
+        "sha256": "557b6af45c4c4e35bafc29e78c3f67c61988e46c1c0af0b1f137f993af39eeb5",
         "points": [
           {
             "method": "read_item",
@@ -35890,18 +35890,20 @@
           }
         ],
         "batches": [],
-        "module_sha256": "282494c87c998169036a835cb52fb50d55035b6b1d1eac11b64b81415e609f67"
+        "module_sha256": "fdd445da253187373e34f94e43e4354a901a2c05cfb718f41ee3e8567defbd2b"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_frontend_conversations.get_agent_citation_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_frontend_conversations.get_agent_citation_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.418: it passes the reader's id to the map citation refresh; its reads, queries and batches are unchanged, and the route now runs over SDK-shaped storage in its test.",
+      "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_map_citation_reader_tokens.py::test_a_saved_map_comes_back_with_a_token_for_its_reader",
+        "functional_tests/test_map_citation_reader_tokens.py::test_someone_who_may_not_read_the_conversation_gets_no_map",
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
     },
     "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_conversation_messages": {
       "boundary": {
-        "sha256": "6b1cfcc1271fdcd83c47a2485dd848ec2514b85510c79189e15440158af4da1e",
+        "sha256": "53cd1848ee469acb88c5380f3acd775f01fb56d60f62c096085d35dab19ceadd",
         "points": [],
         "queries": [
           {
@@ -35911,12 +35913,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "282494c87c998169036a835cb52fb50d55035b6b1d1eac11b64b81415e609f67"
+        "module_sha256": "fdd445da253187373e34f94e43e4354a901a2c05cfb718f41ee3e8567defbd2b"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_frontend_conversations.get_conversation_messages: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_frontend_conversations.get_conversation_messages: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.418: it passes the reader's id to the map citation refresh; its reads, queries and batches are unchanged, and the route now runs over SDK-shaped storage in its test.",
+      "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_map_citation_reader_tokens.py::test_a_saved_map_comes_back_with_a_token_for_its_reader",
+        "functional_tests/test_map_citation_reader_tokens.py::test_someone_who_may_not_read_the_conversation_gets_no_map",
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
     },
@@ -35938,10 +35942,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "282494c87c998169036a835cb52fb50d55035b6b1d1eac11b64b81415e609f67"
+        "module_sha256": "fdd445da253187373e34f94e43e4354a901a2c05cfb718f41ee3e8567defbd2b"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_frontend_conversations.get_message_metadata: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
+      "contract": "register_route_frontend_conversations.get_message_metadata: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.418: the boundary's own AST is unchanged; the module passes the reader's id to the map citation refresh, which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -35949,7 +35953,7 @@
     },
     "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.view_conversation": {
       "boundary": {
-        "sha256": "d86c4dd32514a5ed089b4bb14cc361a6b5272f3732c045c3028304fd78db1da6",
+        "sha256": "fe8f655aad3b4282593814485aa4ee89b2241cfee8eeeacdc3ca683a1b3fa2b5",
         "points": [],
         "queries": [
           {
@@ -35959,12 +35963,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "282494c87c998169036a835cb52fb50d55035b6b1d1eac11b64b81415e609f67"
+        "module_sha256": "fdd445da253187373e34f94e43e4354a901a2c05cfb718f41ee3e8567defbd2b"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_frontend_conversations.view_conversation: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_frontend_conversations.view_conversation: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.418: it passes the reader's id to the map citation refresh; its reads, queries and batches are unchanged, and the route now runs over SDK-shaped storage in its test.",
+      "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_map_citation_reader_tokens.py::test_a_saved_map_comes_back_with_a_token_for_its_reader",
+        "functional_tests/test_map_citation_reader_tokens.py::test_someone_who_may_not_read_the_conversation_gets_no_map",
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
     },
@@ -36809,12 +36815,9 @@
     "application/single_app/route_backend_safety.py::register_route_backend_safety.update_my_safety_log": "ff5342b4fcb2db57e42558662af7d986ec54e70be10a6e7135420cdf8e78946a",
     "application/single_app/route_external_public_documents.py::register_route_external_public_documents.external_get_public_documents": "9dcb60f23616c1329a6dacecb510294c760479c9c9dda1e0e7bd9bcec7b9fa7c",
     "application/single_app/route_frontend_control_center.py::get_control_center_statistics": "3b92a81bfa3b0fdc722ddcbcae6d8aac73def92a9f1161b65a9c1ba8d00bb665",
-    "application/single_app/route_frontend_conversations.py::_authorize_frontend_personal_conversation_access": "2fe3df9a59b51869b370426708e419263cbc89005f33f37f8fae2abd71408d0c",
-    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.conversations": "ef9380b151cd11d2d720c8071e1dfbd9bb87fcc6602e0567885a3de2a470ec3e",
-    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_agent_citation_artifact": "10205f44b382d9cdbe363dfcd25a7b08f2ee931bda4dd7884a16ded71623d499",
-    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_conversation_messages": "b17aa6e0333b17acf25e62801ce45b732a439f7ec5f916c912a505cce6f7eb1f",
-    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_message_metadata": "235dcf2041d20b68060d04f4586f8c5b158654205c5b77797e1c677d33ed1493",
-    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.view_conversation": "2965cc72d0a58ac8454e49846d1b7a83a269029675922165756d1343f3750d1f",
+    "application/single_app/route_frontend_conversations.py::_authorize_frontend_personal_conversation_access": "926efe4319d23ebb8fd63b29c2c25058d64510ed616d8814798677cd3448b548",
+    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.conversations": "e9c2f8d70eaf826390b623133ec882ca6f950352c4aa3a5b511d3a8ae3f41fe1",
+    "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_message_metadata": "4c94f90188ce2cd7440d7e4e56819a8ef185d49fef264afc7d9c842957b96b6e",
     "application/single_app/route_frontend_group_workspaces.py::register_route_frontend_group_workspaces.group_workspaces": "43d82d5d820225638ecd7f61ee44e5a1500db15b8d3e39aa64cbb6ca14413d76",
     "application/single_app/route_frontend_profile.py::register_route_frontend_profile.get_user_activity_trends": "018b620ff179b2b662dc0bca32872a537489d86259a47be1495d3cc0c389ac13",
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore._persist": "2595233ff488438e5993813cab477550fb7dbb20b23332379108dd4502f91978",
