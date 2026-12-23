@@ -288,13 +288,14 @@ def _public_message(message, owner_name, documents):
         shown['model'] = _text(message.get('model_deployment_name'))
     if message.get('access_unavailable'):
         return {**shown, 'content': UNAVAILABLE_MESSAGE, 'unavailable': True}
-    if metadata.get('masked') is True:
+    if metadata.get('masked'):
         return {**shown, 'content': '', 'masked': 'all'}
     content = message.get('content') if isinstance(message.get('content'), str) else ''
     ranges = metadata.get('masked_ranges')
-    if isinstance(ranges, list) and ranges:
+    if ranges:
         # Before anything else changes the text: the ranges are positions in the stored text.
-        content = _mask(content, ranges)
+        # Anything but a list can't be read, so it hides the whole message too.
+        content = _mask(content, ranges) if isinstance(ranges, list) else None
         if content is None:
             return {**shown, 'content': '', 'masked': 'all'}
         shown['masked'] = 'part'
