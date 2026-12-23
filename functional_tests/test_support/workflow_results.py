@@ -53,6 +53,8 @@ from functions_workflow_bindings import (
     resolve_workflow_task_inputs,
 )
 from functions_workflow_alerts import describe_required_record_fields
+import functions_call_outcomes
+from functions_web_search_results import review_request_records
 import functions_workflow_answer_check
 from functions_claim_check import TURN_PIECE
 from functions_workflow_validation import (
@@ -173,8 +175,13 @@ def workflow_result_helpers():
         # count of answers delivered with points to confirm (from 1.0.320).
         **{name: getattr(functions_workflow_answer_check, name) for name in (
             "RUN_CLOCK_FIELD", "RUN_CLOCK_POLICY_KEY", "check_withholds", "mark_delivered",
-            "run_clock_piece", "run_points_to_confirm", "task_answer_note", "task_run_record",
+            "run_clock_piece", "run_points_to_confirm", "answer_reads", "task_answer_note", "task_run_record",
         )},
+        # What each search, read and page of a task came to (from 1.0.425).
+        **{name: getattr(functions_call_outcomes, name) for name in (
+            "NOT_CHECKED", "answer_input", "request_coverage",
+        )},
+        "review_request_records": review_request_records,
         "TURN_PIECE": TURN_PIECE,
         "workflow_output_contract_instruction": workflow_output_contract_instruction,
         "workflow_run_outcome": workflow_run_outcome,

@@ -5,7 +5,7 @@ Version: 1.0.425
 Implemented in: 0.261.365
 Word comment inspection fixed in: 0.261.422
 Stream timing integration covered in: 0.261.472
-"Nothing found" tool outcome covered in: 1.0.330
+"Searched: nothing returned" tool outcome covered in: 1.0.330
 
 Drives the real send/SSE/store/message inspector locally with synthetic HTTP boundaries.
 The existing Azure Playwright-compatible fixture also supports local browsers. No live

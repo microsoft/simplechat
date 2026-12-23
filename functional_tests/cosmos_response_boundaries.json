@@ -7213,10 +7213,10 @@
         "inherited_bases": [
           "AtomicMemoryContainer"
         ],
-        "imports_sha256": "75c1a765970bbd669e780b65cd1bd85df9b0be2a26ce8939f95d13edde72cc08"
+        "imports_sha256": "2ac047365dc60dd03e3e0ded99f5cb597f16a5f4a0fbedd82890d52a1997b620"
       },
       "classification": "sdk-default",
-      "contract": "Inherits the installed-SDK CosmosDict point/write defaults, ETag/CAS, transaction and plain-query behavior from AtomicMemoryContainer; only accepts SDK read timeout keyword arguments. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.69: the boundary's own AST is unchanged; the module's `from uuid import uuid4` became `import uuid` (CodeQL), which changed only the module/import fingerprint. Re-review at 1.0.333: the boundary's own AST is unchanged; a new test in the module imports the result contracts and `workflow_chat_result` inside its body, which changed only the import fingerprint. Re-reviewed 1.0.381: one more import for the wait verdict; the double is unchanged.",
+      "contract": "Inherits the installed-SDK CosmosDict point/write defaults, ETag/CAS, transaction and plain-query behavior from AtomicMemoryContainer; only accepts SDK read timeout keyword arguments. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.69: the boundary's own AST is unchanged; the module's `from uuid import uuid4` became `import uuid` (CodeQL), which changed only the module/import fingerprint. Re-review at 1.0.333: the boundary's own AST is unchanged; a new test in the module imports the result contracts and `workflow_chat_result` inside its body, which changed only the import fingerprint. Re-reviewed 1.0.381: one more import for the wait verdict; the double is unchanged. Re-reviewed 1.0.425: one more import, the record of what a request came to, for the web search double in the module; this double is unchanged.",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py"
       ]

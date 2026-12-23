@@ -8,7 +8,7 @@ Updated for the current classic workflow modules: the modules they now import ar
 This test ensures personal and group workflow views expose a cancel control for
 active runs, send the cancellation request to the scoped API, and keep the
 control disabled while cancellation is in progress. From 1.0.330 it also covers the
-activity page's "Nothing found" state of a tool call.
+activity page's "Searched: nothing returned" state of a tool call.
 """
 
 from pathlib import Path
