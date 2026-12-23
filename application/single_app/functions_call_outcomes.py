@@ -175,7 +175,8 @@ def made_good(records, position):
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made
-    good by a later call that returned and was the same function with the same arguments or,
+    good by a later call that the service answered, with data or with "not there" (from 1.0.425),
+    and that was the same function with the same arguments or,
     when the failed call was refused for what it asked and so did nothing, the same function at
     all: that is the corrected request. A call whose answer was lost is never made good, because
     it may have been carried out. The action step, an agent step and a saved workflow's task all
@@ -185,7 +186,7 @@ def made_good(records, position):
     if record.get('outcome') != CALL_FAILED or record.get('error_type') == OUTCOME_UNKNOWN_ERROR_TYPE:
         return False
     return any(
-        later.get('outcome') == CALL_RETURNED and later.get('function') == record.get('function')
+        later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND) and later.get('function') == record.get('function')
         and (record.get('refused') or later.get('arguments') == record.get('arguments'))
         for later in records[position + 1:]
     )

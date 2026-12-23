@@ -225,6 +225,7 @@ from functions_orchestration_schema import (
     summarize_plan,
     turn_disposition,
 )
+from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS, WAIT_END_CODES, awaited_calculations
 from functions_orchestration_workflow_context import (
     resolve_turn_time_zone,
     workflow_planning_configured,
@@ -254,7 +255,7 @@ _MODEL_METADATA_FIELDS = (
     "model_scope_type", "model_scope_id",
 )
 _REASONING_METADATA_FIELDS = ("reasoning_effort", "requested_reasoning_effort", "reasoning_mode")
-_DELIVERY_FAILURE_CODES = frozenset({"run_timeout", "user_cancelled", "context_unavailable"})
+_DELIVERY_FAILURE_CODES = frozenset({"run_timeout", "user_cancelled", "context_unavailable"}) | WAIT_END_CODES
 
 
 class HarnessExecutionError(OrchestrationInvocationControlError):
@@ -1471,6 +1472,9 @@ class HarnessExecution:
             ):
                 raise HarnessExecutionError("result_not_ready")
         self.context = None
+        # Its end goes into the turn's ledger like any other attempt's (from 1.0.381). Before, a
+        # run closed at its time limit left "ended waiting" as the last thing the ledger said.
+        self._turn_ledger = self._open_turn_ledger()
         return self._finish(
             {"capabilities_used": current.get("capabilities_used") or []},
             HarnessExecutionError(failure_code),
@@ -1936,6 +1940,24 @@ class HarnessExecution:
         except (ResultContractError, ResultUnavailableError, PermissionError):
             return True
 
+    def _cancel_awaited_calculations(self, job_ids):
+        """Stop the calculations a run still waited on when it ended (from 1.0.381).
+
+        A calculation belongs to its attempt, so once the attempt has ended nothing reads it: a
+        later attempt runs its own. One that finished meanwhile is left as it is. A stop that
+        fails is logged, and the run's outcome stands.
+        """
+        if not job_ids:
+            return
+        # The export runs' owner reaches the document stores; it is needed only here.
+        from functions_tabular_generated_exports import CANCELED_BY_RUN_END, cancel_tabular_generated_output_run
+
+        for job_id in job_ids:
+            try:
+                cancel_tabular_generated_output_run(self.record["user_id"], job_id, canceled_by=CANCELED_BY_RUN_END)
+            except Exception as exc:
+                _log_failure("A calculation of a finished run could not be stopped.", self.record, exc)
+
     def _settle_question(self, status):
         """Say on the person's question how this attempt of its turn ended.
 
@@ -2350,8 +2372,11 @@ class HarnessExecution:
             if prepared:
                 content.extend(answer_check_notes(reports))
                 # Deterministic, model-free: what was searched and found nothing, what was not
-                # checked and why, and the dates the sources state (from 1.0.425).
-                coverage_lines = answer_coverage_note(self.record["plan"], current.get("execution_steps"))
+                # checked and why, and the dates the sources state (from 1.0.425). A saved
+                # workflow's task gives them with its own notes, never in its output.
+                coverage_lines = "" if self.record.get("workflow_execution") else answer_coverage_note(
+                    self.record["plan"], current.get("execution_steps"),
+                )
                 if coverage_lines:
                     content.append(coverage_lines)
         # Only a reply that carries the composed answer names the results it read; any other reply
@@ -2361,11 +2386,12 @@ class HarnessExecution:
         workflow_result_reads = error is None and bool(prepared)
         # Imported here, like every caller of the run step's module. Deterministic, model-free:
         # the saved workflows the plan started, even when it stopped, failed or waits afterwards.
-        from functions_orchestration_workflow_runs import workflow_run_note
+        from functions_orchestration_workflow_runs import ended_workflow_runs, workflow_run_note
 
         workflow_runs = workflow_run_note(
             self.record["plan"], current.get("execution_steps") or [], stopped=status == "cancelled",
             composed=workflow_result_reads,
+            ended=ended_workflow_runs(self.record["user_id"], current.get("execution_steps") or []),
         )
         if workflow_runs:
             content.append(workflow_runs)
@@ -2546,7 +2572,7 @@ class HarnessExecution:
             ),
         }
         if status == "waiting" and any(
-            wait.get("kind") in {"action_credentials", "user_input"} for wait in updates["pending_results"].values()
+            wait.get("kind") in RUN_PERSON_WAIT_KINDS for wait in updates["pending_results"].values()
         ):
             updates["credential_wait_started_at"] = current.get("credential_wait_started_at") or _now_iso()
         if not self._delivery_only:
@@ -2572,9 +2598,13 @@ class HarnessExecution:
         if output_check.blocked:
             # The executor's provisional summary cannot retain text the checkpoint removed.
             updates["summary"] = answer
+        waited = awaited_calculations({
+            "pending_results": {**(current.get("pending_results") or {}), **updates["pending_results"]},
+        })
         current = self.lease.update(updates)
         if status != "waiting":
             close_run_forms(current)
+            self._cancel_awaited_calculations(waited)
         public = public_execution_fields({
             **current, "execution_lease": None, "finalization_status": "saved",
             "assistant_message_id": message_id, "message_saved": True,
@@ -2884,7 +2914,7 @@ class HarnessExecution:
             if step["status"] in {"failed", "cancelled"}:
                 return "failed"
             wait = step.get("wait") or {}
-            if step["status"] == "waiting" and wait.get("kind") in {"action_credentials", "user_input"} and (
+            if step["status"] == "waiting" and wait.get("kind") in RUN_PERSON_WAIT_KINDS and (
                 wait.get("request_id") and wait["request_id"] != item["id"]
             ):
                 return "superseded"
@@ -3182,7 +3212,8 @@ def finalize_harness_failure(record, *, failure_code, services=None, settings=No
     """Finalize a known terminal condition without restoring or executing the DAG.
 
     The caller supplies a real CAS-claimed same-attempt lease and one of
-    run_timeout, user_cancelled, or context_unavailable. Timeout and cancellation
+    run_timeout, user_cancelled, context_unavailable, or a code a wait ended with
+    (functions_orchestration_waits). Timeout and cancellation
     are verified against current durable state; timeout requires unfinished required
     work. context_unavailable is only for a positively established authorization or
     context denial, never a backend outage.

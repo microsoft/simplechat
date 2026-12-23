@@ -240,8 +240,9 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     if type(allow_semantic_error_skip) is not bool or (allow_semantic_error_skip and scope != "chat_orchestration"):
         raise CompletenessError("completeness_policy_invalid")
     policy = {"enabled": enabled, "max_corrections": limit, CLAIM_CHECK_POLICY_KEY: True}
-    if scope == "chat_orchestration" and settings.get(STATED_GAPS_SETTING) is True:
-        # Present only while the setting is on, so every other check is exactly as it was.
+    if scope == "workflow" or settings.get(STATED_GAPS_SETTING) is True:
+        # In a chat, present only while the setting is on. A workflow task's report always names
+        # the gaps its answer states (from 1.0.425); before, only a requirement's prose did.
         policy[STATED_GAPS_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False

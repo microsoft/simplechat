@@ -93,6 +93,23 @@ and states no date adds no line.
 A date is shown only when the source states it: a page's own published metadata, or the date Web IQ
 gives. A date read from an address or from the page's text is not used.
 
+### Saved workflow tasks
+
+A task's work is done by a chat run of its own, by an agent or by a model. Before, the task's
+check was given the tool calls alone, so it never saw that run's searches.
+
+- `workflow_chat_result` hands over what the chat run's answer was to read and what each came to
+  (`answer_inputs`). An agent task's calls and the links a task reads are recorded the same way.
+- They are kept with the task's result, and `_check_workflow_completeness` applies the absence rule
+  to them. Anything else the task was given counts as read: earlier tasks' results, reference
+  sources and saved analyses.
+- The lines are written with the task's other notes in the workflow's reply. The chat run of a task
+  leaves them out, so the task's output stays the answer alone.
+- A task's report names the gaps its answer states (`gap_kinds`), as a chat's does with Gather
+  Again on. No setting is added, and nothing gathers again in a workflow because of it.
+- A task's failed calls are counted from each call's recorded outcome, and a later answer of "not
+  found" to the same request makes a failed call good, on every route.
+
 ## Files
 
 | File | Change |
@@ -103,6 +120,7 @@ gives. A date read from an address or from the page's text is not used.
 | `functions_orchestration_executor.py`, `functions_orchestration_result_runtime.py` | The record on the step and with the kept result |
 | `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py` | The absence rule |
 | `functions_answer_delivery.py`, `functions_orchestration_execution.py`, `route_backend_chats.py` | The lines under the answer |
+| `functions_workflow_chat_execution.py`, `functions_workflow_runner.py`, `functions_workflow_results.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py` | The workflow side |
 | `tool-call-outcome.js`, `toolCallOutcome.ts` | The label |
 
 ## Validation
@@ -120,8 +138,12 @@ identifiers replaced.
 `test_orchestration_action_not_found_result.py` runs the WF-07 plan through the real action, executor
 and result store.
 
+`test_workflow_request_coverage.py` puts the same two cases through a workflow task: its chat run's
+result, its saved result, its check and the reply.
+
 ## Limits
 
+- A chat run's other notes are still part of the reply its workflow task receives.
 - An agent step's record counts every tool call. One that only read the clock counts as returned,
   so the absence rule does not apply to that step.
 - Text the person pasted beside a failed search is not counted as a source that was read.

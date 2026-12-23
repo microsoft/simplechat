@@ -1,7 +1,7 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 1.0.93
+Version: 1.0.425
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
 The web search double opens its invocation with a definition record in: 1.0.23
@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 
 # Application imports follow the worktree module path setup.
 from agent_execution_context import capture_execution_identity, current_workflow_identity
+from functions_orchestration_waits import READY, WaitVerdict
 from functions_workflow_chat_execution import (
     WorkflowChatExecutionError, WorkflowChatRuntime, build_workflow_chat_seeds,
     _legacy_request_digest, _binding, child_execution_id, execute_workflow_chat_task, validate_required_outputs,
@@ -56,11 +57,11 @@ class BoundedReadContainer(AtomicMemoryContainer):
 class ChildRuntime:
     """Domain-level boundary double; no Cosmos response is represented here."""
 
-    def __init__(self):
+    def __init__(self, *, pending=False):
         self.records = {}
         self.search_calls = 0
         self.plan_calls = 0
-        self.pending = False
+        self.pending = pending
         self.authorize = Mock()
         self.answer = {
             "id": "answer", "conversation_id": "conversation", "role": "assistant",
@@ -70,6 +71,7 @@ class ChildRuntime:
         self.runtime = WorkflowChatRuntime(
             self.authorize, self.plan, lambda key: deepcopy(self.records.get(key)), self.create,
             self.start, self.advance, lambda _key: self.answer,
+            lambda _record: WaitVerdict(READY), lambda record, _code: record,
         )
 
     def plan(self, child_id, configuration):
@@ -129,7 +131,7 @@ def test_pending_child_resumes_without_replanning_or_repeating_producer():
     class Suspended(BaseException):
         pass
 
-    def wait(key, references):
+    def wait(key, references, **_wait):
         assert key == "task:events"
         assert references[0]["kind"] == "workflow_orchestration"
         raise Suspended()
@@ -406,6 +408,8 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
     # sends the task's own words, not the query the planner wrote.
     assert searches == ["Search the web for upcoming Washington, DC events."]
     assert "https://example.org/events" in result["reply"]
+    # What its search came to reaches the task (from 1.0.425).
+    assert [(item["step_id"], item["outcome"]) for item in result["answer_inputs"]] == [("search", "returned")]
     saved = harness.run_store.get_orchestration_run(
         child_execution_id("events-run", "events"), "owner", "conversation-1", strict=True,
     )
@@ -548,7 +552,7 @@ def test_workflow_renderer_continuation_reuses_prepared_content_and_child(harnes
     class Suspended(BaseException):
         pass
 
-    def wait(key, references):
+    def wait(key, references, **_wait):
         raise Suspended()
 
     def interrupted_upload():

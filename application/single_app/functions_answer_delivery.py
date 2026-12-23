@@ -83,6 +83,34 @@ def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
     return [note for note in notes if note]
 
 
+def _steps_coverage(execution_steps):
+    return {
+        row.get('step_id'): row['request_coverage'] for row in execution_steps or ()
+        if isinstance(row, dict) and isinstance(row.get('request_coverage'), dict)
+    }
+
+
+def final_answer_inputs(plan, execution_steps):
+    """What a run's final answer was to read and what each came to, by the run's own records.
+
+    A saved workflow's task takes these from the chat run that did its work, so its check and its
+    lines know what was searched (from 1.0.425).
+    """
+    plan = plan if isinstance(plan, dict) else {}
+    steps = [step for step in plan.get('steps') or () if isinstance(step, dict)]
+    final_step = (plan.get('final_response') or {}).get('step_id')
+    done = {
+        row.get('step_id') for row in execution_steps or ()
+        if isinstance(row, dict) and row.get('status') in ('completed', 'partial')
+    }
+    final = next((step for step in steps if step.get('step_id') == final_step), {})
+    held = [
+        name for name, value in (final.get('inputs') or {}).items()
+        if isinstance(value, dict) and (value.get('binding') or {}).get('step_id') in done
+    ]
+    return answer_inputs(steps, final_step, _steps_coverage(execution_steps), held=held)
+
+
 def answer_coverage_note(plan, execution_steps):
     """What was checked for a delivered answer, by the server's records of it (from 1.0.425).
 
@@ -90,10 +118,7 @@ def answer_coverage_note(plan, execution_steps):
     failed, and for each source that states how current its data is. Deterministic, model-free.
     """
     plan = plan if isinstance(plan, dict) else {}
-    coverage = {
-        row.get('step_id'): row['request_coverage'] for row in execution_steps or ()
-        if isinstance(row, dict) and isinstance(row.get('request_coverage'), dict)
-    }
+    coverage = _steps_coverage(execution_steps)
     final_step = (plan.get('final_response') or {}).get('step_id')
     read = answer_inputs(plan.get('steps'), final_step, coverage)
     own = coverage.get(final_step)

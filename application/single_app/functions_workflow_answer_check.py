@@ -15,12 +15,14 @@ incomplete with its answer withheld:
   run's record and the turn's context. A workflow gave neither, so none could ever hold. Here
   the run's clock (``run_clock_piece``) and record (``task_run_record``) are built.
 
-Version: 1.0.320
+Version: 1.0.425
 Implemented in: 1.0.273
 Run-level count of answers delivered with points to confirm: 1.0.320
 """
 
 from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
+from functions_call_outcomes import answer_input
+from functions_claim_check import TURN_PIECE
 from functions_task_completeness import answer_deliverable_with_gaps
 
 # The run's start and time zone on a run's prepared workflow copy. Never part of a definition.
@@ -100,8 +102,32 @@ def task_answer_note(result):
     later task and a file made from the output are given the answer alone.
     """
     summary = result.get("workflow_result") if isinstance(result, dict) else None
-    report = summary.get("task_completeness") if isinstance(summary, dict) else None
-    return "\n\n".join(answer_check_notes([report], person_heading=PERSON_ONLY_HEADING)) if isinstance(report, dict) else ""
+    if not isinstance(summary, dict):
+        return ""
+    report = summary.get("task_completeness")
+    checked = summary.get("coverage_note")
+    return "\n\n".join([
+        *(answer_check_notes([report], person_heading=PERSON_ONLY_HEADING) if isinstance(report, dict) else ()),
+        # What was searched and returned nothing, what was not checked, and the sources' dates.
+        *([checked] if isinstance(checked, str) and checked else ()),
+    ])
+
+
+def answer_reads(inputs, evidence, earlier=()):
+    """The results a task's answer was to read, with what each came to (from 1.0.425).
+
+    ``inputs`` are those its searches, reads and calls state. Anything else it was given was read:
+    each kind of ``evidence`` that is not a tool call, its prompt or the run's clock, and the result
+    of an ``earlier`` task that completed. "Nothing was found" is then a finding only when no input
+    of the task was checked.
+    """
+    kinds = {name.partition(":")[0] for name in evidence} - {"tool", "submitted_task_context", TURN_PIECE}
+    return [
+        *(item for item in inputs or () if isinstance(item, dict)),
+        *(answer_input(name, None) for name in sorted(kinds)),
+        *([answer_input("earlier_tasks", None)] if any(item["completed"] for item in earlier) else []),
+    ]
+
 
 def delivered_with_points_to_confirm(summary):
     """Whether a task's saved result summary holds an answer delivered with points to confirm.

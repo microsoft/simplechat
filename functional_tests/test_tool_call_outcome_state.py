@@ -2,7 +2,7 @@
 # test_tool_call_outcome_state.py
 """
 Functional test for the "Nothing found" state of a tool call.
-Version: 1.0.330
+Version: 1.0.425
 Implemented in: 1.0.330
 
 This test ensures that what a tool call came to is typed once, where the invocation logger

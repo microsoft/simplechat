@@ -605,7 +605,7 @@ you expected a result.
 {% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Searched: nothing returned with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
 
 An answer can end with **What was checked for this answer**, since **1.0.425**. The
-application writes these lines from its own records:
+application writes these lines from its own records, in chat and in a workflow's reply:
 
 | Line | What it means |
 | --- | --- |

@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+# test_workflow_request_coverage.py
+"""
+Functional test for what a saved workflow's task says was checked for its answer.
+Version: 1.0.425
+Implemented in: 1.0.425
+
+This test ensures that a task is given what the searches, reads and calls of its work came to,
+that its check finds "nothing was found" unsupported when none of them was checked, that its report
+names the gaps the answer states, and that the reply carries the server's lines while the saved
+output stays the answer alone. The cases are two saved tasks of run 27 (WF-09 and WF-07).
+"""
+
+import importlib
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "application" / "single_app"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_orchestration_claim_check import Model  # noqa: E402
+from test_orchestration_harness_execution import initialized_application  # noqa: E402,F401 (fixture)
+from test_support.claim_check_stand_in import call_stage  # noqa: E402
+
+CASES = json.loads(
+    (Path(__file__).parent / "fixtures" / "orchestration_run27_absence_cases.json").read_text(encoding="utf-8")
+)
+SEARCHED, QUERIED = CASES["searched_nothing"], CASES["queried_nothing"]
+BUSY = "The web search service is busy right now."
+
+
+def _child(outcomes, outcome, **options):
+    """The saved chat run of the task: one web search, then the answer."""
+    record = outcomes.request_record(
+        outcome, label="Web search", capability_id="web_search", request={"query": SEARCHED["query"]}, **options,
+    )
+    failed = outcome != outcomes.CALL_RETURNED
+    return {
+        "id": "child", "conversation_id": "conversation", "assistant_message_id": "answer",
+        "status": "completed", "outcome": "completed", "message_saved": True, "finalization_status": "saved",
+        "plan": {
+            "steps": [
+                {"step_id": "search", "capability_id": "web_search", "role": "gather"},
+                {"step_id": "answer", "capability_id": "compose", "role": "reason",
+                 "inputs": {"updates": {"binding": {"step_id": "search"}}}},
+            ],
+            "final_response": {"step_id": "answer"},
+        },
+        "execution_steps": [
+            {"step_id": "search", "status": "failed" if failed else "completed",
+             "request_coverage": outcomes.request_coverage([record])},
+            {"step_id": "answer", "status": "completed"},
+        ],
+    }
+
+
+@pytest.fixture
+def task_of(initialized_application, monkeypatch):  # noqa: F811
+    runner = importlib.import_module("functions_workflow_runner")
+    results = importlib.import_module("functions_workflow_results")
+    chat = importlib.import_module("functions_workflow_chat_execution")
+    monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
+
+    def check(case, result, *, earlier=(), references=()):
+        model = Model(
+            labels={unit: tuple(label) for unit, label in case["labels"].items()}, items=case["items"],
+            verdicts=case["verdicts"],
+        )
+
+        def create(**kwargs):
+            reply = json.loads(model(kwargs["messages"], call_stage(kwargs)))
+            for verdict in (reply.get("verdicts") or {}).values():
+                verdict.update(same_subject=True, link="")
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(reply)))], usage=None,
+            )
+
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "model", "aoai"))
+        workflow = {
+            "id": "wf", "user_id": "owner", "definition_version": 2, "task_prompt": case["request"],
+            "workflow_reference_sources": list(references),
+        }
+        task = {"id": "task", "name": "Updates", "type": "instructions", "instructions": case["request"]}
+        envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
+        result, envelope = runner._check_workflow_completeness(
+            result, envelope, workflow=workflow, task=task, run_id="run", durable=None, unit_key="task",
+            settings={"workflow_completeness_max_corrections": 0}, earlier_tasks=earlier,
+        )
+        summary = results.workflow_result_summary(envelope, {"sha256": "a" * 64, "size_bytes": 1})
+        reply = runner._merge_workflow_task_execution_results([{
+            "task": {"id": "task", "name": "Updates", "order": 1}, "status": "succeeded",
+            "result": {**result, "workflow_result": summary},
+        }])["reply"]
+        return envelope, reply
+
+    def child(outcome, **options):
+        return chat.workflow_chat_result(_child(outcomes, outcome, **options), {
+            "id": "answer", "conversation_id": "conversation", "role": "assistant", "content": SEARCHED["answer"],
+            # The saved run's cited calls: two memories and the clock. None is a source of the answer.
+            "agent_citations": [
+                {"plugin_name": "Memory", "function_name": "read", "success": True, "outcome": "returned",
+                 "function_arguments": {}, "function_result": "A preference."},
+            ],
+        })
+
+    outcomes = importlib.import_module("functions_call_outcomes")
+    return SimpleNamespace(check=check, child=child, runner=runner, results=results)
+
+
+def _findings(envelope):
+    return [item["kind"] for item in envelope["diagnostics"]["task_completeness"]["claim_findings"]]
+
+
+def _gaps(envelope):
+    return [item for item in envelope["task_completeness"]["requirements"] if item.get("gap_kinds")]
+
+
+def test_wf09_a_task_whose_search_returned_nothing_says_so(task_of):
+    envelope, reply = task_of.check(SEARCHED, task_of.child("returned", count=0))
+    assert _findings(envelope) == [] and envelope["task_completeness"]["status"] == "complete"
+    # Before: five of five satisfied, no gap named and no line.
+    assert _gaps(envelope)
+    assert reply == (
+        "## Updates\n\nNo updates were found.\n\nWhat was checked for this answer:\n"
+        f'- Searched: nothing returned. Web search "{SEARCHED["query"]}". '
+        "The source did not say how current its data is."
+    )
+    # A later task and a file made from the output are given the answer alone.
+    assert envelope["outputs"]["text"]["value"] == SEARCHED["answer"]
+
+
+@pytest.mark.parametrize("outcome, options, line", [
+    ("failed", {"code": "provider_rate_limited", "message": BUSY}, BUSY),
+    ("not_asked", {"code": "search_disabled"}, "Web search is turned off."),
+])
+def test_wf09_a_task_whose_search_was_not_made_is_delivered_with_the_finding(task_of, outcome, options, line):
+    envelope, reply = task_of.check(SEARCHED, task_of.child(outcome, **options))
+    assert _findings(envelope) == ["absence_not_checked"]
+    assert envelope["task_completeness"]["delivered_with_gaps"] is True
+    assert "but no source was checked for it" in reply and "- Not checked. Web search" in reply and line in reply
+    assert "Task failed" not in reply and envelope["outputs"]["text"]["value"] == SEARCHED["answer"]
+
+
+@pytest.mark.parametrize("given", [
+    {"earlier": [{"task": {"id": "first", "name": "Read"}, "completed": True}]},
+    {"references": [{"title": "Site log", "text": "columns: id, opened_on"}]},
+])
+def test_a_task_that_read_anything_else_keeps_its_true_absence(task_of, given):
+    envelope, _reply = task_of.check(
+        SEARCHED, task_of.child("failed", code="provider_rate_limited", message=BUSY), **given,
+    )
+    assert _findings(envelope) == []
+
+
+def test_wf07_an_agent_tasks_empty_reads_are_stated(task_of):
+    result = {"reply": QUERIED["answer"], "agent_citations": [
+        {
+            "plugin_name": "Reports", "function_name": call["function"], "success": True, "outcome": "not_found",
+            "function_arguments": call["arguments"],
+            "function_result": {"outcome": "not_found", "reads_only": True, "status_code": 404, "method": "GET",
+                                "error_type": "http_status", "message": "No matches found."},
+        } for call in QUERIED["calls"]
+    ]}
+    envelope, reply = task_of.check(QUERIED, result)
+    assert envelope["execution"]["status"] == "succeeded" and _findings(envelope) == []
+    assert reply.count("Searched: nothing returned. Reports, queryReports") == 2
+    assert reply.count("The source did not say how current its data is.") == 2
+    # Before, the saved citation kept only ``success: true``.
+    saved = envelope["provenance"]["citations"]["agent_citations"]
+    assert [item["outcome"] for item in saved] == ["not_found", "not_found"]
+
+
+def test_a_failed_call_the_service_answered_later_is_made_good(task_of):
+    count = importlib.import_module("functions_workflow_validation").failed_workflow_tool_citation_count
+    call = {"plugin_name": "Reports", "function_name": "query", "function_arguments": {"code": "ZZZ0"}}
+    failed = {**call, "success": False, "outcome": "failed", "function_result": {"error_type": "timeout"}}
+    assert count([failed]) == 1
+    assert count([failed, {**call, "success": True, "outcome": "not_found"}]) == 0
+    assert count([{**call, "success": True, "outcome": "failed"}]) == 1, "the outcome decides"
+    assert count([{**call, "success": False}]) == 1, "a record saved before the outcome field"
+
+
+def test_the_pages_a_task_names_are_stated_page_by_page(task_of):
+    result = task_of.runner._attach_workflow_url_access_result({"reply": "Nothing."}, {
+        "requested": True, "enabled": True, "source_review_result": {
+            "pages": [], "citations": [],
+            "skipped": [{"url": "https://example.test/a", "skip_reason": "robots_disallowed"}],
+        },
+    })
+    (entry,) = result["answer_inputs"]
+    assert (entry["input"], entry["outcome"]) == ("url_access", "failed")
+
+
+def test_only_the_task_writes_the_lines_of_its_chat_run():
+    source = (ROOT / "application/single_app/functions_orchestration_execution.py").read_text(encoding="utf-8")
+    assert 'coverage_lines = "" if self.record.get("workflow_execution") else answer_coverage_note(' in source
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

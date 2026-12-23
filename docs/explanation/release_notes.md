@@ -11,8 +11,22 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   An answer that says something was not found, when none of the sources it was to use could be checked, is now delivered with a note that says so.
     *   When a source states the date of its data, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
     *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply whose web search failed says **Not checked** instead of "returned no results".
-    *   This covers chat and orchestrated answers.
-    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `test_request_coverage_absence_rule.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+    *   This covers chat, orchestrated answers and saved workflow tasks. A task's lines are in the workflow's reply, never in the output a later task or file uses. A workflow's answer check also names the gaps its answer states.
+    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py`, `test_request_coverage_absence_rule.py`, `test_workflow_request_coverage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
+### **(v1.0.381)**
+
+#### Bug Fixes
+
+*   **Workflows Wait on Their Own Work Without Asking You**
+    *   A workflow whose task waits on a background calculation now continues when the calculation ends. Before, it could restart itself every few seconds until its time limit and then fail.
+    *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
+    *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
+    *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
+    *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
+    *   Queued workflows are no longer held back by waiting ones.
+    *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)
 
 ### **(v1.0.377)**
 

@@ -10,6 +10,7 @@ from functions_analysis_access import (
     AnalysisResultUnavailable,
     analysis_source_snapshot,
 )
+from functions_call_outcomes import CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, coverage_note
 from functions_artifact_publication_status import public_publication_status
 from functions_workflow_result_sections import (
     _json_copy, persist_result_sections, public_analysis_validation, read_result_records,
@@ -19,7 +20,7 @@ from functions_workflow_result_store import (
     _quota_bytes, load_workflow_task_result, load_workflow_node_result, save_workflow_node_result,
     save_workflow_task_result,
 )
-from functions_workflow_validation import failed_workflow_tool_citation_count
+from functions_workflow_validation import failed_workflow_tool_citation_count, workflow_answer_inputs
 
 
 ANALYSIS_SOURCE_ACCESS_VERSION = "analysis-source-access-v1"
@@ -142,7 +143,7 @@ def _provenance_references(values):
     fields = {
         "id", "document_id", "document_name", "file_name", "scope", "scope_type", "scope_id",
         "group_id", "public_workspace_id", "version", "source_version", "source_revision", "etag", "_etag",
-        "citation_id", "plugin_name", "function_name", "tool_name", "success", "error_message",
+        "citation_id", "plugin_name", "function_name", "tool_name", "success", "outcome", "error_message",
         "page_number", "chunk_id",
     }
     references = []
@@ -152,6 +153,8 @@ def _provenance_references(values):
         ref = {key: value for key, value in item.items() if key in fields}
         if "success" in ref and not isinstance(ref["success"], bool):
             ref.pop("success", None)
+        if "outcome" in ref and ref["outcome"] not in (CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED):
+            ref.pop("outcome", None)
         if "error_message" in ref:
             if isinstance(ref["error_message"], str) and ref["error_message"].strip():
                 ref["error_message"] = ref["error_message"].strip()[:240]
@@ -355,6 +358,11 @@ def _build_task_result(result, identity, contract_version):
             analysis.get("analysis_result_version") == "analyze-final-v1"
             and (result.get("analysis_consumption") or {}).get("mode") != "format_only"
         )
+    answer_inputs = workflow_answer_inputs(result)
+    if answer_inputs:
+        # What the task's searches, reads and calls came to (from 1.0.425): its check and the
+        # lines under its answer read it.
+        envelope["answer_inputs"] = _json_copy(answer_inputs)
     if result.get("analysis_consumption"):
         envelope["analysis_consumption"] = _json_copy(result["analysis_consumption"])
     if isinstance(result.get("publication"), Mapping) and result["publication"].get("version") == 1:
@@ -712,6 +720,9 @@ def _workflow_reporting_summary(consumption):
 
 def workflow_result_summary(envelope, reference):
     """Small, non-secret history projection; full outputs stay in the result store."""
+    checked = coverage_note([
+        record for item in envelope.get("answer_inputs") or () for record in item.get("requests") or ()
+    ])
     summary = {
         "contract_version": envelope["contract_version"],
         "result_ref": dict(reference),
@@ -723,6 +734,8 @@ def workflow_result_summary(envelope, reference):
         "consumed_inputs": _json_copy(envelope.get("consumed_inputs") or []),
         "workflow_validation": _json_copy(envelope.get("workflow_validation") or {}),
         "task_completeness": _json_copy(envelope.get("task_completeness") or {}),
+        # The server's lines about what was checked for the answer (from 1.0.425).
+        **({"coverage_note": checked} if checked else {}),
         **({"document_selection": _json_copy(envelope["document_selection"])} if envelope.get("document_selection") else {}),
         **({"document_action_choice": _json_copy(envelope["document_action_choice"])} if envelope.get("document_action_choice") else {}),
     }

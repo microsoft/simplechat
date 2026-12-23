@@ -495,6 +495,7 @@
     "functions_orchestration_turn_ledger": "base",
     "functions_orchestration_usage": "services",
     "functions_orchestration_visuals": "base",
+    "functions_orchestration_waits": "base",
     "functions_orchestration_workflow_availability": "services",
     "functions_orchestration_workflow_context": "services",
     "functions_orchestration_workflow_handoff_decisions": "services",

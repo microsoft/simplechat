@@ -259,8 +259,8 @@ from functions_workflow_context import (
 )
 from functions_workflow_result_store import WorkflowResultStorageUnavailableError, WorkflowResultTooLargeError
 from functions_workflow_policy_errors import (
-    WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError,
-    safe_workflow_failure_summary, workflow_policy_failure, workflow_run_error_text,
+    WORKFLOW_FAILURE_FIELDS, WorkflowStatedFailure, WorkflowTaskPolicyError,
+    safe_workflow_failure_summary, workflow_policy_failure, workflow_run_error_text, workflow_task_failure,
 )
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_workflow_bindings import (
@@ -278,6 +278,7 @@ from functions_workflow_validation import (
 )
 from functions_workflow_execution import (
     WorkflowSuspended,
+    WorkflowWaitEnded,
     assert_workflow_execution_owned,
     current_workflow_execution,
     note_workflow_effect,
@@ -392,9 +393,11 @@ from functions_task_completeness import (
     ask_for_candidate, candidate_messages, check_and_correct, completeness_policy, public_completeness_report,
 )
 from functions_claim_check import TURN_PIECE
+from functions_call_outcomes import NOT_CHECKED, answer_input, request_coverage
+from functions_web_search_results import review_request_records
 from functions_workflow_answer_check import (
     RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, run_points_to_confirm,
-    task_answer_note, task_run_record,
+    answer_reads, task_answer_note, task_run_record,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -445,9 +448,29 @@ def _is_authorized_workflow_conversation(conversation, workflow):
     return str((conversation or {}).get('user_id') or '').strip() == str((workflow or {}).get('user_id') or '').strip()
 
 
+# What a durable run's record says of its state. The runtime alone writes these, from the run's
+# control record (functions_workflow_runtime), so a reader never sees the two disagree.
+_RUNTIME_OWNED_RUN_FIELDS = ('status', 'success', 'completed_at', 'runtime', 'runtime_version')
+
+
+def _keep_runtime_run_state(workflow, run_record):
+    """The record to save for a durable run: the runner's work, the runtime's state (from 1.0.381).
+
+    Until then every pass of the runner wrote ``running`` over the wait the runtime had just
+    written, so the record went back and forth and the runtime could not see which wait it had
+    shown before.
+    """
+    if current_workflow_execution() is None:
+        return run_record
+    saved = _get_workflow_run_record(workflow, run_record.get('id')) or {}
+    return {**run_record, **{field: saved[field] for field in _RUNTIME_OWNED_RUN_FIELDS if field in saved}}
+
+
 def _save_workflow_run_record(workflow, run_record):
     assert_workflow_execution_owned()
-    run_record = _preserve_workflow_run_cancellation_request(workflow, run_record)
+    run_record = _keep_runtime_run_state(
+        workflow, _preserve_workflow_run_cancellation_request(workflow, run_record),
+    )
     workflow_checkpoint_scope_guard(run_record)
     if _get_workflow_scope(workflow) == 'group':
         return save_group_workflow_run(_get_workflow_group_id(workflow), run_record)
@@ -4148,7 +4171,7 @@ def _prepare_workflow_url_access_context(workflow, settings, conversation_id, ru
     thought_content = (
         f'Reviewed {pages_reviewed} workflow URL source page(s)'
         if pages_reviewed
-        else 'URL Access did not add workflow page evidence'
+        else f'{NOT_CHECKED}: no workflow page was read'
     )
     thought_detail = f"skipped={pages_skipped} | reason={url_access_context['source_review_result'].get('skipped_reason') or 'none'}"
     _add_workflow_activity_thought(
@@ -4187,6 +4210,12 @@ def _attach_workflow_url_access_result(execution_result, url_access_context=None
     if source_review_result:
         execution_result['source_review'] = compact_source_review_result_for_metadata(source_review_result)
         execution_result['web_search_citations'] = list(source_review_result.get('citations') or [])
+        pages = request_coverage(review_request_records(source_review_result, research=False))
+        if pages:
+            # One record for each page the task named: read, or not checked and why.
+            execution_result['answer_inputs'] = [
+                *(execution_result.get('answer_inputs') or []), answer_input('url_access', pages),
+            ]
     return execution_result
 
 
@@ -7713,6 +7742,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             contract=contract, evidence=evidence, policy=policy, answer_again=answer_again,
             invoke=invoke, validate=validate, checkpoint=checkpoint, saved_state=saved, recheck=recheck,
             run_record=task_run_record(task, earlier_tasks, reads), results=tuple(reads),
+            gathered=answer_reads(envelope.get('answer_inputs'), evidence, earlier_tasks),
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',
                 level=logging.WARNING, extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'error_type': error_type},
@@ -13149,12 +13179,15 @@ def _execute_workflow_task_sequence(
                             actor_user_id=actor_id, run_id=run_id,
                         )
                     except WorkflowOutputUnavailable as exc:
-                        durable.store.wait(durable.lease.token, state='paused', gate={
-                            'id': uuid.uuid4().hex, 'kind': 'pause', 'unit_id': task_unit_key,
-                            'input_digest': (durable.check().get('units') or {}).get(task_unit_key, {}).get('input_digest', ''),
-                            'reason': str(exc), 'choices': ['cancel'],
-                        })
-                        raise WorkflowSuspended('paused') from exc
+                        # Nothing a person decides brings the output back, so the task fails with the
+                        # cause. Before 1.0.381 it paused, and all the person could do was cancel.
+                        log_event(
+                            '[WORKFLOW_RUNNER] A background output gave no result to use',
+                            extra={'run_id': run_id, 'task_id': task_id, 'error_code': exc.code, 'detail': str(exc)},
+                            level=logging.WARNING,
+                        )
+                        durable.invalidate_task(task_unit_key)
+                        raise
                     if refreshed is None:
                         envelope['context_budget'] = context_budget
                         envelope['consumed_inputs'] = consumed_inputs
@@ -13173,7 +13206,12 @@ def _execute_workflow_task_sequence(
                                                      workflow_result=pending_summary, consumed_inputs=consumed_inputs)
                             durable._attempt(attempt_count, state='waiting_output', workflow_result=pending_summary,
                                              consumed_inputs=consumed_inputs)
-                        durable.wait_for_output(task_unit_key, pending_workflow_output_references(task_result))
+                        try:
+                            durable.wait_for_output(task_unit_key, pending_workflow_output_references(task_result))
+                        except WorkflowWaitEnded:
+                            # The work never ended within the wait's own limit: the task failed.
+                            durable.invalidate_task(task_unit_key)
+                            raise
                     task_result = refreshed
                     durable.replace_unit_result(task_unit_key, task_result)
                     envelope = build_workflow_task_result(
@@ -13283,6 +13321,18 @@ def _execute_workflow_task_sequence(
                     consumed_inputs=consumed_inputs,
                 )
                 raise RuntimeError(message) from exc
+            except WorkflowStatedFailure as exc:
+                # The task failed for a cause it states, so nothing went wrong with saving its
+                # result. The cause goes on to the run and the chat as it is (from 1.0.381).
+                stated = workflow_task_failure(exc, task_effect='possible')
+                _save_workflow_task_run_item(
+                    workflow, run_id, task, 'failed', attempt_count=attempt_count,
+                    error=stated['error'], error_code=stated['error_code'],
+                    failure_phase=stated['failure_phase'], failure_summary=stated,
+                    created_at=created_at, runner_audit=runner_audit,
+                    consumed_inputs=consumed_inputs, context_budget=context_budget,
+                )
+                raise
             except (AzureError, WorkflowResultStorageUnavailableError, ValueError, TypeError) as exc:
                 message = (
                     'The full task result exceeds the configured artifact-size limit.'
