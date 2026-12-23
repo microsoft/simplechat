@@ -1046,6 +1046,8 @@ export interface AdminNavGroup {
 export interface WorkspaceRef {
     id: string;
     name: string;
+    /** A legal workspace that keeps its own copy of the conversations that use it. */
+    keeps_case_record?: boolean;
 }
 
 /** How the AI notice may be dismissed. Mirrors `AI_NOTICE_FREQUENCIES`. */

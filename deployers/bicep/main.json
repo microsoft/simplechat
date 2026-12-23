@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.44.1.10279",
-      "templateHash": "864966233301175946"
+      "templateHash": "1626403542010704898"
     }
   },
   "parameters": {
@@ -1767,7 +1767,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "5458148041967398717"
+              "templateHash": "11841674779769521288"
             }
           },
           "parameters": {
@@ -2180,6 +2180,16 @@
                 "defaultTtl": null
               },
               {
+                "name": "case_conversation_records",
+                "partitionKeyPath": "/record_key",
+                "defaultTtl": null,
+                "excludedPaths": [
+                  "/conversation/*",
+                  "/message/*",
+                  "/thought/*"
+                ]
+              },
+              {
                 "name": "content_screening",
                 "partitionKeyPath": "/partition_key",
                 "defaultTtl": null
@@ -2260,7 +2270,7 @@
               "apiVersion": "2023-04-15",
               "name": "[format('{0}/{1}/{2}', toLower(format('{0}-{1}-cosmos', parameters('appName'), parameters('environment'))), 'SimpleChat', variables('cosmosContainers')[copyIndex()].name)]",
               "properties": {
-                "resource": "[union(createObject('id', variables('cosmosContainers')[copyIndex()].name, 'partitionKey', createObject('paths', createArray(variables('cosmosContainers')[copyIndex()].partitionKeyPath))), if(equals(variables('cosmosContainers')[copyIndex()].defaultTtl, null()), createObject(), createObject('defaultTtl', variables('cosmosContainers')[copyIndex()].defaultTtl)), if(contains(variables('cosmosContainers')[copyIndex()], 'compositeIndexes'), createObject('indexingPolicy', createObject('indexingMode', 'consistent', 'automatic', true(), 'includedPaths', createArray(createObject('path', '/*')), 'excludedPaths', createArray(createObject('path', '/\"_etag\"/?')), 'compositeIndexes', variables('cosmosContainers')[copyIndex()].compositeIndexes)), createObject()))]",
+                "resource": "[union(createObject('id', variables('cosmosContainers')[copyIndex()].name, 'partitionKey', createObject('paths', createArray(variables('cosmosContainers')[copyIndex()].partitionKeyPath))), if(equals(variables('cosmosContainers')[copyIndex()].defaultTtl, null()), createObject(), createObject('defaultTtl', variables('cosmosContainers')[copyIndex()].defaultTtl)), if(contains(variables('cosmosContainers')[copyIndex()], 'compositeIndexes'), createObject('indexingPolicy', createObject('indexingMode', 'consistent', 'automatic', true(), 'includedPaths', createArray(createObject('path', '/*')), 'excludedPaths', createArray(createObject('path', '/\"_etag\"/?')), 'compositeIndexes', variables('cosmosContainers')[copyIndex()].compositeIndexes)), createObject()), if(contains(variables('cosmosContainers')[copyIndex()], 'excludedPaths'), createObject('indexingPolicy', createObject('indexingMode', 'consistent', 'automatic', true(), 'includedPaths', createArray(createObject('path', '/*')), 'excludedPaths', map(concat(coalesce(tryGet(variables('cosmosContainers')[copyIndex()], 'excludedPaths'), createArray()), createArray('/\"_etag\"/?')), lambda('path', createObject('path', lambdaVariables('path')))))), createObject()))]",
                 "options": "[if(equals(parameters('capacityMode'), 'serverless'), createObject(), createObject('autoscaleSettings', createObject('maxThroughput', parameters('containerAutoscaleMaxThroughput'))))]"
               },
               "dependsOn": [

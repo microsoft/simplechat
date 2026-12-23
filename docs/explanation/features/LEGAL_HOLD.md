@@ -78,6 +78,7 @@ An item that should not be in the group, such as a file uploaded by mistake, can
 - For a document that came from file sync, the remote file is ignored from then on, so it does not come back.
 - A `held_item_deleted` activity record keeps the item's name, type, ID and versions, both people, the reason and the case number. The approval request is kept too.
 - The delete is permanent. There is no recovery period.
+- Conversations are not changed. What an answer quoted from the item stays in the conversation, and in the copy a legal workspace keeps (see [LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)).
 
 ### API
 

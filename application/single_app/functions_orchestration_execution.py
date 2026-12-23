@@ -341,6 +341,7 @@ _AFTER_CLOSE_RETRY_STATE = "retry_attempt_state"
 _AFTER_PUBLISH_CONVERSATION_TOUCH = "conversation_touch"
 _AFTER_PUBLISH_SHARED_THREAD_MIRROR = "shared_thread_mirror"
 _AFTER_PUBLISH_USAGE_REPORT = "usage_report"
+_AFTER_PUBLISH_CASE_RECORD = "case_record"
 
 
 def _log_failure(message, record, error, *, stage="execution"):
@@ -2753,6 +2754,16 @@ class HarnessExecution:
                 _log_failure(
                     "A published answer could not be mirrored to its shared conversation.",
                     self.record, exc, stage=_AFTER_PUBLISH_SHARED_THREAD_MIRROR,
+                )
+            try:
+                # The run's document use was recorded when its plan ended, before this answer existed.
+                from functions_case_records import keep_turn
+
+                keep_turn(self.record["conversation_id"], used_workspace=True)
+            except Exception as exc:
+                _log_failure(
+                    "A published answer could not be kept for its case.", self.record, exc,
+                    stage=_AFTER_PUBLISH_CASE_RECORD,
                 )
             try:
                 # Usage reporting counts plans like any other reply, once per run and model.

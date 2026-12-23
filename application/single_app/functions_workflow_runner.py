@@ -379,6 +379,7 @@ from functions_source_review import (
     validate_url_access_request,
 )
 from functions_thoughts import ThoughtTracker
+from functions_case_records import keep_collected_turn
 from functions_workspace_conversation_usage import set_workspace_usage_conversation, workspace_usage_scope
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
@@ -13943,7 +13944,7 @@ def run_personal_workflow(workflow, trigger_source='manual', user_roles=None, ac
         ),
         workspace_usage_scope(
             execution_actor_id, workflow.get('conversation_id'), source='workflow',
-            run_id=resolved_run_id, workflow_id=workflow.get('id'),
+            run_id=resolved_run_id, workflow_id=workflow.get('id'), after=keep_collected_turn,
         ),
     ):
         try:

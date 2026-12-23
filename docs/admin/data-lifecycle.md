@@ -216,6 +216,7 @@ recording, and neither can be turned off while a group is on hold. Let **Past co
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
 and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
 One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
+What an answer already quoted from it stays in the conversation.
 In the group, its Owner and Admins use the **Legal hold** section, which also lists the history; in Control Center, use the
 group's **Legal hold** tab. To ask for one item, open the document or prompt, marked **Kept: legal hold**, and choose **Ask to delete**. An agent memory is requested through the API; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
@@ -226,10 +227,16 @@ can delete the workspace or the conversations that used its documents. One docum
 memory can still be deleted by two people. This includes administrators, and retention removes nothing. Turning legal workspaces off stops new
 ones; existing ones stay legal and on hold.
 
+**Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
+conversations that use its documents. Members see a line in chat while a workspace keeps the
+conversation. Nobody can read or delete more than before. The copies add writes to Azure Cosmos DB for
+each turn in a legal workspace. Turning this off keeps the copies that exist and stops new ones. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
+
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
+| Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A

@@ -389,6 +389,13 @@ var cosmosContainers = [
     defaultTtl: null
   }
   {
+    name: 'case_conversation_records'
+    partitionKeyPath: '/record_key'
+    defaultTtl: null
+    // The stored copies are never searched by their content. Mirrors config.py.
+    excludedPaths: ['/conversation/*', '/message/*', '/thought/*']
+  }
+  {
     name: 'content_screening'
     partitionKeyPath: '/partition_key'
     defaultTtl: null
@@ -495,6 +502,18 @@ resource cosmosContainer 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/con
         ]
         #disable-next-line BCP187 // conditional container metadata includes composite indexes only where required
         compositeIndexes: container.compositeIndexes
+      }
+    } : {}, contains(container, 'excludedPaths') ? {
+      indexingPolicy: {
+        indexingMode: 'consistent'
+        automatic: true
+        includedPaths: [
+          {
+            path: '/*'
+          }
+        ]
+        #disable-next-line BCP187 // only containers that exclude paths have this property
+        excludedPaths: map(concat(container.?excludedPaths ?? [], ['/"_etag"/?']), path => { path: path })
       }
     } : {})
     options: capacityMode == 'serverless' ? {} : {
