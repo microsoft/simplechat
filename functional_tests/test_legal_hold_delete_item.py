@@ -2,8 +2,8 @@
 # test_legal_hold_delete_item.py
 """
 Functional test for deleting one item on legal hold with two people.
-Version: 1.0.385
-Implemented in: 1.0.385
+Version: 1.0.413
+Implemented in: 1.0.413
 
 This test ensures that a document with its versions, a prompt or an agent memory on legal hold is
 deleted only after a different person approves it, that the approval covers that item alone, that
@@ -179,6 +179,9 @@ with offline_app_imports(), ExitStack() as stack:
     check(ignored.call_count == 1 and ignored.call_args.args[1:3] == ("a.txt", True), str(ignored.mock_calls))
     check({call.kwargs["document_id"] for call in chunks.mock_calls} == {"a1", "a2"}, str(chunks.mock_calls))
     check(decide(prompt_request).status_code == 200 and names(prompt_rows) == {"p2"}, "The prompt.")
+    # A legal workspace's hold can't be released, but one of its items can still be deleted by two people.
+    group_rows.upsert_item({**group(), "workspace_type": "legal"})
+    check(not hold.hold_can_be_released(group()), "The group must count as a legal workspace.")
     check(decide(memory_request).status_code == 200 and names(facts) == {"f2"}, "The memory.")
     check(hold.active_hold(group())["reason"] == "Audit", "The hold must stay.")
     held(lambda: documents.delete_document_revision("adam", "b1", group_id="case"), "Another document")

@@ -153,6 +153,7 @@ def test_the_policy_matches_the_classic_gates(env, workspaces, creation, require
     assert hints == {
         "schema_version": 1,
         "can_create": refusal is None,
+        "can_create_legal_workspace": False,
         "can_request_to_join": FLAG_VALUES[workspaces] is True,
     }
 
@@ -183,7 +184,7 @@ def test_settings_that_are_not_a_dict_refuse_everything(env):
     for settings in (None, [], "enable_group_creation"):
         assert policy.group_creation_refusal(settings, ["User", "CreateGroups"]) == policy.GROUP_CREATION_DISABLED
         assert policy.build_group_directory_hints(settings, ["User"]) == {
-            "schema_version": 1, "can_create": False, "can_request_to_join": False,
+            "schema_version": 1, "can_create": False, "can_create_legal_workspace": False, "can_request_to_join": False,
         }
 
 

@@ -23,6 +23,8 @@ export const HOLD_CASE_NUMBER_MAX_LENGTH = 100;
 
 export interface LegalHoldState {
     hold: LegalHold | null;
+    /** False for a legal workspace, whose hold can't be released. */
+    release_possible: boolean;
     release_request: {
         id: string;
         reason?: string;

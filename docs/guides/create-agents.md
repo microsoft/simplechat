@@ -1,32 +1,14 @@
 ---
 layout: showcase-page
-title: "Create Agents"
+title: "Create agents"
 permalink: /guides/create-agents/
-menubar: docs_menu
-accent: teal
-eyebrow: "How-To Guide"
 description: "Use this guide when you want a repeatable process for creating focused agents, attaching the right actions, and validating their behavior before wider rollout."
-hero_icons:
-  - bi-robot
-  - bi-tools
-  - bi-clipboard-check
-hero_pills:
-  - Global, group, and personal scope
-  - Focused instructions over generic prompts
-  - Validate before publishing
-hero_links:
-  - label: "First agent tutorial"
-    url: /guides/create-your-first-agent/
-    style: primary
-  - label: "Admin configuration"
-    url: /admin_configuration/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/create_agents/
 ---
 
-Create agents around a specific job to be done, not around a vague persona. The most reliable agents in Simple Chat have narrow instructions, deliberate tool access, and a test set that proves they behave the way you expect.
+Create agents around a specific job to be done, not around a vague persona. The most reliable agents in SimpleChat have narrow instructions, deliberate tool access, and a test set that proves they behave the way you expect.
 
 <section class="latest-release-card-grid">
 		<article class="latest-release-card">

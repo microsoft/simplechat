@@ -12,6 +12,7 @@ plugin callers depend on.
 
 import ast
 import sys
+import typing
 from pathlib import Path
 
 
@@ -53,12 +54,13 @@ def load_create_group_wrapper(call_log):
         '__builtins__': __builtins__,
         'Dict': dict,
         'Any': object,
+        'Optional': typing.Optional,
         '_require_group_workspaces_enabled': lambda: call_log.append(('require_group_workspaces_enabled', None)) or {'enabled': True},
         '_require_group_creation_enabled': lambda settings=None: call_log.append(('require_group_creation_enabled', settings)) or settings,
         '_require_current_user_info': lambda: call_log.append(('require_current_user_info', None)) or actor_user,
-        'create_group': lambda name, description: call_log.append((
+        'create_group': lambda name, description, workspace_fields=None: call_log.append((
             'create_group',
-            {'name': name, 'description': description},
+            {'name': name, 'description': description, 'workspace_fields': workspace_fields},
         )) or {
             'id': 'group-1',
             'name': name,
@@ -97,6 +99,7 @@ def test_create_group_wrapper_exists_and_normalizes_inputs():
     assert call_log[3][1] == {
         'name': 'Untitled Group',
         'description': 'Example description',
+        'workspace_fields': None,
     }
     assert call_log[4][1]['actor_user'] == actor_user
     assert call_log[4][1]['group_doc'] == created_group

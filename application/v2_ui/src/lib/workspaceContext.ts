@@ -69,6 +69,9 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
         owner: { display_name: string; email: string };
         hero_color: string;
         logo_url: string | null;
+        /** `legal` for an investigation or a case; `legal_since` is when it became one. */
+        workspace_type?: 'standard' | 'legal';
+        legal_since?: string | null;
     };
     role: GroupWorkspaceRole;
     status: GroupWorkspaceStatus;

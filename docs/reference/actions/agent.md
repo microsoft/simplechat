@@ -9,7 +9,7 @@ version: "0.261.093"
 
 <!-- action-slug: agent -->
 
-## What this action does
+## What it does
 
 **Call agent** gives a local SimpleChat agent a tool for asking one configured
 agent to complete a task. The caller receives the specialist's result and can
@@ -19,12 +19,29 @@ second conversation.
 Implemented in version: **0.261.093**. The application version is recorded in
 `application/single_app/config.py`.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** a task needs a specialist with its own instructions, model, knowledge, or tools.
+- **Choose something else when** one agent with the right actions can do the work: delegation adds a call and time.
 
 Use separate specialists when they need different instructions, models, assigned
 knowledge, or approved tools. For example, a report-writing agent can ask a
 financial-analysis agent for a calculation, then explain the result in the report.
 Give each specialist only the actions needed for its job.
+
+## Example request
+
+> Ask the finance analyst agent for the quarter's margin, then write it up for the board summary.
+
+## What an admin sets up
+
+- No credentials. Choose the target agent; access to it is checked again on every call.
+- Personal, group, or global scope decides which agents it may call.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** doesn't offer Call agent to **Use an action** steps. A plan hands work to an agent with an **Ask an agent** step instead.
 
 ## Configuration
 
@@ -64,7 +81,7 @@ Nested calls share a maximum of **10 delegated attempts per root turn**, with at
 most **3 delegation levels**. A call has a **120-second deadline**, including any
 calls it makes in turn. Self-calls and ancestor loops are rejected.
 
-The same rules apply to chat, streaming chat, agent workflows, and V2
+The same rules apply to chat, streaming chat, agent workflows, and Modern interface
 orchestration. Local cancellation stops waiting for nested work, but it cannot
 undo a write already performed by a tool or guarantee that a remote provider
 rolls back an accepted request.

@@ -1779,7 +1779,9 @@ def download_blob_content(blob_container: str, blob_path: str) -> bytes:
     return blob_client.download_blob().readall()
 
 
-def create_group_for_current_user(name: str, description: str = "") -> Dict[str, Any]:
+def create_group_for_current_user(
+    name: str, description: str = "", workspace_fields: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     settings = _require_group_workspaces_enabled()
     _require_group_creation_enabled(settings)
 
@@ -1787,7 +1789,7 @@ def create_group_for_current_user(name: str, description: str = "") -> Dict[str,
     normalized_description = str(description or "").strip()
     current_user = _require_current_user_info()
 
-    group_doc = create_group(normalized_name, normalized_description)
+    group_doc = create_group(normalized_name, normalized_description, workspace_fields)
     _notify_group_created(group_doc=group_doc, actor_user=current_user)
     return group_doc
 

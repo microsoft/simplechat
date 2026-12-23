@@ -47,7 +47,10 @@ class HoldServer:
     """The hold routes, as the server answers them, for whichever page is under test."""
 
     def __init__(self, hold=None, read=True):
-        self.state = {"hold": copy.deepcopy(hold), "release_request": None, "past_conversations_read": read}
+        self.state = {
+            "hold": copy.deepcopy(hold), "release_possible": bool(hold), "release_request": None,
+            "past_conversations_read": read,
+        }
         self.calls = []
         self.refusal = None
         self.history = []
@@ -77,6 +80,7 @@ class HoldServer:
             route.fulfill(status=201, json=self.state)
         elif method == "POST":
             self.state["hold"] = {**HOLD, "reason": body["reason"], "case_number": body["case_number"]}
+            self.state["release_possible"] = True
             route.fulfill(status=201, json=self.state)
         else:
             route.fulfill(json=self.state)
@@ -159,7 +163,7 @@ def test_a_hold_someone_else_placed_first_is_read_again(page):
     ui.open("/groups/group-a/legal-hold")
     panel(page).get_by_role("button", name="Place on legal hold").click()
     server.refusal = (409, "This group is already on legal hold.")
-    server.state["hold"] = copy.deepcopy(HOLD)
+    server.state.update(hold=copy.deepcopy(HOLD), release_possible=True)
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Reason (required)").fill("Second matter")
     dialog.get_by_role("button", name="Place hold").click()
@@ -182,6 +186,15 @@ def test_the_section_is_absent_where_hold_cannot_be_used(page, role, features):
     expect(page.get_by_role("link", name="Legal hold")).to_have_count(0)
     expect(panel(page)).to_have_count(0)
     assert not server.calls
+
+
+def test_a_legal_workspace_says_its_hold_cannot_be_released(page):
+    server = HoldServer(hold=HOLD)
+    server.state["release_possible"] = False
+    ui = with_hold(GroupSettingsFixture)(page, server)
+    ui.open("/groups/group-a/legal-hold")
+    expect(panel(page).get_by_text("its hold can't be released")).to_be_visible()
+    expect(panel(page).get_by_role("button", name="Ask to release the hold")).to_have_count(0)
 
 
 def test_the_history_shows_what_happened_to_each_request(page):

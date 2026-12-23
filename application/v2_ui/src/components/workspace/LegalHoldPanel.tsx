@@ -135,6 +135,8 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                         )}
                         {!hold ? (
                             <GlassButton size="sm" variant="primary" disabled={disabled || loading} onClick={() => open('place')}>Place on legal hold</GlassButton>
+                        ) : !state.release_possible ? (
+                            <p className="text-sm text-text-2">This is a legal workspace, so its hold can&apos;t be released.</p>
                         ) : !request ? (
                             <GlassButton size="sm" disabled={disabled || loading} onClick={() => open('release')}>Ask to release the hold</GlassButton>
                         ) : null}

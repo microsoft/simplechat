@@ -90,7 +90,7 @@ PEOPLE = {
 EXPECTED_DIRECTORY_QUERY = (
     "SELECT c.id, c.name, c.description, "
     "c.owner.id AS ownerId, c.owner.displayName AS ownerDisplayName, "
-    "c.heroColor, c.logoVersion, "
+    "c.heroColor, c.logoVersion, c.workspace_type, "
     "(IS_STRING(c.logoBase64) AND LENGTH(TRIM(c.logoBase64)) > 0) AS logoPresent, "
     "ARRAY_LENGTH(c.users) AS memberCount, "
     "ARRAY(SELECT VALUE u FROM u IN c.users WHERE u.userId = @user_id) AS callerUsers, "
@@ -196,6 +196,7 @@ def project_directory_record(document, user_id):
     put("ownerDisplayName", _path(document, "owner", "displayName"))
     put("heroColor", _path(document, "heroColor"))
     put("logoVersion", _path(document, "logoVersion"))
+    put("workspace_type", _path(document, "workspace_type"))
     logo = _path(document, "logoBase64")
     row["logoPresent"] = isinstance(logo, str) and len(logo.strip()) > 0
     users = _path(document, "users")
@@ -337,6 +338,7 @@ class GroupDirectoryEnvironment:
         self.logs = []
         self.user_settings_writes = []
         self.activity = Recorder("functions_activity_logging")
+        self.legal_workspaces = []
         self.directory_users = {}
         self.directory_failure = None
         self.directory_calls = []
@@ -648,6 +650,9 @@ def group_directory_environment():
             ),
         }))
 
+        env.activity.log_legal_workspace_created = lambda **record: env.legal_workspaces.append(record)
+        _load(stack, "functions_legal_workspace_policy")
+        _load(stack, "functions_legal_workspace")
         policy = _load(stack, "functions_group_directory_policy")
         directory = _load(stack, "functions_group_directory")
         routes = _load(stack, "route_backend_group_directory")

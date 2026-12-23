@@ -1,3 +1,8 @@
+---
+layout: page
+title: "Archived release notes"
+description: "Release notes for versions before v0.230.001, from v0.229.063 back to v0.190.1, kept as they were published."
+---
 <!-- BEGIN archive_release_notes.md BLOCK -->
 
 Release notes for versions **before v0.230.001**, split out of the [current release notes]({{ '/explanation/release_notes/' | relative_url }}) to keep that page readable. Entries below are unchanged from when they were published, running from v0.229.063 back to v0.190.1.
@@ -550,7 +555,7 @@ For anything newer, see the [current release notes]({{ '/explanation/release_not
 *   **Other Minor UI/UX and Documentation Fixes**
     *   Various small improvements and typo fixes across admin UI, documentation, and error handling, contributing to a more polished and reliable user experience.
 
-# Feature Release
+## Feature Release
 
 ### **(v0.214.001)**
 

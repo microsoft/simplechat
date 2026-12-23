@@ -119,12 +119,14 @@ def test_control_center_is_for_its_administrators(world):
 
 def test_a_hold_is_placed_once_and_recorded(world):
     assert world.client.get(GROUP).get_json() == {
-        "hold": None, "release_request": None, "past_conversations_read": False,
+        "hold": None, "release_possible": False, "release_request": None, "past_conversations_read": False,
     }
     world.backfill = {"full_completed_at": "2026-12-20T02:09:00Z"}
     placed = world.client.post(GROUP, json={"reason": "Audit", "case_number": "24-1"})
     assert placed.status_code == 201 and placed.get_json()["past_conversations_read"] is True
-    assert world.client.get(GROUP).get_json()["hold"]["case_number"] == "24-1"
+    assert placed.get_json()["release_possible"] is True
+    shown = world.client.get(GROUP).get_json()
+    assert shown["hold"]["case_number"] == "24-1" and shown["release_possible"] is True
     assert world.client.post(GROUP, json={"reason": "Again"}).status_code == 409
     assert [entry["reason"] for entry in world.recorded] == ["Audit"]
 
@@ -180,6 +182,20 @@ def test_the_history_is_for_the_same_people(world):
     assert world.client.get("/api/v2/control-center/groups/other/legal-hold/history").status_code == 404
     world.settings = {}
     assert world.client.get(f"{CENTER}/history").status_code == 403
+
+
+def test_a_legal_workspace_does_not_offer_a_release(world):
+    world.group["workspace_type"] = "legal"
+    placed = world.client.post(GROUP, json={"reason": "Audit"})
+    assert placed.status_code == 201 and placed.get_json()["release_possible"] is False
+    assert world.client.get(CENTER).status_code == 403
+    world.control_center = True
+    for path in (GROUP, CENTER):
+        shown = world.client.get(path).get_json()
+        assert shown["hold"]["active"] is True and shown["release_possible"] is False
+        # The approvals stub has nothing to create a request with, so reaching it would be a 500.
+        refused = world.client.post(f"{path}/release-request", json={"reason": "Closed"})
+        assert refused.status_code == 409 and "legal workspace" in refused.get_json()["error"]
 
 
 def test_the_setting_and_storage_errors(world):

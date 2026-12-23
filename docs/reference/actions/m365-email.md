@@ -9,7 +9,7 @@ version: "0.261.321"
 
 <!-- action-slug: m365-email -->
 
-## What this action does
+## What it does
 
 Microsoft 365 Email provides mail reading and search, read-state updates, and
 message composition/delivery using delegated access. It does not expose
@@ -19,6 +19,26 @@ Use it for mailbox context, drafting a response, or marking a message read.
 The user must have the Microsoft 365 permissions required by the chosen
 operation; a shared conversation never gives participants access to the user's
 mailbox credentials.
+
+## When to use it
+
+- **Choose it when** people want to find a message, summarize a thread, or draft a reply in chat.
+- **Choose something else when** messages must go out with no one reviewing them, from a shared account: the action uses the asking person's own mailbox.
+
+## Example request
+
+> Summarize the emails from Contoso this week and draft a reply that confirms Thursday's delivery.
+
+## What an admin sets up
+
+- Microsoft 365 turned on under Admin Settings > Enterprise Connections, with the delegated Microsoft Graph permissions for the operations you enable.
+- Turn on only the operations the agent needs, and keep a manual-review delivery mode where messages must be checked before they leave.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+- **Workflows** with a Microsoft 365 **Run as** account, which run as that person after they approve.
 
 ## Configure and use
 
@@ -131,8 +151,7 @@ recent" for a search.
 
 Only an `https` link from Microsoft Graph becomes a link, and stored citations
 hold no message body. Answer guidance avoids routine source-provenance introductions,
-but still requires citations and disclosures about uncertainty or incomplete coverage. See
-[Microsoft 365 Source Citations](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/M365_SOURCE_CITATIONS.md).
+but still requires citations and disclosures about uncertainty or incomplete coverage.
 
 ## Failure and approval behavior
 
@@ -175,13 +194,13 @@ and do not create an extra confirmation. A legacy pending action without enough
 stored authorization context must be cancelled and prepared again.
 
 
-## V2 action configuration
+## Modern interface action configuration
 
-The V2 editor registers this as a native Microsoft 365 action instead of relying on the legacy Microsoft Graph action. Capability switches come from the action catalogue and are stored under `additionalFields.m365_capabilities`, so owners can expose only the calendar, email, file, or site operations this action needs.
+The Modern interface editor registers this as a native Microsoft 365 action instead of relying on the legacy Microsoft Graph action. Capability switches come from the action catalogue and are stored under `additionalFields.m365_capabilities`, so owners can expose only the calendar, email, file, or site operations this action needs.
 
 The Microsoft Graph endpoint is read-only and derived from the deployment cloud: commercial deployments use `graph.microsoft.com`, and US Government deployments use `graph.microsoft.us`. Custom cloud endpoint behavior follows the deployment's configured Microsoft 365 runtime instead of being edited per action.
 
-Connection testing appears in **Authentication**, after the delegated or workflow identity choice. The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
+Connection testing appears in **Authentication**, after the delegated or workflow identity choice. The Modern interface editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 ## Related
 
