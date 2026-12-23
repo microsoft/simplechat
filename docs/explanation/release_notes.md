@@ -14,6 +14,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Group approval, the version limit and deleting work as they do for charts. Uploaded images are not affected.
     *   Saving copies the image's files to the workspace's Blob Storage. Without Blob Storage, an image can't be saved.
     *   (Ref: `functions_saved_images.py`, `functions_saved_image_files.py`, `route_backend_saved_blocks.py`, `ImageEditor.tsx`, `useSavedImageItem.ts`, `chat-workspace-save.js`, `test_saved_image_artifacts.py`, `test_v2_saved_images.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+### **(v1.0.417)**
+
+#### New Features
+
+*   **SimpleChat Can Serve Imagery Tiles for Maps**
+    *   SimpleChat can now fetch the pictures for a map's imagery layers, from Microsoft's public Planetary Computer catalog or your own GeoCatalog. People's browsers never contact a catalog.
+    *   This is more groundwork. Agents can't add layers yet and maps don't draw them; both come in later versions.
+    *   A new section in Admin Settings, **Actions**, **Imagery Layers on Maps**, turns it on and limits how many tiles one person can load. It is off by default.
+    *   (Ref: `functions_map_layers.py`, `route_backend_map_layers.py`, `functions_planetary_computer.py`, `test_map_layer_tiles.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
 
 ### **(v1.0.408)**
 

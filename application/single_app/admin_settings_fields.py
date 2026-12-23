@@ -6441,6 +6441,45 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_planetary_computer_action", "equals": True},
         },
     ],
+    "map-imagery-card": [
+        {
+            "key": "enable_map_raster_layers",
+            "type": "switch",
+            "label": "Enable Imagery Layers on Maps",
+            "help": (
+                "Lets maps show imagery layers, such as a satellite scene, from the catalogs your Planetary Computer "
+                "actions read. SimpleChat fetches the pictures, so people's browsers never contact a catalog. Anyone "
+                "who can open a map sees its layers while the action that added them is on. While this is off, maps "
+                "show no imagery layers."
+            ),
+            "default": False,
+        },
+        {
+            "key": "map_layer_tile_limit_per_user",
+            "type": "number",
+            "group": "Limits",
+            "label": "Tiles per Person",
+            "help": (
+                "How many map tiles SimpleChat fetches from a catalog for one person in the time below. A screen of "
+                "imagery is about 20 tiles. Each worker process counts separately."
+            ),
+            "default": 600,
+            "min": 10,
+            "max": 100000,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
+            "key": "map_layer_tile_limit_window_seconds",
+            "type": "number",
+            "group": "Limits",
+            "label": "Limit Window (seconds)",
+            "help": "The length of time the limit covers. 300 seconds is 5 minutes.",
+            "default": 300,
+            "min": 60,
+            "max": 86400,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+    ],
     # --- Inbound MCP ------------------------------------------------------
     #
     # The whole card is gated by ENABLE_MCP_UI, an App Service application

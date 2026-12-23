@@ -72,7 +72,7 @@ its error text. The values stay in the conversation's record of the call.
 
 ## Endpoints confirmed
 
-Checked on 2026-12-21.
+Checked on 2026-12-21, and the rows marked with a later date then.
 
 | Endpoint | How it was confirmed |
 | --- | --- |
@@ -81,11 +81,15 @@ Checked on 2026-12-21.
 | Public preview, point value and TileJSON: `/api/data/v1/item/preview.png`, `/item/point/{lon},{lat}`, `/item/tilejson.json` | Called; not used in this version |
 | Public class legend: `GET /api/data/v1/legend/classmap/{name}` | Called; the colours are in code |
 | Public mosaic registration and area statistics | Not called |
-| GeoCatalog STAC under `/stac`, `api-version=2026-04-15`, render options at `/collections/{id}/configurations/render-options` | Published reference only |
-| GeoCatalog token scopes: `https://geocatalog.spatio.azure.com/.default`, and `.azure.us` in Azure Government | Published reference only |
+| Public scene tiles: `/api/data/v1/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp` | Called on 2026-12-22 |
+| GeoCatalog STAC under `/stac`, `api-version=2026-04-15`, render options at `/collections/{id}/configurations/render-options` | Called on 2026-12-22 |
+| GeoCatalog scene tiles: `/data/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp` | Called on 2026-12-22 |
+| GeoCatalog token scope `https://geocatalog.spatio.azure.com/.default` | Used on 2026-12-22 |
+| GeoCatalog token scope in Azure Government, `https://geocatalog.spatio.azure.us/.default` | Published reference only |
 
-The TileJSON the public catalog returns names tiles under `/api/data/v1/collections/{collection}/items/{item}/tiles/...`.
-A GeoCatalog's tiler uses `/data/mosaic/collections/{collection}/items/{item}/...`.
+Both catalogs answer 424 for a tile outside the scene. A GeoCatalog publishes a view's options unencoded, so the `+` in an
+expression such as `(B08-B04)/(B08+B04)` has to be encoded before it is sent. [Map raster layers](MAP_RASTER_LAYERS.md)
+describes how SimpleChat serves these tiles.
 
 ## Usage
 
