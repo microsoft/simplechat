@@ -1186,7 +1186,10 @@ def get_user_notifications(
                 parameters=group_params,
                 enable_cross_partition_query=True
             ))
-            all_notifications.extend(group_notifications)
+            # A notice for named people or roles also carries its group. Step 4 decides who sees it.
+            all_notifications.extend(
+                notif for notif in group_notifications if notif.get('scope') != 'assignment'
+            )
         
         # 3. Fetch public workspace notifications
         from functions_public_workspaces import get_user_public_workspaces
@@ -1202,7 +1205,9 @@ def get_user_notifications(
                 parameters=workspace_params,
                 enable_cross_partition_query=True
             ))
-            all_notifications.extend(workspace_notifications)
+            all_notifications.extend(
+                notif for notif in workspace_notifications if notif.get('scope') != 'assignment'
+            )
         
         # 4. Fetch assignment-based notifications
         assignment_query = "SELECT * FROM c WHERE c.scope = 'assignment'"

@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.419)**
+
+#### New Features
+
+*   **A Read-Only Page For An Approved Conversation**
+    *   A group's Owner or Admin with approved access to a conversation gets a **Read** button on it in the group's **Conversations** list. It opens in place of the list, laid out like the chat, and going back returns to the list as it was.
+    *   **Your access** beside the messages shows the time left, whose conversation it is, the reason, who approved it and what is not shown.
+    *   Nothing on the page can change, export or join the conversation. Charts and diagrams have no Edit or download, and images and clips in an answer are not loaded.
+    *   Asking for access is not available in this version, so nobody can be given it yet. While approved access is turned on, the notice on a group's page and in chat says that an Owner or Admin can read a conversation if a different person approves.
+    *   (Ref: `GrantedConversationViewer.tsx`, `ConversationUsageList.tsx`, `conversationAccess.ts`, `readOnlyMessage.ts`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+#### Bug Fixes
+
+*   **Approval Notices No Longer Reach Every Member Of A Group**
+    *   The notification that asks approvers to decide a request about a group, such as deleting it, transferring it or releasing its legal hold, was also shown to every member of the group, with the reason and who asked. Only the people who can decide the request, and the proposed new owner in a transfer, see these notices now.
+    *   Members could never open or decide the request. An approver who is a member no longer sees the notice twice.
+    *   (Ref: `functions_notifications.py`, `test_notifications_status_and_search_filters.py`, `APPROVAL_NOTICE_GROUP_VISIBILITY_FIX.md`)
+
+*   **A Mask Saved In An Unexpected Form Hides The Whole Message**
+    *   When approved access can't read where a message's masked text starts and ends, the whole message is hidden.
+    *   (Ref: `functions_conversation_access_view.py`, `test_conversation_access_view.py`)
+
 ### **(v1.0.413)**
 
 #### New Features
